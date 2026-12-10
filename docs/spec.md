@@ -63,6 +63,27 @@ Capture  ──frames──▶  Detectors  ──events──▶  Feature module
 - **Overlay window:** a transparent, always-on-top, click-through WPF window aligned to the game window, which hosts each module's widgets.
 - **Settings:** per-user config file with enabled modules, watched skills/buffs, alert style, sound, and widget positions.
 
+### Solution layout
+
+Agreed 2026-12-10; full detail in [briefs/solution-structure.md](briefs/solution-structure.md).
+
+```
+src/
+  MapleOverlay.App/          WPF exe: overlay window, tray, settings shell, registers modules
+  MapleOverlay.Core/         contracts: IFeatureModule, IModuleContext, events, shared services
+  MapleOverlay.Capture/      screen capture
+  MapleOverlay.Vision/       shared detectors (buff bar, quickslots, boss HP bar, timer digits)
+  MapleOverlay.Calibration/  calibration wizard + profiles
+  MapleOverlay.Features/     one project, references only Core; one folder per feature
+    Fatal/  SkillNotifier/  Rebuff/
+tests/
+```
+
+- Features reference only Core and never each other; an architecture test enforces this.
+- Modules are compiled in and registered in the App; no runtime plugin DLL loading. Published as a single-file .exe.
+- Each module declares the regions and icons it needs, and the calibration wizard builds its steps from the enabled modules.
+- Adding a feature = a new folder under `Features/` implementing `IFeatureModule` + one registration line.
+
 ## Data model *(inferred)*
 
 - `AppSettings`: global options plus a settings block per module.

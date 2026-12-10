@@ -3,7 +3,7 @@
 ## Status
 
 - **Built:** nothing yet. The repo has only a README.
-- **In progress:** project docs (this file, spec.md, CLAUDE.md).
+- **In progress:** project docs (this file, spec.md, CLAUDE.md). Solution structure and module interface agreed (see briefs/solution-structure.md).
 - **Next:** project skeleton (overlay window + capture), then the Fatal tracker, then the skill notifier. Rebuff reminder after those.
 
 ## Decisions
@@ -29,6 +29,11 @@
 | 2026-12-10 | MIT license | Simple and permissive; lets others use, fork and contribute; common for portfolio projects | GPL-3.0, no license (default copyright would bar others from legally using or modifying it) |
 | 2026-12-10 | Rebuff warning reads the remaining-time countdown shown on the buff icon | Accurate even when durations vary (gear, links, extensions); no setup for the player | Player enters each buff's duration |
 | 2026-12-10 | Keep personal information (names, emails, locations, time zones) out of anything public in the repo | The repo is public | — |
+| 2026-12-10 | Shared infrastructure (App, Core, Capture, Vision, Calibration) as separate projects; all features in one `Features` project, one folder per feature | Simple for a solo project while keeping infrastructure boundaries; features can only see Core | One project per feature (more .csproj files), everything in one project (no boundaries) |
+| 2026-12-10 | Enforce "features don't reference each other" with an architecture test | Keeps the no-coupling rule without one project per feature | Relying on convention only |
+| 2026-12-10 | Feature modules are compiled in and registered at startup; ship as a single-file .exe | Fewer antivirus flags, no loading of unknown DLLs, third-party plugins aren't a goal | Runtime plugin DLLs loaded from a folder |
+| 2026-12-10 | Modules declare the calibration regions/icons they need; the wizard builds steps from enabled modules | New features don't require editing the calibration wizard | Hard-coded calibration steps |
+| 2026-12-10 | Shared detectors publish events that modules subscribe to; a feature may ship its own detector | Each region is scanned once per frame; new screen areas don't need core changes | Each module scans the screen itself |
 
 ## Known issues
 
@@ -46,3 +51,5 @@
 
 - Packaging: portable .zip vs installer, and whether to code-sign (unsigned builds trigger a Windows SmartScreen warning). Recommendation: portable .zip on GitHub Releases, unsigned at first with SHA-256 checksums published, and apply to SignPath Foundation (free signing for open-source projects) or use Azure Artifact Signing once there are users. *(not decided)*
 - Should calibration offer an "auto-detect" assist, or be fully manual?
+- Final name for the solution and namespaces (`MapleOverlay` is a placeholder).
+- Should module events be delivered on the capture thread or marshalled to the UI thread by Core?
