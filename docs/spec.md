@@ -16,9 +16,20 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - Fatal triggers every **30 seconds, measured from the start of the previous trigger**.
 2. **Better skill notifier**
    - Players pick skills from their quickslots to watch.
-   - When a watched skill comes off cooldown, the overlay alerts in a more eye-catching way than the in-game notifier: either a banner styled like the in-game notifier but placed somewhere more visible, plus a sound, or a screen flash *(final style not decided)*.
-3. **Rebuff reminder** *(lower priority; details to be discussed later)*
-   - Some buffs don't last a whole fight. When a watched buff disappears, or is about to, prompt the player to rebuff.
+   - Detects "off cooldown" from the quickslot icon: when a skill comes off cooldown the icon briefly flashes bright white, then returns to its normal color. The game also has an optional setting that makes icons flash during the last 5 s of a cooldown; that flash is dimmer and must not be mistaken for the ready flash.
+   - Two alert styles, each usable on its own or together:
+     - a banner styled like the in-game notifier, placed somewhere more visible, with a sound;
+     - a screen flash, similar to the Kanna skip effect.
+3. **Rebuff reminder** *(lower priority)*
+   - Only a few buffs need this: ones that don't last a whole boss fight.
+   - Detects when a watched buff disappears from the buff bar mid boss fight and prompts the player to rebuff.
+   - The player sets, per buff, how many seconds before it disappears the warning should fire.
+
+## Calibration (resolution and UI scale)
+
+- Must work at any resolution and UI scale.
+- Instead of shipping fixed icon images, the app has a calibration step where the player draws boxes on a screenshot of their game: the buff bar region, the quickslot region, one box marking the icon size, and the skills/buffs they want watched. Templates are captured from the player's own screen, so they match the player's scale.
+- Recalibration is needed when the player changes resolution, UI scale or quickslot layout.
 
 ## Out of scope
 
@@ -33,7 +44,8 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 - C# on .NET 8, WPF for the overlay UI.
 - Screen capture: Windows Graphics Capture API *(inferred)*.
 - Image matching: OpenCvSharp (template matching of buff and quickslot icons) *(inferred)*.
-- Distribution: self-contained single-file `.exe` *(inferred)*.
+- Distribution: GitHub Releases; packaging format and code signing not decided yet (see Open questions in decisions.md).
+- Updates: on launch the app checks GitHub Releases for a newer version and prompts the player to update; it never updates silently.
 
 ## Architecture *(inferred)*
 
@@ -54,16 +66,17 @@ Capture  ──frames──▶  Detectors  ──events──▶  Feature module
 
 - `AppSettings`: global options plus a settings block per module.
 - `FeatureModule`: id, name, enabled, settings, widget.
-- `IconTemplate`: id, name, reference image, the region it's found in (buff bar / quickslot).
-- `WatchedSkill`: quickslot position or icon template, alert style, sound.
+- `CalibrationProfile`: resolution, UI scale, buff bar region, quickslot region, icon size, captured templates.
+- `IconTemplate`: id, name, reference image captured during calibration, the region it's found in (buff bar / quickslot).
+- `WatchedSkill`: quickslot position, icon template, banner on/off, flash on/off, sound.
 - `FatalState`: last trigger time; next trigger = last trigger + 30 s.
-- `WatchedBuff` (rebuff): icon template, warn-before seconds. *(details TBD)*
+- `WatchedBuff` (rebuff): icon template, warn-before seconds (set by player).
 
 ## Constraints
 
 - Screen-reading only: must not trip anti-cheat or break Nexon's terms of service.
 - The overlay must not steal focus or block clicks to the game.
 - The game likely needs to run in windowed or borderless mode for an overlay to show on top *(inferred)*.
-- Detection must work across UI scales and resolutions players use *(inferred)*.
+- Detection must work at any resolution and UI scale, via player calibration.
 - Low CPU/GPU cost so it doesn't hurt game performance *(inferred)*.
 - Easy to add new feature modules.

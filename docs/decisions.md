@@ -19,6 +19,12 @@
 | 2026-12-10 | Fatal timer: next trigger is 30 s after the start of the previous trigger | How the Fatal node works per Justin | — |
 | 2026-12-10 | Skill notifier: players pick skills from their quickslots to watch | Lets players choose what matters to them | Only mirroring the in-game notifier |
 | 2026-12-10 | Stack: C# / .NET 8 + WPF | Clean click-through overlay windows, fast capture, single-file .exe with fewer antivirus false positives; C# is close to Java, which Justin knows | Python + PySide6 (large bundle, PyInstaller AV flags), Tauri (capture/matching in Rust) |
+| 2026-12-10 | Skill notifier offers both a banner+sound and a screen flash, usable separately or together | Players differ in what catches their eye | Single fixed alert style |
+| 2026-12-10 | Skill ready = bright white flash on the quickslot icon | That's how the game signals cooldown end on the icon | Reading the in-game notifier banner |
+| 2026-12-10 | Rebuff: detect a watched buff disappearing mid boss fight; player sets warn-before seconds per buff | Only a few buffs need it; timing differs per player | Fixed warning time; tracking every buff |
+| 2026-12-10 | Fatal's 30 s timer is the same for all classes and node levels | Confirmed by Justin | Per-class/per-level timers |
+| 2026-12-10 | Support any resolution/UI scale via player calibration (draw boxes for regions, icon size and watched icons) | Templates captured from the player's own screen match their scale | Shipping fixed icon sets per resolution |
+| 2026-12-10 | Distribute through GitHub Releases; app prompts for updates instead of updating silently | Free, public, and players stay in control | Silent auto-update; third-party hosting |
 
 ## Known issues
 
@@ -27,15 +33,14 @@
 ## Gotchas
 
 - Overlays generally don't draw over exclusive fullscreen games; players will likely need windowed or borderless mode *(inferred)*.
-- Template matching depends on UI scale and resolution; icon templates may need scaling or per-resolution sets *(inferred)*.
 - Fatal's 30 s timer counts from the start of the previous trigger, not from when the buff ends.
+- The game's optional "flash during the last 5 s of cooldown" setting also makes quickslot icons flash, but dimmer than the ready flash. The skill detector must use a brightness threshold that tells them apart.
+- Calibration templates are tied to the player's resolution, UI scale and quickslot layout; changing any of them means recalibrating.
 
 ## Open questions
 
-- Skill notifier alert style: banner like the in-game notifier in a more visible spot plus sound, or a screen flash? Configurable?
-- How does the overlay tell that a quickslot skill is off cooldown (cooldown shading clearing, the in-game notifier banner, or both)?
-- Rebuff reminder: which buffs, how they're chosen, and how early to warn.
-- Does the Fatal tracker need anything per class or node level, or is 30 s universal?
-- Supported resolutions / UI scales, and windowed vs borderless vs fullscreen.
-- Distribution: GitHub Releases? Installer or portable .exe? Auto-update?
-- License for the repo.
+- How does the overlay know a boss fight is in progress (for the rebuff reminder)? A manual toggle/hotkey, or a screen cue?
+- To warn *before* a buff disappears, the overlay needs the buff's remaining time. Read the countdown shown on the buff icon, or have the player enter the buff duration?
+- Packaging: portable .zip vs installer, and whether to code-sign (unsigned builds trigger a Windows SmartScreen warning). Recommendation: portable .zip on GitHub Releases, unsigned at first with SHA-256 checksums published, and apply to SignPath Foundation (free signing for open-source projects) or use Azure Artifact Signing once there are users. *(not decided)*
+- License. Recommendation: MIT (simple, permissive, common for portfolio projects). GPL-3.0 if forks must stay open source. *(not decided)*
+- Should calibration offer an "auto-detect" assist, or be fully manual?
