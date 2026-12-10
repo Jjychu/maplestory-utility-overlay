@@ -35,6 +35,7 @@
 | 2026-12-10 | Modules declare the calibration regions/icons they need; the wizard builds steps from enabled modules | New features don't require editing the calibration wizard | Hard-coded calibration steps |
 | 2026-12-10 | Shared detectors publish events that modules subscribe to; a feature may ship its own detector | Each region is scanned once per frame; new screen areas don't need core changes | Each module scans the screen itself |
 | 2026-12-10 | Name the solution and namespaces `MapleOverlay` | Short and describes the app | — |
+| 2026-12-10 | Capture and detection run on a background thread; Core delivers module events on the UI thread | Modules can update WPF widgets directly and can't hit cross-thread crashes; event volume is tiny | Each module marshals to the UI thread itself |
 
 ## Known issues
 
@@ -52,4 +53,3 @@
 
 - Packaging: portable .zip vs installer, and whether to code-sign (unsigned builds trigger a Windows SmartScreen warning). Recommendation: portable .zip on GitHub Releases, unsigned at first with SHA-256 checksums published, and apply to SignPath Foundation (free signing for open-source projects) or use Azure Artifact Signing once there are users. *(not decided)*
 - Should calibration offer an "auto-detect" assist, or be fully manual?
-- Should module events be delivered on the capture thread or marshalled to the UI thread by Core?

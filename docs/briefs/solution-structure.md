@@ -50,6 +50,7 @@ The solution and namespaces are named `MapleOverlay`.
   - an event stream: `BuffAppeared`, `BuffDisappeared`, `BuffTimerRead`, `SkillReady`, `BossFightStarted`, `BossFightEnded`;
   - shared alert services: banner, screen flash, sound;
   - its own settings section, stored as JSON in the user's AppData folder, keyed by module `Id`;
+  - events delivered on the UI thread (capture and detection run on a background thread; Core marshals events over), so modules can update widgets directly;
   - a replaceable clock, so timers (e.g. Fatal's 30 s) can be unit-tested without waiting.
 - **Detectors:** shared detectors in `Vision` scan each region once per frame and publish events, so several modules watching the buff bar don't each scan it. A feature that needs a screen region no shared detector reads can ship its own `IDetector` inside its feature folder.
 
@@ -82,4 +83,4 @@ Out of scope: implementing any of it; packaging/installer choice; third-party pl
 
 ## Open questions
 
-- Should modules run on the capture thread or get events marshalled to the UI thread by Core?
+- None.

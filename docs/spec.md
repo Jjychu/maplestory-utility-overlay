@@ -82,6 +82,7 @@ tests/
 - Features reference only Core and never each other; an architecture test enforces this.
 - Modules are compiled in and registered in the App; no runtime plugin DLL loading. Published as a single-file .exe.
 - Each module declares the regions and icons it needs, and the calibration wizard builds its steps from the enabled modules.
+- Capture and detection run on a background thread; Core delivers module events on the UI thread.
 - Adding a feature = a new folder under `Features/` implementing `IFeatureModule` + one registration line.
 
 ## Data model *(inferred)*
