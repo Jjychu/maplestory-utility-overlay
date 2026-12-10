@@ -1,0 +1,83 @@
+# MapleStory Utility Overlay — Spec
+
+_Last updated: 2026-12-10. Written from an interview with Justin; the repo had no code yet. Items marked *(inferred)* are my assumptions and need confirming._
+
+## Purpose
+
+A Windows desktop overlay that sits on top of the MapleStory (GMS, PC) window and gives players better, more visible information during fights than the game itself provides. It is a collection of small utilities, built so new utilities can be added easily later. It is meant for other players to install, not just personal use, and is also a portfolio/resume project.
+
+## Core features
+
+The overlay is a host for independent **feature modules**. Initial modules, in priority order:
+
+1. **Fatal tracker**
+   - Watches the buff bar for the Fatal (special node) buff icon.
+   - When the buff appears, shows a Fatal icon on the overlay with a countdown to the next trigger.
+   - Fatal triggers every **30 seconds, measured from the start of the previous trigger**.
+2. **Better skill notifier**
+   - Players pick skills from their quickslots to watch.
+   - Detects "off cooldown" from the quickslot icon: when a skill comes off cooldown the icon briefly flashes bright white, then returns to its normal color. The game also has an optional setting that makes icons flash during the last 5 s of a cooldown; that flash is dimmer and must not be mistaken for the ready flash.
+   - Two alert styles, each usable on its own or together:
+     - a banner styled like the in-game notifier, placed somewhere more visible, with a sound;
+     - a screen flash, similar to the Kanna skip effect.
+3. **Rebuff reminder** *(lower priority)*
+   - Only a few buffs need this: ones that don't last a whole boss fight.
+   - A boss fight is in progress while the boss HP bar is on screen.
+   - Detects when a watched buff disappears from the buff bar mid boss fight and prompts the player to rebuff.
+   - The player sets, per buff, how many seconds before it disappears the warning should fire.
+
+## Calibration (resolution and UI scale)
+
+- Must work at any resolution and UI scale.
+- Instead of shipping fixed icon images, the app has a calibration step where the player draws boxes on a screenshot of their game: the buff bar region, the quickslot region, the boss HP bar region *(inferred)*, one box marking the icon size, and the skills/buffs they want watched. Templates are captured from the player's own screen, so they match the player's scale.
+- Recalibration is needed when the player changes resolution, UI scale or quickslot layout.
+
+## Out of scope
+
+- Pressing keys, macros, or any automated input to the game.
+- Reading or writing game memory, injecting into the game process, or intercepting network traffic. The overlay only reads the screen.
+- Platforms other than Windows; versions other than GMS on PC (no MapleStory M, KMS, private servers).
+
+## Tech stack
+
+**Chosen and confirmed 2026-12-10.**
+
+- C# on .NET 8, WPF for the overlay UI.
+- Screen capture: Windows Graphics Capture API *(inferred)*.
+- Image matching: OpenCvSharp (template matching of buff and quickslot icons) *(inferred)*.
+- Distribution: GitHub Releases; packaging format and code signing not decided yet (see Open questions in decisions.md).
+- Updates: on launch the app checks GitHub Releases for a newer version and prompts the player to update; it never updates silently.
+
+## Architecture *(inferred)*
+
+```
+Capture  ──frames──▶  Detectors  ──events──▶  Feature modules  ──▶  Overlay UI
+(game window)        (buff bar,               (Fatal, Skill          (transparent,
+                      quickslots)              notifier, Rebuff)      click-through,
+                                                                       always on top)
+```
+
+- **Capture service:** finds the MapleStory window and grabs frames of it at a fixed rate.
+- **Detectors:** shared, reusable readers for screen regions (buff bar, quickslots, in-game notifier). They turn pixels into events like "buff X appeared/disappeared" or "skill Y ready".
+- **Feature modules:** each feature implements a common interface (enable/disable, settings, handle events, render its widget). Adding a feature means adding a module, not changing the core.
+- **Overlay window:** a transparent, always-on-top, click-through WPF window aligned to the game window, which hosts each module's widgets.
+- **Settings:** per-user config file with enabled modules, watched skills/buffs, alert style, sound, and widget positions.
+
+## Data model *(inferred)*
+
+- `AppSettings`: global options plus a settings block per module.
+- `FeatureModule`: id, name, enabled, settings, widget.
+- `CalibrationProfile`: resolution, UI scale, buff bar region, quickslot region, boss HP bar region, icon size, captured templates.
+- `IconTemplate`: id, name, reference image captured during calibration, the region it's found in (buff bar / quickslot).
+- `WatchedSkill`: quickslot position, icon template, banner on/off, flash on/off, sound.
+- `FatalState`: last trigger time; next trigger = last trigger + 30 s.
+- `WatchedBuff` (rebuff): icon template, warn-before seconds (set by player).
+
+## Constraints
+
+- Screen-reading only: must not trip anti-cheat or break Nexon's terms of service.
+- The overlay must not steal focus or block clicks to the game.
+- The game likely needs to run in windowed or borderless mode for an overlay to show on top *(inferred)*.
+- Detection must work at any resolution and UI scale, via player calibration.
+- Low CPU/GPU cost so it doesn't hurt game performance *(inferred)*.
+- Easy to add new feature modules.
