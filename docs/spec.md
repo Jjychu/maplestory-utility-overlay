@@ -22,13 +22,14 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
      - a screen flash, similar to the Kanna skip effect.
 3. **Rebuff reminder** *(lower priority)*
    - Only a few buffs need this: ones that don't last a whole boss fight.
+   - A boss fight is in progress while the boss HP bar is on screen.
    - Detects when a watched buff disappears from the buff bar mid boss fight and prompts the player to rebuff.
    - The player sets, per buff, how many seconds before it disappears the warning should fire.
 
 ## Calibration (resolution and UI scale)
 
 - Must work at any resolution and UI scale.
-- Instead of shipping fixed icon images, the app has a calibration step where the player draws boxes on a screenshot of their game: the buff bar region, the quickslot region, one box marking the icon size, and the skills/buffs they want watched. Templates are captured from the player's own screen, so they match the player's scale.
+- Instead of shipping fixed icon images, the app has a calibration step where the player draws boxes on a screenshot of their game: the buff bar region, the quickslot region, the boss HP bar region *(inferred)*, one box marking the icon size, and the skills/buffs they want watched. Templates are captured from the player's own screen, so they match the player's scale.
 - Recalibration is needed when the player changes resolution, UI scale or quickslot layout.
 
 ## Out of scope
@@ -66,7 +67,7 @@ Capture  ──frames──▶  Detectors  ──events──▶  Feature module
 
 - `AppSettings`: global options plus a settings block per module.
 - `FeatureModule`: id, name, enabled, settings, widget.
-- `CalibrationProfile`: resolution, UI scale, buff bar region, quickslot region, icon size, captured templates.
+- `CalibrationProfile`: resolution, UI scale, buff bar region, quickslot region, boss HP bar region, icon size, captured templates.
 - `IconTemplate`: id, name, reference image captured during calibration, the region it's found in (buff bar / quickslot).
 - `WatchedSkill`: quickslot position, icon template, banner on/off, flash on/off, sound.
 - `FatalState`: last trigger time; next trigger = last trigger + 30 s.

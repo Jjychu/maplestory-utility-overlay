@@ -25,6 +25,7 @@
 | 2026-12-10 | Fatal's 30 s timer is the same for all classes and node levels | Confirmed by Justin | Per-class/per-level timers |
 | 2026-12-10 | Support any resolution/UI scale via player calibration (draw boxes for regions, icon size and watched icons) | Templates captured from the player's own screen match their scale | Shipping fixed icon sets per resolution |
 | 2026-12-10 | Distribute through GitHub Releases; app prompts for updates instead of updating silently | Free, public, and players stay in control | Silent auto-update; third-party hosting |
+| 2026-12-10 | A boss fight is detected by the boss HP bar being on screen | Visible, reliable screen cue; no manual toggle needed | Manual toggle/hotkey |
 
 ## Known issues
 
@@ -39,7 +40,6 @@
 
 ## Open questions
 
-- How does the overlay know a boss fight is in progress (for the rebuff reminder)? A manual toggle/hotkey, or a screen cue?
 - To warn *before* a buff disappears, the overlay needs the buff's remaining time. Read the countdown shown on the buff icon, or have the player enter the buff duration?
 - Packaging: portable .zip vs installer, and whether to code-sign (unsigned builds trigger a Windows SmartScreen warning). Recommendation: portable .zip on GitHub Releases, unsigned at first with SHA-256 checksums published, and apply to SignPath Foundation (free signing for open-source projects) or use Azure Artifact Signing once there are users. *(not decided)*
 - License. Recommendation: MIT (simple, permissive, common for portfolio projects). GPL-3.0 if forks must stay open source. *(not decided)*
