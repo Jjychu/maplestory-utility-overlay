@@ -4,7 +4,7 @@
 
 - **Built:** nothing yet. The repo has only a README.
 - **In progress:** project docs (this file, spec.md, CLAUDE.md). Solution structure and module interface agreed (see briefs/solution-structure.md).
-- **Next:** project skeleton (overlay window + capture), then the Fatal tracker, then the skill notifier. Rebuff reminder after those.
+- **Next:** follow [roadmap.md](roadmap.md), starting with T1 (solution skeleton). First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
 
 ## Decisions
 
@@ -36,6 +36,10 @@
 | 2026-12-10 | Shared detectors publish events that modules subscribe to; a feature may ship its own detector | Each region is scanned once per frame; new screen areas don't need core changes | Each module scans the screen itself |
 | 2026-12-10 | Name the solution and namespaces `MapleOverlay` | Short and describes the app | — |
 | 2026-12-10 | Capture and detection run on a background thread; Core delivers module events on the UI thread | Modules can update WPF widgets directly and can't hit cross-thread crashes; event volume is tiny | Each module marshals to the UI thread itself |
+| 2026-12-10 | Break the build into 16 PR-sized tasks in waves (docs/roadmap.md), each delegable to its own chat | Lets independent work run in parallel with clear dependencies | One long build thread; feature-by-feature without shared infrastructure first |
+| 2026-12-10 | Use a hand-made dev calibration profile until the wizard exists | Detectors and Fatal can be built in parallel with the wizard | Building the wizard first and blocking detector work on it |
+| 2026-12-10 | Detector tests use golden screenshots from the maintainer as fixtures, at 2+ resolutions/UI scales where possible | Proves detection works across scales without shipping images | Synthetic images only; no detector tests |
+| 2026-12-10 | GitHub Actions on Windows is the build/test gate; capture, overlay and wiring are also tested by hand in game | Cloud chats run on Linux and can't run WPF or capture | Linux-only CI |
 
 ## Known issues
 

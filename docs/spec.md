@@ -66,6 +66,7 @@ Capture  ──frames──▶  Detectors  ──events──▶  Feature module
 ### Solution layout
 
 Agreed 2026-12-10; full detail in [briefs/solution-structure.md](briefs/solution-structure.md).
+Build order and task breakdown: [roadmap.md](roadmap.md).
 
 ```
 src/
