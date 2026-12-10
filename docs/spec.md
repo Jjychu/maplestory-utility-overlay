@@ -24,7 +24,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - Only a few buffs need this: ones that don't last a whole boss fight.
    - A boss fight is in progress while the boss HP bar is on screen.
    - Detects when a watched buff disappears from the buff bar mid boss fight and prompts the player to rebuff.
-   - The player sets, per buff, how many seconds before it disappears the warning should fire.
+   - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.
 
 ## Calibration (resolution and UI scale)
 
