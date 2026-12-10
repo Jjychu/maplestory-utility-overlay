@@ -1,6 +1,6 @@
 # MapleStory Utility Overlay — Spec
 
-_Last updated: 2026-12-10. Written from an interview with Justin; the repo had no code yet. Items marked *(inferred)* are my assumptions and need confirming._
+_Last updated: 2026-12-10. Written from an interview with the maintainer; the repo had no code yet. Items marked *(inferred)* are assumptions and need confirming._
 
 ## Purpose
 

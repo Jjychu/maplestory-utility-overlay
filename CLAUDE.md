@@ -24,6 +24,8 @@
 
 ## Project rules
 
+- Keep personal information out of anything public in the repo (docs, code, commit messages, PR titles and descriptions): no real names, emails, locations or time zones. Refer to people by role, e.g. "the maintainer".
+
 - Screen-reading only. Never read game memory, inject into the game, or send input/macros to it.
 - Each utility is a self-contained feature module; don't couple features to each other.
 
