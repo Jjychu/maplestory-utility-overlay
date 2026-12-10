@@ -4,7 +4,7 @@
 
 - **Built:** nothing yet. The repo has only a README.
 - **In progress:** project docs (this file, spec.md, CLAUDE.md). Solution structure and module interface agreed (see briefs/solution-structure.md).
-- **Next:** follow [roadmap.md](roadmap.md), starting with T1: project skeleton (overlay window + capture), then the Fatal tracker, then the skill notifier. Rebuff reminder after those.
+- **Next:** follow [roadmap.md](roadmap.md), starting with T1 (solution skeleton). First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
 
 ## Decisions
 
