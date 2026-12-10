@@ -33,7 +33,7 @@ tests/
   golden screenshots for detector tests
 ```
 
-`MapleOverlay` is a working name for the solution and namespaces.
+The solution and namespaces are named `MapleOverlay`.
 
 ### Dependency rules
 
@@ -82,5 +82,4 @@ Out of scope: implementing any of it; packaging/installer choice; third-party pl
 
 ## Open questions
 
-- Final name for the solution and namespaces (`MapleOverlay` is a placeholder).
 - Should modules run on the capture thread or get events marshalled to the UI thread by Core?

@@ -34,6 +34,7 @@
 | 2026-12-10 | Feature modules are compiled in and registered at startup; ship as a single-file .exe | Fewer antivirus flags, no loading of unknown DLLs, third-party plugins aren't a goal | Runtime plugin DLLs loaded from a folder |
 | 2026-12-10 | Modules declare the calibration regions/icons they need; the wizard builds steps from enabled modules | New features don't require editing the calibration wizard | Hard-coded calibration steps |
 | 2026-12-10 | Shared detectors publish events that modules subscribe to; a feature may ship its own detector | Each region is scanned once per frame; new screen areas don't need core changes | Each module scans the screen itself |
+| 2026-12-10 | Name the solution and namespaces `MapleOverlay` | Short and describes the app | — |
 
 ## Known issues
 
@@ -51,5 +52,4 @@
 
 - Packaging: portable .zip vs installer, and whether to code-sign (unsigned builds trigger a Windows SmartScreen warning). Recommendation: portable .zip on GitHub Releases, unsigned at first with SHA-256 checksums published, and apply to SignPath Foundation (free signing for open-source projects) or use Azure Artifact Signing once there are users. *(not decided)*
 - Should calibration offer an "auto-detect" assist, or be fully manual?
-- Final name for the solution and namespaces (`MapleOverlay` is a placeholder).
 - Should module events be delivered on the capture thread or marshalled to the UI thread by Core?
