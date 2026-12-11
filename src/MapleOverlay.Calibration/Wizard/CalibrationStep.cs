@@ -36,6 +36,27 @@ public static class CalibrationSteps
         + "not partway through darkening and not on cooldown. If it isn't visible in this screenshot, "
         + "cancel, make it appear in the game, and capture again.";
 
+    /// <summary>Shown on the icon-size step: how to measure one icon exactly.</summary>
+    public const string IconSizeAdvice =
+        "Measure one single buff icon exactly (a quickslot icon is the same size). Draw a box around it, zoom in with the "
+        + "magnifier, then nudge each edge with the arrow keys (Shift = 5 px; choose the edge under \"Arrow keys move\") "
+        + "until the box sits on the icon's outer edge, no more and no less. Or type the size. Icons are square, so keep "
+        + "\"Keep square\" on. The width and height become the icon size for every icon.";
+
+    /// <summary>Shown on icon steps that use the fixed-size box.</summary>
+    public const string FixedBoxAdvice =
+        "The box is exactly the icon size. Click to place it, then drag it or use the arrow keys (Shift = 5 px) while "
+        + "watching the magnifier, until it is centered on the icon and none of the neighbouring icon shows.";
+
+    /// <summary>Shown on the Fatal step: the box must not catch the neighbour.</summary>
+    public const string FatalCenterHint =
+        "The Fatal widget shows exactly what is in the box, so center it on the icon: no part of the icon next to it "
+        + "may show, and none of Fatal's own edge may be cut off.";
+
+    /// <summary>Shown when an icon step is switched to free drawing.</summary>
+    public const string FreeDrawNote =
+        "Free drawing: drag any box. If it isn't the icon size from the icon-size step, the saved template is resized to that size.";
+
     /// <summary>Shown when an icon step is set to take its box from another part of the screen.</summary>
     public const string ElsewhereNote =
         "Icons in the Skills window can look slightly different from the buff icon (frame, size), so detection may be "
@@ -49,7 +70,7 @@ public static class CalibrationSteps
     public const string FatalRecordHint =
         "Fatal is only on screen for about 2 seconds, too short to screenshot. Press \"Record\" here, then trigger Fatal in "
         + "the game, then press \"Stop\". Slide back through the recording and pick the first frame where the icon "
-        + "appears (before it starts to darken from the bottom up), then draw the box on that frame.";
+        + "appears (before it starts to darken from the bottom up), then place the box on that frame.";
 
     /// <summary>The icon id of the Fatal buff, which gets <see cref="FatalRecordHint"/>.</summary>
     public const string FatalIconId = "fatal";
@@ -91,8 +112,7 @@ public static class CalibrationSteps
                 CalibrationStepKind.IconSize,
                 IconSizeId,
                 "Icon size",
-                "Draw a tight box around one single buff icon (or quickslot icon, which is the same size). "
-                + "Its width and height become the icon size.",
+                IconSizeAdvice,
                 IsOptional: false,
                 []));
         }
@@ -108,8 +128,8 @@ public static class CalibrationSteps
                 CalibrationStepKind.Icon,
                 icon.IconId,
                 icon.DisplayName,
-                $"Draw a tight box around the {icon.DisplayName} icon, inside the {places}. {FreshIconAdvice}"
-                + (icon.IconId == FatalIconId ? " " + FatalRecordHint : ""),
+                $"Place the box on the {icon.DisplayName} icon, inside the {places}. {FixedBoxAdvice} {FreshIconAdvice}"
+                + (icon.IconId == FatalIconId ? " " + FatalCenterHint + " " + FatalRecordHint : ""),
                 IsOptional: false,
                 icon.SearchRegionIds));
         }

@@ -55,7 +55,7 @@
             </Rectangle.Style>
         </Rectangle>
 
-        <!-- The player's own Fatal icon (trimmed to the icon, from their calibration), crisp at any size. -->
+        <!-- The player's own Fatal icon (cropped at the calibrated icon size, corners rounded), crisp at any size. -->
         <Grid Width="{Binding IconWidth}" Height="{Binding IconHeight}"
               HorizontalAlignment="Center" VerticalAlignment="Center"
               UseLayoutRounding="True" SnapsToDevicePixels="True">

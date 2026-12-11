@@ -111,7 +111,7 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
     /// <summary>Height of the dark cover over the bottom of the widget (placeholder tile).</summary>
     public double DarkHeight => Size * DarkFraction;
 
-    /// <summary>Black silhouette of the trimmed icon, drawn bottom-up as the darkening cover. Null without an icon.</summary>
+    /// <summary>Black silhouette of the masked icon, drawn bottom-up as the darkening cover. Null without an icon.</summary>
     public ImageSource? Cover
     {
         get => _cover;
@@ -157,10 +157,10 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
             NotifyGeometry();
             return;
         }
-        var trimmed = IconTrimmer.Trim(image);
-        _iconAspect = (double)trimmed.Width / trimmed.Height;
-        Cover = ToBitmap(IconTrimmer.Silhouette(trimmed, CoverOpacity));
-        Icon = ToBitmap(trimmed);
+        var masked = IconTrimmer.Mask(image);
+        _iconAspect = (double)masked.Width / masked.Height;
+        Cover = ToBitmap(IconTrimmer.Silhouette(masked, CoverOpacity));
+        Icon = ToBitmap(masked);
         NotifyGeometry();
     }
 
@@ -184,11 +184,26 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
         UpdateDigits();
     }
 
-    /// <summary>The on-screen size of the digit image for a given icon height: whole units, about <paramref name="percent"/>% of the icon height, never smaller than the glyph grid (the bitmap is supersampled).</summary>
-    public static (double Width, double Height) DigitSize(double imageWidth, double imageHeight, double iconHeight, int percent)
+    /// <summary>
+    /// The on-screen size of the digit image for a given icon size: whole units, about <paramref name="percent"/>% of the icon height,
+    /// never smaller than the glyph grid (the bitmap is supersampled). The width and height are nudged by at most one unit so that
+    /// the space left on each side of the icon is a whole number (even difference), which puts the ink exactly in the icon's middle
+    /// instead of half a unit off (layout rounding would otherwise push it up or left).
+    /// </summary>
+    public static (double Width, double Height) DigitSize(double imageWidth, double imageHeight, double iconHeight, int percent, double? iconWidth = null)
     {
         var scale = Math.Max(1, percent / 100.0 * iconHeight / imageHeight);
-        return (Math.Round(imageWidth * scale), Math.Round(imageHeight * scale));
+        var width = Math.Round(imageWidth * scale);
+        var height = Math.Round(imageHeight * scale);
+        height = MatchParity(height, iconHeight);
+        width = MatchParity(width, iconWidth ?? iconHeight);
+        return (width, height);
+    }
+
+    private static double MatchParity(double size, double iconSize)
+    {
+        var diff = Math.Round(iconSize) - size;
+        return Math.Abs(diff % 2) > 0.5 ? size + 1 : size;
     }
 
     /// <summary>Rebuilds the pixel digits, sized to <see cref="DigitSizePercent"/> of the icon height.</summary>
@@ -201,7 +216,7 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
             DigitsWidth = DigitsHeight = 0;
             return;
         }
-        var (width, height) = DigitSize(pixels.Width / (double)PixelDigits.Supersample, pixels.Height / (double)PixelDigits.Supersample, IconHeight, DigitSizePercent);
+        var (width, height) = DigitSize(pixels.Width / (double)PixelDigits.Supersample, pixels.Height / (double)PixelDigits.Supersample, IconHeight, DigitSizePercent, IconWidth);
         var bitmap = BitmapSource.Create(
             pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null,
             pixels.ToBgra(PixelDigits.FillColor, PixelDigits.OutlineColor), pixels.Width * 4);

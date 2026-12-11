@@ -5,6 +5,42 @@ public sealed record PixelImage(int Width, int Height, byte[] Cells)
 {
     public byte this[int x, int y] => Cells[y * Width + x];
 
+    /// <summary>The bounds of the non-empty cells (fill or outline), or null for an empty image. Right and Bottom are exclusive.</summary>
+    public (int Left, int Top, int Right, int Bottom)? InkBounds()
+    {
+        int left = Width, top = Height, right = -1, bottom = -1;
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                if (Cells[y * Width + x] != 0)
+                {
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                    top = Math.Min(top, y);
+                    bottom = Math.Max(bottom, y);
+                }
+            }
+        }
+        return right < 0 ? null : (left, top, right + 1, bottom + 1);
+    }
+
+    /// <summary>The image cut to its ink (outline included), so that centering the image centers the visible digits; unchanged when already tight or empty.</summary>
+    public PixelImage CropToInk()
+    {
+        if (InkBounds() is not { } b || (b.Left == 0 && b.Top == 0 && b.Right == Width && b.Bottom == Height))
+        {
+            return this;
+        }
+        int w = b.Right - b.Left, h = b.Bottom - b.Top;
+        var cells = new byte[w * h];
+        for (var y = 0; y < h; y++)
+        {
+            Array.Copy(Cells, (b.Top + y) * Width + b.Left, cells, y * w, w);
+        }
+        return new PixelImage(w, h, cells);
+    }
+
     /// <summary>32-bit BGRA pixels for the given colors (0xAARRGGBB); empty cells are transparent.</summary>
     public byte[] ToBgra(uint fill, uint outline)
     {
@@ -38,8 +74,8 @@ public static class PixelDigits
     /// <summary>Resolution multiplier of the rendered image relative to the glyph grid (the outline is this many image pixels thick).</summary>
     public const int Supersample = 2;
 
-    /// <summary>Golden yellow fill.</summary>
-    public const uint FillColor = 0xFFFFD01E;
+    /// <summary>Bright yellow fill (#FFE23A).</summary>
+    public const uint FillColor = 0xFFFFE23A;
 
     /// <summary>Dark outline.</summary>
     public const uint OutlineColor = 0xFF1A1208;
@@ -110,7 +146,7 @@ public static class PixelDigits
                 }
             }
         }
-        return new PixelImage(w, h, cells);
+        return new PixelImage(w, h, cells).CropToInk();
     }
 
     private static bool NearFill(bool[] fill, int w, int h, int x, int y, int reach)

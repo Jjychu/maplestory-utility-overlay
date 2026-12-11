@@ -85,6 +85,39 @@ public sealed class CalibrationWizardWindowTests : IDisposable
         });
     }
 
+    [Fact]
+    public void Icon_step_uses_the_fixed_size_box_with_a_magnifier_and_a_draw_freely_switch()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var freely = (CheckBox)window.FindName("DrawFreelyBox");
+            var magnifier = (FrameworkElement)window.FindName("MagnifierBorder");
+            Assert.Equal(Visibility.Collapsed, freely.Visibility); // region step
+            session.SetBox(new PixelRect(10, 10, 200, 30));
+            session.Next();
+            session.SetBox(new PixelRect(12, 12, 20, 20)); // icon size 20x20
+            window.Refresh();
+            Assert.Equal(Visibility.Visible, magnifier.Visibility);
+            Assert.Equal(Visibility.Visible, ((FrameworkElement)window.FindName("EditPanel")).Visibility);
+            Assert.Equal("20 x 20 px", ((TextBlock)window.FindName("SizeReadout")).Text);
+            session.Next();
+            window.Refresh();
+
+            Assert.Equal(Visibility.Visible, freely.Visibility);
+            Assert.Equal(Visibility.Collapsed, ((FrameworkElement)window.FindName("EditPanel")).Visibility);
+            Assert.True(session.UsesFixedBox);
+            Assert.Null(session.PlaceFixedBox(60, 25));
+            window.Refresh();
+            Assert.Equal("20 x 20 px (icon size)", ((TextBlock)window.FindName("SizeReadout")).Text);
+            freely.IsChecked = true;
+            Assert.False(session.UsesFixedBox);
+        });
+    }
+
     private static TemplateImage Screenshot() => new(320, 180, new byte[320 * 180 * 4]);
 
     [Fact]

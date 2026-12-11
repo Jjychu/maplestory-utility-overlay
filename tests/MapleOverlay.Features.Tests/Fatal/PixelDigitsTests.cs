@@ -124,14 +124,14 @@ public class PixelDigitsTests
     [Fact]
     public void ToBgra_MapsCellsToColours()
     {
-        var bgra = new PixelImage(3, 1, [0, 1, 2]).ToBgra(0xFFFFD01E, 0xFF1A1208);
-        Assert.Equal(new byte[] { 0, 0, 0, 0, 0x08, 0x12, 0x1A, 0xFF, 0x1E, 0xD0, 0xFF, 0xFF }, bgra);
+        var bgra = new PixelImage(3, 1, [0, 1, 2]).ToBgra(0xFFFFE23A, 0xFF1A1208);
+        Assert.Equal(new byte[] { 0, 0, 0, 0, 0x08, 0x12, 0x1A, 0xFF, 0x3A, 0xE2, 0xFF, 0xFF }, bgra);
     }
 
     [Fact]
     public void Colours_AreTheFirstPixelLook()
     {
-        Assert.Equal(0xFFFFD01Eu, PixelDigits.FillColor);
+        Assert.Equal(0xFFFFE23Au, PixelDigits.FillColor);
         Assert.Equal(0xFF1A1208u, PixelDigits.OutlineColor);
     }
 
@@ -142,14 +142,14 @@ public class PixelDigitsTests
     public void DigitSize_ScalesWithThePercentage(int percent, int iconHeight, double expectedPercent)
     {
         var (width, height) = FatalWidgetViewModel.DigitSize(13, 9, iconHeight, percent);
-        Assert.Equal(Math.Round(expectedPercent / 100 * iconHeight), height, 0.51);
-        Assert.Equal(13.0 / 9 * height, width, 1.0);
+        Assert.Equal(Math.Round(expectedPercent / 100 * iconHeight), height, 1.01); // up to one unit more to keep the digits centered
+        Assert.Equal(13.0 / 9 * height, width, 2.0);
     }
 
     [Fact]
     public void DigitSize_NeverShrinksBelowTheGlyphGridAndGrowsWithPercent()
     {
-        Assert.Equal((13d, 9d), FatalWidgetViewModel.DigitSize(13, 9, 24, 20));
+        Assert.Equal((14d, 10d), FatalWidgetViewModel.DigitSize(13, 9, 24, 20)); // 13x9 grid, one more unit each so the margins are even
         var small = FatalWidgetViewModel.DigitSize(13, 9, 100, 30).Height;
         var big = FatalWidgetViewModel.DigitSize(13, 9, 100, 60).Height;
         Assert.True(big > small);
@@ -163,5 +163,42 @@ public class PixelDigitsTests
         vm.DigitSizePercent = 30;
         Assert.Equal(30, vm.DigitsHeight, 1.0);
         Assert.Equal(13.0 / 9 * vm.DigitsHeight, vm.DigitsWidth, 1.0);
+    }
+
+    [Fact]
+    public void Ink_IsCenteredInTheBitmapForEveryNumber()
+    {
+        for (var n = 0; n < 100; n++)
+        {
+            var image = PixelDigits.Render(n.ToString());
+            var ink = image.InkBounds()!.Value;
+            // Top/bottom and left/right padding differ by at most one sub-pixel (0.5 px centre offset).
+            Assert.True(Math.Abs(ink.Top - (image.Height - ink.Bottom)) <= 1, $"{n}: vertical");
+            Assert.True(Math.Abs(ink.Left - (image.Width - ink.Right)) <= 1, $"{n}: horizontal");
+        }
+    }
+
+    [Fact]
+    public void Bitmap_IsCroppedToItsInk()
+    {
+        var image = PixelDigits.Render("17");
+        Assert.Equal((0, 0, image.Width, image.Height), image.InkBounds());
+    }
+
+    [Theory]
+    [InlineData(20, 48)]
+    [InlineData(30, 48)]
+    [InlineData(45, 40)]
+    [InlineData(70, 51)]
+    [InlineData(33, 26)]
+    [InlineData(70, 103)]
+    public void Widget_PutsTheDigitsAtTheIconsCentre_WithWholeUnitMargins(int percent, int iconSize)
+    {
+        var vm = new FatalWidgetViewModel { Size = iconSize };
+        vm.Show(TimeSpan.FromSeconds(17));
+        vm.DigitSizePercent = percent;
+        // The image is centered in the square widget, and the icon box is the whole widget (no icon: placeholder): both margins are whole numbers.
+        Assert.Equal(0, (iconSize - vm.DigitsHeight) % 2);
+        Assert.Equal(0, (iconSize - vm.DigitsWidth) % 2);
     }
 }
