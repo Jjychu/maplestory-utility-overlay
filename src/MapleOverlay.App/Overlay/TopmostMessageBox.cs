@@ -32,10 +32,20 @@ internal static class TopmostMessageBox
     }
 }
 
-/// <summary>Keeps the app's normal windows above the topmost overlay.</summary>
+/// <summary>Keeps the app's normal windows above the topmost overlay while they are in use, and lets the game cover them once the player clicks it.</summary>
 internal static class WindowOrder
 {
-    /// <summary>Restores, raises and activates <paramref name="window"/>; it stays topmost so the overlay can't cover it.</summary>
+    /// <summary>
+    /// Makes <paramref name="window"/> topmost while it is the active window (so the overlay's widgets stay underneath it) and normal
+    /// when it loses focus, so clicking the game puts the game on top of it.
+    /// </summary>
+    public static void Track(Window window)
+    {
+        window.Activated += (_, _) => window.Topmost = true;
+        window.Deactivated += (_, _) => window.Topmost = false;
+    }
+
+    /// <summary>Restores, raises and activates <paramref name="window"/>.</summary>
     public static void BringToFront(Window window)
     {
         if (window.WindowState == WindowState.Minimized)

@@ -25,16 +25,18 @@ public class TopmostMessageBoxTests
         Assert.Equal(expected, TopmostMessageBox.ToResult(code));
 
     [Fact]
-    public void Settings_window_is_topmost_so_the_overlay_cannot_cover_it()
+    public void Settings_window_starts_normal_and_BringToFront_raises_it_above_the_overlay()
     {
-        bool? topmost = null;
+        bool? before = null, after = null;
         Exception? failure = null;
         var thread = new Thread(() =>
         {
             try
             {
                 var window = new SettingsWindow([new SettingsPage("First", "text")]);
-                topmost = window.Topmost;
+                before = window.Topmost;
+                WindowOrder.BringToFront(window);
+                after = window.Topmost;
                 window.Close();
             }
             catch (Exception ex)
@@ -47,6 +49,7 @@ public class TopmostMessageBoxTests
         thread.Join();
 
         Assert.Null(failure);
-        Assert.True(topmost);
+        Assert.False(before); // not permanently topmost: the game can cover it once clicked
+        Assert.True(after);
     }
 }

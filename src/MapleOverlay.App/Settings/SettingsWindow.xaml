@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="MapleOverlay settings" Width="720" Height="480" MinWidth="480" MinHeight="320"
-        WindowStartupLocation="CenterScreen" Topmost="True">
+        WindowStartupLocation="CenterScreen">
     <!-- Settings shell: one page per module (its CreateSettingsView()). Pages save through their own settings section. -->
     <Grid Margin="8">
         <Grid.ColumnDefinitions>

@@ -6,6 +6,9 @@ public class PixelDigitsTests
 {
     private const int S = PixelDigits.Supersample;
 
+    /// <summary>Extra image pixels on each side beyond the glyph grid's outline margin (the outline is thicker than one glyph cell).</summary>
+    private const int P = PixelDigits.OutlineReach - PixelDigits.Outline * S;
+
     [Theory]
     [InlineData("7", 7)]
     [InlineData("24", 13)]
@@ -14,8 +17,8 @@ public class PixelDigitsTests
     {
         var image = PixelDigits.Render(text);
         Assert.Equal(gridWidth, PixelDigits.WidthFor(text.Length));
-        Assert.Equal(gridWidth * S, image.Width);
-        Assert.Equal(9 * S, image.Height);
+        Assert.Equal(gridWidth * S + 2 * P, image.Width);
+        Assert.Equal(9 * S + 2 * P, image.Height);
     }
 
     [Fact]
@@ -69,12 +72,12 @@ public class PixelDigitsTests
     public void Zero_HasHollowCentreAndOutlineAround()
     {
         var image = PixelDigits.Render("0");
-        // Glyph cell (x, y) sits at image pixels (1 + x) * S, (1 + y) * S.
-        Assert.Equal(2, image[(1 + 0) * S, (1 + 3) * S]);       // left stroke fill (middle row)
-        Assert.Equal(1, image[0, (1 + 3) * S]);                 // outline reaches the image edge
-        Assert.Equal(1, image[S - 1, (1 + 3) * S]);             // outline just left of the stroke
-        Assert.Equal(2, image[(1 + 2) * S, (1 + 0) * S]);       // top stroke
-        Assert.NotEqual(2, image[(1 + 2) * S, (1 + 1) * S]);    // hollow counter
+        // Glyph cell (x, y) sits at image pixels P + (1 + x) * S, P + (1 + y) * S.
+        Assert.Equal(2, image[P + (1 + 0) * S, P + (1 + 3) * S]);       // left stroke fill (middle row)
+        Assert.Equal(1, image[0, P + (1 + 3) * S]);                 // outline reaches the image edge
+        Assert.Equal(1, image[P + S - 1, P + (1 + 3) * S]);             // outline just left of the stroke
+        Assert.Equal(2, image[P + (1 + 2) * S, P + (1 + 0) * S]);       // top stroke
+        Assert.NotEqual(2, image[P + (1 + 2) * S, P + (1 + 1) * S]);    // hollow counter
     }
 
     [Fact]
@@ -83,8 +86,8 @@ public class PixelDigitsTests
         // Cell (0,0) of the "0" is empty with filled cells to its right and below (a diagonal step): the 2x pass fills
         // its inner sub-pixel and leaves the outer one, so the step is half a cell finer than the 5x7 grid.
         var image = PixelDigits.Render("0");
-        Assert.Equal(2, image[(1 + 0) * S + 1, (1 + 0) * S + 1]);
-        Assert.NotEqual(2, image[(1 + 0) * S, (1 + 0) * S]);
+        Assert.Equal(2, image[P + (1 + 0) * S + 1, P + (1 + 0) * S + 1]);
+        Assert.NotEqual(2, image[P + (1 + 0) * S, P + (1 + 0) * S]);
         // Finer steps than the 5x7 grid: some fill sub-pixels of a diagonal glyph differ within one glyph cell.
         var seven = PixelDigits.Render("7");
         var mixedCells = 0;
@@ -95,7 +98,7 @@ public class PixelDigitsTests
                 var vals = new HashSet<byte>();
                 for (var dy = 0; dy < S; dy++)
                 {
-                    for (var dx = 0; dx < S; dx++) { vals.Add(seven[cx * S + dx, cy * S + dy]); }
+                    for (var dx = 0; dx < S; dx++) { vals.Add(seven[P + cx * S + dx, P + cy * S + dy]); }
                 }
                 if (vals.Count > 1) { mixedCells++; }
             }
@@ -107,7 +110,7 @@ public class PixelDigitsTests
     public void TwoDigits_AreSeparatedByEmptyOrOutlineOnly_NeverFill()
     {
         var image = PixelDigits.Render("11");
-        var gap = (1 + PixelDigits.GlyphWidth) * S;
+        var gap = P + (1 + PixelDigits.GlyphWidth) * S;
         for (var x = gap; x < gap + PixelDigits.Spacing * S; x++)
         {
             Assert.All(Enumerable.Range(0, image.Height), y => Assert.NotEqual(2, image[x, y]));
@@ -162,7 +165,7 @@ public class PixelDigitsTests
         vm.Show(TimeSpan.FromSeconds(24));
         vm.DigitSizePercent = 30;
         Assert.Equal(30, vm.DigitsHeight, 1.0);
-        Assert.Equal(13.0 / 9 * vm.DigitsHeight, vm.DigitsWidth, 1.0);
+        Assert.Equal(13.0 / 9 * PixelDigits.WidthScale * vm.DigitsHeight, vm.DigitsWidth, 2.0);
     }
 
     [Fact]

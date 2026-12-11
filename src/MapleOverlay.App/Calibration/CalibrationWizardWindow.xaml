@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MapleOverlay.App.Calibration"
         Title="Calibrate MapleOverlay" Width="1180" Height="760" MinWidth="760" MinHeight="480"
-        WindowStartupLocation="CenterScreen" Topmost="True">
+        WindowStartupLocation="CenterScreen">
     <!-- Left: screenshot source and the current step. Right: the screenshot to draw boxes on. -->
     <Grid Margin="8">
         <Grid.ColumnDefinitions>

@@ -16,7 +16,7 @@
         <DockPanel Margin="0,2,0,8">
             <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
                        Text="{Binding DigitSizePercent, StringFormat={}{0}%}" />
-            <Slider Minimum="20" Maximum="70" TickFrequency="5" IsSnapToTickEnabled="True"
+            <Slider Minimum="20" Maximum="70" TickFrequency="1" IsSnapToTickEnabled="True"
                     SmallChange="1" LargeChange="5" Value="{Binding DigitSizePercent, Mode=TwoWay}"
                     ToolTip="Height of the digits as a percentage of the icon height" />
         </DockPanel>

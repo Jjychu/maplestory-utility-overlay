@@ -216,7 +216,7 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
             DigitsWidth = DigitsHeight = 0;
             return;
         }
-        var (width, height) = DigitSize(pixels.Width / (double)PixelDigits.Supersample, pixels.Height / (double)PixelDigits.Supersample, IconHeight, DigitSizePercent, IconWidth);
+        var (width, height) = DigitSize(pixels.Width / (double)PixelDigits.Supersample * PixelDigits.WidthScale, pixels.Height / (double)PixelDigits.Supersample, IconHeight, DigitSizePercent, IconWidth);
         var bitmap = BitmapSource.Create(
             pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null,
             pixels.ToBgra(PixelDigits.FillColor, PixelDigits.OutlineColor), pixels.Width * 4);
