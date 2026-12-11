@@ -1,0 +1,72 @@
+<Window x:Class="MapleOverlay.App.Calibration.CalibrationWizardWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Calibrate MapleOverlay" Width="1180" Height="760" MinWidth="760" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+    <!-- Left: screenshot source and the current step. Right: the screenshot to draw boxes on. -->
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,8,0">
+            <StackPanel>
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Calibration teaches MapleOverlay where things are on your screen. The game must be running in windowed or borderless mode. This window only reads a screenshot; it never sends anything to the game." />
+
+                <GroupBox Header="1. Screenshot" Padding="6" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="In-game UI size" />
+                        <ComboBox x:Name="UiScaleBox" Margin="0,2,0,2" />
+                        <TextBlock x:Name="UiScaleNote" TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,6"
+                                   Text="At 1280x720 all three look the same, so the choice doesn't matter there." />
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="CaptureButton" Content="Capture from game" Padding="8,3" Margin="0,0,6,0" Click="OnCapture" />
+                            <Button x:Name="LoadButton" Content="Load PNG..." Padding="8,3" Click="OnLoadPng" />
+                        </StackPanel>
+                        <CheckBox x:Name="OnlyMissingBox" Margin="0,6,0,0" Visibility="Collapsed"
+                                  Content="Only capture what's missing" Checked="OnOptionsChanged" Unchecked="OnOptionsChanged" />
+                        <TextBlock x:Name="SourceStatus" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox x:Name="StepGroup" Header="2. Draw boxes" Padding="6" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock x:Name="StepCounter" Foreground="Gray" />
+                        <TextBlock x:Name="StepTitle" FontWeight="Bold" FontSize="15" TextWrapping="Wrap" Margin="0,2,0,4" />
+                        <TextBlock x:Name="StepText" TextWrapping="Wrap" />
+                        <TextBlock x:Name="BoxInfo" Margin="0,8,0,0" />
+                        <TextBlock x:Name="ErrorText" Foreground="#C0392B" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button x:Name="BackButton" Content="Back" Padding="10,3" Margin="0,0,6,0" Click="OnBack" />
+                            <Button x:Name="ClearButton" Content="Clear box" Padding="10,3" Margin="0,0,6,0" Click="OnClear" />
+                            <Button x:Name="NextButton" Content="Next" Padding="10,3" Click="OnNext" />
+                        </StackPanel>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Column="1">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+                <TextBlock Text="Zoom:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <Button Content="-" Width="26" Click="OnZoomOut" Margin="0,0,4,0" />
+                <Button Content="+" Width="26" Click="OnZoomIn" Margin="0,0,4,0" />
+                <Button Content="Fit" Padding="8,0" Click="OnZoomFit" Margin="0,0,8,0" />
+                <TextBlock x:Name="ZoomText" VerticalAlignment="Center" Foreground="Gray" />
+                <TextBlock Text="  (Ctrl + mouse wheel also zooms; drag with the left mouse button to draw a box)" Foreground="Gray" VerticalAlignment="Center" />
+            </StackPanel>
+            <Border BorderBrush="#888" BorderThickness="1" Background="#222">
+                <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                              SizeChanged="OnScrollerSizeChanged">
+                    <Grid>
+                        <TextBlock x:Name="Placeholder" Foreground="#AAA" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Text="Capture the game or load a PNG screenshot to begin." />
+                        <Grid x:Name="CanvasHost" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                    </Grid>
+                </ScrollViewer>
+            </Border>
+        </DockPanel>
+    </Grid>
+</Window>

@@ -1,0 +1,153 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using MapleOverlay.Calibration;
+using Point = System.Windows.Point;
+
+namespace MapleOverlay.App.Calibration;
+
+/// <summary>
+/// Shows the screenshot at a zoom and lets the player drag out a box. Draws other steps' boxes in blue and the
+/// current step's box in orange. Only reads the mouse over its own window; sends nothing to the game.
+/// </summary>
+internal sealed class BoxCanvas : FrameworkElement
+{
+    private static readonly Pen CurrentPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xF2, 0x8C, 0x28)), 2));
+    private static readonly Pen OtherPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x4D, 0xA6, 0xFF)), 1));
+    private static readonly Brush CurrentFill = Frozen(new SolidColorBrush(Color.FromArgb(0x30, 0xF2, 0x8C, 0x28)));
+
+    private BitmapSource? _image;
+    private double _zoom = 1;
+    private PixelRect? _current;
+    private IReadOnlyList<PixelRect> _others = [];
+    private Point? _dragStart;
+    private PixelRect? _dragBox;
+
+    /// <summary>Raised when the player finishes dragging a box, in screenshot pixels.</summary>
+    public event EventHandler<PixelRect>? BoxDrawn;
+
+    /// <summary>Raised when the player Ctrl+scrolls; the argument is the wheel delta.</summary>
+    public event EventHandler<int>? ZoomRequested;
+
+    public BitmapSource? Image
+    {
+        get => _image;
+        set
+        {
+            _image = value;
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    public double Zoom
+    {
+        get => _zoom;
+        set
+        {
+            _zoom = value;
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    public PixelRect? CurrentBox
+    {
+        get => _current;
+        set
+        {
+            _current = value;
+            InvalidateVisual();
+        }
+    }
+
+    public IReadOnlyList<PixelRect> OtherBoxes
+    {
+        get => _others;
+        set
+        {
+            _others = value ?? [];
+            InvalidateVisual();
+        }
+    }
+
+    private ImageViewMapper? Mapper => _image is null ? null : new ImageViewMapper(_image.PixelWidth, _image.PixelHeight, _zoom);
+
+    protected override Size MeasureOverride(Size availableSize) =>
+        _image is null ? new Size(0, 0) : new Size(_image.PixelWidth * _zoom, _image.PixelHeight * _zoom);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        if (_image is null || Mapper is not { } mapper)
+        {
+            return;
+        }
+        var bounds = new Rect(0, 0, _image.PixelWidth * _zoom, _image.PixelHeight * _zoom);
+        RenderOptions.SetBitmapScalingMode(this, _zoom > 1 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        dc.DrawImage(_image, bounds);
+        foreach (var other in _others)
+        {
+            var (x, y, w, h) = mapper.ToView(other);
+            dc.DrawRectangle(null, OtherPen, new Rect(x, y, w, h));
+        }
+        if ((_dragBox ?? _current) is { } shownBox)
+        {
+            var (x, y, w, h) = mapper.ToView(shownBox);
+            dc.DrawRectangle(CurrentFill, CurrentPen, new Rect(x, y, w, h));
+        }
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        if (_image is null)
+        {
+            return;
+        }
+        _dragStart = e.GetPosition(this);
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (_dragStart is { } start && Mapper is { } mapper)
+        {
+            var p = e.GetPosition(this);
+            _dragBox = mapper.BoxFromDrag(start.X, start.Y, p.X, p.Y);
+            InvalidateVisual();
+        }
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        if (_dragStart is null)
+        {
+            return;
+        }
+        var box = _dragBox;
+        _dragStart = null;
+        _dragBox = null;
+        ReleaseMouseCapture();
+        InvalidateVisual();
+        if (box is { } drawn)
+        {
+            BoxDrawn?.Invoke(this, drawn);
+        }
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            ZoomRequested?.Invoke(this, e.Delta);
+            e.Handled = true;
+        }
+    }
+
+    private static T Frozen<T>(T freezable) where T : Freezable
+    {
+        freezable.Freeze();
+        return freezable;
+    }
+}

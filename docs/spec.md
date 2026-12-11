@@ -33,6 +33,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 - **Buff favorites:** the game lets players pin chosen buffs to a movable "buff favorites" panel, and a pinned buff may show there instead of the main buff bar. Buff detection therefore searches both the buff bar and the favorites region, and a buff counts as present if it is found in either.
 - **UI size options:** the game offers three: "Default ratio", "Default ratio (with filter applied)" and "Ideal ratio", labelled `default`, `default-filtered` and `ideal`. Ideal ratio is slightly bigger than the other two; at 720p all three render the same size.
 - Recalibration is needed when the player changes resolution, UI scale or quickslot layout.
+- **Wizard (T12):** opened from the tray ("Calibrate..."). It takes a screenshot of the game (or a PNG from disk), asks the player for the in-game UI size, then one box per region, the icon-size box and one box per icon required by the enabled modules, and saves the profile for that client size + UI size. It offers to calibrate when the game's client size has no usable profile or an enabled module needs more; at 1280x720 the three UI sizes share one profile. Icons must be boxed from a fresh, undarkened icon.
 
 ## Out of scope
 

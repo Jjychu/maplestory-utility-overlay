@@ -16,10 +16,11 @@ internal sealed record TrayMenuItem(string Text, Action? OnClick = null, bool Is
 /// </summary>
 internal static class TrayMenu
 {
-    public static IReadOnlyList<TrayMenuItem> Build(OverlayController overlay, Action showSettings, Action quit)
+    public static IReadOnlyList<TrayMenuItem> Build(OverlayController overlay, Action showSettings, Action showCalibration, Action quit)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(showSettings);
+        ArgumentNullException.ThrowIfNull(showCalibration);
         ArgumentNullException.ThrowIfNull(quit);
 
         var modules = overlay.Modules
@@ -35,6 +36,7 @@ internal static class TrayMenu
             new TrayMenuItem("Modules", Children: modules),
             new TrayMenuItem("Edit layout", () => overlay.SetEditLayout(!overlay.IsEditingLayout), overlay.IsEditingLayout),
             new TrayMenuItem("Settings...", showSettings),
+            new TrayMenuItem("Calibrate...", showCalibration),
             TrayMenuItem.Separator,
             new TrayMenuItem("Quit", quit),
         ];
