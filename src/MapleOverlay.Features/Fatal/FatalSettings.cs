@@ -4,8 +4,8 @@ using System.Runtime.CompilerServices;
 namespace MapleOverlay.Features.Fatal;
 
 /// <summary>
-/// The Fatal tracker's settings. The settings view binds to it and the module reacts to changes.
-/// Not persisted yet: saving/loading through the settings store is connected once that store exists (T4).
+/// The Fatal tracker's settings. The settings view binds to it, the module reacts to changes and saves them
+/// to its settings section (the "fatal" section of the settings file).
 /// </summary>
 public sealed class FatalSettings : INotifyPropertyChanged
 {
@@ -38,6 +38,15 @@ public sealed class FatalSettings : INotifyPropertyChanged
     {
         get => _playSoundAtZero;
         set => Set(ref _playSoundAtZero, value);
+    }
+
+    /// <summary>Copies every setting from <paramref name="other"/>, raising change notifications for those that differ.</summary>
+    public void CopyFrom(FatalSettings other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        Enabled = other.Enabled;
+        IconSize = other.IconSize;
+        PlaySoundAtZero = other.PlaySoundAtZero;
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

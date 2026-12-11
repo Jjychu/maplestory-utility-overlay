@@ -65,7 +65,16 @@ public sealed class FatalModule : IFeatureModule
     public void Initialize(IModuleContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (_context is not null)
+        {
+            throw new InvalidOperationException("Initialize can only be called once.");
+        }
         _context = context;
+
+        // Load the saved settings into the instance the settings view binds to, then save every later change.
+        Settings.CopyFrom(context.Settings.Get<FatalSettings>());
+        Widget.Size = Settings.IconSize;
+        Settings.PropertyChanged += (_, _) => context.Settings.Set(Settings);
     }
 
     public void Start()
