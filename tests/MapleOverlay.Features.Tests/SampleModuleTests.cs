@@ -1,4 +1,5 @@
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Features.Sample;
@@ -42,5 +43,7 @@ public class SampleModuleTests
         public IClock Clock { get; } = new FakeClock();
 
         public ISettingsSection Settings { get; } = new InMemorySettingsSection("sample");
+
+        public IAlertServices Alerts { get; } = new FakeAlertServices();
     }
 }

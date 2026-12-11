@@ -52,7 +52,7 @@ public class SettingsPageTests
             registry.Register(b);
             var bus = new EventBus(new ManualUiDispatcher());
 
-            registry.StartAll(m => new ModuleContext(bus, new FakeClock(), store.Module(m.Id)));
+            registry.StartAll(m => new ModuleContext(bus, new FakeClock(), store.Module(m.Id), new FakeAlertServices()));
             a.Context!.Settings.Set(new Counter { Value = 1 });
             b.Context!.Settings.Set(new Counter { Value = 2 });
 

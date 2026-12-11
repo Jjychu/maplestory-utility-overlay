@@ -1,10 +1,11 @@
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 
 namespace MapleOverlay.Core;
 
 /// <summary>
-/// Everything a feature module may use. Alert services are added by a later task (T5).
+/// Everything a feature module may use.
 /// </summary>
 public interface IModuleContext
 {
@@ -19,4 +20,7 @@ public interface IModuleContext
     /// <c>Settings.Get&lt;FatalSettings&gt;()</c> and <c>Settings.Set(updated)</c>. Set saves immediately.
     /// </summary>
     ISettingsSection Settings { get; }
+
+    /// <summary>Shared banner, screen flash and sound, styled by the user's alert settings.</summary>
+    IAlertServices Alerts { get; }
 }

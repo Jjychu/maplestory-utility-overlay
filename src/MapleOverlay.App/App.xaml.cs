@@ -1,9 +1,11 @@
 using System.Windows;
+using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Settings;
 using MapleOverlay.App.Tray;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Core.Threading;
@@ -37,7 +39,8 @@ public partial class App : Application
 
         // Stub until T9 wires the capture service's tracker; covers the primary monitor.
         _gameWindow = StubGameWindowTracker.PrimaryMonitor();
-        _overlay = StartOverlay(Settings, _gameWindow, module => new ModuleContext(bus, clock, Settings.Module(module.Id)));
+        var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared);
+        _overlay = StartOverlay(Settings, _gameWindow, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts));
         _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, Shutdown), ShowSettings);
     }
 
