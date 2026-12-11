@@ -15,6 +15,12 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
     private double _size = FatalSettings.DefaultIconSize;
     private double _darkFraction;
     private ImageSource? _icon;
+    private ImageSource? _cover;
+    private double _iconAspect = 1;
+    private ImageSource? _digitsImage;
+    private double _digitsWidth;
+    private double _digitsHeight;
+    private const double DigitHeightFraction = 0.42;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -33,6 +39,7 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
             if (Set(ref _secondsRemaining, value))
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CountdownText)));
+                UpdateDigits();
             }
         }
     }
@@ -54,7 +61,7 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
         {
             if (Set(ref _size, value))
             {
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DarkHeight)));
+                NotifyGeometry();
             }
         }
     }
@@ -83,12 +90,48 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
             if (Set(ref _darkFraction, value))
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DarkHeight)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IconCoverHeight)));
             }
         }
     }
 
-    /// <summary>Height of the dark cover over the bottom of the widget.</summary>
+    /// <summary>Height of the dark cover over the bottom of the widget (placeholder tile).</summary>
     public double DarkHeight => Size * DarkFraction;
+
+    /// <summary>Black silhouette of the trimmed icon, drawn bottom-up as the darkening cover. Null without an icon.</summary>
+    public ImageSource? Cover
+    {
+        get => _cover;
+        private set => Set(ref _cover, value);
+    }
+
+    /// <summary>Width of the (aspect-preserving) icon inside the square widget.</summary>
+    public double IconWidth => _iconAspect >= 1 ? Size : Size * _iconAspect;
+
+    /// <summary>Height of the (aspect-preserving) icon inside the square widget.</summary>
+    public double IconHeight => _iconAspect >= 1 ? Size / _iconAspect : Size;
+
+    /// <summary>Height of the dark cover over the bottom of the icon.</summary>
+    public double IconCoverHeight => IconHeight * DarkFraction;
+
+    /// <summary>The countdown as pixel digits (nearest-neighbor scaled by <see cref="DigitsWidth"/> x <see cref="DigitsHeight"/>); null when there are none.</summary>
+    public ImageSource? DigitsImage
+    {
+        get => _digitsImage;
+        private set => Set(ref _digitsImage, value);
+    }
+
+    public double DigitsWidth
+    {
+        get => _digitsWidth;
+        private set => Set(ref _digitsWidth, value);
+    }
+
+    public double DigitsHeight
+    {
+        get => _digitsHeight;
+        private set => Set(ref _digitsHeight, value);
+    }
 
     /// <summary>Shows <paramref name="image"/> (BGRA) as the icon; null, or an unusable image, goes back to the placeholder.</summary>
     public void SetIcon(TemplateImageData? image)
@@ -96,12 +139,56 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
         if (image is null || image.Width <= 0 || image.Height <= 0 || image.Bgra.Length < (long)image.Width * image.Height * 4)
         {
             Icon = null;
+            Cover = null;
+            _iconAspect = 1;
+            NotifyGeometry();
             return;
         }
+        var trimmed = IconTrimmer.Trim(image);
+        _iconAspect = (double)trimmed.Width / trimmed.Height;
+        Cover = ToBitmap(IconTrimmer.Silhouette(trimmed, CoverOpacity));
+        Icon = ToBitmap(trimmed);
+        NotifyGeometry();
+    }
+
+    /// <summary>Opacity of the darkening cover (matches the placeholder's #A6 black).</summary>
+    public const double CoverOpacity = 0.65;
+
+    private static BitmapSource ToBitmap(TemplateImageData image)
+    {
         var bitmap = BitmapSource.Create(
             image.Width, image.Height, 96, 96, PixelFormats.Bgra32, null, image.Bgra.ToArray(), image.Width * 4);
         bitmap.Freeze();
-        Icon = bitmap;
+        return bitmap;
+    }
+
+    private void NotifyGeometry()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DarkHeight)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IconWidth)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IconHeight)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IconCoverHeight)));
+        UpdateDigits();
+    }
+
+    /// <summary>Rebuilds the pixel digits; their scale is a whole number of widget units per font pixel, giving about 42% of the icon height.</summary>
+    private void UpdateDigits()
+    {
+        var pixels = PixelDigits.Render(CountdownText);
+        if (pixels.Width == 0)
+        {
+            DigitsImage = null;
+            DigitsWidth = DigitsHeight = 0;
+            return;
+        }
+        var scale = Math.Max(1, Math.Round(DigitHeightFraction * IconHeight / PixelDigits.GlyphHeight));
+        var bitmap = BitmapSource.Create(
+            pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null,
+            pixels.ToBgra(PixelDigits.FillColor, PixelDigits.OutlineColor), pixels.Width * 4);
+        bitmap.Freeze();
+        DigitsImage = bitmap;
+        DigitsWidth = pixels.Width * scale;
+        DigitsHeight = pixels.Height * scale;
     }
 
     public void Show(TimeSpan remaining)

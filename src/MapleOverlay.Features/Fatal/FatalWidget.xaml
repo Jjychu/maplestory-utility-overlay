@@ -16,7 +16,7 @@
 
     <Grid>
         <!-- Placeholder icon drawn in XAML (no game art is shipped): a dark tile with an hourglass and "DAM". -->
-        <Viewbox Stretch="Uniform">
+        <Viewbox Stretch="Uniform" RenderOptions.EdgeMode="Aliased">
             <Viewbox.Style>
                 <Style TargetType="Viewbox">
                     <Style.Triggers>
@@ -42,15 +42,36 @@
             </Grid>
         </Viewbox>
 
-        <!-- The player's own Fatal icon (from their calibration), when there is one. -->
-        <Image Source="{Binding Icon}" Stretch="Uniform" />
+        <!-- Placeholder darkening (only without the player's icon). -->
+        <Rectangle Fill="#A6000000" VerticalAlignment="Bottom" Height="{Binding DarkHeight}">
+            <Rectangle.Style>
+                <Style TargetType="Rectangle">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Rectangle.Style>
+        </Rectangle>
 
-        <!-- Darkens from the bottom up as the countdown runs. -->
-        <Rectangle Fill="#A6000000" VerticalAlignment="Bottom" Height="{Binding DarkHeight}" />
+        <!-- The player's own Fatal icon (trimmed to the icon, from their calibration), crisp at any size. -->
+        <Grid Width="{Binding IconWidth}" Height="{Binding IconHeight}"
+              HorizontalAlignment="Center" VerticalAlignment="Center"
+              UseLayoutRounding="True" SnapsToDevicePixels="True">
+            <Image Source="{Binding Icon}" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+            <!-- Darkens from the bottom up as the countdown runs, following the icon's shape. -->
+            <Grid VerticalAlignment="Bottom" Height="{Binding IconCoverHeight}" ClipToBounds="True">
+                <Image Source="{Binding Cover}" Stretch="Fill" VerticalAlignment="Bottom"
+                       Width="{Binding IconWidth}" Height="{Binding IconHeight}"
+                       RenderOptions.BitmapScalingMode="NearestNeighbor" />
+            </Grid>
+        </Grid>
 
-        <!-- Countdown on top of the icon, like the game's buff timers: golden fill, dark outline. -->
-        <Viewbox Stretch="Uniform" Margin="2" Visibility="{Binding ShowDigits, Converter={StaticResource BoolToVisibility}}">
-            <local:OutlinedText Text="{Binding CountdownText}" Fill="#FFFFD01E" Stroke="#FF1A1208" StrokeThickness="5" TextFontSize="40" />
-        </Viewbox>
+        <!-- Countdown on top of the icon: small blocky digits like the game's buff timers. -->
+        <Image Source="{Binding DigitsImage}" Width="{Binding DigitsWidth}" Height="{Binding DigitsHeight}" Stretch="Fill"
+               HorizontalAlignment="Center" VerticalAlignment="Center"
+               RenderOptions.BitmapScalingMode="NearestNeighbor" UseLayoutRounding="True" SnapsToDevicePixels="True"
+               Visibility="{Binding ShowDigits, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
 </UserControl>
