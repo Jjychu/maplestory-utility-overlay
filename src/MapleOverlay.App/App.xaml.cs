@@ -150,6 +150,7 @@ public partial class App : Application
             Settings!.Global(CalibrationSettings.SectionKey),
             EnabledRequirements,
             new GameScreenshotSource(_clock ?? new SystemClock()));
+        WindowOrder.Track(_calibrationWindow);
         _calibrationWindow.Closed += (_, _) => _calibrationWindow = null;
         _calibrationWindow.Saved += (_, _) =>
         {
@@ -184,6 +185,7 @@ public partial class App : Application
             return;
         }
         _settingsWindow = new SettingsWindow(SettingsPage.FromModules(_modules?.Modules ?? []));
+        WindowOrder.Track(_settingsWindow);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         WindowOrder.BringToFront(_settingsWindow);

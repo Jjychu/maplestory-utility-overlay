@@ -191,9 +191,11 @@ internal partial class OverlayWindow : Window, IOverlayView
         {
             return;
         }
-        // Also re-asserts topmost, in case the game raised itself.
+        // Also re-asserts topmost, in case the game raised itself; but not while one of our own windows (settings,
+        // calibration) is in front, which would put the overlay's widgets on top of it.
+        var ownWindowInFront = NativeMethods.GetForegroundProcessId() == Environment.ProcessId;
         NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, b.X, b.Y, b.Width, b.Height,
-            NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);
+            NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER | (ownWindowInFront ? NativeMethods.SWP_NOZORDER : 0));
     }
 
     private void PlaceAll()

@@ -61,7 +61,7 @@ public sealed record PixelImage(int Width, int Height, byte[] Cells)
 /// A built-in 5x7 bitmap font for 0-9 (the blocky glyphs of the first pixel look) with a golden fill and a 1-pixel
 /// dark outline, drawn a little smoother: the glyphs are rendered on a <see cref="Supersample"/>x grid. Diagonal steps
 /// are smoothed with the Scale2x rule (a pixel's corner is cut where two neighbouring edges meet at a diagonal), and
-/// the outline is a rounded dilation of the result, so steps are half as coarse as the 5x7 grid but edges stay crisp.
+/// the outline (1.5 glyph pixels thick) is a rounded dilation of the result, so steps are half as coarse as the 5x7 grid but edges stay crisp.
 /// The widget scales the image with mild linear smoothing.
 /// </summary>
 public static class PixelDigits
@@ -71,8 +71,14 @@ public static class PixelDigits
     public const int Spacing = 1;
     public const int Outline = 1;
 
+    /// <summary>Thickness of the dark outline in image pixels (1.5 glyph pixels at 2x supersampling).</summary>
+    public const int OutlineReach = 3;
+
     /// <summary>Resolution multiplier of the rendered image relative to the glyph grid (the outline is this many image pixels thick).</summary>
     public const int Supersample = 2;
+
+    /// <summary>Horizontal squeeze applied when the digit image is drawn (the game's digits are narrower than the 5x7 grid's proportions).</summary>
+    public const double WidthScale = 0.85;
 
     /// <summary>Bright yellow fill (#FFE23A).</summary>
     public const uint FillColor = 0xFFFFE23A;
@@ -82,7 +88,7 @@ public static class PixelDigits
 
     private static readonly string[][] Glyphs =
     [
-        ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+        ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
         ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
         ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
         ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
@@ -126,11 +132,18 @@ public static class PixelDigits
             }
         }
 
-        var fill = Scale2x(grid, gw, gh);
-        int w = gw * 2, h = gh * 2;
+        var scaled = Scale2x(grid, gw, gh);
+        // Outline: every pixel within a disc of OutlineReach image pixels of the fill (rounded corners). The canvas gets
+        // a margin so a reach larger than the glyph grid's own outline margin isn't cut off (the image is cropped to its ink below).
+        var reach = OutlineReach;
+        var pad = Math.Max(0, reach - Outline * Supersample);
+        int sw = gw * 2, w = sw + 2 * pad, h = gh * 2 + 2 * pad;
+        var fill = new bool[w * h];
+        for (var y = 0; y < gh * 2; y++)
+        {
+            Array.Copy(scaled, y * sw, fill, (y + pad) * w + pad, sw);
+        }
         var cells = new byte[w * h];
-        // Outline: every pixel within a disc of Outline * Supersample pixels of the fill (rounded corners).
-        var reach = Outline * Supersample;
         for (var y = 0; y < h; y++)
         {
             for (var x = 0; x < w; x++)
