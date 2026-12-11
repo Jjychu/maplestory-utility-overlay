@@ -92,3 +92,8 @@ Read the remaining-time countdown on a buff icon and publish `BuffTimerRead`. De
 
 ### T16. Rebuff reminder module (needs T5, T14, T15)
 In `Features/Rebuff`: player picks watched buffs and warn-before seconds per buff. During a boss fight, warn when a watched buff's timer falls under its threshold or the buff disappears. Uses shared alerts. Unit tests with fake events and clock.
+
+## Future ideas (not scheduled)
+
+### Per-character profiles
+Today settings and calibration are global (calibration is per client size + UI size). Players with several characters will want separate settings per character: which skills the notifier watches, glow styles, Fatal and rebuff options, widget layout. Idea: a profile per character, chosen manually at first. Later, detect a log-in to a different character by reading the character name from the screen (screen-reading only, like the other detectors; likely a calibrated name region plus a template or digit/letter reader) and switch profiles automatically, with a prompt when the name is unknown. Open questions: what is stored per profile versus shared (calibration, global options), how profiles are named and stored on disk (character names are personal data: keep them local, never in the repo, logs or bug reports), and how to behave while the name can't be read (keep the last profile).
