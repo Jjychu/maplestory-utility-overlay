@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Built:** nothing yet. The repo has only a README.
+- **Built:** no code yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p; see its README).
 - **In progress:** project docs (this file, spec.md, CLAUDE.md). Solution structure and module interface agreed (see briefs/solution-structure.md).
 - **Next:** follow [roadmap.md](roadmap.md), starting with T1 (solution skeleton). First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
 
@@ -40,6 +40,8 @@
 | 2026-12-10 | Use a hand-made dev calibration profile until the wizard exists | Detectors and Fatal can be built in parallel with the wizard | Building the wizard first and blocking detector work on it |
 | 2026-12-10 | Detector tests use golden screenshots from the maintainer as fixtures, at 2+ resolutions/UI scales where possible | Proves detection works across scales without shipping images | Synthetic images only; no detector tests |
 | 2026-12-10 | GitHub Actions on Windows is the build/test gate; capture, overlay and wiring are also tested by hand in game | Cloud chats run on Linux and can't run WPF or capture | Linux-only CI |
+| 2026-12-11 | Golden screenshots are full-size lossless PNG game screenshots in `tests/fixtures/screenshots/`, with names, guild tags, other players' names and chat blurred | Detectors see native pixels; blurring keeps personal info out of the public repo | Frames from screen recordings (the first recordings were downscaled to half size and chroma-subsampled) |
+| 2026-12-11 | Calibration includes an optional buff favorites region; buff detection searches it as well as the main buff bar | Players can pin buffs (Fatal included) to a movable favorites panel, where they show instead of the main bar | Main buff bar only (would miss Fatal for players who use favorites); requiring players to unpin buffs |
 
 ## Known issues
 
@@ -52,6 +54,8 @@
 - The game's optional "flash during the last 5 s of cooldown" setting also makes quickslot icons flash, but dimmer than the ready flash. The skill detector must use a brightness threshold that tells them apart.
 - Reading the buff icon's countdown means recognizing small digits on the icon; this may need digit templates captured during calibration or OCR *(inferred)*.
 - Calibration templates are tied to the player's resolution, UI scale and quickslot layout; changing any of them means recalibrating.
+- Measured on the golden screenshots: the white ready flash peaks around 230–250 mean grey per icon, while the last-5 s blink only moves between about 60 and 100. The full table is in `tests/fixtures/screenshots/README.md`.
+- Screen recordings make poor fixtures unless OBS's base and output resolution match the game and the color format is RGB; plain PNG screenshots are simpler.
 
 ## Open questions
 

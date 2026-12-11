@@ -64,10 +64,10 @@ Shared services in Core/App behind interfaces on `IModuleContext`: banner (style
 In `MapleOverlay.Calibration`: `CalibrationProfile` and `IconTemplate` per spec data model, save/load per resolution+UI scale, regions stored relative to the game client area. Collect calibration requirements from enabled modules. Add a hand-editable dev profile + tool/script that crops templates from a screenshot by coordinates, so detectors and features can be built before the wizard (T12).
 
 ### T7. Buff bar detector (needs T6)
-In `MapleOverlay.Vision`: template-match the profile's buff icon templates inside the buff bar region each frame; publish `BuffAppeared`/`BuffDisappeared` with debounce so a single missed frame doesn't flicker. Golden-screenshot tests (buff present, absent, partially covered). Keep CPU low: search only the region, grayscale, cached templates.
+In `MapleOverlay.Vision`: template-match the profile's buff icon templates inside the buff bar region and, if calibrated, the buff favorites region each frame (present if found in either); publish `BuffAppeared`/`BuffDisappeared` with debounce so a single missed frame doesn't flicker. Golden-screenshot tests (buff present, absent, partially covered). Keep CPU low: search only the region, grayscale, cached templates.
 
 ### T8. Fatal tracker module (logic + widget, fake events)
-In `Features/Fatal`: declare its calibration needs (buff bar + Fatal icon). On Fatal `BuffAppeared`, record trigger start; show the Fatal icon with a countdown to next trigger (last start + 30 s); reset on each new trigger; hide when the buff stops showing up. Widget + settings view (enable, size, optional sound at 0). Unit-test timing with the fake clock and fake events only; no detector dependency.
+In `Features/Fatal`: declare its calibration needs (buff bar, optional buff favorites region, Fatal icon). On Fatal `BuffAppeared`, record trigger start; show the Fatal icon with a countdown to next trigger (last start + 30 s); reset on each new trigger; hide when the buff stops showing up. Widget + settings view (enable, size, optional sound at 0). Unit-test timing with the fake clock and fake events only; no detector dependency.
 
 ### T9. Live pipeline wiring (needs T2, T3, T7, T8) — milestone: Fatal works in game
 In App: wire Capture → detectors → event bus → modules → overlay, start/stop with the tray, pause detection when the game window is minimized or missing. Add a debug view (toggle) showing the capture region boxes and detector hits. Manual test checklist in the PR.
