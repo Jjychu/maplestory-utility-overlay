@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MapleOverlay.Core.Detection;
 
 namespace MapleOverlay.Capture.Tests;
@@ -95,15 +96,23 @@ public class CaptureServiceTests
     [Fact]
     public void Frame_rate_limits_how_often_the_source_is_asked()
     {
+        const double framesPerSecond = 10;
         var source = new EndlessFrameSource();
-        using var service = new CaptureService(source, framesPerSecond: 10);
+        using var service = new CaptureService(source, framesPerSecond: framesPerSecond);
+        var clock = Stopwatch.StartNew();
 
         service.Start();
-        Thread.Sleep(550);
+        // Lower bound: the service really runs (waits for a condition, not a fixed sleep).
+        Assert.True(WaitUntil(() => source.Calls >= 3, TimeSpan.FromSeconds(10)), $"only {source.Calls} frames");
         service.Stop();
+        var elapsed = clock.Elapsed.TotalSeconds;
 
-        // 10 fps for ~0.55 s: about 6 frames. Generous bounds so a busy CI machine doesn't flake.
-        Assert.InRange(source.Calls, 2, 9);
+        // Upper bound, scaled to the real elapsed time so a slow or busy machine can't break it: frames are at
+        // least 1/fps apart and the first one is immediate, so a run of `elapsed` seconds holds at most
+        // elapsed * fps + 1 frames. An unthrottled loop would exceed this by orders of magnitude.
+        Assert.True(
+            source.Calls <= elapsed * framesPerSecond + 1,
+            $"{source.Calls} frames in {elapsed:F3} s at {framesPerSecond} fps");
     }
 
     [Fact]
@@ -112,13 +121,32 @@ public class CaptureServiceTests
         var source = new EndlessFrameSource();
         using var service = new CaptureService(source, framesPerSecond: CaptureOptions.MinFramesPerSecond);
         service.Start();
-        Thread.Sleep(100); // first frame taken; the next is 2 s away
+        // First frame is immediate; at the minimum rate the next one is due 2 s after it.
+        Assert.True(WaitUntil(() => source.Calls >= 1, TimeSpan.FromSeconds(10)), "no first frame");
 
-        service.FramesPerSecond = 60;
-        Thread.Sleep(500);
+        service.FramesPerSecond = CaptureOptions.MaxFramesPerSecond;
+
+        // At 60 fps five more frames take about 80 ms. The old schedule would not deliver the second one
+        // until 2 s after the first, so reaching 6 frames within 1.5 s proves the new rate was applied.
+        var reached = WaitUntil(() => source.Calls >= 6, TimeSpan.FromSeconds(1.5));
         service.Stop();
 
-        Assert.True(source.Calls > 5, $"only {source.Calls} frames");
+        Assert.True(reached, $"only {source.Calls} frames 1.5 s after raising the rate to 60 fps");
+    }
+
+    /// <summary>Polls until the condition holds or the timeout passes. Returns whether it held.</summary>
+    private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (clock.Elapsed > timeout)
+            {
+                return false;
+            }
+            Thread.Sleep(1);
+        }
+        return true;
     }
 
     [Theory]
