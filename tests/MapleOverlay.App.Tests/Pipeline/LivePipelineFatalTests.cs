@@ -1,0 +1,131 @@
+using System.IO;
+using MapleOverlay.App.Calibration;
+using MapleOverlay.App.Debug;
+using MapleOverlay.App.Overlay;
+using MapleOverlay.App.Pipeline;
+using MapleOverlay.Calibration;
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Detection;
+using MapleOverlay.Core.Events;
+using MapleOverlay.TestSupport;
+
+namespace MapleOverlay.App.Tests.Pipeline;
+
+/// <summary>Detector loading and the whole path from a frame to a module's event, on the golden screenshots.</summary>
+public sealed class LivePipelineFatalTests : IDisposable
+{
+    private const string Screenshot720 = "03_720p_boss-bar_buff-timers.png";
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "mapleoverlay-t9-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    private static TemplateImage Golden720() => TemplateImage.LoadPng(RepoFiles.Screenshot(Screenshot720));
+
+    private CalibrationProfileStore SaveDevProfile(string uiScale = "default")
+    {
+        var store = new CalibrationProfileStore(_root);
+        var profile = CalibrationProfileFiles.LoadDefinition(RepoFiles.DevProfile("720p-default.json"), Golden720());
+        // Re-key under the label under test.
+        store.Save(new CalibrationProfile(
+            new ProfileKey(profile.Key.ClientSize, uiScale), profile.IconSize, profile.Regions, profile.Templates));
+        return store;
+    }
+
+    private static CapturedFrame FrameOf(TemplateImage image, double seconds) =>
+        new(image.Width, image.Height, image.Width * 4, image.Pixels, TimeSpan.FromSeconds(seconds));
+
+    [Fact]
+    public void The_loader_builds_a_buff_bar_detector_from_the_saved_profile()
+    {
+        var loader = new ProfileDetectorLoader(SaveDevProfile(), () => "default");
+
+        var load = loader.Load(new PixelSize(1280, 720));
+
+        var detector = Assert.Single(load.Detectors);
+        Assert.Equal("buff-bar", detector.Id);
+        Assert.Equal("1280x720_default", load.Profile);
+        Assert.Contains(load.Regions, r => r.Id == KnownRegions.BuffBar);
+    }
+
+    [Fact]
+    public void At_720p_a_profile_saved_under_another_ui_size_still_applies()
+    {
+        var loader = new ProfileDetectorLoader(SaveDevProfile("ideal"), () => "default");
+
+        Assert.Single(loader.Load(new PixelSize(1280, 720)).Detectors);
+    }
+
+    [Fact]
+    public void Without_a_profile_for_the_size_there_are_no_detectors()
+    {
+        var loader = new ProfileDetectorLoader(SaveDevProfile(), () => "default");
+
+        var load = loader.Load(new PixelSize(1920, 1080));
+
+        Assert.Empty(load.Detectors);
+        Assert.Null(load.Profile);
+    }
+
+    [Fact]
+    public void A_corrupt_profile_gives_no_detectors_instead_of_throwing()
+    {
+        var store = SaveDevProfile();
+        File.WriteAllText(Path.Combine(store.DirectoryFor(new ProfileKey(new PixelSize(1280, 720), "default")), "profile.json"), "{ not json");
+        var loader = new ProfileDetectorLoader(store, () => "default");
+
+        Assert.Empty(loader.Load(new PixelSize(1280, 720)).Detectors);
+    }
+
+    [Fact]
+    public void A_profile_without_a_buff_bar_region_gives_no_buff_detector()
+    {
+        var profile = new CalibrationProfile(
+            new ProfileKey(new PixelSize(1280, 720), "default"), new PixelSize(32, 32),
+            new Dictionary<string, MapleOverlay.Calibration.PixelRect>(), []);
+
+        Assert.Null(DetectorFactory.CreateBuffBar(profile));
+    }
+
+    [Fact]
+    public void Fatal_appears_on_the_first_frame_that_shows_it_and_the_debug_snapshot_shows_the_hit()
+    {
+        var store = SaveDevProfile();
+        var bus = new RecordingEvents();
+        var pipeline = new DetectionPipeline(bus);
+        var tracker = new StubGameWindowTracker(GameStates.Visible());
+        var controller = new PipelineController(
+            tracker, new FakeCaptureRunner(), new ProfileDetectorLoader(store, () => "default"), pipeline);
+        controller.Start();
+        Assert.Equal(PipelineStatus.Running, controller.Status);
+
+        pipeline.OnFrame(FrameOf(Golden720(), 2.5));
+
+        var appeared = Assert.IsType<BuffAppeared>(Assert.Single(bus.Events));
+        Assert.Equal("fatal", appeared.BuffId);
+        Assert.Equal(TimeSpan.FromSeconds(2.5), appeared.Timestamp);
+
+        var snapshot = DebugSnapshot.Create(controller);
+        Assert.Contains(snapshot.Boxes, b => b.Kind == DebugBoxKind.Region && b.Label == KnownRegions.BuffBar);
+        var hit = Assert.Single(snapshot.Boxes, b => b.Kind == DebugBoxKind.Hit);
+        Assert.StartsWith("fatal ", hit.Label);
+        Assert.Contains(snapshot.Lines, l => l.StartsWith("fatal: present", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Frames_of_another_size_are_skipped_without_events()
+    {
+        var bus = new RecordingEvents();
+        var pipeline = new DetectionPipeline(bus);
+        pipeline.SetDetectors(new ProfileDetectorLoader(SaveDevProfile(), () => "default").Load(new PixelSize(1280, 720)).Detectors);
+
+        pipeline.OnFrame(Frames.Blank(640, 360));
+
+        Assert.Empty(bus.Events);
+    }
+}

@@ -64,6 +64,7 @@ Capture  ──frames──▶  Detectors  ──events──▶  Feature module
 - **Detectors:** shared, reusable readers for screen regions (buff bar, quickslots, in-game notifier). They turn pixels into events like "buff X appeared/disappeared" or "skill Y ready".
 - **Feature modules:** each feature implements a common interface (enable/disable, settings, handle events, render its widget). Adding a feature means adding a module, not changing the core.
 - **Overlay window:** a transparent, always-on-top, click-through WPF window aligned to the game window, which hosts each module's widgets.
+- **Live pipeline (T9):** the App follows the game window with the capture tracker, captures only while detection is on, the game is visible and a calibration exists, builds the buff bar detector from the saved profile, and sends its events through the event bus to the modules. The tray has Detection (start/stop) and Debug view (calibrated regions and detector hits drawn over the game) items.
 - **Settings:** per-user config file with enabled modules, watched skills/buffs, alert style, sound, and widget positions.
 
 ### Solution layout
