@@ -11,7 +11,7 @@ A Windows desktop overlay that sits on top of the MapleStory (GMS, PC) window an
 The overlay is a host for independent **feature modules**. Initial modules, in priority order:
 
 1. **Fatal tracker**
-   - Watches the buff bar for the Fatal (special node) buff icon.
+   - Watches the buff regions (main buff bar and, if used, the buff favorites panel) for the Fatal (special node) buff icon, shown as a "DAM" hourglass icon.
    - When the buff appears, shows a Fatal icon on the overlay with a countdown to the next trigger.
    - Fatal triggers every **30 seconds, measured from the start of the previous trigger**.
 2. **Better skill notifier**
@@ -23,13 +23,14 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 3. **Rebuff reminder** *(lower priority)*
    - Only a few buffs need this: ones that don't last a whole boss fight.
    - A boss fight is in progress while the boss HP bar is on screen.
-   - Detects when a watched buff disappears from the buff bar mid boss fight and prompts the player to rebuff.
+   - Detects when a watched buff disappears from the buff regions mid boss fight and prompts the player to rebuff.
    - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.
 
 ## Calibration (resolution and UI scale)
 
 - Must work at any resolution and UI scale.
-- Instead of shipping fixed icon images, the app has a calibration step where the player draws boxes on a screenshot of their game: the buff bar region, the quickslot region, the boss HP bar region *(inferred)*, one box marking the icon size, and the skills/buffs they want watched. Templates are captured from the player's own screen, so they match the player's scale.
+- Instead of shipping fixed icon images, the app has a calibration step where the player draws boxes on a screenshot of their game: the buff bar region, the buff favorites region (optional, only if the player uses buff favorites), the quickslot region, the boss HP bar region *(inferred)*, one box marking the icon size, and the skills/buffs they want watched. Templates are captured from the player's own screen, so they match the player's scale.
+- **Buff favorites:** the game lets players pin chosen buffs to a movable "buff favorites" panel, and a pinned buff may show there instead of the main buff bar. Buff detection therefore searches both the buff bar and the favorites region, and a buff counts as present if it is found in either.
 - Recalibration is needed when the player changes resolution, UI scale or quickslot layout.
 
 ## Out of scope
@@ -90,8 +91,8 @@ tests/
 
 - `AppSettings`: global options plus a settings block per module.
 - `FeatureModule`: id, name, enabled, settings, widget.
-- `CalibrationProfile`: resolution, UI scale, buff bar region, quickslot region, boss HP bar region, icon size, captured templates.
-- `IconTemplate`: id, name, reference image captured during calibration, the region it's found in (buff bar / quickslot).
+- `CalibrationProfile`: resolution, UI scale, buff bar region, buff favorites region (optional), quickslot region, boss HP bar region, icon size, captured templates.
+- `IconTemplate`: id, name, reference image captured during calibration, the region it's found in (buff regions / quickslot).
 - `WatchedSkill`: quickslot position, icon template, banner on/off, flash on/off, sound.
 - `FatalState`: last trigger time; next trigger = last trigger + 30 s.
 - `WatchedBuff` (rebuff): icon template, warn-before seconds (set by player).

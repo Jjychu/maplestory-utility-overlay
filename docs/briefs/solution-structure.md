@@ -45,7 +45,7 @@ The solution and namespaces are named `MapleOverlay`.
 ### Module interface (sketch)
 
 - `IFeatureModule`: `Id`, `DisplayName`, `Initialize(IModuleContext)`, `Start()`, `Stop()`, `CreateWidget()`, `CreateSettingsView()`.
-- **Calibration requirements:** each module declares the screen regions and icon templates it needs (e.g. Fatal needs the buff bar and the Fatal icon). The calibration wizard builds its steps from the enabled modules' requirements.
+- **Calibration requirements:** each module declares the screen regions and icon templates it needs (e.g. Fatal needs the buff bar, the optional buff favorites region, and the Fatal icon). The calibration wizard builds its steps from the enabled modules' requirements.
 - **`IModuleContext`** gives a module:
   - an event stream: `BuffAppeared`, `BuffDisappeared`, `BuffTimerRead`, `SkillReady`, `BossFightStarted`, `BossFightEnded`;
   - shared alert services: banner, screen flash, sound;

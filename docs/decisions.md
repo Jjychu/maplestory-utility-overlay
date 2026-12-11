@@ -41,6 +41,7 @@
 | 2026-12-10 | Detector tests use golden screenshots from the maintainer as fixtures, at 2+ resolutions/UI scales where possible | Proves detection works across scales without shipping images | Synthetic images only; no detector tests |
 | 2026-12-10 | GitHub Actions on Windows is the build/test gate; capture, overlay and wiring are also tested by hand in game | Cloud chats run on Linux and can't run WPF or capture | Linux-only CI |
 | 2026-12-11 | Golden screenshots are full-size lossless PNG game screenshots in `tests/fixtures/screenshots/`, with names, guild tags, other players' names and chat blurred | Detectors see native pixels; blurring keeps personal info out of the public repo | Frames from screen recordings (the first recordings were downscaled to half size and chroma-subsampled) |
+| 2026-12-11 | Calibration includes an optional buff favorites region; buff detection searches it as well as the main buff bar | Players can pin buffs (Fatal included) to a movable favorites panel, where they show instead of the main bar | Main buff bar only (would miss Fatal for players who use favorites); requiring players to unpin buffs |
 
 ## Known issues
 
