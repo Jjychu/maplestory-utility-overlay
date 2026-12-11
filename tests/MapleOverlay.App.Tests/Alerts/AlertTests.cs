@@ -56,6 +56,22 @@ public class GlowLayoutTests
         Assert.Equal((GlowLayout.MaxSpread, GlowLayout.MaxRing), (huge.Spread, huge.Ring));
     }
 
+    [Theory]
+    [InlineData(3000, 150, 2550)] // default: quick fade-in, long hold, fade out over the last 450 ms
+    [InlineData(10000, 150, 9550)]
+    [InlineData(1125, 150, 675)]
+    [InlineData(500, 75, 300)] // short glows shrink both fades but still hold
+    [InlineData(100, 15, 60)]
+    public void The_glow_lingers_and_fades_out_at_the_end(int total, int fadeInEnd, int fadeOutStart)
+    {
+        var timeline = GlowTimeline.For(TimeSpan.FromMilliseconds(total));
+
+        Assert.Equal(TimeSpan.FromMilliseconds(fadeInEnd), timeline.FadeInEnd);
+        Assert.Equal(TimeSpan.FromMilliseconds(fadeOutStart), timeline.FadeOutStart);
+        Assert.Equal(TimeSpan.FromMilliseconds(total), timeline.Total);
+        Assert.True(timeline.FadeInEnd < timeline.FadeOutStart);
+    }
+
     [Fact]
     public void An_empty_box_gets_no_glow()
     {

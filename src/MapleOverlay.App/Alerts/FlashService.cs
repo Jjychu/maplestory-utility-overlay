@@ -46,11 +46,37 @@ internal static class GlowLayout
     }
 }
 
+/// <summary>When the glow is fully in and when it starts fading out, for a given total length.</summary>
+internal readonly record struct GlowTimeline(TimeSpan FadeInEnd, TimeSpan FadeOutStart, TimeSpan Total)
+{
+    /// <summary>Fade-in length for a normal glow: quick, so it still catches the eye.</summary>
+    public static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>Fade-out length for a normal glow: the glow lingers, then fades over this.</summary>
+    public static readonly TimeSpan FadeOut = TimeSpan.FromMilliseconds(450);
+
+    /// <summary>
+    /// Fade in over 150 ms, hold at full strength, fade out over the last 450 ms. Glows too short for that
+    /// (under 1 s) shrink both fades to 15 % and 40 % of the length, so there is always a hold.
+    /// </summary>
+    public static GlowTimeline For(TimeSpan total)
+    {
+        if (total <= TimeSpan.Zero)
+        {
+            total = TimeSpan.FromMilliseconds(1);
+        }
+        var fadeIn = TimeSpan.FromTicks(Math.Min(FadeIn.Ticks, (long)(total.Ticks * 0.15)));
+        var fadeOut = TimeSpan.FromTicks(Math.Min(FadeOut.Ticks, (long)(total.Ticks * 0.4)));
+        return new GlowTimeline(fadeIn, total - fadeOut, total);
+    }
+}
+
 /// <summary>
 /// A coloured glow around a box of the game's client area (a watched skill's quickslot cell), like the Kanna skip
-/// effect: a ring hugging the box with a soft halo, pulsing twice over the configured length at the configured
-/// strength, then gone. Each glow is its own click-through, never-activated window; a new glow on the same box
-/// restarts it, glows on other boxes stay. Calls from other threads are marshalled to the UI thread.
+/// effect: a ring hugging the box with a soft halo that fades in quickly, lingers at the configured strength for
+/// most of the configured length, then fades out (<see cref="GlowTimeline"/>). Each glow is its own click-through,
+/// never-activated window; a new glow on the same box (the same skill ready again) replaces and restarts it instead
+/// of stacking, while glows on other boxes stay. Calls from other threads are marshalled to the UI thread.
 /// </summary>
 internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher) : IFlashService
 {
@@ -95,18 +121,19 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         root.Children.Add(BuildGlow(color, glow, scale));
 
         var intensity = current.FlashIntensity;
-        var animation = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(current.FlashMilliseconds) };
-        animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
-        animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromPercent(0.1)));
-        animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity * 0.35, KeyTime.FromPercent(0.35)));
-        animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromPercent(0.5)));
-        animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
+        var timeline = GlowTimeline.For(TimeSpan.FromMilliseconds(current.FlashMilliseconds));
+        var animation = new DoubleAnimationUsingKeyFrames { Duration = timeline.Total };
+        animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromTimeSpan(timeline.FadeInEnd)));
+        animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromTimeSpan(timeline.FadeOutStart)));
+        animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(timeline.Total)));
         animation.Completed += (_, _) =>
         {
-            window.Close();
+            // A glow replaced by a newer one on the same box was already closed; leave the newer one alone.
             if (_windows.TryGetValue(target, out var shown) && ReferenceEquals(shown, window))
             {
                 _windows.Remove(target);
+                window.Close();
             }
         };
         root.BeginAnimation(UIElement.OpacityProperty, animation);

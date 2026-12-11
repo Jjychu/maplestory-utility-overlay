@@ -170,6 +170,23 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void The_same_skill_ready_again_glows_on_the_same_cell_so_the_glow_restarts()
+    {
+        StartModule();
+        var a = _module.Settings.AddSkill("A")!;
+        var b = _module.Settings.AddSkill("B")!;
+        _images.Set(a.Id, Cell(CellR));
+        _images.Set(b.Id, Cell(CellF));
+
+        Publish(new SkillReady(a.Id, _clock.Now));
+        Publish(new SkillReady(b.Id, _clock.Now));
+        Publish(new SkillReady(a.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+
+        // The glow service keys glows by box: the second CellR glow replaces the first, CellF keeps its own.
+        Assert.Equal(new[] { CellR, CellF, CellR }, _alerts.Glows.Select(g => g.Target));
+    }
+
+    [Fact]
     public void Stopped_module_ignores_events_and_restarts_cleanly()
     {
         StartModule();

@@ -12,6 +12,20 @@ public class AlertSettingsTests
         Assert.Equal(BannerPlacement.TopCenter, s.BannerPlacement);
         Assert.InRange(s.Volume, 0, 1);
         Assert.Null(s.CustomSoundPath);
+        Assert.Equal(3000, s.FlashMilliseconds);
+    }
+
+    [Theory]
+    [InlineData(450, 450)] // an older saved default keeps its value
+    [InlineData(2000, 2000)]
+    [InlineData(10000, 10000)]
+    [InlineData(50000, 10000)]
+    [InlineData(20, 100)]
+    public void Glow_length_is_kept_within_100_ms_and_10_s(int saved, int expected)
+    {
+        var section = new InMemorySettingsSection(AlertSettings.SectionKey);
+        section.Set(new { flashMilliseconds = saved });
+        Assert.Equal(expected, section.Get<AlertSettings>().FlashMilliseconds);
     }
 
     [Fact]
