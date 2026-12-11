@@ -12,7 +12,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 
 1. **Fatal tracker**
    - Watches the buff regions (main buff bar and, if used, the buff favorites panel) for the Fatal (special node) buff icon, shown as a "DAM" hourglass icon.
-   - When the buff appears, shows a Fatal icon on the overlay with a countdown to the next trigger.
+   - When the buff appears, shows a Fatal icon on the overlay with a countdown to the next trigger. The game's Fatal icon has no countdown digits (it darkens from the bottom up while active), so the 30 s timer starts when the icon first appears.
    - Fatal triggers every **30 seconds, measured from the start of the previous trigger**.
 2. **Better skill notifier**
    - Players pick skills from their quickslots to watch.

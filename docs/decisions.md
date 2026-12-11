@@ -58,6 +58,7 @@
 | 2026-12-10 | Fatal's countdown redraws from an injectable ticker (a 100 ms `DispatcherTimer` in the app, a manual ticker in tests) that reads `IClock.Now`; the zero sound fires once per cycle | Timing is fully testable with `FakeClock`; display never drifts from the clock | Counting down by decrementing on each timer tick |
 | 2026-12-10 | Fatal's settings (enabled, icon size 24–128, sound at 0) are a plain `FatalSettings` class in `Features/Fatal`, not persisted yet; they will be saved through the settings store once T4 lands. The sound is a Windows system sound behind `IFatalAlertSound` until the shared sound service (T5) exists | T4 and T5 run in parallel and change `IModuleContext`; keeping Fatal self-contained avoids conflicts | Editing `IModuleContext` in this task |
 | 2026-12-10 | The Fatal widget uses a placeholder icon drawn in XAML (hourglass + "DAM"), not game art | No game assets in the repo; the player's calibrated template could replace it later | Cropping the icon from the golden screenshots |
+| 2026-12-11 | Fatal's 30 s timer starts when the Fatal icon first appears; the icon has no countdown digits (it darkens from the bottom up), so the buff timer reader (T15) isn't used for Fatal | Confirmed by the maintainer; the icon appearing is the only cue needed | Reading a timer on the icon; tracking the darkening |
 
 ## Known issues
 
@@ -73,6 +74,7 @@
 - Calibration templates are tied to the player's resolution, UI scale and quickslot layout; changing any of them means recalibrating.
 - Measured on the golden screenshots: the white ready flash peaks around 230–250 mean grey per icon, while the last-5 s blink only moves between about 60 and 100. The full table is in `tests/fixtures/screenshots/README.md`.
 - Screen recordings make poor fixtures unless OBS's base and output resolution match the game and the color format is RGB; plain PNG screenshots are simpler.
+- The Fatal icon darkens from the bottom up while active, so a template match on it weakens over time. The buff bar detector (T7) and calibration (T12) should capture the template from a fresh, undarkened icon; the first sighting is the trigger.
 
 ## Open questions
 
