@@ -48,6 +48,13 @@ Record the result of each line (pass / fail / notes).
 - [ ] Stop triggering Fatal (leave the fight): the widget hides about 5 s after the countdown reaches 0.
 - [ ] Open a tooltip or window over the icon: note whether it counts as absent and whether it re-triggers on return.
 
+## Window order
+
+- [ ] With the game full screen or borderless and a widget showing, open tray > Settings...: the settings window is drawn above the overlay and the game, widgets and tint don't cover it. Do the same for tray > Calibrate... Open Settings again while it is already open (or minimized): it comes to the front.
+- [ ] Trigger the recalibration prompt (launch at a new resolution, or delete the profile folder under AppData\MapleOverlay and start the app with the game running): the Yes/No box appears in front of the game without alt-tab or minimizing, and answering it works. Yes opens the wizard, in front.
+- [ ] If feasible (lower the version in the csproj, or temporarily point at a test release), the update prompt also appears in front of the game.
+- [ ] After closing these windows the overlay still never takes focus and clicks still pass through to the game.
+
 ## Restart and recalibration
 
 - [ ] Close the game with MapleOverlay running: status "Waiting for the game", overlay hidden. Start the game again: overlay and detection come back by themselves.

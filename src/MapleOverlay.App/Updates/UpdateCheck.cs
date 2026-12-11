@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Threading;
+using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Settings;
 using MapleOverlay.Core.Settings;
 
@@ -79,7 +80,7 @@ internal static class UpdateCheck
 
     private static void Prompt(AvailableUpdate update)
     {
-        var answer = MessageBox.Show(
+        var answer = TopmostMessageBox.Show(
             PromptText(update), "MapleOverlay update", MessageBoxButton.YesNo, MessageBoxImage.Information);
         if (answer != MessageBoxResult.Yes)
         {

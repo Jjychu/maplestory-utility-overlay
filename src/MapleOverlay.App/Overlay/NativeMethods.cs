@@ -83,6 +83,12 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
+    public const uint MB_SETFOREGROUND = 0x00010000;
+    public const uint MB_TOPMOST = 0x00040000;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxW")]
+    public static extern int MessageBox(IntPtr hWnd, string text, string caption, uint type);
+
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 }

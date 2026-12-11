@@ -7,7 +7,7 @@ using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Settings;
 using System.Windows.Threading;
-using MessageBox = System.Windows.MessageBox;
+using TopmostMessageBox = MapleOverlay.App.Overlay.TopmostMessageBox;
 
 namespace MapleOverlay.App.Calibration;
 
@@ -65,7 +65,7 @@ internal sealed partial class CalibrationWizardWindow : Window
 
     /// <summary>Tells the player something after saving; replaced in tests so no dialog blocks.</summary>
     internal Action<string> Notify { get; set; } = message =>
-        MessageBox.Show(message, "Calibrate", MessageBoxButton.OK, MessageBoxImage.Information);
+        TopmostMessageBox.Show(message, "Calibrate", MessageBoxButton.OK, MessageBoxImage.Information);
 
     /// <summary>Raised after the profile was saved.</summary>
     public event EventHandler<CalibrationProfile>? Saved;
@@ -281,8 +281,8 @@ internal sealed partial class CalibrationWizardWindow : Window
             return;
         }
         if (HasProgress
-            && MessageBox.Show(this, "Changing this restarts the wizard and discards the boxes you've drawn. Continue?",
-                "Calibrate", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            && TopmostMessageBox.Show("Changing this restarts the wizard and discards the boxes you've drawn. Continue?",
+                "Calibrate", MessageBoxButton.YesNo, MessageBoxImage.Question, this) != MessageBoxResult.Yes)
         {
             return;
         }

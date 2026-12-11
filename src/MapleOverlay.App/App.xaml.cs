@@ -104,7 +104,7 @@ public partial class App : Application
             _profiles!,
             settings.Global(CalibrationSettings.SectionKey),
             EnabledRequirements,
-            question => MessageBox.Show(question, "MapleOverlay calibration", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
+            question => TopmostMessageBox.Show(question, "MapleOverlay calibration", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
             ShowCalibration);
 
         // Only when the client size changes (or the game comes back): the check reads the profile from disk, and
@@ -142,7 +142,7 @@ public partial class App : Application
     {
         if (_calibrationWindow is not null)
         {
-            _calibrationWindow.Activate();
+            WindowOrder.BringToFront(_calibrationWindow);
             return;
         }
         _calibrationWindow = new CalibrationWizardWindow(
@@ -157,7 +157,7 @@ public partial class App : Application
             _templateImages?.NotifyProfileChanged();
         };
         _calibrationWindow.Show();
-        _calibrationWindow.Activate();
+        WindowOrder.BringToFront(_calibrationWindow);
     }
 
     private OverlayController StartOverlay(SettingsStore settings, IGameWindowTracker gameWindow, Func<IFeatureModule, IModuleContext> contextFor)
@@ -180,13 +180,13 @@ public partial class App : Application
     {
         if (_settingsWindow is not null)
         {
-            _settingsWindow.Activate();
+            WindowOrder.BringToFront(_settingsWindow);
             return;
         }
         _settingsWindow = new SettingsWindow(SettingsPage.FromModules(_modules?.Modules ?? []));
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
-        _settingsWindow.Activate();
+        WindowOrder.BringToFront(_settingsWindow);
     }
 
     protected override void OnExit(ExitEventArgs e)
