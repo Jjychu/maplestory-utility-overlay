@@ -1,0 +1,44 @@
+<UserControl x:Class="MapleOverlay.Features.Fatal.FatalWidget"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="{Binding Size}"
+             Height="{Binding Size}"
+             IsHitTestVisible="False"
+             Focusable="False">
+    <!-- Overlay widget: the Fatal icon with the seconds to the next trigger on top. Bound to FatalWidgetViewModel. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+    <UserControl.Visibility>
+        <Binding Path="IsVisible" Converter="{StaticResource BoolToVisibility}" />
+    </UserControl.Visibility>
+
+    <Grid>
+        <!-- Placeholder icon drawn in XAML (no game art is shipped): a dark tile with an hourglass and "DAM". -->
+        <Viewbox Stretch="Uniform">
+            <Grid Width="32" Height="32">
+                <Border CornerRadius="4" BorderThickness="1.5" BorderBrush="#FFE0B050">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#FF5A2A10" Offset="0" />
+                            <GradientStop Color="#FF2A1008" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Path Fill="#99F0C060" Stroke="#FFF0D080" StrokeThickness="1"
+                      Data="M 10,5 L 22,5 L 22,7 L 17,15 L 22,23 L 22,25 L 10,25 L 10,23 L 15,15 L 10,7 Z" />
+                <TextBlock Text="DAM" FontSize="6" FontWeight="Bold" Foreground="#FFFFE6A0"
+                           HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,0.5" />
+            </Grid>
+        </Viewbox>
+
+        <!-- Countdown, centered on the icon. -->
+        <Viewbox Stretch="Uniform" Margin="4">
+            <TextBlock Text="{Binding CountdownText}" FontWeight="Bold" Foreground="White">
+                <TextBlock.Effect>
+                    <DropShadowEffect Color="Black" ShadowDepth="0" BlurRadius="4" Opacity="1" />
+                </TextBlock.Effect>
+            </TextBlock>
+        </Viewbox>
+    </Grid>
+</UserControl>

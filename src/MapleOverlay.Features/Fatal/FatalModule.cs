@@ -1,0 +1,164 @@
+using System.ComponentModel;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Events;
+
+namespace MapleOverlay.Features.Fatal;
+
+/// <summary>
+/// Fatal tracker: when the Fatal buff appears, shows the Fatal icon with a countdown to the next trigger
+/// (30 s after the start of the last one) and hides it once Fatal stops triggering.
+/// </summary>
+public sealed class FatalModule : IFeatureModule
+{
+    /// <summary>Icon template id of the Fatal buff; also the buff id in <see cref="BuffAppeared"/> events.</summary>
+    public const string FatalIconId = "fatal";
+
+    /// <summary>How often the countdown redraws. Short enough that the zero lands on time.</summary>
+    public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(100);
+
+    private static readonly CalibrationRequirements Requirements = new(
+        [
+            new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
+            new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+        ],
+        [
+            new IconRequirement(FatalIconId, "Fatal buff icon (\"DAM\" hourglass)",
+                [KnownRegions.BuffBar, KnownRegions.BuffFavorites]),
+        ]);
+
+    private readonly Func<ICountdownTicker> _tickerFactory;
+    private readonly IFatalAlertSound _sound;
+    private readonly FatalTracker _tracker = new();
+    private readonly List<IDisposable> _running = [];
+    private IModuleContext? _context;
+
+    public FatalModule()
+        : this(new FatalSettings(), () => new DispatcherCountdownTicker(TickInterval), new SystemFatalAlertSound())
+    {
+    }
+
+    public FatalModule(FatalSettings settings, Func<ICountdownTicker> tickerFactory, IFatalAlertSound sound)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(tickerFactory);
+        ArgumentNullException.ThrowIfNull(sound);
+        Settings = settings;
+        _tickerFactory = tickerFactory;
+        _sound = sound;
+        Widget = new FatalWidgetViewModel { Size = settings.IconSize };
+    }
+
+    public string Id => "fatal";
+
+    public string DisplayName => "Fatal tracker";
+
+    public CalibrationRequirements CalibrationRequirements => Requirements;
+
+    public FatalSettings Settings { get; }
+
+    /// <summary>State the widget binds to.</summary>
+    public FatalWidgetViewModel Widget { get; }
+
+    public bool IsRunning => _running.Count > 0;
+
+    public void Initialize(IModuleContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
+
+    public void Start()
+    {
+        var context = _context ?? throw new InvalidOperationException("Initialize must be called before Start.");
+        if (IsRunning)
+        {
+            return;
+        }
+
+        Settings.PropertyChanged += OnSettingsChanged;
+        _running.Add(new Unsubscriber(() => Settings.PropertyChanged -= OnSettingsChanged));
+        _running.Add(context.Events.Subscribe<BuffAppeared>(OnBuffAppeared));
+        _running.Add(context.Events.Subscribe<BuffDisappeared>(OnBuffDisappeared));
+        _running.Add(_tickerFactory().Start(Refresh));
+        Widget.Size = Settings.IconSize;
+    }
+
+    public void Stop()
+    {
+        foreach (var item in Enumerable.Reverse(_running))
+        {
+            item.Dispose();
+        }
+        _running.Clear();
+        _tracker.Reset();
+        Widget.Hide();
+    }
+
+    public object? CreateWidget() => new FatalWidget { DataContext = Widget };
+
+    public object? CreateSettingsView() => new FatalSettingsView { DataContext = Settings };
+
+    private void OnBuffAppeared(BuffAppeared evt)
+    {
+        if (!Settings.Enabled || evt.BuffId != FatalIconId)
+        {
+            return;
+        }
+        _tracker.OnTrigger(evt.Timestamp);
+        Refresh();
+    }
+
+    private void OnBuffDisappeared(BuffDisappeared evt)
+    {
+        if (!Settings.Enabled || evt.BuffId != FatalIconId)
+        {
+            return;
+        }
+        _tracker.OnBuffGone(evt.Timestamp);
+        Refresh();
+    }
+
+    private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(FatalSettings.IconSize):
+                Widget.Size = Settings.IconSize;
+                break;
+            case nameof(FatalSettings.Enabled) when !Settings.Enabled:
+                _tracker.Reset();
+                Widget.Hide();
+                break;
+        }
+    }
+
+    private void Refresh()
+    {
+        if (_context is null || !Settings.Enabled)
+        {
+            Widget.Hide();
+            return;
+        }
+
+        var now = _context.Clock.Now;
+        if (_tracker.Update(now) && Settings.PlaySoundAtZero)
+        {
+            _sound.Play();
+        }
+
+        if (_tracker.Remaining(now) is { } remaining)
+        {
+            Widget.Show(remaining);
+        }
+        else
+        {
+            Widget.Hide();
+        }
+    }
+
+    private sealed class Unsubscriber(Action action) : IDisposable
+    {
+        public void Dispose() => action();
+    }
+}

@@ -12,7 +12,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 
 1. **Fatal tracker**
    - Watches the buff regions (main buff bar and, if used, the buff favorites panel) for the Fatal (special node) buff icon, shown as a "DAM" hourglass icon.
-   - When the buff appears, shows a Fatal icon on the overlay with a countdown to the next trigger.
+   - When the buff appears, shows a Fatal icon on the overlay with a countdown to the next trigger. The game's Fatal icon has no countdown digits (it darkens from the bottom up while active), so the 30 s timer starts when the icon first appears.
    - Fatal triggers every **30 seconds, measured from the start of the previous trigger**.
 2. **Better skill notifier**
    - Players pick skills from their quickslots to watch.
@@ -21,7 +21,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
      - a banner styled like the in-game notifier, placed somewhere more visible, with a sound;
      - a screen flash, similar to the Kanna skip effect.
 3. **Rebuff reminder** *(lower priority)*
-   - Only a few buffs need this: ones that don't last a whole boss fight.
+   - Only a few buffs need this: ones that don't last a whole boss fight. It only watches poppable buffs the player activates; passive procs such as Fatal are never rebuff targets.
    - A boss fight is in progress while the boss HP bar is on screen.
    - Detects when a watched buff disappears from the buff regions mid boss fight and prompts the player to rebuff.
    - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.
