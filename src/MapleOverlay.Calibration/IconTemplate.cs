@@ -8,8 +8,10 @@ public sealed class IconTemplate
     /// <param name="id">Matches <c>IconRequirement.IconId</c>, e.g. <c>fatal</c>; also the buff/skill id in events.</param>
     /// <param name="name">Shown to the player.</param>
     /// <param name="searchRegionIds">Profile regions the icon is searched in, e.g. buff bar and buff favorites.</param>
-    /// <param name="sourceRect">Where the icon was captured, relative to the client area.</param>
-    /// <param name="image">The captured pixels; must be the size of <paramref name="sourceRect"/>.</param>
+    /// <param name="sourceRect">Where the icon was captured, relative to the client area. This may be outside the
+    /// <paramref name="searchRegionIds"/> (an icon boxed from, say, the Skills tab); those say where to look, this says where it came from.</param>
+    /// <param name="image">The template pixels. Usually the crop of <paramref name="sourceRect"/>, but it may be that crop
+    /// resampled to the calibrated icon size, so its size need not match <paramref name="sourceRect"/>.</param>
     public IconTemplate(string id, string name, IEnumerable<string> searchRegionIds, PixelRect sourceRect, TemplateImage image)
     {
         if (string.IsNullOrWhiteSpace(id))
@@ -21,11 +23,6 @@ public sealed class IconTemplate
         if (!sourceRect.IsPositive)
         {
             throw new ArgumentOutOfRangeException(nameof(sourceRect), sourceRect, $"Template '{id}' source rectangle must have a positive size.");
-        }
-        if (image.Size != sourceRect.Size)
-        {
-            throw new ArgumentException(
-                $"Template '{id}' image is {image.Size} but its source rectangle is {sourceRect.Size}.", nameof(image));
         }
 
         Id = id;

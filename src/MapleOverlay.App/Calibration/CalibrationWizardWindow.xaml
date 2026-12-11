@@ -36,6 +36,10 @@
                         <TextBlock x:Name="StepCounter" Foreground="Gray" />
                         <TextBlock x:Name="StepTitle" FontWeight="Bold" FontSize="15" TextWrapping="Wrap" Margin="0,2,0,4" />
                         <TextBlock x:Name="StepText" TextWrapping="Wrap" />
+                        <CheckBox x:Name="ElsewhereBox" Margin="0,8,0,0" Visibility="Collapsed"
+                                  Content="Icon is from another part of the screen, e.g. the Skills tab"
+                                  Checked="OnElsewhereChanged" Unchecked="OnElsewhereChanged" />
+                        <TextBlock x:Name="ElsewhereNote" TextWrapping="Wrap" Foreground="#9A6700" Margin="0,2,0,0" Visibility="Collapsed" />
                         <TextBlock x:Name="BoxInfo" Margin="0,8,0,0" />
                         <TextBlock x:Name="ErrorText" Foreground="#C0392B" TextWrapping="Wrap" Margin="0,4,0,0" />
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">

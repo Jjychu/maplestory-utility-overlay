@@ -69,7 +69,23 @@ internal sealed partial class CalibrationWizardWindow : Window
         _canvas.Image = BitmapConversion.ToBitmapSource(screenshot);
         Placeholder.Visibility = Visibility.Collapsed;
         _manualZoom = null;
+        if (_session is { } current && current.Steps.Count > 0 && current.ReplaceScreenshot(screenshot))
+        {
+            // Same client size: keep every box the player drew; templates are re-cropped from this image on save.
+            if (HasProgress)
+            {
+                SourceStatus.Text += " Your drawn boxes were kept; redraw only what you want to change.";
+            }
+            Refresh();
+            ZoomFit();
+            return;
+        }
+        var hadProgress = HasProgress;
         StartSession();
+        if (hadProgress)
+        {
+            SourceStatus.Text += " The size differs from the previous screenshot, so the boxes you drew no longer apply and the wizard started over.";
+        }
     }
 
     private string SelectedUiScale => (string?)UiScaleBox.SelectedItem ?? ProfileResolver.UiScales[0];
@@ -187,6 +203,19 @@ internal sealed partial class CalibrationWizardWindow : Window
         Refresh();
     }
 
+    private bool _refreshing;
+
+    private void OnElsewhereChanged(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || _session is null)
+        {
+            return;
+        }
+        _session.SetIconFromElsewhere(ElsewhereBox.IsChecked == true);
+        ErrorText.Text = "";
+        Refresh();
+    }
+
     private void OnClear(object sender, RoutedEventArgs e)
     {
         _session?.ClearBox();
@@ -268,6 +297,12 @@ internal sealed partial class CalibrationWizardWindow : Window
             StepCounter.Text = $"Step {session.CurrentIndex + 1} of {session.Steps.Count}" + (step.IsOptional ? " (optional)" : "");
             StepTitle.Text = step.Title;
             StepText.Text = step.Instructions;
+            _refreshing = true;
+            ElsewhereBox.Visibility = session.CanTakeIconFromElsewhere ? Visibility.Visible : Visibility.Collapsed;
+            ElsewhereBox.IsChecked = session.IsIconFromElsewhere(session.CurrentIndex);
+            _refreshing = false;
+            ElsewhereNote.Text = CalibrationSteps.ElsewhereNote;
+            ElsewhereNote.Visibility = session.IsIconFromElsewhere(session.CurrentIndex) ? Visibility.Visible : Visibility.Collapsed;
             BoxInfo.Text = session.CurrentBox is { } b ? $"Box: {b.Width}x{b.Height} at ({b.X}, {b.Y})" : "No box drawn yet.";
             ClearButton.IsEnabled = session.CurrentBox is not null;
             NextButton.IsEnabled = session.CanAdvance;
@@ -276,6 +311,8 @@ internal sealed partial class CalibrationWizardWindow : Window
             return;
         }
 
+        ElsewhereBox.Visibility = Visibility.Collapsed;
+        ElsewhereNote.Visibility = Visibility.Collapsed;
         var problems = session.FindProblems();
         StepCounter.Text = "Review";
         StepTitle.Text = $"{session.Key.ClientSize}, UI size \"{session.Key.UiScale}\"";

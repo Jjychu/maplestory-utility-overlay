@@ -250,4 +250,179 @@ public class CalibrationSessionTests
     {
         Assert.Throws<ArgumentException>(() => new CalibrationSession(Images.Gradient(20, 20), "Big!", Fatal));
     }
+
+    private static TemplateImage Solid(int w, int h, byte v) =>
+        new(w, h, Enumerable.Repeat(v, w * h * 4).ToArray());
+
+    // Icon steps: buff bar 10,10,100x20; icon size 12x12; skills-tab icon at 150,60 (outside the bar).
+    private static void CompleteUpToIcon(CalibrationSession s)
+    {
+        s.SetBox(new PixelRect(10, 10, 100, 20)); s.Next();
+        s.Next(); // skip favorites
+        s.SetBox(new PixelRect(5, 5, 12, 12)); s.Next();
+    }
+
+    [Fact]
+    public void Icon_outside_the_search_regions_is_rejected_by_default()
+    {
+        var s = NewSession();
+        CompleteUpToIcon(s);
+
+        Assert.False(s.IsIconFromElsewhere(s.CurrentIndex));
+        Assert.Contains("must lie inside", s.SetBox(new PixelRect(150, 60, 20, 20)));
+        Assert.Null(s.CurrentBox);
+    }
+
+    [Fact]
+    public void Opting_in_allows_a_box_outside_but_still_inside_the_screenshot_and_big_enough()
+    {
+        var s = NewSession();
+        CompleteUpToIcon(s);
+        s.SetIconFromElsewhere(true);
+
+        Assert.Null(s.SetBox(new PixelRect(150, 60, 20, 20)));
+        Assert.NotNull(s.SetBox(new PixelRect(190, 60, 20, 20))); // off the screenshot
+        Assert.NotNull(s.SetBox(new PixelRect(150, 60, 2, 2)));   // too small
+    }
+
+    [Fact]
+    public void Opting_in_is_only_for_icon_steps_and_turning_it_off_clears_an_outside_box()
+    {
+        var s = NewSession();
+        Assert.False(s.CanTakeIconFromElsewhere);
+        s.SetIconFromElsewhere(true); // region step: ignored
+        Assert.False(s.IsIconFromElsewhere(0));
+
+        CompleteUpToIcon(s);
+        Assert.True(s.CanTakeIconFromElsewhere);
+        s.SetIconFromElsewhere(true);
+        s.SetBox(new PixelRect(150, 60, 20, 20));
+        s.SetIconFromElsewhere(false);
+
+        Assert.Null(s.CurrentBox);
+    }
+
+    [Fact]
+    public void Elsewhere_icon_keeps_buff_regions_as_search_regions_and_is_resampled_to_the_icon_size()
+    {
+        var s = NewSession();
+        CompleteUpToIcon(s);
+        s.SetIconFromElsewhere(true);
+        var box = new PixelRect(150, 60, 24, 24);
+        Assert.Null(s.SetBox(box));
+        s.Next();
+
+        var template = s.BuildProfile().FindTemplate("fatal")!;
+
+        Assert.Equal(["buff-bar"], template.SearchRegionIds);
+        Assert.Equal(box, template.SourceRect);
+        Assert.Equal(new PixelSize(12, 12), template.Image.Size);
+    }
+
+    [Fact]
+    public void Elsewhere_icon_of_the_right_size_is_stored_unchanged_and_default_icons_are_never_resampled()
+    {
+        var s = NewSession();
+        CompleteUpToIcon(s);
+        s.SetIconFromElsewhere(true);
+        s.SetBox(new PixelRect(150, 60, 12, 12));
+        s.Next();
+        var same = s.BuildProfile().FindTemplate("fatal")!;
+        Assert.True(same.Image.PixelsEqual(s.Screenshot.Crop(same.SourceRect)));
+
+        var strict = NewSession();
+        Complete(strict);
+        Assert.Equal(new PixelSize(10, 10), strict.BuildProfile().FindTemplate("fatal")!.Image.Size); // 10x10 box, 12x12 icon size
+    }
+
+    [Fact]
+    public void Elsewhere_template_survives_saving_and_loading()
+    {
+        var s = NewSession();
+        CompleteUpToIcon(s);
+        s.SetIconFromElsewhere(true);
+        s.SetBox(new PixelRect(150, 60, 24, 24));
+        s.Next();
+        var profile = s.BuildProfile();
+        var dir = Path.Combine(Path.GetTempPath(), "mo-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            CalibrationProfileFiles.Save(profile, dir);
+            var loaded = CalibrationProfileFiles.Load(dir);
+            var t = loaded.FindTemplate("fatal")!;
+            Assert.Equal(new PixelRect(150, 60, 24, 24), t.SourceRect);
+            Assert.True(t.Image.PixelsEqual(profile.FindTemplate("fatal")!.Image));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void Resize_of_a_solid_image_stays_solid_both_up_and_down()
+    {
+        var img = Solid(8, 6, 90);
+        Assert.True(img.Resize(4, 3).Pixels.Span.ToArray().All(b => b == 90));
+        Assert.True(img.Resize(20, 17).Pixels.Span.ToArray().All(b => b == 90));
+    }
+
+    [Fact]
+    public void Resize_down_averages_the_covered_pixels()
+    {
+        // Left half 0, right half 200: halving to 2x1 gives 0 and 200; to 1x1 gives the mean 100.
+        var px = new byte[4 * 1 * 4];
+        for (var x = 2; x < 4; x++) for (var c = 0; c < 4; c++) px[x * 4 + c] = 200;
+        var img = new TemplateImage(4, 1, px);
+
+        Assert.Equal(0, img.Resize(2, 1).Pixels.Span[0]);
+        Assert.Equal(200, img.Resize(2, 1).Pixels.Span[4]);
+        Assert.Equal(100, img.Resize(1, 1).Pixels.Span[0]);
+        // Non-integer ratio: 3 wide to 2 wide, middle pixel shared half and half.
+        var three = new TemplateImage(3, 1, [0, 0, 0, 0, 90, 90, 90, 90, 180, 180, 180, 180]);
+        var two = three.Resize(2, 1).Pixels.Span;
+        Assert.Equal(30, two[0]);
+        Assert.Equal(150, two[4]);
+    }
+
+    [Fact]
+    public void Resize_up_interpolates_and_same_size_is_a_copy()
+    {
+        var two = new TemplateImage(2, 1, [0, 0, 0, 255, 100, 100, 100, 255]);
+        var up = two.Resize(4, 1).Pixels.Span;
+        Assert.Equal(0, up[0]);
+        Assert.Equal(100, up[12]);
+        Assert.True(up[4] > 0 && up[4] < up[8] && up[8] < 100);
+        Assert.True(two.Resize(2, 1).PixelsEqual(two));
+    }
+
+    [Fact]
+    public void A_new_screenshot_of_the_same_size_keeps_every_box_and_recrops_templates()
+    {
+        var s = NewSession();
+        Complete(s);
+        var before = s.BoxAt(3);
+        var fresh = Solid(200, 100, 77);
+
+        Assert.True(s.ReplaceScreenshot(fresh));
+
+        Assert.Equal(4, s.Steps.Count);
+        Assert.Equal(before, s.BoxAt(3));
+        Assert.True(s.IsReview);
+        Assert.Empty(s.FindProblems());
+        Assert.True(s.BuildProfile().FindTemplate("fatal")!.Image.PixelsEqual(fresh.Crop(new PixelRect(20, 12, 10, 10))));
+    }
+
+    [Fact]
+    public void A_new_screenshot_of_another_size_is_refused_and_changes_nothing()
+    {
+        var s = NewSession();
+        Complete(s);
+        var original = s.Screenshot;
+
+        Assert.False(s.ReplaceScreenshot(Images.Gradient(300, 100)));
+
+        Assert.Same(original, s.Screenshot);
+        Assert.NotNull(s.BoxAt(0));
+    }
 }

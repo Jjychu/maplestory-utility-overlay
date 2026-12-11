@@ -16,6 +16,7 @@ public sealed class CalibrationSession
     private readonly CalibrationProfile? _existing;
     private readonly PixelRect?[] _boxes;
     private readonly bool[] _skipped;
+    private readonly bool[] _elsewhere;
 
     /// <param name="screenshot">The game's client area; its size becomes the profile's client size.</param>
     /// <param name="uiScale">The in-game UI size label the player picked (<c>default</c>, <c>default-filtered</c>, <c>ideal</c>).</param>
@@ -41,9 +42,27 @@ public sealed class CalibrationSession
         Steps = CalibrationSteps.Build(requirements, existing, onlyMissing);
         _boxes = new PixelRect?[Steps.Count];
         _skipped = new bool[Steps.Count];
+        _elsewhere = new bool[Steps.Count];
     }
 
-    public TemplateImage Screenshot { get; }
+    public TemplateImage Screenshot { get; private set; }
+
+    /// <summary>
+    /// Swaps in a new screenshot (a recapture or another PNG) without losing any drawn box, skip, or "from elsewhere" choice;
+    /// icon templates are cropped from the new image when the profile is built. Only possible at the same client size,
+    /// because boxes mean nothing at another one.
+    /// </summary>
+    /// <returns>True if the screenshot was replaced; false (nothing changed) if its size differs.</returns>
+    public bool ReplaceScreenshot(TemplateImage screenshot)
+    {
+        ArgumentNullException.ThrowIfNull(screenshot);
+        if (screenshot.Size != Screenshot.Size)
+        {
+            return false;
+        }
+        Screenshot = screenshot;
+        return true;
+    }
 
     public ProfileKey Key { get; }
 
@@ -59,6 +78,30 @@ public sealed class CalibrationSession
     public PixelRect? BoxAt(int index) => _boxes[index];
 
     public bool IsSkipped(int index) => _skipped[index];
+
+    /// <summary>True if the icon step at <paramref name="index"/> takes its box from anywhere on the screenshot (opt-in; off by default).</summary>
+    public bool IsIconFromElsewhere(int index) => _elsewhere[index];
+
+    /// <summary>True if the current step is an icon step, the only kind that can take its box from elsewhere.</summary>
+    public bool CanTakeIconFromElsewhere => !IsReview && Steps[CurrentIndex].Kind == CalibrationStepKind.Icon;
+
+    /// <summary>
+    /// Opts the current icon step in or out of boxing the icon from outside its search regions (for example the Skills tab,
+    /// when the icon is hard to catch on the buff bar). The search regions stay as they are; only the source of the pixels moves.
+    /// Turning it off clears a box that is no longer allowed.
+    /// </summary>
+    public void SetIconFromElsewhere(bool value)
+    {
+        if (!CanTakeIconFromElsewhere)
+        {
+            return;
+        }
+        _elsewhere[CurrentIndex] = value;
+        if (!value && _boxes[CurrentIndex] is { } box && ValidateFor(CurrentIndex, box) is not null)
+        {
+            _boxes[CurrentIndex] = null;
+        }
+    }
 
     /// <summary>The current step's box, if drawn.</summary>
     public PixelRect? CurrentBox => IsReview ? null : _boxes[CurrentIndex];
@@ -209,7 +252,13 @@ public sealed class CalibrationSession
                 case CalibrationStepKind.Icon:
                     var name = _requirements.Icons.First(icon => icon.IconId == step.Id).DisplayName;
                     var searchIn = step.SearchRegionIds.Where(regions.ContainsKey).ToArray();
-                    templates.Add(new IconTemplate(step.Id, name, searchIn, box, Screenshot.Crop(box)));
+                    var crop = Screenshot.Crop(box);
+                    if (_elsewhere[i] && iconSize.Width > 0 && iconSize.Height > 0 && crop.Size != iconSize)
+                    {
+                        // A skill-window icon is rarely the buff icon's size; match the detector's icon size.
+                        crop = crop.Resize(iconSize.Width, iconSize.Height);
+                    }
+                    templates.Add(new IconTemplate(step.Id, name, searchIn, box, crop));
                     redone.Add(step.Id);
                     break;
             }
@@ -242,6 +291,10 @@ public sealed class CalibrationSession
         if (searched.Length == 0)
         {
             return "Box the region this icon is in first (go back to the earlier steps).";
+        }
+        if (_elsewhere[index])
+        {
+            return null; // opted in: the pixels may come from anywhere on the screenshot
         }
         if (!searched.Any(id => regions[id].Contains(box)))
         {
