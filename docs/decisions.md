@@ -3,6 +3,7 @@
 ## Status
 
 - **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p; see its README).
+- **Built:** T8 Fatal tracker module (`Features/Fatal`): 30 s countdown logic, overlay widget with a drawn placeholder icon, settings view (enable, icon size, sound at 0); tested with fake clock and fake events only. Its settings are not persisted yet (follow-up after T4).
 - **In progress:** nothing.
 - **Next:** wave 1 of [roadmap.md](roadmap.md): T2 capture, T3 overlay window + tray, T4 settings store, T6 calibration profile + dev profile, T8 Fatal module, T13 release pipeline. First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
 
@@ -53,10 +54,15 @@
 | 2026-12-10 | The architecture test treats each child namespace of `MapleOverlay.Features` as a feature and fails if one depends on another; it is self-tested against fixture namespaces | Proves the rule really catches coupling, not just that it passes today | Checking only project references |
 | 2026-12-10 | xUnit for tests; central package versions (`Directory.Packages.props`); `global.json` pins the .NET 8 SDK (latest feature band) | Common, simple defaults; one place to bump versions | MSTest/NUnit; per-project versions |
 | 2026-12-10 | Publish as a self-contained, compressed, single-file `win-x64` exe via the `win-x64` publish profile; PDBs embedded; CI fails if publish produces more than `MapleOverlay.exe` | Players need no .NET install and get one file | Framework-dependent exe (players must install .NET 8 Desktop Runtime) |
+| 2026-12-10 | Fatal: each `BuffAppeared("fatal")` is a trigger and resets the countdown, timed from the event's capture timestamp. The widget stays up while the buff is gone between triggers and hides once the countdown has reached 0 and the buff hasn't reappeared within a 5 s grace period. If the buff is still showing at 0, the tracker assumes it re-triggered on time and starts the next 30 s itself | "Hide when the buff stops showing up" means Fatal stopped triggering, not the normal gap between triggers; a buff that never leaves the bar produces no new "appeared" event | Hiding on `BuffDisappeared` (would hide between every trigger); timing from delivery time (`IClock.Now`) instead of capture time |
+| 2026-12-10 | Fatal's countdown redraws from an injectable ticker (a 100 ms `DispatcherTimer` in the app, a manual ticker in tests) that reads `IClock.Now`; the zero sound fires once per cycle | Timing is fully testable with `FakeClock`; display never drifts from the clock | Counting down by decrementing on each timer tick |
+| 2026-12-10 | Fatal's settings (enabled, icon size 24–128, sound at 0) are a plain `FatalSettings` class in `Features/Fatal`, not persisted yet; they will be saved through the settings store once T4 lands. The sound is a Windows system sound behind `IFatalAlertSound` until the shared sound service (T5) exists | T4 and T5 run in parallel and change `IModuleContext`; keeping Fatal self-contained avoids conflicts | Editing `IModuleContext` in this task |
+| 2026-12-10 | The Fatal widget uses a placeholder icon drawn in XAML (hourglass + "DAM"), not game art | No game assets in the repo; the player's calibrated template could replace it later | Cropping the icon from the golden screenshots |
 
 ## Known issues
 
-- None yet.
+- Fatal tracker settings are kept in memory only and reset on restart; connect `FatalSettings` to the settings store after T4 merges.
+- Not yet checked in game: how long the Fatal buff stays on screen, and whether the 5 s grace period for hiding the Fatal widget is right.
 
 ## Gotchas
 

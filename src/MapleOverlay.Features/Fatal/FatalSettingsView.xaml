@@ -1,0 +1,18 @@
+<UserControl x:Class="MapleOverlay.Features.Fatal.FatalSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Settings page for the Fatal tracker. DataContext is FatalSettings. -->
+    <StackPanel Margin="8">
+        <CheckBox Content="Show the Fatal tracker" IsChecked="{Binding Enabled}" Margin="0,0,0,8" />
+
+        <TextBlock Text="Icon size" />
+        <DockPanel Margin="0,2,0,8">
+            <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right"
+                       Text="{Binding IconSize, StringFormat={}{0:0}}" />
+            <Slider Minimum="24" Maximum="128" TickFrequency="4" IsSnapToTickEnabled="True"
+                    Value="{Binding IconSize}" />
+        </DockPanel>
+
+        <CheckBox Content="Play a sound when the countdown reaches 0" IsChecked="{Binding PlaySoundAtZero}" />
+    </StackPanel>
+</UserControl>

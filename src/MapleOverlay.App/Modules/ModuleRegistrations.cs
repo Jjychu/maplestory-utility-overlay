@@ -8,5 +8,6 @@ internal static class ModuleRegistrations
     public static void RegisterAll(ModuleRegistry registry)
     {
         registry.Register(new SampleModule());
+        registry.Register(new MapleOverlay.Features.Fatal.FatalModule());
     }
 }
