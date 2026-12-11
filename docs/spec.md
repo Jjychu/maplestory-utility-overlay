@@ -45,7 +45,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 **Chosen and confirmed 2026-12-10.**
 
 - C# on .NET 8, WPF for the overlay UI.
-- Screen capture: Windows Graphics Capture API *(inferred)*.
+- Screen capture: Windows Graphics Capture API, client area only, at a configurable rate (default 15 fps).
 - Image matching: OpenCvSharp (template matching of buff and quickslot icons) *(inferred)*.
 - Distribution: GitHub Releases; packaging format and code signing not decided yet (see Open questions in decisions.md).
 - Updates: on launch the app checks GitHub Releases for a newer version and prompts the player to update; it never updates silently.
@@ -59,7 +59,7 @@ Capture  ──frames──▶  Detectors  ──events──▶  Feature module
                                                                        always on top)
 ```
 
-- **Capture service:** finds the MapleStory window and grabs frames of it at a fixed rate.
+- **Capture service:** finds the MapleStory window (handling restart, minimize, move and resize) and grabs frames of its client area at a configurable rate on a background thread. A folder of PNG screenshots can stand in for the game in tests and offline work.
 - **Detectors:** shared, reusable readers for screen regions (buff bar, quickslots, in-game notifier). They turn pixels into events like "buff X appeared/disappeared" or "skill Y ready".
 - **Feature modules:** each feature implements a common interface (enable/disable, settings, handle events, render its widget). Adding a feature means adding a module, not changing the core.
 - **Overlay window:** a transparent, always-on-top, click-through WPF window aligned to the game window, which hosts each module's widgets.
@@ -109,7 +109,7 @@ dev/
 
 - Screen-reading only: must not trip anti-cheat or break Nexon's terms of service.
 - The overlay must not steal focus or block clicks to the game.
-- The game likely needs to run in windowed or borderless mode for an overlay to show on top *(inferred)*.
+- The game must run in windowed or borderless mode: exclusive fullscreen minimizes the game when it loses focus, so it can't be captured or overlaid (confirmed in game).
 - Detection must work at any resolution and UI scale, via player calibration.
 - Low CPU/GPU cost so it doesn't hurt game performance *(inferred)*.
 - Easy to add new feature modules.

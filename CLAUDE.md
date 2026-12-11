@@ -34,6 +34,7 @@
 - **Prerequisite:** .NET 8 SDK (pinned by `global.json`). Windows is needed to run the App and the Windows-only test projects (Capture, Features, App); Linux can build everything and run the Core, Vision and Calibration tests.
 - **Build:** `dotnet build MapleOverlay.sln`
 - **Test:** `dotnet test MapleOverlay.sln`
+- **Live capture tests (Windows desktop, opt-in, skipped in CI):** set `MAPLEOVERLAY_LIVE_CAPTURE=1` to capture test windows, or `MAPLEOVERLAY_LIVE_GAME=1` with the game running to save a captured frame as a PNG, then run `dotnet test tests/MapleOverlay.Capture.Tests`.
 - **Run:** `dotnet run --project src/MapleOverlay.App`
 - **Publish (single-file .exe):** `dotnet publish src/MapleOverlay.App/MapleOverlay.App.csproj -p:PublishProfile=win-x64` → `artifacts/publish/win-x64/MapleOverlay.exe`
 - **Dev calibration profile (dev-only):** `dotnet run --project tools/MapleOverlay.DevProfileTool -- build dev/calibration-profiles/720p-default.json tests/fixtures/screenshots/03_720p_boss-bar_buff-timers.png [--out <root> | --install]` crops the templates and writes the profile to `artifacts/dev-profiles/` (or AppData with `--install`); `... -- crop <screenshot.png> <x> <y> <w> <h> <out.png>` crops one box. See `dev/calibration-profiles/README.md`.
