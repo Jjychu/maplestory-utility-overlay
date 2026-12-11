@@ -11,7 +11,7 @@ public class ModuleRegistryTests
 {
     private readonly List<string> _log = [];
     private readonly IModuleContext _context =
-        new ModuleContext(new EventBus(new ManualUiDispatcher()), new FakeClock());
+        new ModuleContext(new EventBus(new ManualUiDispatcher()), new FakeClock(), new InMemorySettingsSection());
 
     [Fact]
     public void Keeps_modules_in_registration_order()

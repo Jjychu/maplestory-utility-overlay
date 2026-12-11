@@ -1,0 +1,24 @@
+<Window x:Class="MapleOverlay.App.Settings.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
+        Title="MapleOverlay settings" Width="720" Height="480" MinWidth="480" MinHeight="320"
+        WindowStartupLocation="CenterScreen">
+    <!-- Settings shell: one page per module (its CreateSettingsView()). Pages save through their own settings section. -->
+    <Grid Margin="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="180" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <ListBox x:Name="PageList" Grid.Column="0" Margin="0,0,8,0" DisplayMemberPath="Title" />
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ContentControl x:Name="PageHost" Content="{Binding SelectedItem.Content, ElementName=PageList}">
+                <ContentControl.Resources>
+                    <DataTemplate DataType="{x:Type sys:String}">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="4" />
+                    </DataTemplate>
+                </ContentControl.Resources>
+            </ContentControl>
+        </ScrollViewer>
+    </Grid>
+</Window>
