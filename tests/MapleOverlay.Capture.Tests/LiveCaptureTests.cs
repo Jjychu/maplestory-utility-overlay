@@ -125,7 +125,10 @@ public class LiveCaptureTests(ITestOutputHelper output)
 
         capture.Start();
         var ok = got.Wait(TimeSpan.FromSeconds(10));
-        output.WriteLine($"game window: {capture.Tracker.Current}");
+        // Class and process names only; the window title can contain player-specific text.
+        output.WriteLine(capture.Tracker.Current is { } game
+            ? $"game window: {game.Describe()}"
+            : "game window: not found");
         capture.Stop();
 
         Assert.True(ok, "No frame within 10 s. Is the game running and not minimized?");

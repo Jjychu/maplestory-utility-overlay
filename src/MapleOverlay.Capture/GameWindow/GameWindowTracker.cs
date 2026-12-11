@@ -115,7 +115,7 @@ public sealed class GameWindowTracker : IGameWindowTracker, IDisposable
         lock (_pollGate)
         {
             var previous = Current;
-            GameWindowInfo? next = previous is { } known ? _finder.Refresh(known.Handle) : null;
+            GameWindowInfo? next = previous is { } known ? _finder.Refresh(known) : null;
             next ??= _finder.Find();
 
             if (previous is { } prev && next is { } cur && prev.Handle != cur.Handle)

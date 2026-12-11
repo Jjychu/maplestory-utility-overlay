@@ -34,23 +34,24 @@ public sealed class GameWindowFinder
                 continue;
             }
 
-            var classMatch = _classNames.Contains(_windows.GetClassName(handle));
+            var className = _windows.GetClassName(handle);
+            var classMatch = _classNames.Contains(className);
             var processId = _windows.GetProcessId(handle);
-            if (!classMatch)
+            if (!classMatch && (_processNames.Count == 0 || processId == 0))
             {
-                if (_processNames.Count == 0 || processId == 0)
-                {
-                    continue;
-                }
-                if (!processNames.TryGetValue(processId, out var processName))
-                {
-                    processName = _windows.GetProcessName(processId);
-                    processNames[processId] = processName;
-                }
-                if (processName is null || !_processNames.Contains(processName))
-                {
-                    continue;
-                }
+                continue;
+            }
+
+            // Read for class matches too, so logs can show which process owns the window.
+            string? processName = null;
+            if (processId != 0 && !processNames.TryGetValue(processId, out processName))
+            {
+                processName = _windows.GetProcessName(processId);
+                processNames[processId] = processName;
+            }
+            if (!classMatch && (processName is null || !_processNames.Contains(processName)))
+            {
+                continue;
             }
 
             var minimized = _windows.IsMinimized(handle);
@@ -63,7 +64,9 @@ public sealed class GameWindowFinder
             var score = (classMatch, minimized ? 0L : (long)bounds.Width * bounds.Height);
             if (best is null || Compare(score, bestScore) > 0)
             {
-                best = new GameWindowInfo(handle, processId, bounds, minimized);
+                best = new GameWindowInfo(
+                    handle, processId, bounds, minimized, className, processName,
+                    classMatch ? GameWindowMatch.Class : GameWindowMatch.Process);
                 bestScore = score;
             }
         }
@@ -71,9 +74,13 @@ public sealed class GameWindowFinder
         return best;
     }
 
-    /// <summary>Reads the current state of a known window, or null if it no longer exists.</summary>
-    public GameWindowInfo? Refresh(nint handle)
+    /// <summary>
+    /// Reads the current position and state of a known window, or null if it no longer exists. Class name,
+    /// process name and match reason are carried over from <paramref name="known"/>.
+    /// </summary>
+    public GameWindowInfo? Refresh(GameWindowInfo known)
     {
+        var handle = known.Handle;
         if (!_windows.IsWindow(handle) || !_windows.IsVisible(handle))
         {
             return null;
@@ -84,7 +91,12 @@ public sealed class GameWindowFinder
         {
             return null;
         }
-        return new GameWindowInfo(handle, _windows.GetProcessId(handle), bounds.Value, minimized);
+        return known with
+        {
+            ProcessId = _windows.GetProcessId(handle),
+            ClientBounds = bounds.Value,
+            IsMinimized = minimized,
+        };
     }
 
     private static int Compare((bool ClassMatch, long Area) a, (bool ClassMatch, long Area) b) =>

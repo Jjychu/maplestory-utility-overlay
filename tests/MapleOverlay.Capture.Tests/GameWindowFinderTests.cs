@@ -30,7 +30,19 @@ public class GameWindowFinderTests
 
         var found = _finder.Find();
 
-        Assert.Equal(new GameWindowInfo(2, 99, Hd, false), found);
+        Assert.Equal(new GameWindowInfo(2, 99, Hd, false, "MapleStoryClass", null, GameWindowMatch.Class), found);
+    }
+
+    [Fact]
+    public void Reports_class_process_and_match_reason_for_a_class_match()
+    {
+        _windows.Add(1, "MapleStoryClass", 10, Hd);
+
+        var found = _finder.Find()!.Value;
+
+        Assert.Equal("MapleStoryClass", found.ClassName);
+        Assert.Equal("MapleStory", found.ProcessName);
+        Assert.Equal(GameWindowMatch.Class, found.MatchedBy);
     }
 
     [Fact]
@@ -38,7 +50,35 @@ public class GameWindowFinderTests
     {
         _windows.Add(1, "SomeNewClass", 10, Hd);
 
-        Assert.Equal(1, _finder.Find()?.Handle);
+        var found = _finder.Find()!.Value;
+
+        Assert.Equal(1, found.Handle);
+        Assert.Equal("SomeNewClass", found.ClassName);
+        Assert.Equal("MapleStory", found.ProcessName);
+        Assert.Equal(GameWindowMatch.Process, found.MatchedBy);
+    }
+
+    [Fact]
+    public void Describe_prints_class_process_and_match_reason()
+    {
+        _windows.Add(1, "SomeNewClass", 10, Hd);
+
+        var text = _finder.Find()!.Value.Describe();
+
+        Assert.Contains("class=SomeNewClass", text);
+        Assert.Contains("process=MapleStory", text);
+        Assert.Contains("matchedBy=process", text);
+        Assert.Contains("client=1280x720", text);
+    }
+
+    [Fact]
+    public void Describe_marks_unknown_names()
+    {
+        var text = new GameWindowInfo(1, 0, Hd, false).Describe();
+
+        Assert.Contains("class=?", text);
+        Assert.Contains("process=?", text);
+        Assert.Contains("matchedBy=unknown", text);
     }
 
     [Fact]
@@ -92,10 +132,26 @@ public class GameWindowFinderTests
     public void Refresh_returns_null_once_the_window_is_gone()
     {
         _windows.Add(1, "MapleStoryClass", 10, Hd);
-        Assert.NotNull(_finder.Refresh(1));
+        var known = _finder.Find()!.Value;
+        Assert.NotNull(_finder.Refresh(known));
 
         _windows.Remove(1);
 
-        Assert.Null(_finder.Refresh(1));
+        Assert.Null(_finder.Refresh(known));
+    }
+
+    [Fact]
+    public void Refresh_keeps_class_process_and_match_reason()
+    {
+        var window = _windows.Add(1, "SomeNewClass", 10, Hd);
+        var known = _finder.Find()!.Value;
+        window.Client = new PixelRect(0, 0, 800, 600);
+
+        var refreshed = _finder.Refresh(known)!.Value;
+
+        Assert.Equal(new PixelRect(0, 0, 800, 600), refreshed.ClientBounds);
+        Assert.Equal("SomeNewClass", refreshed.ClassName);
+        Assert.Equal("MapleStory", refreshed.ProcessName);
+        Assert.Equal(GameWindowMatch.Process, refreshed.MatchedBy);
     }
 }
