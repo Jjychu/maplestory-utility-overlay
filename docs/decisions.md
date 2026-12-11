@@ -101,6 +101,7 @@
 ## Known issues
 
 - Not yet checked in game: how long the Fatal buff stays on screen, and whether the 5 s grace period for hiding the Fatal widget is right.
+- The stub game window tracker (until T9) reads the primary monitor only at startup: switching the primary monitor while the app runs leaves the overlay and edit-layout border at the old monitor's size until a restart. Widget positions are pixel offsets from the client area's top-left, so after a resolution change they keep their old offsets (clamped on screen). T9's real tracker follows the game window, which fixes the first part.
 
 ## Gotchas
 
