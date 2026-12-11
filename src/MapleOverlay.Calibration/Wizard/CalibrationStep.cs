@@ -36,6 +36,12 @@ public static class CalibrationSteps
         + "not partway through darkening and not on cooldown. If it isn't visible in this screenshot, "
         + "cancel, make it appear in the game, and capture again.";
 
+    /// <summary>Shown when an icon step is set to take its box from another part of the screen.</summary>
+    public const string ElsewhereNote =
+        "Icons in the Skills window can look slightly different from the buff icon (frame, size), so detection may be "
+        + "less reliable. Capturing from the buff bar is better whenever you can. The box is resized to the icon size "
+        + "from the icon-size step, and the icon is still looked for in the regions above.";
+
     /// <summary>
     /// Steps in order: every region, then the icon-size box, then every icon.
     /// With <paramref name="existing"/> and <paramref name="onlyMissing"/>, only what that profile lacks is asked

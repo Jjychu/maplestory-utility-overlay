@@ -49,6 +49,101 @@ public sealed class TemplateImage
         return new TemplateImage(rect.Width, rect.Height, CopyRect(_bgra, Width * BytesPerPixel, rect));
     }
 
+    /// <summary>
+    /// A copy scaled to <paramref name="width"/> x <paramref name="height"/> in plain managed code: area averaging on an axis
+    /// that shrinks (every source pixel counts, so no aliasing) and bilinear interpolation on an axis that grows.
+    /// Returns an unscaled copy when the size is already right.
+    /// </summary>
+    public TemplateImage Resize(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        if (width == Width && height == Height)
+        {
+            return new TemplateImage(Width, Height, (byte[])_bgra.Clone());
+        }
+
+        var xWeights = AxisWeights(Width, width);
+        var yWeights = AxisWeights(Height, height);
+
+        // Horizontal pass into floats, then vertical pass.
+        var horizontal = new float[width * Height * BytesPerPixel];
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                foreach (var (src, weight) in xWeights[x])
+                {
+                    var s = (y * Width + src) * BytesPerPixel;
+                    var d = (y * width + x) * BytesPerPixel;
+                    for (var c = 0; c < BytesPerPixel; c++)
+                    {
+                        horizontal[d + c] += _bgra[s + c] * weight;
+                    }
+                }
+            }
+        }
+        var result = new byte[width * height * BytesPerPixel];
+        var acc = new float[BytesPerPixel];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                Array.Clear(acc);
+                foreach (var (src, weight) in yWeights[y])
+                {
+                    var s = (src * width + x) * BytesPerPixel;
+                    for (var c = 0; c < BytesPerPixel; c++)
+                    {
+                        acc[c] += horizontal[s + c] * weight;
+                    }
+                }
+                var d = (y * width + x) * BytesPerPixel;
+                for (var c = 0; c < BytesPerPixel; c++)
+                {
+                    result[d + c] = (byte)Math.Clamp((int)MathF.Round(acc[c]), 0, 255);
+                }
+            }
+        }
+        return new TemplateImage(width, height, result);
+    }
+
+    // For each destination index, the source indices and weights (summing to 1) that make it up.
+    private static (int Source, float Weight)[][] AxisWeights(int sourceLength, int destLength)
+    {
+        var result = new (int, float)[destLength][];
+        var scale = (double)sourceLength / destLength; // source pixels per destination pixel
+        for (var i = 0; i < destLength; i++)
+        {
+            if (scale > 1)
+            {
+                // Area: the destination pixel covers [i*scale, (i+1)*scale) of the source.
+                var start = i * scale;
+                var end = Math.Min((i + 1) * scale, sourceLength);
+                var list = new List<(int, float)>();
+                for (var s = (int)Math.Floor(start); s < end && s < sourceLength; s++)
+                {
+                    var overlap = Math.Min(end, s + 1) - Math.Max(start, s);
+                    if (overlap > 1e-9)
+                    {
+                        list.Add((s, (float)(overlap / scale)));
+                    }
+                }
+                result[i] = [.. list];
+            }
+            else
+            {
+                // Bilinear between the two nearest source pixel centres.
+                var centre = Math.Clamp((i + 0.5) * scale - 0.5, 0, sourceLength - 1);
+                var lo = (int)Math.Floor(centre);
+                var hi = Math.Min(lo + 1, sourceLength - 1);
+                var frac = (float)(centre - lo);
+                result[i] = lo == hi ? [(lo, 1f)] : [(lo, 1f - frac), (hi, frac)];
+            }
+        }
+        return result;
+    }
+
     /// <summary>Copies the pixels of <paramref name="frame"/> inside <paramref name="rect"/> into a new image.</summary>
     public static TemplateImage FromFrame(CapturedFrame frame, PixelRect rect)
     {

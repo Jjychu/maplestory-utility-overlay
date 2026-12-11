@@ -77,10 +77,12 @@ public class CalibrationProfileTests
     }
 
     [Fact]
-    public void Template_image_must_match_source_size()
+    public void Template_image_may_differ_from_source_size_when_resampled()
     {
-        Assert.Throws<ArgumentException>(() =>
-            new IconTemplate("fatal", "Fatal", [KnownRegions.BuffBar], new PixelRect(0, 0, 32, 32), Images.Gradient(31, 32)));
+        var template = new IconTemplate("fatal", "Fatal", [KnownRegions.BuffBar], new PixelRect(0, 0, 32, 32), Images.Gradient(31, 32));
+
+        Assert.Equal(new PixelSize(31, 32), template.Image.Size);
+        Assert.Equal(new PixelSize(32, 32), template.SourceRect.Size);
     }
 
     [Fact]
