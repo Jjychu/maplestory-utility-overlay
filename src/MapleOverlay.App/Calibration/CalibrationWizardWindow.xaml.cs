@@ -34,6 +34,9 @@ internal sealed partial class CalibrationWizardWindow : Window
     private FrameScrubber? _scrubber;
     private int _clipStepIndex = -1;
     private TemplateImage? _shown;
+    private (int X, int Y) _magCenter;
+    private (int X, int Y)? _dragGrab; // fixed box: where inside the box the mouse took hold
+    private bool _forceSizeText;
 
     public CalibrationWizardWindow(
         CalibrationProfileStore store,
@@ -55,6 +58,14 @@ internal sealed partial class CalibrationWizardWindow : Window
 
         CanvasHost.Children.Add(_canvas);
         _canvas.BoxDrawn += OnBoxDrawn;
+        _canvas.PixelHovered += (_, p) =>
+        {
+            _magCenter = p;
+            UpdateMagnifier();
+        };
+        _canvas.PixelPressed += OnFixedPressed;
+        _canvas.PixelDragged += OnFixedDragged;
+        _canvas.NudgeRequested += (_, n) => OnNudge(n.Dx, n.Dy, n.Shift);
         _canvas.ZoomRequested += (_, delta) => ZoomBy(delta > 0 ? 1.25 : 0.8);
         Closed += (_, _) =>
         {
@@ -106,6 +117,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             _shown = image;
             _canvas.Image = BitmapConversion.ToBitmapSource(image);
+            Magnifier.Image = _canvas.Image;
         }
     }
 
@@ -343,6 +355,132 @@ internal sealed partial class CalibrationWizardWindow : Window
 
     private bool _refreshing;
 
+    private void OnFixedPressed(object? sender, (int X, int Y) p)
+    {
+        if (_session is not { } session || !session.UsesFixedBox)
+        {
+            return;
+        }
+        if (session.CurrentBox is { } box && p.X >= box.X && p.X < box.Right && p.Y >= box.Y && p.Y < box.Bottom)
+        {
+            _dragGrab = (p.X - box.X, p.Y - box.Y); // pressed on the box: drag it from where it was taken
+        }
+        else
+        {
+            ErrorText.Text = session.PlaceFixedBox(p.X, p.Y) ?? "";
+            _dragGrab = session.CurrentBox is { } placed ? (p.X - placed.X, p.Y - placed.Y) : null;
+        }
+        Refresh();
+    }
+
+    private void OnFixedDragged(object? sender, (int X, int Y) p)
+    {
+        if (_session is not { } session || !session.UsesFixedBox || _dragGrab is not { } grab || session.CurrentBox is not { } box)
+        {
+            return;
+        }
+        ErrorText.Text = session.MoveFixedBox(p.X - grab.X - box.X, p.Y - grab.Y - box.Y) ?? "";
+        Refresh();
+    }
+
+    private void OnNudge(int dx, int dy, bool shift)
+    {
+        if (_session is not { IsReview: false } session || session.CurrentBox is null)
+        {
+            return;
+        }
+        var step = BoxPlacement.Step(shift);
+        string? error;
+        if (session.UsesFixedBox)
+        {
+            error = session.MoveFixedBox(dx * step, dy * step);
+        }
+        else
+        {
+            error = EdgeBox.SelectedIndex switch
+            {
+                1 => dx != 0 ? session.NudgeEdge(BoxEdge.Left, dx * step) : null,
+                2 => dy != 0 ? session.NudgeEdge(BoxEdge.Top, dy * step) : null,
+                3 => dx != 0 ? session.NudgeEdge(BoxEdge.Right, dx * step) : null,
+                4 => dy != 0 ? session.NudgeEdge(BoxEdge.Bottom, dy * step) : null,
+                _ => session.MoveBox(dx * step, dy * step),
+            };
+        }
+        ErrorText.Text = error ?? "";
+        Refresh();
+    }
+
+    private void OnDrawFreelyChanged(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || _session is null)
+        {
+            return;
+        }
+        _session.SetFreeDraw(DrawFreelyBox.IsChecked == true);
+        ErrorText.Text = "";
+        Refresh();
+    }
+
+    private void OnKeepSquareChanged(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || _session is null)
+        {
+            return;
+        }
+        _session.KeepSquare = KeepSquareBox.IsChecked == true;
+        if (_session.KeepSquare && _session.CurrentBox is { } box && _session.CurrentStep?.Kind == CalibrationStepKind.IconSize)
+        {
+            ErrorText.Text = _session.SetBox(BoxPlacement.MakeSquare(box, _session.Screenshot.Size)) ?? "";
+        }
+        Refresh();
+    }
+
+    private void OnSizeBoxKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter)
+        {
+            CommitSize(sender);
+            _canvas.Focus();
+            e.Handled = true;
+        }
+    }
+
+    private void OnSizeBoxCommit(object sender, RoutedEventArgs e) => CommitSize(sender);
+
+    /// <summary>Applies the typed width/height to the current box (the one the player edited decides both when the box is kept square).</summary>
+    private void CommitSize(object sender)
+    {
+        if (_refreshing || _session is not { IsReview: false } session || session.UsesFixedBox)
+        {
+            return;
+        }
+        var square = session.KeepSquare && session.CurrentStep?.Kind == CalibrationStepKind.IconSize;
+        var current = session.CurrentBox;
+        if (!int.TryParse(WidthBox.Text.Trim(), out var w) || !int.TryParse(HeightBox.Text.Trim(), out var h))
+        {
+            ErrorText.Text = "Type whole numbers for the width and height.";
+            return;
+        }
+        if (square && ReferenceEquals(sender, HeightBox))
+        {
+            w = h;
+        }
+        if (current is { } box && box.Width == w && (square || box.Height == h))
+        {
+            return;
+        }
+        ErrorText.Text = session.SetBoxSize(w, h) ?? "";
+        _forceSizeText = true;
+        Refresh();
+        _forceSizeText = false;
+    }
+
+    private void UpdateMagnifier()
+    {
+        Magnifier.Center = _magCenter;
+        Magnifier.Box = _session?.CurrentBox;
+    }
+
     private void OnElsewhereChanged(object sender, RoutedEventArgs e)
     {
         if (_refreshing || _session is null)
@@ -443,7 +581,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             _refreshing = false;
             ElsewhereNote.Text = CalibrationSteps.ElsewhereNote;
             ElsewhereNote.Visibility = session.IsIconFromElsewhere(session.CurrentIndex) ? Visibility.Visible : Visibility.Collapsed;
-            BoxInfo.Text = session.CurrentBox is { } b ? $"Box: {b.Width}x{b.Height} at ({b.X}, {b.Y})" : "No box drawn yet.";
+            RefreshBoxTools(session, step);
             ClearButton.IsEnabled = session.CurrentBox is not null;
             NextButton.IsEnabled = session.CanAdvance && !IsRecording;
             NextButton.Content = session.CurrentBox is null && step.IsOptional ? "Skip"
@@ -454,6 +592,14 @@ internal sealed partial class CalibrationWizardWindow : Window
         ElsewhereBox.Visibility = Visibility.Collapsed;
         ElsewhereNote.Visibility = Visibility.Collapsed;
         RecordPanel.Visibility = Visibility.Collapsed;
+        DrawFreelyBox.Visibility = Visibility.Collapsed;
+        FreeDrawNote.Visibility = Visibility.Collapsed;
+        EditPanel.Visibility = Visibility.Collapsed;
+        NudgeHint.Visibility = Visibility.Collapsed;
+        MagnifierBorder.Visibility = Visibility.Collapsed;
+        SizeReadout.Text = "";
+        _canvas.FixedMode = false;
+        _canvas.SquareDrag = false;
         var problems = session.FindProblems();
         StepCounter.Text = "Review";
         StepTitle.Text = $"{session.Key.ClientSize}, UI size \"{session.Key.UiScale}\"";
@@ -464,6 +610,54 @@ internal sealed partial class CalibrationWizardWindow : Window
         ClearButton.IsEnabled = false;
         NextButton.Content = "Save";
         NextButton.IsEnabled = problems.Count == 0;
+    }
+
+    /// <summary>The fixed-box / free-draw switch, the size readout and typing, the nudge controls and the magnifier for the current step.</summary>
+    private void RefreshBoxTools(CalibrationSession session, CalibrationStep step)
+    {
+        var isIcon = session.CanTakeIconFromElsewhere;
+        var isIconSize = step.Kind == CalibrationStepKind.IconSize;
+        var fixedBox = session.UsesFixedBox;
+        var elsewhere = isIcon && session.IsIconFromElsewhere(session.CurrentIndex);
+        var box = session.CurrentBox;
+
+        _refreshing = true;
+        DrawFreelyBox.Visibility = isIcon ? Visibility.Visible : Visibility.Collapsed;
+        DrawFreelyBox.IsChecked = session.IsFreeDraw || elsewhere;
+        DrawFreelyBox.IsEnabled = !elsewhere;
+        KeepSquareBox.Visibility = isIconSize ? Visibility.Visible : Visibility.Collapsed;
+        KeepSquareBox.IsChecked = session.KeepSquare;
+        _refreshing = false;
+        FreeDrawNote.Text = CalibrationSteps.FreeDrawNote;
+        FreeDrawNote.Visibility = isIcon && !fixedBox ? Visibility.Visible : Visibility.Collapsed;
+
+        _canvas.FixedMode = fixedBox;
+        _canvas.SquareDrag = isIconSize && session.KeepSquare;
+        EditPanel.Visibility = fixedBox ? Visibility.Collapsed : Visibility.Visible;
+        NudgeHint.Visibility = Visibility.Visible;
+        MagnifierBorder.Visibility = Visibility.Visible;
+
+        if (_forceSizeText || (!WidthBox.IsKeyboardFocused && !HeightBox.IsKeyboardFocused))
+        {
+            _refreshing = true;
+            WidthBox.Text = box is { } w ? w.Width.ToString() : "";
+            HeightBox.Text = box is { } h ? h.Height.ToString() : "";
+            _refreshing = false;
+        }
+        HeightBox.IsEnabled = !(isIconSize && session.KeepSquare);
+
+        SizeReadout.Text = box is { } b
+            ? $"{b.Width} x {b.Height} px" + (fixedBox ? " (icon size)" : "")
+            : fixedBox ? $"Icon size: {session.IconSize.Width} x {session.IconSize.Height} px" : "";
+        BoxInfo.Text = box is { } c
+            ? $"At ({c.X}, {c.Y}) in the game's client area."
+            : fixedBox ? "Click on the icon to place the box." : "No box drawn yet.";
+
+        if (box is { } centred)
+        {
+            _magCenter = (centred.X + centred.Width / 2, centred.Y + centred.Height / 2);
+        }
+        UpdateMagnifier();
     }
 
     private void RefreshRecordPanel(CalibrationSession session)

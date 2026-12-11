@@ -17,6 +17,8 @@ public sealed class CalibrationSession
     private readonly PixelRect?[] _boxes;
     private readonly bool[] _skipped;
     private readonly bool[] _elsewhere;
+    private readonly bool[] _freeDraw;
+    private readonly bool[] _fixed;
     private readonly TemplateImage?[] _sources;
 
     /// <param name="screenshot">The game's client area; its size becomes the profile's client size.</param>
@@ -44,6 +46,8 @@ public sealed class CalibrationSession
         _boxes = new PixelRect?[Steps.Count];
         _skipped = new bool[Steps.Count];
         _elsewhere = new bool[Steps.Count];
+        _freeDraw = new bool[Steps.Count];
+        _fixed = new bool[Steps.Count];
         _sources = new TemplateImage?[Steps.Count];
     }
 
@@ -210,7 +214,7 @@ public sealed class CalibrationSession
         {
             return "There is no step to draw a box for.";
         }
-        return ValidateFor(CurrentIndex, box);
+        return ValidateFor(CurrentIndex, box, checkFixedSize: false);
     }
 
     /// <summary>Sets the current step's box. Returns an error message, or null if it was accepted.</summary>
@@ -221,8 +225,166 @@ public sealed class CalibrationSession
         {
             _boxes[CurrentIndex] = box;
             _skipped[CurrentIndex] = false;
+            _fixed[CurrentIndex] = false;
         }
         return error;
+    }
+
+    /// <summary>
+    /// True while keeping the icon-size box square (default). Icons are square, so the edge nudges, the typed size and the
+    /// dragged box of the icon-size step follow it.
+    /// </summary>
+    public bool KeepSquare { get; set; } = true;
+
+    /// <summary>
+    /// The size every icon is cropped at: the icon-size step's box if the player has set one in this run, else the existing
+    /// profile's icon size, else <c>default</c> (not positive: unknown).
+    /// </summary>
+    public PixelSize IconSize
+    {
+        get
+        {
+            for (var i = 0; i < Steps.Count; i++)
+            {
+                if (Steps[i].Kind == CalibrationStepKind.IconSize && _boxes[i] is { } box)
+                {
+                    return box.Size;
+                }
+            }
+            return _existing?.IconSize ?? default;
+        }
+    }
+
+    /// <summary>
+    /// True if the current step takes a FIXED-SIZE box of exactly <see cref="IconSize"/> that the player places and nudges instead
+    /// of drawing: an icon step with a known icon size, not set to "draw freely" and not boxed from elsewhere.
+    /// </summary>
+    public bool UsesFixedBox => CanTakeIconFromElsewhere && IconSize.IsPositive && !_freeDraw[CurrentIndex] && !_elsewhere[CurrentIndex];
+
+    /// <summary>True if the current icon step is set to free drawing (the "Draw freely" toggle).</summary>
+    public bool IsFreeDraw => !IsReview && _freeDraw[CurrentIndex];
+
+    /// <summary>Turns "draw freely" on or off for the current icon step. Switching to a fixed box drops a box of another size.</summary>
+    public void SetFreeDraw(bool value)
+    {
+        if (!CanTakeIconFromElsewhere)
+        {
+            return;
+        }
+        _freeDraw[CurrentIndex] = value;
+        if (value)
+        {
+            _fixed[CurrentIndex] = false; // a kept box is now just a drawn one
+        }
+        if (!value && _boxes[CurrentIndex] is { } box && box.Size != IconSize)
+        {
+            _boxes[CurrentIndex] = null;
+            _fixed[CurrentIndex] = false;
+        }
+    }
+
+    /// <summary>
+    /// Places the current step's fixed-size box centered on pixel (<paramref name="x"/>, <paramref name="y"/>) (a click), pushed back
+    /// inside the search region that holds that pixel (else the first boxed one), and always inside the screenshot.
+    /// </summary>
+    /// <returns>An error message, or null if the box was placed. Does nothing (returns an error) if the step is not a fixed-box step.</returns>
+    public string? PlaceFixedBox(int x, int y)
+    {
+        if (!UsesFixedBox)
+        {
+            return "This step doesn't use a fixed-size box.";
+        }
+        var box = BoxPlacement.PlaceCentered(IconSize, x, y, Screenshot.Size);
+        return SetFixed(ClampToSearchRegion(box, x, y));
+    }
+
+    /// <summary>Moves the current fixed-size box by (dx, dy), stopping at the search region and the screenshot edge.</summary>
+    public string? MoveFixedBox(int dx, int dy)
+    {
+        if (!UsesFixedBox || _boxes[CurrentIndex] is not { } box)
+        {
+            return null;
+        }
+        var moved = BoxPlacement.Move(box, dx, dy, Screenshot.Size);
+        return SetFixed(ClampToSearchRegion(moved, box.X + box.Width / 2, box.Y + box.Height / 2));
+    }
+
+    /// <summary>Nudges one edge of the current (free or icon-size) box; follows <see cref="KeepSquare"/> on the icon-size step.</summary>
+    public string? NudgeEdge(BoxEdge edge, int delta)
+    {
+        if (IsReview || UsesFixedBox || _boxes[CurrentIndex] is not { } box)
+        {
+            return null;
+        }
+        var next = BoxPlacement.NudgeEdge(box, edge, delta, Screenshot.Size, KeepSquare && Steps[CurrentIndex].Kind == CalibrationStepKind.IconSize);
+        return next == box ? null : SetBox(next);
+    }
+
+    /// <summary>Moves the current (free or icon-size) box as a whole, stopping at the screenshot edge.</summary>
+    public string? MoveBox(int dx, int dy)
+    {
+        if (IsReview || UsesFixedBox || _boxes[CurrentIndex] is not { } box)
+        {
+            return null;
+        }
+        var next = BoxPlacement.Move(box, dx, dy, Screenshot.Size);
+        return next == box ? null : SetBox(next);
+    }
+
+    /// <summary>
+    /// Types a size for the current box (icon-size step or a free-drawn box): keeps its top-left corner, and with
+    /// <see cref="KeepSquare"/> on the icon-size step the height follows the width. With no box yet, starts one at the top-left.
+    /// </summary>
+    public string? SetBoxSize(int width, int height)
+    {
+        if (IsReview || UsesFixedBox)
+        {
+            return null;
+        }
+        var square = KeepSquare && Steps[CurrentIndex].Kind == CalibrationStepKind.IconSize;
+        var start = _boxes[CurrentIndex] ?? new PixelRect(0, 0, MinBoxSide, MinBoxSide);
+        var next = BoxPlacement.Resize(start, width, height, Screenshot.Size, square);
+        if (next == start && (width != start.Width || (!square && height != start.Height)))
+        {
+            return $"That size doesn't fit (at least {MinBoxSide}x{MinBoxSide} and inside the {Screenshot.Size} screenshot).";
+        }
+        return SetBox(next);
+    }
+
+    private string? SetFixed(PixelRect box)
+    {
+        var error = ValidateFor(CurrentIndex, box);
+        if (error is null)
+        {
+            _boxes[CurrentIndex] = box;
+            _skipped[CurrentIndex] = false;
+            _fixed[CurrentIndex] = true;
+        }
+        return error;
+    }
+
+    private PixelRect ClampToSearchRegion(PixelRect box, int x, int y)
+    {
+        var regions = KnownRegions;
+        var searched = Steps[CurrentIndex].SearchRegionIds.Where(regions.ContainsKey).Select(id => regions[id]).ToArray();
+        if (searched.Length == 0)
+        {
+            return box;
+        }
+        var area = searched.FirstOrDefault(r => x >= r.X && x < r.Right && y >= r.Y && y < r.Bottom);
+        if (!area.IsPositive)
+        {
+            area = searched[0];
+        }
+        if (area.Width < box.Width || area.Height < box.Height)
+        {
+            return box; // doesn't fit: validation says so
+        }
+        return box with
+        {
+            X = Math.Clamp(box.X, area.X, area.Right - box.Width),
+            Y = Math.Clamp(box.Y, area.Y, area.Bottom - box.Height),
+        };
     }
 
     public void ClearBox()
@@ -230,6 +392,7 @@ public sealed class CalibrationSession
         if (!IsReview)
         {
             _boxes[CurrentIndex] = null;
+            _fixed[CurrentIndex] = false;
             _skipped[CurrentIndex] = false;
         }
     }
@@ -335,7 +498,7 @@ public sealed class CalibrationSession
         return new CalibrationProfile(Key, iconSize, regions, templates);
     }
 
-    private string? ValidateFor(int index, PixelRect box)
+    private string? ValidateFor(int index, PixelRect box, bool checkFixedSize = true)
     {
         if (box.Width < MinBoxSide || box.Height < MinBoxSide)
         {
@@ -344,6 +507,10 @@ public sealed class CalibrationSession
         if (!box.FitsInside(Screenshot.Size))
         {
             return "The box must lie inside the screenshot.";
+        }
+        if (checkFixedSize && _fixed[index] && box.Size != IconSize)
+        {
+            return $"The box is {box.Size}, but the icon size is now {IconSize}: place it again.";
         }
         var step = Steps[index];
         if (step.Kind != CalibrationStepKind.Icon)

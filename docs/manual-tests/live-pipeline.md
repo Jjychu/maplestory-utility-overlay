@@ -54,14 +54,19 @@ Record the result of each line (pass / fail / notes).
 - [ ] Note the Fatal icon's position in normal mode, then turn on Edit layout (tray): the icon is at exactly the same spot (top-left unchanged, nothing jumps), at scale 100% and after resizing to about 50% and 200%.
 - [ ] In edit layout the orange outline hugs only the icon (not the name tag); the "Fatal tracker" tag sits above the outline, outside the icon; near the top edge of the screen it moves below the widget instead.
 - [ ] While dragging the grip the readout (`W x H px (N%)`) shows in the tag, the outline thickens and the icon doesn't move; after leaving edit mode the icon is where it was.
-- [ ] Settings > Fatal > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits are golden with a dark outline, centered and narrower than the icon, with fine but crisp steps at several sizes (see Fatal icon trim and digits); an old settings file without the value shows 30%.
+- [ ] Settings > Fatal > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits are golden with a dark outline, centered and narrower than the icon, with fine but crisp steps at several sizes (see Fixed-size icon box and Fatal digits); an old settings file without the value shows 30%.
 
-## Fatal icon trim and digits
+## Fixed-size icon box and Fatal digits
 
-- [ ] Recalibrate Fatal with a loose box (a thick margin of game background around the icon), then again with a box 5, 10 and 20 px wider on each side: in every case the widget shows just the icon (its outer edge at the widget edge, no grey/purple margin), with softly rounded corners and nothing from the game behind it.
-- [ ] A tightly drawn box still shows the whole icon (nothing cut off); a box with the icon off-center still centers the icon in the widget.
-- [ ] The darkening rises from the bottom and its edges follow the icon's rounded corners exactly (no dark rectangle corners sticking out).
-- [ ] Digits at 20%, 30%, 50% and 70% (Settings > Fatal): golden with a dark outline, finer steps than the blocky 5x7 look but still crisp, centered on the icon at each size and at widget scales 50%, 100% and 200%.
+Redo the calibration once (old templates were cropped loosely and are not migrated): Settings > Calibrate.
+
+- [ ] Icon-size step: draw a box around one buff icon, then use the magnifier (pixel grid, orange box outline) to check it. "Arrow keys move" > each edge: arrows move that edge by 1 px, Shift by 5 px; the readout `W x H px` updates live; with "Keep square" on, the box stays square; typing a size (e.g. the icon's real size) and pressing Enter resizes it.
+- [ ] Fatal icon step: the box is already exactly the icon size. Click to place it, drag it, nudge with the arrows (click the screenshot first); the magnifier shows it sitting on the icon's outer edge with none of the neighbouring icon inside.
+- [ ] Record the game, trigger Fatal, Stop, scrub to the first fresh frame and place the box on that recorded frame; Next, Save. Calibrate again and recapture: the kept box stays where it was.
+- [ ] "Draw freely" on an icon step lets you drag any box (the template is resized to the icon size if it differs); the "icon from another part of the screen" option still works.
+- [ ] The Fatal widget shows exactly the icon: not cut off at the bottom, nothing of the neighbouring icon at the top, softly rounded corners, no black corner pixels.
+- [ ] The darkening rises from the bottom and follows the icon's rounded corners exactly.
+- [ ] Digits at 20%, 30%, 50% and 70% (Settings > Fatal): bright yellow (#FFE23A) with a dark outline, centered on the icon both ways (equal space above and below, equal left and right) at each size and at widget scales 50%, 100% and 200%, for one-digit and two-digit numbers.
 
 ## Fatal
 
