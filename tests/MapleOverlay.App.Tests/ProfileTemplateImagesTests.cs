@@ -1,0 +1,123 @@
+using System.IO;
+using MapleOverlay.App.Modules;
+using MapleOverlay.App.Overlay;
+using MapleOverlay.Calibration;
+using MapleOverlay.Calibration.Wizard;
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Detection;
+using AppRect = MapleOverlay.App.Overlay.PixelRect;
+using CalRect = MapleOverlay.Calibration.PixelRect;
+
+namespace MapleOverlay.App.Tests;
+
+public class ProfileTemplateImagesTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "mapleoverlay-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly CalibrationProfileStore _store;
+    private readonly StubGameWindowTracker _window;
+    private string _uiScale = "default";
+
+    public ProfileTemplateImagesTests()
+    {
+        _store = new CalibrationProfileStore(_root);
+        _window = new StubGameWindowTracker(Visible(1280, 720));
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Returns_the_template_pixels_of_the_matching_profile()
+    {
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        using var images = Create();
+
+        var image = images.Get("fatal");
+
+        Assert.NotNull(image);
+        Assert.Equal(4, image.Width);
+        Assert.Equal(4, image.Height);
+        Assert.Equal(10, image.Bgra.Span[0]);
+    }
+
+    [Fact]
+    public void Returns_null_without_a_profile_or_template_or_game_window()
+    {
+        using var images = Create();
+        Assert.Null(images.Get("fatal")); // no profile
+
+        SaveProfile(1280, 720, "default", "other", 1);
+        Assert.Null(images.Get("fatal")); // no such template
+
+        _window.Update(GameWindowState.NotFound);
+        Assert.Null(images.Get("other")); // game not found
+    }
+
+    [Fact]
+    public void Uses_the_profile_for_the_current_client_size_and_ui_size()
+    {
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        SaveProfile(1920, 1080, "default", "fatal", 20);
+        SaveProfile(1920, 1080, "ideal", "fatal", 30);
+        using var images = Create();
+
+        _window.Update(Visible(1920, 1080));
+        Assert.Equal(20, images.Get("fatal")!.Bgra.Span[0]);
+
+        _uiScale = "ideal";
+        Assert.Equal(30, images.Get("fatal")!.Bgra.Span[0]);
+    }
+
+    [Fact]
+    public void Raises_changed_when_a_profile_is_saved_or_the_client_size_changes_but_not_on_a_move()
+    {
+        using var images = Create();
+        var raised = 0;
+        images.Changed += (_, _) => raised++;
+
+        images.NotifyProfileChanged();
+        Assert.Equal(1, raised);
+
+        _window.Update(new GameWindowState(GameWindowStatus.Visible, new AppRect(50, 50, 1280, 720)));
+        Assert.Equal(1, raised);
+
+        _window.Update(Visible(1920, 1080));
+        Assert.Equal(2, raised);
+    }
+
+    [Fact]
+    public void A_corrupt_profile_gives_null_instead_of_throwing()
+    {
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        File.WriteAllText(Path.Combine(_store.DirectoryFor(new ProfileKey(new PixelSize(1280, 720), "default")), "profile.json"), "{ not json");
+        using var images = Create();
+
+        Assert.Null(images.Get("fatal"));
+    }
+
+    private ProfileTemplateImages Create() => new(_store, () => _uiScale, _window);
+
+    private static GameWindowState Visible(int width, int height) =>
+        new(GameWindowStatus.Visible, new AppRect(0, 0, width, height));
+
+    private void SaveProfile(int width, int height, string uiScale, string templateId, byte blue)
+    {
+        var key = new ProfileKey(new PixelSize(width, height), uiScale);
+        var pixels = new byte[4 * 4 * 4];
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = blue;
+            pixels[i + 3] = 255;
+        }
+        var bar = new CalRect(0, 0, 100, 20);
+        var template = new IconTemplate(
+            templateId, templateId, [KnownRegions.BuffBar], new CalRect(0, 0, 4, 4), new TemplateImage(4, 4, pixels));
+        _store.Save(new CalibrationProfile(
+            key, new PixelSize(4, 4), new Dictionary<string, CalRect> { [KnownRegions.BuffBar] = bar }, [template]));
+    }
+}

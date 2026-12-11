@@ -1,0 +1,17 @@
+namespace MapleOverlay.Core;
+
+/// <summary>A template image as tightly packed 32-bit BGRA pixels (row by row from the top-left, stride <c>Width * 4</c>).</summary>
+public sealed record TemplateImageData(int Width, int Height, ReadOnlyMemory<byte> Bgra);
+
+/// <summary>
+/// The player's own calibrated icon templates (kept on their machine, never shipped), for modules that want to
+/// show the real icon. Reflects the profile for the game's current client size and UI size.
+/// </summary>
+public interface ITemplateImages
+{
+    /// <summary>The template with id <paramref name="templateId"/> in the current profile, or null if there is none (not calibrated, no such icon, unreadable profile).</summary>
+    TemplateImageData? Get(string templateId);
+
+    /// <summary>Raised on the UI thread when the answer of <see cref="Get"/> may have changed: a profile was saved or the game's client size changed.</summary>
+    event EventHandler? Changed;
+}

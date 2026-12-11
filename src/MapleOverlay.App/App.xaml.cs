@@ -29,6 +29,7 @@ public partial class App : Application
     private RecalibrationPrompt? _recalibration;
     private IClock? _clock;
     private LivePipeline? _pipeline;
+    private ProfileTemplateImages? _templateImages;
     private DebugWindow? _debugWindow;
 
     /// <summary>The settings file (global sections for the App, one section per module).</summary>
@@ -56,7 +57,9 @@ public partial class App : Application
         _pipeline = LivePipeline.Create(clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey));
         _gameWindow = _pipeline.GameWindow;
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared);
-        _overlay = StartOverlay(Settings, _gameWindow, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts));
+        var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
+        _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
+        _overlay = StartOverlay(Settings, _gameWindow, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages));
         _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu()), ShowSettings);
         StartRecalibrationPrompt(Settings, _gameWindow);
         _pipeline.Start();
@@ -137,7 +140,11 @@ public partial class App : Application
             EnabledRequirements,
             new GameScreenshotSource(_clock ?? new SystemClock()));
         _calibrationWindow.Closed += (_, _) => _calibrationWindow = null;
-        _calibrationWindow.Saved += (_, _) => _pipeline?.Controller.Reload(); // use the new calibration right away
+        _calibrationWindow.Saved += (_, _) =>
+        {
+            _pipeline?.Controller.Reload(); // use the new calibration right away
+            _templateImages?.NotifyProfileChanged();
+        };
         _calibrationWindow.Show();
         _calibrationWindow.Activate();
     }

@@ -23,4 +23,7 @@ public interface IModuleContext
 
     /// <summary>Shared banner, screen flash and sound, styled by the user's alert settings.</summary>
     IAlertServices Alerts { get; }
+
+    /// <summary>The player's calibrated icon templates, e.g. to show the real buff icon.</summary>
+    ITemplateImages TemplateImages { get; }
 }
