@@ -1,0 +1,42 @@
+namespace MapleOverlay.Vision.BuffBar;
+
+/// <summary>Tuning for <see cref="BuffBarDetector"/>. The defaults were measured on the golden screenshots.</summary>
+public sealed record BuffBarDetectorOptions
+{
+    /// <summary>
+    /// Match score (zero-mean normalized cross-correlation of grayscale pixels, -1 to 1) a buff that isn't
+    /// showing needs to count as appeared. On the golden screenshots the best place in a region without
+    /// the icon scores at most about 0.5, a fresh icon 0.98-1.0, the part-darkened Fatal icon 0.93 and an
+    /// icon with a quarter covered 0.72-0.91.
+    /// </summary>
+    public float AppearThreshold { get; init; } = 0.75f;
+
+    /// <summary>
+    /// Lower score that keeps a buff that is already showing counted as present (hysteresis), so an icon
+    /// that is darkening (Fatal) or partly covered doesn't flicker. Must not exceed <see cref="AppearThreshold"/>.
+    /// </summary>
+    public float StayThreshold { get; init; } = 0.6f;
+
+    /// <summary>Consecutive frames with a match before <c>BuffAppeared</c> is published (stamped with the first one).</summary>
+    public int FramesToAppear { get; init; } = 1;
+
+    /// <summary>
+    /// Consecutive frames without a match before <c>BuffDisappeared</c> is published (stamped with the first
+    /// missed frame), so a single missed frame doesn't flicker.
+    /// </summary>
+    public int FramesToDisappear { get; init; } = 3;
+
+    internal void Validate()
+    {
+        if (!(AppearThreshold is > 0 and <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(AppearThreshold), AppearThreshold, "Must be in (0, 1].");
+        }
+        if (!(StayThreshold > 0 && StayThreshold <= AppearThreshold))
+        {
+            throw new ArgumentOutOfRangeException(nameof(StayThreshold), StayThreshold, "Must be in (0, AppearThreshold].");
+        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToAppear, nameof(FramesToAppear));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToDisappear, nameof(FramesToDisappear));
+    }
+}
