@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The exe: wires everything together and registers modules. Publish with the win-x64 profile for a single-file .exe. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>MapleOverlay</AssemblyName>
+    <RootNamespace>MapleOverlay.App</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MapleOverlay.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MapleOverlay.Core\MapleOverlay.Core.csproj" />
+    <ProjectReference Include="..\MapleOverlay.Capture\MapleOverlay.Capture.csproj" />
+    <ProjectReference Include="..\MapleOverlay.Vision\MapleOverlay.Vision.csproj" />
+    <ProjectReference Include="..\MapleOverlay.Calibration\MapleOverlay.Calibration.csproj" />
+    <ProjectReference Include="..\MapleOverlay.Features\MapleOverlay.Features.csproj" />
+  </ItemGroup>
+
+</Project>

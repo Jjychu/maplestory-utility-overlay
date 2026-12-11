@@ -1,0 +1,12 @@
+using MapleOverlay.Features.Sample;
+
+namespace MapleOverlay.App.Modules;
+
+/// <summary>The list of compiled-in feature modules. Adding a feature = one line here.</summary>
+internal static class ModuleRegistrations
+{
+    public static void RegisterAll(ModuleRegistry registry)
+    {
+        registry.Register(new SampleModule());
+    }
+}

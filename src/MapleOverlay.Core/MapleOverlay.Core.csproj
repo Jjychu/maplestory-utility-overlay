@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Contracts only. References nothing else in the solution and stays plain net8.0 (no WPF). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>MapleOverlay.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

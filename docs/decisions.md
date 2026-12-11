@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Built:** no code yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p; see its README).
-- **In progress:** project docs (this file, spec.md, CLAUDE.md). Solution structure and module interface agreed (see briefs/solution-structure.md).
-- **Next:** follow [roadmap.md](roadmap.md), starting with T1 (solution skeleton). First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
+- **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p; see its README).
+- **In progress:** nothing.
+- **Next:** wave 1 of [roadmap.md](roadmap.md): T2 capture, T3 overlay window + tray, T4 settings store, T6 calibration profile + dev profile, T8 Fatal module, T13 release pipeline. First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
 
 ## Decisions
 
@@ -42,10 +42,21 @@
 | 2026-12-10 | GitHub Actions on Windows is the build/test gate; capture, overlay and wiring are also tested by hand in game | Cloud chats run on Linux and can't run WPF or capture | Linux-only CI |
 | 2026-12-11 | Golden screenshots are full-size lossless PNG game screenshots in `tests/fixtures/screenshots/`, with names, guild tags, other players' names and chat blurred | Detectors see native pixels; blurring keeps personal info out of the public repo | Frames from screen recordings (the first recordings were downscaled to half size and chroma-subsampled) |
 | 2026-12-11 | Calibration includes an optional buff favorites region; buff detection searches it as well as the main buff bar | Players can pin buffs (Fatal included) to a movable favorites panel, where they show instead of the main bar | Main buff bar only (would miss Fatal for players who use favorites); requiring players to unpin buffs |
+| 2026-12-10 | Core, Vision and Calibration target plain `net8.0`; Capture, Features and App target `net8.0-windows` (Features and App use WPF). `IFeatureModule.CreateWidget()`/`CreateSettingsView()` return `object?` (a WPF `UIElement` or null) | Keeps Core free of WPF so contracts and detector logic build and test on Linux (cloud chats); only the App and Features need WPF | Core referencing WPF and returning `UIElement` (Core tests would need Windows) |
+| 2026-12-10 | The event bus delivers through an `IUiDispatcher` (`SynchronizationContext` in the app, a manual queue in tests); handlers subscribe by exact event type; a throwing handler is reported and doesn't stop the others; disposing a subscription also drops events already queued for it | Core stays WPF-free and the UI-thread rule is testable; one bad module can't break the rest | WPF `Dispatcher` inside Core; polymorphic (base-type) subscriptions |
+| 2026-12-10 | `IClock.Now` is a monotonic `TimeSpan` used for timers and event timestamps; `UtcNow` is for display only | Timers must not jump when the system clock changes | `DateTime.Now`-only clock |
+| 2026-12-10 | `IDetector.Process` takes a Core `CapturedFrame` (32-bit BGRA, width/height/stride, timestamp) and publishes to `IEventPublisher` | `IDetector` lives in Core, so its frame type must too; BGRA is what Windows Graphics Capture produces. T2 may extend it | Detectors depending on Capture or OpenCvSharp types |
+| 2026-12-10 | Calibration regions are identified by string ids with `KnownRegions` constants (`buff-bar`, `buff-favorites`, `quickslots`, `boss-hp-bar`); an icon requirement must name regions declared alongside it | A feature with its own detector can add a region without editing Core | An enum of regions in Core |
+| 2026-12-10 | Module ids are lowercase letters, digits and single hyphens, unique, checked by `ModuleRegistry`; modules start in registration order and stop in reverse | Ids key the settings file, so they must be stable and safe | Free-form ids |
+| 2026-12-10 | A no-op `Features/Sample` module is registered in the app | Shows the "one folder + one line" pattern and gives the registry and architecture tests a real module | Putting the sample in App (outside the Features rules) |
+| 2026-12-10 | Shared test helpers (`FakeClock`, `ManualUiDispatcher`, architecture rules) live in `tests/MapleOverlay.TestSupport`, referenced only by test projects; each test project checks its project's dependency rules with NetArchTest | Feature tests (T8+) reuse the same fakes; test code never ships | Fakes inside Core; copying fakes per test project |
+| 2026-12-10 | The architecture test treats each child namespace of `MapleOverlay.Features` as a feature and fails if one depends on another; it is self-tested against fixture namespaces | Proves the rule really catches coupling, not just that it passes today | Checking only project references |
+| 2026-12-10 | xUnit for tests; central package versions (`Directory.Packages.props`); `global.json` pins the .NET 8 SDK (latest feature band) | Common, simple defaults; one place to bump versions | MSTest/NUnit; per-project versions |
+| 2026-12-10 | Publish as a self-contained, compressed, single-file `win-x64` exe via the `win-x64` publish profile; PDBs embedded; CI fails if publish produces more than `MapleOverlay.exe` | Players need no .NET install and get one file | Framework-dependent exe (players must install .NET 8 Desktop Runtime) |
 
 ## Known issues
 
-- None yet (no code).
+- None yet.
 
 ## Gotchas
 
