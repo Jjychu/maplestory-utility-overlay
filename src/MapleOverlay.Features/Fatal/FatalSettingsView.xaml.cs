@@ -28,6 +28,14 @@ public partial class FatalSettingsView : UserControl
 
     private FatalSettings? Settings => DataContext as FatalSettings;
 
+    private void OnResetDigitSizeClick(object sender, RoutedEventArgs e)
+    {
+        if (Settings is { } settings)
+        {
+            settings.DigitSizePercent = FatalSettings.DefaultDigitSizePercent;
+        }
+    }
+
     private void OnLeadsChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateEmptyHint();
 
     private void UpdateEmptyHint() =>

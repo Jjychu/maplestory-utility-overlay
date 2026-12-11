@@ -37,7 +37,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
     /// <summary>Countdown digit height as a percentage of the icon height (the digits' overall height, outline included).</summary>
     public const int MinDigitSizePercent = 20;
     public const int MaxDigitSizePercent = 70;
-    public const int DefaultDigitSizePercent = 30;
+    public const int DefaultDigitSizePercent = 45;
 
     private bool _enabled = true;
     private int _digitSizePercent = DefaultDigitSizePercent;

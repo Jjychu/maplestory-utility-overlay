@@ -120,15 +120,15 @@ public class FatalModuleTests
     }
 
     [Fact]
-    public void Digit_size_defaults_to_30_percent_for_old_files_is_clamped_and_follows_the_setting()
+    public void Digit_size_defaults_to_45_percent_for_old_files_is_clamped_and_follows_the_setting()
     {
         var old = System.Text.Json.JsonSerializer.Deserialize<FatalSettings>(
             "{\"iconSize\":80}", new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
         Assert.Equal(FatalSettings.DefaultDigitSizePercent, old!.DigitSizePercent);
-        Assert.Equal(30, FatalSettings.DefaultDigitSizePercent);
+        Assert.Equal(45, FatalSettings.DefaultDigitSizePercent);
 
         StartModule(FatalDisplayMode.HideWhenStopped);
-        Assert.Equal(30, _module.Widget.DigitSizePercent);
+        Assert.Equal(45, _module.Widget.DigitSizePercent);
         _settings.DigitSizePercent = 55;
         Assert.Equal(55, _module.Widget.DigitSizePercent);
         _settings.DigitSizePercent = 5;
