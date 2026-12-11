@@ -127,7 +127,7 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
     /// <summary>Height of the dark cover over the bottom of the icon.</summary>
     public double IconCoverHeight => IconHeight * DarkFraction;
 
-    /// <summary>The countdown as pixel digits (nearest-neighbor scaled by <see cref="DigitsWidth"/> x <see cref="DigitsHeight"/>); null when there are none.</summary>
+    /// <summary>The countdown as pixel digits (linearly scaled to <see cref="DigitsWidth"/> x <see cref="DigitsHeight"/>); null when there are none.</summary>
     public ImageSource? DigitsImage
     {
         get => _digitsImage;
@@ -184,8 +184,8 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
         UpdateDigits();
     }
 
-    /// <summary>The on-screen size of the digit image for a given icon height: whole units, about <paramref name="percent"/>% of the icon height, never smaller than the bitmap itself.</summary>
-    public static (double Width, double Height) DigitSize(int imageWidth, int imageHeight, double iconHeight, int percent)
+    /// <summary>The on-screen size of the digit image for a given icon height: whole units, about <paramref name="percent"/>% of the icon height, never smaller than the glyph grid (the bitmap is supersampled).</summary>
+    public static (double Width, double Height) DigitSize(double imageWidth, double imageHeight, double iconHeight, int percent)
     {
         var scale = Math.Max(1, percent / 100.0 * iconHeight / imageHeight);
         return (Math.Round(imageWidth * scale), Math.Round(imageHeight * scale));
@@ -201,10 +201,10 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
             DigitsWidth = DigitsHeight = 0;
             return;
         }
-        var (width, height) = DigitSize(pixels.Width, pixels.Height, IconHeight, DigitSizePercent);
+        var (width, height) = DigitSize(pixels.Width / (double)PixelDigits.Supersample, pixels.Height / (double)PixelDigits.Supersample, IconHeight, DigitSizePercent);
         var bitmap = BitmapSource.Create(
             pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null,
-            pixels.ToBgra(PixelDigits.FillColor, PixelDigits.OutlineColor, PixelDigits.HighlightColor), pixels.Width * 4);
+            pixels.ToBgra(PixelDigits.FillColor, PixelDigits.OutlineColor), pixels.Width * 4);
         bitmap.Freeze();
         DigitsImage = bitmap;
         DigitsWidth = width;

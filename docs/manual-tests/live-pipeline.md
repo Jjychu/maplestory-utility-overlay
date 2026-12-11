@@ -54,7 +54,14 @@ Record the result of each line (pass / fail / notes).
 - [ ] Note the Fatal icon's position in normal mode, then turn on Edit layout (tray): the icon is at exactly the same spot (top-left unchanged, nothing jumps), at scale 100% and after resizing to about 50% and 200%.
 - [ ] In edit layout the orange outline hugs only the icon (not the name tag); the "Fatal tracker" tag sits above the outline, outside the icon; near the top edge of the screen it moves below the widget instead.
 - [ ] While dragging the grip the readout (`W x H px (N%)`) shows in the tag, the outline thickens and the icon doesn't move; after leaving edit mode the icon is where it was.
-- [ ] Settings > Fatal > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits look like the game's (bold golden, dark outline, tight, centered, narrower than the icon) and have hard edges at several sizes; an old settings file without the value shows 30%.
+- [ ] Settings > Fatal > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits are golden with a dark outline, centered and narrower than the icon, with fine but crisp steps at several sizes (see Fatal icon trim and digits); an old settings file without the value shows 30%.
+
+## Fatal icon trim and digits
+
+- [ ] Recalibrate Fatal with a loose box (a thick margin of game background around the icon), then again with a box 5, 10 and 20 px wider on each side: in every case the widget shows just the icon (its outer edge at the widget edge, no grey/purple margin), with softly rounded corners and nothing from the game behind it.
+- [ ] A tightly drawn box still shows the whole icon (nothing cut off); a box with the icon off-center still centers the icon in the widget.
+- [ ] The darkening rises from the bottom and its edges follow the icon's rounded corners exactly (no dark rectangle corners sticking out).
+- [ ] Digits at 20%, 30%, 50% and 70% (Settings > Fatal): golden with a dark outline, finer steps than the blocky 5x7 look but still crisp, centered on the icon at each size and at widget scales 50%, 100% and 200%.
 
 ## Fatal
 
