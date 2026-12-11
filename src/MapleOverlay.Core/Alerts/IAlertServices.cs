@@ -30,9 +30,16 @@ public interface IFlashService
     /// <summary>
     /// Glows around <paramref name="target"/> (client-area pixels) in <paramref name="color"/>, in
     /// <paramref name="style"/> (null: the player's choice on the Alerts page). A new glow on the same box restarts
-    /// it; glows on different boxes show side by side. An empty box shows nothing.
+    /// it; glows on different boxes show side by side. An empty box shows nothing. <paramref name="skillId"/> tags the
+    /// glow (e.g. with the skill it is for) so <see cref="Cancel"/> can end it early; null leaves it untagged.
     /// </summary>
-    void Flash(ClientRect target, AlertColor color, GlowStyle? style);
+    void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null);
+
+    /// <summary>
+    /// Ends the glow tagged with <paramref name="skillId"/> early with a short fade (about 150 ms), e.g. because the
+    /// skill was used. Other glows are untouched; nothing happens if that glow already ended.
+    /// </summary>
+    void Cancel(string skillId);
 }
 
 /// <summary>The alert sound: the bundled default or the user's own file, at the configured volume.</summary>

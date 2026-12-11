@@ -158,6 +158,130 @@ public class QuickslotDetectorUnitTests
     }
 
     [Fact]
+    public void Config_rejects_bad_used_settings()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new QuickslotWatchConfig([], usedDropShare: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new QuickslotWatchConfig([], usedDropShare: 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new QuickslotWatchConfig([], usedDropShare: double.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new QuickslotWatchConfig([], usedFrames: 0));
+        var config = new QuickslotWatchConfig([]);
+        Assert.Equal(QuickslotWatchConfig.DefaultUsedDropShare, config.UsedDropShare);
+        Assert.Equal(QuickslotWatchConfig.DefaultUsedFrames, config.UsedFrames);
+    }
+
+    [Fact]
+    public void MeanValue_takes_each_pixels_brightest_channel()
+    {
+        var pixels = new byte[8];
+        pixels[2] = 200; // red, BGRA
+        pixels[4] = 100; // blue
+        pixels[5] = 50;
+        var frame = new CapturedFrame(2, 1, 8, pixels, TimeSpan.Zero);
+
+        Assert.Equal(150, QuickslotBrightness.MeanValue(frame, new QuickslotBox(0, 0, 2, 1)), 6);
+        Assert.Equal(120, QuickslotBrightness.MeanValue(Frame(0, (CellA, 120)), CellA), 6);
+    }
+
+    // Levels from a recording of the game: a ready cell at rest ~140, the white flash ~240 fading back,
+    // a used cell (cooldown overlay) 16-37 % darker, the key-press highlight a brief brightening.
+    private static List<IOverlayEvent> Run(QuickslotReadyFlashDetector detector, params byte[] levels)
+    {
+        var events = new RecordingPublisher();
+        for (var i = 0; i < levels.Length; i++)
+        {
+            detector.Process(Frame(i, (CellA, levels[i]), (CellB, 140)), events);
+        }
+        return events.Events;
+    }
+
+    private static QuickslotReadyFlashDetector UseDetector() => new(new QuickslotWatchSource(
+        new QuickslotWatchConfig([new WatchedQuickslotCell("a", CellA), new WatchedQuickslotCell("b", CellB)])));
+
+    [Fact]
+    public void A_ready_cell_that_goes_dark_for_a_few_frames_publishes_SkillUsed_once()
+    {
+        var events = Run(UseDetector(), 120, 240, 200, 150, 140, 140, 100, 100, 100, 100, 100, 140, 100, 100, 100, 100);
+
+        Assert.Equal(new IOverlayEvent[]
+        {
+            new SkillReady("a", TimeSpan.FromSeconds(1)),
+            new SkillUsed("a", TimeSpan.FromSeconds(8)), // the third dark frame in a row
+        }, events);
+    }
+
+    [Fact]
+    public void A_short_dip_does_not_count_but_the_cell_is_still_watched()
+    {
+        var detector = UseDetector();
+        var events = Run(detector, 120, 240, 150, 140, 100, 140, 100, 100, 140, 140, 100, 140);
+        Assert.Equal([new SkillReady("a", TimeSpan.FromSeconds(1))], events);
+
+        events = Run(detector, 140, 100, 100, 100);
+        Assert.Equal([new SkillUsed("a", TimeSpan.FromSeconds(3))], events);
+    }
+
+    [Fact]
+    public void The_last_5s_blink_and_a_cooldown_before_the_flash_never_count()
+    {
+        // On cooldown, blinking dim/rest, then dark for a long time: never ready, so never used.
+        var events = Run(UseDetector(), 100, 80, 140, 80, 140, 80, 80, 80, 80, 80, 140, 80, 80, 80);
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public void A_slight_darkening_is_not_a_use()
+    {
+        var events = Run(UseDetector(), 120, 240, 150, 140, 128, 128, 128, 128, 128);
+        Assert.Equal([new SkillReady("a", TimeSpan.FromSeconds(1))], events);
+    }
+
+    [Fact]
+    public void The_key_press_highlight_before_the_use_does_not_hide_it()
+    {
+        var events = Run(UseDetector(), 120, 240, 150, 140, 170, 170, 100, 100, 100);
+        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(8)), events.OfType<SkillUsed>().Single());
+    }
+
+    [Fact]
+    public void A_used_cell_needs_a_new_flash_before_it_can_be_used_again()
+    {
+        var events = Run(UseDetector(), 120, 240, 150, 140, 100, 100, 100, 140, 100, 100, 100, 240, 150, 140, 100, 100, 100);
+        Assert.Equal(
+            [TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(16)],
+            events.OfType<SkillUsed>().Select(e => e.Timestamp));
+        Assert.Equal(2, events.OfType<SkillReady>().Count());
+    }
+
+    [Fact]
+    public void The_frame_count_and_darkening_are_configurable()
+    {
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(new QuickslotWatchConfig(
+            [new WatchedQuickslotCell("a", CellA)], usedDropShare: 0.05, usedFrames: 1)));
+
+        var events = Run(detector, 120, 240, 150, 146, 130); // 5 % darker for a single frame
+        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(4)), events.OfType<SkillUsed>().Single());
+    }
+
+    [Fact]
+    public void A_resolution_change_forgets_that_the_cell_was_ready()
+    {
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(new QuickslotWatchConfig(
+            [new WatchedQuickslotCell("a", CellA)], expectedFrameWidth: Width, expectedFrameHeight: Height)));
+        var events = new RecordingPublisher();
+        foreach (var (t, grey) in new (double, byte)[] { (0, 120), (1, 240), (2, 150), (3, 140) })
+        {
+            detector.Process(Frame(t, (CellA, grey)), events);
+        }
+        detector.Process(new CapturedFrame(10, 10, 40, new byte[400], TimeSpan.FromSeconds(4)), events);
+        foreach (var (t, grey) in new (double, byte)[] { (5, 140), (6, 100), (7, 100), (8, 100), (9, 100) })
+        {
+            detector.Process(Frame(t, (CellA, grey)), events);
+        }
+
+        Assert.Empty(events.Events.OfType<SkillUsed>());
+    }
+
+    [Fact]
     public void ThresholdFor_prefers_override_then_calibrated_then_default()
     {
         var calibrated = new WatchedQuickslotCell("a", CellA, ReadyThreshold: 160);

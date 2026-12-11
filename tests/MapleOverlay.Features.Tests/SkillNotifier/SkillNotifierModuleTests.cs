@@ -187,6 +187,40 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void Using_a_skill_stops_only_that_skills_glow()
+    {
+        StartModule();
+        var a = _module.Settings.AddSkill("A")!;
+        var b = _module.Settings.AddSkill("B")!;
+        _images.Set(a.Id, Cell(CellR));
+        _images.Set(b.Id, Cell(CellF));
+
+        Publish(new SkillReady(a.Id, _clock.Now));
+        Publish(new SkillReady(b.Id, _clock.Now));
+        Assert.Equal(new string?[] { a.Id, b.Id }, _alerts.GlowSkillIds); // each glow is tagged with its skill
+
+        Publish(new SkillUsed(a.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+
+        Assert.Equal([a.Id], _alerts.CancelledGlows);
+        Assert.Equal(2, _alerts.Banners.Count); // banner and sound are left alone
+        Assert.Equal(1, _alerts.Sounds);
+        Assert.Equal(2, _alerts.Flashes);
+    }
+
+    [Fact]
+    public void Used_events_for_skills_that_are_not_watched_or_after_stop_are_ignored()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        Publish(new SkillUsed("skill-notifier-99", _clock.Now));
+        Assert.Empty(_alerts.CancelledGlows);
+
+        _module.Stop();
+        Publish(new SkillUsed(skill.Id, _clock.Now));
+        Assert.Empty(_alerts.CancelledGlows);
+    }
+
+    [Fact]
     public void A_skills_own_glow_style_goes_to_the_glow_and_no_choice_follows_the_alerts_page()
     {
         StartModule();

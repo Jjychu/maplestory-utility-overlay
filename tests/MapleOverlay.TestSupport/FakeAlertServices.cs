@@ -26,11 +26,20 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     void IBannerService.Show(string text) => Banners.Add(text);
 
-    void IFlashService.Flash(ClientRect target, AlertColor color, GlowStyle? style)
+    /// <summary>The tag of every glow asked for, in the same order as <see cref="Glows"/> (null = untagged).</summary>
+    public List<string?> GlowSkillIds { get; } = [];
+
+    /// <summary>Every <see cref="IFlashService.Cancel"/> call, in order.</summary>
+    public List<string> CancelledGlows { get; } = [];
+
+    void IFlashService.Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId)
     {
         Glows.Add((target, color));
         GlowStyles.Add(style);
+        GlowSkillIds.Add(skillId);
     }
+
+    void IFlashService.Cancel(string skillId) => CancelledGlows.Add(skillId);
 
     void ISoundService.Play() => Sounds++;
 }

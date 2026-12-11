@@ -87,15 +87,19 @@ internal readonly record struct GlowTimeline(TimeSpan FadeInEnd, TimeSpan FadeOu
 /// </summary>
 internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher) : IFlashService
 {
-    private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
+    /// <summary>How quickly a cancelled glow fades away.</summary>
+    public static readonly TimeSpan CancelFade = TimeSpan.FromMilliseconds(150);
 
-    public void Flash(ClientRect target, AlertColor color, GlowStyle? style)
+    private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
+    private readonly Dictionary<string, (ClientRect Target, AlertWindow Window)> _tagged = new(StringComparer.Ordinal);
+
+    public void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null)
     {
         dispatcher.InvokeAsync(() =>
         {
             try
             {
-                FlashCore(target, color, style);
+                FlashCore(target, color, style, skillId);
             }
             catch (Exception ex)
             {
@@ -104,7 +108,46 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         });
     }
 
-    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested)
+    public void Cancel(string skillId)
+    {
+        ArgumentNullException.ThrowIfNull(skillId);
+        dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                CancelCore(skillId);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Stopping a glow failed: {ex.Message}");
+            }
+        });
+    }
+
+    /// <summary>
+    /// Fades the glow tagged <paramref name="skillId"/> out over <see cref="CancelFade"/> from wherever it is, then
+    /// closes it. It leaves the box's slot at once, so a new glow there isn't affected.
+    /// </summary>
+    private void CancelCore(string skillId)
+    {
+        if (!_tagged.Remove(skillId, out var tagged)
+            || !_windows.TryGetValue(tagged.Target, out var shown) || !ReferenceEquals(shown, tagged.Window))
+        {
+            return;
+        }
+        _windows.Remove(tagged.Target);
+        var window = tagged.Window;
+        if (window.Content is not UIElement root)
+        {
+            window.Close();
+            return;
+        }
+        var fade = new DoubleAnimation { To = 0, Duration = CancelFade };
+        fade.Completed += (_, _) => window.Close();
+        root.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested, string? skillId)
     {
         if (_windows.Remove(target, out var previous))
         {
@@ -124,6 +167,10 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         window.Show();
         window.PlaceInPixels(glow.Bounds); // again after Show, in case the DPI change resized it
         _windows[target] = window;
+        if (skillId is not null)
+        {
+            _tagged[skillId] = (target, window);
+        }
 
         var scale = window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
         root.Children.Add(style switch
@@ -149,6 +196,10 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
             {
                 _windows.Remove(target);
                 window.Close();
+            }
+            if (skillId is not null && _tagged.TryGetValue(skillId, out var tagged) && ReferenceEquals(tagged.Window, window))
+            {
+                _tagged.Remove(skillId);
             }
         };
         root.BeginAnimation(UIElement.OpacityProperty, animation);

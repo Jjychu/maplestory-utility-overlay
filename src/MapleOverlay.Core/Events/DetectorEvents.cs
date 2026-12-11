@@ -14,6 +14,13 @@ public sealed record BuffTimerRead(string BuffId, TimeSpan Remaining, TimeSpan T
 /// <param name="SkillId">Icon template id of the quickslot skill.</param>
 public sealed record SkillReady(string SkillId, TimeSpan Timestamp) : IOverlayEvent;
 
+/// <summary>
+/// A watched quickslot skill that was ready (after its <see cref="SkillReady"/>) was used: its cell went markedly
+/// dark (the cooldown overlay) and stayed dark for a few frames.
+/// </summary>
+/// <param name="SkillId">Icon template id of the quickslot skill, the same id as in <see cref="SkillReady"/>.</param>
+public sealed record SkillUsed(string SkillId, TimeSpan Timestamp) : IOverlayEvent;
+
 /// <summary>The boss HP bar appeared.</summary>
 public sealed record BossFightStarted(TimeSpan Timestamp) : IOverlayEvent;
 

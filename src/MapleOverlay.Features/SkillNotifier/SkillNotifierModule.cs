@@ -10,7 +10,7 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// detector's <see cref="SkillReady"/>, from the icon's white ready flash) it shows a banner with the skill's name,
 /// plays the alert sound and/or glows around the skill's quickslot cell, as chosen per skill. Each watched skill is
 /// a calibration icon (its quickslot cell, boxed inside the quickslot region), so the wizard asks for it and the
-/// detector watches it. No overlay widget.
+/// detector watches it. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. No overlay widget.
 /// </summary>
 public sealed class SkillNotifierModule : IFeatureModule
 {
@@ -86,6 +86,7 @@ public sealed class SkillNotifierModule : IFeatureModule
             return;
         }
         _running.Add(context.Events.Subscribe<SkillReady>(OnSkillReady));
+        _running.Add(context.Events.Subscribe<SkillUsed>(OnSkillUsed));
         RefreshCells();
     }
 
@@ -121,6 +122,15 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
     }
 
+    /// <summary>The skill was used (its cell went dark): its glow stops early with a short fade; banner and sound are left alone.</summary>
+    private void OnSkillUsed(SkillUsed evt)
+    {
+        if (Settings.Find(evt.SkillId) is not null)
+        {
+            _context?.Alerts.Flash.Cancel(evt.SkillId);
+        }
+    }
+
     private void Alert(WatchedSkill skill, TimeSpan? timestamp)
     {
         var alerts = _context?.Alerts;
@@ -134,7 +144,7 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
         if (skill.Glow && CellOf(skill.Id) is { } cell)
         {
-            alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle);
+            alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id);
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
         if (skill.PlaySound && (timestamp is null || timestamp != _lastSoundAt))

@@ -34,12 +34,24 @@ public sealed class QuickslotWatchConfig
     /// <summary>How far below its threshold a cell must drop before another flash can fire.</summary>
     public const double DefaultRearmMargin = 15;
 
+    /// <summary>
+    /// How much darker than its ready level (mean brightest channel, see <see cref="QuickslotBrightness.MeanValue"/>)
+    /// a ready cell must get to count as used: 0.12 = 12 % darker. Measured on a recording of the game: using a
+    /// skill darkens its cell by 16–37 %.
+    /// </summary>
+    public const double DefaultUsedDropShare = 0.12;
+
+    /// <summary>How many frames in a row a ready cell must stay that dark to count as used (3 = 0.2 s at 15 fps).</summary>
+    public const int DefaultUsedFrames = 3;
+
     public QuickslotWatchConfig(
         IEnumerable<WatchedQuickslotCell> cells,
         double? thresholdOverride = null,
         double rearmMargin = DefaultRearmMargin,
         int? expectedFrameWidth = null,
-        int? expectedFrameHeight = null)
+        int? expectedFrameHeight = null,
+        double usedDropShare = DefaultUsedDropShare,
+        int usedFrames = DefaultUsedFrames)
     {
         ArgumentNullException.ThrowIfNull(cells);
         Cells = [.. cells];
@@ -86,8 +98,19 @@ public sealed class QuickslotWatchConfig
             throw new ArgumentOutOfRangeException(nameof(expectedFrameWidth), "Expected frame size must be positive.");
         }
 
+        if (double.IsNaN(usedDropShare) || usedDropShare <= 0 || usedDropShare >= 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(usedDropShare), usedDropShare, "The used darkening must be between 0 and 1.");
+        }
+        if (usedFrames < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(usedFrames), usedFrames, "At least one dark frame is needed.");
+        }
+
         ThresholdOverride = thresholdOverride;
         RearmMargin = rearmMargin;
+        UsedDropShare = usedDropShare;
+        UsedFrames = usedFrames;
         ExpectedFrameWidth = expectedFrameWidth;
         ExpectedFrameHeight = expectedFrameHeight;
     }
@@ -101,6 +124,12 @@ public sealed class QuickslotWatchConfig
     public double? ThresholdOverride { get; }
 
     public double RearmMargin { get; }
+
+    /// <summary>How much darker than its ready level a ready cell must get to count as used (share, 0-1 exclusive).</summary>
+    public double UsedDropShare { get; }
+
+    /// <summary>How many frames in a row a ready cell must stay dark to count as used.</summary>
+    public int UsedFrames { get; }
 
     /// <summary>
     /// Client-area size the cell boxes were calibrated at. When set, frames of any other size are ignored,

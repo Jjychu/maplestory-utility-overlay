@@ -84,7 +84,9 @@ internal static class DetectorFactory
             cells,
             thresholds.ValidOverride,
             expectedFrameWidth: profile.Key.ClientSize.Width,
-            expectedFrameHeight: profile.Key.ClientSize.Height);
+            expectedFrameHeight: profile.Key.ClientSize.Height,
+            usedDropShare: thresholds.ValidUsedDropShare,
+            usedFrames: thresholds.ValidUsedFrames);
     }
 
     /// <summary>The quickslot ready-flash detector for <paramref name="profile"/>, or null when it watches no cell.</summary>
