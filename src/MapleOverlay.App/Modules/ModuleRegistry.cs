@@ -38,16 +38,45 @@ internal sealed partial class ModuleRegistry
         ArgumentNullException.ThrowIfNull(contextFor);
         foreach (var module in _modules)
         {
-            if (_running.Contains(module))
-            {
-                continue;
-            }
-            if (_initialized.Add(module))
-            {
-                module.Initialize(contextFor(module));
-            }
-            module.Start();
-            _running.Add(module);
+            Start(module, contextFor);
+        }
+    }
+
+    public bool IsRunning(IFeatureModule module) => _running.Contains(module);
+
+    /// <summary>Initializes (once) and starts one registered module, unless it is already running.</summary>
+    public void Start(IFeatureModule module, Func<IFeatureModule, IModuleContext> contextFor)
+    {
+        ArgumentNullException.ThrowIfNull(contextFor);
+        EnsureRegistered(module);
+        if (_running.Contains(module))
+        {
+            return;
+        }
+        if (_initialized.Add(module))
+        {
+            module.Initialize(contextFor(module));
+        }
+        module.Start();
+        _running.Add(module);
+    }
+
+    /// <summary>Stops one module if it is running.</summary>
+    public void Stop(IFeatureModule module)
+    {
+        EnsureRegistered(module);
+        if (_running.Remove(module))
+        {
+            module.Stop();
+        }
+    }
+
+    private void EnsureRegistered(IFeatureModule module)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        if (!_modules.Contains(module))
+        {
+            throw new InvalidOperationException($"Module '{module.Id}' is not registered.");
         }
     }
 

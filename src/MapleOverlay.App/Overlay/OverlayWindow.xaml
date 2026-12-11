@@ -1,0 +1,27 @@
+<Window x:Class="MapleOverlay.App.Overlay.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        Title="MapleOverlay overlay"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" Focusable="False"
+        Left="0" Top="0" Width="1" Height="1">
+    <!--
+      Transparent, always-on-top, click-through window over the game's client area. Its position and size are
+      set in physical pixels by the code-behind; widgets sit on the canvas. In edit-layout mode the tint makes
+      the whole window clickable so widgets can be dragged.
+    -->
+    <Grid x:Name="Root">
+        <Border x:Name="EditTint" Background="#40000000" BorderBrush="#FFFFA500" BorderThickness="2" Visibility="Collapsed" />
+        <Canvas x:Name="WidgetCanvas" ClipToBounds="True" />
+        <Border x:Name="EditBanner" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
+                Margin="0,12,0,0" Padding="12,6" CornerRadius="4" Background="#E0202020">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Foreground="White" VerticalAlignment="Center"
+                           Text="Edit layout: drag widgets to move them." />
+                <Button x:Name="DoneButton" Content="Done" Margin="12,0,0,0" Padding="10,2" Focusable="False"
+                        Click="OnDoneClick" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
