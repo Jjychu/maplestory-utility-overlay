@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared detectors (T7, T10, T14, T15). References only Core. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MapleOverlay.Core\MapleOverlay.Core.csproj" />
+  </ItemGroup>
+
+</Project>

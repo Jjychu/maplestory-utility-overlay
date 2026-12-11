@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Screen capture (T2). References only Core. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MapleOverlay.Core\MapleOverlay.Core.csproj" />
+  </ItemGroup>
+
+</Project>

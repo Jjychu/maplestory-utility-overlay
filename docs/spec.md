@@ -79,6 +79,9 @@ src/
   MapleOverlay.Features/     one project, references only Core; one folder per feature
     Fatal/  SkillNotifier/  Rebuff/
 tests/
+  MapleOverlay.<Project>.Tests/  one per src project
+  MapleOverlay.TestSupport/      shared fakes (clock, UI dispatcher) and architecture rules
+  fixtures/screenshots/          golden screenshots
 ```
 
 - Features reference only Core and never each other; an architecture test enforces this.

@@ -31,4 +31,12 @@
 
 ## Setup, run and test
 
-There is no code yet, so there are no setup, run or test commands. Add them here in the same PR that introduces them.
+- **Prerequisite:** .NET 8 SDK (pinned by `global.json`). Windows is needed to run the App and the Windows-only test projects (Capture, Features, App); Linux can build everything and run the Core, Vision and Calibration tests.
+- **Build:** `dotnet build MapleOverlay.sln`
+- **Test:** `dotnet test MapleOverlay.sln`
+- **Run:** `dotnet run --project src/MapleOverlay.App`
+- **Publish (single-file .exe):** `dotnet publish src/MapleOverlay.App/MapleOverlay.App.csproj -p:PublishProfile=win-x64` → `artifacts/publish/win-x64/MapleOverlay.exe`
+- **CI:** `.github/workflows/ci.yml` runs restore, build, test and the single-file publish on `windows-latest` for every PR and push to `main`.
+- Package versions live in `Directory.Packages.props` (central package management); shared build settings in `Directory.Build.props`. Shared test fakes (`FakeClock`, `ManualUiDispatcher`) and architecture-rule helpers are in `tests/MapleOverlay.TestSupport`.
+
+Keep these commands current in the same PR that changes them.

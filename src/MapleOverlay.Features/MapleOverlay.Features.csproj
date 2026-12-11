@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- All feature modules, one folder each. References ONLY Core; features never reference each other (enforced by ArchitectureTests). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MapleOverlay.Core\MapleOverlay.Core.csproj" />
+  </ItemGroup>
+
+</Project>
