@@ -1,0 +1,150 @@
+namespace MapleOverlay.Vision.Quickslot;
+
+/// <summary>A rectangle in client-area pixels (top-left origin), e.g. one quickslot cell.</summary>
+public readonly record struct QuickslotBox(int X, int Y, int Width, int Height)
+{
+    public bool IsEmpty => Width <= 0 || Height <= 0;
+
+    /// <summary>True if the whole box lies inside a frame of the given size.</summary>
+    public bool FitsInside(int frameWidth, int frameHeight) =>
+        !IsEmpty && X >= 0 && Y >= 0 && (long)X + Width <= frameWidth && (long)Y + Height <= frameHeight;
+}
+
+/// <summary>One quickslot cell the player chose to watch.</summary>
+/// <param name="SkillId">Icon template id of the skill; published as <c>SkillReady.SkillId</c>.</param>
+/// <param name="Box">The cell in client-area pixels, from calibration.</param>
+/// <param name="ReadyThreshold">
+/// Mean grey level (0–255) at or above which the cell counts as showing the ready flash, calibrated from the
+/// player's own captures with <see cref="ReadyFlashCalibrator"/>. Null uses <see cref="QuickslotWatchConfig.DefaultReadyThreshold"/>.
+/// </param>
+public sealed record WatchedQuickslotCell(string SkillId, QuickslotBox Box, double? ReadyThreshold = null);
+
+/// <summary>
+/// What the quickslot detector watches: the cells and their thresholds. Immutable; swap the whole config
+/// through <see cref="IQuickslotWatchSource"/> to change it while running.
+/// </summary>
+public sealed class QuickslotWatchConfig
+{
+    /// <summary>
+    /// Mean grey level used when a cell has no calibrated threshold. Measured on the golden screenshots:
+    /// at rest ~110–140, last-5 s blink ~60–100, ready flash peak ~220–250 and still ~195 while fading.
+    /// </summary>
+    public const double DefaultReadyThreshold = 180;
+
+    /// <summary>How far below its threshold a cell must drop before another flash can fire.</summary>
+    public const double DefaultRearmMargin = 15;
+
+    public QuickslotWatchConfig(
+        IEnumerable<WatchedQuickslotCell> cells,
+        double? thresholdOverride = null,
+        double rearmMargin = DefaultRearmMargin,
+        int? expectedFrameWidth = null,
+        int? expectedFrameHeight = null)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        Cells = [.. cells];
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var cell in Cells)
+        {
+            if (cell is null)
+            {
+                throw new ArgumentException("Cells must not contain null.", nameof(cells));
+            }
+            if (string.IsNullOrWhiteSpace(cell.SkillId))
+            {
+                throw new ArgumentException("Skill id must not be empty.", nameof(cells));
+            }
+            if (!ids.Add(cell.SkillId))
+            {
+                throw new ArgumentException($"Skill '{cell.SkillId}' is watched twice.", nameof(cells));
+            }
+            if (cell.Box.IsEmpty)
+            {
+                throw new ArgumentException($"Skill '{cell.SkillId}' has an empty cell box.", nameof(cells));
+            }
+            if (cell.ReadyThreshold is { } t)
+            {
+                CheckLevel(t, nameof(cells));
+            }
+        }
+
+        if (thresholdOverride is { } o)
+        {
+            CheckLevel(o, nameof(thresholdOverride));
+        }
+        if (double.IsNaN(rearmMargin) || rearmMargin < 0 || rearmMargin > 255)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rearmMargin), rearmMargin, "Re-arm margin must be 0–255.");
+        }
+        if (expectedFrameWidth.HasValue != expectedFrameHeight.HasValue)
+        {
+            throw new ArgumentException("Give both expected frame width and height, or neither.");
+        }
+        if (expectedFrameWidth <= 0 || expectedFrameHeight <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(expectedFrameWidth), "Expected frame size must be positive.");
+        }
+
+        ThresholdOverride = thresholdOverride;
+        RearmMargin = rearmMargin;
+        ExpectedFrameWidth = expectedFrameWidth;
+        ExpectedFrameHeight = expectedFrameHeight;
+    }
+
+    /// <summary>Watches nothing.</summary>
+    public static QuickslotWatchConfig Empty { get; } = new([]);
+
+    public IReadOnlyList<WatchedQuickslotCell> Cells { get; }
+
+    /// <summary>Player/config override: when set, used for every cell instead of the calibrated thresholds.</summary>
+    public double? ThresholdOverride { get; }
+
+    public double RearmMargin { get; }
+
+    /// <summary>
+    /// Client-area size the cell boxes were calibrated at. When set, frames of any other size are ignored,
+    /// because the boxes no longer point at the quickslots.
+    /// </summary>
+    public int? ExpectedFrameWidth { get; }
+
+    public int? ExpectedFrameHeight { get; }
+
+    /// <summary>The threshold actually used for <paramref name="cell"/>: override, then calibrated, then default.</summary>
+    public double ThresholdFor(WatchedQuickslotCell cell) =>
+        ThresholdOverride ?? cell.ReadyThreshold ?? DefaultReadyThreshold;
+
+    private static void CheckLevel(double value, string paramName)
+    {
+        if (double.IsNaN(value) || value <= 0 || value > 255)
+        {
+            throw new ArgumentOutOfRangeException(paramName, value, "A ready threshold must be a grey level in (0, 255].");
+        }
+    }
+}
+
+/// <summary>
+/// Supplies the current watch config. The App builds it from the calibration profile and settings; the
+/// detector reads <see cref="Current"/> once per frame, so changes apply from the next frame.
+/// </summary>
+public interface IQuickslotWatchSource
+{
+    QuickslotWatchConfig Current { get; }
+}
+
+/// <summary>A watch source holding one config that can be replaced from any thread.</summary>
+public sealed class QuickslotWatchSource : IQuickslotWatchSource
+{
+    private QuickslotWatchConfig _current;
+
+    public QuickslotWatchSource(QuickslotWatchConfig? initial = null)
+    {
+        _current = initial ?? QuickslotWatchConfig.Empty;
+    }
+
+    public QuickslotWatchConfig Current
+    {
+        get => Volatile.Read(ref _current);
+        set => Volatile.Write(ref _current, value ?? throw new ArgumentNullException(nameof(value)));
+    }
+}
