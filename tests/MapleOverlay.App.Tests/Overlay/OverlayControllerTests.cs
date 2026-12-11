@@ -140,6 +140,45 @@ public class OverlayControllerTests
     }
 
     [Fact]
+    public void Resizing_a_widget_saves_its_scale_and_keeps_its_position()
+    {
+        var overlay = CreateController(new TestModule("a"));
+        overlay.Start();
+        _view.Drop("a", new PixelPoint(250, 125));
+
+        _view.Resize("a", 2.5);
+
+        var layout = new WidgetLayout(_layoutSection);
+        Assert.Equal(2.5, layout.GetScale("a"));
+        Assert.Equal(new PixelPoint(250, 125), layout.GetPosition("a", 0));
+    }
+
+    [Fact]
+    public void Widgets_start_at_their_saved_scale_and_at_1_when_there_is_none()
+    {
+        new WidgetLayout(_layoutSection).SetScale("b", 1.5, new PixelPoint(1, 2));
+        var overlay = CreateController(new TestModule("a"), new TestModule("b"));
+
+        overlay.Start();
+
+        Assert.Equal(1, _view.Widgets["a"].Scale);
+        Assert.Equal(1.5, _view.Widgets["b"].Scale);
+        Assert.Equal(new PixelPoint(1, 2), _view.Widgets["b"].Position);
+    }
+
+    [Fact]
+    public void Resizing_stops_being_saved_after_dispose()
+    {
+        var overlay = CreateController(new TestModule("a"));
+        overlay.Start();
+        overlay.Dispose();
+
+        _view.Resize("a", 2);
+
+        Assert.Equal(1, new WidgetLayout(_layoutSection).GetScale("a"));
+    }
+
+    [Fact]
     public void Dispose_stops_every_running_module()
     {
         var a = new TestModule("a");
@@ -188,24 +227,29 @@ public class OverlayControllerTests
     {
         public GameWindowState? GameWindow { get; private set; }
 
-        public Dictionary<string, (object? Widget, PixelPoint Position)> Widgets { get; } = [];
+        public Dictionary<string, (object? Widget, PixelPoint Position, double Scale)> Widgets { get; } = [];
 
         public bool Editing { get; private set; }
 
         public event EventHandler<WidgetMovedEventArgs>? WidgetMoved;
 
+        public event EventHandler<WidgetResizedEventArgs>? WidgetResized;
+
         public event EventHandler? EditDoneRequested;
 
         public void ShowGameWindow(GameWindowState state) => GameWindow = state;
 
-        public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position) =>
-            Widgets[moduleId] = (widget, position);
+        public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1) =>
+            Widgets[moduleId] = (widget, position, scale);
 
         public void RemoveWidget(string moduleId) => Widgets.Remove(moduleId);
 
         public void SetEditMode(bool editing) => Editing = editing;
 
         public void ClickDone() => EditDoneRequested?.Invoke(this, EventArgs.Empty);
+
+        public void Resize(string moduleId, double scale) =>
+            WidgetResized?.Invoke(this, new WidgetResizedEventArgs(moduleId, scale));
 
         public void Drop(string moduleId, PixelPoint position) =>
             WidgetMoved?.Invoke(this, new WidgetMovedEventArgs(moduleId, position));

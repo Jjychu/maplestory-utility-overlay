@@ -15,6 +15,8 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - When the buff appears, shows a Fatal icon on the overlay with a countdown to the next trigger. The game's Fatal icon has no countdown digits (it darkens from the bottom up while active), so the 30 s timer starts when the icon first appears.
    - Fatal triggers every **30 seconds, measured from the start of the previous trigger**.
    - The widget shows the player's own calibrated Fatal icon (never shipped game art; a drawn placeholder if there is none), darkening from the bottom up over the 30 s like the game's own icon, with the whole-second countdown on top in the golden outlined style of the game's buff timers.
+   - Sound alerts through the shared alert sound: optionally at 0, and any number of extra alerts N whole seconds (1-29) before 0, each at most once per 30 s cycle.
+   - Widget size is not a Fatal setting: the player resizes it in edit-layout mode (see Overlay).
    - Setting "When to show the Fatal icon": always on (default; before the first trigger and after the countdown runs out it shows the dark icon without digits), only during boss fights, or hide when Fatal stops triggering.
 2. **Better skill notifier**
    - Players pick skills from their quickslots to watch.
@@ -113,6 +115,7 @@ dev/
 
 - Screen-reading only: must not trip anti-cheat or break Nexon's terms of service.
 - The overlay must not steal focus or block clicks to the game.
+- Edit-layout mode (tray) makes the overlay clickable: widgets can be dragged to move and resized with a corner handle (aspect ratio kept, 50%-400%); positions and scales are saved per widget in the `overlay-layout` section.
 - Widgets and the debug view hide while another program has focus (setting "Hide overlay when the game isn't focused", on by default); they stay visible while MapleOverlay's own windows have focus and during edit-layout. Alerts are not affected by this setting.
 - The game must run in windowed or borderless mode: exclusive fullscreen minimizes the game when it loses focus, so it can't be captured or overlaid (confirmed in game).
 - Detection must work at any resolution and UI scale, via player calibration.

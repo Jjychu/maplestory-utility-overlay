@@ -28,25 +28,22 @@ public sealed class FatalModule : IFeatureModule
         ]);
 
     private readonly Func<ICountdownTicker> _tickerFactory;
-    private readonly IFatalAlertSound _sound;
     private readonly FatalTracker _tracker = new();
     private readonly List<IDisposable> _running = [];
     private IModuleContext? _context;
     private bool _bossFight;
 
     public FatalModule()
-        : this(new FatalSettings(), () => new DispatcherCountdownTicker(TickInterval), new SystemFatalAlertSound())
+        : this(new FatalSettings(), () => new DispatcherCountdownTicker(TickInterval))
     {
     }
 
-    public FatalModule(FatalSettings settings, Func<ICountdownTicker> tickerFactory, IFatalAlertSound sound)
+    public FatalModule(FatalSettings settings, Func<ICountdownTicker> tickerFactory)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(tickerFactory);
-        ArgumentNullException.ThrowIfNull(sound);
         Settings = settings;
         _tickerFactory = tickerFactory;
-        _sound = sound;
         Widget = new FatalWidgetViewModel { Size = settings.IconSize };
     }
 
@@ -174,9 +171,11 @@ public sealed class FatalModule : IFeatureModule
         }
 
         var now = _context.Clock.Now;
-        if (_tracker.Update(now) && Settings.PlaySoundAtZero)
+        var update = _tracker.Update(now, Settings.LeadAlertSeconds);
+        if ((update.ReachedZero && Settings.PlaySoundAtZero) || update.LeadsReached.Count > 0)
         {
-            _sound.Play();
+            // One sound even if several alerts fall in the same update (they'd just stack on top of each other).
+            _context.Alerts.Sound.Play();
         }
 
         if (Settings.DisplayMode == FatalDisplayMode.BossFightsOnly && !_bossFight)

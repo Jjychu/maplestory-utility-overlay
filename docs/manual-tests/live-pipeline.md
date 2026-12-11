@@ -33,6 +33,16 @@ Record the result of each line (pass / fail / notes).
 - [ ] With the game unfocused, an alert (banner, flash, sound; use the Test buttons in Settings > Alerts) still appears, and detection keeps running (tray status stays "Running").
 - [ ] Minimized or closed game: the overlay is hidden as before, regardless of the setting.
 
+## Edit-layout resize
+
+- [ ] Tray > Edit layout: every widget (and placeholder-less modules' labels) shows an orange label; widgets with content also show a square grip in the bottom-right corner. The banner says to drag the corner handle to resize.
+- [ ] Drag the Fatal widget's grip: the widget scales with its aspect ratio kept, the outline thickens, the grip turns white and the label shows the size in pixels and percent. The pixel-art icon stays crisp (no blur), the digits stay sharp.
+- [ ] Try it at the smallest (about 50%), the default and the largest (about 400%, limited by the screen edge) sizes: it never goes off the right/bottom edge of the game, and the widget stays inside the game window after release.
+- [ ] Drag the widget body: it still moves. Click the game through the overlay after leaving edit mode (Done and tray toggle both work): clicks reach the game again.
+- [ ] Resize, press Done, quit and restart MapleOverlay: the widget comes back at the same position and size. Do it at a second Windows display scale if available.
+- [ ] Old settings: with a `settings.json` that has `fatal.iconSize` of, say, 96 and no `scale` in `overlay-layout`, the widget appears at the same size as before this change (96) and Settings > Fatal has no icon-size slider.
+- [ ] Alt+Tab away while editing: resizing still works and the widgets stay visible (see Overlay focus).
+
 ## Monitors and display changes
 
 - [ ] Move the game to a second monitor (different scaling if available): overlay and widgets line up exactly with the game.
@@ -47,6 +57,9 @@ Record the result of each line (pass / fail / notes).
 - [ ] Watch the icon darken to the end: note the score at the end of the darkening (debug view) and whether the widget behaves (BuffDisappeared may arrive early; Fatal tolerates it).
 - [ ] Stop triggering Fatal (leave the fight): the widget hides about 5 s after the countdown reaches 0.
 - [ ] Open a tooltip or window over the icon: note whether it counts as absent and whether it re-triggers on return.
+- [ ] Settings > Fatal: add "5 s before 0" and "10 s before 0" (and remove one again). In a fight the sound plays once at about 10 s and once at about 5 s on the countdown of each cycle, not twice, and each new Fatal trigger restarts them. With "alert at 0" on, the third sound plays at 0.
+- [ ] Add a lead longer than what is left in the current cycle (e.g. 20 s with 15 s left): it does not play this cycle and plays from the next one.
+- [ ] The sound is the Alerts page sound (bundled chime or your custom file) at the Alerts volume, not the Windows system sound.
 
 ## Window order
 
