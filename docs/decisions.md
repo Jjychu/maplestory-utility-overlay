@@ -6,8 +6,9 @@
   - T6: calibration profile model and store (`CalibrationProfile`, `IconTemplate`, per resolution + UI scale), requirement merging from enabled modules, hand-written dev profiles in `dev/calibration-profiles/` and the crop tool `tools/MapleOverlay.DevProfileTool`.
 - **Built:** T4 settings store: `%AppData%/MapleOverlay/settings.json` (`SettingsStore` in Core) with global sections and one section per module, exposed as `IModuleContext.Settings`; settings shell window in App.
 - **Built:** T8 Fatal tracker module (`Features/Fatal`): 30 s countdown logic, overlay widget with a drawn placeholder icon, settings view (enable, icon size, sound at 0); settings saved in the module's `fatal` settings section; tested with fake clock, fake events and an in-memory settings section only.
+- **Built:** T2 capture service (PR #11, awaiting merge): game window tracker, Windows Graphics Capture frame source, capture loop, PNG folder frame source. Capture confirmed in game in windowed mode; the game's window class name `MapleStoryClass` confirmed in game (2026-12-11).
 - **In progress:** nothing.
-- **Next:** wave 1 of [roadmap.md](roadmap.md): T2 capture, T3 overlay window + tray, T13 release pipeline. First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
+- **Next:** wave 1 of [roadmap.md](roadmap.md): T3 overlay window + tray, T13 release pipeline. First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
 
 ## Decisions
 
@@ -75,6 +76,14 @@
 | 2026-12-10 | The Fatal widget uses a placeholder icon drawn in XAML (hourglass + "DAM"), not game art | No game assets in the repo; the player's calibrated template could replace it later | Cropping the icon from the golden screenshots |
 | 2026-12-11 | Fatal's 30 s timer starts when the Fatal icon first appears; the icon has no countdown digits (it darkens from the bottom up), so the buff timer reader (T15) isn't used for Fatal | Confirmed by the maintainer; the icon appearing is the only cue needed | Reading a timer on the icon; tracking the darkening |
 | 2026-12-11 | The rebuff reminder only watches poppable (player-activated) buffs; passive procs such as Fatal are never rebuff targets | Confirmed by the maintainer; only poppable buffs can be rebuffed | Letting players watch any buff, including passive procs |
+| 2026-12-10 | Capture calls Windows Graphics Capture and Direct3D 11 through hand-written COM vtable calls (`Capture/Interop`), keeping the plain `net8.0-windows` TFM | The CsWinRT projections need a `net8.0-windows10.0.19041.0` TFM, and NuGet then refuses the reference from the `net8.0-windows` App (NU1201), so every project referencing Capture would have to change TFM; the interop is ~10 calls and is checked by live tests | Windows 10 TFM on Capture, App and their tests; Vortice/SharpDX packages (still need the WinRT capture types); GDI `PrintWindow`/`BitBlt` (slow, often black for DirectX games) |
+| 2026-12-10 | Frames are the game's client area only, in physical pixels: the window capture is cropped using the DWM visible bounds and the client rect, both read per-monitor DPI aware | Detectors and calibration regions are relative to the client area; title bar and borders would shift them | Whole-window frames; DPI-scaled coordinates |
+| 2026-12-10 | `CaptureService` pulls the newest frame from an `IFrameSource` at a configurable rate (default 15 fps, 0.5–60, changeable while running) on one below-normal-priority background thread and raises `FrameCaptured` there; a slow subscriber lowers the rate instead of queueing frames; a throwing subscriber or source is reported via `CaptureFailed` and capture carries on | Fast enough for the skill-ready flash, cheap for the game; never builds a backlog | Push on every WGC frame (60+ fps); a frame queue |
+| 2026-12-10 | A frame's pixel buffer is reused by the next frame; consumers must not keep frames and use `CapturedFrame.Copy()` (in Capture) to keep one. `TryGetFrame` returns null when there's no new frame | Avoids ~15 MB of large-object allocation per frame at 1440p | A new buffer per frame; redelivering the last frame when nothing changed |
+| 2026-12-10 | The game window is found by window class `MapleStoryClass` or process `MapleStory` (configurable; class matches win, then the largest client area) and polled every 250 ms; a restart is reported as `Lost` then `Found`; while minimized no frames are produced but the capture session is kept | Survives the game starting late, restarting and minimizing without user action. The class name `MapleStoryClass` was confirmed in game (2026-12-11) from the tracker's report of class, process and match reason; the process-name fallback stays as a safety net | Process-name only (may pick the launcher); window title (localized, changes) |
+| 2026-12-10 | `FolderFrameSource` plays a folder of PNGs (file-name order, optional loop) and decodes with WPF imaging (WIC), so Capture sets `UseWPF` | Reliable PNG decoding with no new package; Capture is Windows-only anyway | Hand-written PNG decoder; System.Drawing.Common; OpenCvSharp |
+| 2026-12-10 | Capture sessions turn off cursor capture and ask Windows to hide the yellow capture border (honoured on Windows 11, ignored where unsupported) | The mouse pointer over a quickslot or buff would confuse detection; the border is distracting | Leaving the defaults |
+| 2026-12-10 | Tests that need a real desktop are opt-in: `MAPLEOVERLAY_LIVE_CAPTURE=1` runs live capture tests on a test window; `MAPLEOVERLAY_LIVE_GAME=1` captures the running game and saves a PNG. Both are skipped in CI | CI has no interactive desktop or game; the maintainer can still check real capture in one command | Always skipped; mocking WGC |
 
 ## Known issues
 
@@ -82,13 +91,16 @@
 
 ## Gotchas
 
-- Overlays generally don't draw over exclusive fullscreen games; players will likely need windowed or borderless mode *(inferred)*.
+- Exclusive fullscreen doesn't work: confirmed in game (2026-12-11) that a fullscreen resolution minimizes the game as soon as it loses focus (e.g. clicking another window), so capture produces no frames and an overlay can't sit over it. Players need windowed or borderless mode. Windowed capture is confirmed working.
 - Fatal's 30 s timer counts from the start of the previous trigger, not from when the buff ends.
 - The game's optional "flash during the last 5 s of cooldown" setting also makes quickslot icons flash, but dimmer than the ready flash. The skill detector must use a brightness threshold that tells them apart.
 - Reading the buff icon's countdown means recognizing small digits on the icon; this may need digit templates captured during calibration or OCR *(inferred)*.
 - Calibration templates are tied to the player's resolution, UI scale and quickslot layout; changing any of them means recalibrating.
 - At 720p all three UI size options (default, default-filtered, ideal) render the same, so switching between them at 720p shouldn't need recalibration (relevant to the recalibration prompt in T12).
 - Measured on the golden screenshots: the white ready flash peaks around 230–250 mean grey per icon, while the last-5 s blink only moves between about 60 and 100. The full table is in `tests/fixtures/screenshots/README.md`.
+- Windows Graphics Capture only delivers a frame when the window redraws. The game redraws constantly, but a static test window does not; after a resize the first new-size frame is dropped while the frame pool resizes.
+- Windows 11 rounds window corners, so the corner pixels of a windowed (not borderless) game's client area are partly transparent in captures.
+- If the game runs elevated (as administrator) and the overlay doesn't, Windows may refuse to capture it *(inferred)*; check this in game.
 - Screen recordings make poor fixtures unless OBS's base and output resolution match the game and the color format is RGB; plain PNG screenshots are simpler.
 - The Fatal icon darkens from the bottom up while active. Golden screenshot 09 (1440p) caught the main buff bar icon partway through, so it looks darker than the fresh icon in screenshot 08 (mean grey difference ~30, versus ~6 between two fresh captures and ~80 where Fatal is absent). The 1440p dev profile is correctly built from the undarkened icon in screenshot 08; templates must be captured from a fresh, undarkened icon.
 - The Fatal icon darkens from the bottom up while active, so a template match on it weakens over time. The buff bar detector (T7) and calibration (T12) should capture the template from a fresh, undarkened icon; the first sighting is the trigger.

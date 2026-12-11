@@ -1,0 +1,188 @@
+using System.Diagnostics;
+using MapleOverlay.Core.Detection;
+
+namespace MapleOverlay.Capture;
+
+/// <summary>
+/// Pulls frames from an <see cref="IFrameSource"/> at a configurable rate on its own background thread and hands
+/// each one to <see cref="FrameCaptured"/> subscribers (detectors) on that same thread.
+/// </summary>
+/// <remarks>
+/// Subscribers run one after another on the capture thread and must not keep the frame (its buffer is reused);
+/// a slow subscriber lowers the effective frame rate rather than queueing frames up. The service does not own
+/// the source: dispose it after disposing the service.
+/// </remarks>
+public sealed class CaptureService : IDisposable
+{
+    private readonly IFrameSource _source;
+    private readonly object _gate = new();
+    private readonly AutoResetEvent _wake = new(false);
+    private double _framesPerSecond;
+    private Thread? _thread;
+    private volatile bool _stopRequested;
+    private long _framesDelivered;
+    private bool _disposed;
+
+    public CaptureService(IFrameSource source, double framesPerSecond = CaptureOptions.DefaultFramesPerSecond)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        CaptureOptions.ValidateFramesPerSecond(framesPerSecond);
+        _source = source;
+        _framesPerSecond = framesPerSecond;
+    }
+
+    /// <summary>A new frame, raised on the capture thread.</summary>
+    public event EventHandler<CapturedFrame>? FrameCaptured;
+
+    /// <summary>The source or a subscriber threw. Raised on the capture thread; capturing carries on.</summary>
+    public event EventHandler<Exception>? CaptureFailed;
+
+    /// <summary>Target capture rate; changes take effect immediately, also while running.</summary>
+    public double FramesPerSecond
+    {
+        get => Volatile.Read(ref _framesPerSecond);
+        set
+        {
+            CaptureOptions.ValidateFramesPerSecond(value);
+            Volatile.Write(ref _framesPerSecond, value);
+            _wake.Set();
+        }
+    }
+
+    public bool IsRunning
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _thread is not null;
+            }
+        }
+    }
+
+    /// <summary>How many frames have been handed to subscribers so far.</summary>
+    public long FramesDelivered => Interlocked.Read(ref _framesDelivered);
+
+    /// <summary>Starts the capture thread. Does nothing if already running.</summary>
+    public void Start()
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_thread is not null)
+            {
+                return;
+            }
+            _stopRequested = false;
+            _thread = new Thread(Run)
+            {
+                IsBackground = true,
+                Name = "MapleOverlay capture",
+                Priority = ThreadPriority.BelowNormal, // never compete with the game
+            };
+            _thread.Start();
+        }
+    }
+
+    /// <summary>Stops the capture thread and waits for the current frame to finish.</summary>
+    public void Stop()
+    {
+        Thread? thread;
+        lock (_gate)
+        {
+            thread = _thread;
+            _thread = null;
+            _stopRequested = true;
+        }
+        if (thread is null)
+        {
+            return;
+        }
+        _wake.Set();
+        if (thread != Thread.CurrentThread)
+        {
+            thread.Join();
+        }
+    }
+
+    /// <summary>
+    /// Grabs one frame now and delivers it on the calling thread. Returns true if a frame was delivered.
+    /// Meant for tests and tools; don't call it while the service is running.
+    /// </summary>
+    public bool CaptureOnce()
+    {
+        CapturedFrame? frame;
+        try
+        {
+            frame = _source.TryGetFrame();
+        }
+        catch (Exception ex)
+        {
+            CaptureFailed?.Invoke(this, ex);
+            return false;
+        }
+        if (frame is null)
+        {
+            return false;
+        }
+
+        if (FrameCaptured is { } handlers)
+        {
+            foreach (EventHandler<CapturedFrame> handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler(this, frame);
+                }
+                catch (Exception ex)
+                {
+                    CaptureFailed?.Invoke(this, ex); // one bad consumer must not starve the others
+                }
+            }
+        }
+        Interlocked.Increment(ref _framesDelivered);
+        return true;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        Stop();
+        _disposed = true;
+        _wake.Dispose();
+    }
+
+    private void Run()
+    {
+        long? lastStart = null;
+        while (!_stopRequested)
+        {
+            if (lastStart is { } last)
+            {
+                // Recomputed on every pass, so a rate change applies to the frame already being waited for.
+                // A frame that ran long just makes the next one due now; missed frames are not made up in a burst.
+                var due = last + (long)(Stopwatch.Frequency / FramesPerSecond);
+                var wait = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), due);
+                if (wait > TimeSpan.Zero)
+                {
+                    _wake.WaitOne(wait);
+                    continue;
+                }
+            }
+
+            lastStart = Stopwatch.GetTimestamp();
+            try
+            {
+                CaptureOnce();
+            }
+            catch (Exception ex)
+            {
+                // CaptureOnce already catches source and subscriber errors; this guards the error handlers themselves.
+                Debug.WriteLine($"Capture loop error: {ex}");
+            }
+        }
+    }
+}

@@ -3,7 +3,16 @@
   <!-- Screen capture (T2). References only Core. -->
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Windows Graphics Capture and Direct3D are called through hand-written COM vtable calls (see Interop/),
+         so the project keeps the plain net8.0-windows TFM that the App references. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- WPF imaging (WIC) decodes PNGs for FolderFrameSource. No WPF UI is used here. -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MapleOverlay.Capture.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\MapleOverlay.Core\MapleOverlay.Core.csproj" />
