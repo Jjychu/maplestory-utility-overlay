@@ -1,5 +1,6 @@
 using MapleOverlay.Core;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Core.Settings;
 using MapleOverlay.Features.Sample;
 using MapleOverlay.TestSupport;
 
@@ -39,5 +40,7 @@ public class SampleModuleTests
         public IEventSubscriber Events { get; } = new EventBus(new ManualUiDispatcher());
 
         public IClock Clock { get; } = new FakeClock();
+
+        public ISettingsSection Settings { get; } = new InMemorySettingsSection("sample");
     }
 }
