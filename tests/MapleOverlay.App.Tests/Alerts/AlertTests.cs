@@ -31,6 +31,58 @@ public class BannerLayoutTests
     }
 }
 
+public class GlowLayoutTests
+{
+    private static readonly PixelRect Area = new(100, 50, 1280, 720);
+
+    [Fact]
+    public void Glows_around_the_cell_on_screen()
+    {
+        // A 32 px cell: the glow reaches 16 px out, the ring is 3 px.
+        var glow = GlowLayout.For(Area, new MapleOverlay.Core.ClientRect(814, 640, 32, 32))!.Value;
+
+        Assert.Equal(new PixelRect(100 + 814 - 16, 50 + 640 - 16, 64, 64), glow.Bounds);
+        Assert.Equal((16, 3), (glow.Spread, glow.Ring));
+    }
+
+    [Fact]
+    public void Spread_and_ring_are_clamped_for_tiny_and_huge_cells()
+    {
+        var tiny = GlowLayout.For(Area, new MapleOverlay.Core.ClientRect(0, 0, 6, 6))!.Value;
+        Assert.Equal((GlowLayout.MinSpread, GlowLayout.MinRing), (tiny.Spread, tiny.Ring));
+        Assert.Equal(new PixelRect(92, 42, 22, 22), tiny.Bounds);
+
+        var huge = GlowLayout.For(Area, new MapleOverlay.Core.ClientRect(0, 0, 400, 300))!.Value;
+        Assert.Equal((GlowLayout.MaxSpread, GlowLayout.MaxRing), (huge.Spread, huge.Ring));
+    }
+
+    [Fact]
+    public void An_empty_box_gets_no_glow()
+    {
+        Assert.Null(GlowLayout.For(Area, new MapleOverlay.Core.ClientRect(5, 5, 0, 10)));
+    }
+
+    [Fact]
+    public void The_test_glow_is_an_icon_sized_box_in_the_middle()
+    {
+        Assert.Equal(new MapleOverlay.Core.ClientRect(616, 336, 48, 48), AlertServices.TestGlowTarget(Area));
+        Assert.Equal(new MapleOverlay.Core.ClientRect(0, 0, 48, 48), AlertServices.TestGlowTarget(new PixelRect(0, 0, 20, 20)));
+    }
+
+    [Fact]
+    public void The_glow_ring_hugs_the_cell_in_device_independent_units()
+    {
+        StaThread.Run(() =>
+        {
+            var glow = GlowLayout.For(Area, new MapleOverlay.Core.ClientRect(0, 0, 32, 32))!.Value;
+            var ring = Assert.IsType<Border>(FlashService.BuildGlow(new AlertColor(1, 2, 3), glow, 2));
+            Assert.Equal(6.5, ring.Margin.Left); // (16 - 3) / 2
+            Assert.Equal(1.5, ring.BorderThickness.Left);
+            Assert.Equal(System.Windows.Media.Color.FromRgb(1, 2, 3), ((System.Windows.Media.SolidColorBrush)ring.BorderBrush).Color);
+        });
+    }
+}
+
 public class DefaultSoundTests
 {
     [Fact]
@@ -172,6 +224,22 @@ public class AlertWindowAndSettingsViewTests
             Assert.Equal((1, 1, 1), (fake.Banners.Count, fake.Flashes, fake.Sounds));
             view.TestAll.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
             Assert.Equal((2, 2, 2), (fake.Banners.Count, fake.Flashes, fake.Sounds));
+            Assert.All(fake.Glows, g => Assert.Equal((AlertsSettingsView.DefaultTestTarget, AlertColor.DefaultGlow), g));
+        });
+    }
+
+    [Fact]
+    public void Test_glow_goes_around_the_given_box()
+    {
+        StaThread.Run(() =>
+        {
+            var fake = new FakeAlertServices();
+            var target = new MapleOverlay.Core.ClientRect(10, 20, 30, 30);
+            var view = new AlertsSettingsView(new InMemorySettingsSection(AlertSettings.SectionKey), fake, () => target);
+
+            view.TestFlash.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(target, Assert.Single(fake.Glows).Target);
         });
     }
 }

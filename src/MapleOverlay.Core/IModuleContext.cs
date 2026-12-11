@@ -21,9 +21,12 @@ public interface IModuleContext
     /// </summary>
     ISettingsSection Settings { get; }
 
-    /// <summary>Shared banner, screen flash and sound, styled by the user's alert settings.</summary>
+    /// <summary>Shared banner, glow around a screen box and sound, styled by the user's alert settings.</summary>
     IAlertServices Alerts { get; }
 
-    /// <summary>The player's calibrated icon templates, e.g. to show the real buff icon.</summary>
+    /// <summary>
+    /// The player's calibrated icon templates, e.g. to show the real buff icon, or (through
+    /// <see cref="TemplateImageData.Source"/>) where a quickslot skill's cell is for a glow alert.
+    /// </summary>
     ITemplateImages TemplateImages { get; }
 }

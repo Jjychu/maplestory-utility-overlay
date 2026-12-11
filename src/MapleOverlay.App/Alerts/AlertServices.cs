@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Forms;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Settings;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Settings;
 
@@ -33,8 +34,15 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             new BannerService(settings, Area, dispatcher),
             new FlashService(settings, Area, dispatcher),
             new SoundService(settings, new SystemSoundBackend()));
-        pages.Register("Alerts", () => new AlertsSettingsView(settings, services));
+        pages.Register("Alerts", () => new AlertsSettingsView(settings, services, () => TestGlowTarget(Area())));
         return services;
+    }
+
+    /// <summary>Where the "Test glow" button glows: an icon-sized box (48 px) in the middle of the area, in client-area pixels.</summary>
+    internal static ClientRect TestGlowTarget(PixelRect area)
+    {
+        const int size = 48;
+        return new ClientRect(Math.Max(0, (area.Width - size) / 2), Math.Max(0, (area.Height - size) / 2), size, size);
     }
 
     private static PixelRect PrimaryMonitor()

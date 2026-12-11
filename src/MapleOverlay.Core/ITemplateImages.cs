@@ -1,7 +1,11 @@
 namespace MapleOverlay.Core;
 
 /// <summary>A template image as tightly packed 32-bit BGRA pixels (row by row from the top-left, stride <c>Width * 4</c>).</summary>
-public sealed record TemplateImageData(int Width, int Height, ReadOnlyMemory<byte> Bgra);
+/// <param name="Source">
+/// Where the template was boxed during calibration, in client-area pixels (for a quickslot skill: its cell), or
+/// null when unknown. Lets a module point an alert at it, e.g. <see cref="Alerts.IFlashService"/>.
+/// </param>
+public sealed record TemplateImageData(int Width, int Height, ReadOnlyMemory<byte> Bgra, ClientRect? Source = null);
 
 /// <summary>
 /// The player's own calibrated icon templates (kept on their machine, never shipped), for modules that want to

@@ -1,0 +1,251 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
+using MapleOverlay.Core.Alerts;
+
+namespace MapleOverlay.Features.SkillNotifier;
+
+/// <summary>
+/// One quickslot skill the player watches, and how to alert when it comes off cooldown. Its <see cref="Id"/> is
+/// also the calibration icon id: the wizard asks the player to box the skill's quickslot cell under that id, and the
+/// quickslot detector publishes <c>SkillReady</c> with it.
+/// </summary>
+public sealed class WatchedSkill : INotifyPropertyChanged
+{
+    public const string DefaultName = "Skill";
+
+    private string _id = "";
+    private string _name = DefaultName;
+    private bool _showBanner = true;
+    private bool _playSound = true;
+    private bool _glow = true;
+    private string _glowColor = AlertColor.DefaultGlow.ToHex();
+    private bool _isCalibrated;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Stable id, e.g. <c>skill-notifier-1</c>. Set once when the skill is added; never shown.</summary>
+    public string Id
+    {
+        get => _id;
+        set => Set(ref _id, value?.Trim() ?? "");
+    }
+
+    /// <summary>The player's name for the skill, shown on the banner and in the calibration wizard.</summary>
+    public string Name
+    {
+        get => _name;
+        set => Set(ref _name, string.IsNullOrWhiteSpace(value) ? DefaultName : value.Trim());
+    }
+
+    /// <summary>Show the banner (with the skill's name) when the skill is ready.</summary>
+    public bool ShowBanner
+    {
+        get => _showBanner;
+        set => Set(ref _showBanner, value);
+    }
+
+    /// <summary>Play the shared alert sound when the skill is ready.</summary>
+    public bool PlaySound
+    {
+        get => _playSound;
+        set => Set(ref _playSound, value);
+    }
+
+    /// <summary>Glow around the skill's quickslot cell when it is ready.</summary>
+    public bool Glow
+    {
+        get => _glow;
+        set => Set(ref _glow, value);
+    }
+
+    /// <summary>
+    /// The glow colour as <c>#RRGGBB</c>. Setting text that isn't a colour keeps the old colour (and tells bindings,
+    /// so a text box snaps back); valid text is stored in upper-case <c>#RRGGBB</c> form.
+    /// </summary>
+    public string GlowColor
+    {
+        get => _glowColor;
+        set
+        {
+            if (AlertColor.TryParse(value, out var color))
+            {
+                Set(ref _glowColor, color.ToHex());
+            }
+            else
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GlowColor)));
+            }
+        }
+    }
+
+    /// <summary>The glow colour as a value (the default glow colour if the stored text is unusable).</summary>
+    [JsonIgnore]
+    public AlertColor Color => AlertColor.ParseOr(_glowColor, AlertColor.DefaultGlow);
+
+    /// <summary>True when the current calibration has this skill's cell. Set by the module; not saved.</summary>
+    [JsonIgnore]
+    public bool IsCalibrated
+    {
+        get => _isCalibrated;
+        set => Set(ref _isCalibrated, value);
+    }
+
+    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return;
+        }
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}
+
+/// <summary>
+/// The skill notifier's settings: the watched quickslot skills, saved in the module's <c>skill-notifier</c> section.
+/// <see cref="PropertyChanged"/> fires for <see cref="Skills"/> whenever a skill is added, removed or a saved
+/// property of one changes, so the module can save.
+/// </summary>
+public sealed class SkillNotifierSettings : INotifyPropertyChanged
+{
+    /// <summary>Prefix of every watched skill's id (also its calibration icon id).</summary>
+    public const string IdPrefix = "skill-notifier-";
+
+    /// <summary>At most this many watched skills (a quickslot bar has a few dozen cells; more would just be clutter).</summary>
+    public const int MaxSkills = 24;
+
+    private readonly ObservableCollection<WatchedSkill> _skills = [];
+    private int _nextSkillNumber = 1;
+    private bool _replacing;
+
+    public SkillNotifierSettings()
+    {
+        _skills.CollectionChanged += OnSkillsChanged;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    /// The watched skills, in the order the player added them. The instance stays the same (the settings view
+    /// binds to it); setting the property replaces its content, dropping entries without a usable id and
+    /// repeated ids.
+    /// </summary>
+    public ObservableCollection<WatchedSkill> Skills
+    {
+        get => _skills;
+        set => Replace(value ?? []);
+    }
+
+    /// <summary>The number the next added skill's id gets; never reused, so a removed skill's calibration can't be mistaken for a new one.</summary>
+    public int NextSkillNumber
+    {
+        get => _nextSkillNumber;
+        set
+        {
+            var next = Math.Max(1, value);
+            if (next != _nextSkillNumber)
+            {
+                _nextSkillNumber = next;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NextSkillNumber)));
+            }
+        }
+    }
+
+    /// <summary>The watched skill with <paramref name="id"/>, or null.</summary>
+    public WatchedSkill? Find(string id) => _skills.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>Adds a skill called <paramref name="name"/> with the default alerts. Returns null when the list is full.</summary>
+    public WatchedSkill? AddSkill(string? name)
+    {
+        if (_skills.Count >= MaxSkills)
+        {
+            return null;
+        }
+        var number = Math.Max(NextSkillNumber, HighestNumber() + 1);
+        var skill = new WatchedSkill { Id = IdPrefix + number, Name = name ?? WatchedSkill.DefaultName };
+        NextSkillNumber = number + 1;
+        _skills.Add(skill);
+        return skill;
+    }
+
+    /// <summary>Stops watching <paramref name="skill"/>. Returns false if it wasn't watched.</summary>
+    public bool RemoveSkill(WatchedSkill skill) => _skills.Remove(skill);
+
+    /// <summary>Copies everything from <paramref name="other"/> (e.g. the saved settings), raising change notifications.</summary>
+    public void CopyFrom(SkillNotifierSettings other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        NextSkillNumber = other.NextSkillNumber;
+        Replace(other.Skills.Select(s => new WatchedSkill
+        {
+            Id = s.Id,
+            Name = s.Name,
+            ShowBanner = s.ShowBanner,
+            PlaySound = s.PlaySound,
+            Glow = s.Glow,
+            GlowColor = s.GlowColor,
+        }).ToList());
+    }
+
+    private void Replace(IEnumerable<WatchedSkill> skills)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var cleaned = skills
+            .Where(s => s is not null && s.Id.StartsWith(IdPrefix, StringComparison.Ordinal) && s.Id.Length > IdPrefix.Length && seen.Add(s.Id))
+            .Take(MaxSkills)
+            .ToList();
+        _replacing = true;
+        try
+        {
+            foreach (var old in _skills)
+            {
+                old.PropertyChanged -= OnSkillChanged;
+            }
+            _skills.Clear();
+            foreach (var skill in cleaned)
+            {
+                _skills.Add(skill);
+                skill.PropertyChanged += OnSkillChanged;
+            }
+        }
+        finally
+        {
+            _replacing = false;
+        }
+        NextSkillNumber = Math.Max(NextSkillNumber, HighestNumber() + 1);
+        RaiseSkillsChanged();
+    }
+
+    private int HighestNumber() =>
+        _skills.Select(s => int.TryParse(s.Id.AsSpan(IdPrefix.Length), out var n) ? n : 0).DefaultIfEmpty(0).Max();
+
+    private void OnSkillsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_replacing)
+        {
+            return;
+        }
+        foreach (var item in e.OldItems?.OfType<WatchedSkill>() ?? [])
+        {
+            item.PropertyChanged -= OnSkillChanged;
+        }
+        foreach (var item in e.NewItems?.OfType<WatchedSkill>() ?? [])
+        {
+            item.PropertyChanged += OnSkillChanged;
+        }
+        RaiseSkillsChanged();
+    }
+
+    private void OnSkillChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(WatchedSkill.IsCalibrated))
+        {
+            RaiseSkillsChanged();
+        }
+    }
+
+    private void RaiseSkillsChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Skills)));
+}

@@ -9,5 +9,6 @@ internal static class ModuleRegistrations
     {
         registry.Register(new SampleModule());
         registry.Register(new MapleOverlay.Features.Fatal.FatalModule());
+        registry.Register(new MapleOverlay.Features.SkillNotifier.SkillNotifierModule());
     }
 }

@@ -43,6 +43,7 @@ public class ProfileTemplateImagesTests : IDisposable
         Assert.Equal(4, image.Width);
         Assert.Equal(4, image.Height);
         Assert.Equal(10, image.Bgra.Span[0]);
+        Assert.Equal(new MapleOverlay.Core.ClientRect(0, 0, 4, 4), image.Source); // where it was boxed, for glow alerts
     }
 
     [Fact]

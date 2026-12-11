@@ -1,0 +1,100 @@
+using System.Collections.Specialized;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace MapleOverlay.Features.SkillNotifier;
+
+/// <summary>The skill notifier's settings page. Its DataContext is a <see cref="SkillNotifierSettings"/>.</summary>
+public partial class SkillNotifierSettingsView : UserControl
+{
+    private readonly Action<WatchedSkill> _test;
+
+    public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _test = test ?? throw new ArgumentNullException(nameof(test));
+        InitializeComponent();
+        DataContext = settings;
+        settings.Skills.CollectionChanged += OnSkillsChanged;
+        Unloaded += (_, _) => settings.Skills.CollectionChanged -= OnSkillsChanged;
+        Loaded += (_, _) =>
+        {
+            settings.Skills.CollectionChanged -= OnSkillsChanged;
+            settings.Skills.CollectionChanged += OnSkillsChanged;
+            UpdateHints();
+        };
+        UpdateHints();
+    }
+
+    /// <summary>Quick glow colours offered next to the colour box.</summary>
+    public static IReadOnlyList<string> PresetColors { get; } =
+        ["#FFD54A", "#FF8C1A", "#FF3B3B", "#FF4FD8", "#8C6BFF", "#33B5FF", "#3BFF8C", "#FFFFFF"];
+
+    private SkillNotifierSettings Settings => (SkillNotifierSettings)DataContext;
+
+    private void OnSkillsChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateHints();
+
+    private void UpdateHints()
+    {
+        NoSkillsText.Visibility = Settings.Skills.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        AddButton.IsEnabled = Settings.Skills.Count < SkillNotifierSettings.MaxSkills;
+    }
+
+    private void OnAddClick(object sender, RoutedEventArgs e) => AddSkill();
+
+    private void OnNewSkillKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            AddSkill();
+            e.Handled = true;
+        }
+    }
+
+    private void AddSkill()
+    {
+        if (Settings.AddSkill(NewSkillName.Text) is not null)
+        {
+            NewSkillName.Text = "";
+        }
+    }
+
+    private void OnRemoveClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WatchedSkill skill })
+        {
+            Settings.RemoveSkill(skill);
+        }
+    }
+
+    private void OnTestClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WatchedSkill skill })
+        {
+            _test(skill);
+        }
+    }
+
+    private void OnPresetColorClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string color } element && FindSkill(element) is { } skill)
+        {
+            skill.GlowColor = color;
+        }
+    }
+
+    /// <summary>The watched skill whose row contains <paramref name="element"/>.</summary>
+    private static WatchedSkill? FindSkill(DependencyObject? element)
+    {
+        for (; element is not null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is FrameworkElement { DataContext: WatchedSkill skill })
+            {
+                return skill;
+            }
+        }
+        return null;
+    }
+}
