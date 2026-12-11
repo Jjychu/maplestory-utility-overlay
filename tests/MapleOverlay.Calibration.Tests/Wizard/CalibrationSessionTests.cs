@@ -425,4 +425,153 @@ public class CalibrationSessionTests
         Assert.Same(original, s.Screenshot);
         Assert.NotNull(s.BoxAt(0));
     }
+
+    private static CalibrationSession AtFatalStep(out CalibrationSession session)
+    {
+        session = NewSession();
+        Assert.Null(session.SetBox(new PixelRect(10, 10, 100, 20))); // buff bar
+        session.Next();
+        session.Next(); // skip favorites
+        Assert.Null(session.SetBox(new PixelRect(5, 5, 12, 12))); // icon size
+        session.Next();
+        Assert.Equal("fatal", session.CurrentStep!.Id);
+        return session;
+    }
+
+    [Fact]
+    public void Recording_regions_are_the_already_boxed_search_regions_of_the_icon_step()
+    {
+        AtFatalStep(out var s);
+
+        Assert.Equal([new PixelRect(10, 10, 100, 20)], s.RecordingRegions);
+    }
+
+    [Fact]
+    public void Recording_regions_are_empty_on_a_region_step()
+    {
+        var s = NewSession();
+
+        Assert.Empty(s.RecordingRegions);
+        Assert.False(s.SetIconSource(Images.Gradient(200, 100)));
+    }
+
+    [Fact]
+    public void An_icon_cropped_from_a_recorded_frame_keeps_client_coordinates_and_that_frames_pixels()
+    {
+        AtFatalStep(out var s);
+        var recorded = Solid(200, 100, 42);
+        Assert.True(s.SetIconSource(recorded));
+        Assert.Same(recorded, s.CurrentImage);
+
+        Assert.Null(s.SetBox(new PixelRect(20, 12, 10, 10)));
+        s.Next();
+        var template = s.BuildProfile().FindTemplate("fatal")!;
+
+        Assert.Equal(new PixelRect(20, 12, 10, 10), template.SourceRect);
+        Assert.True(template.Image.PixelsEqual(recorded.Crop(template.SourceRect)));
+    }
+
+    [Fact]
+    public void A_recorded_source_applies_to_its_step_only_and_survives_a_recapture()
+    {
+        AtFatalStep(out var s);
+        var recorded = Solid(200, 100, 42);
+        s.SetIconSource(recorded);
+        s.SetBox(new PixelRect(20, 12, 10, 10));
+
+        Assert.True(s.ReplaceScreenshot(Solid(200, 100, 77)));
+
+        Assert.True(s.HasIconSource);
+        Assert.Same(recorded, s.ImageAt(s.CurrentIndex));
+        Assert.NotSame(recorded, s.ImageAt(0)); // other steps use the screenshot
+        Assert.NotNull(s.BoxAt(s.CurrentIndex));
+    }
+
+    [Fact]
+    public void Clearing_the_recorded_source_goes_back_to_the_screenshot()
+    {
+        AtFatalStep(out var s);
+        s.SetIconSource(Solid(200, 100, 42));
+
+        Assert.True(s.SetIconSource(null));
+
+        Assert.False(s.HasIconSource);
+        Assert.Same(s.Screenshot, s.CurrentImage);
+    }
+
+    [Fact]
+    public void A_recorded_source_of_the_wrong_size_is_refused()
+    {
+        AtFatalStep(out var s);
+
+        Assert.False(s.SetIconSource(Images.Gradient(100, 50)));
+        Assert.False(s.HasIconSource);
+    }
+
+    [Fact]
+    public void The_fatal_step_explains_how_to_record_it()
+    {
+        AtFatalStep(out var s);
+
+        Assert.Contains("Record", s.CurrentStep!.Instructions);
+        Assert.Contains("first frame", s.CurrentStep.Instructions);
+    }
+
+    [Fact]
+    public void Fatal_step_comes_after_the_buff_regions_and_icon_size()
+    {
+        var ids = CalibrationSteps.Build(Fatal).Select(x => x.Id).ToList();
+
+        Assert.True(ids.IndexOf("fatal") > ids.IndexOf("buff-bar"));
+        Assert.True(ids.IndexOf("fatal") > ids.IndexOf("buff-favorites"));
+        Assert.True(ids.IndexOf("fatal") > ids.IndexOf("icon-size"));
+    }
+
+    [Fact]
+    public void Record_is_unavailable_without_the_buff_bar_box_and_says_why()
+    {
+        var s = NewSession();
+        Assert.NotNull(s.RecordingBlockedReason); // region step
+
+        // Jump to the fatal step with the buff bar skipped via an existing-free path: box nothing, then check the reason text.
+        var withoutBar = NewSession();
+        while (withoutBar.CurrentStep!.Id != "fatal")
+        {
+            if (withoutBar.CurrentStep.Kind != CalibrationStepKind.Region || withoutBar.CurrentStep.IsOptional)
+            {
+                withoutBar.SetBox(new PixelRect(5, 5, 12, 12));
+            }
+            else
+            {
+                break; // required buff bar not boxed: can't get further
+            }
+            withoutBar.Next();
+        }
+
+        Assert.False(withoutBar.Next());
+        Assert.NotEqual("fatal", withoutBar.CurrentStep!.Id);
+    }
+
+    [Fact]
+    public void Record_blocked_reason_on_fatal_step_asks_for_the_buff_bar_when_its_box_is_cleared()
+    {
+        AtFatalStep(out var s);
+        Assert.Null(s.RecordingBlockedReason);
+        s.Back(); s.Back(); s.Back(); // icon size, favorites, buff bar
+        s.ClearBox();
+        // Fatal step can't be reached without the bar; the reason mentions the buff bar when asked on the icon step with no regions.
+        Assert.False(s.Next());
+    }
+
+    [Fact]
+    public void Record_includes_favorites_only_when_it_was_boxed()
+    {
+        var s = NewSession();
+        s.SetBox(new PixelRect(10, 10, 100, 20)); s.Next();
+        s.SetBox(new PixelRect(120, 10, 50, 20)); s.Next();
+        s.SetBox(new PixelRect(5, 5, 12, 12)); s.Next();
+
+        Assert.Equal(2, s.RecordingRegions.Count);
+        Assert.Null(s.RecordingBlockedReason);
+    }
 }

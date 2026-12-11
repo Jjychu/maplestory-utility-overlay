@@ -31,6 +31,60 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             throw new ScreenshotException("no game");
     }
 
+    private sealed class StreamingSource : IScreenshotSource, IFrameStreamSource
+    {
+        public Task<TemplateImage> GrabGameAsync(CancellationToken cancellationToken) =>
+            throw new ScreenshotException("no game");
+
+        public IDisposable Start(Action<MapleOverlay.Core.Detection.CapturedFrame> onFrame)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                var pixels = new byte[320 * 180 * 4];
+                Array.Fill(pixels, (byte)(10 * (i + 1)));
+                onFrame(new MapleOverlay.Core.Detection.CapturedFrame(320, 180, 320 * 4, pixels, TimeSpan.FromMilliseconds(i * 66)));
+            }
+            return new Nothing();
+        }
+
+        private sealed class Nothing : IDisposable
+        {
+            public void Dispose()
+            {
+            }
+        }
+    }
+
+    [Fact]
+    public void Record_then_stop_shows_the_scrubber_and_uses_the_recorded_frame_for_the_icon()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new StreamingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var panel = (StackPanel)window.FindName("RecordPanel");
+            Assert.Equal(Visibility.Collapsed, panel.Visibility); // region step
+
+            session.SetBox(new PixelRect(10, 10, 200, 30));
+            session.Next();
+            session.SetBox(new PixelRect(12, 12, 20, 20));
+            session.Next();
+            window.Refresh();
+            Assert.Equal(Visibility.Visible, panel.Visibility);
+
+            ((Button)window.FindName("RecordButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            ((Button)window.FindName("StopButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Assert.Equal(Visibility.Visible, ((StackPanel)window.FindName("ScrubPanel")).Visibility);
+            Assert.True(session.HasIconSource);
+            session.SetBox(new PixelRect(14, 14, 16, 16));
+            session.Next();
+            Assert.Equal(30, session.BuildProfile().FindTemplate("fatal")!.Image.Pixels.Span[0]); // newest frame
+        });
+    }
+
     private static TemplateImage Screenshot() => new(320, 180, new byte[320 * 180 * 4]);
 
     [Fact]

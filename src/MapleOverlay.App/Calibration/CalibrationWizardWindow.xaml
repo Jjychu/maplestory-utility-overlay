@@ -40,6 +40,25 @@
                                   Content="Icon is from another part of the screen, e.g. the Skills tab"
                                   Checked="OnElsewhereChanged" Unchecked="OnElsewhereChanged" />
                         <TextBlock x:Name="ElsewhereNote" TextWrapping="Wrap" Foreground="#9A6700" Margin="0,2,0,0" Visibility="Collapsed" />
+                        <StackPanel x:Name="RecordPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                            <TextBlock x:Name="RecordHint" TextWrapping="Wrap" Foreground="#555" Margin="0,0,0,4"
+                                       Text="For an icon that is only on screen briefly: record the game, make the icon appear, stop, then pick the first frame where it shows. Only the boxed search regions are kept, about the last 10 seconds. Nothing is sent to the game." />
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="RecordButton" Content="Record" Padding="10,3" Margin="0,0,6,0" Click="OnRecord" />
+                                <Button x:Name="StopButton" Content="Stop" Padding="10,3" Margin="0,0,6,0" Click="OnStopRecording" IsEnabled="False" />
+                                <Button x:Name="UseScreenshotButton" Content="Use the screenshot instead" Padding="8,3" Click="OnUseScreenshot" Visibility="Collapsed" />
+                            </StackPanel>
+                            <TextBlock x:Name="RecordStatus" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <StackPanel x:Name="ScrubPanel" Visibility="Collapsed" Margin="0,4,0,0">
+                                <TextBlock TextWrapping="Wrap" Text="Pick the first frame where the icon is fresh and undarkened (it darkens from the bottom up), then draw the box on it." />
+                                <DockPanel Margin="0,4,0,0">
+                                    <Button x:Name="StepRightButton" DockPanel.Dock="Right" Content="&gt;" Width="26" Margin="4,0,0,0" Click="OnScrubRight" />
+                                    <Button x:Name="StepLeftButton" DockPanel.Dock="Left" Content="&lt;" Width="26" Margin="0,0,4,0" Click="OnScrubLeft" />
+                                    <Slider x:Name="ScrubSlider" Minimum="0" Maximum="0" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnScrubChanged" />
+                                </DockPanel>
+                                <TextBlock x:Name="ScrubLabel" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </StackPanel>
                         <TextBlock x:Name="BoxInfo" Margin="0,8,0,0" />
                         <TextBlock x:Name="ErrorText" Foreground="#C0392B" TextWrapping="Wrap" Margin="0,4,0,0" />
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
