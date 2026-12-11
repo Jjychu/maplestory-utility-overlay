@@ -13,6 +13,9 @@
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <AssemblyName>MapleOverlay</AssemblyName>
     <RootNamespace>MapleOverlay.App</RootNamespace>
+    <!-- Version of local builds. The release workflow overrides it from the tag (v1.2.3 -> -p:Version=1.2.3);
+         the update check compares it with the latest GitHub release. -->
+    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,0 +1,102 @@
+name: Release
+
+# Pushing a tag like v1.2.3 (or v1.2.3-beta.1 for a prerelease) builds, tests and publishes the
+# single-file exe, zips it, writes SHA-256 checksums and creates a GitHub Release with both files.
+# Builds are unsigned for now (see Open questions in docs/decisions.md).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Read version from tag
+        id: version
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+)(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') {
+            throw "Tag '$env:TAG' isn't a version like v1.2.3 or v1.2.3-beta.1"
+          }
+          $version = $env:TAG.Substring(1)
+          $prerelease = if ($Matches[2]) { 'true' } else { 'false' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version (prerelease: $prerelease)"
+
+      - name: Restore
+        run: dotnet restore MapleOverlay.sln
+
+      - name: Build
+        run: dotnet build MapleOverlay.sln -c Release --no-restore -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Test
+        run: dotnet test MapleOverlay.sln -c Release --no-build
+
+      - name: Publish single-file exe
+        run: dotnet publish src/MapleOverlay.App/MapleOverlay.App.csproj -p:PublishProfile=win-x64 -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Check publish is one .exe with the tag's version
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $files = Get-ChildItem artifacts/publish/win-x64 -File
+          $files | Format-Table Name, Length
+          if (-not (Test-Path artifacts/publish/win-x64/MapleOverlay.exe)) { throw 'MapleOverlay.exe is missing' }
+          $extra = $files | Where-Object Name -ne 'MapleOverlay.exe'
+          if ($extra) { throw "Publish produced extra files: $($extra.Name -join ', ')" }
+          $product = (Get-Item artifacts/publish/win-x64/MapleOverlay.exe).VersionInfo.ProductVersion
+          Write-Host "ProductVersion: $product"
+          if (($product -split '\+')[0] -ne $env:VERSION) { throw "exe version '$product' doesn't match tag version '$env:VERSION'" }
+
+      - name: Zip and write checksums
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $out = New-Item -ItemType Directory -Force artifacts/release
+          $exe = 'artifacts/publish/win-x64/MapleOverlay.exe'
+          $zip = Join-Path $out "MapleOverlay-$env:VERSION-win-x64.zip"
+          Compress-Archive -Path $exe -DestinationPath $zip -Force
+          # sha256sum format ("<hash>  <file>", LF endings): the zip, plus the exe inside it.
+          $lines = foreach ($file in @((Get-Item $zip), (Get-Item $exe))) {
+            "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($file.Name)"
+          }
+          $sums = Join-Path $out 'SHA256SUMS.txt'
+          [IO.File]::WriteAllText($sums, (($lines -join "`n") + "`n"))
+          Get-Content $sums
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          $ghArgs = @(
+            'release', 'create', $env:TAG,
+            "artifacts/release/MapleOverlay-$env:VERSION-win-x64.zip",
+            'artifacts/release/SHA256SUMS.txt',
+            '--title', "MapleOverlay $env:VERSION",
+            '--generate-notes',
+            '--verify-tag'
+          )
+          if ($env:PRERELEASE -eq 'true') { $ghArgs += '--prerelease' }
+          gh @ghArgs

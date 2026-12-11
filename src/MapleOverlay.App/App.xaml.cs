@@ -33,6 +33,7 @@ public partial class App : Application
 
         _modules = new ModuleRegistry();
         ModuleRegistrations.RegisterAll(_modules);
+        Updates.UpdateCheck.Start(Settings.Global(Updates.UpdateCheck.SettingsKey));
 
         // Stub until T9 wires the capture service's tracker; covers the primary monitor.
         _gameWindow = StubGameWindowTracker.PrimaryMonitor();
