@@ -23,7 +23,7 @@ public sealed class AlertSettings
     public const string SectionKey = "alerts";
 
     private int _bannerSeconds = 4;
-    private int _flashMilliseconds = 450;
+    private int _flashMilliseconds = DefaultFlashMilliseconds;
     private double _flashIntensity = 0.6;
     private double _volume = 0.7;
 
@@ -36,11 +36,18 @@ public sealed class AlertSettings
         set => _bannerSeconds = Math.Clamp(value, 1, 15);
     }
 
-    /// <summary>Total length of the glow alert (<see cref="IFlashService"/>), 100-2000 ms.</summary>
+    public const int MinFlashMilliseconds = 100;
+    public const int MaxFlashMilliseconds = 10000;
+    public const int DefaultFlashMilliseconds = 3000;
+
+    /// <summary>
+    /// Total length of the glow alert (<see cref="IFlashService"/>), 100-10000 ms, default 3000: it holds near full
+    /// strength and fades out over its last ~450 ms. Saved files keep their value (clamped).
+    /// </summary>
     public int FlashMilliseconds
     {
         get => _flashMilliseconds;
-        set => _flashMilliseconds = Math.Clamp(value, 100, 2000);
+        set => _flashMilliseconds = Math.Clamp(value, MinFlashMilliseconds, MaxFlashMilliseconds);
     }
 
     /// <summary>Peak opacity of the glow alert, 0.1-1.</summary>

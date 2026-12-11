@@ -39,7 +39,7 @@ internal sealed class AlertsSettingsView : StackPanel
         BannerSeconds.ValueChanged += (_, _) => Save(s => s.BannerSeconds = (int)BannerSeconds.Value);
         AddRow("Banner time (seconds)", BannerSeconds);
 
-        FlashMilliseconds = Slider(100, 2000, current.FlashMilliseconds, 50);
+        FlashMilliseconds = Slider(AlertSettings.MinFlashMilliseconds, AlertSettings.MaxFlashMilliseconds, current.FlashMilliseconds, 50);
         FlashMilliseconds.ValueChanged += (_, _) => Save(s => s.FlashMilliseconds = (int)FlashMilliseconds.Value);
         AddRow("Glow length (ms)", FlashMilliseconds);
 
