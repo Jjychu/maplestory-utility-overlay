@@ -63,7 +63,7 @@
 
 ## Known issues
 
-- In golden screenshot 09 (1440p), the Fatal icon in the main buff bar looks faded compared with the same icon in the favorites panel (screenshot 08): mean grey difference ~30 versus ~6 between two favorites captures at 720p, and ~80 where Fatal is absent. The buff detector (T7) must tolerate this; the cause (transparency setting, blink, boss-fight dimming?) is unconfirmed.
+- None currently.
 
 ## Gotchas
 
@@ -74,6 +74,7 @@
 - Calibration templates are tied to the player's resolution, UI scale and quickslot layout; changing any of them means recalibrating.
 - Measured on the golden screenshots: the white ready flash peaks around 230–250 mean grey per icon, while the last-5 s blink only moves between about 60 and 100. The full table is in `tests/fixtures/screenshots/README.md`.
 - Screen recordings make poor fixtures unless OBS's base and output resolution match the game and the color format is RGB; plain PNG screenshots are simpler.
+- The Fatal icon darkens from the bottom up while active. Golden screenshot 09 (1440p) caught the main buff bar icon partway through, so it looks darker than the fresh icon in screenshot 08 (mean grey difference ~30, versus ~6 between two fresh captures and ~80 where Fatal is absent). The 1440p dev profile is correctly built from the undarkened icon in screenshot 08; templates must be captured from a fresh, undarkened icon.
 
 ## Open questions
 
