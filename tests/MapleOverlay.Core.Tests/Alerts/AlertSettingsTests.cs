@@ -15,6 +15,53 @@ public class AlertSettingsTests
         Assert.Equal(3000, s.FlashMilliseconds);
     }
 
+    [Fact]
+    public void Glow_style_defaults_to_soft_glow_and_round_trips()
+    {
+        Assert.Equal(GlowStyle.SoftGlow, new AlertSettings().GlowStyle);
+        var section = new InMemorySettingsSection(AlertSettings.SectionKey);
+        section.Set(new AlertSettings { GlowStyle = GlowStyle.Radiate, Volume = 0.2 });
+        Assert.Equal(GlowStyle.Radiate, section.Get<AlertSettings>().GlowStyle);
+        Assert.Contains("\"glowStyle\": \"orbit\"", System.Text.Json.JsonSerializer.Serialize(
+            new AlertSettings { GlowStyle = GlowStyle.Orbit }, MapleOverlay.Core.Settings.SettingsJson.Options));
+    }
+
+    [Theory]
+    [InlineData("sparkle")]
+    [InlineData("")]
+    [InlineData(42)]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void Unknown_or_missing_glow_styles_load_as_soft_glow_and_keep_the_other_settings(object? stored)
+    {
+        var section = new InMemorySettingsSection(AlertSettings.SectionKey);
+        section.Set(new Dictionary<string, object?> { ["glowStyle"] = stored, ["volume"] = 0.25 });
+
+        var loaded = section.Get<AlertSettings>();
+
+        Assert.Equal(GlowStyle.SoftGlow, loaded.GlowStyle);
+        Assert.Equal(0.25, loaded.Volume);
+        Assert.Equal(GlowStyle.SoftGlow, section.Get<AlertSettings>().GlowStyle);
+    }
+
+    [Theory]
+    [InlineData("radiate", GlowStyle.Radiate)]
+    [InlineData(" ORBIT ", GlowStyle.Orbit)]
+    [InlineData("SoftGlow", GlowStyle.SoftGlow)]
+    [InlineData("nope", null)]
+    [InlineData("7", null)]
+    public void Glow_style_names_parse_leniently(string text, GlowStyle? expected)
+    {
+        Assert.Equal(expected, GlowStyles.TryParse(text));
+    }
+
+    [Fact]
+    public void Every_glow_style_has_a_label()
+    {
+        Assert.Equal(Enum.GetValues<GlowStyle>(), GlowStyles.All.Select(s => s.Style));
+        Assert.All(GlowStyles.All, s => Assert.False(string.IsNullOrWhiteSpace(s.Label)));
+    }
+
     [Theory]
     [InlineData(450, 450)] // an older saved default keeps its value
     [InlineData(2000, 2000)]
@@ -57,7 +104,8 @@ public class AlertSettingsTests
         var fake = new FakeAlertServices();
         IAlertServices alerts = fake;
         alerts.Banner.Show("hi");
-        alerts.Flash.Flash(new ClientRect(1, 2, 3, 4), AlertColor.DefaultGlow);
+        alerts.Flash.Flash(new ClientRect(1, 2, 3, 4), AlertColor.DefaultGlow, GlowStyle.Orbit);
+        Assert.Equal(GlowStyle.Orbit, Assert.Single(fake.GlowStyles));
         alerts.Sound.Play();
         Assert.Equal(["hi"], fake.Banners);
         Assert.Equal(1, fake.Flashes);

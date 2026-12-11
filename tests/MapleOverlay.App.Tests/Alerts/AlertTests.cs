@@ -99,6 +99,147 @@ public class GlowLayoutTests
     }
 }
 
+public class GlowStyleTests
+{
+    private static readonly PixelRect Area = new(100, 50, 1280, 720);
+    private static readonly MapleOverlay.Core.ClientRect Cell = new(814, 640, 50, 50);
+
+    [Fact]
+    public void A_skills_own_style_wins_otherwise_the_alerts_page_style()
+    {
+        var settings = new AlertSettings { GlowStyle = GlowStyle.Orbit };
+        Assert.Equal(GlowStyle.Radiate, FlashService.ResolveStyle(GlowStyle.Radiate, settings));
+        Assert.Equal(GlowStyle.SoftGlow, FlashService.ResolveStyle(GlowStyle.SoftGlow, settings));
+        Assert.Equal(GlowStyle.Orbit, FlashService.ResolveStyle(null, settings));
+        Assert.Equal(GlowStyle.Orbit, FlashService.ResolveStyle((GlowStyle)99, settings));
+    }
+
+    [Fact]
+    public void Radiate_gets_a_wider_window_for_its_outward_halo()
+    {
+        var soft = GlowLayout.For(Area, Cell)!.Value;
+        var radiate = GlowLayout.For(Area, Cell, GlowStyle.Radiate)!.Value;
+        var orbit = GlowLayout.For(Area, Cell, GlowStyle.Orbit)!.Value;
+
+        Assert.Equal(25, soft.Spread);
+        Assert.Equal(45, radiate.Spread);
+        Assert.Equal(soft, orbit);
+        Assert.Equal(new PixelRect(100 + 814 - 45, 50 + 640 - 45, 140, 140), radiate.Bounds);
+        // The halo's largest size stays inside the window.
+        var maxScale = GlowVisuals.RadiateMaxScale(radiate, Cell);
+        Assert.True(Cell.Width * maxScale < radiate.Bounds.Width);
+    }
+
+    [Fact]
+    public void Radiate_halo_grows_and_fades_each_pulse_then_starts_again()
+    {
+        var start = GlowMotion.RadiateHalo(TimeSpan.Zero, 2.5);
+        Assert.Equal((1.0, 0.9), start);
+
+        var half = GlowMotion.RadiateHalo(TimeSpan.FromMilliseconds(450), 2.5);
+        Assert.Equal(1 + 1.5 * 0.75, half.Scale, 6); // ease-out: three quarters of the way at half time
+        Assert.Equal(0.45, half.Opacity, 6);
+
+        var late = GlowMotion.RadiateHalo(TimeSpan.FromMilliseconds(890), 2.5);
+        Assert.True(late.Scale > 2.49 && late.Opacity < 0.02);
+
+        Assert.Equal(start, GlowMotion.RadiateHalo(GlowMotion.RadiatePulse, 2.5)); // next pulse
+    }
+
+    [Fact]
+    public void Orbit_goes_round_once_a_second()
+    {
+        Assert.Equal(0, GlowMotion.OrbitDistance(TimeSpan.Zero, 200));
+        Assert.Equal(50, GlowMotion.OrbitDistance(TimeSpan.FromMilliseconds(250), 200), 6);
+        Assert.Equal(50, GlowMotion.OrbitDistance(TimeSpan.FromMilliseconds(2250), 200), 6);
+        Assert.Equal(0.75, GlowMotion.Phase(TimeSpan.FromMilliseconds(-250), TimeSpan.FromSeconds(1)), 6);
+    }
+
+    [Fact]
+    public void Rounded_rect_path_walks_the_border_clockwise()
+    {
+        var path = new RoundedRectPath(10, 20, 100, 60, 10);
+        var r = 10.0;
+        Assert.Equal(2 * (100 + 60) - 8 * r + 2 * Math.PI * r, path.Perimeter, 6);
+
+        Assert.Equal(new System.Windows.Point(20, 20), path.PointAt(0)); // start of the top edge
+        Assert.Equal(new System.Windows.Point(100, 20), path.PointAt(80)); // end of the top edge
+        var topRight = path.PointAt(80 + Math.PI * r / 2); // after the top-right corner
+        Assert.Equal(110, topRight.X, 6);
+        Assert.Equal(30, topRight.Y, 6);
+        var cornerMiddle = path.PointAt(80 + Math.PI * r / 4); // halfway round the corner
+        Assert.Equal(100 + r * Math.Cos(-Math.PI / 4), cornerMiddle.X, 6);
+        Assert.Equal(30 + r * Math.Sin(-Math.PI / 4), cornerMiddle.Y, 6);
+        var bottom = path.PointAt(80 + Math.PI * r / 2 + 40 + Math.PI * r / 2 + 30); // 30 along the bottom edge, leftward
+        Assert.Equal(70, bottom.X, 6);
+        Assert.Equal(80, bottom.Y, 6);
+
+        // Wraps both ways.
+        Assert.Equal(path.PointAt(5), path.PointAt(5 + path.Perimeter));
+        var before = path.PointAt(-5);
+        Assert.InRange(before.X, 10, 20); // 5 back from the start: on the top-left corner
+        Assert.InRange(before.Y, 20, 30);
+    }
+
+    [Fact]
+    public void Rounded_rect_radius_is_limited_to_half_the_short_side()
+    {
+        var path = new RoundedRectPath(0, 0, 20, 10, 50);
+        Assert.Equal(5, path.R);
+        Assert.Equal(2 * 30 - 40 + 10 * Math.PI, path.Perimeter, 6);
+    }
+
+    [Fact]
+    public void Orbit_path_runs_just_outside_the_cell()
+    {
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.Orbit)!.Value; // spread 25, ring 5
+        var path = GlowVisuals.OrbitPath(glow, Cell, 1);
+        Assert.Equal(new RoundedRectPath(22.5, 22.5, 55, 55, 7.5), path);
+    }
+
+    [Theory]
+    [InlineData(GlowStyle.Radiate)]
+    [InlineData(GlowStyle.Orbit)]
+    public void Styled_glows_build_animated_shapes(GlowStyle style)
+    {
+        StaThread.Run(() =>
+        {
+            var glow = GlowLayout.For(Area, Cell, style)!.Value;
+            var visual = style == GlowStyle.Radiate
+                ? GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25)
+                : GlowVisuals.BuildOrbit(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25);
+            var canvas = Assert.IsType<Canvas>(visual);
+            Assert.False(canvas.IsHitTestVisible);
+            Assert.NotEmpty(canvas.Children);
+        });
+    }
+
+    [Fact]
+    public void Lighten_mixes_toward_white()
+    {
+        Assert.Equal(System.Windows.Media.Color.FromRgb(128, 191, 255),
+            GlowVisuals.Lighten(System.Windows.Media.Color.FromRgb(0, 127, 255), 0.5));
+    }
+
+    [Fact]
+    public void Alerts_page_saves_the_style_and_the_test_glow_uses_it()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var fake = new FakeAlertServices();
+            var view = new AlertsSettingsView(settings, fake);
+            Assert.Equal(GlowStyle.SoftGlow, view.GlowStyleBox.SelectedValue);
+
+            view.GlowStyleBox.SelectedValue = GlowStyle.Radiate;
+            Assert.Equal(GlowStyle.Radiate, settings.Get<AlertSettings>().GlowStyle);
+
+            view.TestFlash.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(GlowStyle.Radiate, Assert.Single(fake.GlowStyles));
+        });
+    }
+}
+
 public class DefaultSoundTests
 {
     [Fact]

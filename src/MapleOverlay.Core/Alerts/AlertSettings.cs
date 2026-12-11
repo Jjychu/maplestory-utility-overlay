@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MapleOverlay.Core.Alerts;
 
 /// <summary>Where the banner sits inside the game window.</summary>
@@ -26,6 +28,7 @@ public sealed class AlertSettings
     private int _flashMilliseconds = DefaultFlashMilliseconds;
     private double _flashIntensity = 0.6;
     private double _volume = 0.7;
+    private GlowStyle _glowStyle = GlowStyle.SoftGlow;
 
     public BannerPlacement BannerPlacement { get; set; } = BannerPlacement.TopCenter;
 
@@ -48,6 +51,17 @@ public sealed class AlertSettings
     {
         get => _flashMilliseconds;
         set => _flashMilliseconds = Math.Clamp(value, MinFlashMilliseconds, MaxFlashMilliseconds);
+    }
+
+    /// <summary>
+    /// How glows look unless the caller picks a style (e.g. a skill's own choice). Unknown values in the file load
+    /// as <see cref="GlowStyle.SoftGlow"/>, the default.
+    /// </summary>
+    [JsonConverter(typeof(LenientGlowStyleConverter))]
+    public GlowStyle GlowStyle
+    {
+        get => _glowStyle;
+        set => _glowStyle = Enum.IsDefined(value) ? value : GlowStyle.SoftGlow;
     }
 
     /// <summary>Peak opacity of the glow alert, 0.1-1.</summary>

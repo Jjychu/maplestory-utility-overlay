@@ -47,6 +47,19 @@ internal sealed class AlertsSettingsView : StackPanel
         FlashIntensity.ValueChanged += (_, _) => Save(s => s.FlashIntensity = FlashIntensity.Value);
         AddRow("Glow strength", FlashIntensity);
 
+        GlowStyleBox = new ComboBox
+        {
+            ItemsSource = GlowStyles.All.Select(s => new KeyValuePair<GlowStyle, string>(s.Style, s.Label)).ToList(),
+            DisplayMemberPath = "Value",
+            SelectedValuePath = "Key",
+            SelectedValue = current.GlowStyle,
+            Width = 260,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "How the glow around a ready skill's quickslot cell looks. A skill can pick its own on the Skill notifier page.",
+        };
+        GlowStyleBox.SelectionChanged += (_, _) => Save(s => s.GlowStyle = GlowStyleBox.SelectedValue is GlowStyle g ? g : s.GlowStyle);
+        AddRow("Glow style", GlowStyleBox);
+
         Volume = Slider(0, 1, current.Volume, 0.05);
         Volume.ValueChanged += (_, _) => Save(s => s.Volume = Volume.Value);
         AddRow("Sound volume (0 = silent)", Volume);
@@ -60,7 +73,7 @@ internal sealed class AlertsSettingsView : StackPanel
         AddRow("Custom sound file", new StackPanel { Orientation = Orientation.Horizontal, Children = { SoundPath, browse, clear } });
 
         TestBanner = Button("Test banner", () => alerts.Banner.Show("Skill ready: this is a test alert"));
-        void TestGlow() => alerts.Flash.Flash(testTarget(), AlertColor.DefaultGlow);
+        void TestGlow() => alerts.Flash.Flash(testTarget(), AlertColor.DefaultGlow, _settings.Get<AlertSettings>().GlowStyle);
         TestFlash = Button("Test glow", TestGlow);
         TestSound = Button("Test sound", alerts.Sound.Play);
         TestAll = Button("Test all alerts", () =>
@@ -93,6 +106,8 @@ internal sealed class AlertsSettingsView : StackPanel
     internal Slider FlashMilliseconds { get; }
 
     internal Slider FlashIntensity { get; }
+
+    internal ComboBox GlowStyleBox { get; }
 
     internal Slider Volume { get; }
 

@@ -17,13 +17,20 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
     /// <summary>Every glow asked for: its target box and colour.</summary>
     public List<(ClientRect Target, AlertColor Color)> Glows { get; } = [];
 
+    /// <summary>The style of every glow asked for, in the same order as <see cref="Glows"/> (null = the Alerts page's choice).</summary>
+    public List<GlowStyle?> GlowStyles { get; } = [];
+
     public int Flashes => Glows.Count;
 
     public int Sounds { get; private set; }
 
     void IBannerService.Show(string text) => Banners.Add(text);
 
-    void IFlashService.Flash(ClientRect target, AlertColor color) => Glows.Add((target, color));
+    void IFlashService.Flash(ClientRect target, AlertColor color, GlowStyle? style)
+    {
+        Glows.Add((target, color));
+        GlowStyles.Add(style);
+    }
 
     void ISoundService.Play() => Sounds++;
 }

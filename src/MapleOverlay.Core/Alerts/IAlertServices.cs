@@ -28,10 +28,11 @@ public interface IBannerService
 public interface IFlashService
 {
     /// <summary>
-    /// Glows around <paramref name="target"/> (client-area pixels) in <paramref name="color"/>. A new glow on the
-    /// same box restarts it; glows on different boxes show side by side. An empty box shows nothing.
+    /// Glows around <paramref name="target"/> (client-area pixels) in <paramref name="color"/>, in
+    /// <paramref name="style"/> (null: the player's choice on the Alerts page). A new glow on the same box restarts
+    /// it; glows on different boxes show side by side. An empty box shows nothing.
     /// </summary>
-    void Flash(ClientRect target, AlertColor color);
+    void Flash(ClientRect target, AlertColor color, GlowStyle? style);
 }
 
 /// <summary>The alert sound: the bundled default or the user's own file, at the configured volume.</summary>

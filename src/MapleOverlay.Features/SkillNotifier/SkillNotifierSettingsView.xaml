@@ -47,6 +47,12 @@
                                 <CheckBox Content="Glow around the cell" IsChecked="{Binding Glow}" Margin="0,0,12,0" />
                             </WrapPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <TextBlock Text="Glow style " VerticalAlignment="Center" />
+                                <ComboBox Width="220" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
+                                          DisplayMemberPath="Label" SelectedValuePath="Value"
+                                          SelectedValue="{Binding GlowStyleChoice}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                 <TextBlock Text="Glow colour " VerticalAlignment="Center" />
                                 <Border Width="18" Height="18" BorderBrush="Gray" BorderThickness="1" Background="{Binding GlowColor}" Margin="0,0,4,0" />
                                 <TextBox Text="{Binding GlowColor}" Width="72" ToolTip="#RRGGBB" />
