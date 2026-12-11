@@ -3,6 +3,7 @@ using System.Windows;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Core.Settings;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.TestSupport;
 
@@ -16,6 +17,7 @@ public class FatalModuleTests
     private readonly ManualTicker _ticker = new();
     private readonly CountingSound _sound = new();
     private readonly FatalSettings _settings = new();
+    private readonly InMemorySettingsSection _section = new("fatal");
     private readonly FatalModule _module;
 
     public FatalModuleTests()
@@ -148,8 +150,8 @@ public class FatalModuleTests
     [Fact]
     public void Plays_the_sound_once_at_zero_only_when_enabled()
     {
-        _settings.PlaySoundAtZero = true;
         StartModule();
+        _settings.PlaySoundAtZero = true;
         Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
         _clock.AdvanceSeconds(8);
         Publish(new BuffDisappeared(FatalModule.FatalIconId, _clock.Now));
@@ -262,7 +264,7 @@ public class FatalModuleTests
     public void Default_constructor_starts_and_stops()
     {
         var module = new FatalModule();
-        module.Initialize(new TestContext(_bus, _clock));
+        module.Initialize(new TestContext(_bus, _clock, new InMemorySettingsSection("fatal")));
 
         module.Start();
         module.Stop();
@@ -271,9 +273,115 @@ public class FatalModuleTests
         Assert.False(module.Settings.PlaySoundAtZero);
     }
 
+    [Fact]
+    public void Settings_round_trip_through_the_settings_section()
+    {
+        var section = new InMemorySettingsSection("fatal");
+        section.Set(new FatalSettings { Enabled = false, IconSize = 72, PlaySoundAtZero = true });
+
+        var loaded = section.Get<FatalSettings>();
+
+        Assert.False(loaded.Enabled);
+        Assert.Equal(72, loaded.IconSize);
+        Assert.True(loaded.PlaySoundAtZero);
+    }
+
+    [Fact]
+    public void Empty_section_gives_default_settings()
+    {
+        StartModule();
+
+        Assert.True(_settings.Enabled);
+        Assert.Equal(FatalSettings.DefaultIconSize, _settings.IconSize);
+        Assert.False(_settings.PlaySoundAtZero);
+        Assert.Equal(0, _section.SaveCount);
+    }
+
+    [Fact]
+    public void Saved_settings_are_applied_on_start()
+    {
+        _section.Set(new FatalSettings { IconSize = 80, PlaySoundAtZero = true });
+        var savesBefore = _section.SaveCount;
+
+        StartModule();
+
+        Assert.Same(_settings, _module.Settings);
+        Assert.Equal(80, _settings.IconSize);
+        Assert.True(_settings.PlaySoundAtZero);
+        Assert.Equal(80, _module.Widget.Size);
+        Assert.Equal(savesBefore, _section.SaveCount); // loading doesn't write the file back
+
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        _clock.AdvanceSeconds(30);
+        Tick();
+        Assert.Equal(1, _sound.Plays);
+    }
+
+    [Fact]
+    public void Saved_disabled_setting_keeps_the_widget_hidden()
+    {
+        _section.Set(new FatalSettings { Enabled = false });
+
+        StartModule();
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+
+        Assert.False(_module.Widget.IsVisible);
+    }
+
+    [Fact]
+    public void Changes_from_the_settings_view_are_saved()
+    {
+        StartModule();
+
+        _settings.IconSize = 96;
+        _settings.PlaySoundAtZero = true;
+        _settings.Enabled = false;
+
+        Assert.Equal(3, _section.SaveCount);
+        var saved = _section.Get<FatalSettings>();
+        Assert.Equal(96, saved.IconSize);
+        Assert.True(saved.PlaySoundAtZero);
+        Assert.False(saved.Enabled);
+    }
+
+    [Fact]
+    public void Changes_are_saved_while_stopped_and_unchanged_values_are_not()
+    {
+        StartModule();
+        _module.Stop();
+
+        _settings.IconSize = 64;
+        _settings.IconSize = 64;
+
+        Assert.Equal(1, _section.SaveCount);
+        Assert.Equal(64, _section.Get<FatalSettings>().IconSize);
+    }
+
+    [Fact]
+    public void Saved_settings_survive_a_new_module_instance()
+    {
+        StartModule();
+        _settings.IconSize = 100;
+        _settings.Enabled = false;
+
+        var next = new FatalModule(new FatalSettings(), () => new ManualTicker(), new CountingSound());
+        next.Initialize(new TestContext(_bus, _clock, _section));
+
+        Assert.Equal(100, next.Settings.IconSize);
+        Assert.False(next.Settings.Enabled);
+    }
+
+    [Fact]
+    public void Initialize_twice_throws()
+    {
+        StartModule();
+
+        Assert.Throws<InvalidOperationException>(() => _module.Initialize(new TestContext(_bus, _clock, _section)));
+    }
+
     private void StartModule()
     {
-        _module.Initialize(new TestContext(_bus, _clock));
+        _module.Initialize(new TestContext(_bus, _clock, _section));
         _module.Start();
     }
 
@@ -308,11 +416,13 @@ public class FatalModuleTests
         failure?.Throw();
     }
 
-    private sealed class TestContext(IEventSubscriber events, IClock clock) : IModuleContext
+    private sealed class TestContext(IEventSubscriber events, IClock clock, ISettingsSection settings) : IModuleContext
     {
         public IEventSubscriber Events { get; } = events;
 
         public IClock Clock { get; } = clock;
+
+        public ISettingsSection Settings { get; } = settings;
     }
 
     private sealed class ManualTicker : ICountdownTicker
