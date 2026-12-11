@@ -8,4 +8,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
     }
+
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowSettings();
 }

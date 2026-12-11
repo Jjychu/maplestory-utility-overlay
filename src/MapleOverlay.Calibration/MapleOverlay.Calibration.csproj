@@ -6,6 +6,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Pure managed, public-domain PNG decode/encode for templates; runs on Linux too. -->
+    <PackageReference Include="StbImageSharp" />
+    <PackageReference Include="StbImageWriteSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MapleOverlay.Core\MapleOverlay.Core.csproj" />
   </ItemGroup>
 
