@@ -39,6 +39,7 @@
 - **Publish (single-file .exe):** `dotnet publish src/MapleOverlay.App/MapleOverlay.App.csproj -p:PublishProfile=win-x64` → `artifacts/publish/win-x64/MapleOverlay.exe`
 - **Dev calibration profile (dev-only):** `dotnet run --project tools/MapleOverlay.DevProfileTool -- build dev/calibration-profiles/720p-default.json tests/fixtures/screenshots/03_720p_boss-bar_buff-timers.png [--out <root> | --install]` crops the templates and writes the profile to `artifacts/dev-profiles/` (or AppData with `--install`); `... -- crop <screenshot.png> <x> <y> <w> <h> <out.png>` crops one box. See `dev/calibration-profiles/README.md`.
 - **CI:** `.github/workflows/ci.yml` runs restore, build, test and the single-file publish on `windows-latest` for every PR and push to `main`.
+- **Cut a release (maintainer only):** on an up-to-date `main`, `git tag v1.2.3; git push origin v1.2.3` (use `v1.2.3-beta.1` for a prerelease). `.github/workflows/release.yml` sets the version from the tag, tests, publishes, and creates a GitHub Release with `MapleOverlay-1.2.3-win-x64.zip` and `SHA256SUMS.txt`. Local builds use `<Version>` in `src/MapleOverlay.App/MapleOverlay.App.csproj`; the in-app update check compares it with the latest release.
 - Package versions live in `Directory.Packages.props` (central package management); shared build settings in `Directory.Build.props`. Shared test fakes (`FakeClock`, `ManualUiDispatcher`, `InMemorySettingsSection`) and architecture-rule helpers are in `tests/MapleOverlay.TestSupport`.
 
 Keep these commands current in the same PR that changes them.
