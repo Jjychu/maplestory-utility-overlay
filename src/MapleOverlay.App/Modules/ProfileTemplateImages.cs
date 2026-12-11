@@ -1,0 +1,71 @@
+using System.Diagnostics;
+using MapleOverlay.App.Overlay;
+using MapleOverlay.Calibration;
+using MapleOverlay.Calibration.Wizard;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Detection;
+
+namespace MapleOverlay.App.Modules;
+
+/// <summary>
+/// <see cref="ITemplateImages"/> from the saved calibration profile for the game's current client size and the
+/// player's UI size, picked the way the pipeline does (<see cref="ProfileResolver"/>). Reads the profile on each
+/// <see cref="Get"/> (a handful of small PNGs; modules only ask on start and on <see cref="Changed"/>).
+/// </summary>
+internal sealed class ProfileTemplateImages : ITemplateImages, IDisposable
+{
+    private readonly CalibrationProfileStore _store;
+    private readonly Func<string> _uiScale;
+    private readonly IGameWindowTracker _gameWindow;
+    private PixelSize? _lastSize;
+
+    public ProfileTemplateImages(CalibrationProfileStore store, Func<string> uiScale, IGameWindowTracker gameWindow)
+    {
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _uiScale = uiScale ?? throw new ArgumentNullException(nameof(uiScale));
+        _gameWindow = gameWindow ?? throw new ArgumentNullException(nameof(gameWindow));
+        _lastSize = ClientSize(gameWindow.State);
+        _gameWindow.Changed += OnGameWindowChanged;
+    }
+
+    public event EventHandler? Changed;
+
+    public TemplateImageData? Get(string templateId)
+    {
+        ArgumentNullException.ThrowIfNull(templateId);
+        if (ClientSize(_gameWindow.State) is not { } size)
+        {
+            return null;
+        }
+        try
+        {
+            var profile = ProfileResolver.Find(_store, new ProfileKey(size, _uiScale()));
+            return profile?.FindTemplate(templateId)?.Image is { } image
+                ? new TemplateImageData(image.Width, image.Height, image.Pixels)
+                : null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Trace.TraceError($"Couldn't read the calibration template '{templateId}' for {size}: {ex}");
+            return null;
+        }
+    }
+
+    /// <summary>A profile was saved or reloaded; tell the modules to ask again. Call on the UI thread.</summary>
+    public void NotifyProfileChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    public void Dispose() => _gameWindow.Changed -= OnGameWindowChanged;
+
+    private void OnGameWindowChanged(object? sender, GameWindowState state)
+    {
+        // The tracker also reports every move of the window; only a different client size can change the profile.
+        if (ClientSize(state) is { } size && size != _lastSize)
+        {
+            _lastSize = size;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private static PixelSize? ClientSize(GameWindowState state) =>
+        state.CanOverlay ? new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height) : null;
+}

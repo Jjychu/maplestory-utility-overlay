@@ -32,6 +32,7 @@ public sealed class FatalModule : IFeatureModule
     private readonly FatalTracker _tracker = new();
     private readonly List<IDisposable> _running = [];
     private IModuleContext? _context;
+    private bool _bossFight;
 
     public FatalModule()
         : this(new FatalSettings(), () => new DispatcherCountdownTicker(TickInterval), new SystemFatalAlertSound())
@@ -89,8 +90,14 @@ public sealed class FatalModule : IFeatureModule
         _running.Add(new Unsubscriber(() => Settings.PropertyChanged -= OnSettingsChanged));
         _running.Add(context.Events.Subscribe<BuffAppeared>(OnBuffAppeared));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(OnBuffDisappeared));
+        _running.Add(context.Events.Subscribe<BossFightStarted>(_ => SetBossFight(true)));
+        _running.Add(context.Events.Subscribe<BossFightEnded>(_ => SetBossFight(false)));
         _running.Add(_tickerFactory().Start(Refresh));
+        context.TemplateImages.Changed += OnTemplateImagesChanged;
+        _running.Add(new Unsubscriber(() => context.TemplateImages.Changed -= OnTemplateImagesChanged));
+        LoadIcon();
         Widget.Size = Settings.IconSize;
+        Refresh();
     }
 
     public void Stop()
@@ -101,12 +108,18 @@ public sealed class FatalModule : IFeatureModule
         }
         _running.Clear();
         _tracker.Reset();
+        _bossFight = false;
         Widget.Hide();
     }
 
     public object? CreateWidget() => new FatalWidget { DataContext = Widget };
 
     public object? CreateSettingsView() => new FatalSettingsView { DataContext = Settings };
+
+    private void OnTemplateImagesChanged(object? sender, EventArgs e) => LoadIcon();
+
+    /// <summary>Takes the icon from the player's profile; it doesn't touch the countdown. No template keeps the placeholder.</summary>
+    private void LoadIcon() => Widget.SetIcon(_context?.TemplateImages.Get(FatalIconId));
 
     private void OnBuffAppeared(BuffAppeared evt)
     {
@@ -139,7 +152,17 @@ public sealed class FatalModule : IFeatureModule
                 _tracker.Reset();
                 Widget.Hide();
                 break;
+            case nameof(FatalSettings.Enabled):
+            case nameof(FatalSettings.DisplayMode):
+                Refresh();
+                break;
         }
+    }
+
+    private void SetBossFight(bool inFight)
+    {
+        _bossFight = inFight;
+        Refresh();
     }
 
     private void Refresh()
@@ -156,13 +179,21 @@ public sealed class FatalModule : IFeatureModule
             _sound.Play();
         }
 
-        if (_tracker.Remaining(now) is { } remaining)
+        if (Settings.DisplayMode == FatalDisplayMode.BossFightsOnly && !_bossFight)
+        {
+            Widget.Hide();
+        }
+        else if (_tracker.Remaining(now) is { } remaining)
         {
             Widget.Show(remaining);
         }
-        else
+        else if (Settings.DisplayMode == FatalDisplayMode.HideWhenStopped)
         {
             Widget.Hide();
+        }
+        else
+        {
+            Widget.ShowIdle();
         }
     }
 

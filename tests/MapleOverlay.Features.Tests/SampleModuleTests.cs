@@ -45,5 +45,7 @@ public class SampleModuleTests
         public ISettingsSection Settings { get; } = new InMemorySettingsSection("sample");
 
         public IAlertServices Alerts { get; } = new FakeAlertServices();
+
+        public ITemplateImages TemplateImages { get; } = new FakeTemplateImages();
     }
 }

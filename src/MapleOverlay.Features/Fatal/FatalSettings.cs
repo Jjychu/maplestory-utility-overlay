@@ -3,6 +3,22 @@ using System.Runtime.CompilerServices;
 
 namespace MapleOverlay.Features.Fatal;
 
+/// <summary>When the Fatal widget is on screen.</summary>
+public enum FatalDisplayMode
+{
+    /// <summary>Always, until the module is turned off. Before the first trigger and after the countdown ran out it shows the dark icon without digits.</summary>
+    AlwaysOn,
+
+    /// <summary>Only while a boss fight is in progress (needs the boss HP bar detector, T14).</summary>
+    BossFightsOnly,
+
+    /// <summary>Hide once Fatal stops triggering (the countdown ran out and no new trigger came within the grace period).</summary>
+    HideWhenStopped,
+}
+
+/// <summary>A choice for the settings view.</summary>
+public sealed record FatalDisplayModeOption(FatalDisplayMode Mode, string Label);
+
 /// <summary>
 /// The Fatal tracker's settings. The settings view binds to it, the module reacts to changes and saves them
 /// to its settings section (the "fatal" section of the settings file).
@@ -16,6 +32,15 @@ public sealed class FatalSettings : INotifyPropertyChanged
     private bool _enabled = true;
     private double _iconSize = DefaultIconSize;
     private bool _playSoundAtZero;
+    private FatalDisplayMode _displayMode = FatalDisplayMode.AlwaysOn;
+
+    /// <summary>The choices for <see cref="DisplayMode"/>, as the settings view lists them.</summary>
+    public static IReadOnlyList<FatalDisplayModeOption> DisplayModeOptions { get; } =
+    [
+        new(FatalDisplayMode.AlwaysOn, "Always on"),
+        new(FatalDisplayMode.BossFightsOnly, "Only during boss fights"),
+        new(FatalDisplayMode.HideWhenStopped, "Hide when Fatal stops triggering"),
+    ];
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -40,6 +65,13 @@ public sealed class FatalSettings : INotifyPropertyChanged
         set => Set(ref _playSoundAtZero, value);
     }
 
+    /// <summary>When to show the icon. Files saved before this setting existed load with the default, <see cref="FatalDisplayMode.AlwaysOn"/>.</summary>
+    public FatalDisplayMode DisplayMode
+    {
+        get => _displayMode;
+        set => Set(ref _displayMode, Enum.IsDefined(value) ? value : FatalDisplayMode.AlwaysOn);
+    }
+
     /// <summary>Copies every setting from <paramref name="other"/>, raising change notifications for those that differ.</summary>
     public void CopyFrom(FatalSettings other)
     {
@@ -47,6 +79,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
         Enabled = other.Enabled;
         IconSize = other.IconSize;
         PlaySoundAtZero = other.PlaySoundAtZero;
+        DisplayMode = other.DisplayMode;
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

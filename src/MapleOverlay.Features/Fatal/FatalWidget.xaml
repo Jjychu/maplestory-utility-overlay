@@ -1,6 +1,7 @@
 <UserControl x:Class="MapleOverlay.Features.Fatal.FatalWidget"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:MapleOverlay.Features.Fatal"
              Width="{Binding Size}"
              Height="{Binding Size}"
              IsHitTestVisible="False"
@@ -16,6 +17,15 @@
     <Grid>
         <!-- Placeholder icon drawn in XAML (no game art is shipped): a dark tile with an hourglass and "DAM". -->
         <Viewbox Stretch="Uniform">
+            <Viewbox.Style>
+                <Style TargetType="Viewbox">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Viewbox.Style>
             <Grid Width="32" Height="32">
                 <Border CornerRadius="4" BorderThickness="1.5" BorderBrush="#FFE0B050">
                     <Border.Background>
@@ -32,13 +42,15 @@
             </Grid>
         </Viewbox>
 
-        <!-- Countdown, centered on the icon. -->
-        <Viewbox Stretch="Uniform" Margin="4">
-            <TextBlock Text="{Binding CountdownText}" FontWeight="Bold" Foreground="White">
-                <TextBlock.Effect>
-                    <DropShadowEffect Color="Black" ShadowDepth="0" BlurRadius="4" Opacity="1" />
-                </TextBlock.Effect>
-            </TextBlock>
+        <!-- The player's own Fatal icon (from their calibration), when there is one. -->
+        <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant" />
+
+        <!-- Darkens from the bottom up as the countdown runs. -->
+        <Rectangle Fill="#A6000000" VerticalAlignment="Bottom" Height="{Binding DarkHeight}" />
+
+        <!-- Countdown on top of the icon, like the game's buff timers: golden fill, dark outline. -->
+        <Viewbox Stretch="Uniform" Margin="2" Visibility="{Binding ShowDigits, Converter={StaticResource BoolToVisibility}}">
+            <local:OutlinedText Text="{Binding CountdownText}" Fill="#FFFFD01E" Stroke="#FF1A1208" StrokeThickness="5" TextFontSize="40" />
         </Viewbox>
     </Grid>
 </UserControl>
