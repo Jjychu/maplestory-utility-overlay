@@ -49,6 +49,13 @@ Record the result of each line (pass / fail / notes).
 - [ ] Change the primary monitor, or the display resolution or scaling, while the app runs: the overlay still matches the game (no stale size from startup).
 - [ ] Unplug or disable the monitor the game is on, then bring the game back: the overlay returns on the game.
 
+## Edit-layout chrome and digit size
+
+- [ ] Note the Fatal icon's position in normal mode, then turn on Edit layout (tray): the icon is at exactly the same spot (top-left unchanged, nothing jumps), at scale 100% and after resizing to about 50% and 200%.
+- [ ] In edit layout the orange outline hugs only the icon (not the name tag); the "Fatal tracker" tag sits above the outline, outside the icon; near the top edge of the screen it moves below the widget instead.
+- [ ] While dragging the grip the readout (`W x H px (N%)`) shows in the tag, the outline thickens and the icon doesn't move; after leaving edit mode the icon is where it was.
+- [ ] Settings > Fatal > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits look like the game's (bold golden, dark outline, tight, centered, narrower than the icon) and have hard edges at several sizes; an old settings file without the value shows 30%.
+
 ## Fatal
 
 - [ ] Trigger Fatal with the icon in the **main buff bar**: the Fatal widget appears on the first sighting of the icon and starts its 30 s countdown. Debug view: the `fatal` box turns green with a score near 1.

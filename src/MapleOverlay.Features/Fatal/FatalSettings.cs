@@ -34,7 +34,13 @@ public sealed class FatalSettings : INotifyPropertyChanged
     public const int MinLeadSeconds = 1;
     public const int MaxLeadSeconds = 29;
 
+    /// <summary>Countdown digit height as a percentage of the icon height (the digits' overall height, outline included).</summary>
+    public const int MinDigitSizePercent = 20;
+    public const int MaxDigitSizePercent = 70;
+    public const int DefaultDigitSizePercent = 30;
+
     private bool _enabled = true;
+    private int _digitSizePercent = DefaultDigitSizePercent;
     private double _iconSize = DefaultIconSize;
     private bool _playSoundAtZero;
     private FatalDisplayMode _displayMode = FatalDisplayMode.AlwaysOn;
@@ -73,6 +79,16 @@ public sealed class FatalSettings : INotifyPropertyChanged
     {
         get => _iconSize;
         set => Set(ref _iconSize, double.IsNaN(value) ? DefaultIconSize : Math.Clamp(value, MinIconSize, MaxIconSize));
+    }
+
+    /// <summary>
+    /// How big the countdown digits are, as a percentage of the icon's height, from <see cref="MinDigitSizePercent"/>
+    /// to <see cref="MaxDigitSizePercent"/>. Files saved before this setting existed load with <see cref="DefaultDigitSizePercent"/>.
+    /// </summary>
+    public int DigitSizePercent
+    {
+        get => _digitSizePercent;
+        set => Set(ref _digitSizePercent, Math.Clamp(value, MinDigitSizePercent, MaxDigitSizePercent));
     }
 
     /// <summary>Play the alert sound when the countdown reaches zero.</summary>
@@ -136,6 +152,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(other);
         Enabled = other.Enabled;
         IconSize = other.IconSize;
+        DigitSizePercent = other.DigitSizePercent;
         PlaySoundAtZero = other.PlaySoundAtZero;
         DisplayMode = other.DisplayMode;
         LeadAlertSeconds = new ObservableCollection<int>(other.LeadAlertSeconds);

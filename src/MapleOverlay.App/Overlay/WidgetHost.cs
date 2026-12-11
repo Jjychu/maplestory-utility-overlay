@@ -6,11 +6,14 @@ using System.Windows.Media;
 namespace MapleOverlay.App.Overlay;
 
 /// <summary>
-/// Frames one module's widget on the overlay. In edit-layout mode it shows the module's name and an outline
-/// and can be dragged and resized with a corner grip; a module without a widget gets a placeholder that only shows in edit-layout mode.
+/// Frames one module's widget on the overlay. In edit-layout mode it draws an outline around the widget's own
+/// (scaled) bounds, a small tag with the module's name above it and a resize grip at the bottom-right; the
+/// player can drag and resize it. A module without a widget gets a placeholder box that only shows in edit-layout mode.
 /// <para>
 /// The size is a scale on the widget (a layout transform on the host's content, drawn nearest-neighbor so
-/// pixel art stays crisp), so modules don't need to know. The label stays at its normal size.
+/// pixel art stays crisp), so modules don't need to know. The host's layout is the widget's scaled size and
+/// nothing else: the outline, tag and grip are overlays that take no layout space, so the widget sits at
+/// exactly the same place (the saved x/y is its top-left) in edit-layout and normal mode.
 /// </para>
 /// </summary>
 internal sealed class WidgetHost : Border
@@ -24,9 +27,17 @@ internal sealed class WidgetHost : Border
     /// <summary>Side of the square resize grip, in WPF units.</summary>
     public const double GripSize = 14;
 
+    /// <summary>Size of the placeholder box shown for a module without a widget, in WPF units.</summary>
+    public const double PlaceholderWidth = 96;
+
+    public const double PlaceholderHeight = 32;
+
     private readonly string _displayName;
     private readonly TextBlock _label;
+    private readonly Canvas _labelLayer;
+    private readonly Border _outline;
     private readonly Border _grip;
+    private readonly double _labelHeight;
     private double _scale = 1;
     private readonly ContentControl _content;
 
@@ -41,19 +52,32 @@ internal sealed class WidgetHost : Border
             Foreground = Brushes.White,
             Background = LabelBackground,
             Padding = new Thickness(4, 1, 4, 1),
+            FontSize = 11,
+            IsHitTestVisible = false,
             Visibility = Visibility.Collapsed,
         };
+        // A Canvas takes no layout space, so the tag never changes the host's size or the widget's place.
+        _labelLayer = new Canvas { IsHitTestVisible = false, Width = 0, Height = 0 };
+        _labelLayer.Children.Add(_label);
+        _label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        _labelHeight = _label.DesiredSize.Height;
+        SetLabelAbove(true);
         _content = new ContentControl
         {
             Content = widget,
             Focusable = false,
             IsTabStop = false,
             HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
         };
         RenderOptions.SetBitmapScalingMode(_content, BitmapScalingMode.NearestNeighbor);
-        var panel = new StackPanel();
-        panel.Children.Add(_label);
-        panel.Children.Add(_content);
+        _outline = new Border
+        {
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(-1), // outside the widget's bounds, so it never covers or moves content
+            IsHitTestVisible = false,
+        };
         _grip = new Border
         {
             Width = GripSize,
@@ -68,11 +92,12 @@ internal sealed class WidgetHost : Border
             Visibility = Visibility.Collapsed,
         };
         var grid = new Grid();
-        grid.Children.Add(panel);
+        grid.Children.Add(_content);
+        grid.Children.Add(_outline);
+        grid.Children.Add(_labelLayer);
         grid.Children.Add(_grip);
         Child = grid;
         Focusable = false;
-        BorderThickness = new Thickness(1);
         Background = Brushes.Transparent;
         SetEditMode(false);
     }
@@ -115,13 +140,30 @@ internal sealed class WidgetHost : Border
         IsResizing = readout is not null;
         _label.Text = readout is null ? _displayName : $"{_displayName}  {readout}";
         _grip.Background = IsResizing ? GripActiveFill : GripFill;
-        BorderThickness = new Thickness(IsResizing ? 2 : 1);
+        var t = IsResizing ? 2 : 1;
+        _outline.BorderThickness = new Thickness(t);
+        _outline.Margin = new Thickness(-t);
     }
+
+    /// <summary>Height of the name tag, in WPF units (the room needed above the widget to show it).</summary>
+    public double LabelHeight => _labelHeight;
+
+    /// <summary>The name tag sits just above the widget; near the top of the overlay it moves just below instead so it isn't cut off.</summary>
+    public void SetLabelAbove(bool above)
+    {
+        Canvas.SetTop(_label, above ? -_labelHeight - 2 : 2);
+        _labelLayer.VerticalAlignment = above ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+    }
+
+    /// <summary>The element holding the widget (for tests).</summary>
+    internal ContentControl ContentHost => _content;
 
     public void SetEditMode(bool editing)
     {
         IsEditing = editing;
-        BorderBrush = editing ? EditOutline : Brushes.Transparent;
+        _outline.BorderBrush = editing ? EditOutline : Brushes.Transparent;
+        _content.MinWidth = HasWidget ? 0 : PlaceholderWidth;
+        _content.MinHeight = HasWidget ? 0 : PlaceholderHeight;
         _label.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         _grip.Visibility = editing && HasWidget ? Visibility.Visible : Visibility.Collapsed;
         if (!editing)

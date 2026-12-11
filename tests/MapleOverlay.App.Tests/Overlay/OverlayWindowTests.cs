@@ -116,8 +116,7 @@ public class OverlayWindowTests
             var b = window.HostFor("b")!;
 
             Assert.Equal(2, a.Scale);
-            var transform = Assert.IsType<System.Windows.Media.ScaleTransform>(Assert.IsType<System.Windows.Controls.ContentControl>(
-                ((System.Windows.Controls.Panel)a.Child).Children[0] is System.Windows.Controls.StackPanel p ? p.Children[1] : null).LayoutTransform);
+            var transform = Assert.IsType<System.Windows.Media.ScaleTransform>(a.ContentHost.LayoutTransform);
             Assert.Equal((2d, 2d), (transform.ScaleX, transform.ScaleY));
             Assert.Equal(Visibility.Collapsed, a.Grip.Visibility);
 
@@ -131,6 +130,54 @@ public class OverlayWindowTests
             Assert.False(a.IsResizing);
             Assert.Equal(Visibility.Collapsed, a.Grip.Visibility);
             window.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(0.5)]
+    public void Widget_is_at_the_same_place_and_size_in_edit_and_normal_mode(double scale)
+    {
+        StaThread.Run(() =>
+        {
+            var host = new WidgetHost("a", "A fairly long module name", new System.Windows.Shapes.Rectangle { Width = 48, Height = 48 })
+            {
+                Scale = scale,
+            };
+            (Rect Content, Size Host) Measure()
+            {
+                host.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                host.Arrange(new Rect(host.DesiredSize));
+                host.UpdateLayout();
+                var topLeft = host.ContentHost.TransformToAncestor(host).Transform(new Point(0, 0));
+                return (new Rect(topLeft, host.ContentHost.RenderSize), host.RenderSize);
+            }
+
+            var normal = Measure();
+            host.SetEditMode(true);
+            var editing = Measure();
+            host.SetResizing("48 x 48 px (100%)");
+            var resizing = Measure();
+
+            Assert.Equal(new Point(0, 0), normal.Content.TopLeft);
+            Assert.Equal(48 * scale, normal.Host.Width, 3);
+            Assert.Equal(48 * scale, normal.Host.Height, 3);
+            Assert.Equal(normal, editing);
+            Assert.Equal(normal, resizing);
+        });
+    }
+
+    [Fact]
+    public void Placeholder_host_without_a_widget_has_a_box_in_edit_mode()
+    {
+        StaThread.Run(() =>
+        {
+            var host = new WidgetHost("b", "B", null);
+            host.SetEditMode(true);
+            host.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.Equal(WidgetHost.PlaceholderWidth, host.DesiredSize.Width);
+            Assert.Equal(WidgetHost.PlaceholderHeight, host.DesiredSize.Height);
         });
     }
 
