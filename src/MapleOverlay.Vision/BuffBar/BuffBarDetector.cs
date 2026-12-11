@@ -1,0 +1,296 @@
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Detection;
+using MapleOverlay.Core.Events;
+
+namespace MapleOverlay.Vision.BuffBar;
+
+/// <summary>Where a buff template matched best in the last frame, for the debug view and logs.</summary>
+/// <param name="RegionId"><see cref="KnownRegions.BuffBar"/> or <see cref="KnownRegions.BuffFavorites"/>.</param>
+/// <param name="X">Top-left of the best match, in client-area pixels.</param>
+/// <param name="Y">Top-left of the best match, in client-area pixels.</param>
+/// <param name="Score">Match score, -1 to 1.</param>
+/// <param name="Present">The debounced state after this frame.</param>
+public sealed record BuffMatch(string BuffId, string RegionId, int X, int Y, int Width, int Height, float Score, bool Present);
+
+/// <summary>
+/// Finds buff icon templates in the buff bar and, if calibrated, the buff favorites region, and publishes
+/// <see cref="BuffAppeared"/> / <see cref="BuffDisappeared"/>. A buff counts as present if it is found in
+/// either region. Only the calibrated regions are read, in grayscale, with templates prepared once; the
+/// search is coarse-to-fine and starts where the icon was last frame.
+/// </summary>
+/// <remarks>
+/// <see cref="Process"/> must be called from one thread at a time (the capture thread). Frames whose size
+/// isn't the calibrated client size are skipped without changing any state: the profile doesn't apply.
+/// </remarks>
+public sealed class BuffBarDetector : IDetector
+{
+    public const string DetectorId = "buff-bar";
+
+    private static readonly CalibrationRequirements Requirements = new(
+        [
+            new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
+            new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+        ],
+        []);
+
+    private readonly int _clientWidth;
+    private readonly int _clientHeight;
+    private readonly BuffBarDetectorOptions _options;
+    private readonly Region[] _regions;
+    private readonly Tracked[] _tracked;
+    private readonly TemplateMatcher _matcher = new();
+    private long _frameNumber;
+    private IReadOnlyList<BuffMatch> _lastMatches = [];
+
+    /// <param name="clientWidth">Client-area width the regions were calibrated at.</param>
+    /// <param name="clientHeight">Client-area height the regions were calibrated at.</param>
+    /// <param name="buffBar">The main buff bar region.</param>
+    /// <param name="buffFavorites">The buff favorites region, or null if the player didn't calibrate it.</param>
+    /// <param name="templates">
+    /// Icon templates. Those that list neither buff region (e.g. quickslot skills) are ignored, as are
+    /// regions a template is too big to fit in.
+    /// </param>
+    public BuffBarDetector(
+        int clientWidth,
+        int clientHeight,
+        BuffSearchRegion buffBar,
+        BuffSearchRegion? buffFavorites,
+        IEnumerable<BuffIconTemplate> templates,
+        BuffBarDetectorOptions? options = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientWidth);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientHeight);
+        ArgumentNullException.ThrowIfNull(templates);
+        _options = options ?? new BuffBarDetectorOptions();
+        _options.Validate();
+        _clientWidth = clientWidth;
+        _clientHeight = clientHeight;
+
+        var regions = new List<Region> { CreateRegion(KnownRegions.BuffBar, buffBar) };
+        if (buffFavorites is { } favorites)
+        {
+            regions.Add(CreateRegion(KnownRegions.BuffFavorites, favorites));
+        }
+        _regions = [.. regions];
+
+        var tracked = new List<Tracked>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var template in templates)
+        {
+            ArgumentNullException.ThrowIfNull(template, nameof(templates));
+            if (!ids.Add(template.Id))
+            {
+                throw new ArgumentException($"Template '{template.Id}' is listed twice.", nameof(templates));
+            }
+            var searchIn = _regions
+                .Where(r => template.SearchRegionIds.Contains(r.Id) && template.Width <= r.Rect.Width && template.Height <= r.Rect.Height)
+                .ToArray();
+            if (searchIn.Length > 0)
+            {
+                tracked.Add(new Tracked(template.Id, new PreparedTemplate(template), searchIn));
+            }
+        }
+        _tracked = [.. tracked];
+    }
+
+    public string Id => DetectorId;
+
+    /// <summary>The buff bar (required) and buff favorites (optional) regions. Icons are declared by the modules that watch them.</summary>
+    public CalibrationRequirements CalibrationRequirements => Requirements;
+
+    /// <summary>Ids of the templates the detector searches for.</summary>
+    public IReadOnlyList<string> BuffIds => [.. _tracked.Select(t => t.Id)];
+
+    /// <summary>Best match per searched template from the last processed frame. Safe to read from any thread.</summary>
+    public IReadOnlyList<BuffMatch> LastMatches => Volatile.Read(ref _lastMatches);
+
+    public void Process(CapturedFrame frame, IEventPublisher events)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        ArgumentNullException.ThrowIfNull(events);
+        if (frame.Width != _clientWidth || frame.Height != _clientHeight)
+        {
+            return;
+        }
+
+        _frameNumber++;
+        var pixels = frame.Pixels.Span;
+        var matches = new BuffMatch[_tracked.Length];
+        for (var i = 0; i < _tracked.Length; i++)
+        {
+            var tracked = _tracked[i];
+            var threshold = tracked.Present ? _options.StayThreshold : _options.AppearThreshold;
+            BuffMatch? best = null;
+            var found = false;
+
+            // First where the icon was last frame (cheap; usually it hasn't moved), then a full search.
+            // Present if found in either region, so stop at the first hit.
+            foreach (var region in tracked.SearchIn)
+            {
+                if (tracked.LastPosition.TryGetValue(region.Id, out var last))
+                {
+                    var score = TemplateMatcher.ScoreInFrame(
+                        pixels, frame.Stride, region.Rect.X + last.X, region.Rect.Y + last.Y, tracked.Template);
+                    found = Consider(tracked, region, new MatchResult(last.X, last.Y, score), threshold, ref best);
+                    if (found)
+                    {
+                        break;
+                    }
+                }
+            }
+            if (!found)
+            {
+                foreach (var region in tracked.SearchIn)
+                {
+                    region.Load(pixels, frame.Stride, _frameNumber, tracked.Template.Factor);
+                    var result = _matcher.Find(tracked.Template, region.Full, region.Coarse(tracked.Template.Factor), threshold);
+                    found = Consider(tracked, region, result, threshold, ref best);
+                    if (found)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            Update(tracked, found, frame.Timestamp, events);
+            matches[i] = (best ?? new BuffMatch(tracked.Id, tracked.SearchIn[0].Id, -1, -1, 0, 0, float.NegativeInfinity, false))
+                with { Present = tracked.Present };
+        }
+        Volatile.Write(ref _lastMatches, matches);
+    }
+
+    /// <summary>Keeps the best match for the debug view; returns true (and remembers the place) if it passes.</summary>
+    private static bool Consider(Tracked tracked, Region region, MatchResult result, float threshold, ref BuffMatch? best)
+    {
+        if (result.X < 0)
+        {
+            return false;
+        }
+        if (best is null || result.Score > best.Score)
+        {
+            best = new BuffMatch(
+                tracked.Id, region.Id, region.Rect.X + result.X, region.Rect.Y + result.Y,
+                tracked.Template.Width, tracked.Template.Height, result.Score, false);
+        }
+        if (result.Score >= threshold)
+        {
+            tracked.LastPosition[region.Id] = (result.X, result.Y);
+            return true;
+        }
+        tracked.LastPosition.Remove(region.Id);
+        return false;
+    }
+
+    private void Update(Tracked tracked, bool found, TimeSpan timestamp, IEventPublisher events)
+    {
+        if (found)
+        {
+            tracked.Misses = 0;
+            if (tracked.Present)
+            {
+                return;
+            }
+            if (tracked.Hits++ == 0)
+            {
+                tracked.FirstHit = timestamp;
+            }
+            if (tracked.Hits >= _options.FramesToAppear)
+            {
+                tracked.Present = true;
+                tracked.Hits = 0;
+                events.Publish(new BuffAppeared(tracked.Id, tracked.FirstHit));
+            }
+        }
+        else
+        {
+            tracked.Hits = 0;
+            if (!tracked.Present)
+            {
+                return;
+            }
+            if (tracked.Misses++ == 0)
+            {
+                tracked.FirstMiss = timestamp;
+            }
+            if (tracked.Misses >= _options.FramesToDisappear)
+            {
+                tracked.Present = false;
+                tracked.Misses = 0;
+                events.Publish(new BuffDisappeared(tracked.Id, tracked.FirstMiss));
+            }
+        }
+    }
+
+    private Region CreateRegion(string id, BuffSearchRegion rect)
+    {
+        if (!rect.FitsInside(_clientWidth, _clientHeight))
+        {
+            throw new ArgumentOutOfRangeException(
+                id, rect, $"Region '{id}' must have a positive size and lie inside the {_clientWidth}x{_clientHeight} client area.");
+        }
+        return new Region(id, rect);
+    }
+
+    /// <summary>One search region's grayscale buffers, refilled at most once per frame.</summary>
+    private sealed class Region(string id, BuffSearchRegion rect)
+    {
+        private readonly Dictionary<int, (GrayImage Image, long Frame)> _coarse = [];
+        private long _loadedFrame = -1;
+
+        public string Id { get; } = id;
+
+        public BuffSearchRegion Rect { get; } = rect;
+
+        public GrayImage Full { get; } = new(rect.Width, rect.Height);
+
+        public void Load(ReadOnlySpan<byte> pixels, int stride, long frameNumber, int factor)
+        {
+            if (_loadedFrame != frameNumber)
+            {
+                Full.LoadFrom(pixels, stride, Rect);
+                _loadedFrame = frameNumber;
+            }
+            if (factor > 1)
+            {
+                if (!_coarse.TryGetValue(factor, out var coarse))
+                {
+                    coarse = (new GrayImage(Rect.Width / factor, Rect.Height / factor), -1);
+                }
+                if (coarse.Frame != frameNumber && coarse.Image.Width > 0 && coarse.Image.Height > 0)
+                {
+                    coarse.Image.DownsampleFrom(Full, factor);
+                    coarse.Frame = frameNumber;
+                }
+                _coarse[factor] = coarse;
+            }
+        }
+
+        public GrayImage? Coarse(int factor) =>
+            factor > 1 && _coarse.TryGetValue(factor, out var coarse) && coarse.Image.Width > 0 && coarse.Image.Height > 0
+                ? coarse.Image
+                : null;
+    }
+
+    /// <summary>Debounce state of one buff.</summary>
+    private sealed class Tracked(string id, PreparedTemplate template, Region[] searchIn)
+    {
+        public string Id { get; } = id;
+
+        public PreparedTemplate Template { get; } = template;
+
+        public Region[] SearchIn { get; } = searchIn;
+
+        /// <summary>Where the icon last matched in each region (region pixels); tried first next frame.</summary>
+        public Dictionary<string, (int X, int Y)> LastPosition { get; } = new(StringComparer.Ordinal);
+
+        public bool Present { get; set; }
+
+        public int Hits { get; set; }
+
+        public int Misses { get; set; }
+
+        public TimeSpan FirstHit { get; set; }
+
+        public TimeSpan FirstMiss { get; set; }
+    }
+}

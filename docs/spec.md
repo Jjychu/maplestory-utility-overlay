@@ -46,7 +46,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 
 - C# on .NET 8, WPF for the overlay UI.
 - Screen capture: Windows Graphics Capture API, client area only, at a configurable rate (default 15 fps).
-- Image matching: OpenCvSharp (template matching of buff and quickslot icons) *(inferred)*.
+- Image matching: pure managed C# template matching (grayscale normalized cross-correlation) for buff icons, no OpenCV (decided 2026-12-11 for the buff bar detector; see decisions.md).
 - Distribution: GitHub Releases; packaging format and code signing not decided yet (see Open questions in decisions.md).
 - Updates: on launch the app checks GitHub Releases for a newer version and prompts the player to update; it never updates silently.
 

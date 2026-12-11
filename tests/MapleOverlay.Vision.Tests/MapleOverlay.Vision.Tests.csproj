@@ -20,6 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Calibration only to build dev profiles from the golden screenshots; Vision itself references only Core. -->
+    <ProjectReference Include="..\..\src\MapleOverlay.Calibration\MapleOverlay.Calibration.csproj" />
     <ProjectReference Include="..\..\src\MapleOverlay.Vision\MapleOverlay.Vision.csproj" />
     <ProjectReference Include="..\MapleOverlay.TestSupport\MapleOverlay.TestSupport.csproj" />
   </ItemGroup>
