@@ -120,6 +120,28 @@ public class FatalModuleTests
     }
 
     [Fact]
+    public void Digit_size_defaults_to_30_percent_for_old_files_is_clamped_and_follows_the_setting()
+    {
+        var old = System.Text.Json.JsonSerializer.Deserialize<FatalSettings>(
+            "{\"iconSize\":80}", new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        Assert.Equal(FatalSettings.DefaultDigitSizePercent, old!.DigitSizePercent);
+        Assert.Equal(30, FatalSettings.DefaultDigitSizePercent);
+
+        StartModule(FatalDisplayMode.HideWhenStopped);
+        Assert.Equal(30, _module.Widget.DigitSizePercent);
+        _settings.DigitSizePercent = 55;
+        Assert.Equal(55, _module.Widget.DigitSizePercent);
+        _settings.DigitSizePercent = 5;
+        Assert.Equal(FatalSettings.MinDigitSizePercent, _settings.DigitSizePercent);
+        _settings.DigitSizePercent = 500;
+        Assert.Equal(FatalSettings.MaxDigitSizePercent, _module.Widget.DigitSizePercent);
+
+        var copy = new FatalSettings();
+        copy.CopyFrom(_settings);
+        Assert.Equal(FatalSettings.MaxDigitSizePercent, copy.DigitSizePercent);
+    }
+
+    [Fact]
     public void Always_on_shows_the_dark_icon_without_digits_before_the_first_trigger()
     {
         StartModule();

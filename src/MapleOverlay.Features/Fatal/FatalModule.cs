@@ -44,7 +44,7 @@ public sealed class FatalModule : IFeatureModule
         ArgumentNullException.ThrowIfNull(tickerFactory);
         Settings = settings;
         _tickerFactory = tickerFactory;
-        Widget = new FatalWidgetViewModel { Size = settings.IconSize };
+        Widget = new FatalWidgetViewModel { Size = settings.IconSize, DigitSizePercent = settings.DigitSizePercent };
     }
 
     public string Id => "fatal";
@@ -72,6 +72,7 @@ public sealed class FatalModule : IFeatureModule
         // Load the saved settings into the instance the settings view binds to, then save every later change.
         Settings.CopyFrom(context.Settings.Get<FatalSettings>());
         Widget.Size = Settings.IconSize;
+        Widget.DigitSizePercent = Settings.DigitSizePercent;
         Settings.PropertyChanged += (_, _) => context.Settings.Set(Settings);
     }
 
@@ -94,6 +95,7 @@ public sealed class FatalModule : IFeatureModule
         _running.Add(new Unsubscriber(() => context.TemplateImages.Changed -= OnTemplateImagesChanged));
         LoadIcon();
         Widget.Size = Settings.IconSize;
+        Widget.DigitSizePercent = Settings.DigitSizePercent;
         Refresh();
     }
 
@@ -144,6 +146,9 @@ public sealed class FatalModule : IFeatureModule
         {
             case nameof(FatalSettings.IconSize):
                 Widget.Size = Settings.IconSize;
+                break;
+            case nameof(FatalSettings.DigitSizePercent):
+                Widget.DigitSizePercent = Settings.DigitSizePercent;
                 break;
             case nameof(FatalSettings.Enabled) when !Settings.Enabled:
                 _tracker.Reset();

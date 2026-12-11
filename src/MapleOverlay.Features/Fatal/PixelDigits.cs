@@ -1,17 +1,18 @@
 namespace MapleOverlay.Features.Fatal;
 
-/// <summary>A tiny bitmap: <see cref="Cells"/> holds 0 (empty), 1 (outline) or 2 (fill), row by row.</summary>
+/// <summary>A tiny bitmap: <see cref="Cells"/> holds 0 (empty), 1 (outline), 2 (fill) or 3 (lighter highlight on the fill's top rows), row by row.</summary>
 public sealed record PixelImage(int Width, int Height, byte[] Cells)
 {
     public byte this[int x, int y] => Cells[y * Width + x];
 
     /// <summary>32-bit BGRA pixels for the given colors (0xAARRGGBB); empty cells are transparent.</summary>
-    public byte[] ToBgra(uint fill, uint outline)
+    public byte[] ToBgra(uint fill, uint outline, uint? highlight = null)
     {
+        var light = highlight ?? fill;
         var bgra = new byte[Width * Height * 4];
         for (var i = 0; i < Cells.Length; i++)
         {
-            var c = Cells[i] == 2 ? fill : Cells[i] == 1 ? outline : 0u;
+            var c = Cells[i] switch { 2 => fill, 3 => light, 1 => outline, _ => 0u };
             bgra[i * 4] = (byte)c;
             bgra[i * 4 + 1] = (byte)(c >> 8);
             bgra[i * 4 + 2] = (byte)(c >> 16);
@@ -21,32 +22,42 @@ public sealed record PixelImage(int Width, int Height, byte[] Cells)
     }
 }
 
-/// <summary>A built-in 5x7 bitmap font for 0-9 with a 1-pixel outline, like the blocky digits of the game's buff timers.</summary>
+/// <summary>
+/// A built-in 6x8 bitmap font for 0-9 in the style of the game's buff-timer numbers: chunky bold strokes (2 cells
+/// thick), a golden fill with a lighter highlight on its top rows, and a dark outline. The digits sit tight
+/// together (one shared outline cell between them).
+/// </summary>
 public static class PixelDigits
 {
-    public const int GlyphWidth = 5;
-    public const int GlyphHeight = 7;
+    public const int GlyphWidth = 6;
+    public const int GlyphHeight = 8;
     public const int Spacing = 1;
     public const int Outline = 1;
 
-    /// <summary>Golden yellow fill.</summary>
-    public const uint FillColor = 0xFFFFD01E;
+    /// <summary>Number of top fill rows drawn in the lighter highlight colour.</summary>
+    public const int HighlightRows = 2;
 
-    /// <summary>Dark outline.</summary>
-    public const uint OutlineColor = 0xFF1A1208;
+    /// <summary>Golden yellow fill.</summary>
+    public const uint FillColor = 0xFFFFC81E;
+
+    /// <summary>Lighter yellow on the top rows of each glyph.</summary>
+    public const uint HighlightColor = 0xFFFFE87A;
+
+    /// <summary>Dark brown outline.</summary>
+    public const uint OutlineColor = 0xFF2A1408;
 
     private static readonly string[][] Glyphs =
     [
-        ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-        ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-        ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-        ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-        ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-        ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-        ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-        ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-        ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-        ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+        ["011110", "111111", "110011", "110011", "110011", "110011", "111111", "011110"],
+        ["001100", "011100", "111100", "001100", "001100", "001100", "001100", "111111"],
+        ["011110", "111111", "110011", "000111", "001110", "011100", "111111", "111111"],
+        ["111110", "111111", "000011", "011110", "011110", "000011", "111111", "111110"],
+        ["000110", "001110", "011110", "110110", "111111", "111111", "000110", "000110"],
+        ["111111", "111111", "110000", "111110", "111111", "000011", "111111", "111110"],
+        ["011110", "111111", "110000", "111110", "111111", "110011", "111111", "011110"],
+        ["111111", "111111", "000011", "000110", "001100", "001100", "011000", "011000"],
+        ["011110", "111111", "110011", "011110", "111111", "110011", "111111", "011110"],
+        ["011110", "111111", "110011", "111111", "011111", "000011", "111111", "011110"],
     ];
 
     /// <summary>Width of <paramref name="digitCount"/> digits including the outline.</summary>
@@ -90,7 +101,7 @@ public static class PixelDigits
                 {
                     if (Glyphs[digits[n]][y][x] == '1')
                     {
-                        cells[(Outline + y) * width + ox + x] = 2;
+                        cells[(Outline + y) * width + ox + x] = (byte)(y < HighlightRows ? 3 : 2);
                     }
                 }
             }

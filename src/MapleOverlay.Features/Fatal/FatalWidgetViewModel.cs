@@ -20,7 +20,7 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
     private ImageSource? _digitsImage;
     private double _digitsWidth;
     private double _digitsHeight;
-    private const double DigitHeightFraction = 0.42;
+    private int _digitSizePercent = FatalSettings.DefaultDigitSizePercent;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -52,6 +52,19 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
     }
 
     public string CountdownText => SecondsRemaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Digit height as a percentage of the icon height (clamped to the settings range).</summary>
+    public int DigitSizePercent
+    {
+        get => _digitSizePercent;
+        set
+        {
+            if (Set(ref _digitSizePercent, Math.Clamp(value, FatalSettings.MinDigitSizePercent, FatalSettings.MaxDigitSizePercent)))
+            {
+                UpdateDigits();
+            }
+        }
+    }
 
     /// <summary>Widget width and height.</summary>
     public double Size
@@ -171,7 +184,14 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
         UpdateDigits();
     }
 
-    /// <summary>Rebuilds the pixel digits; their scale is a whole number of widget units per font pixel, giving about 42% of the icon height.</summary>
+    /// <summary>The on-screen size of the digit image for a given icon height: whole units, about <paramref name="percent"/>% of the icon height, never smaller than the bitmap itself.</summary>
+    public static (double Width, double Height) DigitSize(int imageWidth, int imageHeight, double iconHeight, int percent)
+    {
+        var scale = Math.Max(1, percent / 100.0 * iconHeight / imageHeight);
+        return (Math.Round(imageWidth * scale), Math.Round(imageHeight * scale));
+    }
+
+    /// <summary>Rebuilds the pixel digits, sized to <see cref="DigitSizePercent"/> of the icon height.</summary>
     private void UpdateDigits()
     {
         var pixels = PixelDigits.Render(CountdownText);
@@ -181,14 +201,14 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
             DigitsWidth = DigitsHeight = 0;
             return;
         }
-        var scale = Math.Max(1, Math.Round(DigitHeightFraction * IconHeight / PixelDigits.GlyphHeight));
+        var (width, height) = DigitSize(pixels.Width, pixels.Height, IconHeight, DigitSizePercent);
         var bitmap = BitmapSource.Create(
             pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null,
-            pixels.ToBgra(PixelDigits.FillColor, PixelDigits.OutlineColor), pixels.Width * 4);
+            pixels.ToBgra(PixelDigits.FillColor, PixelDigits.OutlineColor, PixelDigits.HighlightColor), pixels.Width * 4);
         bitmap.Freeze();
         DigitsImage = bitmap;
-        DigitsWidth = pixels.Width * scale;
-        DigitsHeight = pixels.Height * scale;
+        DigitsWidth = width;
+        DigitsHeight = height;
     }
 
     public void Show(TimeSpan remaining)

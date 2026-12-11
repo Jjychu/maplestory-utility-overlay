@@ -217,6 +217,7 @@ internal partial class OverlayWindow : Window, IOverlayView
             host.ActualWidth, host.ActualHeight, Root.ActualWidth, Root.ActualHeight);
         Canvas.SetLeft(host, x);
         Canvas.SetTop(host, y);
+        host.SetLabelAbove(y >= host.LabelHeight + 2);
     }
 
     private void OnHostMouseDown(object sender, MouseButtonEventArgs e)
@@ -254,6 +255,7 @@ internal partial class OverlayWindow : Window, IOverlayView
             host.ActualWidth, host.ActualHeight, Root.ActualWidth, Root.ActualHeight);
         Canvas.SetLeft(host, x);
         Canvas.SetTop(host, y);
+        host.SetLabelAbove(y >= host.LabelHeight + 2);
     }
 
     private void OnHostMouseUp(object sender, MouseButtonEventArgs e)
@@ -324,7 +326,7 @@ internal partial class OverlayWindow : Window, IOverlayView
     private double ScaleForWidth(WidgetHost host, double width)
     {
         var scale = width / host.BaseWidth;
-        // Room to the right and below from the widget's (fixed) top-left corner, minus what isn't widget (border, label).
+        // Room to the right and below from the widget's (fixed) top-left corner, minus what isn't widget.
         var extraX = Math.Max(0, host.ActualWidth - host.BaseWidth * host.Scale);
         var extraY = Math.Max(0, host.ActualHeight - host.BaseHeight * host.Scale);
         var roomX = Root.ActualWidth - Canvas.GetLeft(host) - extraX;
