@@ -87,6 +87,34 @@ public class ModuleRegistryTests
     }
 
     [Fact]
+    public void Single_modules_start_and_stop_on_their_own_and_initialize_once()
+    {
+        var registry = new ModuleRegistry();
+        var a = new RecordingModule("a", _log);
+        registry.Register(a);
+        registry.Register(new RecordingModule("b", _log));
+
+        registry.Start(a, _ => _context);
+        registry.Start(a, _ => _context);
+        Assert.True(registry.IsRunning(a));
+        registry.Stop(a);
+        registry.Stop(a);
+        registry.Start(a, _ => _context);
+
+        Assert.Equal(new[] { "a:init", "a:start", "a:stop", "a:start" }, _log);
+        Assert.False(registry.IsRunning(registry.Find("b")!));
+    }
+
+    [Fact]
+    public void Starting_an_unregistered_module_throws()
+    {
+        var registry = new ModuleRegistry();
+
+        Assert.Throws<InvalidOperationException>(() => registry.Start(new RecordingModule("a", _log), _ => _context));
+        Assert.Throws<InvalidOperationException>(() => registry.Stop(new RecordingModule("a", _log)));
+    }
+
+    [Fact]
     public void The_app_registers_the_sample_module()
     {
         var registry = new ModuleRegistry();

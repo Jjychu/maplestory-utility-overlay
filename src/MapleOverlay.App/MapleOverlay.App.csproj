@@ -5,9 +5,21 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon); WPF has none. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Per-monitor v2 DPI awareness. WPF reads it from the manifest; WFAC010 is the WinForms analyzer
+         suggesting its own startup API, which doesn't apply to a WPF app. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <AssemblyName>MapleOverlay</AssemblyName>
     <RootNamespace>MapleOverlay.App</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms is only used by the tray; keep its names out of the global usings so WPF types aren't ambiguous. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="MapleOverlay.App.Tests" />

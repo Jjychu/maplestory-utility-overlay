@@ -1,0 +1,182 @@
+using System.Diagnostics;
+using MapleOverlay.App.Modules;
+using MapleOverlay.Core;
+
+namespace MapleOverlay.App.Overlay;
+
+/// <summary>What the controller needs from the overlay window (a fake in tests).</summary>
+internal interface IOverlayView
+{
+    /// <summary>Moves the overlay over the game's client area, or hides it if the game can't be overlaid.</summary>
+    void ShowGameWindow(GameWindowState state);
+
+    /// <summary>
+    /// Hosts a module's widget at <paramref name="position"/> (physical pixels from the client area's
+    /// top-left). A null widget is only shown, as a labelled placeholder, in edit-layout mode.
+    /// </summary>
+    void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position);
+
+    void RemoveWidget(string moduleId);
+
+    void SetEditMode(bool editing);
+
+    /// <summary>The player dropped a widget at a new position (physical pixels from the client area's top-left).</summary>
+    event EventHandler<WidgetMovedEventArgs>? WidgetMoved;
+
+    /// <summary>The player clicked "Done" on the overlay while editing the layout.</summary>
+    event EventHandler? EditDoneRequested;
+}
+
+internal sealed class WidgetMovedEventArgs(string moduleId, PixelPoint position) : EventArgs
+{
+    public string ModuleId { get; } = moduleId;
+
+    public PixelPoint Position { get; } = position;
+}
+
+/// <summary>
+/// The overlay's logic, kept apart from WPF so it can be unit-tested: starts enabled modules and hosts
+/// their widgets at saved positions, follows the game window, toggles edit-layout mode and saves moves.
+/// </summary>
+internal sealed class OverlayController : IDisposable
+{
+    private readonly ModuleRegistry _registry;
+    private readonly Func<IFeatureModule, IModuleContext> _contextFor;
+    private readonly ModuleEnablement _enablement;
+    private readonly WidgetLayout _layout;
+    private readonly IGameWindowTracker _tracker;
+    private readonly IOverlayView _view;
+    private readonly Dictionary<string, object?> _widgets = [];
+    private bool _started;
+
+    public OverlayController(
+        ModuleRegistry registry,
+        Func<IFeatureModule, IModuleContext> contextFor,
+        ModuleEnablement enablement,
+        WidgetLayout layout,
+        IGameWindowTracker tracker,
+        IOverlayView view)
+    {
+        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _contextFor = contextFor ?? throw new ArgumentNullException(nameof(contextFor));
+        _enablement = enablement ?? throw new ArgumentNullException(nameof(enablement));
+        _layout = layout ?? throw new ArgumentNullException(nameof(layout));
+        _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
+        _view = view ?? throw new ArgumentNullException(nameof(view));
+    }
+
+    public IReadOnlyList<IFeatureModule> Modules => _registry.Modules;
+
+    public bool IsEditingLayout { get; private set; }
+
+    /// <summary>Starts every enabled module, shows its widget and begins following the game window.</summary>
+    public void Start()
+    {
+        if (_started)
+        {
+            return;
+        }
+        _started = true;
+        _view.WidgetMoved += OnWidgetMoved;
+        _view.EditDoneRequested += OnEditDoneRequested;
+        _tracker.Changed += OnGameWindowChanged;
+        _view.ShowGameWindow(_tracker.State);
+        foreach (var module in _registry.Modules.Where(m => _enablement.IsEnabled(m.Id)))
+        {
+            Activate(module);
+        }
+    }
+
+    public bool IsEnabled(string moduleId) => _enablement.IsEnabled(moduleId);
+
+    /// <summary>Turns a module on or off (saved), starting or stopping it and showing or hiding its widget.</summary>
+    public void SetModuleEnabled(string moduleId, bool enabled)
+    {
+        var module = _registry.Find(moduleId) ?? throw new ArgumentException($"Unknown module '{moduleId}'.", nameof(moduleId));
+        _enablement.SetEnabled(moduleId, enabled);
+        if (!_started)
+        {
+            return;
+        }
+        if (enabled)
+        {
+            Activate(module);
+        }
+        else
+        {
+            _view.RemoveWidget(module.Id);
+            _registry.Stop(module);
+        }
+    }
+
+    public void SetEditLayout(bool editing)
+    {
+        if (IsEditingLayout == editing)
+        {
+            return;
+        }
+        IsEditingLayout = editing;
+        _view.SetEditMode(editing);
+    }
+
+    /// <summary>Stops following the game window and stops every module.</summary>
+    public void Dispose()
+    {
+        if (_started)
+        {
+            _tracker.Changed -= OnGameWindowChanged;
+            _view.WidgetMoved -= OnWidgetMoved;
+            _view.EditDoneRequested -= OnEditDoneRequested;
+        }
+        _registry.StopAll();
+    }
+
+    private void Activate(IFeatureModule module)
+    {
+        if (_registry.IsRunning(module))
+        {
+            return;
+        }
+        _registry.Start(module, _contextFor);
+        var index = IndexOf(module);
+        _view.AddWidget(module.Id, module.DisplayName, WidgetFor(module), _layout.GetPosition(module.Id, index));
+    }
+
+    /// <summary>Each module's widget is created once and reused when the module is turned back on.</summary>
+    private object? WidgetFor(IFeatureModule module)
+    {
+        if (_widgets.TryGetValue(module.Id, out var widget))
+        {
+            return widget;
+        }
+        try
+        {
+            widget = module.CreateWidget();
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"Module '{module.Id}' failed to create its widget: {ex}");
+            widget = null;
+        }
+        _widgets[module.Id] = widget;
+        return widget;
+    }
+
+    private int IndexOf(IFeatureModule module)
+    {
+        for (var i = 0; i < _registry.Modules.Count; i++)
+        {
+            if (ReferenceEquals(_registry.Modules[i], module))
+            {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private void OnGameWindowChanged(object? sender, GameWindowState state) => _view.ShowGameWindow(state);
+
+    private void OnWidgetMoved(object? sender, WidgetMovedEventArgs e) => _layout.SetPosition(e.ModuleId, e.Position);
+
+    private void OnEditDoneRequested(object? sender, EventArgs e) => SetEditLayout(false);
+}
