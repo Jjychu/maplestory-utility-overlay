@@ -82,6 +82,10 @@ tests/
   MapleOverlay.<Project>.Tests/  one per src project
   MapleOverlay.TestSupport/      shared fakes (clock, UI dispatcher) and architecture rules
   fixtures/screenshots/          golden screenshots
+tools/
+  MapleOverlay.DevProfileTool/   dev-only: builds calibration profiles from a screenshot (never shipped)
+dev/
+  calibration-profiles/          dev-only hand-written calibration profiles (never shipped)
 ```
 
 - Features reference only Core and never each other; an architecture test enforces this.

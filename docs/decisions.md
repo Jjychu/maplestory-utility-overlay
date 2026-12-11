@@ -3,6 +3,7 @@
 ## Status
 
 - **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p; see its README).
+  - T6: calibration profile model and store (`CalibrationProfile`, `IconTemplate`, per resolution + UI scale), requirement merging from enabled modules, hand-written dev profiles in `dev/calibration-profiles/` and the crop tool `tools/MapleOverlay.DevProfileTool`.
 - **In progress:** nothing.
 - **Next:** wave 1 of [roadmap.md](roadmap.md): T2 capture, T3 overlay window + tray, T4 settings store, T6 calibration profile + dev profile, T8 Fatal module, T13 release pipeline. First milestone: Fatal tracker working in game (T9); then the skill notifier, then the rebuff reminder.
 
@@ -53,10 +54,16 @@
 | 2026-12-10 | The architecture test treats each child namespace of `MapleOverlay.Features` as a feature and fails if one depends on another; it is self-tested against fixture namespaces | Proves the rule really catches coupling, not just that it passes today | Checking only project references |
 | 2026-12-10 | xUnit for tests; central package versions (`Directory.Packages.props`); `global.json` pins the .NET 8 SDK (latest feature band) | Common, simple defaults; one place to bump versions | MSTest/NUnit; per-project versions |
 | 2026-12-10 | Publish as a self-contained, compressed, single-file `win-x64` exe via the `win-x64` publish profile; PDBs embedded; CI fails if publish produces more than `MapleOverlay.exe` | Players need no .NET install and get one file | Framework-dependent exe (players must install .NET 8 Desktop Runtime) |
+| 2026-12-10 | Calibration profiles are keyed by client-area size + a UI-scale label (e.g. `1280x720_default`); rectangles are stored as integer pixels relative to the client area's top-left | A profile only applies at one resolution and scale, so pixels are exact and easy to hand-edit; a label records the in-game option rather than a guessed factor | Fractions of the client size (lossy, hard to hand-edit); numeric scale factor |
+| 2026-12-10 | A profile is a folder: `profile.json` (schema version, client size, UI scale, icon size, regions by region id, templates with id/name/search regions/source rect/image file) plus one PNG per template; stored under `%AppData%/MapleOverlay/calibration/<key>/`, root injectable; saves go to a temp folder and are swapped in | Readable, diffable, hand-editable; images stay lossless; a failed save keeps the old profile; tests never touch AppData | Templates embedded as base64 in JSON; one JSON file for all profiles |
+| 2026-12-10 | Templates keep their `sourceRect`; a hand-written definition (the profile JSON without images) plus a screenshot fully defines a profile | The dev profile tool and the wizard (T12) both build profiles by cropping boxes from a screenshot | Hand-cropping PNGs in an image editor |
+| 2026-12-10 | PNG I/O via StbImageSharp + StbImageWriteSharp (public domain, pure managed) in Calibration | Works on Linux so Calibration tests stay cross-platform; tiny; no native binaries or license terms | ImageSharp (split license), System.Drawing (Windows-only), OpenCvSharp (native runtime per OS) |
+| 2026-12-10 | Requirements from enabled modules are merged by `CalibrationRequirementsCollector`: a shared region is required if any module requires it; a shared icon is searched in the union of regions; first-seen order and names win. `CalibrationProfile.FindGaps` lists required regions/icons a profile lacks | The wizard asks for each region/icon once; the app can tell when to prompt for recalibration. No Core change needed | Wizard reading module requirements directly; Core-side merging |
+| 2026-12-10 | Dev profiles live in `dev/calibration-profiles/` (720p `default`, 1440p `large`, each with a `fatal` template) and are built by `tools/MapleOverlay.DevProfileTool`; output goes to `artifacts/dev-profiles` (git-ignored) or, with `--install`, AppData; tests rebuild them from the golden screenshots | Detectors and Fatal can be built before the wizard; CI catches wrong coordinates; nothing dev-only ships | Committing generated profile folders; dev profiles inside the App project |
 
 ## Known issues
 
-- None yet.
+- In golden screenshot 09 (1440p), the Fatal icon in the main buff bar looks faded compared with the same icon in the favorites panel (screenshot 08): mean grey difference ~30 versus ~6 between two favorites captures at 720p, and ~80 where Fatal is absent. The buff detector (T7) must tolerate this; the cause (transparency setting, blink, boss-fight dimming?) is unconfirmed.
 
 ## Gotchas
 
