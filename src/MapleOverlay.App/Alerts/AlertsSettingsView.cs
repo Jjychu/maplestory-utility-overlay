@@ -1,0 +1,144 @@
+using System.Windows;
+using System.Windows.Controls;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.Core.Settings;
+using Microsoft.Win32;
+
+namespace MapleOverlay.App.Alerts;
+
+/// <summary>
+/// The "Alerts" settings page: banner placement and time, flash length and strength, sound volume and
+/// custom file, and buttons that fire each alert so the player can see and hear their choices. Every change
+/// is saved at once; the services read the settings each time they fire.
+/// </summary>
+internal sealed class AlertsSettingsView : StackPanel
+{
+    private readonly ISettingsSection _settings;
+    private bool _loading = true;
+
+    public AlertsSettingsView(ISettingsSection settings, IAlertServices alerts)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(alerts);
+        _settings = settings;
+        Margin = new Thickness(4);
+        var current = settings.Get<AlertSettings>();
+
+        Placement = new ComboBox { ItemsSource = Enum.GetValues<BannerPlacement>(), SelectedItem = current.BannerPlacement, Width = 160, HorizontalAlignment = HorizontalAlignment.Left };
+        Placement.SelectionChanged += (_, _) => Save(s => s.BannerPlacement = Placement.SelectedItem is BannerPlacement p ? p : s.BannerPlacement);
+        AddRow("Banner position", Placement);
+
+        BannerSeconds = Slider(1, 15, current.BannerSeconds, 1);
+        BannerSeconds.ValueChanged += (_, _) => Save(s => s.BannerSeconds = (int)BannerSeconds.Value);
+        AddRow("Banner time (seconds)", BannerSeconds);
+
+        FlashMilliseconds = Slider(100, 2000, current.FlashMilliseconds, 50);
+        FlashMilliseconds.ValueChanged += (_, _) => Save(s => s.FlashMilliseconds = (int)FlashMilliseconds.Value);
+        AddRow("Flash length (ms)", FlashMilliseconds);
+
+        FlashIntensity = Slider(0.1, 1, current.FlashIntensity, 0.05);
+        FlashIntensity.ValueChanged += (_, _) => Save(s => s.FlashIntensity = FlashIntensity.Value);
+        AddRow("Flash strength", FlashIntensity);
+
+        Volume = Slider(0, 1, current.Volume, 0.05);
+        Volume.ValueChanged += (_, _) => Save(s => s.Volume = Volume.Value);
+        AddRow("Sound volume (0 = silent)", Volume);
+
+        SoundPath = new TextBox { Text = current.CustomSoundPath ?? "", Width = 320, ToolTip = "A .wav or .mp3 file. Leave empty for the built-in sound." };
+        SoundPath.TextChanged += (_, _) => Save(s => s.CustomSoundPath = string.IsNullOrWhiteSpace(SoundPath.Text) ? null : SoundPath.Text.Trim());
+        var browse = new Button { Content = "Browse...", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+        browse.Click += (_, _) => Browse();
+        var clear = new Button { Content = "Use built-in", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+        clear.Click += (_, _) => SoundPath.Text = "";
+        AddRow("Custom sound file", new StackPanel { Orientation = Orientation.Horizontal, Children = { SoundPath, browse, clear } });
+
+        TestBanner = Button("Test banner", () => alerts.Banner.Show("Skill ready: this is a test alert"));
+        TestFlash = Button("Test flash", alerts.Flash.Flash);
+        TestSound = Button("Test sound", alerts.Sound.Play);
+        TestAll = Button("Test all alerts", () =>
+        {
+            alerts.Banner.Show("Skill ready: this is a test alert");
+            alerts.Flash.Flash();
+            alerts.Sound.Play();
+        });
+        Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 14, 0, 0),
+            Children = { TestAll, TestBanner, TestFlash, TestSound },
+        });
+        Children.Add(new TextBlock
+        {
+            Text = "Alerts appear over the game window (or the main screen if the game isn't found). "
+                + "They never take focus and clicks pass through them.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 0),
+        });
+        _loading = false;
+    }
+
+    internal ComboBox Placement { get; }
+
+    internal Slider BannerSeconds { get; }
+
+    internal Slider FlashMilliseconds { get; }
+
+    internal Slider FlashIntensity { get; }
+
+    internal Slider Volume { get; }
+
+    internal TextBox SoundPath { get; }
+
+    internal Button TestAll { get; }
+
+    internal Button TestBanner { get; }
+
+    internal Button TestFlash { get; }
+
+    internal Button TestSound { get; }
+
+    private void AddRow(string label, UIElement control)
+    {
+        Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 10, 0, 2) });
+        Children.Add(control);
+    }
+
+    private static Slider Slider(double min, double max, double value, double step) => new()
+    {
+        Minimum = min,
+        Maximum = max,
+        Value = value,
+        SmallChange = step,
+        TickFrequency = step,
+        IsSnapToTickEnabled = true,
+        Width = 260,
+        HorizontalAlignment = HorizontalAlignment.Left,
+    };
+
+    private static Button Button(string text, Action onClick)
+    {
+        var button = new Button { Content = text, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0) };
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    private void Browse()
+    {
+        var dialog = new OpenFileDialog { Filter = "Sound files (*.wav;*.mp3)|*.wav;*.mp3|All files|*.*", Title = "Choose an alert sound" };
+        if (dialog.ShowDialog() == true)
+        {
+            SoundPath.Text = dialog.FileName;
+        }
+    }
+
+    private void Save(Action<AlertSettings> change)
+    {
+        if (_loading)
+        {
+            return;
+        }
+        var value = _settings.Get<AlertSettings>();
+        change(value);
+        _settings.Set(value);
+    }
+}

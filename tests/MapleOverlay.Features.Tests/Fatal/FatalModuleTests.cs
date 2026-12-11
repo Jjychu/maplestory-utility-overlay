@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
@@ -423,6 +424,8 @@ public class FatalModuleTests
         public IClock Clock { get; } = clock;
 
         public ISettingsSection Settings { get; } = settings;
+
+        public IAlertServices Alerts { get; } = new FakeAlertServices();
     }
 
     private sealed class ManualTicker : ICountdownTicker

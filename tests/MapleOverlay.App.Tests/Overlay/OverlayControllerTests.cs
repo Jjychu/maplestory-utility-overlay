@@ -18,7 +18,7 @@ public class OverlayControllerTests
     private readonly FakeView _view = new();
     private readonly ModuleRegistry _registry = new();
     private readonly IModuleContext _context =
-        new ModuleContext(new EventBus(new ManualUiDispatcher()), new FakeClock(), new InMemorySettingsSection());
+        new ModuleContext(new EventBus(new ManualUiDispatcher()), new FakeClock(), new InMemorySettingsSection(), new FakeAlertServices());
 
     private OverlayController CreateController(params IFeatureModule[] modules)
     {
