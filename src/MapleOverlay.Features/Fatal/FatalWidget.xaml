@@ -68,10 +68,10 @@
             </Grid>
         </Grid>
 
-        <!-- Countdown on top of the icon: small blocky digits like the game's buff timers. -->
+        <!-- Countdown on top of the icon: small pixel digits (2x supersampled, mildly smoothed when scaled). -->
         <Image Source="{Binding DigitsImage}" Width="{Binding DigitsWidth}" Height="{Binding DigitsHeight}" Stretch="Fill"
                HorizontalAlignment="Center" VerticalAlignment="Center"
-               RenderOptions.BitmapScalingMode="NearestNeighbor" UseLayoutRounding="True" SnapsToDevicePixels="True"
+               RenderOptions.BitmapScalingMode="Linear" UseLayoutRounding="True" SnapsToDevicePixels="True"
                Visibility="{Binding ShowDigits, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
 </UserControl>

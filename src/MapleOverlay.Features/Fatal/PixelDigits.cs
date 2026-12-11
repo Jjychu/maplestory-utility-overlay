@@ -1,18 +1,17 @@
 namespace MapleOverlay.Features.Fatal;
 
-/// <summary>A tiny bitmap: <see cref="Cells"/> holds 0 (empty), 1 (outline), 2 (fill) or 3 (lighter highlight on the fill's top rows), row by row.</summary>
+/// <summary>A tiny bitmap: <see cref="Cells"/> holds 0 (empty), 1 (outline) or 2 (fill), row by row.</summary>
 public sealed record PixelImage(int Width, int Height, byte[] Cells)
 {
     public byte this[int x, int y] => Cells[y * Width + x];
 
     /// <summary>32-bit BGRA pixels for the given colors (0xAARRGGBB); empty cells are transparent.</summary>
-    public byte[] ToBgra(uint fill, uint outline, uint? highlight = null)
+    public byte[] ToBgra(uint fill, uint outline)
     {
-        var light = highlight ?? fill;
         var bgra = new byte[Width * Height * 4];
         for (var i = 0; i < Cells.Length; i++)
         {
-            var c = Cells[i] switch { 2 => fill, 3 => light, 1 => outline, _ => 0u };
+            var c = Cells[i] == 2 ? fill : Cells[i] == 1 ? outline : 0u;
             bgra[i * 4] = (byte)c;
             bgra[i * 4 + 1] = (byte)(c >> 8);
             bgra[i * 4 + 2] = (byte)(c >> 16);
@@ -23,56 +22,59 @@ public sealed record PixelImage(int Width, int Height, byte[] Cells)
 }
 
 /// <summary>
-/// A built-in 6x8 bitmap font for 0-9 in the style of the game's buff-timer numbers: chunky bold strokes (2 cells
-/// thick), a golden fill with a lighter highlight on its top rows, and a dark outline. The digits sit tight
-/// together (one shared outline cell between them).
+/// A built-in 5x7 bitmap font for 0-9 (the blocky glyphs of the first pixel look) with a golden fill and a 1-pixel
+/// dark outline, drawn a little smoother: the glyphs are rendered on a <see cref="Supersample"/>x grid. Diagonal steps
+/// are smoothed with the Scale2x rule (a pixel's corner is cut where two neighbouring edges meet at a diagonal), and
+/// the outline is a rounded dilation of the result, so steps are half as coarse as the 5x7 grid but edges stay crisp.
+/// The widget scales the image with mild linear smoothing.
 /// </summary>
 public static class PixelDigits
 {
-    public const int GlyphWidth = 6;
-    public const int GlyphHeight = 8;
+    public const int GlyphWidth = 5;
+    public const int GlyphHeight = 7;
     public const int Spacing = 1;
     public const int Outline = 1;
 
-    /// <summary>Number of top fill rows drawn in the lighter highlight colour.</summary>
-    public const int HighlightRows = 2;
+    /// <summary>Resolution multiplier of the rendered image relative to the glyph grid (the outline is this many image pixels thick).</summary>
+    public const int Supersample = 2;
 
     /// <summary>Golden yellow fill.</summary>
-    public const uint FillColor = 0xFFFFC81E;
+    public const uint FillColor = 0xFFFFD01E;
 
-    /// <summary>Lighter yellow on the top rows of each glyph.</summary>
-    public const uint HighlightColor = 0xFFFFE87A;
-
-    /// <summary>Dark brown outline.</summary>
-    public const uint OutlineColor = 0xFF2A1408;
+    /// <summary>Dark outline.</summary>
+    public const uint OutlineColor = 0xFF1A1208;
 
     private static readonly string[][] Glyphs =
     [
-        ["011110", "111111", "110011", "110011", "110011", "110011", "111111", "011110"],
-        ["001100", "011100", "111100", "001100", "001100", "001100", "001100", "111111"],
-        ["011110", "111111", "110011", "000111", "001110", "011100", "111111", "111111"],
-        ["111110", "111111", "000011", "011110", "011110", "000011", "111111", "111110"],
-        ["000110", "001110", "011110", "110110", "111111", "111111", "000110", "000110"],
-        ["111111", "111111", "110000", "111110", "111111", "000011", "111111", "111110"],
-        ["011110", "111111", "110000", "111110", "111111", "110011", "111111", "011110"],
-        ["111111", "111111", "000011", "000110", "001100", "001100", "011000", "011000"],
-        ["011110", "111111", "110011", "011110", "111111", "110011", "111111", "011110"],
-        ["011110", "111111", "110011", "111111", "011111", "000011", "111111", "011110"],
+        ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+        ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+        ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+        ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+        ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+        ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+        ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
+        ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+        ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+        ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
     ];
 
-    /// <summary>Width of <paramref name="digitCount"/> digits including the outline.</summary>
+    /// <summary>Width, in glyph-grid units, of <paramref name="digitCount"/> digits including the outline.</summary>
     public static int WidthFor(int digitCount) =>
         digitCount <= 0 ? 0 : digitCount * GlyphWidth + (digitCount - 1) * Spacing + 2 * Outline;
 
+    /// <summary>Height in glyph-grid units including the outline.</summary>
     public static int Height => GlyphHeight + 2 * Outline;
 
-    /// <summary>Renders the digits of <paramref name="text"/> (other characters are ignored); width 0 when there are none.</summary>
+    /// <summary>Renders the digits of <paramref name="text"/> (other characters are ignored) at <see cref="Supersample"/>x the glyph grid; width 0 when there are none.</summary>
     public static PixelImage Render(string? text)
     {
         var digits = (text ?? string.Empty).Where(c => c is >= '0' and <= '9').Select(c => c - '0').ToArray();
-        var width = WidthFor(digits.Length);
-        var height = Height;
-        var cells = new byte[width * height];
+        if (digits.Length == 0)
+        {
+            return new PixelImage(0, Height * Supersample, []);
+        }
+        int gw = WidthFor(digits.Length), gh = Height;
+        var grid = new bool[gw * gh];
         for (var n = 0; n < digits.Length; n++)
         {
             var ox = Outline + n * (GlyphWidth + Spacing);
@@ -80,32 +82,78 @@ public static class PixelDigits
             {
                 for (var x = 0; x < GlyphWidth; x++)
                 {
-                    if (Glyphs[digits[n]][y][x] != '1')
-                    {
-                        continue;
-                    }
-                    // Outline the 8 neighbours first; the fill is written over them below.
-                    for (var dy = -1; dy <= 1; dy++)
-                    {
-                        for (var dx = -1; dx <= 1; dx++)
-                        {
-                            var idx = (Outline + y + dy) * width + ox + x + dx;
-                            if (cells[idx] == 0) { cells[idx] = 1; }
-                        }
-                    }
-                }
-            }
-            for (var y = 0; y < GlyphHeight; y++)
-            {
-                for (var x = 0; x < GlyphWidth; x++)
-                {
                     if (Glyphs[digits[n]][y][x] == '1')
                     {
-                        cells[(Outline + y) * width + ox + x] = (byte)(y < HighlightRows ? 3 : 2);
+                        grid[(Outline + y) * gw + ox + x] = true;
                     }
                 }
             }
         }
-        return new PixelImage(width, height, cells);
+
+        var fill = Scale2x(grid, gw, gh);
+        int w = gw * 2, h = gh * 2;
+        var cells = new byte[w * h];
+        // Outline: every pixel within a disc of Outline * Supersample pixels of the fill (rounded corners).
+        var reach = Outline * Supersample;
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                if (fill[y * w + x])
+                {
+                    cells[y * w + x] = 2;
+                    continue;
+                }
+                if (NearFill(fill, w, h, x, y, reach))
+                {
+                    cells[y * w + x] = 1;
+                }
+            }
+        }
+        return new PixelImage(w, h, cells);
+    }
+
+    private static bool NearFill(bool[] fill, int w, int h, int x, int y, int reach)
+    {
+        for (var dy = -reach; dy <= reach; dy++)
+        {
+            for (var dx = -reach; dx <= reach; dx++)
+            {
+                if (dx * dx + dy * dy > reach * reach + 1)
+                {
+                    continue; // rounds the corners of the outline
+                }
+                int nx = x + dx, ny = y + dy;
+                if (nx >= 0 && ny >= 0 && nx < w && ny < h && fill[ny * w + nx])
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Scale2x (EPX): doubles the grid, cutting a pixel's corner where the two neighbours on that corner agree and differ from the other two, which smooths diagonal steps.</summary>
+    private static bool[] Scale2x(bool[] src, int w, int h)
+    {
+        bool At(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x];
+        var dst = new bool[w * 2 * h * 2];
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                bool p = At(x, y), a = At(x, y - 1), b = At(x + 1, y), c = At(x - 1, y), d = At(x, y + 1);
+                var p1 = c == a && c != d && a != b ? a : p;
+                var p2 = a == b && a != c && b != d ? b : p;
+                var p3 = d == c && d != b && c != a ? c : p;
+                var p4 = b == d && b != a && d != c ? d : p;
+                int i = (y * 2) * (w * 2) + x * 2;
+                dst[i] = p1;
+                dst[i + 1] = p2;
+                dst[i + w * 2] = p3;
+                dst[i + w * 2 + 1] = p4;
+            }
+        }
+        return dst;
     }
 }
