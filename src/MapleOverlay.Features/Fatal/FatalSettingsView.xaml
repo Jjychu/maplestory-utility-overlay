@@ -14,7 +14,7 @@
 
         <TextBlock Text="Countdown digit size" />
         <DockPanel Margin="0,2,0,8">
-            <Button DockPanel.Dock="Right" Content="Reset to 45%" Margin="8,0,0,0" Padding="8,2"
+            <Button DockPanel.Dock="Right" Content="Reset" Margin="8,0,0,0" Padding="8,2"
                     Click="OnResetDigitSizeClick" ToolTip="Back to the default digit size" />
             <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
                        Text="{Binding DigitSizePercent, StringFormat={}{0}%}" />
