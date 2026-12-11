@@ -37,6 +37,6 @@
 - **Run:** `dotnet run --project src/MapleOverlay.App`
 - **Publish (single-file .exe):** `dotnet publish src/MapleOverlay.App/MapleOverlay.App.csproj -p:PublishProfile=win-x64` → `artifacts/publish/win-x64/MapleOverlay.exe`
 - **CI:** `.github/workflows/ci.yml` runs restore, build, test and the single-file publish on `windows-latest` for every PR and push to `main`.
-- Package versions live in `Directory.Packages.props` (central package management); shared build settings in `Directory.Build.props`. Shared test fakes (`FakeClock`, `ManualUiDispatcher`) and architecture-rule helpers are in `tests/MapleOverlay.TestSupport`.
+- Package versions live in `Directory.Packages.props` (central package management); shared build settings in `Directory.Build.props`. Shared test fakes (`FakeClock`, `ManualUiDispatcher`, `InMemorySettingsSection`) and architecture-rule helpers are in `tests/MapleOverlay.TestSupport`.
 
 Keep these commands current in the same PR that changes them.
