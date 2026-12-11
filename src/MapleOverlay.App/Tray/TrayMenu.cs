@@ -10,13 +10,17 @@ internal sealed record TrayMenuItem(string Text, Action? OnClick = null, bool Is
     public bool IsSeparator => ReferenceEquals(this, Separator);
 }
 
+/// <summary>The live pipeline's tray entries: detection start/stop and the debug view toggle.</summary>
+/// <param name="StatusText">Shown in the detection item, e.g. "Running" or "Paused: game minimized".</param>
+internal sealed record PipelineMenu(string StatusText, bool DetectionOn, Action ToggleDetection, bool DebugViewOn, Action ToggleDebugView);
+
 /// <summary>
 /// The tray menu's contents, built fresh each time it opens so checks reflect the current state.
 /// Kept free of WinForms so it can be unit-tested.
 /// </summary>
 internal static class TrayMenu
 {
-    public static IReadOnlyList<TrayMenuItem> Build(OverlayController overlay, Action showSettings, Action showCalibration, Action quit)
+    public static IReadOnlyList<TrayMenuItem> Build(OverlayController overlay, Action showSettings, Action showCalibration, Action quit, PipelineMenu? pipeline = null)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(showSettings);
@@ -31,14 +35,20 @@ internal static class TrayMenu
             })
             .ToList();
 
-        return
-        [
-            new TrayMenuItem("Modules", Children: modules),
-            new TrayMenuItem("Edit layout", () => overlay.SetEditLayout(!overlay.IsEditingLayout), overlay.IsEditingLayout),
-            new TrayMenuItem("Settings...", showSettings),
-            new TrayMenuItem("Calibrate...", showCalibration),
-            TrayMenuItem.Separator,
-            new TrayMenuItem("Quit", quit),
-        ];
+        var items = new List<TrayMenuItem>
+        {
+            new("Modules", Children: modules),
+            new("Edit layout", () => overlay.SetEditLayout(!overlay.IsEditingLayout), overlay.IsEditingLayout),
+        };
+        if (pipeline is not null)
+        {
+            items.Add(new TrayMenuItem($"Detection: {pipeline.StatusText}", pipeline.ToggleDetection, pipeline.DetectionOn));
+            items.Add(new TrayMenuItem("Debug view", pipeline.ToggleDebugView, pipeline.DebugViewOn));
+        }
+        items.Add(new TrayMenuItem("Settings...", showSettings));
+        items.Add(new TrayMenuItem("Calibrate...", showCalibration));
+        items.Add(TrayMenuItem.Separator);
+        items.Add(new TrayMenuItem("Quit", quit));
+        return items;
     }
 }

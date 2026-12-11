@@ -1,0 +1,50 @@
+# Manual test checklist: live pipeline (T9)
+
+Run in the real game, windowed or borderless (exclusive fullscreen minimizes the game on focus loss and can't be used).
+Start with a calibration saved for the game's current size and UI size (tray: Calibrate...), with the Fatal icon boxed
+from a fresh, undarkened icon, a character that can trigger Fatal, and the Fatal module enabled. Turn on the tray's
+**Debug view** for the checks that mention it: it draws the calibrated regions (blue), the best match for each icon with
+its score (green = present, red = not) and a status block at the bottom left.
+
+Record the result of each line (pass / fail / notes).
+
+## Start and stop
+
+- [ ] Start MapleOverlay with the game closed: tray shows "Detection: Waiting for the game"; no overlay is visible.
+- [ ] Start the game: within about a second the overlay appears over the game's client area and the tray shows "Detection: Running".
+- [ ] Tray > Detection (click): status becomes "Stopped", the debug status block stops counting frames. Click again: it resumes.
+- [ ] Clicking the overlay or the debug view never takes focus from the game and clicks reach the game (outside Edit layout).
+
+## Overlay follows the game
+
+- [ ] Drag the game window: the overlay follows. Note the lag (expected up to ~250 ms, the tracker polls at that interval); note whether it is distracting.
+- [ ] Resize the game window (windowed): the overlay resizes with it. With a new size that has no calibration the tray shows "No calibration: detection off" and the app offers to calibrate (once per size).
+- [ ] Switch back to the calibrated size: detection resumes ("Running") without restarting the app.
+- [ ] Minimize the game: the overlay hides, tray shows "Paused: game minimized", CPU use of MapleOverlay drops to ~0. Restore: the overlay returns and detection resumes.
+- [ ] Alt+Tab to another window and back: the overlay stays on the game and never covers other apps' windows.
+
+## Monitors and display changes
+
+- [ ] Move the game to a second monitor (different scaling if available): overlay and widgets line up exactly with the game.
+- [ ] Change the primary monitor, or the display resolution or scaling, while the app runs: the overlay still matches the game (no stale size from startup).
+- [ ] Unplug or disable the monitor the game is on, then bring the game back: the overlay returns on the game.
+
+## Fatal
+
+- [ ] Trigger Fatal with the icon in the **main buff bar**: the Fatal widget appears on the first sighting of the icon and starts its 30 s countdown. Debug view: the `fatal` box turns green with a score near 1.
+- [ ] Next trigger: the countdown restarts from 30 s.
+- [ ] Pin the Fatal buff to the **buff favorites** panel (calibrate the favorites region): Fatal still appears on first sighting. Debug view shows the match inside `buff-favorites`.
+- [ ] Watch the icon darken to the end: note the score at the end of the darkening (debug view) and whether the widget behaves (BuffDisappeared may arrive early; Fatal tolerates it).
+- [ ] Stop triggering Fatal (leave the fight): the widget hides about 5 s after the countdown reaches 0.
+- [ ] Open a tooltip or window over the icon: note whether it counts as absent and whether it re-triggers on return.
+
+## Restart and recalibration
+
+- [ ] Close the game with MapleOverlay running: status "Waiting for the game", overlay hidden. Start the game again: overlay and detection come back by themselves.
+- [ ] Save a calibration from the wizard while the game runs: detection uses it immediately (no app restart); Fatal may restart its countdown if the icon is on screen.
+- [ ] With **no calibration** at all (fresh AppData): the app asks to calibrate; declining leaves the tray at "No calibration: detection off", capture is not running and nothing crashes.
+
+## Cost
+
+- [ ] Task Manager (or Resource Monitor) with detection running at the default 15 fps: note MapleOverlay's CPU and GPU use and the game's frame rate with and without it. The debug status block shows milliseconds per frame (expected well under 5 ms).
+- [ ] With the debug view on, note its extra cost (it redraws about 5 times a second).

@@ -1,8 +1,10 @@
 using System.Windows;
 using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Calibration;
+using MapleOverlay.App.Debug;
 using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
+using MapleOverlay.App.Pipeline;
 using MapleOverlay.App.Settings;
 using MapleOverlay.App.Tray;
 using MapleOverlay.Calibration;
@@ -26,6 +28,8 @@ public partial class App : Application
     private CalibrationProfileStore? _profiles;
     private RecalibrationPrompt? _recalibration;
     private IClock? _clock;
+    private LivePipeline? _pipeline;
+    private DebugWindow? _debugWindow;
 
     /// <summary>The settings file (global sections for the App, one section per module).</summary>
     internal SettingsStore? Settings { get; private set; }
@@ -39,18 +43,41 @@ public partial class App : Application
         Settings = new SettingsStore(SettingsStore.DefaultPath, clock);
 
         // Created on the UI thread, so the bus delivers events there.
-        var bus = new EventBus(SynchronizationContextUiDispatcher.FromCurrent());
+        var ui = SynchronizationContextUiDispatcher.FromCurrent();
+        var bus = new EventBus(ui);
 
         _modules = new ModuleRegistry();
         ModuleRegistrations.RegisterAll(_modules);
         Updates.UpdateCheck.Start(Settings.Global(Updates.UpdateCheck.SettingsKey));
 
-        // Stub until T9 wires the capture service's tracker; covers the primary monitor.
-        _gameWindow = StubGameWindowTracker.PrimaryMonitor();
+        // Capture -> detectors -> event bus -> modules. The pipeline's tracker follows the real game window
+        // (polled every 250 ms) and reports on the UI thread; capture starts once the game is visible and calibrated.
+        _profiles = new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory);
+        _pipeline = LivePipeline.Create(clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey));
+        _gameWindow = _pipeline.GameWindow;
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared);
         _overlay = StartOverlay(Settings, _gameWindow, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts));
-        _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown), ShowSettings);
+        _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu()), ShowSettings);
         StartRecalibrationPrompt(Settings, _gameWindow);
+        _pipeline.Start();
+    }
+
+    private PipelineMenu PipelineMenu()
+    {
+        var controller = _pipeline!.Controller;
+        return new PipelineMenu(
+            controller.StatusText,
+            controller.IsEnabled,
+            () => controller.SetEnabled(!controller.IsEnabled),
+            _debugWindow?.IsShown ?? false,
+            ToggleDebugView);
+    }
+
+    /// <summary>Shows or hides the debug view (region boxes and detector hits over the game).</summary>
+    private void ToggleDebugView()
+    {
+        _debugWindow ??= new DebugWindow(_gameWindow!, () => DebugSnapshot.Create(_pipeline!.Controller));
+        _debugWindow.SetActive(!_debugWindow.IsShown);
     }
 
     /// <summary>
@@ -59,19 +86,31 @@ public partial class App : Application
     /// </summary>
     private void StartRecalibrationPrompt(SettingsStore settings, IGameWindowTracker gameWindow)
     {
-        _profiles = new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory);
         _recalibration = new RecalibrationPrompt(
-            _profiles,
+            _profiles!,
             settings.Global(CalibrationSettings.SectionKey),
             EnabledRequirements,
             question => MessageBox.Show(question, "MapleOverlay calibration", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
             ShowCalibration);
 
+        // Only when the client size changes (or the game comes back): the check reads the profile from disk, and
+        // the tracker also reports every move of the game window.
+        PixelSize? lastSize = null;
         void Check(GameWindowState state)
         {
-            if (state.CanOverlay)
+            if (state.Status == GameWindowStatus.NotFound)
             {
-                _recalibration.Check(new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height));
+                lastSize = null;
+            }
+            if (!state.CanOverlay)
+            {
+                return;
+            }
+            var size = new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height);
+            if (size != lastSize)
+            {
+                lastSize = size;
+                _recalibration.Check(size);
             }
         }
 
@@ -98,6 +137,7 @@ public partial class App : Application
             EnabledRequirements,
             new GameScreenshotSource(_clock ?? new SystemClock()));
         _calibrationWindow.Closed += (_, _) => _calibrationWindow = null;
+        _calibrationWindow.Saved += (_, _) => _pipeline?.Controller.Reload(); // use the new calibration right away
         _calibrationWindow.Show();
         _calibrationWindow.Activate();
     }
@@ -134,8 +174,9 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _tray?.Dispose();
+        _debugWindow?.Close();
+        _pipeline?.Dispose(); // stops capture and the game window tracker
         _overlay?.Dispose(); // stops every module
-        _gameWindow?.Dispose();
         base.OnExit(e);
     }
 }

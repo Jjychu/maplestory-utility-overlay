@@ -33,7 +33,7 @@ internal sealed record GameWindowState(GameWindowStatus Status, PixelRect Client
 
 /// <summary>
 /// Follows the game window. The App's own small contract so the overlay doesn't depend on Capture;
-/// T9 adapts the capture service's tracker to it. <see cref="Changed"/> is raised on the UI thread
+/// `Pipeline/CaptureGameWindowTracker` adapts the capture service's tracker to it. <see cref="Changed"/> is raised on the UI thread
 /// whenever the window moves, resizes, is minimized/restored, appears or is lost.
 /// </summary>
 internal interface IGameWindowTracker : IDisposable
@@ -44,7 +44,7 @@ internal interface IGameWindowTracker : IDisposable
 }
 
 /// <summary>
-/// Stand-in until the real tracker is wired (T9): reports a fixed rectangle (by default the primary
+/// Test double (the app uses `CaptureGameWindowTracker` since T9): reports a fixed rectangle (by default the primary
 /// monitor) as the game's client area. <see cref="Update"/> lets tests and debugging drive it.
 /// </summary>
 internal sealed class StubGameWindowTracker(GameWindowState initial) : IGameWindowTracker
