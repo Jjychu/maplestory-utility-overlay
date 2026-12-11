@@ -158,12 +158,13 @@ public class OverlayControllerTests
         var overlay = CreateController(new TestModule("a"), new TestModule("b"));
         overlay.Start();
         var settingsOpened = 0;
+        var calibrationOpened = 0;
         var quit = 0;
 
-        var menu = TrayMenu.Build(overlay, () => settingsOpened++, () => quit++);
+        var menu = TrayMenu.Build(overlay, () => settingsOpened++, () => calibrationOpened++, () => quit++);
 
-        Assert.Equal(new[] { "Modules", "Edit layout", "Settings...", "-", "Quit" }, menu.Select(i => i.Text));
-        Assert.True(menu[3].IsSeparator);
+        Assert.Equal(new[] { "Modules", "Edit layout", "Settings...", "Calibrate...", "-", "Quit" }, menu.Select(i => i.Text));
+        Assert.True(menu[4].IsSeparator);
         var modules = menu[0].Children!;
         Assert.Equal(new[] { ("Module a", true), ("Module b", false) }, modules.Select(m => (m.Text, m.IsChecked)));
 
@@ -175,11 +176,12 @@ public class OverlayControllerTests
         Assert.False(menu[1].IsChecked);
         menu[1].OnClick!();
         Assert.True(overlay.IsEditingLayout);
-        Assert.True(TrayMenu.Build(overlay, () => { }, () => { })[1].IsChecked);
+        Assert.True(TrayMenu.Build(overlay, () => { }, () => { }, () => { })[1].IsChecked);
 
         menu[2].OnClick!();
-        menu[4].OnClick!();
-        Assert.Equal((1, 1), (settingsOpened, quit));
+        menu[3].OnClick!();
+        menu[5].OnClick!();
+        Assert.Equal((1, 1, 1), (settingsOpened, calibrationOpened, quit));
     }
 
     private sealed class FakeView : IOverlayView

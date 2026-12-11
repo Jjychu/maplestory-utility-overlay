@@ -1,0 +1,255 @@
+using MapleOverlay.Core.Calibration;
+
+namespace MapleOverlay.Calibration.Wizard;
+
+/// <summary>
+/// The state of one calibration run, free of any UI: the screenshot, the steps, the box drawn for each,
+/// and the final <see cref="CalibrationProfile"/>. The wizard window only draws and forwards clicks.
+/// Never sends anything to the game; it works on an already captured screenshot.
+/// </summary>
+public sealed class CalibrationSession
+{
+    /// <summary>Smallest box side in pixels; anything smaller is a stray click, not a region or icon.</summary>
+    public const int MinBoxSide = 4;
+
+    private readonly CalibrationRequirements _requirements;
+    private readonly CalibrationProfile? _existing;
+    private readonly PixelRect?[] _boxes;
+    private readonly bool[] _skipped;
+
+    /// <param name="screenshot">The game's client area; its size becomes the profile's client size.</param>
+    /// <param name="uiScale">The in-game UI size label the player picked (<c>default</c>, <c>default-filtered</c>, <c>ideal</c>).</param>
+    /// <param name="existing">The saved profile for this resolution, if any. Whatever isn't asked again is kept.</param>
+    /// <param name="onlyMissing">Ask only for what <paramref name="existing"/> lacks.</param>
+    public CalibrationSession(
+        TemplateImage screenshot,
+        string uiScale,
+        CalibrationRequirements requirements,
+        CalibrationProfile? existing = null,
+        bool onlyMissing = false)
+    {
+        ArgumentNullException.ThrowIfNull(screenshot);
+        ArgumentNullException.ThrowIfNull(requirements);
+        Screenshot = screenshot;
+        Key = new ProfileKey(screenshot.Size, uiScale);
+        if (existing is not null && existing.Key.ClientSize != screenshot.Size)
+        {
+            existing = null; // a profile for another resolution says nothing about this screenshot
+        }
+        _requirements = requirements;
+        _existing = existing;
+        Steps = CalibrationSteps.Build(requirements, existing, onlyMissing);
+        _boxes = new PixelRect?[Steps.Count];
+        _skipped = new bool[Steps.Count];
+    }
+
+    public TemplateImage Screenshot { get; }
+
+    public ProfileKey Key { get; }
+
+    public IReadOnlyList<CalibrationStep> Steps { get; }
+
+    /// <summary>Index of the current step; equals <c>Steps.Count</c> on the review screen after the last step.</summary>
+    public int CurrentIndex { get; private set; }
+
+    public bool IsReview => CurrentIndex >= Steps.Count;
+
+    public CalibrationStep? CurrentStep => IsReview ? null : Steps[CurrentIndex];
+
+    public PixelRect? BoxAt(int index) => _boxes[index];
+
+    public bool IsSkipped(int index) => _skipped[index];
+
+    /// <summary>The current step's box, if drawn.</summary>
+    public PixelRect? CurrentBox => IsReview ? null : _boxes[CurrentIndex];
+
+    /// <summary>The boxes drawn so far for region steps (and regions kept from the existing profile), by region id.</summary>
+    public IReadOnlyDictionary<string, PixelRect> KnownRegions
+    {
+        get
+        {
+            var regions = new Dictionary<string, PixelRect>(StringComparer.Ordinal);
+            if (_existing is not null)
+            {
+                foreach (var (id, rect) in _existing.Regions)
+                {
+                    regions[id] = rect;
+                }
+            }
+            for (var i = 0; i < Steps.Count; i++)
+            {
+                if (Steps[i].Kind != CalibrationStepKind.Region)
+                {
+                    continue;
+                }
+                if (_boxes[i] is { } box)
+                {
+                    regions[Steps[i].Id] = box;
+                }
+                else if (_skipped[i])
+                {
+                    regions.Remove(Steps[i].Id);
+                }
+            }
+            return regions;
+        }
+    }
+
+    /// <summary>Why <paramref name="box"/> can't be the current step's box, or null if it can.</summary>
+    public string? Validate(PixelRect box)
+    {
+        if (IsReview)
+        {
+            return "There is no step to draw a box for.";
+        }
+        return ValidateFor(CurrentIndex, box);
+    }
+
+    /// <summary>Sets the current step's box. Returns an error message, or null if it was accepted.</summary>
+    public string? SetBox(PixelRect box)
+    {
+        var error = Validate(box);
+        if (error is null)
+        {
+            _boxes[CurrentIndex] = box;
+            _skipped[CurrentIndex] = false;
+        }
+        return error;
+    }
+
+    public void ClearBox()
+    {
+        if (!IsReview)
+        {
+            _boxes[CurrentIndex] = null;
+            _skipped[CurrentIndex] = false;
+        }
+    }
+
+    /// <summary>True if the current step has a box, or is optional (so it can be skipped).</summary>
+    public bool CanAdvance => !IsReview && (_boxes[CurrentIndex] is not null || Steps[CurrentIndex].IsOptional);
+
+    /// <summary>Goes to the next step (or the review screen). On an optional step without a box, that skips it.</summary>
+    public bool Next()
+    {
+        if (!CanAdvance)
+        {
+            return false;
+        }
+        if (_boxes[CurrentIndex] is null)
+        {
+            _skipped[CurrentIndex] = true;
+        }
+        CurrentIndex++;
+        return true;
+    }
+
+    public bool Back()
+    {
+        if (CurrentIndex == 0)
+        {
+            return false;
+        }
+        CurrentIndex--;
+        return true;
+    }
+
+    /// <summary>Everything wrong with the boxes drawn so far; the profile can be saved when this is empty.</summary>
+    public IReadOnlyList<string> FindProblems()
+    {
+        var problems = new List<string>();
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            if (_boxes[i] is not { } box)
+            {
+                if (!Steps[i].IsOptional)
+                {
+                    problems.Add($"{Steps[i].Title}: no box drawn.");
+                }
+                continue;
+            }
+            var error = ValidateFor(i, box);
+            if (error is not null)
+            {
+                problems.Add($"{Steps[i].Title}: {error}");
+            }
+        }
+        return problems;
+    }
+
+    /// <summary>
+    /// Builds the profile: the new boxes and templates, plus whatever the existing profile has that this run didn't redo.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Some boxes are missing or invalid (see <see cref="FindProblems"/>).</exception>
+    public CalibrationProfile BuildProfile()
+    {
+        var problems = FindProblems();
+        if (problems.Count > 0)
+        {
+            throw new InvalidOperationException("Calibration is not complete: " + string.Join(" ", problems));
+        }
+
+        var regions = new Dictionary<string, PixelRect>(KnownRegions, StringComparer.Ordinal);
+        var iconSize = _existing?.IconSize ?? default;
+        var templates = new List<IconTemplate>();
+        var redone = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            var step = Steps[i];
+            if (_boxes[i] is not { } box)
+            {
+                continue;
+            }
+            switch (step.Kind)
+            {
+                case CalibrationStepKind.IconSize:
+                    iconSize = box.Size;
+                    break;
+                case CalibrationStepKind.Icon:
+                    var name = _requirements.Icons.First(icon => icon.IconId == step.Id).DisplayName;
+                    var searchIn = step.SearchRegionIds.Where(regions.ContainsKey).ToArray();
+                    templates.Add(new IconTemplate(step.Id, name, searchIn, box, Screenshot.Crop(box)));
+                    redone.Add(step.Id);
+                    break;
+            }
+        }
+        if (_existing is not null)
+        {
+            templates.AddRange(_existing.Templates.Where(t => !redone.Contains(t.Id)));
+        }
+        return new CalibrationProfile(Key, iconSize, regions, templates);
+    }
+
+    private string? ValidateFor(int index, PixelRect box)
+    {
+        if (box.Width < MinBoxSide || box.Height < MinBoxSide)
+        {
+            return $"The box is too small (at least {MinBoxSide}x{MinBoxSide} pixels).";
+        }
+        if (!box.FitsInside(Screenshot.Size))
+        {
+            return "The box must lie inside the screenshot.";
+        }
+        var step = Steps[index];
+        if (step.Kind != CalibrationStepKind.Icon)
+        {
+            return null;
+        }
+
+        var regions = KnownRegions;
+        var searched = step.SearchRegionIds.Where(regions.ContainsKey).ToArray();
+        if (searched.Length == 0)
+        {
+            return "Box the region this icon is in first (go back to the earlier steps).";
+        }
+        if (!searched.Any(id => regions[id].Contains(box)))
+        {
+            return "The icon must lie inside " + string.Join(" or ", searched.Select(DisplayNameOf)) + ".";
+        }
+        return null;
+    }
+
+    private string DisplayNameOf(string regionId) =>
+        _requirements.Regions.FirstOrDefault(r => r.RegionId == regionId)?.DisplayName ?? regionId;
+}
