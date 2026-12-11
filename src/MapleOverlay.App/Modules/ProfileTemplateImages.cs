@@ -10,7 +10,8 @@ namespace MapleOverlay.App.Modules;
 /// <summary>
 /// <see cref="ITemplateImages"/> from the saved calibration profile for the game's current client size and the
 /// player's UI size, picked the way the pipeline does (<see cref="ProfileResolver"/>). Reads the profile on each
-/// <see cref="Get"/> (a handful of small PNGs; modules only ask on start and on <see cref="Changed"/>).
+/// <see cref="Get"/> (a handful of small PNGs; modules only ask on start and on <see cref="Changed"/>). Each image
+/// carries the template's <c>SourceRect</c> (where it was boxed, client-area pixels) as <see cref="TemplateImageData.Source"/>.
 /// </summary>
 internal sealed class ProfileTemplateImages : ITemplateImages, IDisposable
 {
@@ -40,8 +41,12 @@ internal sealed class ProfileTemplateImages : ITemplateImages, IDisposable
         try
         {
             var profile = ProfileResolver.Find(_store, new ProfileKey(size, _uiScale()));
-            return profile?.FindTemplate(templateId)?.Image is { } image
-                ? new TemplateImageData(image.Width, image.Height, image.Pixels)
+            return profile?.FindTemplate(templateId) is { } template
+                ? new TemplateImageData(
+                    template.Image.Width,
+                    template.Image.Height,
+                    template.Image.Pixels,
+                    new ClientRect(template.SourceRect.X, template.SourceRect.Y, template.SourceRect.Width, template.SourceRect.Height))
                 : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

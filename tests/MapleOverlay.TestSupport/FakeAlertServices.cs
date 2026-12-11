@@ -1,3 +1,4 @@
+using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.TestSupport;
@@ -13,13 +14,16 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     public List<string> Banners { get; } = [];
 
-    public int Flashes { get; private set; }
+    /// <summary>Every glow asked for: its target box and colour.</summary>
+    public List<(ClientRect Target, AlertColor Color)> Glows { get; } = [];
+
+    public int Flashes => Glows.Count;
 
     public int Sounds { get; private set; }
 
     void IBannerService.Show(string text) => Banners.Add(text);
 
-    void IFlashService.Flash() => Flashes++;
+    void IFlashService.Flash(ClientRect target, AlertColor color) => Glows.Add((target, color));
 
     void ISoundService.Play() => Sounds++;
 }

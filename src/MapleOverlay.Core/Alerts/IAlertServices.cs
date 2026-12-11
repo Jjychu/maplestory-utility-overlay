@@ -1,7 +1,7 @@
 namespace MapleOverlay.Core.Alerts;
 
 /// <summary>
-/// The shared alert services a module can use: a banner, a full-screen flash and a sound. Each can be
+/// The shared alert services a module can use: a banner, a glow around a box on screen and a sound. Each can be
 /// used alone or together. All are non-blocking, never take focus from the game and are safe to call from
 /// the UI thread; how they look and sound comes from the user's alert settings, not the caller.
 /// </summary>
@@ -21,10 +21,17 @@ public interface IBannerService
     void Show(string text);
 }
 
-/// <summary>A brief, click-through, full-screen flash (like the Kanna skip effect).</summary>
+/// <summary>
+/// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot
+/// cell (like the Kanna skip effect). Not a full-screen flash. Length and strength come from the alert settings.
+/// </summary>
 public interface IFlashService
 {
-    void Flash();
+    /// <summary>
+    /// Glows around <paramref name="target"/> (client-area pixels) in <paramref name="color"/>. A new glow on the
+    /// same box restarts it; glows on different boxes show side by side. An empty box shows nothing.
+    /// </summary>
+    void Flash(ClientRect target, AlertColor color);
 }
 
 /// <summary>The alert sound: the bundled default or the user's own file, at the configured volume.</summary>

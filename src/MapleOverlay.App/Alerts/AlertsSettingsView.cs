@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Settings;
 using Microsoft.Win32;
@@ -7,20 +8,26 @@ using Microsoft.Win32;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// The "Alerts" settings page: banner placement and time, flash length and strength, sound volume and
+/// The "Alerts" settings page: banner placement and time, glow length and strength, sound volume and
 /// custom file, and buttons that fire each alert so the player can see and hear their choices. Every change
-/// is saved at once; the services read the settings each time they fire.
+/// is saved at once; the services read the settings each time they fire. The test glow goes around a sample
+/// box (by default an icon-sized box in the middle of the game window) in the default glow colour.
 /// </summary>
 internal sealed class AlertsSettingsView : StackPanel
 {
+    /// <summary>The test glow's box when the caller gives none: 48 px in the middle of a 1280x720 client area.</summary>
+    internal static readonly ClientRect DefaultTestTarget = new(616, 336, 48, 48);
+
     private readonly ISettingsSection _settings;
     private bool _loading = true;
 
-    public AlertsSettingsView(ISettingsSection settings, IAlertServices alerts)
+    /// <param name="testTarget">The box (client-area pixels) the test glow goes around; null uses <see cref="DefaultTestTarget"/>.</param>
+    public AlertsSettingsView(ISettingsSection settings, IAlertServices alerts, Func<ClientRect>? testTarget = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(alerts);
         _settings = settings;
+        testTarget ??= () => DefaultTestTarget;
         Margin = new Thickness(4);
         var current = settings.Get<AlertSettings>();
 
@@ -34,11 +41,11 @@ internal sealed class AlertsSettingsView : StackPanel
 
         FlashMilliseconds = Slider(100, 2000, current.FlashMilliseconds, 50);
         FlashMilliseconds.ValueChanged += (_, _) => Save(s => s.FlashMilliseconds = (int)FlashMilliseconds.Value);
-        AddRow("Flash length (ms)", FlashMilliseconds);
+        AddRow("Glow length (ms)", FlashMilliseconds);
 
         FlashIntensity = Slider(0.1, 1, current.FlashIntensity, 0.05);
         FlashIntensity.ValueChanged += (_, _) => Save(s => s.FlashIntensity = FlashIntensity.Value);
-        AddRow("Flash strength", FlashIntensity);
+        AddRow("Glow strength", FlashIntensity);
 
         Volume = Slider(0, 1, current.Volume, 0.05);
         Volume.ValueChanged += (_, _) => Save(s => s.Volume = Volume.Value);
@@ -53,12 +60,13 @@ internal sealed class AlertsSettingsView : StackPanel
         AddRow("Custom sound file", new StackPanel { Orientation = Orientation.Horizontal, Children = { SoundPath, browse, clear } });
 
         TestBanner = Button("Test banner", () => alerts.Banner.Show("Skill ready: this is a test alert"));
-        TestFlash = Button("Test flash", alerts.Flash.Flash);
+        void TestGlow() => alerts.Flash.Flash(testTarget(), AlertColor.DefaultGlow);
+        TestFlash = Button("Test glow", TestGlow);
         TestSound = Button("Test sound", alerts.Sound.Play);
         TestAll = Button("Test all alerts", () =>
         {
             alerts.Banner.Show("Skill ready: this is a test alert");
-            alerts.Flash.Flash();
+            TestGlow();
             alerts.Sound.Play();
         });
         Children.Add(new StackPanel
@@ -70,7 +78,8 @@ internal sealed class AlertsSettingsView : StackPanel
         Children.Add(new TextBlock
         {
             Text = "Alerts appear over the game window (or the main screen if the game isn't found). "
-                + "They never take focus and clicks pass through them.",
+                + "They never take focus and clicks pass through them. The glow goes around a watched skill's "
+                + "quickslot cell (its colour is set per skill); the test glow uses a box in the middle of the game window.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0),
         });

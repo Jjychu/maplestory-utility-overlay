@@ -36,14 +36,14 @@ public sealed class AlertSettings
         set => _bannerSeconds = Math.Clamp(value, 1, 15);
     }
 
-    /// <summary>Total flash length, 100-2000 ms.</summary>
+    /// <summary>Total length of the glow alert (<see cref="IFlashService"/>), 100-2000 ms.</summary>
     public int FlashMilliseconds
     {
         get => _flashMilliseconds;
         set => _flashMilliseconds = Math.Clamp(value, 100, 2000);
     }
 
-    /// <summary>Peak flash opacity, 0.1-1.</summary>
+    /// <summary>Peak opacity of the glow alert, 0.1-1.</summary>
     public double FlashIntensity
     {
         get => _flashIntensity;

@@ -1,0 +1,370 @@
+using System.Runtime.ExceptionServices;
+using System.Windows.Controls;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Events;
+using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.SkillNotifier;
+using MapleOverlay.TestSupport;
+
+namespace MapleOverlay.Features.Tests.SkillNotifier;
+
+public class SkillNotifierModuleTests
+{
+    private static readonly ClientRect CellR = new(814, 640, 32, 32);
+    private static readonly ClientRect CellF = new(814, 675, 32, 32);
+
+    private readonly FakeClock _clock = new(TimeSpan.FromSeconds(100));
+    private readonly ManualUiDispatcher _dispatcher = new();
+    private readonly EventBus _bus;
+    private readonly FakeAlertServices _alerts = new();
+    private readonly InMemorySettingsSection _section = new(SkillNotifierModule.ModuleId);
+    private readonly FakeTemplateImages _images = new();
+    private readonly SkillNotifierModule _module = new();
+
+    public SkillNotifierModuleTests()
+    {
+        _bus = new EventBus(_dispatcher);
+    }
+
+    [Fact]
+    public void Needs_no_calibration_while_no_skill_is_watched()
+    {
+        Assert.Equal("skill-notifier", _module.Id);
+        Assert.Empty(_module.CalibrationRequirements.Regions);
+        Assert.Empty(_module.CalibrationRequirements.Icons);
+        Assert.Null(_module.CreateWidget());
+    }
+
+    [Fact]
+    public void Each_watched_skill_is_a_quickslot_cell_to_calibrate()
+    {
+        var r = _module.Settings.AddSkill("Ultimate")!;
+        var f = _module.Settings.AddSkill("Burst")!;
+
+        var requirements = _module.CalibrationRequirements;
+
+        var region = Assert.Single(requirements.Regions);
+        Assert.Equal(KnownRegions.Quickslots, region.RegionId);
+        Assert.False(region.IsOptional);
+        Assert.Equal(new[] { r.Id, f.Id }, requirements.Icons.Select(i => i.IconId));
+        Assert.All(requirements.Icons, i => Assert.Equal(new[] { KnownRegions.Quickslots }, i.SearchRegionIds));
+        Assert.Contains("Ultimate", requirements.Icons[0].DisplayName);
+    }
+
+    [Fact]
+    public void Start_before_initialize_throws()
+    {
+        Assert.Throws<InvalidOperationException>(_module.Start);
+    }
+
+    [Fact]
+    public void A_ready_skill_gets_its_banner_sound_and_glow_around_its_cell()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("Ultimate")!;
+        skill.GlowColor = "#33B5FF";
+        _images.Set(skill.Id, Cell(CellR));
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Equal(["Ultimate is ready!"], _alerts.Banners);
+        Assert.Equal(1, _alerts.Sounds);
+        Assert.Equal((CellR, new AlertColor(0x33, 0xB5, 0xFF)), Assert.Single(_alerts.Glows));
+    }
+
+    [Fact]
+    public void Each_alert_style_can_be_turned_off_per_skill()
+    {
+        StartModule();
+        var bannerOnly = _module.Settings.AddSkill("A")!;
+        bannerOnly.PlaySound = false;
+        bannerOnly.Glow = false;
+        var glowOnly = _module.Settings.AddSkill("B")!;
+        glowOnly.ShowBanner = false;
+        glowOnly.PlaySound = false;
+        _images.Set(bannerOnly.Id, Cell(CellR));
+        _images.Set(glowOnly.Id, Cell(CellF));
+
+        Publish(new SkillReady(bannerOnly.Id, _clock.Now));
+        Assert.Equal((1, 0, 0), (_alerts.Banners.Count, _alerts.Flashes, _alerts.Sounds));
+
+        Publish(new SkillReady(glowOnly.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+        Assert.Equal((1, 1, 0), (_alerts.Banners.Count, _alerts.Flashes, _alerts.Sounds));
+        Assert.Equal(CellF, _alerts.Glows[0].Target);
+    }
+
+    [Fact]
+    public void Skills_that_are_not_watched_are_ignored()
+    {
+        StartModule();
+        _module.Settings.AddSkill("A");
+
+        Publish(new SkillReady("skill-notifier-99", _clock.Now));
+        Publish(new SkillReady("fatal", _clock.Now));
+
+        Assert.Equal((0, 0, 0), (_alerts.Banners.Count, _alerts.Flashes, _alerts.Sounds));
+    }
+
+    [Fact]
+    public void No_glow_without_a_calibrated_cell_but_the_banner_and_sound_still_fire()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        Assert.False(skill.IsCalibrated);
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Empty(_alerts.Glows);
+        Assert.Single(_alerts.Banners);
+        Assert.Equal(1, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void A_new_calibration_updates_the_cell_and_the_calibrated_flag()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        Assert.False(skill.IsCalibrated);
+
+        _images.Set(skill.Id, Cell(CellR)); // the wizard saved a profile
+        Assert.True(skill.IsCalibrated);
+        Publish(new SkillReady(skill.Id, _clock.Now));
+        Assert.Equal(CellR, Assert.Single(_alerts.Glows).Target);
+
+        _images.Set(skill.Id, Cell(CellF)); // the skill was boxed again elsewhere
+        Publish(new SkillReady(skill.Id, _clock.Now + TimeSpan.FromSeconds(5)));
+        Assert.Equal(CellF, _alerts.Glows[1].Target);
+
+        _images.Clear();
+        Assert.False(skill.IsCalibrated);
+    }
+
+    [Fact]
+    public void A_skill_added_while_running_is_checked_for_a_cell()
+    {
+        StartModule();
+        _images.Set("skill-notifier-1", Cell(CellR));
+
+        var skill = _module.Settings.AddSkill("A")!;
+
+        Assert.Equal("skill-notifier-1", skill.Id);
+        Assert.True(skill.IsCalibrated);
+    }
+
+    [Fact]
+    public void Several_skills_ready_in_the_same_frame_play_one_sound()
+    {
+        StartModule();
+        var a = _module.Settings.AddSkill("A")!;
+        var b = _module.Settings.AddSkill("B")!;
+
+        Publish(new SkillReady(a.Id, _clock.Now));
+        Publish(new SkillReady(b.Id, _clock.Now));
+        Assert.Equal(1, _alerts.Sounds);
+        Assert.Equal(2, _alerts.Banners.Count);
+
+        Publish(new SkillReady(a.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+        Assert.Equal(2, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void Stopped_module_ignores_events_and_restarts_cleanly()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        _module.Stop();
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+        Assert.Empty(_alerts.Banners);
+
+        _module.Start();
+        Publish(new SkillReady(skill.Id, _clock.Now));
+        Assert.Single(_alerts.Banners);
+    }
+
+    [Fact]
+    public void Test_fires_the_skills_alerts()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        _images.Set(skill.Id, Cell(CellR));
+
+        _module.Test(skill);
+        _module.Test(skill);
+
+        Assert.Equal(2, _alerts.Banners.Count);
+        Assert.Equal(2, _alerts.Flashes);
+        Assert.Equal(2, _alerts.Sounds); // a test is not a frame: each one sounds
+    }
+
+    [Fact]
+    public void Loads_saved_skills_and_saves_every_change()
+    {
+        var saved = new SkillNotifierSettings();
+        var skill = saved.AddSkill("Saved")!;
+        skill.PlaySound = false;
+        skill.GlowColor = "#3BFF8C";
+        _section.Set(saved);
+        var loadCount = _section.SaveCount;
+
+        StartModule();
+
+        var loaded = Assert.Single(_module.Settings.Skills);
+        Assert.Equal(("skill-notifier-1", "Saved", false, "#3BFF8C"), (loaded.Id, loaded.Name, loaded.PlaySound, loaded.GlowColor));
+        Assert.Equal(2, _module.Settings.NextSkillNumber);
+        Assert.Equal(loadCount, _section.SaveCount); // loading doesn't save
+
+        loaded.Name = "Renamed";
+        Assert.Equal("Renamed", Assert.Single(_section.Get<SkillNotifierSettings>().Skills).Name);
+        _module.Settings.AddSkill("Second");
+        Assert.Equal(2, _section.Get<SkillNotifierSettings>().Skills.Count);
+        _module.Settings.RemoveSkill(loaded);
+        Assert.Equal("skill-notifier-2", Assert.Single(_section.Get<SkillNotifierSettings>().Skills).Id);
+    }
+
+    [Fact]
+    public void Calibrated_flag_changes_do_not_save()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        var before = _section.SaveCount;
+
+        _images.Set(skill.Id, Cell(CellR));
+
+        Assert.True(skill.IsCalibrated);
+        Assert.Equal(before, _section.SaveCount);
+    }
+
+    [Fact]
+    public void Settings_view_binds_to_the_settings()
+    {
+        RunOnSta(() =>
+        {
+            var module = new SkillNotifierModule();
+            module.Initialize(new TestContext(_bus, _clock, new InMemorySettingsSection(SkillNotifierModule.ModuleId), _images, _alerts));
+            var view = Assert.IsType<SkillNotifierSettingsView>(module.CreateSettingsView());
+            Assert.Same(module.Settings, view.DataContext);
+            Assert.IsAssignableFrom<UserControl>(view);
+        });
+    }
+
+    private static TemplateImageData Cell(ClientRect source) =>
+        FakeTemplateImages.Solid(source.Width, source.Height, 10, 20, 30) with { Source = source };
+
+    private void StartModule()
+    {
+        _module.Initialize(new TestContext(_bus, _clock, _section, _images, _alerts));
+        _module.Start();
+    }
+
+    private void Publish(IOverlayEvent evt)
+    {
+        _bus.Publish(evt);
+        _dispatcher.RunPending();
+    }
+
+    private static void RunOnSta(Action action)
+    {
+        ExceptionDispatchInfo? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                failure = ExceptionDispatchInfo.Capture(ex);
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+    }
+
+    private sealed class TestContext(IEventSubscriber events, IClock clock, ISettingsSection settings, ITemplateImages images, IAlertServices alerts) : IModuleContext
+    {
+        public IEventSubscriber Events { get; } = events;
+
+        public IClock Clock { get; } = clock;
+
+        public ISettingsSection Settings { get; } = settings;
+
+        public IAlertServices Alerts { get; } = alerts;
+
+        public ITemplateImages TemplateImages { get; } = images;
+    }
+}
+
+public class SkillNotifierSettingsTests
+{
+    [Fact]
+    public void Added_skills_get_new_ids_that_are_never_reused()
+    {
+        var settings = new SkillNotifierSettings();
+        var a = settings.AddSkill("A")!;
+        var b = settings.AddSkill("  ")!;
+        Assert.Equal(("skill-notifier-1", "skill-notifier-2"), (a.Id, b.Id));
+        Assert.Equal(WatchedSkill.DefaultName, b.Name);
+
+        settings.RemoveSkill(b);
+        Assert.Equal("skill-notifier-3", settings.AddSkill("C")!.Id);
+    }
+
+    [Fact]
+    public void Defaults_are_banner_sound_and_a_gold_glow()
+    {
+        var skill = new SkillNotifierSettings().AddSkill("A")!;
+        Assert.True(skill.ShowBanner && skill.PlaySound && skill.Glow);
+        Assert.Equal(AlertColor.DefaultGlow, skill.Color);
+    }
+
+    [Fact]
+    public void Glow_colors_are_normalized_and_bad_text_keeps_the_old_one()
+    {
+        var skill = new WatchedSkill();
+        skill.GlowColor = " 33b5ff ";
+        Assert.Equal("#33B5FF", skill.GlowColor);
+        skill.GlowColor = "blue-ish";
+        Assert.Equal("#33B5FF", skill.GlowColor);
+    }
+
+    [Fact]
+    public void Loading_drops_skills_without_a_usable_id_and_repeats()
+    {
+        var section = new InMemorySettingsSection(SkillNotifierModule.ModuleId);
+        section.Set(new
+        {
+            nextSkillNumber = 1,
+            skills = new object[]
+            {
+                new { id = "skill-notifier-4", name = "Keep" },
+                new { id = "skill-notifier-4", name = "Repeat" },
+                new { id = "fatal", name = "Foreign" },
+                new { id = "", name = "Empty" },
+                new { id = "skill-notifier-2", name = "Also", glowColor = "nope" },
+            },
+        });
+
+        var settings = new SkillNotifierSettings();
+        settings.CopyFrom(section.Get<SkillNotifierSettings>());
+
+        Assert.Equal(new[] { "Keep", "Also" }, settings.Skills.Select(s => s.Name));
+        Assert.Equal(AlertColor.DefaultGlow.ToHex(), settings.Skills[1].GlowColor);
+        Assert.Equal(5, settings.NextSkillNumber); // past the highest id in use
+    }
+
+    [Fact]
+    public void The_list_is_capped()
+    {
+        var settings = new SkillNotifierSettings();
+        for (var i = 0; i < SkillNotifierSettings.MaxSkills; i++)
+        {
+            Assert.NotNull(settings.AddSkill($"S{i}"));
+        }
+        Assert.Null(settings.AddSkill("one too many"));
+    }
+}

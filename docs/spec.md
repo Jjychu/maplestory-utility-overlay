@@ -24,6 +24,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - Two alert styles, each usable on its own or together:
      - a banner styled like the in-game notifier, placed somewhere more visible, with a sound. The first banner (T5) is a rough approximation; matching the in-game notifier closely needs a reference capture of it (planned, not yet scheduled);
      - a colored glow around the skill's quickslot cell, like the Kanna skip effect. It is not a full-screen flash. The glow color is configurable, and the glow needs the cell's box in client-area pixels (from calibration).
+   - **Built (T11):** the "Skill notifier" settings page lists the watched skills: a name (shown on the banner), banner / sound / glow each on or off, the glow colour, a Test button, and whether the skill's cell is calibrated. After adding a skill the player runs Calibrate... from the tray, which asks for the quickslot region once and then the skill's quickslot cell (a box on the skill's icon while it is ready). The banner reads "<name> is ready!". Moving a skill to another quickslot means boxing it again. Ready-flash thresholds default to the detector's; a manual override can be set in `quickslot-thresholds.json` in the calibration folder (see decisions.md).
 3. **Rebuff reminder** *(lower priority)*
    - Only a few buffs need this: ones that don't last a whole boss fight. It only watches poppable buffs the player activates; passive procs such as Fatal are never rebuff targets.
    - A boss fight is in progress while the boss HP bar is on screen.
@@ -107,7 +108,7 @@ dev/
 - `FeatureModule`: id, name, enabled, settings, widget.
 - `CalibrationProfile`: resolution, UI scale, buff bar region, buff favorites region (optional), quickslot region, boss HP bar region, icon size, captured templates.
 - `IconTemplate`: id, name, reference image captured during calibration, the region it's found in (buff regions / quickslot).
-- `WatchedSkill`: quickslot position, icon template, banner on/off, flash on/off, sound.
+- `WatchedSkill`: id (`skill-notifier-<n>`, also the calibration icon id of its quickslot cell), name, banner on/off, sound on/off, glow on/off, glow colour.
 - `FatalState`: last trigger time; next trigger = last trigger + 30 s.
 - `WatchedBuff` (rebuff): icon template, warn-before seconds (set by player).
 
