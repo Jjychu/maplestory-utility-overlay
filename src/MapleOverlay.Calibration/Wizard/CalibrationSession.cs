@@ -17,6 +17,7 @@ public sealed class CalibrationSession
     private readonly PixelRect?[] _boxes;
     private readonly bool[] _skipped;
     private readonly bool[] _elsewhere;
+    private readonly TemplateImage?[] _sources;
 
     /// <param name="screenshot">The game's client area; its size becomes the profile's client size.</param>
     /// <param name="uiScale">The in-game UI size label the player picked (<c>default</c>, <c>default-filtered</c>, <c>ideal</c>).</param>
@@ -43,6 +44,7 @@ public sealed class CalibrationSession
         _boxes = new PixelRect?[Steps.Count];
         _skipped = new bool[Steps.Count];
         _elsewhere = new bool[Steps.Count];
+        _sources = new TemplateImage?[Steps.Count];
     }
 
     public TemplateImage Screenshot { get; private set; }
@@ -62,6 +64,69 @@ public sealed class CalibrationSession
         }
         Screenshot = screenshot;
         return true;
+    }
+
+    /// <summary>
+    /// The image step <paramref name="index"/> is drawn and cropped on: its own recorded frame if one was chosen
+    /// (see <see cref="SetIconSource"/>), otherwise the shared screenshot.
+    /// </summary>
+    public TemplateImage ImageAt(int index) => _sources[index] ?? Screenshot;
+
+    /// <summary>The image to show for the current step (the screenshot on the review screen).</summary>
+    public TemplateImage CurrentImage => IsReview ? Screenshot : ImageAt(CurrentIndex);
+
+    /// <summary>True if the current icon step takes its pixels from a recorded frame instead of the screenshot.</summary>
+    public bool HasIconSource => !IsReview && _sources[CurrentIndex] is not null;
+
+    /// <summary>
+    /// Uses <paramref name="image"/> (a screenshot-sized image, e.g. a recorded frame composed over the screenshot) as the
+    /// pixels for the current icon step; null goes back to the shared screenshot. Boxes are in client-area coordinates on
+    /// both, so the drawn box stays valid and is saved as the template's <c>SourceRect</c>.
+    /// </summary>
+    /// <returns>False (nothing changed) if this isn't an icon step or the image is not the screenshot's size.</returns>
+    public bool SetIconSource(TemplateImage? image)
+    {
+        if (!CanTakeIconFromElsewhere || (image is not null && image.Size != Screenshot.Size))
+        {
+            return false;
+        }
+        _sources[CurrentIndex] = image;
+        return true;
+    }
+
+    /// <summary>
+    /// Where a recording for the current icon step should look: its search regions that the player has already boxed
+    /// (client-area rectangles). Empty when not on an icon step.
+    /// </summary>
+    public IReadOnlyList<PixelRect> RecordingRegions
+    {
+        get
+        {
+            if (!CanTakeIconFromElsewhere)
+            {
+                return [];
+            }
+            var known = KnownRegions;
+            return [.. Steps[CurrentIndex].SearchRegionIds.Where(known.ContainsKey).Select(id => known[id])];
+        }
+    }
+
+    /// <summary>Why recording can't start on the current step, or null if it can (an icon step whose search regions are boxed).</summary>
+    public string? RecordingBlockedReason
+    {
+        get
+        {
+            if (!CanTakeIconFromElsewhere)
+            {
+                return "Recording is only available on an icon step.";
+            }
+            if (RecordingRegions.Count == 0)
+            {
+                var names = string.Join(" or ", Steps[CurrentIndex].SearchRegionIds.Select(DisplayNameOf));
+                return $"Go back and box the {names} first; recording only keeps those regions.";
+            }
+            return null;
+        }
     }
 
     public ProfileKey Key { get; }
@@ -252,7 +317,7 @@ public sealed class CalibrationSession
                 case CalibrationStepKind.Icon:
                     var name = _requirements.Icons.First(icon => icon.IconId == step.Id).DisplayName;
                     var searchIn = step.SearchRegionIds.Where(regions.ContainsKey).ToArray();
-                    var crop = Screenshot.Crop(box);
+                    var crop = ImageAt(i).Crop(box);
                     if (_elsewhere[i] && iconSize.Width > 0 && iconSize.Height > 0 && crop.Size != iconSize)
                     {
                         // A skill-window icon is rarely the buff icon's size; match the detector's icon size.

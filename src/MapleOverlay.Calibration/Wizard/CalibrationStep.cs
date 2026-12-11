@@ -40,7 +40,19 @@ public static class CalibrationSteps
     public const string ElsewhereNote =
         "Icons in the Skills window can look slightly different from the buff icon (frame, size), so detection may be "
         + "less reliable. Capturing from the buff bar is better whenever you can. The box is resized to the icon size "
-        + "from the icon-size step, and the icon is still looked for in the regions above.";
+        + "from the icon-size step, and the icon is still looked for in the regions above. "
+        + "In game, a Fatal template taken from the Skills tab matched the buff-bar icon poorly (about 0.37 against a 0.75 "
+        + "threshold), so for Fatal and other buff icons use \"Record\" below instead; this option suits icons that look the "
+        + "same everywhere, such as quickslot skills.";
+
+    /// <summary>Shown on the Fatal step: how to use the recorder to catch a short-lived icon.</summary>
+    public const string FatalRecordHint =
+        "Fatal is only on screen for about 2 seconds, too short to screenshot. Press \"Record\" here, then trigger Fatal in "
+        + "the game, then press \"Stop\". Slide back through the recording and pick the first frame where the icon "
+        + "appears (before it starts to darken from the bottom up), then draw the box on that frame.";
+
+    /// <summary>The icon id of the Fatal buff, which gets <see cref="FatalRecordHint"/>.</summary>
+    public const string FatalIconId = "fatal";
 
     /// <summary>
     /// Steps in order: every region, then the icon-size box, then every icon.
@@ -96,7 +108,8 @@ public static class CalibrationSteps
                 CalibrationStepKind.Icon,
                 icon.IconId,
                 icon.DisplayName,
-                $"Draw a tight box around the {icon.DisplayName} icon, inside the {places}. {FreshIconAdvice}",
+                $"Draw a tight box around the {icon.DisplayName} icon, inside the {places}. {FreshIconAdvice}"
+                + (icon.IconId == FatalIconId ? " " + FatalRecordHint : ""),
                 IsOptional: false,
                 icon.SearchRegionIds));
         }

@@ -16,12 +16,40 @@ internal interface IScreenshotSource
     Task<TemplateImage> GrabGameAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>A live stream of game frames, for recording short-lived icons. Frames arrive on a background thread.</summary>
+internal interface IFrameStreamSource
+{
+    /// <summary>Starts capturing; every frame is passed to <paramref name="onFrame"/> (copy what you need, don't keep it). Dispose to stop.</summary>
+    IDisposable Start(Action<CapturedFrame> onFrame);
+}
+
 /// <summary>
 /// Grabs one frame with the capture service (T2): finds the game window, waits for a frame, stops again.
 /// The overlay is not in the frame (the game window alone is captured), and nothing is sent to the game.
 /// </summary>
-internal sealed class GameScreenshotSource(IClock clock) : IScreenshotSource
+internal sealed class GameScreenshotSource(IClock clock) : IScreenshotSource, IFrameStreamSource
 {
+    /// <summary>
+    /// Records at the normal capture rate (15 fps). This starts its own capture next to the live pipeline's, only while
+    /// recording, exactly like <see cref="GrabGameAsync"/>; the pipeline's capture belongs to App startup code.
+    /// </summary>
+    public IDisposable Start(Action<CapturedFrame> onFrame)
+    {
+        var capture = new GameCapture(new CaptureOptions { FramesPerSecond = CaptureOptions.DefaultFramesPerSecond }, clock);
+        capture.Service.FrameCaptured += (_, frame) => onFrame(frame);
+        capture.Start();
+        return new StopCapture(capture);
+    }
+
+    private sealed class StopCapture(GameCapture capture) : IDisposable
+    {
+        public void Dispose()
+        {
+            capture.Stop();
+            capture.Dispose();
+        }
+    }
+
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(6);
 
     public async Task<TemplateImage> GrabGameAsync(CancellationToken cancellationToken)
