@@ -16,7 +16,7 @@ public class FatalModuleTests
     private readonly ManualUiDispatcher _dispatcher = new();
     private readonly EventBus _bus;
     private readonly ManualTicker _ticker = new();
-    private readonly CountingSound _sound = new();
+    private readonly FakeAlertServices _alerts = new();
     private readonly FatalSettings _settings = new();
     private readonly InMemorySettingsSection _section = new("fatal");
     private readonly FakeTemplateImages _images = new();
@@ -25,7 +25,7 @@ public class FatalModuleTests
     public FatalModuleTests()
     {
         _bus = new EventBus(_dispatcher);
-        _module = new FatalModule(_settings, () => _ticker, _sound);
+        _module = new FatalModule(_settings, () => _ticker);
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public class FatalModuleTests
         Assert.True(_module.Widget.IsVisible);
 
         _module.Stop();
-        var legacy = new FatalModule(new FatalSettings(), () => new ManualTicker(), new CountingSound());
+        var legacy = new FatalModule(new FatalSettings(), () => new ManualTicker());
         var section = new InMemorySettingsSection("fatal");
         section.Set(new FatalSettings { DisplayMode = FatalDisplayMode.HideWhenStopped });
         legacy.Initialize(new TestContext(_bus, _clock, section));
@@ -382,20 +382,20 @@ public class FatalModuleTests
 
         _clock.AdvanceSeconds(21.9);
         Tick();
-        Assert.Equal(0, _sound.Plays);
+        Assert.Equal(0, _alerts.Sounds);
 
         _clock.AdvanceSeconds(0.1);
         Tick();
         Tick();
         _clock.AdvanceSeconds(0.1);
         Tick();
-        Assert.Equal(1, _sound.Plays);
+        Assert.Equal(1, _alerts.Sounds);
 
         _settings.PlaySoundAtZero = false;
         Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
         _clock.AdvanceSeconds(30);
         Tick();
-        Assert.Equal(1, _sound.Plays);
+        Assert.Equal(1, _alerts.Sounds);
     }
 
     [Fact]
@@ -538,7 +538,7 @@ public class FatalModuleTests
         Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
         _clock.AdvanceSeconds(30);
         Tick();
-        Assert.Equal(1, _sound.Plays);
+        Assert.Equal(1, _alerts.Sounds);
     }
 
     [Fact]
@@ -588,11 +588,207 @@ public class FatalModuleTests
         _settings.IconSize = 100;
         _settings.Enabled = false;
 
-        var next = new FatalModule(new FatalSettings(), () => new ManualTicker(), new CountingSound());
+        var next = new FatalModule(new FatalSettings(), () => new ManualTicker());
         next.Initialize(new TestContext(_bus, _clock, _section));
 
         Assert.Equal(100, next.Settings.IconSize);
         Assert.False(next.Settings.Enabled);
+    }
+
+    [Fact]
+    public void Old_settings_files_without_lead_alerts_or_with_the_old_icon_size_still_load()
+    {
+        var section = new InMemorySettingsSection("fatal");
+        section.Set(new FatalSettings { IconSize = 80, PlaySoundAtZero = true });
+
+        _module.Initialize(new TestContext(_bus, _clock, section, _images, _alerts));
+        _module.Start();
+
+        Assert.Empty(_settings.LeadAlertSeconds);
+        Assert.True(_settings.PlaySoundAtZero);
+        Assert.Equal(80, _module.Widget.Size); // the old icon size is the widget's starting size
+    }
+
+    [Fact]
+    public void Lead_alert_list_is_kept_distinct_in_range_sorted_and_saved()
+    {
+        StartModule();
+
+        Assert.True(_settings.AddLeadAlert(5));
+        Assert.True(_settings.AddLeadAlert(10));
+        Assert.False(_settings.AddLeadAlert(10));
+        Assert.True(_settings.AddLeadAlert(100)); // clamped to 29
+        Assert.True(_settings.AddLeadAlert(0)); // clamped to 1
+
+        Assert.Equal(new[] { 29, 10, 5, 1 }, _settings.LeadAlertSeconds);
+        Assert.Equal(new[] { 29, 10, 5, 1 }, _section.Get<FatalSettings>().LeadAlertSeconds);
+
+        Assert.True(_settings.RemoveLeadAlert(10));
+        Assert.False(_settings.RemoveLeadAlert(10));
+        Assert.Equal(new[] { 29, 5, 1 }, _section.Get<FatalSettings>().LeadAlertSeconds);
+
+        _section.Set(new FatalSettings { LeadAlertSeconds = [3, 3, 0, 30, 12, -4] });
+        Assert.Equal(new[] { 12, 3 }, _section.Get<FatalSettings>().LeadAlertSeconds);
+    }
+
+    [Fact]
+    public void Adding_a_lead_alert_saves_once()
+    {
+        StartModule();
+        var before = _section.SaveCount;
+
+        _settings.AddLeadAlert(7);
+
+        Assert.Equal(before + 1, _section.SaveCount);
+    }
+
+    [Fact]
+    public void Each_lead_alert_plays_once_per_cycle()
+    {
+        _section.Set(new FatalSettings { LeadAlertSeconds = [10, 3] });
+        StartModule();
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        Publish(new BuffDisappeared(FatalModule.FatalIconId, _clock.Now));
+
+        _clock.AdvanceSeconds(19.9);
+        Tick();
+        Assert.Equal(0, _alerts.Sounds);
+
+        _clock.AdvanceSeconds(0.2); // 9.9 s left: the 10 s alert
+        Tick();
+        Tick();
+        Assert.Equal(1, _alerts.Sounds);
+
+        _clock.AdvanceSeconds(6.8); // 3.1 s left
+        Tick();
+        Assert.Equal(1, _alerts.Sounds);
+
+        _clock.AdvanceSeconds(0.2); // 2.9 s left: the 3 s alert
+        Tick();
+        Tick();
+        Assert.Equal(2, _alerts.Sounds);
+
+        _clock.AdvanceSeconds(5); // zero passes; the alert at 0 is off
+        Tick();
+        Assert.Equal(2, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void Lead_alerts_and_the_alert_at_zero_are_independent()
+    {
+        _section.Set(new FatalSettings { LeadAlertSeconds = [2], PlaySoundAtZero = true });
+        StartModule();
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+
+        _clock.AdvanceSeconds(28.5);
+        Tick();
+        Assert.Equal(1, _alerts.Sounds);
+
+        _clock.AdvanceSeconds(1.5);
+        Tick();
+        Tick();
+        Assert.Equal(2, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void A_lead_alert_added_during_a_cycle_fires_only_if_it_is_still_ahead()
+    {
+        StartModule();
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        Publish(new BuffDisappeared(FatalModule.FatalIconId, _clock.Now));
+        _clock.AdvanceSeconds(15);
+        Tick();
+
+        _settings.AddLeadAlert(20); // 15 s left: longer than what remains, never fires this cycle
+        _settings.AddLeadAlert(5);
+        _clock.AdvanceSeconds(5);
+        Tick();
+        Assert.Equal(0, _alerts.Sounds);
+
+        _clock.AdvanceSeconds(5.5); // 4.5 s left
+        Tick();
+        Assert.Equal(1, _alerts.Sounds);
+
+        // Next cycle: both fire.
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        Publish(new BuffDisappeared(FatalModule.FatalIconId, _clock.Now));
+        Tick();
+        _clock.AdvanceSeconds(10.5); // 19.5 s left
+        Tick();
+        Assert.Equal(2, _alerts.Sounds);
+        _clock.AdvanceSeconds(15);
+        Tick();
+        Assert.Equal(3, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void Removing_a_lead_alert_stops_it()
+    {
+        _section.Set(new FatalSettings { LeadAlertSeconds = [5] });
+        StartModule();
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+
+        _settings.RemoveLeadAlert(5);
+        _clock.AdvanceSeconds(26);
+        Tick();
+
+        Assert.Equal(0, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void A_new_trigger_resets_the_lead_alerts()
+    {
+        _section.Set(new FatalSettings { LeadAlertSeconds = [5] });
+        StartModule();
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        _clock.AdvanceSeconds(26);
+        Tick();
+        Assert.Equal(1, _alerts.Sounds);
+
+        // Fatal triggers again 4 s early; the alert fires again in the new cycle, not twice in the old one.
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        Tick();
+        _clock.AdvanceSeconds(24);
+        Tick();
+        Assert.Equal(1, _alerts.Sounds);
+        _clock.AdvanceSeconds(2);
+        Tick();
+        Assert.Equal(2, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void Lead_alerts_keep_playing_when_the_buff_is_gone_but_stop_once_fatal_stopped()
+    {
+        _section.Set(new FatalSettings { LeadAlertSeconds = [4] });
+        StartModule();
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        _clock.AdvanceSeconds(3);
+        Publish(new BuffDisappeared(FatalModule.FatalIconId, _clock.Now));
+
+        _clock.AdvanceSeconds(23.5); // 3.5 s left
+        Tick();
+        Assert.Equal(1, _alerts.Sounds);
+
+        _clock.AdvanceSeconds(3.5 + FatalTracker.MissedTriggerGrace.TotalSeconds + 1);
+        Tick();
+        Assert.False(_module.Widget.ShowDigits);
+        _clock.AdvanceSeconds(60);
+        Tick();
+        Assert.Equal(1, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void Plays_through_the_shared_alert_sound_service()
+    {
+        _section.Set(new FatalSettings { PlaySoundAtZero = true });
+        StartModule();
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        _clock.AdvanceSeconds(30);
+        Tick();
+
+        Assert.Equal(1, _alerts.Sounds);
+        Assert.Equal(0, _alerts.Flashes);
+        Assert.Empty(_alerts.Banners);
     }
 
     [Fact]
@@ -612,7 +808,7 @@ public class FatalModuleTests
             section = new InMemorySettingsSection("fatal");
             section.Set(new FatalSettings { DisplayMode = m });
         }
-        _module.Initialize(new TestContext(_bus, _clock, section, _images));
+        _module.Initialize(new TestContext(_bus, _clock, section, _images, _alerts));
         _module.Start();
     }
 
@@ -647,7 +843,7 @@ public class FatalModuleTests
         failure?.Throw();
     }
 
-    private sealed class TestContext(IEventSubscriber events, IClock clock, ISettingsSection settings, ITemplateImages? images = null) : IModuleContext
+    private sealed class TestContext(IEventSubscriber events, IClock clock, ISettingsSection settings, ITemplateImages? images = null, FakeAlertServices? alerts = null) : IModuleContext
     {
         public IEventSubscriber Events { get; } = events;
 
@@ -655,7 +851,7 @@ public class FatalModuleTests
 
         public ISettingsSection Settings { get; } = settings;
 
-        public IAlertServices Alerts { get; } = new FakeAlertServices();
+        public IAlertServices Alerts { get; } = alerts ?? new FakeAlertServices();
 
         public ITemplateImages TemplateImages { get; } = images ?? new FakeTemplateImages();
     }
@@ -678,12 +874,5 @@ public class FatalModuleTests
         {
             public void Dispose() => owner._onTick = null;
         }
-    }
-
-    private sealed class CountingSound : IFatalAlertSound
-    {
-        public int Plays { get; private set; }
-
-        public void Play() => Plays++;
     }
 }

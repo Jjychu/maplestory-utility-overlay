@@ -103,4 +103,50 @@ public class OverlayWindowTests
             window.Close();
         });
     }
+
+    [Fact]
+    public void Edit_mode_shows_a_resize_grip_only_on_widgets_and_scale_is_a_layout_transform()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new OverlayWindow();
+            window.AddWidget("a", "Module a", new TextBlock { Text = "timer" }, new PixelPoint(10, 20), 2);
+            window.AddWidget("b", "Module b", null, new PixelPoint(0, 0));
+            var a = window.HostFor("a")!;
+            var b = window.HostFor("b")!;
+
+            Assert.Equal(2, a.Scale);
+            var transform = Assert.IsType<System.Windows.Media.ScaleTransform>(Assert.IsType<System.Windows.Controls.ContentControl>(
+                ((System.Windows.Controls.Panel)a.Child).Children[0] is System.Windows.Controls.StackPanel p ? p.Children[1] : null).LayoutTransform);
+            Assert.Equal((2d, 2d), (transform.ScaleX, transform.ScaleY));
+            Assert.Equal(Visibility.Collapsed, a.Grip.Visibility);
+
+            window.SetEditMode(true);
+            Assert.Equal(Visibility.Visible, a.Grip.Visibility);
+            Assert.Equal(Visibility.Collapsed, b.Grip.Visibility);
+
+            a.SetResizing("96 x 96 px");
+            Assert.True(a.IsResizing);
+            window.SetEditMode(false);
+            Assert.False(a.IsResizing);
+            Assert.Equal(Visibility.Collapsed, a.Grip.Visibility);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void Host_scale_is_clamped_to_the_allowed_range()
+    {
+        StaThread.Run(() =>
+        {
+            var host = new WidgetHost("a", "Module a", new TextBlock());
+
+            host.Scale = 50;
+            Assert.Equal(WidgetLayout.MaxScale, host.Scale);
+            host.Scale = 0.01;
+            Assert.Equal(WidgetLayout.MinScale, host.Scale);
+            host.Scale = double.NaN;
+            Assert.Equal(1, host.Scale);
+        });
+    }
 }

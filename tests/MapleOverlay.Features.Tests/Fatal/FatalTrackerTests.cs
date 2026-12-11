@@ -125,4 +125,79 @@ public class FatalTrackerTests
         Assert.False(tracker.IsActive);
         Assert.False(tracker.IsBuffShowing);
     }
+
+    [Fact]
+    public void Lead_times_fire_once_when_remaining_crosses_them()
+    {
+        var tracker = new FatalTracker();
+        tracker.OnTrigger(S(0));
+        tracker.OnBuffGone(S(1));
+        int[] leads = [10, 5];
+
+        Assert.Empty(tracker.Update(S(0), leads).LeadsReached); // baseline
+        Assert.Empty(tracker.Update(S(19.9), leads).LeadsReached);
+        Assert.Equal(new[] { 10 }, tracker.Update(S(20), leads).LeadsReached);
+        Assert.Empty(tracker.Update(S(21), leads).LeadsReached);
+        Assert.Equal(new[] { 5 }, tracker.Update(S(25.5), leads).LeadsReached);
+        Assert.Empty(tracker.Update(S(26), leads).LeadsReached);
+    }
+
+    [Fact]
+    public void A_long_gap_reports_every_lead_it_skipped_and_the_zero()
+    {
+        var tracker = new FatalTracker();
+        tracker.OnTrigger(S(0));
+        tracker.OnBuffGone(S(1));
+        int[] leads = [3, 20, 10];
+        tracker.Update(S(0), leads);
+
+        var result = tracker.Update(S(30), leads);
+
+        Assert.True(result.ReachedZero);
+        Assert.Equal(new[] { 20, 10, 3 }, result.LeadsReached);
+        Assert.True(result.AnyAlert);
+    }
+
+    [Fact]
+    public void Leads_ahead_of_the_first_look_or_added_late_never_fire()
+    {
+        var tracker = new FatalTracker();
+        tracker.OnTrigger(S(0));
+        tracker.OnBuffGone(S(1));
+
+        Assert.Empty(tracker.Update(S(20), [25]).LeadsReached); // first look at the cycle: 10 s left
+        Assert.Empty(tracker.Update(S(21), [25]).LeadsReached);
+        Assert.Empty(tracker.Update(S(29), [25]).LeadsReached);
+    }
+
+    [Fact]
+    public void A_new_trigger_or_a_rolled_cycle_starts_the_leads_again()
+    {
+        var tracker = new FatalTracker();
+        tracker.OnTrigger(S(0));
+        tracker.Update(S(0), [5]);
+        Assert.Equal(new[] { 5 }, tracker.Update(S(26), [5]).LeadsReached);
+
+        tracker.OnTrigger(S(27));
+        tracker.Update(S(27), [5]);
+        Assert.Equal(new[] { 5 }, tracker.Update(S(52), [5]).LeadsReached);
+
+        // Buff still showing at zero: the tracker rolls into the next cycle by itself.
+        Assert.True(tracker.Update(S(57), [5]).ReachedZero);
+        Assert.Equal(new[] { 5 }, tracker.Update(S(82), [5]).LeadsReached);
+    }
+
+    [Fact]
+    public void No_leads_while_idle_and_none_after_going_idle()
+    {
+        var tracker = new FatalTracker();
+        Assert.False(tracker.Update(S(5), [5]).AnyAlert);
+
+        tracker.OnTrigger(S(0));
+        tracker.OnBuffGone(S(1));
+        tracker.Update(S(0), [5]);
+        tracker.Update(S(30 + FatalTracker.MissedTriggerGrace.TotalSeconds), [5]);
+        Assert.False(tracker.IsActive);
+        Assert.False(tracker.Update(S(100), [5]).AnyAlert);
+    }
 }

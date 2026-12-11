@@ -15,6 +15,15 @@ namespace MapleOverlay.Features.Fatal;
 /// </remarks>
 public sealed class FatalTracker
 {
+    /// <summary>What happened in one <see cref="FatalTracker.Update(TimeSpan, IReadOnlyCollection{int})"/>.</summary>
+    /// <param name="ReachedZero">The countdown reached zero (once per cycle).</param>
+    /// <param name="LeadsReached">The lead times (whole seconds before 0) whose moment passed in this update, each at most once per cycle.</param>
+    public readonly record struct UpdateResult(bool ReachedZero, IReadOnlyList<int> LeadsReached)
+    {
+        /// <summary>True if anything should alert.</summary>
+        public bool AnyAlert => ReachedZero || LeadsReached.Count > 0;
+    }
+
     /// <summary>Time from the start of one trigger to the start of the next.</summary>
     public static readonly TimeSpan TriggerInterval = TimeSpan.FromSeconds(30);
 
@@ -26,6 +35,7 @@ public sealed class FatalTracker
 
     private TimeSpan? _lastStart;
     private bool _zeroReported;
+    private TimeSpan? _previousRemaining;
 
     /// <summary>True while a countdown is running (or just ran out and the next trigger is awaited).</summary>
     public bool IsActive => _lastStart.HasValue;
@@ -44,6 +54,7 @@ public sealed class FatalTracker
     {
         _lastStart = start;
         _zeroReported = false;
+        _previousRemaining = null; // a new cycle: lead alerts are measured from the first look at it
         IsBuffShowing = true;
     }
 
@@ -62,38 +73,63 @@ public sealed class FatalTracker
     /// Moves the tracker to <paramref name="now"/>. Returns true once per cycle, on the update where the
     /// countdown reaches zero.
     /// </summary>
-    public bool Update(TimeSpan now)
+    public bool Update(TimeSpan now) => Update(now, []).ReachedZero;
+
+    /// <summary>
+    /// Moves the tracker to <paramref name="now"/>. Besides the zero, reports each lead time (whole seconds
+    /// before 0) the countdown passed since the last update: a lead fires when the remaining time goes from
+    /// above it to at or below it, so it fires at most once per cycle, never for a lead that was already
+    /// behind when it was added or when the cycle was first seen, and not after the tracker went idle.
+    /// A new trigger starts a new cycle.
+    /// </summary>
+    public UpdateResult Update(TimeSpan now, IReadOnlyCollection<int> leadSeconds)
     {
+        ArgumentNullException.ThrowIfNull(leadSeconds);
         if (_lastStart is not { } start)
         {
-            return false;
+            return new UpdateResult(false, []);
         }
 
         var next = start + TriggerInterval;
-        if (now < next)
+        var leads = new List<int>();
+        if (_previousRemaining is { } previous)
         {
-            return false;
-        }
-
-        var reachedZero = !_zeroReported;
-        _zeroReported = true;
-
-        if (IsBuffShowing)
-        {
-            // Still showing: assume it re-triggered on time and roll to the current cycle.
-            while (start + TriggerInterval <= now)
+            var remaining = Remaining(now)!.Value;
+            foreach (var lead in leadSeconds.Distinct())
             {
-                start += TriggerInterval;
+                var leadTime = TimeSpan.FromSeconds(lead);
+                if (previous > leadTime && remaining <= leadTime)
+                {
+                    leads.Add(lead);
+                }
             }
-            _lastStart = start;
-            _zeroReported = false;
-        }
-        else if (now >= next + MissedTriggerGrace)
-        {
-            Reset();
+            leads.Sort((a, b) => b.CompareTo(a));
         }
 
-        return reachedZero;
+        var reachedZero = false;
+        if (now >= next)
+        {
+            reachedZero = !_zeroReported;
+            _zeroReported = true;
+
+            if (IsBuffShowing)
+            {
+                // Still showing: assume it re-triggered on time and roll to the current cycle.
+                while (start + TriggerInterval <= now)
+                {
+                    start += TriggerInterval;
+                }
+                _lastStart = start;
+                _zeroReported = false;
+            }
+            else if (now >= next + MissedTriggerGrace)
+            {
+                Reset();
+            }
+        }
+
+        _previousRemaining = _lastStart is null ? null : Remaining(now);
+        return new UpdateResult(reachedZero, leads);
     }
 
     /// <summary>Time left until the next trigger (zero once it is due), or null when idle.</summary>
@@ -116,6 +152,7 @@ public sealed class FatalTracker
     {
         _lastStart = null;
         _zeroReported = false;
+        _previousRemaining = null;
         IsBuffShowing = false;
     }
 }

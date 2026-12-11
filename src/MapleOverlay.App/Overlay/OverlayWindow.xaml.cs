@@ -23,6 +23,12 @@ internal partial class OverlayWindow : Window, IOverlayView
     private Point _dragStart;
     private Point _dragOrigin;
 
+    private WidgetHost? _resizing;
+    private Point _resizeStart;
+    private double _resizeStartScale;
+    private double _resizeStartWidth;
+    private double _resizeAspect = 1;
+
     public OverlayWindow()
     {
         InitializeComponent();
@@ -31,6 +37,8 @@ internal partial class OverlayWindow : Window, IOverlayView
     }
 
     public event EventHandler<WidgetMovedEventArgs>? WidgetMoved;
+
+    public event EventHandler<WidgetResizedEventArgs>? WidgetResized;
 
     public event EventHandler? EditDoneRequested;
 
@@ -68,10 +76,10 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
     }
 
-    public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position)
+    public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1)
     {
         RemoveWidget(moduleId);
-        var host = new WidgetHost(moduleId, displayName, widget as UIElement) { Position = position };
+        var host = new WidgetHost(moduleId, displayName, widget as UIElement) { Position = position, Scale = scale };
         host.SetEditMode(_editing);
         host.MouseLeftButtonDown += OnHostMouseDown;
         host.MouseMove += OnHostMouseMove;
@@ -93,6 +101,11 @@ internal partial class OverlayWindow : Window, IOverlayView
             _dragging = null;
             host.ReleaseMouseCapture();
         }
+        if (ReferenceEquals(_resizing, host))
+        {
+            _resizing = null;
+            host.ReleaseMouseCapture();
+        }
         WidgetCanvas.Children.Remove(host);
         host.DetachWidget(); // so the same widget can be hosted again if the module is re-enabled
     }
@@ -103,6 +116,10 @@ internal partial class OverlayWindow : Window, IOverlayView
         if (!editing && _dragging is not null)
         {
             EndDrag(save: true);
+        }
+        if (!editing && _resizing is not null)
+        {
+            EndResize();
         }
         var visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         EditTint.Visibility = visibility;
@@ -190,7 +207,7 @@ internal partial class OverlayWindow : Window, IOverlayView
     /// <summary>Puts a widget at its saved pixel position, converted to WPF units and kept on screen.</summary>
     private void Place(WidgetHost host)
     {
-        if (ReferenceEquals(_dragging, host))
+        if (ReferenceEquals(_dragging, host) || ReferenceEquals(_resizing, host))
         {
             return;
         }
@@ -208,6 +225,11 @@ internal partial class OverlayWindow : Window, IOverlayView
         {
             return;
         }
+        if (ReferenceEquals(e.OriginalSource, host.Grip) && host.HasWidget && host.BaseWidth > 0 && host.BaseHeight > 0)
+        {
+            BeginResize(host, e);
+            return;
+        }
         _dragging = host;
         _dragStart = e.GetPosition(WidgetCanvas);
         _dragOrigin = new Point(Canvas.GetLeft(host), Canvas.GetTop(host));
@@ -217,6 +239,11 @@ internal partial class OverlayWindow : Window, IOverlayView
 
     private void OnHostMouseMove(object sender, MouseEventArgs e)
     {
+        if (_resizing is { } resizing && ReferenceEquals(sender, resizing))
+        {
+            ResizeTo(resizing, e.GetPosition(WidgetCanvas));
+            return;
+        }
         if (_dragging is not { } host || !ReferenceEquals(sender, host))
         {
             return;
@@ -231,6 +258,12 @@ internal partial class OverlayWindow : Window, IOverlayView
 
     private void OnHostMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_resizing is not null && ReferenceEquals(sender, _resizing))
+        {
+            EndResize();
+            e.Handled = true;
+            return;
+        }
         if (_dragging is null || !ReferenceEquals(sender, _dragging))
         {
             return;
@@ -249,6 +282,11 @@ internal partial class OverlayWindow : Window, IOverlayView
             Place(host);
             return;
         }
+        CommitPosition(host);
+    }
+
+    private void CommitPosition(WidgetHost host)
+    {
         var scale = PixelScale;
         var position = new PixelPoint(
             PixelConversion.ToPixels(Canvas.GetLeft(host), scale), PixelConversion.ToPixels(Canvas.GetTop(host), scale));
@@ -257,6 +295,66 @@ internal partial class OverlayWindow : Window, IOverlayView
             host.Position = position;
             WidgetMoved?.Invoke(this, new WidgetMovedEventArgs(host.ModuleId, position));
         }
+    }
+
+    private void BeginResize(WidgetHost host, MouseButtonEventArgs e)
+    {
+        _resizing = host;
+        _resizeStart = e.GetPosition(WidgetCanvas);
+        _resizeStartScale = host.Scale;
+        _resizeStartWidth = host.BaseWidth * host.Scale;
+        _resizeAspect = host.BaseWidth / host.BaseHeight;
+        host.CaptureMouse();
+        host.SetResizing(SizeReadout(host));
+        e.Handled = true;
+    }
+
+    /// <summary>Scales the widget so its bottom-right corner follows the mouse, keeping the aspect ratio and the top-left corner.</summary>
+    private void ResizeTo(WidgetHost host, Point now)
+    {
+        var dx = now.X - _resizeStart.X;
+        var dy = now.Y - _resizeStart.Y;
+        var width = _resizeStartWidth + (dx + dy * _resizeAspect) / 2;
+        var scale = ScaleForWidth(host, width);
+        host.Scale = scale;
+        host.SetResizing(SizeReadout(host));
+    }
+
+    /// <summary>The scale for a widget width, within the allowed range and without running off the right/bottom edge.</summary>
+    private double ScaleForWidth(WidgetHost host, double width)
+    {
+        var scale = width / host.BaseWidth;
+        // Room to the right and below from the widget's (fixed) top-left corner, minus what isn't widget (border, label).
+        var extraX = Math.Max(0, host.ActualWidth - host.BaseWidth * host.Scale);
+        var extraY = Math.Max(0, host.ActualHeight - host.BaseHeight * host.Scale);
+        var roomX = Root.ActualWidth - Canvas.GetLeft(host) - extraX;
+        var roomY = Root.ActualHeight - Canvas.GetTop(host) - extraY;
+        var fit = Math.Min(roomX / host.BaseWidth, roomY / host.BaseHeight);
+        if (fit > 0)
+        {
+            scale = Math.Min(scale, fit);
+        }
+        return WidgetLayout.ClampScale(Math.Max(scale, WidgetLayout.MinScale));
+    }
+
+    private string SizeReadout(WidgetHost host)
+    {
+        var scale = PixelScale;
+        var w = PixelConversion.ToPixels(host.BaseWidth * host.Scale, scale);
+        var h = PixelConversion.ToPixels(host.BaseHeight * host.Scale, scale);
+        return $"{w} x {h} px ({host.Scale * 100:0}%)";
+    }
+
+    private void EndResize()
+    {
+        var host = _resizing!;
+        _resizing = null;
+        host.ReleaseMouseCapture();
+        host.SetResizing(null);
+        host.UpdateLayout();
+        Place(host);
+        WidgetResized?.Invoke(this, new WidgetResizedEventArgs(host.ModuleId, host.Scale));
+        CommitPosition(host);
     }
 
     private void OnDoneClick(object sender, RoutedEventArgs e) => EditDoneRequested?.Invoke(this, EventArgs.Empty);

@@ -43,7 +43,7 @@
         </Viewbox>
 
         <!-- The player's own Fatal icon (from their calibration), when there is one. -->
-        <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant" />
+        <Image Source="{Binding Icon}" Stretch="Uniform" />
 
         <!-- Darkens from the bottom up as the countdown runs. -->
         <Rectangle Fill="#A6000000" VerticalAlignment="Bottom" Height="{Binding DarkHeight}" />

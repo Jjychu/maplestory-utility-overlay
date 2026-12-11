@@ -14,7 +14,7 @@ internal interface IOverlayView
     /// Hosts a module's widget at <paramref name="position"/> (physical pixels from the client area's
     /// top-left). A null widget is only shown, as a labelled placeholder, in edit-layout mode.
     /// </summary>
-    void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position);
+    void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1);
 
     void RemoveWidget(string moduleId);
 
@@ -22,6 +22,9 @@ internal interface IOverlayView
 
     /// <summary>The player dropped a widget at a new position (physical pixels from the client area's top-left).</summary>
     event EventHandler<WidgetMovedEventArgs>? WidgetMoved;
+
+    /// <summary>The player resized a widget in edit-layout mode (scale factor, 1 = the widget's own size).</summary>
+    event EventHandler<WidgetResizedEventArgs>? WidgetResized;
 
     /// <summary>The player clicked "Done" on the overlay while editing the layout.</summary>
     event EventHandler? EditDoneRequested;
@@ -32,6 +35,13 @@ internal sealed class WidgetMovedEventArgs(string moduleId, PixelPoint position)
     public string ModuleId { get; } = moduleId;
 
     public PixelPoint Position { get; } = position;
+}
+
+internal sealed class WidgetResizedEventArgs(string moduleId, double scale) : EventArgs
+{
+    public string ModuleId { get; } = moduleId;
+
+    public double Scale { get; } = scale;
 }
 
 /// <summary>
@@ -81,6 +91,7 @@ internal sealed class OverlayController : IDisposable
         }
         _started = true;
         _view.WidgetMoved += OnWidgetMoved;
+        _view.WidgetResized += OnWidgetResized;
         _view.EditDoneRequested += OnEditDoneRequested;
         _tracker.Changed += OnGameWindowChanged;
         _view.ShowGameWindow(_tracker.State);
@@ -130,6 +141,7 @@ internal sealed class OverlayController : IDisposable
         {
             _tracker.Changed -= OnGameWindowChanged;
             _view.WidgetMoved -= OnWidgetMoved;
+            _view.WidgetResized -= OnWidgetResized;
             _view.EditDoneRequested -= OnEditDoneRequested;
         }
         _registry.StopAll();
@@ -143,7 +155,8 @@ internal sealed class OverlayController : IDisposable
         }
         _registry.Start(module, _contextFor);
         var index = IndexOf(module);
-        _view.AddWidget(module.Id, module.DisplayName, WidgetFor(module), _layout.GetPosition(module.Id, index));
+        _view.AddWidget(module.Id, module.DisplayName, WidgetFor(module), _layout.GetPosition(module.Id, index),
+            _layout.GetScale(module.Id));
     }
 
     /// <summary>Each module's widget is created once and reused when the module is turned back on.</summary>
@@ -181,6 +194,12 @@ internal sealed class OverlayController : IDisposable
     private void OnGameWindowChanged(object? sender, GameWindowState state) => _view.ShowGameWindow(state);
 
     private void OnWidgetMoved(object? sender, WidgetMovedEventArgs e) => _layout.SetPosition(e.ModuleId, e.Position);
+
+    private void OnWidgetResized(object? sender, WidgetResizedEventArgs e)
+    {
+        var module = _registry.Find(e.ModuleId);
+        _layout.SetScale(e.ModuleId, e.Scale, _layout.GetPosition(e.ModuleId, module is null ? 0 : IndexOf(module)));
+    }
 
     private void OnEditDoneRequested(object? sender, EventArgs e) => SetEditLayout(false);
 }

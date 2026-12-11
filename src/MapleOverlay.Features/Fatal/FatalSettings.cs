@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
@@ -29,10 +30,21 @@ public sealed class FatalSettings : INotifyPropertyChanged
     public const double MaxIconSize = 128;
     public const double DefaultIconSize = 48;
 
+    /// <summary>Lead alerts: whole seconds before 0, from <see cref="MinLeadSeconds"/> to <see cref="MaxLeadSeconds"/>.</summary>
+    public const int MinLeadSeconds = 1;
+    public const int MaxLeadSeconds = 29;
+
     private bool _enabled = true;
     private double _iconSize = DefaultIconSize;
     private bool _playSoundAtZero;
     private FatalDisplayMode _displayMode = FatalDisplayMode.AlwaysOn;
+    private readonly ObservableCollection<int> _leadAlertSeconds = [];
+    private bool _replacingLeads;
+
+    public FatalSettings()
+    {
+        Watch(_leadAlertSeconds);
+    }
 
     /// <summary>The choices for <see cref="DisplayMode"/>, as the settings view lists them.</summary>
     public static IReadOnlyList<FatalDisplayModeOption> DisplayModeOptions { get; } =
@@ -51,14 +63,19 @@ public sealed class FatalSettings : INotifyPropertyChanged
         set => Set(ref _enabled, value);
     }
 
-    /// <summary>Widget width and height in device-independent pixels, clamped to [<see cref="MinIconSize"/>, <see cref="MaxIconSize"/>].</summary>
+    /// <summary>
+    /// The widget's own width and height in device-independent pixels, clamped to [<see cref="MinIconSize"/>,
+    /// <see cref="MaxIconSize"/>]. There is no control for it any more: the player resizes the widget in
+    /// edit-layout mode, which scales it from this size. Old files keep their value, so an existing
+    /// player's widget keeps its size.
+    /// </summary>
     public double IconSize
     {
         get => _iconSize;
         set => Set(ref _iconSize, double.IsNaN(value) ? DefaultIconSize : Math.Clamp(value, MinIconSize, MaxIconSize));
     }
 
-    /// <summary>Play a sound when the countdown reaches zero.</summary>
+    /// <summary>Play the alert sound when the countdown reaches zero.</summary>
     public bool PlaySoundAtZero
     {
         get => _playSoundAtZero;
@@ -72,6 +89,47 @@ public sealed class FatalSettings : INotifyPropertyChanged
         set => Set(ref _displayMode, Enum.IsDefined(value) ? value : FatalDisplayMode.AlwaysOn);
     }
 
+    /// <summary>
+    /// Lead alerts: play the alert sound this many whole seconds (1-29) before the countdown reaches 0.
+    /// Kept distinct, in range and sorted from the longest lead to the shortest; the old files have none.
+    /// </summary>
+    public ObservableCollection<int> LeadAlertSeconds
+    {
+        get => _leadAlertSeconds;
+        set
+        {
+            var cleaned = Normalize(value ?? []);
+            if (cleaned.SequenceEqual(_leadAlertSeconds))
+            {
+                return;
+            }
+            ReplaceLeads(cleaned);
+        }
+    }
+
+    /// <summary>Adds a lead alert (rounded and clamped into 1-29). Returns false if that lead is already in the list.</summary>
+    public bool AddLeadAlert(int seconds)
+    {
+        seconds = Math.Clamp(seconds, MinLeadSeconds, MaxLeadSeconds);
+        if (_leadAlertSeconds.Contains(seconds))
+        {
+            return false;
+        }
+        ReplaceLeads(Normalize(_leadAlertSeconds.Append(seconds)));
+        return true;
+    }
+
+    /// <summary>Removes a lead alert. Returns false if it wasn't in the list.</summary>
+    public bool RemoveLeadAlert(int seconds)
+    {
+        if (!_leadAlertSeconds.Contains(seconds))
+        {
+            return false;
+        }
+        ReplaceLeads(_leadAlertSeconds.Where(s => s != seconds).ToList());
+        return true;
+    }
+
     /// <summary>Copies every setting from <paramref name="other"/>, raising change notifications for those that differ.</summary>
     public void CopyFrom(FatalSettings other)
     {
@@ -80,7 +138,39 @@ public sealed class FatalSettings : INotifyPropertyChanged
         IconSize = other.IconSize;
         PlaySoundAtZero = other.PlaySoundAtZero;
         DisplayMode = other.DisplayMode;
+        LeadAlertSeconds = new ObservableCollection<int>(other.LeadAlertSeconds);
     }
+
+    private static List<int> Normalize(IEnumerable<int> seconds) =>
+        seconds.Where(s => s is >= MinLeadSeconds and <= MaxLeadSeconds).Distinct().OrderByDescending(s => s).ToList();
+
+    // The list instance stays the same (the settings view binds to it); only its content changes.
+    private void ReplaceLeads(List<int> cleaned)
+    {
+        _replacingLeads = true;
+        try
+        {
+            _leadAlertSeconds.Clear();
+            foreach (var seconds in cleaned)
+            {
+                _leadAlertSeconds.Add(seconds);
+            }
+        }
+        finally
+        {
+            _replacingLeads = false;
+        }
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LeadAlertSeconds)));
+    }
+
+    private void Watch(ObservableCollection<int> list) =>
+        list.CollectionChanged += (_, _) =>
+        {
+            if (!_replacingLeads)
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LeadAlertSeconds)));
+            }
+        };
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {

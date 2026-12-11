@@ -6,20 +6,33 @@
     <StackPanel Margin="8">
         <CheckBox Content="Show the Fatal tracker" IsChecked="{Binding Enabled}" Margin="0,0,0,8" />
 
-        <TextBlock Text="Icon size" />
-        <DockPanel Margin="0,2,0,8">
-            <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right"
-                       Text="{Binding IconSize, StringFormat={}{0:0}}" />
-            <Slider Minimum="24" Maximum="128" TickFrequency="4" IsSnapToTickEnabled="True"
-                    Value="{Binding IconSize}" />
-        </DockPanel>
-
         <TextBlock Text="When to show the Fatal icon" />
         <ComboBox Margin="0,2,0,8"
                   ItemsSource="{x:Static local:FatalSettings.DisplayModeOptions}"
                   DisplayMemberPath="Label" SelectedValuePath="Mode"
                   SelectedValue="{Binding DisplayMode}" />
 
-        <CheckBox Content="Play a sound when the countdown reaches 0" IsChecked="{Binding PlaySoundAtZero}" />
+        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="To resize the Fatal icon, use Edit layout from the tray icon and drag the corner handle." />
+
+        <CheckBox Content="Play the alert sound when the countdown reaches 0" IsChecked="{Binding PlaySoundAtZero}" Margin="0,0,0,8" />
+
+        <TextBlock Text="Also play the alert sound before 0" />
+        <ItemsControl x:Name="LeadList" ItemsSource="{Binding LeadAlertSeconds}" Margin="0,2,0,2">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel Margin="0,1">
+                        <Button DockPanel.Dock="Right" Content="Remove" Padding="8,0" Tag="{Binding}" Click="OnRemoveLeadClick" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding StringFormat={}{0} s before 0}" />
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Foreground="Gray" Margin="0,0,0,2" Text="No alerts before 0." x:Name="NoLeadsText" />
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+            <ComboBox x:Name="LeadChoice" Width="64" />
+            <TextBlock Text=" s before 0 " VerticalAlignment="Center" />
+            <Button Content="Add" Padding="10,0" Click="OnAddLeadClick" />
+        </StackPanel>
     </StackPanel>
 </UserControl>

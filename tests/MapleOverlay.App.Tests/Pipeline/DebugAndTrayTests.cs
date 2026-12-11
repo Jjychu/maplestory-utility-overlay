@@ -69,11 +69,13 @@ public class DebugAndTrayTests
     {
         public event EventHandler<WidgetMovedEventArgs>? WidgetMoved { add { } remove { } }
 
+        public event EventHandler<WidgetResizedEventArgs>? WidgetResized { add { } remove { } }
+
         public event EventHandler? EditDoneRequested { add { } remove { } }
 
         public void ShowGameWindow(GameWindowState state) { }
 
-        public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position) { }
+        public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1) { }
 
         public void RemoveWidget(string moduleId) { }
 

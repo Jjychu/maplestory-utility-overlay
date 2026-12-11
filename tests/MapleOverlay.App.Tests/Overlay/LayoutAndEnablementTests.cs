@@ -67,6 +67,66 @@ public class WidgetLayoutTests
         Assert.Equal(1, section.SaveCount);
     }
 
+    [Fact]
+    public void Files_with_only_x_and_y_read_as_scale_1_and_unknown_widgets_too()
+    {
+        var section = new InMemorySettingsSection(WidgetLayout.SectionKey);
+        section.Set(new System.Text.Json.Nodes.JsonObject
+        {
+            ["widgets"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["fatal"] = new System.Text.Json.Nodes.JsonObject { ["x"] = 40, ["y"] = 50 },
+            },
+        });
+        var layout = new WidgetLayout(section);
+
+        Assert.Equal(new PixelPoint(40, 50), layout.GetPosition("fatal", 0));
+        Assert.Equal(1, layout.GetScale("fatal"));
+        Assert.Equal(1, layout.GetScale("unknown"));
+    }
+
+    [Fact]
+    public void Scale_is_saved_clamped_and_moving_keeps_it()
+    {
+        var section = new InMemorySettingsSection(WidgetLayout.SectionKey);
+        var layout = new WidgetLayout(section);
+
+        layout.SetPosition("a", new PixelPoint(5, 6));
+        layout.SetScale("a", 100, new PixelPoint(0, 0));
+        Assert.Equal(WidgetLayout.MaxScale, layout.GetScale("a"));
+        layout.SetScale("a", 0.01, new PixelPoint(0, 0));
+        Assert.Equal(WidgetLayout.MinScale, layout.GetScale("a"));
+        layout.SetScale("a", 1.5, new PixelPoint(0, 0));
+        layout.SetPosition("a", new PixelPoint(9, 9));
+
+        Assert.Equal(1.5, new WidgetLayout(section).GetScale("a"));
+        Assert.Equal(new PixelPoint(9, 9), new WidgetLayout(section).GetPosition("a", 0));
+        Assert.Equal(1.5, section.Get<WidgetLayout.LayoutData>().Widgets["a"].Scale);
+    }
+
+    [Fact]
+    public void Setting_a_scale_for_an_unplaced_widget_stores_the_given_position_and_same_scale_does_not_save()
+    {
+        var section = new InMemorySettingsSection(WidgetLayout.SectionKey);
+        var layout = new WidgetLayout(section);
+
+        layout.SetScale("a", 2, new PixelPoint(16, 80));
+        layout.SetScale("a", 2, new PixelPoint(16, 80));
+
+        Assert.Equal(1, section.SaveCount);
+        Assert.Equal(new PixelPoint(16, 80), layout.GetPosition("a", 7));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, 1)]
+    [InlineData(0, 1)]
+    [InlineData(-2, 1)]
+    [InlineData(1.25, 1.25)]
+    [InlineData(99, WidgetLayout.MaxScale)]
+    [InlineData(0.1, WidgetLayout.MinScale)]
+    public void ClampScale_handles_bad_values(double value, double expected) =>
+        Assert.Equal(expected, WidgetLayout.ClampScale(value));
+
     [Theory]
     [InlineData(10, 20, 10, 20)]       // inside
     [InlineData(-5, -9, 0, 0)]         // off the top-left
