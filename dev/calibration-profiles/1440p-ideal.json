@@ -1,0 +1,25 @@
+// Dev calibration profile definition (dev-only, never shipped). See README.md in this folder.
+// Built from tests/fixtures/screenshots/08_1440p_no-boss-bar_cooldowns_buff-timers.png.
+// All rectangles are client-area pixels: x, y = top-left corner.
+{
+  "schemaVersion": 1,
+  "clientSize": { "width": 2560, "height": 1440 },
+  "uiScale": "ideal",
+  "iconSize": { "width": 64, "height": 64 },
+  "regions": {
+    "buff-bar": { "x": 1740, "y": 0, "width": 820, "height": 215 },
+    "buff-favorites": { "x": 1420, "y": 1120, "width": 270, "height": 140 },
+    "quickslots": { "x": 1415, "y": 1280, "width": 1055, "height": 140 },
+    // Taken from screenshot 09 (08 has no boss bar).
+    "boss-hp-bar": { "x": 480, "y": 0, "width": 1600, "height": 110 }
+  },
+  "templates": [
+    {
+      "id": "fatal",
+      "name": "Fatal",
+      "searchRegionIds": [ "buff-bar", "buff-favorites" ],
+      // The "DAM" hourglass icon in the buff favorites panel (second row), including its dark border.
+      "sourceRect": { "x": 1490, "y": 1186, "width": 64, "height": 64 }
+    }
+  ]
+}

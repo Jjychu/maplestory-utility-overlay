@@ -2,7 +2,7 @@
 
 Real GMS screenshots from the maintainer, used only as detector test fixtures. They are never shipped.
 
-- Lossless PNG, full window size, taken at two settings: **720p** (1280x720, default UI) and **1440p** (2560x1440, larger UI scale).
+- Lossless PNG, full window size, taken at two settings: **720p** (1280x720, default UI) and **1440p** (2560x1440, "Ideal ratio" UI size, slightly bigger than the default).
 - Character names, guild tags, other players' name tags, chat lines and the party widget are blurred. Detector regions (buff bar, buff favorites, quickslots, boss HP bar) are left untouched.
 - **Fatal** is the "DAM" hourglass icon. It shows either in the main buff bar (top right) or in the player's **buff favorites** panel, wherever the player put it. Here, favorites sit just above the quickslots.
 
