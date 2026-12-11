@@ -14,7 +14,7 @@
 - **Built:** T7 buff bar detector (`Vision/BuffBar`): `BuffBarDetector` finds buff icon templates in the buff bar and the optional buff favorites region (grayscale normalized cross-correlation, pure managed) and publishes debounced `BuffAppeared`/`BuffDisappeared`; golden-screenshot tests for Fatal present, absent, darkening and partly covered. Not yet wired to capture (T9) or checked in game.
 - **Built:** T12 calibration wizard: tray item "Calibrate..." opens a window that captures the game (T2 capture service) or loads a PNG, then asks for one box per region, the icon-size box and one box per icon that the enabled modules need, and saves the `CalibrationProfile`. Step and profile logic is WPF-free in `MapleOverlay.Calibration/Wizard`; the window is in `App/Calibration`. A prompt offers to calibrate at startup and when the client size (or a newly enabled module's needs) has no usable profile. Not yet tried against the real game (capture, drawing at high resolutions).
 - **In progress:** nothing.
-- **Next:** wave 2 of [roadmap.md](roadmap.md): T9 (Fatal tracker working in game, which also feeds the recalibration prompt with the real game window size), then T11, then T14/T15/T16.
+- **Next:** [roadmap.md](roadmap.md) waves 3 and 4: T9 (Fatal tracker working in game, which also feeds the recalibration prompt with the real game window size), then T11, then T14/T15/T16. Planned with T11 (not in parallel with other Core-alert edits): the quickslot glow flash (replacing the full-screen flash; `IFlashAlert` takes the cell's target rectangle and a configurable color) and the in-game-style banner (needs a reference capture).
 
 ## Decisions
 
@@ -120,6 +120,7 @@
 | 2026-12-11 | Re-running calibration on a profile that lacks things offers "Only capture what's missing" (default on); a full run replaces the boxes and templates it asks for and keeps the rest of the old profile | Enabling a new module shouldn't mean redoing everything; modules disabled for now keep their templates | Always a full run that drops unrelated templates |
 | 2026-12-11 | Recalibration prompt (`RecalibrationPrompt`): when the game's client size is known or changes, and an enabled module needs calibration, a Yes/No box offers to open the wizard if `ProfileResolver` finds no profile (first run, resolution changed, UI size changed, unreadable) or the profile has gaps (`FindGaps`). Asked once per client size + UI size + requirement set per run; declining isn't nagged. Until T9 the tracker is the stub (primary monitor), so the size it reports is the monitor's, not the game's | Players find out immediately instead of seeing a silent non-working overlay; no repeated popups | Prompting on every window event; silently using a profile from another size |
 | 2026-12-11 | Calibration stays fully manual (no auto-detect assist) for now | Simplest thing that works at any resolution; the open question stays open for later | Auto-detecting the buff bar or quickslots |
+| 2026-12-11 | The skill notifier's screen flash becomes a colored glow around the watched skill's quickslot cell (like the Kanna skip effect), not a full-screen flash; the glow color is configurable. `IFlashAlert` changes from `Flash()` to take the cell's target rectangle (client-area pixels, from the calibrated cell box). Planned with T11, run alone so no other Core-alert edits are in flight | Draws attention to the exact skill that is ready; the maintainer's preference | Full-screen flash |
 
 ## Known issues
 
@@ -144,6 +145,7 @@
 - Screen recordings make poor fixtures unless OBS's base and output resolution match the game and the color format is RGB; plain PNG screenshots are simpler.
 - The Fatal icon darkens from the bottom up while active. Golden screenshot 09 (1440p) caught the main buff bar icon partway through, so it looks darker than the fresh icon in screenshot 08 (mean grey difference ~30, versus ~6 between two fresh captures and ~80 where Fatal is absent). The 1440p dev profile is correctly built from the undarkened icon in screenshot 08; templates must be captured from a fresh, undarkened icon.
 - The Fatal icon darkens from the bottom up while active, so a template match on it weakens over time. The buff bar detector (T7) and calibration (T12) should capture the template from a fresh, undarkened icon; the first sighting is the trigger.
+- The update check and release downloads only work once the repo is public.
 
 ## Open questions
 

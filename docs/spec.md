@@ -1,6 +1,6 @@
 # MapleStory Utility Overlay — Spec
 
-_Last updated: 2026-12-10. Written from an interview with the maintainer; the repo had no code yet. Items marked *(inferred)* are assumptions and need confirming._
+_Last updated: 2026-12-11. Written from an interview with the maintainer; the repo had no code yet. Items marked *(inferred)* are assumptions and need confirming._
 
 ## Purpose
 
@@ -18,8 +18,8 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - Players pick skills from their quickslots to watch.
    - Detects "off cooldown" from the quickslot icon: when a skill comes off cooldown the icon briefly flashes bright white, then returns to its normal color. The game also has an optional setting that makes icons flash during the last 5 s of a cooldown; that flash is dimmer and must not be mistaken for the ready flash.
    - Two alert styles, each usable on its own or together:
-     - a banner styled like the in-game notifier, placed somewhere more visible, with a sound;
-     - a screen flash, similar to the Kanna skip effect.
+     - a banner styled like the in-game notifier, placed somewhere more visible, with a sound. The first banner (T5) is a rough approximation; matching the in-game notifier closely needs a reference capture of it (planned, not yet scheduled);
+     - a colored glow around the skill's quickslot cell, like the Kanna skip effect. It is not a full-screen flash. The glow color is configurable, and the glow needs the cell's box in client-area pixels (from calibration).
 3. **Rebuff reminder** *(lower priority)*
    - Only a few buffs need this: ones that don't last a whole boss fight. It only watches poppable buffs the player activates; passive procs such as Fatal are never rebuff targets.
    - A boss fight is in progress while the boss HP bar is on screen.
