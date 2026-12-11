@@ -21,7 +21,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
      - a banner styled like the in-game notifier, placed somewhere more visible, with a sound;
      - a screen flash, similar to the Kanna skip effect.
 3. **Rebuff reminder** *(lower priority)*
-   - Only a few buffs need this: ones that don't last a whole boss fight.
+   - Only a few buffs need this: ones that don't last a whole boss fight. It only watches poppable buffs the player activates; passive procs such as Fatal are never rebuff targets.
    - A boss fight is in progress while the boss HP bar is on screen.
    - Detects when a watched buff disappears from the buff regions mid boss fight and prompts the player to rebuff.
    - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.

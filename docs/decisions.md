@@ -59,6 +59,7 @@
 | 2026-12-10 | Fatal's settings (enabled, icon size 24–128, sound at 0) are a plain `FatalSettings` class in `Features/Fatal`, not persisted yet; they will be saved through the settings store once T4 lands. The sound is a Windows system sound behind `IFatalAlertSound` until the shared sound service (T5) exists | T4 and T5 run in parallel and change `IModuleContext`; keeping Fatal self-contained avoids conflicts | Editing `IModuleContext` in this task |
 | 2026-12-10 | The Fatal widget uses a placeholder icon drawn in XAML (hourglass + "DAM"), not game art | No game assets in the repo; the player's calibrated template could replace it later | Cropping the icon from the golden screenshots |
 | 2026-12-11 | Fatal's 30 s timer starts when the Fatal icon first appears; the icon has no countdown digits (it darkens from the bottom up), so the buff timer reader (T15) isn't used for Fatal | Confirmed by the maintainer; the icon appearing is the only cue needed | Reading a timer on the icon; tracking the darkening |
+| 2026-12-11 | The rebuff reminder only watches poppable (player-activated) buffs; passive procs such as Fatal are never rebuff targets | Confirmed by the maintainer; only poppable buffs can be rebuffed | Letting players watch any buff, including passive procs |
 
 ## Known issues
 
