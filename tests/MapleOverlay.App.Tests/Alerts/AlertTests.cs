@@ -237,17 +237,107 @@ public class GlowStyleTests
         Assert.Equal(new RoundedRectPath(22.5, 22.5, 55, 55, 7.5), path);
     }
 
+    [Fact]
+    public void Radiate_pulses_only_uses_the_same_tight_margin_as_radiate()
+    {
+        Assert.Equal(GlowLayout.For(Area, Cell, GlowStyle.Radiate), GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse));
+        Assert.Equal(GlowStyle.RadiatePulse, FlashService.ResolveStyle(GlowStyle.RadiatePulse, new AlertSettings()));
+    }
+
+    [Fact]
+    public void Radiate_pulses_only_every_pulse_restarts_from_the_centre()
+    {
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse)!.Value;
+        var starts = GlowMotion.PulseOnlyStarts(TimeSpan.FromSeconds(3)).ToList();
+        Assert.Equal(TimeSpan.Zero, starts[0]);
+        Assert.Equal(GlowMotion.PulseOnlyInterval, starts[1] - starts[0]);
+        Assert.Equal(TimeSpan.FromMilliseconds(450), GlowMotion.PulseOnlyInterval);
+        Assert.True(starts.Count >= 6); // pulses keep coming for the whole glow
+
+        foreach (var start in starts)
+        {
+            var frames = GlowVisuals.PulseOnlyAt(glow, Cell, start);
+            // The pulse that starts now is a point at the centre, at its brightest.
+            Assert.Contains(frames, f => f.HalfWidth < 1e-9 && f.HalfHeight < 1e-9 && Math.Abs(f.Opacity - 0.95) < 1e-9);
+            // A moment later it has grown a little but is still small.
+            var soon = GlowVisuals.PulseOnlyAt(glow, Cell, start + TimeSpan.FromMilliseconds(30));
+            Assert.Contains(soon, f => f.HalfWidth > 0 && f.HalfWidth < Cell.Width / 4.0);
+        }
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    [InlineData(50)]
+    [InlineData(64)]
+    [InlineData(400)]
+    public void Radiate_pulses_only_never_pass_the_margin_and_fade_as_they_reach_it(int side)
+    {
+        var cell = new MapleOverlay.Core.ClientRect(0, 0, side, side + 4);
+        var glow = GlowLayout.For(Area, cell, GlowStyle.RadiatePulse)!.Value;
+        var blur = GlowVisuals.RadiateHaloBlur(glow);
+        for (var ms = 0; ms < 5000; ms += 13)
+        {
+            foreach (var f in GlowVisuals.PulseOnlyAt(glow, cell, TimeSpan.FromMilliseconds(ms)))
+            {
+                Assert.True(f.HalfWidth + blur <= cell.Width / 2.0 + glow.Spread + 1e-9);
+                Assert.True(f.HalfHeight + blur <= cell.Height / 2.0 + glow.Spread + 1e-9);
+                Assert.InRange(f.Opacity, 0, 0.95);
+            }
+        }
+        // Near its end a pulse is at full size and almost gone.
+        var late = GlowMotion.PulseOnlyWave(GlowMotion.RadiatePulse - TimeSpan.FromMilliseconds(10));
+        Assert.True(late.Growth > 0.99 && late.Opacity < 0.03);
+    }
+
+    [Fact]
+    public void Radiate_pulses_only_has_no_steady_part()
+    {
+        // Outside a pulse's lifetime it contributes nothing.
+        Assert.Equal((0.0, 0.0), GlowMotion.PulseOnlyWave(TimeSpan.FromMilliseconds(-1)));
+        Assert.Equal((0.0, 0.0), GlowMotion.PulseOnlyWave(GlowMotion.RadiatePulse));
+        // Only the pulses themselves show, never more than two at a time, and none lingers bright at the margin.
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse)!.Value;
+        var full = Cell.Width / 2.0 + GlowVisuals.PulseOnlyRoom(glow);
+        for (var ms = 0; ms < 3000; ms += 7)
+        {
+            var frames = GlowVisuals.PulseOnlyAt(glow, Cell, TimeSpan.FromMilliseconds(ms));
+            Assert.InRange(frames.Count, 1, 2);
+            Assert.DoesNotContain(frames, f => f.HalfWidth >= 0.99 * full && f.Opacity > 0.2);
+        }
+
+        StaThread.Run(() =>
+        {
+            var canvas = Assert.IsType<Canvas>(GlowVisuals.BuildRadiatePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25));
+            Assert.Equal(2, canvas.Children.Count);
+            foreach (var child in canvas.Children.OfType<Canvas>())
+            {
+                // Every element is a pulse that starts invisible and is driven by its animation: no steady border.
+                Assert.Equal(0, child.Opacity);
+                Assert.True(child.HasAnimatedProperties);
+                Assert.IsType<System.Windows.Media.Effects.BlurEffect>(child.Effect);
+                var shape = Assert.IsType<Border>(Assert.Single(child.Children));
+                Assert.Equal(new System.Windows.Thickness(0), shape.BorderThickness);
+            }
+            Assert.Equal(2, canvas.Children.OfType<Canvas>().Count());
+        });
+    }
+
     [Theory]
     [InlineData(GlowStyle.Radiate)]
+    [InlineData(GlowStyle.RadiatePulse)]
     [InlineData(GlowStyle.Orbit)]
     public void Styled_glows_build_animated_shapes(GlowStyle style)
     {
         StaThread.Run(() =>
         {
             var glow = GlowLayout.For(Area, Cell, style)!.Value;
-            var visual = style == GlowStyle.Radiate
-                ? GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25)
-                : GlowVisuals.BuildOrbit(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25, style == GlowStyle.OrbitTwin ? 2 : 1);
+            var visual = style switch
+            {
+                GlowStyle.Radiate => GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
+                GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
+                _ => GlowVisuals.BuildOrbit(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25, style == GlowStyle.OrbitTwin ? 2 : 1),
+            };
             var canvas = Assert.IsType<Canvas>(visual);
             Assert.False(canvas.IsHitTestVisible);
             Assert.NotEmpty(canvas.Children);

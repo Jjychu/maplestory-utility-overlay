@@ -83,6 +83,34 @@ internal static class GlowMotion
         return (1 + (maxScale - 1) * eased, 0.9 * (1 - p));
     }
 
+    /// <summary>How often a new pulse starts in Radiate (pulses only); each lasts <see cref="RadiatePulse"/>, so two overlap.</summary>
+    public static readonly TimeSpan PulseOnlyInterval = TimeSpan.FromTicks(RadiatePulse.Ticks / 2);
+
+    /// <summary>
+    /// One Radiate (pulses only) pulse <paramref name="sincePulseStart"/> after it started: its growth runs from 0 (a
+    /// point at the cell's centre) to 1 (its full size, reaching the margin), fast at first (ease-out), while its
+    /// opacity falls from 0.95 to 0, slowly at first, so it is bright near the centre and gone as it reaches the
+    /// margin's edge. Outside the pulse's <see cref="RadiatePulse"/> it is (0, 0): there is no steady part.
+    /// </summary>
+    public static (double Growth, double Opacity) PulseOnlyWave(TimeSpan sincePulseStart)
+    {
+        if (sincePulseStart < TimeSpan.Zero || sincePulseStart >= RadiatePulse)
+        {
+            return (0, 0);
+        }
+        var p = (double)sincePulseStart.Ticks / RadiatePulse.Ticks;
+        return (1 - (1 - p) * (1 - p), 0.95 * (1 - p * p));
+    }
+
+    /// <summary>When each Radiate (pulses only) pulse starts during a glow of <paramref name="total"/>: 0, then every <see cref="PulseOnlyInterval"/>.</summary>
+    public static IEnumerable<TimeSpan> PulseOnlyStarts(TimeSpan total)
+    {
+        for (var start = TimeSpan.Zero; start < total; start += PulseOnlyInterval)
+        {
+            yield return start;
+        }
+    }
+
     /// <summary>
     /// How far round the border (0 to <paramref name="perimeter"/>) the head of spot <paramref name="spot"/> of
     /// <paramref name="spots"/> is at <paramref name="t"/>: the spots are evenly spaced (two spots: half a lap apart) and
@@ -220,6 +248,91 @@ internal static class GlowVisuals
         };
         Place(canvas, border, m - ring, m - ring);
         border.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+        return canvas;
+    }
+
+    /// <summary>How far past the cell edge a Radiate (pulses only) pulse's shape reaches at full size, in pixels (its blur comes on top, within the margin).</summary>
+    public static double PulseOnlyRoom(GlowGeometry glow) => Math.Max(0, glow.Spread - RadiateHaloBlur(glow)) * 0.9;
+
+    /// <summary>
+    /// The Radiate (pulses only) pulses showing <paramref name="sinceGlowStart"/> after the glow started, as half-sizes
+    /// in pixels measured from the cell's centre (blur not included) with their opacity. Each pulse grows from 0 at its
+    /// start to half the cell plus <see cref="PulseOnlyRoom"/> on each axis; nothing else is drawn.
+    /// </summary>
+    public static IReadOnlyList<(double HalfWidth, double HalfHeight, double Opacity)> PulseOnlyAt(
+        GlowGeometry glow, ClientRect target, TimeSpan sinceGlowStart)
+    {
+        var room = PulseOnlyRoom(glow);
+        var frames = new List<(double, double, double)>();
+        foreach (var start in GlowMotion.PulseOnlyStarts(sinceGlowStart + TimeSpan.FromTicks(1)))
+        {
+            var since = sinceGlowStart - start;
+            if (since >= GlowMotion.RadiatePulse)
+            {
+                continue;
+            }
+            var (growth, opacity) = GlowMotion.PulseOnlyWave(since);
+            frames.Add((growth * (target.Width / 2.0 + room), growth * (target.Height / 2.0 + room), opacity));
+        }
+        return frames;
+    }
+
+    /// <summary>
+    /// Radiate (pulses only): no steady border, flash or tint; a new pulse every <see cref="GlowMotion.PulseOnlyInterval"/>,
+    /// each a soft-edged rounded shape that starts as a bright point at the cell's centre and grows to the margin
+    /// (<see cref="PulseOnlyRoom"/> past the cell edge, plus its blur) while fading out (<see cref="GlowMotion.PulseOnlyWave"/>).
+    /// The blur sits on an unscaled container so it keeps the same size while the pulse grows.
+    /// </summary>
+    public static UIElement BuildRadiatePulse(AlertColor color, GlowGeometry glow, ClientRect target, double scale)
+    {
+        var c = ToColor(color);
+        var bright = Lighten(c, 0.45);
+        var m = glow.Spread / scale;
+        var room = PulseOnlyRoom(glow) / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+
+        // Two pulse shapes half a pulse apart, each repeating every pulse: a new pulse every interval.
+        var pulses = (int)Math.Round((double)GlowMotion.RadiatePulse.Ticks / GlowMotion.PulseOnlyInterval.Ticks);
+        for (var i = 0; i < pulses; i++)
+        {
+            var container = new Canvas
+            {
+                Width = w + 2 * m,
+                Height = h + 2 * m,
+                IsHitTestVisible = false,
+                Effect = new BlurEffect { Radius = RadiateHaloBlur(glow) / scale },
+                Opacity = 0,
+            };
+            var shape = new Border
+            {
+                Width = w + 2 * room,
+                Height = h + 2 * room,
+                CornerRadius = new CornerRadius(ring * 2),
+                // Brightest in a band near its edge (the wavefront), a light fill inside, soft outer edge.
+                Background = new RadialGradientBrush(new GradientStopCollection
+                {
+                    new(Color.FromArgb(0x60, bright.R, bright.G, bright.B), 0),
+                    new(Color.FromArgb(0x90, c.R, c.G, c.B), 0.55),
+                    new(bright, 0.8),
+                    new(Color.FromArgb(0, c.R, c.G, c.B), 1),
+                }),
+                RenderTransformOrigin = new Point(0.5, 0.5),
+            };
+            var transform = new ScaleTransform(0, 0);
+            shape.RenderTransform = transform;
+            Place(container, shape, m - room, m - room);
+            Place(canvas, container, 0, 0);
+
+            var begin = TimeSpan.FromTicks(GlowMotion.PulseOnlyInterval.Ticks * i);
+            var growth = Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.PulseOnlyWave(t).Growth, begin);
+            transform.BeginAnimation(ScaleTransform.ScaleXProperty, growth);
+            transform.BeginAnimation(ScaleTransform.ScaleYProperty, growth);
+            container.BeginAnimation(UIElement.OpacityProperty,
+                Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.PulseOnlyWave(t).Opacity, begin));
+        }
         return canvas;
     }
 

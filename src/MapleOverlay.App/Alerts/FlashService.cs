@@ -32,8 +32,8 @@ internal static class GlowLayout
 
     /// <summary>
     /// The glow for <paramref name="target"/> (client-area pixels) inside <paramref name="area"/> (the client area on
-    /// screen). The glow reaches half the box's shorter side outside it (8-64 px), or for <see cref="GlowStyle.Radiate"/>,
-    /// whose halo is kept tight round the cell, <see cref="RadiateMarginShare"/> of it (6-48 px); the ring is a tenth of
+    /// screen). The glow reaches half the box's shorter side outside it (8-64 px), or for <see cref="GlowStyle.Radiate"/>
+    /// and <see cref="GlowStyle.RadiatePulse"/>, whose halo is kept tight round the cell, <see cref="RadiateMarginShare"/> of it (6-48 px); the ring is a tenth of
     /// the side (2-8 px). Null for an empty box.
     /// </summary>
     public static GlowGeometry? For(PixelRect area, ClientRect target, GlowStyle style = GlowStyle.SoftGlow)
@@ -43,8 +43,8 @@ internal static class GlowLayout
             return null;
         }
         var side = Math.Min(target.Width, target.Height);
-        var spread = style == GlowStyle.Radiate
-            ? Math.Clamp((int)Math.Round(side * RadiateMarginShare), MinRadiateSpread, MaxRadiateSpread)
+        var spread = style is GlowStyle.Radiate or GlowStyle.RadiatePulse
+            ?Math.Clamp((int)Math.Round(side * RadiateMarginShare), MinRadiateSpread, MaxRadiateSpread)
             : Math.Clamp((int)Math.Round(side * 0.5), MinSpread, MaxSpread);
         var ring = Math.Clamp((int)Math.Round(side / 10.0), MinRing, MaxRing);
         var bounds = new PixelRect(
@@ -129,6 +129,7 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         root.Children.Add(style switch
         {
             GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale),
+            GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(color, glow, target, scale),
             GlowStyle.Orbit => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 1),
             GlowStyle.OrbitTwin => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 2),
             _ => BuildGlow(color, glow, scale),

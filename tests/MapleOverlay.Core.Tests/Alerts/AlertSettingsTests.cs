@@ -52,6 +52,7 @@ public class AlertSettingsTests
     [InlineData("radiate", GlowStyle.Radiate)]
     [InlineData(" ORBIT ", GlowStyle.Orbit)]
     [InlineData("orbitTwin", GlowStyle.OrbitTwin)]
+    [InlineData("radiatePulse", GlowStyle.RadiatePulse)]
     [InlineData("SoftGlow", GlowStyle.SoftGlow)]
     [InlineData("nope", null)]
     [InlineData("7", null)]
@@ -63,8 +64,38 @@ public class AlertSettingsTests
     [Fact]
     public void Every_glow_style_has_a_label()
     {
-        Assert.Equal(Enum.GetValues<GlowStyle>(), GlowStyles.All.Select(s => s.Style));
+        Assert.Equal(Enum.GetValues<GlowStyle>().OrderBy(s => s), GlowStyles.All.Select(s => s.Style).OrderBy(s => s));
         Assert.All(GlowStyles.All, s => Assert.False(string.IsNullOrWhiteSpace(s.Label)));
+        Assert.Equal(GlowStyles.All.Count, GlowStyles.All.Select(s => s.Label).Distinct().Count());
+    }
+
+    [Fact]
+    public void Radiate_pulses_only_is_added_last_and_listed_next_to_radiate()
+    {
+        // Added at the end, so the numbers of the older styles in saved files keep their meaning.
+        Assert.Equal(4, (int)GlowStyle.RadiatePulse);
+        Assert.Equal(1, (int)GlowStyle.Radiate);
+        var order = GlowStyles.All.Select(s => s.Style).ToList();
+        Assert.Equal(order.IndexOf(GlowStyle.Radiate) + 1, order.IndexOf(GlowStyle.RadiatePulse));
+        Assert.Contains("pulses only", GlowStyles.Label(GlowStyle.RadiatePulse));
+        Assert.Contains("border", GlowStyles.Label(GlowStyle.Radiate));
+    }
+
+    [Fact]
+    public void Radiate_pulses_only_round_trips_and_older_values_keep_their_meaning()
+    {
+        var section = new InMemorySettingsSection(AlertSettings.SectionKey);
+        section.Set(new AlertSettings { GlowStyle = GlowStyle.RadiatePulse });
+        Assert.Equal(GlowStyle.RadiatePulse, section.Get<AlertSettings>().GlowStyle);
+        Assert.Contains("\"glowStyle\": \"radiatePulse\"", System.Text.Json.JsonSerializer.Serialize(
+            new AlertSettings { GlowStyle = GlowStyle.RadiatePulse }, MapleOverlay.Core.Settings.SettingsJson.Options));
+
+        section.Set(new Dictionary<string, object?> { ["glowStyle"] = 1 }); // a number saved as Radiate
+        Assert.Equal(GlowStyle.Radiate, section.Get<AlertSettings>().GlowStyle);
+        section.Set(new Dictionary<string, object?> { ["glowStyle"] = 4 });
+        Assert.Equal(GlowStyle.RadiatePulse, section.Get<AlertSettings>().GlowStyle);
+        section.Set(new Dictionary<string, object?> { ["glowStyle"] = "radiatePulses" }); // unknown: back to the default
+        Assert.Equal(GlowStyle.SoftGlow, section.Get<AlertSettings>().GlowStyle);
     }
 
     [Theory]

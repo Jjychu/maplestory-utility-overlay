@@ -23,6 +23,13 @@ public enum GlowStyle
 
     /// <summary>Like <see cref="Orbit"/> with two spots on opposite sides of the border (half a lap apart), going round together.</summary>
     OrbitTwin,
+
+    /// <summary>
+    /// Like <see cref="Radiate"/> without the steady border: every pulse starts small and bright at the centre of the
+    /// cell and radiates outward to the same tight margin, fading as it reaches the margin's edge, pulse after pulse.
+    /// Added last so saved numbers keep their meaning.
+    /// </summary>
+    RadiatePulse,
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -32,7 +39,8 @@ public static class GlowStyles
     public static IReadOnlyList<(GlowStyle Style, string Label)> All { get; } =
     [
         (GlowStyle.SoftGlow, "Soft glow"),
-        (GlowStyle.Radiate, "Radiate (like the game's flash)"),
+        (GlowStyle.Radiate, "Radiate (steady border + pulses)"),
+        (GlowStyle.RadiatePulse, "Radiate (pulses only, from the centre)"),
         (GlowStyle.Orbit, "Orbit (one spot)"),
         (GlowStyle.OrbitTwin, "Orbit (two spots)"),
     ];
