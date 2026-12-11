@@ -113,6 +113,7 @@ dev/
 
 - Screen-reading only: must not trip anti-cheat or break Nexon's terms of service.
 - The overlay must not steal focus or block clicks to the game.
+- Widgets and the debug view hide while another program has focus (setting "Hide overlay when the game isn't focused", on by default); they stay visible while MapleOverlay's own windows have focus and during edit-layout. Alerts are not affected by this setting.
 - The game must run in windowed or borderless mode: exclusive fullscreen minimizes the game when it loses focus, so it can't be captured or overlaid (confirmed in game).
 - Detection must work at any resolution and UI scale, via player calibration.
 - Low CPU/GPU cost so it doesn't hurt game performance *(inferred)*.

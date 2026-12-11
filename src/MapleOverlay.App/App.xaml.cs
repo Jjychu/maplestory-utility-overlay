@@ -21,6 +21,7 @@ public partial class App : Application
 {
     private ModuleRegistry? _modules;
     private IGameWindowTracker? _gameWindow;
+    private FocusGatedGameWindowTracker? _overlayGate;
     private OverlayController? _overlay;
     private TrayIcon? _tray;
     private SettingsWindow? _settingsWindow;
@@ -59,7 +60,17 @@ public partial class App : Application
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
         _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
-        _overlay = StartOverlay(Settings, _gameWindow, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages));
+        var overlaySettings = Settings.Global(OverlaySettings.SectionKey);
+        AppSettingsPages.Shared.Register("Overlay", () => new OverlaySettingsView(overlaySettings));
+        // Widgets and the debug view follow focus; alerts, calibration and capture keep the plain tracker.
+        _overlayGate = new FocusGatedGameWindowTracker(
+            _gameWindow,
+            new Win32ForegroundWindowReader(),
+            Environment.ProcessId,
+            () => overlaySettings.Get<OverlaySettings>().HideWhenGameNotFocused,
+            () => _overlay?.IsEditingLayout ?? false);
+        _overlay = StartOverlay(Settings, _overlayGate, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages));
+        _overlay.EditLayoutChanged += (_, _) => _overlayGate.Reevaluate();
         _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu()), ShowSettings);
         StartRecalibrationPrompt(Settings, _gameWindow);
         _pipeline.Start();
@@ -79,7 +90,7 @@ public partial class App : Application
     /// <summary>Shows or hides the debug view (region boxes and detector hits over the game).</summary>
     private void ToggleDebugView()
     {
-        _debugWindow ??= new DebugWindow(_gameWindow!, () => DebugSnapshot.Create(_pipeline!.Controller));
+        _debugWindow ??= new DebugWindow(_overlayGate!, () => DebugSnapshot.Create(_pipeline!.Controller));
         _debugWindow.SetActive(!_debugWindow.IsShown);
     }
 
@@ -182,6 +193,7 @@ public partial class App : Application
     {
         _tray?.Dispose();
         _debugWindow?.Close();
+        _overlayGate?.Dispose();
         _pipeline?.Dispose(); // stops capture and the game window tracker
         _overlay?.Dispose(); // stops every module
         base.OnExit(e);

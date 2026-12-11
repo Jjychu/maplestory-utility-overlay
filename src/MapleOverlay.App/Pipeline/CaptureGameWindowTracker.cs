@@ -39,7 +39,7 @@ internal sealed class CaptureGameWindowTracker : IGameWindowTracker
             return GameWindowState.NotFound;
         }
         var bounds = new PixelRect(info.ClientBounds.X, info.ClientBounds.Y, info.ClientBounds.Width, info.ClientBounds.Height);
-        return new GameWindowState(info.IsMinimized ? GameWindowStatus.Minimized : GameWindowStatus.Visible, bounds);
+        return new GameWindowState(info.IsMinimized ? GameWindowStatus.Minimized : GameWindowStatus.Visible, bounds, info.ProcessId);
     }
 
     public void Dispose()

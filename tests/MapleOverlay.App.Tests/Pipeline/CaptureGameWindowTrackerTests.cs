@@ -34,6 +34,12 @@ public class CaptureGameWindowTrackerTests
     }
 
     [Fact]
+    public void Carries_the_game_process_id()
+    {
+        Assert.Equal(1, CaptureGameWindowTracker.ToState(Window()).ProcessId);
+    }
+
+    [Fact]
     public void Maps_missing_and_minimized_windows()
     {
         Assert.Equal(GameWindowState.NotFound, CaptureGameWindowTracker.ToState(null));
