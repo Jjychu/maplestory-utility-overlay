@@ -50,21 +50,21 @@ public class CalibrationProfileStoreTests
     {
         using var temp = new TempDirectory();
         var store = new CalibrationProfileStore(temp.Path);
-        var large720 = new ProfileKey(new PixelSize(1280, 720), "large");
+        var ideal720 = new ProfileKey(new PixelSize(1280, 720), "ideal");
         var key1440 = new ProfileKey(new PixelSize(2560, 1440), "default");
         store.Save(CalibrationProfileTests.Sample());
-        store.Save(new CalibrationProfile(large720, new PixelSize(40, 40), CalibrationProfileTests.Regions720(), []));
+        store.Save(new CalibrationProfile(ideal720, new PixelSize(40, 40), CalibrationProfileTests.Regions720(), []));
         store.Save(new CalibrationProfile(key1440, new PixelSize(64, 64), new Dictionary<string, PixelRect>(), []));
         Directory.CreateDirectory(temp.Combine("not-a-profile"));
         Directory.CreateDirectory(temp.Combine("800x600_default")); // no profile.json
 
         Assert.Equal(
-            ["1280x720_default", "1280x720_large", "2560x1440_default"],
+            ["1280x720_default", "1280x720_ideal", "2560x1440_default"],
             store.ListKeys().Select(k => k.FileName));
         Assert.Equal(
-            ["1280x720_default", "1280x720_large"],
+            ["1280x720_default", "1280x720_ideal"],
             store.KeysForClientSize(new PixelSize(1280, 720)).Select(k => k.FileName));
-        Assert.Equal(new PixelSize(40, 40), store.Load(large720)!.IconSize);
+        Assert.Equal(new PixelSize(40, 40), store.Load(ideal720)!.IconSize);
     }
 
     [Fact]
@@ -73,9 +73,9 @@ public class CalibrationProfileStoreTests
         using var temp = new TempDirectory();
         var store = new CalibrationProfileStore(temp.Path);
         store.Save(CalibrationProfileTests.Sample());
-        Directory.Move(temp.Combine("1280x720_default"), temp.Combine("1280x720_large"));
+        Directory.Move(temp.Combine("1280x720_default"), temp.Combine("1280x720_ideal"));
 
-        Assert.Throws<CalibrationProfileException>(() => store.Load(new ProfileKey(new PixelSize(1280, 720), "large")));
+        Assert.Throws<CalibrationProfileException>(() => store.Load(new ProfileKey(new PixelSize(1280, 720), "ideal")));
     }
 
     [Fact]

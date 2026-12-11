@@ -4,7 +4,7 @@
 {
   "schemaVersion": 1,
   "clientSize": { "width": 2560, "height": 1440 },
-  "uiScale": "large",
+  "uiScale": "ideal",
   "iconSize": { "width": 64, "height": 64 },
   "regions": {
     "buff-bar": { "x": 1740, "y": 0, "width": 820, "height": 215 },

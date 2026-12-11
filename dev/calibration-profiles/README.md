@@ -5,7 +5,7 @@
 | File | Client size | UI scale | Built from |
 |------|-------------|----------|------------|
 | `720p-default.json` | 1280x720 | `default` | `tests/fixtures/screenshots/03_720p_boss-bar_buff-timers.png` |
-| `1440p-large.json` | 2560x1440 | `large` | `tests/fixtures/screenshots/08_1440p_no-boss-bar_cooldowns_buff-timers.png` |
+| `1440p-ideal.json` | 2560x1440 | `ideal` | `tests/fixtures/screenshots/08_1440p_no-boss-bar_cooldowns_buff-timers.png` |
 
 `DevProfileTests` in `tests/MapleOverlay.Calibration.Tests` builds both from their screenshots on every test run, so a wrong coordinate fails CI.
 
@@ -31,7 +31,7 @@ dotnet run --project tools/MapleOverlay.DevProfileTool -- crop <screenshot.png> 
 The definition uses the same JSON as a saved `profile.json`, minus `imageFile` (the tool fills it in). Comments and trailing commas are allowed.
 
 - All rectangles are **client-area pixels**: `x`, `y` is the top-left corner, relative to the top-left of the game's client area (not the screen or the window frame). Screenshots must be of the client area only, at full size.
-- `clientSize` + `uiScale` identify the profile (folder name `<width>x<height>_<uiScale>`). `uiScale` is a short lowercase label (letters, digits, hyphens).
+- `clientSize` + `uiScale` identify the profile (folder name `<width>x<height>_<uiScale>`). `uiScale` is a short lowercase label (letters, digits, hyphens); the game's three UI size options are `default`, `default-filtered` and `ideal`.
 - `iconSize`: one buff/quickslot icon, border included.
 - `regions`: keyed by region id (`buff-bar`, `buff-favorites`, `quickslots`, `boss-hp-bar`, or a feature's own id). `buff-favorites` may be left out if the player doesn't use it.
 - `templates`: `id` (the buff/skill id used in events, e.g. `fatal`), `name`, `searchRegionIds` (regions it is searched in; must exist in `regions`), `sourceRect` (where to crop it from the screenshot).

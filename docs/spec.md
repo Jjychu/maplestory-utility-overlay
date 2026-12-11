@@ -31,6 +31,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 - Must work at any resolution and UI scale.
 - Instead of shipping fixed icon images, the app has a calibration step where the player draws boxes on a screenshot of their game: the buff bar region, the buff favorites region (optional, only if the player uses buff favorites), the quickslot region, the boss HP bar region *(inferred)*, one box marking the icon size, and the skills/buffs they want watched. Templates are captured from the player's own screen, so they match the player's scale.
 - **Buff favorites:** the game lets players pin chosen buffs to a movable "buff favorites" panel, and a pinned buff may show there instead of the main buff bar. Buff detection therefore searches both the buff bar and the favorites region, and a buff counts as present if it is found in either.
+- **UI size options:** the game offers three: "Default ratio", "Default ratio (with filter applied)" and "Ideal ratio", labelled `default`, `default-filtered` and `ideal`. Ideal ratio is slightly bigger than the other two; at 720p all three render the same size.
 - Recalibration is needed when the player changes resolution, UI scale or quickslot layout.
 
 ## Out of scope

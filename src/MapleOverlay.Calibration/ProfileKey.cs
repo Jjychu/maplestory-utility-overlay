@@ -17,7 +17,7 @@ public sealed partial record ProfileKey
         if (uiScale is null || !ValidUiScale().IsMatch(uiScale))
         {
             throw new ArgumentException(
-                $"UI scale '{uiScale}' is invalid: use lowercase letters, digits and single hyphens, e.g. 'default' or 'large'.",
+                $"UI scale '{uiScale}' is invalid: use lowercase letters, digits and single hyphens, e.g. 'default', 'default-filtered' or 'ideal'.",
                 nameof(uiScale));
         }
         ClientSize = clientSize;
@@ -27,7 +27,7 @@ public sealed partial record ProfileKey
     public PixelSize ClientSize { get; }
 
     /// <summary>
-    /// The UI scale as a short label (e.g. <c>default</c>, <c>large</c>). A label rather than a number
+    /// The UI scale as a short label (the game's options: <c>default</c>, <c>default-filtered</c>, <c>ideal</c>). A label rather than a number
     /// because it records the option the player picked in the game, not a measured factor.
     /// </summary>
     public string UiScale { get; }

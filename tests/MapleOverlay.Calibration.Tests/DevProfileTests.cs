@@ -11,7 +11,7 @@ public class DevProfileTests
     public static TheoryData<string, string, int, int, string> Definitions => new()
     {
         { "720p-default.json", "03_720p_boss-bar_buff-timers.png", 1280, 720, "1280x720_default" },
-        { "1440p-large.json", "08_1440p_no-boss-bar_cooldowns_buff-timers.png", 2560, 1440, "2560x1440_large" },
+        { "1440p-ideal.json", "08_1440p_no-boss-bar_cooldowns_buff-timers.png", 2560, 1440, "2560x1440_ideal" },
     };
 
     [Theory]
@@ -56,7 +56,7 @@ public class DevProfileTests
     // issues); with Fatal absent ~77-82. The real detector (T7) must cope with the faded case.
     [Theory]
     [InlineData("720p-default.json", "03_720p_boss-bar_buff-timers.png", "02_720p_quickslot-white-flash-F_no-boss-bar.png", KnownRegions.BuffFavorites)]
-    [InlineData("1440p-large.json", "08_1440p_no-boss-bar_cooldowns_buff-timers.png", "09_1440p_boss-bar_buff-timers.png", KnownRegions.BuffBar)]
+    [InlineData("1440p-ideal.json", "08_1440p_no-boss-bar_cooldowns_buff-timers.png", "09_1440p_boss-bar_buff-timers.png", KnownRegions.BuffBar)]
     public void Fatal_template_is_found_in_another_screenshot(string definition, string source, string other, string regionId)
     {
         var profile = Build(definition, source);
@@ -69,7 +69,7 @@ public class DevProfileTests
 
     [Theory]
     [InlineData("720p-default.json", "03_720p_boss-bar_buff-timers.png", "10_720p_quickslots-at-rest_favorites-no-fatal.png")]
-    [InlineData("1440p-large.json", "08_1440p_no-boss-bar_cooldowns_buff-timers.png", "14_1440p_quickslots-at-rest_favorites-no-fatal.png")]
+    [InlineData("1440p-ideal.json", "08_1440p_no-boss-bar_cooldowns_buff-timers.png", "14_1440p_quickslots-at-rest_favorites-no-fatal.png")]
     public void Fatal_template_is_not_found_where_fatal_is_absent(string definition, string source, string other)
     {
         var profile = Build(definition, source);

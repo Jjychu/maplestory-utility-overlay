@@ -37,9 +37,9 @@ public class GeometryTests
     [Fact]
     public void ProfileKey_file_name_round_trips()
     {
-        var key = new ProfileKey(new PixelSize(2560, 1440), "large");
+        var key = new ProfileKey(new PixelSize(2560, 1440), "ideal");
 
-        Assert.Equal("2560x1440_large", key.FileName);
+        Assert.Equal("2560x1440_ideal", key.FileName);
         Assert.True(ProfileKey.TryParse(key.FileName, out var parsed));
         Assert.Equal(key, parsed);
     }
