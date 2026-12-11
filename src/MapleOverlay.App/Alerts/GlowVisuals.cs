@@ -83,8 +83,17 @@ internal static class GlowMotion
         return (1 + (maxScale - 1) * eased, 0.9 * (1 - p));
     }
 
-    /// <summary>How far round the border (0 to <paramref name="perimeter"/>) the Orbit spot's head is at <paramref name="t"/>.</summary>
-    public static double OrbitDistance(TimeSpan t, double perimeter) => Phase(t, OrbitLap) * perimeter;
+    /// <summary>
+    /// How far round the border (0 to <paramref name="perimeter"/>) the head of spot <paramref name="spot"/> of
+    /// <paramref name="spots"/> is at <paramref name="t"/>: the spots are evenly spaced (two spots: half a lap apart) and
+    /// all go round once per <see cref="OrbitLap"/>.
+    /// </summary>
+    public static double OrbitDistance(TimeSpan t, double perimeter, int spot = 0, int spots = 1)
+    {
+        spots = Math.Max(1, spots);
+        var phase = Phase(t, OrbitLap) + (double)spot / spots;
+        return (phase - Math.Floor(phase)) * perimeter;
+    }
 
     /// <summary>Where <paramref name="t"/> falls in a repeating <paramref name="period"/>, 0 to just under 1.</summary>
     public static double Phase(TimeSpan t, TimeSpan period)
@@ -114,11 +123,29 @@ internal static class GlowVisuals
     private const int OrbitSamples = 60;
     private const int CometDots = 12;
 
-    /// <summary>The Radiate halo's largest scale: it reaches about three quarters of the way to the window edge.</summary>
+    /// <summary>The Radiate halo's blur in pixels: soft, but at most 40 % of the margin so the halo stays tight.</summary>
+    public static double RadiateHaloBlur(GlowGeometry glow) => Math.Max(1, Math.Min(glow.Ring * 2.5, glow.Spread * 0.4));
+
+    /// <summary>The Radiate border's glow in pixels: it sits one ring outside the cell, so it gets what is left of the margin.</summary>
+    public static double RadiateBorderBlur(GlowGeometry glow) => Math.Clamp(glow.Spread - glow.Ring, 2, Math.Max(2, glow.Ring * 3));
+
+    /// <summary>
+    /// The Radiate halo's largest scale: at full size its outer edge plus its blur reaches at most the margin
+    /// (<see cref="GlowGeometry.Spread"/>, from <see cref="GlowLayout.RadiateMarginShare"/>) past the cell edge,
+    /// with 10 % to spare, so it never spreads far onto neighbouring cells.
+    /// </summary>
     public static double RadiateMaxScale(GlowGeometry glow, ClientRect target)
     {
         var side = Math.Max(1, Math.Min(target.Width, target.Height));
-        return (side + 1.5 * glow.Spread) / side;
+        var room = Math.Max(0, glow.Spread - RadiateHaloBlur(glow)) * 0.9;
+        return 1 + 2 * room / side;
+    }
+
+    /// <summary>How far past the cell edge the Radiate halo reaches at its largest, blur included, in pixels.</summary>
+    public static double RadiateHaloReach(GlowGeometry glow, ClientRect target)
+    {
+        var side = Math.Max(1, Math.Min(target.Width, target.Height));
+        return side * (RadiateMaxScale(glow, target) - 1) / 2 + RadiateHaloBlur(glow);
     }
 
     /// <summary>
@@ -145,7 +172,7 @@ internal static class GlowVisuals
                 BorderThickness = new Thickness(ring * 2),
                 CornerRadius = new CornerRadius(ring * 2),
                 BorderBrush = new SolidColorBrush(c),
-                Effect = new BlurEffect { Radius = Math.Max(2, ring * 2.5) },
+                Effect = new BlurEffect { Radius = RadiateHaloBlur(glow) / scale },
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 Opacity = 0,
             };
@@ -189,7 +216,7 @@ internal static class GlowVisuals
             BorderThickness = new Thickness(ring),
             CornerRadius = new CornerRadius(ring * 2),
             BorderBrush = new SolidColorBrush(Lighten(c, 0.45)),
-            Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = Math.Max(4, ring * 3), Opacity = 1 },
+            Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = RadiateBorderBlur(glow) / scale, Opacity = 1 },
         };
         Place(canvas, border, m - ring, m - ring);
         border.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
@@ -197,10 +224,10 @@ internal static class GlowVisuals
     }
 
     /// <summary>
-    /// Orbit: a faint ring round the cell and a bright comet (a head with a fading tail, a quarter of the border long)
-    /// travelling round it, one lap a second.
+    /// Orbit: a faint ring round the cell and <paramref name="spots"/> bright comets (a head with a fading tail, a
+    /// quarter of the border long), evenly spaced, travelling round it together, one lap a second.
     /// </summary>
-    public static UIElement BuildOrbit(AlertColor color, GlowGeometry glow, ClientRect target, double scale)
+    public static UIElement BuildOrbit(AlertColor color, GlowGeometry glow, ClientRect target, double scale, int spots = 1)
     {
         var c = ToColor(color);
         var m = glow.Spread / scale;
@@ -231,6 +258,8 @@ internal static class GlowVisuals
         };
         canvas.Children.Add(comet);
         var head = Lighten(c, 0.5);
+        spots = Math.Max(1, spots);
+        for (var spot = 0; spot < spots; spot++)
         for (var i = CometDots - 1; i >= 0; i--) // tail first, so the head draws on top
         {
             var fade = (double)i / CometDots;
@@ -244,10 +273,11 @@ internal static class GlowVisuals
             };
             comet.Children.Add(dot);
             var behind = i * spacing;
+            var which = spot;
             dot.BeginAnimation(Canvas.LeftProperty, Sampled(GlowMotion.OrbitLap, OrbitSamples,
-                t => path.PointAt(GlowMotion.OrbitDistance(t, path.Perimeter) - behind).X - size / 2));
+                t => path.PointAt(GlowMotion.OrbitDistance(t, path.Perimeter, which, spots) - behind).X - size / 2));
             dot.BeginAnimation(Canvas.TopProperty, Sampled(GlowMotion.OrbitLap, OrbitSamples,
-                t => path.PointAt(GlowMotion.OrbitDistance(t, path.Perimeter) - behind).Y - size / 2));
+                t => path.PointAt(GlowMotion.OrbitDistance(t, path.Perimeter, which, spots) - behind).Y - size / 2));
         }
         return canvas;
     }

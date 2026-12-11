@@ -22,6 +22,10 @@ public class AlertSettingsTests
         var section = new InMemorySettingsSection(AlertSettings.SectionKey);
         section.Set(new AlertSettings { GlowStyle = GlowStyle.Radiate, Volume = 0.2 });
         Assert.Equal(GlowStyle.Radiate, section.Get<AlertSettings>().GlowStyle);
+        section.Set(new AlertSettings { GlowStyle = GlowStyle.OrbitTwin });
+        Assert.Equal(GlowStyle.OrbitTwin, section.Get<AlertSettings>().GlowStyle);
+        section.Set(new Dictionary<string, object?> { ["glowStyle"] = "orbit" }); // files saved before OrbitTwin existed
+        Assert.Equal(GlowStyle.Orbit, section.Get<AlertSettings>().GlowStyle);
         Assert.Contains("\"glowStyle\": \"orbit\"", System.Text.Json.JsonSerializer.Serialize(
             new AlertSettings { GlowStyle = GlowStyle.Orbit }, MapleOverlay.Core.Settings.SettingsJson.Options));
     }
@@ -47,6 +51,7 @@ public class AlertSettingsTests
     [Theory]
     [InlineData("radiate", GlowStyle.Radiate)]
     [InlineData(" ORBIT ", GlowStyle.Orbit)]
+    [InlineData("orbitTwin", GlowStyle.OrbitTwin)]
     [InlineData("SoftGlow", GlowStyle.SoftGlow)]
     [InlineData("nope", null)]
     [InlineData("7", null)]

@@ -20,6 +20,9 @@ public enum GlowStyle
     /// (about one lap a second) over a faint ring.
     /// </summary>
     Orbit,
+
+    /// <summary>Like <see cref="Orbit"/> with two spots on opposite sides of the border (half a lap apart), going round together.</summary>
+    OrbitTwin,
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -30,7 +33,8 @@ public static class GlowStyles
     [
         (GlowStyle.SoftGlow, "Soft glow"),
         (GlowStyle.Radiate, "Radiate (like the game's flash)"),
-        (GlowStyle.Orbit, "Orbit (light circling the cell)"),
+        (GlowStyle.Orbit, "Orbit (one spot)"),
+        (GlowStyle.OrbitTwin, "Orbit (two spots)"),
     ];
 
     /// <summary>The label for <paramref name="style"/>.</summary>

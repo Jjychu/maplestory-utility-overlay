@@ -115,19 +115,59 @@ public class GlowStyleTests
     }
 
     [Fact]
-    public void Radiate_gets_a_wider_window_for_its_outward_halo()
+    public void Radiate_stays_tight_round_the_cell()
     {
         var soft = GlowLayout.For(Area, Cell)!.Value;
         var radiate = GlowLayout.For(Area, Cell, GlowStyle.Radiate)!.Value;
         var orbit = GlowLayout.For(Area, Cell, GlowStyle.Orbit)!.Value;
+        var twin = GlowLayout.For(Area, Cell, GlowStyle.OrbitTwin)!.Value;
 
         Assert.Equal(25, soft.Spread);
-        Assert.Equal(45, radiate.Spread);
+        Assert.Equal(15, radiate.Spread); // 0.3 x the 50 px cell
         Assert.Equal(soft, orbit);
-        Assert.Equal(new PixelRect(100 + 814 - 45, 50 + 640 - 45, 140, 140), radiate.Bounds);
-        // The halo's largest size stays inside the window.
-        var maxScale = GlowVisuals.RadiateMaxScale(radiate, Cell);
-        Assert.True(Cell.Width * maxScale < radiate.Bounds.Width);
+        Assert.Equal(soft, twin);
+        Assert.Equal(new PixelRect(100 + 814 - 15, 50 + 640 - 15, 80, 80), radiate.Bounds);
+        Assert.True(GlowVisuals.RadiateMaxScale(radiate, Cell) > 1); // still pulses outward
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    [InlineData(50)]
+    [InlineData(64)]
+    [InlineData(100)]
+    [InlineData(400)]
+    public void Radiate_halo_and_border_glow_never_pass_the_margin(int side)
+    {
+        var cell = new MapleOverlay.Core.ClientRect(0, 0, side, side);
+        var glow = GlowLayout.For(Area, cell, GlowStyle.Radiate)!.Value;
+
+        Assert.InRange(glow.Spread, GlowLayout.MinRadiateSpread, Math.Max(GlowLayout.MinRadiateSpread, side * GlowLayout.RadiateMarginShare + 0.5));
+        Assert.True(GlowVisuals.RadiateHaloReach(glow, cell) <= glow.Spread);
+        Assert.True(glow.Ring + GlowVisuals.RadiateBorderBlur(glow) <= Math.Max(glow.Spread, glow.Ring + 2));
+        // Every point of the pulse stays within its largest size.
+        var maxScale = GlowVisuals.RadiateMaxScale(glow, cell);
+        for (var ms = 0; ms < 900; ms += 30)
+        {
+            Assert.True(GlowMotion.RadiateHalo(TimeSpan.FromMilliseconds(ms), maxScale).Scale <= maxScale + 1e-9);
+        }
+    }
+
+    [Fact]
+    public void Two_orbit_spots_are_half_a_lap_apart_at_every_moment()
+    {
+        const double perimeter = 187.3;
+        for (var ms = -500; ms <= 2500; ms += 37)
+        {
+            var t = TimeSpan.FromMilliseconds(ms);
+            var first = GlowMotion.OrbitDistance(t, perimeter, 0, 2);
+            var second = GlowMotion.OrbitDistance(t, perimeter, 1, 2);
+            Assert.InRange(first, 0, perimeter);
+            Assert.InRange(second, 0, perimeter);
+            var gap = (second - first + perimeter) % perimeter;
+            Assert.Equal(perimeter / 2, gap, 6);
+            Assert.Equal(GlowMotion.OrbitDistance(t, perimeter), first, 6); // the first spot is the single spot
+        }
     }
 
     [Fact]
@@ -207,7 +247,7 @@ public class GlowStyleTests
             var glow = GlowLayout.For(Area, Cell, style)!.Value;
             var visual = style == GlowStyle.Radiate
                 ? GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25)
-                : GlowVisuals.BuildOrbit(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25);
+                : GlowVisuals.BuildOrbit(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25, style == GlowStyle.OrbitTwin ? 2 : 1);
             var canvas = Assert.IsType<Canvas>(visual);
             Assert.False(canvas.IsHitTestVisible);
             Assert.NotEmpty(canvas.Children);
