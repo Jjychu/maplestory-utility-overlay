@@ -22,8 +22,11 @@ internal enum GameWindowStatus
     Visible,
 }
 
-/// <summary>The game window's status and its client area (the game picture, without borders or title bar).</summary>
-internal sealed record GameWindowState(GameWindowStatus Status, PixelRect ClientBounds)
+/// <summary>
+/// The game window's status and its client area (the game picture, without borders or title bar).
+/// <see cref="ProcessId"/> is the game's process id, or 0 when unknown (stubs, not found).
+/// </summary>
+internal sealed record GameWindowState(GameWindowStatus Status, PixelRect ClientBounds, int ProcessId = 0)
 {
     public static GameWindowState NotFound { get; } = new(GameWindowStatus.NotFound, default);
 

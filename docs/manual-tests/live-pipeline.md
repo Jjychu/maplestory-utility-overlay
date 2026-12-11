@@ -21,7 +21,17 @@ Record the result of each line (pass / fail / notes).
 - [ ] Resize the game window (windowed): the overlay resizes with it. With a new size that has no calibration the tray shows "No calibration: detection off" and the app offers to calibrate (once per size).
 - [ ] Switch back to the calibrated size: detection resumes ("Running") without restarting the app.
 - [ ] Minimize the game: the overlay hides, tray shows "Paused: game minimized", CPU use of MapleOverlay drops to ~0. Restore: the overlay returns and detection resumes.
-- [ ] Alt+Tab to another window and back: the overlay stays on the game and never covers other apps' windows.
+- [ ] Alt+Tab to another window and back: the overlay never covers other apps' windows.
+
+## Overlay focus
+
+- [ ] With a Fatal widget showing (or the edit-layout placeholders), Alt+Tab to a browser: the widgets disappear within about a quarter of a second. Alt+Tab back to the game: they return. Note any lag when focus changes.
+- [ ] Click the MapleOverlay settings window (or the calibration wizard) while the game is behind it: the widgets stay visible. Click the browser again: they hide.
+- [ ] Turn on Edit layout from the tray, then Alt+Tab away: the widgets stay visible and can be dragged. Leave edit mode while another app has focus: they hide.
+- [ ] Settings > Overlay: turn off "Hide overlay when the game isn't focused": widgets stay visible when another app has focus. Turn it on again: they hide when unfocused.
+- [ ] The debug view follows the same rule as the widgets.
+- [ ] With the game unfocused, an alert (banner, flash, sound; use the Test buttons in Settings > Alerts) still appears, and detection keeps running (tray status stays "Running").
+- [ ] Minimized or closed game: the overlay is hidden as before, regardless of the setting.
 
 ## Monitors and display changes
 

@@ -69,6 +69,9 @@ internal sealed class OverlayController : IDisposable
 
     public bool IsEditingLayout { get; private set; }
 
+    /// <summary>Raised after edit-layout mode is turned on or off.</summary>
+    public event EventHandler? EditLayoutChanged;
+
     /// <summary>Starts every enabled module, shows its widget and begins following the game window.</summary>
     public void Start()
     {
@@ -117,6 +120,7 @@ internal sealed class OverlayController : IDisposable
         }
         IsEditingLayout = editing;
         _view.SetEditMode(editing);
+        EditLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Stops following the game window and stops every module.</summary>

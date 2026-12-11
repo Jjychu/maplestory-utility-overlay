@@ -1,0 +1,10 @@
+namespace MapleOverlay.App.Overlay;
+
+/// <summary>Overlay options, saved in the global <see cref="SectionKey"/> section.</summary>
+internal sealed class OverlaySettings
+{
+    public const string SectionKey = "overlay";
+
+    /// <summary>Hide the widgets (and the debug view) while another program has focus. Alerts are unaffected.</summary>
+    public bool HideWhenGameNotFocused { get; set; } = true;
+}
