@@ -14,11 +14,21 @@ public interface IAlertServices
     ISoundService Sound { get; }
 }
 
-/// <summary>A banner styled like the in-game notifier, shown for a few seconds at the configured place.</summary>
+/// <summary>
+/// A banner styled like the in-game notifier (a dark rounded panel, optionally with an icon on the left), shown for
+/// a few seconds at the configured place. Several banners stack there.
+/// </summary>
 public interface IBannerService
 {
-    /// <summary>Shows <paramref name="text"/>. A new banner replaces the one on screen.</summary>
-    void Show(string text);
+    /// <summary>Shows a text-only banner. It replaces the previous banner shown this way (untagged); tagged banners stay.</summary>
+    void Show(string text) => Show(text, icon: null, key: null);
+
+    /// <summary>
+    /// Shows <paramref name="text"/> with <paramref name="icon"/> in a small frame on its left (null: text only).
+    /// A banner with the same <paramref name="key"/> (e.g. the skill id) replaces that banner in place and restarts its
+    /// time; banners with different keys stack. A null key is shared by all untagged banners.
+    /// </summary>
+    void Show(string text, TemplateImageData? icon, string? key);
 }
 
 /// <summary>

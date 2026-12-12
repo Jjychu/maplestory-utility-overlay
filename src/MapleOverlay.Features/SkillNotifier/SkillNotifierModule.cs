@@ -7,7 +7,7 @@ namespace MapleOverlay.Features.SkillNotifier;
 
 /// <summary>
 /// Better skill notifier: the player picks quickslot skills to watch; when one comes off cooldown (the quickslot
-/// detector's <see cref="SkillReady"/>, from the icon's white ready flash) it shows a banner with the skill's name,
+/// detector's <see cref="SkillReady"/>, from the icon's white ready flash) it shows a banner with the skill's icon and "Available",
 /// plays the alert sound and/or glows around the skill's quickslot cell, as chosen per skill. Each watched skill is
 /// a calibration icon (its quickslot cell, boxed inside the quickslot region), so the wizard asks for it and the
 /// detector watches it. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. No overlay widget.
@@ -111,8 +111,8 @@ public sealed class SkillNotifierModule : IFeatureModule
         Alert(skill, timestamp: null);
     }
 
-    /// <summary>The banner text for a skill.</summary>
-    public static string BannerText(WatchedSkill skill) => $"{skill.Name} is ready!";
+    /// <summary>The banner text, like the game's own notifier; the skill is shown by its icon next to it.</summary>
+    public const string BannerText = "Available";
 
     private void OnSkillReady(SkillReady evt)
     {
@@ -140,7 +140,8 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
         if (skill.ShowBanner)
         {
-            alerts.Banner.Show(BannerText(skill));
+            // The player's own calibrated icon of the skill (none: text only); one banner per skill.
+            alerts.Banner.Show(BannerText, _context?.TemplateImages.Get(skill.Id), skill.Id);
         }
         if (skill.Glow && CellOf(skill.Id) is { } cell)
         {

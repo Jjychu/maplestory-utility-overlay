@@ -37,7 +37,7 @@ public sealed class WatchedSkill : INotifyPropertyChanged
         set => Set(ref _id, value?.Trim() ?? "");
     }
 
-    /// <summary>The player's name for the skill, shown on the banner and in the calibration wizard.</summary>
+    /// <summary>The player's name for the skill, shown in the settings list and the calibration wizard (the banner shows the skill's icon).</summary>
     public string Name
     {
         get => _name;

@@ -192,7 +192,9 @@ public sealed class QuickslotPipelineTests : IDisposable
         pipeline.OnFrame(FrameOf(Flash720R, 1.1));
         ui.RunPending();
 
-        Assert.Equal(["Ultimate is ready!"], alerts.Banners);
+        Assert.Equal(["Available"], alerts.Banners);
+        Assert.Equal([SkillId], alerts.BannerKeys);
+        Assert.NotNull(Assert.Single(alerts.BannerIcons)); // the calibrated template
         Assert.Equal(1, alerts.Sounds);
         Assert.Equal((new ClientRect(814, 640, 32, 32), AlertColor.DefaultGlow), Assert.Single(alerts.Glows));
         Assert.Equal(SkillId, Assert.Single(alerts.GlowSkillIds));

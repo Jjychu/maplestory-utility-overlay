@@ -10,7 +10,7 @@
         <TextBlock Text="Add a skill to watch" />
         <DockPanel Margin="0,2,0,4">
             <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add" Padding="10,0" Margin="6,0,0,0" Click="OnAddClick" />
-            <TextBox x:Name="NewSkillName" ToolTip="A name for the skill, shown on the banner" KeyDown="OnNewSkillKeyDown" />
+            <TextBox x:Name="NewSkillName" ToolTip="A name for the skill, shown in the calibration wizard" KeyDown="OnNewSkillKeyDown" />
         </DockPanel>
         <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"
                    Text="After adding a skill, open Calibrate... from the tray icon: it asks you to box the quickslots once, then the skill's quickslot cell (place the box on the skill's icon while it is ready, not on cooldown). Moving the skill to another quickslot means boxing it again." />
@@ -25,7 +25,7 @@
                                 <Button DockPanel.Dock="Right" Content="Remove" Padding="8,0" Margin="6,0,0,0" Tag="{Binding}" Click="OnRemoveClick" />
                                 <Button DockPanel.Dock="Right" Content="Test" Padding="8,0" Margin="6,0,0,0" Tag="{Binding}" Click="OnTestClick"
                                         ToolTip="Fire this skill's alerts now" />
-                                <TextBox Text="{Binding Name}" ToolTip="The skill's name, shown on the banner" />
+                                <TextBox Text="{Binding Name}" ToolTip="The skill's name, shown in the calibration wizard" />
                             </DockPanel>
                             <TextBlock Margin="0,3,0,3">
                                 <TextBlock.Style>
