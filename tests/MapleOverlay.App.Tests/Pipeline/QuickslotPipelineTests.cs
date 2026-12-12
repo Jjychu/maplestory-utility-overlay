@@ -133,6 +133,8 @@ public sealed class QuickslotPipelineTests : IDisposable
 
         Assert.Null(thresholds.ValidOverride);
         Assert.Null(thresholds.For("1280x720_default", SkillId));
+        Assert.Equal(QuickslotWatchConfig.DefaultUsedDropShare, thresholds.ValidUsedDropShare);
+        Assert.Equal(QuickslotWatchConfig.DefaultUsedFrames, thresholds.ValidUsedFrames);
     }
 
     [Fact]
@@ -193,6 +195,52 @@ public sealed class QuickslotPipelineTests : IDisposable
         Assert.Equal(["Ultimate is ready!"], alerts.Banners);
         Assert.Equal(1, alerts.Sounds);
         Assert.Equal((new ClientRect(814, 640, 32, 32), AlertColor.DefaultGlow), Assert.Single(alerts.Glows));
+        Assert.Equal(SkillId, Assert.Single(alerts.GlowSkillIds));
+
+        // The player uses the skill: the cell darkens (cooldown overlay) for a few frames and the glow is stopped.
+        pipeline.OnFrame(FrameOf(Rest720, 1.2));
+        pipeline.OnFrame(FrameOf(Rest720, 1.3));
+        for (var i = 0; i < QuickslotWatchConfig.DefaultUsedFrames; i++)
+        {
+            pipeline.OnFrame(Darkened(FrameOf(Rest720, 1.4 + i * 0.1), CellR, 0.6));
+        }
+        ui.RunPending();
+
+        Assert.Equal([SkillId], alerts.CancelledGlows);
+        Assert.Single(alerts.Banners); // banner and sound unchanged
+        Assert.Equal(1, alerts.Sounds);
         module.Stop();
+    }
+
+    [Fact]
+    public void The_used_darkening_and_frame_count_come_from_the_thresholds_file()
+    {
+        WriteThresholds("""{ "usedDropShare": 0.2, "usedFrames": 5 }""");
+        var config = DetectorFactory.QuickslotConfig(Profile(Template(SkillId, CellR)), QuickslotThresholds.Load(_root));
+        Assert.Equal(0.2, config.UsedDropShare);
+        Assert.Equal(5, config.UsedFrames);
+
+        WriteThresholds("""{ "usedDropShare": 1.5, "usedFrames": 0 }""");
+        var defaults = DetectorFactory.QuickslotConfig(Profile(Template(SkillId, CellR)), QuickslotThresholds.Load(_root));
+        Assert.Equal(QuickslotWatchConfig.DefaultUsedDropShare, defaults.UsedDropShare);
+        Assert.Equal(QuickslotWatchConfig.DefaultUsedFrames, defaults.UsedFrames);
+    }
+
+    /// <summary><paramref name="frame"/> with the pixels inside <paramref name="box"/> scaled by <paramref name="factor"/> (a cooldown overlay stand-in).</summary>
+    private static CapturedFrame Darkened(CapturedFrame frame, CalRect box, double factor)
+    {
+        var pixels = frame.Pixels.ToArray();
+        for (var y = box.Y; y < box.Y + box.Height; y++)
+        {
+            for (var x = box.X; x < box.X + box.Width; x++)
+            {
+                var i = y * frame.Stride + x * 4;
+                for (var c = 0; c < 3; c++)
+                {
+                    pixels[i + c] = (byte)(pixels[i + c] * factor);
+                }
+            }
+        }
+        return new CapturedFrame(frame.Width, frame.Height, frame.Stride, pixels, frame.Timestamp);
     }
 }

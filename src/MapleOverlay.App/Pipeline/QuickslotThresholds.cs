@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using MapleOverlay.Core.Settings;
+using MapleOverlay.Vision.Quickslot;
 
 namespace MapleOverlay.App.Pipeline;
 
@@ -11,9 +12,13 @@ namespace MapleOverlay.App.Pipeline;
 /// <code>
 /// {
 ///   "thresholdOverride": null,
+///   "usedDropShare": 0.12,
+///   "usedFrames": 3,
 ///   "profiles": { "1280x720_default": { "skill-notifier-1": 172.5 } }
 /// }
 /// </code>
+/// <c>usedDropShare</c> and <c>usedFrames</c> (both optional) tune when a ready skill counts as used: its cell must get
+/// that much darker than while ready for that many frames in a row.
 /// <c>thresholdOverride</c> (a mean grey level, 0-255 exclusive of 0) replaces every cell's threshold when set, so a
 /// player can fix a bad calibration by hand. <c>profiles</c> holds per-cell thresholds from
 /// <c>ReadyFlashCalibrator</c>, keyed by profile folder name and skill (template) id; nothing writes them yet, so
@@ -28,6 +33,22 @@ internal sealed class QuickslotThresholds
 
     /// <summary>Calibrated thresholds: profile folder name (e.g. <c>1280x720_default</c>) to skill id to threshold.</summary>
     public Dictionary<string, Dictionary<string, double>> Profiles { get; set; } = [];
+
+    /// <summary>
+    /// How much darker than its ready level a ready cell must get to count as used (0-1 exclusive, e.g. 0.12 = 12 %);
+    /// null or invalid uses the detector's default.
+    /// </summary>
+    public double? UsedDropShare { get; set; }
+
+    /// <summary>How many frames in a row the cell must stay that dark (1-30); null or invalid uses the detector's default.</summary>
+    public int? UsedFrames { get; set; }
+
+    /// <summary>The used darkening if usable, else the detector's default.</summary>
+    public double ValidUsedDropShare =>
+        UsedDropShare is { } d && double.IsFinite(d) && d > 0 && d < 1 ? d : QuickslotWatchConfig.DefaultUsedDropShare;
+
+    /// <summary>The used frame count if usable, else the detector's default.</summary>
+    public int ValidUsedFrames => UsedFrames is >= 1 and <= 30 and var n ? n : QuickslotWatchConfig.DefaultUsedFrames;
 
     /// <summary>No override, no calibrated thresholds.</summary>
     public static QuickslotThresholds Default => new();
