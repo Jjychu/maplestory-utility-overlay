@@ -144,6 +144,12 @@ public class AlertSettingsTests
         Assert.Equal(GlowStyle.Orbit, Assert.Single(fake.GlowStyles));
         alerts.Sound.Play();
         Assert.Equal(["hi"], fake.Banners);
+        Assert.Null(Assert.Single(fake.BannerIcons)); // a text-only banner is untagged
+        Assert.Null(Assert.Single(fake.BannerKeys));
+        var icon = new TemplateImageData(1, 1, new byte[4]);
+        alerts.Banner.Show("Available", icon, "skill-notifier-1");
+        Assert.Same(icon, fake.BannerIcons[1]);
+        Assert.Equal("skill-notifier-1", fake.BannerKeys[1]);
         Assert.Equal(1, fake.Flashes);
         Assert.Equal((new ClientRect(1, 2, 3, 4), AlertColor.DefaultGlow), Assert.Single(fake.Glows));
         Assert.Equal(1, fake.Sounds);

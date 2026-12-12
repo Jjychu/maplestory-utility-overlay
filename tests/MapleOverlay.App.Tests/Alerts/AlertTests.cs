@@ -29,6 +29,103 @@ public class BannerLayoutTests
         Assert.Equal(new PixelPoint(148, 98), BannerLayout.Position(Area, 400, 100, BannerPlacement.TopLeft, 2));
         Assert.Equal(new PixelPoint(100, 50), BannerLayout.Position(new PixelRect(100, 50, 200, 50), 400, 100, BannerPlacement.BottomRight));
     }
+
+    [Theory]
+    [InlineData(BannerPlacement.TopLeft, 0)]
+    [InlineData(BannerPlacement.MiddleLeft, 0)]
+    [InlineData(BannerPlacement.BottomLeft, 0)]
+    [InlineData(BannerPlacement.TopCenter, 1)]
+    [InlineData(BannerPlacement.Center, 1)]
+    [InlineData(BannerPlacement.BottomCenter, 1)]
+    [InlineData(BannerPlacement.TopRight, 2)]
+    [InlineData(BannerPlacement.BottomRight, 2)]
+    public void Stacked_banners_line_up_on_the_placements_side(BannerPlacement placement, int column)
+    {
+        Assert.Equal(column, BannerLayout.Column(placement));
+    }
+
+    [Fact]
+    public void Banner_size_follows_the_game_window_height_like_the_games_notifier()
+    {
+        var m720 = BannerMetrics.For(720);
+        Assert.Equal(42, m720.Height);
+        Assert.Equal(189, m720.MinWidth);
+        Assert.Equal(34, m720.IconSize);
+        Assert.Equal(21.8, m720.FontSize, 6);
+        Assert.True(m720.Gap is >= 2 and < 10);
+
+        var m1440 = BannerMetrics.For(1440);
+        Assert.Equal(84, m1440.Height); // twice the game window, twice the banner
+        Assert.Equal(2 * m720.MinWidth, m1440.MinWidth);
+        Assert.InRange(m1440.IconSize, 2 * m720.IconSize - 1, 2 * m720.IconSize + 1);
+        Assert.True(m1440.Gap > m720.Gap);
+
+        // Tiny or huge areas stay usable.
+        Assert.Equal(BannerMetrics.MinHeight, BannerMetrics.For(0).Height);
+        Assert.Equal(BannerMetrics.MaxHeight, BannerMetrics.For(100_000).Height);
+        Assert.All(new[] { 0, 300, 720, 1080, 2160 }.Select(BannerMetrics.For), m =>
+        {
+            Assert.True(m.IconSize < m.Height);
+            Assert.True(m.FontSize < m.Height);
+            Assert.True(m.MinWidth < m.MaxWidth);
+            Assert.True(m.Border >= 1);
+        });
+    }
+
+    [Fact]
+    public void One_banner_per_key_replaced_in_place_and_different_keys_stack_oldest_first()
+    {
+        var stack = new BannerStack<object>();
+        object a1 = new(), b = new(), a2 = new(), text1 = new(), text2 = new();
+
+        Assert.Null(stack.Put("skill-a", a1));
+        Assert.Null(stack.Put("skill-b", b));
+        Assert.Same(a1, stack.Put("skill-a", a2)); // the same skill again replaces its own banner, in place
+        Assert.Equal(["skill-a", "skill-b"], stack.Items.Select(i => i.Key));
+        Assert.Same(a2, stack.Items[0].Item);
+
+        // Untagged (text-only callers such as the Alerts page test) replace each other, and stack with the skills.
+        Assert.Null(stack.Put(null, text1));
+        Assert.Same(text1, stack.Put(null, text2));
+        Assert.Equal(3, stack.Count);
+
+        // A replaced banner's timer can't remove its successor; each banner leaves on its own.
+        Assert.False(stack.Remove(a1));
+        Assert.True(stack.Remove(b));
+        Assert.Equal(new[] { a2, text2 }, stack.Items.Select(i => i.Item));
+    }
+
+    [Fact]
+    public void Banner_panel_has_the_icon_on_the_left_and_the_text_in_the_rest()
+    {
+        StaThread.Run(() =>
+        {
+            var metrics = BannerMetrics.For(720);
+            var icon = FakeTemplateImages.Solid(32, 32, 10, 20, 30);
+            var plate = Assert.IsType<Border>(BannerService.BuildContent("Available", icon, metrics, 1.25));
+            Assert.False(plate.IsHitTestVisible);
+            Assert.Equal(42 / 1.25, plate.MinHeight, 6);
+            Assert.Equal(189 / 1.25, plate.MinWidth, 6);
+            Assert.True(((System.Windows.Media.SolidColorBrush)plate.BorderBrush).Color.A < 0xFF); // thin, lighter, see-through
+            Assert.True(plate.Background.Opacity <= 1);
+
+            var grid = Assert.IsType<Grid>(plate.Child);
+            var frame = Assert.Single(grid.Children.OfType<Border>());
+            Assert.Equal(0, Grid.GetColumn(frame));
+            Assert.Equal(34 / 1.25, frame.Width, 6);
+            Assert.IsType<System.Windows.Controls.Image>(frame.Child);
+            var text = Assert.Single(grid.Children.OfType<TextBlock>());
+            Assert.Equal(1, Grid.GetColumn(text));
+            Assert.Equal("Available", text.Text);
+            Assert.Equal(System.Windows.FontWeights.Bold, text.FontWeight);
+            Assert.Equal(System.Windows.TextAlignment.Center, text.TextAlignment);
+
+            // No icon (or an unusable one): the same panel with text only, as text-only callers get.
+            var plain = Assert.IsType<Border>(BannerService.BuildContent("Fatal ready", null, metrics));
+            Assert.Empty(((Grid)plain.Child).Children.OfType<Border>());
+            Assert.Null(BannerService.ToImage(new MapleOverlay.Core.TemplateImageData(4, 4, new byte[3])));
+        });
+    }
 }
 
 public class GlowLayoutTests

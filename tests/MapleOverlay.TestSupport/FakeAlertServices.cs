@@ -24,7 +24,18 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     public int Sounds { get; private set; }
 
-    void IBannerService.Show(string text) => Banners.Add(text);
+    /// <summary>The icon of every banner shown, in the same order as <see cref="Banners"/> (null = text only).</summary>
+    public List<TemplateImageData?> BannerIcons { get; } = [];
+
+    /// <summary>The key of every banner shown, in the same order as <see cref="Banners"/> (null = untagged).</summary>
+    public List<string?> BannerKeys { get; } = [];
+
+    void IBannerService.Show(string text, TemplateImageData? icon, string? key)
+    {
+        Banners.Add(text);
+        BannerIcons.Add(icon);
+        BannerKeys.Add(key);
+    }
 
     /// <summary>The tag of every glow asked for, in the same order as <see cref="Glows"/> (null = untagged).</summary>
     public List<string?> GlowSkillIds { get; } = [];

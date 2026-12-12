@@ -69,9 +69,43 @@ public class SkillNotifierModuleTests
 
         Publish(new SkillReady(skill.Id, _clock.Now));
 
-        Assert.Equal(["Ultimate is ready!"], _alerts.Banners);
+        Assert.Equal(["Available"], _alerts.Banners);
         Assert.Equal(1, _alerts.Sounds);
         Assert.Equal((CellR, new AlertColor(0x33, 0xB5, 0xFF)), Assert.Single(_alerts.Glows));
+    }
+
+    [Fact]
+    public void The_banner_is_the_skills_own_icon_and_Available_one_per_skill()
+    {
+        StartModule();
+        var a = _module.Settings.AddSkill("A")!;
+        var b = _module.Settings.AddSkill("B")!;
+        var iconA = Cell(CellR);
+        _images.Set(a.Id, iconA);
+        _images.Set(b.Id, Cell(CellF));
+
+        Publish(new SkillReady(a.Id, _clock.Now));
+        Publish(new SkillReady(b.Id, _clock.Now));
+        Publish(new SkillReady(a.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+
+        Assert.Equal(["Available", "Available", "Available"], _alerts.Banners);
+        Assert.Same(iconA, _alerts.BannerIcons[0]); // the player's calibrated template for that skill
+        Assert.Equal(CellF, _alerts.BannerIcons[1]!.Source);
+        // Keyed by skill: the banner service replaces a skill's own banner and stacks different skills.
+        Assert.Equal(new string?[] { a.Id, b.Id, a.Id }, _alerts.BannerKeys);
+    }
+
+    [Fact]
+    public void Without_a_calibrated_icon_the_banner_is_text_only()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Equal(["Available"], _alerts.Banners);
+        Assert.Null(Assert.Single(_alerts.BannerIcons));
+        Assert.Equal(skill.Id, Assert.Single(_alerts.BannerKeys));
     }
 
     [Fact]
