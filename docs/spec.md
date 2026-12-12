@@ -1,6 +1,6 @@
 # MapleStory Utility Overlay — Spec
 
-_Last updated: 2026-12-11. Written from an interview with the maintainer; the repo had no code yet. Items marked *(inferred)* are assumptions and need confirming._
+_Last updated: 2026-12-12. Written from an interview with the maintainer; the repo had no code yet. Items marked *(inferred)* are assumptions and need confirming._
 
 ## Purpose
 
@@ -46,6 +46,11 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 - **Buff favorites:** the game lets players pin chosen buffs to a movable "buff favorites" panel, and a pinned buff may show there instead of the main buff bar. Buff detection therefore searches both the buff bar and the favorites region, and a buff counts as present if it is found in either.
 - **UI size options:** the game offers three: "Default ratio", "Default ratio (with filter applied)" and "Ideal ratio", labelled `default`, `default-filtered` and `ideal`. Ideal ratio is slightly bigger than the other two; at 720p all three render the same size.
 - Recalibration is needed when the player changes resolution, UI scale or quickslot layout.
+- **Planned (agreed 2026-12-12):** the UI layout follows fixed rules from client size and UI size (Default/filter: scale max(1, H/768); Ideal: max(1, floor(H/720)); quickslot bar anchored right or left, 1280x720 stored separately), so the quickslot grid is computed rather than boxed, and watched skills are stored by slot. See [briefs/characters-and-slot-skills.md](briefs/characters-and-slot-skills.md).
+
+## Characters *(planned, agreed 2026-12-12)*
+
+- A character holds only the skill notifier's watched skills and their per-skill options; everything else is shared. The player switches characters manually (tray submenu now, a hotkey-opened switcher later). A new character starts empty or as a copy. Character names stay on the player's PC.
 - **Wizard (T12):** opened from the tray ("Calibrate..."). It takes a screenshot of the game (or a PNG from disk), asks the player for the in-game UI size, then one box per region, the icon-size box and one box per icon required by the enabled modules, and saves the profile for that client size + UI size. It offers to calibrate when the game's client size has no usable profile or an enabled module needs more; at 1280x720 the three UI sizes share one profile. Icons must be boxed from a fresh, undarkened icon.
 - **Calibration prompt:** the question appears in front of the game and has a "Don't ask again for this resolution" box, unticked by default. The game changes resolution on the character select screen and in the cash shop; those are real resolutions a player may play at, so every uncalibrated size asks until the player ticks the box. Ticking it silences that client size only (saved in the settings file). The General settings page can turn the prompt off entirely and forget the silenced sizes. The tray still shows "No calibration: detection off" and Calibrate... still works.
 
@@ -117,6 +122,7 @@ dev/
 - `FeatureModule`: id, name, enabled, settings, widget.
 - `CalibrationProfile`: resolution, UI scale, buff bar region, buff favorites region (optional), quickslot region, boss HP bar region, icon size, captured templates.
 - `IconTemplate`: id, name, reference image captured during calibration, the region it's found in (buff regions / quickslot).
+- `Character` *(planned)*: id, name, watched skills.
 - `WatchedSkill`: id (`skill-notifier-<n>`, also the calibration icon id of its quickslot cell), name, banner on/off, sound on/off, glow on/off, glow colour, glow style, glow until used on/off. The skill notifier's settings also hold the "glow until used" safety limit in seconds.
 - `FatalState`: last trigger time; next trigger = last trigger + 30 s.
 - `WatchedBuff` (rebuff): icon template, warn-before seconds (set by player).
