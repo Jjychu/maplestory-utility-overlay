@@ -21,6 +21,7 @@ Record the result of each line (pass / fail / notes).
 - [ ] Resize the game window (windowed): the overlay resizes with it. With a new size that has no calibration the tray shows "No calibration: detection off" and the app offers to calibrate (once per size).
 - [ ] Switch back to the calibrated size: detection resumes ("Running") without restarting the app.
 - [ ] Minimize the game: the overlay hides, tray shows "Paused: game minimized", CPU use of MapleOverlay drops to ~0. Restore: the overlay returns and detection resumes.
+- [ ] Minimize the game (after it has been on screen once), then in Settings > Skill notifier change a watched skill's settings: it stays calibrated. Press Test: banner (with the skill's icon) and sound, but no glow anywhere on the desktop. Repeat with the game closed. Restore and Test: the glow is on the skill's quickslot cell.
 - [ ] Alt+Tab to another window and back: the overlay never covers other apps' windows.
 
 ## Overlay focus

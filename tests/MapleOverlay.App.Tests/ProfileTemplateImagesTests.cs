@@ -3,6 +3,7 @@ using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.Calibration;
 using MapleOverlay.Calibration.Wizard;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using AppRect = MapleOverlay.App.Overlay.PixelRect;
@@ -43,20 +44,74 @@ public class ProfileTemplateImagesTests : IDisposable
         Assert.Equal(4, image.Width);
         Assert.Equal(4, image.Height);
         Assert.Equal(10, image.Bgra.Span[0]);
-        Assert.Equal(new MapleOverlay.Core.ClientRect(0, 0, 4, 4), image.Source); // where it was boxed, for glow alerts
+        Assert.Equal(new ClientRect(0, 0, 4, 4), image.Source); // where it was boxed, for glow alerts
     }
 
     [Fact]
-    public void Returns_null_without_a_profile_or_template_or_game_window()
+    public void Returns_null_without_a_profile_or_template()
     {
         using var images = Create();
         Assert.Null(images.Get("fatal")); // no profile
 
         SaveProfile(1280, 720, "default", "other", 1);
         Assert.Null(images.Get("fatal")); // no such template
+    }
 
-        _window.Update(GameWindowState.NotFound);
-        Assert.Null(images.Get("other")); // game not found
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Uses_the_last_visible_client_size_while_the_game_is_minimized_or_closed(bool closed)
+    {
+        var status = closed ? GameWindowStatus.NotFound : GameWindowStatus.Minimized;
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        SaveProfile(1920, 1080, "default", "fatal", 20);
+        using var images = Create();
+        var raised = 0;
+        images.Changed += (_, _) => raised++;
+        _window.Update(Visible(1920, 1080));
+
+        _window.Update(new GameWindowState(status, default));
+
+        Assert.Equal(20, images.Get("fatal")!.Bgra.Span[0]);
+        Assert.Equal(1, raised); // only the size change
+
+        _window.Update(Visible(1280, 720));
+        Assert.Equal(2, raised);
+        _window.Update(new GameWindowState(status, default));
+        Assert.Equal(10, images.Get("fatal")!.Bgra.Span[0]);
+    }
+
+    [Fact]
+    public void A_calibration_saved_while_the_game_is_minimized_is_found()
+    {
+        using var images = Create();
+        _window.Update(new GameWindowState(GameWindowStatus.Minimized, new AppRect(0, 0, 1280, 720)));
+        TemplateImageData? seen = null;
+        images.Changed += (_, _) => seen = images.Get("fatal");
+
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        images.NotifyProfileChanged();
+
+        Assert.NotNull(seen);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Has_nothing_until_the_game_has_been_visible_once(bool closed)
+    {
+        var status = closed ? GameWindowStatus.NotFound : GameWindowStatus.Minimized;
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        _window.Update(new GameWindowState(status, default));
+        using var images = Create();
+        var raised = 0;
+        images.Changed += (_, _) => raised++;
+
+        Assert.Null(images.Get("fatal"));
+
+        _window.Update(Visible(1280, 720));
+        Assert.Equal(1, raised);
+        Assert.NotNull(images.Get("fatal"));
     }
 
     [Fact]
