@@ -28,7 +28,7 @@ Record the result of each line (pass / fail / notes).
 - [ ] With a Fatal widget showing (or the edit-layout placeholders), Alt+Tab to a browser: the widgets disappear within about a quarter of a second. Alt+Tab back to the game: they return. Note any lag when focus changes.
 - [ ] Click the MapleOverlay settings window (or the calibration wizard) while the game is behind it: the widgets stay visible. Click the browser again: they hide.
 - [ ] Turn on Edit layout from the tray, then Alt+Tab away: the widgets stay visible and can be dragged. Leave edit mode while another app has focus: they hide.
-- [ ] Settings > Overlay: turn off "Hide overlay when the game isn't focused": widgets stay visible when another app has focus. Turn it on again: they hide when unfocused.
+- [ ] Settings > General: turn off "Hide overlay when the game isn't focused": widgets stay visible when another app has focus. Turn it on again: they hide when unfocused.
 - [ ] The debug view follows the same rule as the widgets.
 - [ ] With the game unfocused, new banners and sounds still appear (a banner raised while unfocused stays for its normal time), and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Settings > Alerts still glow, since the settings window counts as focused.
 - [ ] Minimized or closed game: the overlay is hidden as before, regardless of the setting.
@@ -110,16 +110,31 @@ Needs a watched skill with its quickslot cell calibrated (Settings > Skill notif
 - [ ] With a glow showing (either mode), minimize the game, close it, or turn Detection off in the tray: the glow stops. Save a calibration from the wizard: the glow stops.
 - [ ] With a glow showing, remove the skill or untick "Glow around the cell": the glow stops. Other skills' glows keep going.
 - [ ] The Test button on a "Glow until used" skill shows a glow of the Alerts page length (it doesn't wait for a use).
-- [ ] Focus loss: with a glow showing (fixed-length and "Glow until used"), Alt+Tab to a browser: the glow goes almost at once (within about a quarter of a second, including the focus check). Banners keep showing. Repeat with Settings > Overlay > "Hide overlay when the game isn't focused" turned off: the glow still stops.
+- [ ] Focus loss: with a glow showing (fixed-length and "Glow until used"), Alt+Tab to a browser: the glow goes almost at once (within about a quarter of a second, including the focus check). Banners keep showing. Repeat with Settings > General > "Hide overlay when the game isn't focused" turned off: the glow still stops.
 - [ ] With a glow showing, click the MapleOverlay settings window: the glow keeps going (own windows don't count as losing focus).
 - [ ] Alt+Tab to another app just before a "Glow until used" skill comes off cooldown: banner, sound and glow still appear, and the glow fades after the Alerts page's glow length instead of staying.
 - [ ] Test buttons (Settings > Skill notifier and Settings > Alerts) still show their glow while the settings window is in front.
 - [ ] If the glow ever stops right after the flash without the skill being used, note it: box the skill's cell again while the icon is at rest and retest.
 
+## Calibration prompt
+
+- [ ] Go to character select and the cash shop (or resize the game) at sizes with no calibration: each new size asks, in front of the game, with "Don't ask again for this resolution" unticked. Answer No without ticking, restart the app: it asks again.
+- [ ] Tick the box (with Yes or No): that size never asks again, also after a restart; a different size still asks; the tray shows "No calibration: detection off" at the silenced size and Calibrate... works there.
+- [ ] Settings > General lists the silenced sizes. "Forget silenced resolutions": the next time the game is at one of them it asks again.
+- [ ] Untick "Ask me to calibrate when the game needs it": no size asks. Tick it again: the next new size asks.
+
+## Settings pages
+
+- [ ] Drag the settings window to its smallest size: on every page nothing is cut off (custom sound row, colour swatches, buttons).
+- [ ] Alerts: each group's test buttons and "Test all alerts" work; sliders show their values (glow length in seconds); each reset changes only its group, and "Reset banner settings" keeps the dragged spot and size (choose Custom to see it).
+- [ ] Skill notifier: with "Glow around the cell" unticked, glow style, colour and "Glow until used" are greyed out; "Reset glow style and colour" keeps the other choices.
+- [ ] A settings file with `fatal.enabled: false` from the previous version: the Fatal tracker is unticked under tray > Modules, and ticking it brings it back and stays after a restart.
+- [ ] Alerts > Glow > "Fade-out when stopped early": at 0 ms a used skill's glow vanishes at once, at 1000 ms it visibly fades; banners and the glow's normal end are unchanged.
+
 ## Window order
 
 - [ ] With the game full screen or borderless and a widget showing, open tray > Settings...: the settings window is drawn above the overlay and the game, widgets and tint don't cover it. Do the same for tray > Calibrate... Open Settings again while it is already open (or minimized): it comes to the front.
-- [ ] Trigger the recalibration prompt (launch at a new resolution, or delete the profile folder under AppData\MapleOverlay and start the app with the game running): the Yes/No box appears in front of the game without alt-tab or minimizing, and answering it works. Yes opens the wizard, in front.
+- [ ] Trigger the recalibration prompt (launch at a new resolution, or delete the profile folder under AppData\MapleOverlay and start the app with the game running): the calibration question (Yes / No) appears in front of the game without alt-tab or minimizing, and answering it works. Yes opens the wizard, in front.
 - [ ] If feasible (lower the version in the csproj, or temporarily point at a test release), the update prompt also appears in front of the game.
 - [ ] After closing these windows the overlay still never takes focus and clicks still pass through to the game.
 
