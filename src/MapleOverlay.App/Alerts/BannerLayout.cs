@@ -38,6 +38,112 @@ internal static class BannerLayout
         _ => 1,
     };
 
+    /// <summary>Which band a placement's row is in: 0 top, 1 middle, 2 bottom.</summary>
+    public static int Row(BannerPlacement placement) => placement switch
+    {
+        BannerPlacement.MiddleLeft or BannerPlacement.Center or BannerPlacement.MiddleRight => 1,
+        BannerPlacement.BottomLeft or BannerPlacement.BottomCenter or BannerPlacement.BottomRight => 2,
+        _ => 0,
+    };
+
+    /// <summary>
+    /// Newer banners in <see cref="BannerCombine.Overlap"/> mode sit this share of the panel height further along
+    /// than the one before, so a strip of the earlier banner (its top or bottom edge) still shows.
+    /// </summary>
+    public const double OverlapShare = 0.3;
+
+    /// <summary>
+    /// The banner's spot: a reference banner (<see cref="BannerMetrics.MinWidth"/> x <see cref="BannerMetrics.Height"/>,
+    /// the size of the edit-layout placeholder) in pixels relative to the client area's top-left, plus the side
+    /// banners of other widths line up on (column) and the direction a group grows from (row). A preset placement
+    /// uses its own column and row; a custom position (<see cref="BannerPlacement.Custom"/> with a saved spot) is
+    /// clamped inside the area and takes the column and row of the third of the area its centre is in, so a banner
+    /// dragged to the right edge grows to the left and one near the bottom stacks upwards. Custom without a saved
+    /// spot is <see cref="BannerPlacement.TopCenter"/>.
+    /// </summary>
+    public static BannerAnchor Anchor(
+        int areaWidth, int areaHeight, BannerMetrics metrics, BannerPlacement placement, PixelPoint? custom, double scale = 1)
+    {
+        var w = metrics.MinWidth;
+        var h = metrics.Height;
+        if (placement == BannerPlacement.Custom && custom is { } spot)
+        {
+            var x = Math.Clamp(spot.X, 0, Math.Max(0, areaWidth - w));
+            var y = Math.Clamp(spot.Y, 0, Math.Max(0, areaHeight - h));
+            return new BannerAnchor(new PixelRect(x, y, w, h), Third(x + w / 2.0, areaWidth), Third(y + h / 2.0, areaHeight));
+        }
+        if (placement == BannerPlacement.Custom || !Enum.IsDefined(placement))
+        {
+            placement = BannerPlacement.TopCenter;
+        }
+        var p = Position(new PixelRect(0, 0, areaWidth, areaHeight), w, h, placement, scale);
+        return new BannerAnchor(new PixelRect(p.X, p.Y, w, h), Column(placement), Row(placement));
+    }
+
+    /// <summary>
+    /// Where each banner goes (top-left, pixels relative to the client area), oldest first, for banners of the given
+    /// sizes at <paramref name="anchor"/>. Stacked: one after another with <paramref name="gap"/> between them;
+    /// Overlap: each newer one <paramref name="overlapStep"/> further along (drawn on top by the caller); OnTop: all
+    /// at the spot. The group starts at the spot's top (row 0), is centred on it (row 1) or ends at its bottom (row 2),
+    /// so with bottom placements newer banners appear at the spot and older ones move up. Each banner is lined up with
+    /// the spot by the column (left edges, centres or right edges) and everything is kept inside the area.
+    /// </summary>
+    public static PixelPoint[] Arrange(
+        IReadOnlyList<(int Width, int Height)> sizes, BannerAnchor anchor, BannerCombine combine, int gap, int overlapStep,
+        int areaWidth, int areaHeight)
+    {
+        var n = sizes.Count;
+        var result = new PixelPoint[n];
+        if (n == 0)
+        {
+            return result;
+        }
+
+        var offsets = new int[n];
+        for (var i = 1; i < n; i++)
+        {
+            var step = combine switch
+            {
+                BannerCombine.Overlap => Math.Max(1, overlapStep),
+                BannerCombine.OnTop => 0,
+                _ => sizes[i - 1].Height + gap,
+            };
+            offsets[i] = offsets[i - 1] + step;
+        }
+        var block = 0;
+        for (var i = 0; i < n; i++)
+        {
+            block = Math.Max(block, offsets[i] + sizes[i].Height);
+        }
+
+        var a = anchor.Rect;
+        var top = anchor.Row switch
+        {
+            0 => a.Y,
+            1 => a.Y + a.Height / 2 - block / 2,
+            _ => a.Y + a.Height - block,
+        };
+        top = Math.Clamp(top, 0, Math.Max(0, areaHeight - block));
+
+        for (var i = 0; i < n; i++)
+        {
+            var (w, h) = sizes[i];
+            var x = anchor.Column switch
+            {
+                0 => a.X,
+                1 => a.X + a.Width / 2 - w / 2,
+                _ => a.X + a.Width - w,
+            };
+            x = Math.Clamp(x, 0, Math.Max(0, areaWidth - w));
+            result[i] = new PixelPoint(x, top + offsets[i]);
+        }
+        return result;
+    }
+
+    // 0, 1 or 2 by the third of the length the point is in.
+    private static int Third(double point, int length) =>
+        length <= 0 ? 0 : point < length / 3.0 ? 0 : point >= length * 2 / 3.0 ? 2 : 1;
+
     // 0 = near edge, 1 = centered, 2 = far edge. Never starts left/above the area, even if the banner is larger.
     private static int Axis(int origin, int available, int size, int slot, int margin)
     {
@@ -50,6 +156,13 @@ internal static class BannerLayout
         return origin + Math.Max(0, offset);
     }
 }
+
+/// <summary>
+/// The banner's spot (see <see cref="BannerLayout.Anchor"/>): a reference banner's rectangle relative to the client
+/// area, the column banners line up on (0 left edges, 1 centres, 2 right edges) and the row (0 the group hangs down
+/// from the spot, 1 it is centred on it, 2 it ends at the spot's bottom).
+/// </summary>
+internal readonly record struct BannerAnchor(PixelRect Rect, int Column, int Row);
 
 /// <summary>
 /// A banner's sizes in physical pixels, scaled with the game's client-area height like the game's own notifier
@@ -89,7 +202,9 @@ internal readonly record struct BannerMetrics(
 
 /// <summary>
 /// The banners on screen, oldest first, one per key: a banner with a key already shown replaces that one in place;
-/// a new key goes to the end. Pure bookkeeping, used by <see cref="BannerService"/>.
+/// a new key goes to the end. A banner whose time is up can be marked leaving (<see cref="Expire"/>): it keeps its
+/// place while it fades out, so the others only move once it is gone (<see cref="Remove"/>), and showing its key
+/// again takes over its place. Pure bookkeeping, used by <see cref="BannerService"/>.
 /// </summary>
 internal sealed class BannerStack<T>
     where T : class
@@ -98,6 +213,33 @@ internal sealed class BannerStack<T>
     public const string UntaggedKey = "";
 
     private readonly List<(string Key, T Item)> _items = [];
+    private readonly HashSet<T> _leaving = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True if <paramref name="item"/> is fading out after its time ran out (it still holds its place).</summary>
+    public bool IsLeaving(T item) => _leaving.Contains(item);
+
+    /// <summary>Marks <paramref name="item"/> as leaving; false if it isn't in the stack (already replaced or gone).</summary>
+    public bool Expire(T item)
+    {
+        if (_items.FindIndex(e => ReferenceEquals(e.Item, item)) < 0)
+        {
+            return false;
+        }
+        _leaving.Add(item);
+        return true;
+    }
+
+    /// <summary>Takes every banner but <paramref name="keep"/> out of the stack and returns them (oldest first).</summary>
+    public List<T> RemoveAllExcept(T keep)
+    {
+        var removed = _items.Where(e => !ReferenceEquals(e.Item, keep)).Select(e => e.Item).ToList();
+        _items.RemoveAll(e => !ReferenceEquals(e.Item, keep));
+        foreach (var item in removed)
+        {
+            _leaving.Remove(item);
+        }
+        return removed;
+    }
 
     public IReadOnlyList<(string Key, T Item)> Items => _items;
 
@@ -117,6 +259,7 @@ internal sealed class BannerStack<T>
         }
         var replaced = _items[index].Item;
         _items[index] = (k, item);
+        _leaving.Remove(replaced);
         return replaced;
     }
 
@@ -129,8 +272,13 @@ internal sealed class BannerStack<T>
             return false;
         }
         _items.RemoveAt(index);
+        _leaving.Remove(item);
         return true;
     }
 
-    public void Clear() => _items.Clear();
+    public void Clear()
+    {
+        _items.Clear();
+        _leaving.Clear();
+    }
 }

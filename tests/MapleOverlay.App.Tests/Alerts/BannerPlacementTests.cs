@@ -1,0 +1,335 @@
+using System.Windows;
+using System.Windows.Controls;
+using MapleOverlay.App.Alerts;
+using MapleOverlay.App.Overlay;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.TestSupport;
+
+namespace MapleOverlay.App.Tests.Alerts;
+
+public class BannerAnchorTests
+{
+    private static readonly BannerMetrics M720 = BannerMetrics.For(720); // 189 x 42 reference banner
+
+    [Theory]
+    [InlineData(BannerPlacement.TopLeft)]
+    [InlineData(BannerPlacement.TopCenter)]
+    [InlineData(BannerPlacement.Center)]
+    [InlineData(BannerPlacement.MiddleRight)]
+    [InlineData(BannerPlacement.BottomLeft)]
+    [InlineData(BannerPlacement.BottomRight)]
+    public void A_preset_puts_the_reference_banner_where_the_old_placement_did(BannerPlacement placement)
+    {
+        var anchor = BannerLayout.Anchor(1280, 720, M720, placement, custom: new PixelPoint(5, 5), scale: 1.5);
+
+        var expected = BannerLayout.Position(new PixelRect(0, 0, 1280, 720), 189, 42, placement, 1.5);
+        Assert.Equal(new PixelRect(expected.X, expected.Y, 189, 42), anchor.Rect); // a saved spot is ignored for presets
+        Assert.Equal(BannerLayout.Column(placement), anchor.Column);
+        Assert.Equal(BannerLayout.Row(placement), anchor.Row);
+    }
+
+    [Theory]
+    [InlineData(100, 600, 0, 2)]  // bottom-left third: lines up on the left, grows upwards
+    [InlineData(545, 30, 1, 0)]   // top middle
+    [InlineData(1050, 340, 2, 1)] // right edge, middle band
+    public void A_dragged_spot_lines_up_by_the_third_of_the_window_it_is_in(int x, int y, int column, int row)
+    {
+        var anchor = BannerLayout.Anchor(1280, 720, M720, BannerPlacement.Custom, new PixelPoint(x, y));
+
+        Assert.Equal(new PixelRect(x, y, 189, 42), anchor.Rect);
+        Assert.Equal((column, row), (anchor.Column, anchor.Row));
+    }
+
+    [Fact]
+    public void A_dragged_spot_is_kept_inside_the_window_and_custom_without_one_is_top_centre()
+    {
+        var off = BannerLayout.Anchor(1280, 720, M720, BannerPlacement.Custom, new PixelPoint(5000, -40));
+        Assert.Equal(new PixelRect(1280 - 189, 0, 189, 42), off.Rect);
+
+        var none = BannerLayout.Anchor(1280, 720, M720, BannerPlacement.Custom, custom: null);
+        Assert.Equal(BannerLayout.Anchor(1280, 720, M720, BannerPlacement.TopCenter, null), none);
+    }
+}
+
+public class BannerArrangeTests
+{
+    private static readonly (int, int)[] Three = [(200, 40), (300, 40), (200, 60)];
+
+    [Fact]
+    public void Stacked_hangs_down_from_a_top_spot_a_gap_apart_lined_up_by_the_column()
+    {
+        var centre = new BannerAnchor(new PixelRect(500, 20, 200, 40), Column: 1, Row: 0);
+        var places = BannerLayout.Arrange(Three, centre, BannerCombine.Stacked, gap: 6, overlapStep: 12, 1280, 720);
+
+        Assert.Equal([new PixelPoint(500, 20), new PixelPoint(450, 66), new PixelPoint(500, 112)], places);
+
+        var right = centre with { Column = 2 };
+        var rightEdges = BannerLayout.Arrange(Three, right, BannerCombine.Stacked, 6, 12, 1280, 720).Zip(Three, (p, s) => p.X + s.Item1);
+        Assert.Equal([700, 700, 700], rightEdges); // right edges line up with the spot's
+    }
+
+    [Fact]
+    public void Bottom_spots_end_at_the_spot_so_the_newest_banner_is_there_and_older_ones_move_up()
+    {
+        var bottom = new BannerAnchor(new PixelRect(24, 650, 200, 40), Column: 0, Row: 2);
+
+        var one = BannerLayout.Arrange([(200, 40)], bottom, BannerCombine.Stacked, 6, 12, 1280, 720);
+        var two = BannerLayout.Arrange([(200, 40), (200, 40)], bottom, BannerCombine.Stacked, 6, 12, 1280, 720);
+
+        Assert.Equal(new PixelPoint(24, 650), one[0]);
+        Assert.Equal([new PixelPoint(24, 604), new PixelPoint(24, 650)], two);
+    }
+
+    [Fact]
+    public void Overlap_offsets_each_newer_banner_a_little_and_on_top_puts_them_all_at_the_spot()
+    {
+        var top = new BannerAnchor(new PixelRect(500, 20, 200, 40), Column: 1, Row: 0);
+
+        var overlap = BannerLayout.Arrange(Three, top, BannerCombine.Overlap, 6, overlapStep: 12, 1280, 720);
+        Assert.Equal([20, 32, 44], overlap.Select(p => p.Y));
+
+        var onTop = BannerLayout.Arrange(Three, top, BannerCombine.OnTop, 6, 12, 1280, 720);
+        Assert.Equal([20, 20, 20], onTop.Select(p => p.Y));
+        Assert.Equal([500, 450, 500], onTop.Select(p => p.X));
+    }
+
+    [Fact]
+    public void The_group_is_kept_inside_the_window()
+    {
+        var nearBottom = new BannerAnchor(new PixelRect(1200, 700, 200, 40), Column: 0, Row: 0);
+        var places = BannerLayout.Arrange(Three, nearBottom, BannerCombine.Stacked, 6, 12, 1280, 720);
+
+        Assert.Equal(720 - (40 + 6 + 40 + 6 + 60), places[0].Y);
+        Assert.All(places.Zip(Three), p => Assert.True(p.First.X >= 0 && p.First.X + p.Second.Item1 <= 1280));
+        Assert.Empty(BannerLayout.Arrange([], nearBottom, BannerCombine.Stacked, 6, 12, 1280, 720));
+    }
+}
+
+public class BannerStackLeavingTests
+{
+    [Fact]
+    public void An_expired_banner_keeps_its_place_until_removed_and_its_key_can_take_the_place_back()
+    {
+        var stack = new BannerStack<object>();
+        object a = new(), b = new(), c = new(), a2 = new();
+        stack.Put("a", a);
+        stack.Put("b", b);
+        stack.Put("c", c);
+
+        Assert.True(stack.Expire(b));
+        Assert.True(stack.IsLeaving(b));
+        Assert.Equal(new[] { a, b, c }, stack.Items.Select(i => i.Item)); // still holds its place while fading
+
+        Assert.True(stack.Remove(b));
+        Assert.False(stack.Expire(b));
+        Assert.Equal(new[] { a, c }, stack.Items.Select(i => i.Item));
+
+        Assert.True(stack.Expire(a));
+        Assert.Same(a, stack.Put("a", a2)); // shown again while fading: takes over its place
+        Assert.False(stack.IsLeaving(a2));
+        Assert.Equal(new[] { a2, c }, stack.Items.Select(i => i.Item));
+    }
+
+    [Fact]
+    public void Remove_all_except_clears_the_spot_for_an_on_top_banner()
+    {
+        var stack = new BannerStack<object>();
+        object a = new(), b = new(), c = new();
+        stack.Put("a", a);
+        stack.Put("b", b);
+        stack.Expire(a);
+        stack.Put("c", c);
+
+        Assert.Equal(new[] { a, b }, stack.RemoveAllExcept(c));
+        Assert.Equal(new[] { c }, stack.Items.Select(i => i.Item));
+        Assert.False(stack.IsLeaving(a));
+    }
+}
+
+public class BannerPositionTests
+{
+    private static readonly PixelRect Game = new(300, 200, 1280, 720);
+
+    [Fact]
+    public void Dragging_saves_the_spot_in_the_overlay_layout_and_switches_to_custom_and_a_preset_snaps_back()
+    {
+        var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+        var layoutSection = new InMemorySettingsSection(WidgetLayout.SectionKey);
+        var position = new BannerPosition(alerts, new WidgetLayout(layoutSection));
+        var preset = position.AnchorFor(Game);
+
+        position.MoveTo(new PixelPoint(60, 500));
+
+        Assert.Equal(BannerPlacement.Custom, alerts.Get<AlertSettings>().BannerPlacement);
+        Assert.Equal(new PixelPoint(60, 500), new WidgetLayout(layoutSection).TryGetPosition(BannerPosition.LayoutKey));
+        Assert.Equal(new PixelRect(60, 500, 189, 42), position.AnchorFor(Game).Rect); // relative to the client area
+
+        alerts.Set(new AlertSettings { BannerPlacement = BannerPlacement.TopCenter });
+        Assert.Equal(preset, position.AnchorFor(Game));
+        alerts.Set(new AlertSettings { BannerPlacement = BannerPlacement.Custom });
+        Assert.Equal(60, position.AnchorFor(Game).Rect.X); // the dragged spot is remembered
+
+        var saves = alerts.SaveCount;
+        position.MoveTo(new PixelPoint(70, 500));
+        Assert.Equal(saves, alerts.SaveCount); // already custom: only the layout changes
+    }
+
+    [Fact]
+    public void Edit_item_shows_a_placeholder_banner_of_the_reference_size_at_the_current_spot()
+    {
+        StaThread.Run(() =>
+        {
+            var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
+            var item = new BannerEditItem(new BannerPosition(alerts, layout));
+
+            var (preview, at) = item.CreatePreview(Game, 1.25);
+
+            var plate = Assert.IsType<Border>(preview);
+            Assert.Equal(189 / 1.25, plate.Width, 6);
+            Assert.Equal(42 / 1.25, plate.Height, 6);
+            Assert.Equal(1, plate.Opacity);
+            Assert.Equal("Available", Assert.Single(((Grid)plate.Child).Children.OfType<TextBlock>()).Text);
+            Assert.Single(((Grid)plate.Child).Children.OfType<Border>()); // the blank icon frame
+            var expected = BannerLayout.Position(new PixelRect(0, 0, 1280, 720), 189, 42, BannerPlacement.TopCenter, 1.25);
+            Assert.Equal(expected, at);
+            Assert.Contains('.', BannerPosition.LayoutKey); // module ids have no dots, so it can't clash with a widget
+
+            item.Moved(new PixelPoint(10, 20));
+            Assert.Equal(new PixelPoint(10, 20), item.CreatePreview(Game, 1).Position);
+        });
+    }
+}
+
+public class BannerSettingsViewTests
+{
+    [Fact]
+    public void Combine_choice_is_saved_and_the_test_buttons_show_banners_with_different_keys()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var fake = new FakeAlertServices();
+            var view = new AlertsSettingsView(settings, fake);
+            Assert.Equal(BannerCombine.Stacked, view.CombineBox.SelectedValue);
+            Assert.Equal(3, AlertsSettingsView.CombineChoices.Count);
+            Assert.Contains(BannerPlacement.Custom, view.Placement.Items.OfType<BannerPlacement>());
+
+            view.CombineBox.SelectedValue = BannerCombine.OnTop;
+            Assert.Equal(BannerCombine.OnTop, settings.Get<AlertSettings>().BannerCombine);
+
+            view.TestSeveralBanners.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal("alerts-test-1", Assert.Single(fake.BannerKeys));
+        });
+    }
+}
+
+public class BannerEditItemOverlayTests
+{
+    private static readonly GameWindowState Game = new(GameWindowStatus.Visible, new PixelRect(100, 50, 1280, 720));
+
+    [Fact]
+    public void Edit_items_show_only_while_editing_and_moves_go_to_the_item_not_the_widget_layout()
+    {
+        var layoutSection = new InMemorySettingsSection(WidgetLayout.SectionKey);
+        var view = new FakeView();
+        var item = new FakeItem();
+        var overlay = new OverlayController(new MapleOverlay.App.Modules.ModuleRegistry(), _ => throw new InvalidOperationException(),
+            new ModuleEnablement(new InMemorySettingsSection(ModuleEnablement.SectionKey)), new WidgetLayout(layoutSection),
+            new StubGameWindowTracker(Game), view, [item]);
+        overlay.Start();
+        Assert.Empty(view.Items);
+
+        overlay.SetEditLayout(true);
+        Assert.Equal(new PixelPoint(7, 8), view.Items[FakeItem.ItemId]);
+        Assert.Equal((Game.ClientBounds, 1.5), item.LastArea);
+
+        view.Drop(FakeItem.ItemId, new PixelPoint(40, 50));
+        view.Resize(FakeItem.ItemId, 2);
+        Assert.Equal(new PixelPoint(40, 50), item.MovedTo);
+        Assert.Equal(0, layoutSection.SaveCount); // the item keeps its own position
+
+        overlay.SetEditLayout(false);
+        Assert.Empty(view.Items);
+        overlay.Dispose();
+    }
+
+    private sealed class FakeItem : IEditLayoutItem
+    {
+        public const string ItemId = "alerts.banner";
+
+        public string Id => ItemId;
+
+        public string DisplayName => "Alert banner";
+
+        public (PixelRect, double)? LastArea { get; private set; }
+
+        public PixelPoint? MovedTo { get; private set; }
+
+        public (object Preview, PixelPoint Position) CreatePreview(PixelRect clientArea, double pixelScale)
+        {
+            LastArea = (clientArea, pixelScale);
+            return (new object(), new PixelPoint(7, 8));
+        }
+
+        public void Moved(PixelPoint position) => MovedTo = position;
+    }
+
+    private sealed class FakeView : IOverlayView
+    {
+        public Dictionary<string, PixelPoint> Items { get; } = [];
+
+        public event EventHandler<WidgetMovedEventArgs>? WidgetMoved;
+
+        public event EventHandler<WidgetResizedEventArgs>? WidgetResized;
+
+        public event EventHandler? EditDoneRequested
+        {
+            add { }
+            remove { }
+        }
+
+        public double OverlayPixelScale => 1.5;
+
+        public void ShowGameWindow(GameWindowState state)
+        {
+        }
+
+        public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1)
+        {
+        }
+
+        public void AddEditItem(string id, string displayName, object preview, PixelPoint position) => Items[id] = position;
+
+        public void RemoveWidget(string moduleId) => Items.Remove(moduleId);
+
+        public void SetEditMode(bool editing)
+        {
+        }
+
+        public void Drop(string id, PixelPoint position) => WidgetMoved?.Invoke(this, new WidgetMovedEventArgs(id, position));
+
+        public void Resize(string id, double scale) => WidgetResized?.Invoke(this, new WidgetResizedEventArgs(id, scale));
+    }
+}
+
+public class BannerPlaceholderHostTests
+{
+    [Fact]
+    public void The_banner_placeholder_is_draggable_but_has_no_resize_grip()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new OverlayWindow();
+            window.AddEditItem("alerts.banner", "Alert banner", new TextBlock { Text = "Available" }, new PixelPoint(10, 20));
+            window.SetEditMode(true);
+            var host = window.HostFor("alerts.banner")!;
+
+            Assert.False(host.Resizable);
+            Assert.True(host.IsHitTestVisible);
+            Assert.Equal(Visibility.Visible, host.Visibility);
+            Assert.Equal(Visibility.Collapsed, host.Grip.Visibility);
+            window.Close();
+        });
+    }
+}

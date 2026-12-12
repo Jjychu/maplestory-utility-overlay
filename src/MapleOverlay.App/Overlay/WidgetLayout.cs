@@ -32,6 +32,10 @@ internal sealed class WidgetLayout(ISettingsSection section)
         return new PixelPoint(DefaultMargin, DefaultMargin + Math.Max(0, index) * DefaultStep);
     }
 
+    /// <summary>The saved position, or null if there is none.</summary>
+    public PixelPoint? TryGetPosition(string id) =>
+        _section.Get<LayoutData>().Widgets.TryGetValue(id, out var saved) ? new PixelPoint(saved.X, saved.Y) : null;
+
     public void SetPosition(string moduleId, PixelPoint position)
     {
         ArgumentNullException.ThrowIfNull(moduleId);

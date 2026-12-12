@@ -14,6 +14,12 @@ public enum BannerPlacement
     BottomLeft,
     BottomCenter,
     BottomRight,
+
+    /// <summary>
+    /// Where the player dragged the banner in edit-layout mode (the position is kept in the App's overlay layout).
+    /// Without a saved position it behaves like <see cref="TopCenter"/>. Added last so saved numbers keep their meaning.
+    /// </summary>
+    Custom,
 }
 
 /// <summary>
@@ -29,8 +35,20 @@ public sealed class AlertSettings
     private double _flashIntensity = 0.6;
     private double _volume = 0.7;
     private GlowStyle _glowStyle = GlowStyle.SoftGlow;
+    private BannerCombine _bannerCombine = BannerCombine.Stacked;
 
     public BannerPlacement BannerPlacement { get; set; } = BannerPlacement.TopCenter;
+
+    /// <summary>
+    /// How banners for different skills share the spot: stacked (default), overlapping a little, or each new one on
+    /// top replacing the one before. Unknown values in the file load as <see cref="BannerCombine.Stacked"/>.
+    /// </summary>
+    [JsonConverter(typeof(LenientBannerCombineConverter))]
+    public BannerCombine BannerCombine
+    {
+        get => _bannerCombine;
+        set => _bannerCombine = Enum.IsDefined(value) ? value : BannerCombine.Stacked;
+    }
 
     /// <summary>How long the banner stays, 1-15 s.</summary>
     public int BannerSeconds

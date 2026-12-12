@@ -18,6 +18,16 @@ internal interface IOverlayView
 
     void RemoveWidget(string moduleId);
 
+    /// <summary>
+    /// Hosts an edit-layout item's preview (<see cref="IEditLayoutItem"/>) at <paramref name="position"/>: draggable
+    /// like a widget, never resizable. Removed with <see cref="RemoveWidget"/>.
+    /// </summary>
+    void AddEditItem(string id, string displayName, object preview, PixelPoint position) =>
+        AddWidget(id, displayName, preview, position);
+
+    /// <summary>Physical pixels per WPF unit on the overlay's monitor.</summary>
+    double OverlayPixelScale => 1;
+
     void SetEditMode(bool editing);
 
     /// <summary>The player dropped a widget at a new position (physical pixels from the client area's top-left).</summary>
@@ -57,6 +67,7 @@ internal sealed class OverlayController : IDisposable
     private readonly IGameWindowTracker _tracker;
     private readonly IOverlayView _view;
     private readonly Dictionary<string, object?> _widgets = [];
+    private readonly IReadOnlyList<IEditLayoutItem> _editItems;
     private bool _started;
 
     public OverlayController(
@@ -65,7 +76,8 @@ internal sealed class OverlayController : IDisposable
         ModuleEnablement enablement,
         WidgetLayout layout,
         IGameWindowTracker tracker,
-        IOverlayView view)
+        IOverlayView view,
+        IReadOnlyList<IEditLayoutItem>? editItems = null)
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _contextFor = contextFor ?? throw new ArgumentNullException(nameof(contextFor));
@@ -73,6 +85,7 @@ internal sealed class OverlayController : IDisposable
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _view = view ?? throw new ArgumentNullException(nameof(view));
+        _editItems = editItems ?? [];
     }
 
     public IReadOnlyList<IFeatureModule> Modules => _registry.Modules;
@@ -130,6 +143,14 @@ internal sealed class OverlayController : IDisposable
             return;
         }
         IsEditingLayout = editing;
+        if (editing)
+        {
+            ShowEditItems();
+        }
+        else
+        {
+            HideEditItems();
+        }
         _view.SetEditMode(editing);
         EditLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -191,12 +212,64 @@ internal sealed class OverlayController : IDisposable
         return 0;
     }
 
-    private void OnGameWindowChanged(object? sender, GameWindowState state) => _view.ShowGameWindow(state);
+    /// <summary>Shows each edit-layout item's preview at its current spot (built for the current game window size).</summary>
+    private void ShowEditItems()
+    {
+        var state = _tracker.State;
+        foreach (var item in _editItems)
+        {
+            if (!state.CanOverlay)
+            {
+                _view.RemoveWidget(item.Id);
+                continue;
+            }
+            try
+            {
+                var (preview, position) = item.CreatePreview(state.ClientBounds, _view.OverlayPixelScale);
+                _view.AddEditItem(item.Id, item.DisplayName, preview, position);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError($"Edit-layout item '{item.Id}' failed to create its preview: {ex}");
+            }
+        }
+    }
 
-    private void OnWidgetMoved(object? sender, WidgetMovedEventArgs e) => _layout.SetPosition(e.ModuleId, e.Position);
+    private void HideEditItems()
+    {
+        foreach (var item in _editItems)
+        {
+            _view.RemoveWidget(item.Id);
+        }
+    }
+
+    private IEditLayoutItem? EditItem(string id) => _editItems.FirstOrDefault(i => i.Id == id);
+
+    private void OnGameWindowChanged(object? sender, GameWindowState state)
+    {
+        _view.ShowGameWindow(state);
+        if (IsEditingLayout)
+        {
+            ShowEditItems(); // the previews are sized from the game window
+        }
+    }
+
+    private void OnWidgetMoved(object? sender, WidgetMovedEventArgs e)
+    {
+        if (EditItem(e.ModuleId) is { } item)
+        {
+            item.Moved(e.Position);
+            return;
+        }
+        _layout.SetPosition(e.ModuleId, e.Position);
+    }
 
     private void OnWidgetResized(object? sender, WidgetResizedEventArgs e)
     {
+        if (EditItem(e.ModuleId) is not null)
+        {
+            return;
+        }
         var module = _registry.Find(e.ModuleId);
         _layout.SetScale(e.ModuleId, e.Scale, _layout.GetPosition(e.ModuleId, module is null ? 0 : IndexOf(module)));
     }

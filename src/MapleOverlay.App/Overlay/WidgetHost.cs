@@ -41,10 +41,11 @@ internal sealed class WidgetHost : Border
     private double _scale = 1;
     private readonly ContentControl _content;
 
-    public WidgetHost(string moduleId, string displayName, UIElement? widget)
+    public WidgetHost(string moduleId, string displayName, UIElement? widget, bool resizable = true)
     {
         ModuleId = moduleId;
         HasWidget = widget is not null;
+        Resizable = resizable;
         _displayName = HasWidget ? displayName : $"{displayName} (no widget)";
         _label = new TextBlock
         {
@@ -106,6 +107,9 @@ internal sealed class WidgetHost : Border
 
     public bool HasWidget { get; }
 
+    /// <summary>False for edit-layout items (e.g. the banner placeholder): no grip, the size isn't the player's to change.</summary>
+    public bool Resizable { get; }
+
     /// <summary>Physical pixels from the top-left of the game's client area.</summary>
     public PixelPoint Position { get; set; }
 
@@ -165,7 +169,7 @@ internal sealed class WidgetHost : Border
         _content.MinWidth = HasWidget ? 0 : PlaceholderWidth;
         _content.MinHeight = HasWidget ? 0 : PlaceholderHeight;
         _label.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
-        _grip.Visibility = editing && HasWidget ? Visibility.Visible : Visibility.Collapsed;
+        _grip.Visibility = editing && HasWidget && Resizable ? Visibility.Visible : Visibility.Collapsed;
         if (!editing)
         {
             SetResizing(null);

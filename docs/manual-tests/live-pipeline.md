@@ -43,6 +43,17 @@ Record the result of each line (pass / fail / notes).
 - [ ] Old settings: with a `settings.json` that has `fatal.iconSize` of, say, 96 and no `scale` in `overlay-layout`, the widget appears at the same size as before this change (96) and Settings > Fatal has no icon-size slider.
 - [ ] Alt+Tab away while editing: resizing still works and the widgets stay visible (see Overlay focus).
 
+## Banner: fade, move and combine
+
+- [ ] Settings > Alerts > "Test banner": the banner fades in, stays for the banner time, then fades out (panel, icon and text together) instead of vanishing. Press it again while one shows: the old one fades out in place while the new one fades in.
+- [ ] "Test 3 banners" with "When several banners show" = Stacked: three banners appear 0.5 s apart one under the other; as each leaves it fades out first, then the ones below slide up smoothly (no jump).
+- [ ] Same with "Slight overlap": each newer banner sits a little lower over the one before, with a strip of the earlier one still showing; leaving banners fade and the rest slide.
+- [ ] Same with "On top": each new banner takes the same spot and the one before fades away under it; only one is left.
+- [ ] Tray > Edit layout: an "Alert banner" placeholder ("Available" with a blank icon frame, orange outline and name tag, no resize grip) shows at the banner's current spot. Drag it somewhere (also under the instructions bar at the top): on Done, Settings > Alerts shows "Custom" and "Test banner" appears exactly where the placeholder was.
+- [ ] Drag it near the right edge: wider banners line up on their right edge; near the bottom: stacked banners grow upwards from the spot.
+- [ ] Pick a preset (e.g. BottomCenter) on the Alerts page: the banner snaps there, and Edit layout shows the placeholder there; pick Custom again: it goes back to the dragged spot. Quit and restart: the dragged spot is kept.
+- [ ] Outside Edit layout nothing about the banner takes focus or blocks clicks: click and type in the game while banners fade and slide over it.
+
 ## Monitors and display changes
 
 - [ ] Move the game to a second monitor (different scaling if available): overlay and widgets line up exactly with the game.

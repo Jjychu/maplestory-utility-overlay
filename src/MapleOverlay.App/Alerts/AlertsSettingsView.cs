@@ -31,9 +31,31 @@ internal sealed class AlertsSettingsView : StackPanel
         Margin = new Thickness(4);
         var current = settings.Get<AlertSettings>();
 
-        Placement = new ComboBox { ItemsSource = Enum.GetValues<BannerPlacement>(), SelectedItem = current.BannerPlacement, Width = 160, HorizontalAlignment = HorizontalAlignment.Left };
+        Placement = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<BannerPlacement>(),
+            SelectedItem = current.BannerPlacement,
+            Width = 160,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "Snap the banner to a spot in the game window. Custom is where you dragged it with the tray's Edit layout.",
+        };
         Placement.SelectionChanged += (_, _) => Save(s => s.BannerPlacement = Placement.SelectedItem is BannerPlacement p ? p : s.BannerPlacement);
-        AddRow("Banner position", Placement);
+        AddRow("Banner position (or drag it with the tray's Edit layout)", Placement);
+        // Dragging the banner in edit-layout mode switches to Custom while this page may be open: show the saved value.
+        IsVisibleChanged += (_, _) => RefreshPlacement();
+
+        CombineBox = new ComboBox
+        {
+            ItemsSource = CombineChoices,
+            DisplayMemberPath = "Value",
+            SelectedValuePath = "Key",
+            SelectedValue = current.BannerCombine,
+            Width = 260,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "What happens when a banner for another skill appears while one is showing.",
+        };
+        CombineBox.SelectionChanged += (_, _) => Save(s => s.BannerCombine = CombineBox.SelectedValue is BannerCombine c ? c : s.BannerCombine);
+        AddRow("When several banners show", CombineBox);
 
         BannerSeconds = Slider(1, 15, current.BannerSeconds, 1);
         BannerSeconds.ValueChanged += (_, _) => Save(s => s.BannerSeconds = (int)BannerSeconds.Value);
@@ -74,6 +96,7 @@ internal sealed class AlertsSettingsView : StackPanel
 
         TestBanner = Button("Test banner", () => alerts.Banner.Show("Skill ready: this is a test alert"));
         void TestGlow() => alerts.Flash.Flash(testTarget(), AlertColor.DefaultGlow, _settings.Get<AlertSettings>().GlowStyle);
+        TestSeveralBanners = Button("Test 3 banners", () => ShowSeveralBanners(alerts.Banner));
         TestFlash = Button("Test glow", TestGlow);
         TestSound = Button("Test sound", alerts.Sound.Play);
         TestAll = Button("Test all alerts", () =>
@@ -86,7 +109,7 @@ internal sealed class AlertsSettingsView : StackPanel
         {
             Orientation = Orientation.Horizontal,
             Margin = new Thickness(0, 14, 0, 0),
-            Children = { TestAll, TestBanner, TestFlash, TestSound },
+            Children = { TestAll, TestBanner, TestSeveralBanners, TestFlash, TestSound },
         });
         Children.Add(new TextBlock
         {
@@ -99,7 +122,17 @@ internal sealed class AlertsSettingsView : StackPanel
         _loading = false;
     }
 
+    /// <summary>The choices of the "When several banners show" box, in order.</summary>
+    internal static readonly IReadOnlyList<KeyValuePair<BannerCombine, string>> CombineChoices =
+    [
+        new(BannerCombine.Stacked, "Stacked (one under the other)"),
+        new(BannerCombine.Overlap, "Slight overlap (earlier ones peek out)"),
+        new(BannerCombine.OnTop, "On top (replaces the one before)"),
+    ];
+
     internal ComboBox Placement { get; }
+
+    internal ComboBox CombineBox { get; }
 
     internal Slider BannerSeconds { get; }
 
@@ -116,6 +149,8 @@ internal sealed class AlertsSettingsView : StackPanel
     internal Button TestAll { get; }
 
     internal Button TestBanner { get; }
+
+    internal Button TestSeveralBanners { get; }
 
     internal Button TestFlash { get; }
 
@@ -152,6 +187,39 @@ internal sealed class AlertsSettingsView : StackPanel
         if (dialog.ShowDialog() == true)
         {
             SoundPath.Text = dialog.FileName;
+        }
+    }
+
+    /// <summary>Three banners for different (test) skills, 0.5 s apart, so the player can see how they combine.</summary>
+    private void ShowSeveralBanners(IBannerService banner)
+    {
+        var shown = 0;
+        void Next()
+        {
+            shown++;
+            banner.Show($"Test banner {shown}", icon: null, key: $"alerts-test-{shown}");
+        }
+        Next();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        timer.Tick += (_, _) =>
+        {
+            Next();
+            if (shown >= 3)
+            {
+                timer.Stop();
+            }
+        };
+        timer.Start();
+    }
+
+    private void RefreshPlacement()
+    {
+        var saved = _settings.Get<AlertSettings>().BannerPlacement;
+        if (!Equals(Placement.SelectedItem, saved))
+        {
+            _loading = true;
+            Placement.SelectedItem = saved;
+            _loading = false;
         }
     }
 

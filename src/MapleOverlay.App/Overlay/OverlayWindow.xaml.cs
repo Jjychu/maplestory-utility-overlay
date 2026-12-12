@@ -76,10 +76,19 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
     }
 
-    public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1)
+    public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1) =>
+        Host(new WidgetHost(moduleId, displayName, widget as UIElement) { Position = position, Scale = scale });
+
+    /// <summary>An edit-layout item's preview (e.g. the banner): draggable like a widget, no resize grip.</summary>
+    public void AddEditItem(string id, string displayName, object preview, PixelPoint position) =>
+        Host(new WidgetHost(id, displayName, preview as UIElement, resizable: false) { Position = position });
+
+    double IOverlayView.OverlayPixelScale => PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
+
+    private void Host(WidgetHost host)
     {
+        var moduleId = host.ModuleId;
         RemoveWidget(moduleId);
-        var host = new WidgetHost(moduleId, displayName, widget as UIElement) { Position = position, Scale = scale };
         host.SetEditMode(_editing);
         host.MouseLeftButtonDown += OnHostMouseDown;
         host.MouseMove += OnHostMouseMove;
@@ -228,7 +237,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         {
             return;
         }
-        if (ReferenceEquals(e.OriginalSource, host.Grip) && host.HasWidget && host.BaseWidth > 0 && host.BaseHeight > 0)
+        if (ReferenceEquals(e.OriginalSource, host.Grip) && host.HasWidget && host.Resizable && host.BaseWidth > 0 && host.BaseHeight > 0)
         {
             BeginResize(host, e);
             return;
