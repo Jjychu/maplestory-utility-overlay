@@ -10,7 +10,8 @@ namespace MapleOverlay.App.Alerts;
 /// edit-layout mode. The dragged spot is saved in the overlay layout (<c>overlay-layout</c>, under
 /// <see cref="LayoutKey"/>, top-left of the placeholder banner in client-area pixels) and dragging sets the
 /// placement to <see cref="BannerPlacement.Custom"/>; picking a preset on the Alerts page snaps back to it
-/// (the dragged spot is kept, so choosing Custom again returns there).
+/// (the dragged spot is kept, so choosing Custom again returns there). The spot follows the game's client size like
+/// a widget's (<see cref="WidgetLayout"/>); the banner's size already does (<see cref="BannerMetrics"/>).
 /// </summary>
 internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layout)
 {
@@ -29,20 +30,38 @@ internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layou
     /// <summary>The banner's spot inside a client area of <paramref name="area"/>'s size (pixels relative to its top-left).</summary>
     public BannerAnchor AnchorFor(PixelRect area, double scale = 1) =>
         BannerLayout.Anchor(area.Width, area.Height, MetricsFor(area),
-            alerts.Get<AlertSettings>().BannerPlacement, layout.TryGetPosition(LayoutKey), scale);
+            alerts.Get<AlertSettings>().BannerPlacement, Spot(area), scale);
+
+    /// <summary>The dragged spot converted to a client area of <paramref name="area"/>'s size, if there is one.</summary>
+    private PixelPoint? Spot(PixelRect area)
+    {
+        var scale = Scale;
+        return layout.TryGetPosition(LayoutKey, area, reference =>
+        {
+            var metrics = BannerMetrics.ForScaled(reference.Height, scale);
+            return (metrics.MinWidth, metrics.Height);
+        });
+    }
 
     /// <summary>Saves the banner's scale (clamped to 50-400 %), keeping the placement and any dragged spot.</summary>
     /// <param name="area">The game's client area, used to store the current spot if nothing is saved yet (it is only used with Custom).</param>
     public void ResizeTo(double scale, PixelRect area)
     {
+        // Which third the spot belongs to depends on the banner's size, so save it for this window size first:
+        // otherwise a resize at another resolution could move it.
+        if (Spot(area) is { } spot)
+        {
+            layout.SetPosition(LayoutKey, spot, area);
+        }
         var anchor = AnchorFor(area);
-        layout.SetScale(LayoutKey, scale, new PixelPoint(anchor.Rect.X, anchor.Rect.Y));
+        layout.SetScale(LayoutKey, scale, new PixelPoint(anchor.Rect.X, anchor.Rect.Y), area);
     }
 
     /// <summary>Saves the dragged spot (top-left of the placeholder, client-area pixels) and switches to the custom placement.</summary>
-    public void MoveTo(PixelPoint topLeft)
+    /// <param name="area">The game's client area the spot is in.</param>
+    public void MoveTo(PixelPoint topLeft, PixelRect area = default)
     {
-        layout.SetPosition(LayoutKey, topLeft);
+        layout.SetPosition(LayoutKey, topLeft, area);
         var settings = alerts.Get<AlertSettings>();
         if (settings.BannerPlacement != BannerPlacement.Custom)
         {
@@ -79,7 +98,7 @@ internal sealed class BannerEditItem(BannerPosition position) : IEditLayoutItem
         return (preview, new PixelPoint(anchor.Rect.X, anchor.Rect.Y));
     }
 
-    public void Moved(PixelPoint topLeft) => position.MoveTo(topLeft);
+    public void Moved(PixelPoint topLeft) => position.MoveTo(topLeft, _area);
 
     public void Resized(double scale) => position.ResizeTo(scale, _area);
 
