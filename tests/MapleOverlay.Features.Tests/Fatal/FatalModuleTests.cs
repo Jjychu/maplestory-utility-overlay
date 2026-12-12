@@ -421,24 +421,6 @@ public class FatalModuleTests
     }
 
     [Fact]
-    public void Disabling_hides_the_widget_and_ignores_events()
-    {
-        StartModule(FatalDisplayMode.HideWhenStopped);
-        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
-
-        _settings.Enabled = false;
-        Assert.False(_module.Widget.IsVisible);
-
-        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
-        Tick();
-        Assert.False(_module.Widget.IsVisible);
-
-        _settings.Enabled = true;
-        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
-        Assert.True(_module.Widget.IsVisible);
-    }
-
-    [Fact]
     public void Icon_size_follows_the_setting_and_is_clamped()
     {
         StartModule(FatalDisplayMode.HideWhenStopped);
@@ -515,7 +497,6 @@ public class FatalModuleTests
         module.Start();
         module.Stop();
 
-        Assert.True(module.Settings.Enabled);
         Assert.False(module.Settings.PlaySoundAtZero);
     }
 
@@ -523,11 +504,10 @@ public class FatalModuleTests
     public void Settings_round_trip_through_the_settings_section()
     {
         var section = new InMemorySettingsSection("fatal");
-        section.Set(new FatalSettings { Enabled = false, IconSize = 72, PlaySoundAtZero = true });
+        section.Set(new FatalSettings { IconSize = 72, PlaySoundAtZero = true });
 
         var loaded = section.Get<FatalSettings>();
 
-        Assert.False(loaded.Enabled);
         Assert.Equal(72, loaded.IconSize);
         Assert.True(loaded.PlaySoundAtZero);
     }
@@ -537,7 +517,6 @@ public class FatalModuleTests
     {
         StartModule();
 
-        Assert.True(_settings.Enabled);
         Assert.Equal(FatalSettings.DefaultIconSize, _settings.IconSize);
         Assert.False(_settings.PlaySoundAtZero);
         Assert.Equal(0, _section.SaveCount);
@@ -564,30 +543,17 @@ public class FatalModuleTests
     }
 
     [Fact]
-    public void Saved_disabled_setting_keeps_the_widget_hidden()
-    {
-        _section.Set(new FatalSettings { Enabled = false });
-
-        StartModule();
-        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
-
-        Assert.False(_module.Widget.IsVisible);
-    }
-
-    [Fact]
     public void Changes_from_the_settings_view_are_saved()
     {
         StartModule();
 
         _settings.IconSize = 96;
         _settings.PlaySoundAtZero = true;
-        _settings.Enabled = false;
 
-        Assert.Equal(3, _section.SaveCount);
+        Assert.Equal(2, _section.SaveCount);
         var saved = _section.Get<FatalSettings>();
         Assert.Equal(96, saved.IconSize);
         Assert.True(saved.PlaySoundAtZero);
-        Assert.False(saved.Enabled);
     }
 
     [Fact]
@@ -608,13 +574,11 @@ public class FatalModuleTests
     {
         StartModule();
         _settings.IconSize = 100;
-        _settings.Enabled = false;
 
         var next = new FatalModule(new FatalSettings(), () => new ManualTicker());
         next.Initialize(new TestContext(_bus, _clock, _section));
 
         Assert.Equal(100, next.Settings.IconSize);
-        Assert.False(next.Settings.Enabled);
     }
 
     [Fact]

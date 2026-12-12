@@ -3,43 +3,46 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:MapleOverlay.Features.SkillNotifier">
     <!-- Settings page for the skill notifier. DataContext is SkillNotifierSettings. -->
-    <StackPanel Margin="8">
+    <StackPanel Margin="4">
         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="Pick quickslot skills to watch. When one comes off cooldown (its icon flashes white), the notifier shows a banner with its name, plays the alert sound and/or glows around its quickslot cell. Banner place and time, glow length and strength, and the sound are on the Alerts page." />
+                   Text="Alerts you when a quickslot skill comes off cooldown."
+                   ToolTip="Each skill can show a banner with its icon, play the alert sound and glow around its quickslot cell. Banner, glow and sound are set up on the Alerts page." />
 
-        <TextBlock Text="Add a skill to watch" />
-        <DockPanel Margin="0,2,0,4">
-            <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add" Padding="10,0" Margin="6,0,0,0" Click="OnAddClick" />
-            <TextBox x:Name="NewSkillName" ToolTip="A name for the skill, shown in the calibration wizard" KeyDown="OnNewSkillKeyDown" />
+        <TextBlock Text="Add a skill to watch" Margin="0,0,0,2" />
+        <DockPanel>
+            <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add" Padding="10,3" Margin="8,0,0,0" Click="OnAddClick" />
+            <TextBox x:Name="NewSkillName" VerticalContentAlignment="Center"
+                     ToolTip="A name for the skill, shown in the calibration wizard" KeyDown="OnNewSkillKeyDown" />
         </DockPanel>
-        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="After adding a skill, open Calibrate... from the tray icon: it asks you to box the quickslots once, then the skill's quickslot cell (place the box on the skill's icon while it is ready, not on cooldown). Moving the skill to another quickslot means boxing it again." />
+        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,8"
+                   Text="Then run Calibrate... from the tray and box the skill's cell while it is ready."
+                   ToolTip="The wizard asks for the quickslots once, then each skill's cell (the box goes on the skill's icon while it is off cooldown). Moving a skill to another quickslot means boxing it again." />
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-            <TextBlock Text="&quot;Glow until used&quot; safety limit " VerticalAlignment="Center" />
+        <WrapPanel Margin="0,0,0,8" Background="Transparent"
+                   ToolTip="A skill set to glow until used stops glowing when you use it, when detection pauses (game minimized or closed, detection off, recalibration), and at the latest after this many seconds, in case the use wasn't seen.">
+            <TextBlock Text="&quot;Glow until used&quot; limit " VerticalAlignment="Center" />
             <TextBox x:Name="LimitBox" Width="48" Text="{Binding GlowUntilUsedLimitSeconds, UpdateSourceTrigger=LostFocus}"
-                     ToolTip="Seconds, 5-600" KeyDown="OnLimitKeyDown" />
-            <TextBlock Text=" seconds" VerticalAlignment="Center" />
-        </StackPanel>
-        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="A skill set to glow until used stops glowing when you use it, when detection pauses (game minimized or closed, detection off, recalibration), and at the latest after this many seconds, in case the use wasn't seen." />
+                     KeyDown="OnLimitKeyDown" />
+            <TextBlock Text=" seconds (5-600)" VerticalAlignment="Center" />
+        </WrapPanel>
 
         <TextBlock x:Name="NoSkillsText" Foreground="Gray" Margin="0,0,0,4" Text="No skills watched yet." />
         <ItemsControl x:Name="SkillList" ItemsSource="{Binding Skills}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border BorderBrush="#40808080" BorderThickness="1" CornerRadius="3" Padding="6" Margin="0,0,0,6">
+                    <Border BorderBrush="#40808080" BorderThickness="1" CornerRadius="3" Padding="8" Margin="0,0,0,8">
                         <StackPanel>
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="Remove" Padding="8,0" Margin="6,0,0,0" Tag="{Binding}" Click="OnRemoveClick" />
-                                <Button DockPanel.Dock="Right" Content="Test" Padding="8,0" Margin="6,0,0,0" Tag="{Binding}" Click="OnTestClick"
+                                <Button DockPanel.Dock="Right" Content="Remove" Padding="10,3" Margin="8,0,0,0" Tag="{Binding}" Click="OnRemoveClick" />
+                                <Button DockPanel.Dock="Right" Content="Test" Padding="10,3" Margin="8,0,0,0" Tag="{Binding}" Click="OnTestClick"
                                         ToolTip="Fire this skill's alerts now" />
-                                <TextBox Text="{Binding Name}" ToolTip="The skill's name, shown in the calibration wizard" />
+                                <TextBox Text="{Binding Name}" VerticalContentAlignment="Center"
+                                         ToolTip="The skill's name, shown in the calibration wizard" />
                             </DockPanel>
-                            <TextBlock Margin="0,3,0,3">
+                            <TextBlock Margin="0,4,0,4" TextWrapping="Wrap">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="Not calibrated yet: open Calibrate... from the tray icon and box this skill's quickslot cell." />
+                                        <Setter Property="Text" Value="Not calibrated yet: run Calibrate... from the tray." />
                                         <Setter Property="Foreground" Value="DarkOrange" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsCalibrated}" Value="True">
@@ -53,33 +56,48 @@
                             <WrapPanel>
                                 <CheckBox Content="Banner" IsChecked="{Binding ShowBanner}" Margin="0,0,12,0" />
                                 <CheckBox Content="Sound" IsChecked="{Binding PlaySound}" Margin="0,0,12,0" />
-                                <CheckBox Content="Glow around the cell" IsChecked="{Binding Glow}" Margin="0,0,12,0" />
+                                <CheckBox Content="Glow around the cell" IsChecked="{Binding Glow}" />
                             </WrapPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                <TextBlock Text="Glow style " VerticalAlignment="Center" />
-                                <ComboBox Width="220" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
-                                          DisplayMemberPath="Label" SelectedValuePath="Value"
-                                          SelectedValue="{Binding GlowStyleChoice}" />
-                                <CheckBox Content="Glow until used" IsChecked="{Binding GlowUntilUsed}" Margin="12,0,0,0" VerticalAlignment="Center"
-                                          ToolTip="Keep glowing until you use the skill (its icon goes dark), instead of for the glow length on the Alerts page. Stops at the latest after the safety limit above." />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                <TextBlock Text="Glow colour " VerticalAlignment="Center" />
-                                <Border Width="18" Height="18" BorderBrush="Gray" BorderThickness="1" Background="{Binding GlowColor}" Margin="0,0,4,0" />
-                                <TextBox Text="{Binding GlowColor}" Width="72" ToolTip="#RRGGBB" />
-                                <ItemsControl ItemsSource="{x:Static local:SkillNotifierSettingsView.PresetColors}" Margin="6,0,0,0">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Width="18" Height="18" Margin="2,0" Padding="0" Background="{Binding}" Tag="{Binding}"
-                                                    ToolTip="{Binding}" Click="OnPresetColorClick" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                            <!-- Everything about the glow: greyed out while the skill's glow is off. -->
+                            <StackPanel IsEnabled="{Binding Glow}">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <Trigger Property="IsEnabled" Value="False">
+                                                <Setter Property="Opacity" Value="0.45" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <WrapPanel Margin="0,6,0,0">
+                                    <TextBlock Text="Glow style " VerticalAlignment="Center" />
+                                    <ComboBox Width="220" Margin="0,0,12,0" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
+                                              DisplayMemberPath="Label" SelectedValuePath="Value"
+                                              SelectedValue="{Binding GlowStyleChoice}" />
+                                    <CheckBox Content="Glow until used" IsChecked="{Binding GlowUntilUsed}" VerticalAlignment="Center"
+                                              ToolTip="Keep glowing until you use the skill, instead of for the glow length on the Alerts page. Stops at the latest after the limit above." />
+                                </WrapPanel>
+                                <WrapPanel Margin="0,6,0,0">
+                                    <TextBlock Text="Glow colour " VerticalAlignment="Center" />
+                                    <Border Width="18" Height="18" BorderBrush="Gray" BorderThickness="1" Background="{Binding GlowColor}" Margin="0,0,4,0" />
+                                    <TextBox Text="{Binding GlowColor}" Width="72" Margin="0,0,6,0" VerticalContentAlignment="Center" ToolTip="#RRGGBB" />
+                                    <ItemsControl ItemsSource="{x:Static local:SkillNotifierSettingsView.PresetColors}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Width="18" Height="18" Margin="2" Padding="0" Background="{Binding}" Tag="{Binding}"
+                                                        ToolTip="{Binding}" Click="OnPresetColorClick" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </WrapPanel>
+                                <Button Content="Reset glow style and colour" Padding="10,3" Margin="0,6,0,0" HorizontalAlignment="Left"
+                                        Tag="{Binding}" Click="OnResetGlowClick"
+                                        ToolTip="Back to the Alerts page's glow style and the default colour" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
