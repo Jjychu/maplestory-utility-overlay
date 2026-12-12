@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
@@ -150,6 +151,10 @@ internal static class GlowVisuals
     private const int HaloSamples = 16;
     private const int OrbitSamples = 60;
     private const int CometDots = 12;
+    private const int SquarePulseTexture = 128;
+
+    /// <summary>The corner rounding of a square pulse, as a share of its half-size: barely rounded, like the game's icon.</summary>
+    public const double SquarePulseCornerShare = 0.12;
 
     /// <summary>The Radiate halo's blur in pixels: soft, but at most 40 % of the margin so the halo stays tight.</summary>
     public static double RadiateHaloBlur(GlowGeometry glow) => Math.Max(1, Math.Min(glow.Ring * 2.5, glow.Spread * 0.4));
@@ -285,13 +290,98 @@ internal static class GlowVisuals
     /// </summary>
     public static UIElement BuildRadiatePulse(AlertColor color, GlowGeometry glow, ClientRect target, double scale)
     {
-        var c = ToColor(color);
+        var fill = new RadialGradientBrush(new GradientStopCollection(
+            PulseProfile(ToColor(color)).Select(s => new GradientStop(s.Color, s.Offset))));
+        return BuildPulses(fill, new CornerRadius(glow.Ring / scale * 2), glow, target, scale);
+    }
+
+    /// <summary>
+    /// Radiate (square pulses): <see cref="BuildRadiatePulse"/> with the same timing, size, blur and colours, but each
+    /// pulse's colour bands are barely rounded squares following the cell's box (<see cref="SquarePulseLevel"/>)
+    /// instead of an ellipse, so the pulse covers the corners of the icon too.
+    /// </summary>
+    public static UIElement BuildRadiateSquarePulse(AlertColor color, GlowGeometry glow, ClientRect target, double scale) =>
+        // No corner radius on the shape itself: the rounding is in the painted bands.
+        BuildPulses(SquarePulseBrush(ToColor(color)), new CornerRadius(0), glow, target, scale);
+
+    /// <summary>A pulse's colour from its centre (offset 0) to its outer edge (offset 1): brightest in a band near the edge (the wavefront), a light fill inside, a soft outer edge.</summary>
+    private static (double Offset, Color Color)[] PulseProfile(Color c)
+    {
         var bright = Lighten(c, 0.45);
+        return
+        [
+            (0, Color.FromArgb(0x60, bright.R, bright.G, bright.B)),
+            (0.55, Color.FromArgb(0x90, c.R, c.G, c.B)),
+            (0.8, bright),
+            (1, Color.FromArgb(0, c.R, c.G, c.B)),
+        ];
+    }
+
+    /// <summary>
+    /// Which square band of a pulse the point (<paramref name="x"/>, <paramref name="y"/>) is on, both measured from the
+    /// centre as shares of the half-width and half-height: 0 at the centre, 1 on the outer edge. The bands are squares
+    /// with corners rounded by <see cref="SquarePulseCornerShare"/> of their size.
+    /// </summary>
+    public static double SquarePulseLevel(double x, double y)
+    {
+        var far = Math.Max(Math.Abs(x), Math.Abs(y));
+        var near = Math.Min(Math.Abs(x), Math.Abs(y));
+        const double k = SquarePulseCornerShare;
+        const double straight = 1 - k;
+        if (near <= straight * far)
+        {
+            return far; // beside a straight side
+        }
+        // In a corner: the band t whose corner arc (centre straight*t on both axes, radius k*t) passes through the point.
+        var a = 2 * straight * straight - k * k;
+        var b = straight * (far + near);
+        return (b - Math.Sqrt(Math.Max(0, b * b - a * (far * far + near * near)))) / a;
+    }
+
+    /// <summary>The square counterpart of the radial gradient: <see cref="PulseProfile"/> painted by <see cref="SquarePulseLevel"/>, stretched over the pulse's box.</summary>
+    private static ImageBrush SquarePulseBrush(Color c)
+    {
+        var profile = PulseProfile(c);
+        var pixels = new byte[SquarePulseTexture * SquarePulseTexture * 4];
+        for (var row = 0; row < SquarePulseTexture; row++)
+        for (var column = 0; column < SquarePulseTexture; column++)
+        {
+            var level = SquarePulseLevel(
+                (column + 0.5) / SquarePulseTexture * 2 - 1, (row + 0.5) / SquarePulseTexture * 2 - 1);
+            var color = ColorAt(profile, level);
+            var i = (row * SquarePulseTexture + column) * 4;
+            (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = (color.B, color.G, color.R, color.A);
+        }
+        var bitmap = BitmapSource.Create(
+            SquarePulseTexture, SquarePulseTexture, 96, 96, PixelFormats.Bgra32, null, pixels, SquarePulseTexture * 4);
+        bitmap.Freeze();
+        return new ImageBrush(bitmap) { Stretch = Stretch.Fill };
+    }
+
+    /// <summary>The colour at <paramref name="offset"/> of a gradient; past the ends it is the end colour.</summary>
+    private static Color ColorAt((double Offset, Color Color)[] stops, double offset)
+    {
+        for (var i = 1; i < stops.Length; i++)
+        {
+            if (offset <= stops[i].Offset)
+            {
+                var (from, to) = (stops[i - 1], stops[i]);
+                var t = Math.Clamp((offset - from.Offset) / (to.Offset - from.Offset), 0, 1);
+                byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * t);
+                return Color.FromArgb(Mix(from.Color.A, to.Color.A), Mix(from.Color.R, to.Color.R),
+                    Mix(from.Color.G, to.Color.G), Mix(from.Color.B, to.Color.B));
+            }
+        }
+        return stops[^1].Color;
+    }
+
+    /// <summary>The pulses of both pulses-only styles, each painted with <paramref name="fill"/>.</summary>
+    private static UIElement BuildPulses(Brush fill, CornerRadius corners, GlowGeometry glow, ClientRect target, double scale)
+    {
         var m = glow.Spread / scale;
         var room = PulseOnlyRoom(glow) / scale;
         var w = target.Width / scale;
         var h = target.Height / scale;
-        var ring = glow.Ring / scale;
         var canvas = new Canvas { IsHitTestVisible = false };
 
         // Two pulse shapes half a pulse apart, each repeating every pulse: a new pulse every interval.
@@ -310,15 +400,8 @@ internal static class GlowVisuals
             {
                 Width = w + 2 * room,
                 Height = h + 2 * room,
-                CornerRadius = new CornerRadius(ring * 2),
-                // Brightest in a band near its edge (the wavefront), a light fill inside, soft outer edge.
-                Background = new RadialGradientBrush(new GradientStopCollection
-                {
-                    new(Color.FromArgb(0x60, bright.R, bright.G, bright.B), 0),
-                    new(Color.FromArgb(0x90, c.R, c.G, c.B), 0.55),
-                    new(bright, 0.8),
-                    new(Color.FromArgb(0, c.R, c.G, c.B), 1),
-                }),
+                CornerRadius = corners,
+                Background = fill,
                 RenderTransformOrigin = new Point(0.5, 0.5),
             };
             var transform = new ScaleTransform(0, 0);

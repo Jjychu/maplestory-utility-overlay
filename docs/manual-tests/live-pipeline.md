@@ -129,6 +129,12 @@ Needs a watched skill with its quickslot cell calibrated (Settings > Skill notif
 - [ ] Test buttons (Settings > Skill notifier and Settings > Alerts) still show their glow while the settings window is in front.
 - [ ] If the glow ever stops right after the flash without the skill being used, note it: box the skill's cell again while the icon is at rest and retest.
 
+## Glow style "Radiate (square pulses, from the centre)"
+
+- [ ] Choose it for a calibrated skill and press Test, then let the skill come off cooldown: square pulses start at the middle of the icon, fill it to all four corners and fade just past its edge. Corners look barely rounded, not circular.
+- [ ] Set it as the Alerts page's style, change the glow colour and press "Test glow". "Radiate (pulses only, from the centre)" still shows round pulses.
+- [ ] With "Glow until used", using the skill fades the square pulses out.
+
 ## Calibration prompt
 
 - [ ] Go to character select and the cash shop (or resize the game) at sizes with no calibration: each new size asks, in front of the game, with "Don't ask again for this resolution" unticked. Answer No without ticking, restart the app: it asks again.

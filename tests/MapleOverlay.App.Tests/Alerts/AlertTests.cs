@@ -420,9 +420,64 @@ public class GlowStyleTests
         });
     }
 
+    [Fact]
+    public void Square_pulses_keep_the_size_and_margin_of_the_round_ones()
+    {
+        Assert.Equal(GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse), GlowLayout.For(Area, Cell, GlowStyle.RadiateSquarePulse));
+        Assert.Equal(GlowStyle.RadiateSquarePulse, FlashService.ResolveStyle(GlowStyle.RadiateSquarePulse, new AlertSettings()));
+    }
+
+    [Fact]
+    public void Square_pulse_bands_follow_the_box_with_barely_rounded_corners()
+    {
+        Assert.Equal(0, GlowVisuals.SquarePulseLevel(0, 0), 9);
+        // Straight sides: the band is the square distance from the centre, on every side.
+        Assert.Equal(0.8, GlowVisuals.SquarePulseLevel(0.8, 0.3), 9);
+        Assert.Equal(0.8, GlowVisuals.SquarePulseLevel(-0.3, -0.8), 9);
+        // In the corner the band is only a little further out (a circle would be at 1.13 here).
+        Assert.InRange(GlowVisuals.SquarePulseLevel(0.8, 0.8), 0.8, 0.85);
+        // No jump where the side meets the corner.
+        var join = (1 - GlowVisuals.SquarePulseCornerShare) * 0.8;
+        Assert.Equal(0.8, GlowVisuals.SquarePulseLevel(0.8, join - 1e-7), 5);
+        Assert.Equal(0.8, GlowVisuals.SquarePulseLevel(0.8, join + 1e-7), 5);
+    }
+
+    [Theory]
+    [InlineData(GlowStyle.RadiatePulse, false)]
+    [InlineData(GlowStyle.RadiateSquarePulse, true)]
+    public void Only_square_pulses_paint_the_corners_of_the_icon(GlowStyle style, bool covered)
+    {
+        StaThread.Run(() =>
+        {
+            var glow = GlowLayout.For(Area, Cell, style)!.Value;
+            var color = new AlertColor(0xA0, 0x60, 0xFF);
+            var canvas = Assert.IsType<Canvas>(style == GlowStyle.RadiatePulse
+                ? GlowVisuals.BuildRadiatePulse(color, glow, Cell, 1)
+                : GlowVisuals.BuildRadiateSquarePulse(color, glow, Cell, 1));
+            Assert.Equal(2, canvas.Children.Count);
+            var shape = Assert.IsType<Border>(Assert.Single(Assert.IsType<Canvas>(canvas.Children[0]).Children));
+
+            // Paint one full-size pulse's brush over its box and look at a corner of the icon.
+            var size = (int)Math.Round(shape.Width);
+            var painted = new System.Windows.Media.DrawingVisual();
+            using (var drawing = painted.RenderOpen())
+            {
+                drawing.DrawRectangle(shape.Background, null, new System.Windows.Rect(0, 0, size, size));
+            }
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                size, size, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(painted);
+            var pixel = new byte[4];
+            var inset = (int)Math.Ceiling(GlowVisuals.PulseOnlyRoom(glow)) + 2; // just inside the icon's corner
+            bitmap.CopyPixels(new System.Windows.Int32Rect(inset, inset, 1, 1), pixel, 4, 0);
+            Assert.Equal(covered, pixel[3] > 0x80);
+        });
+    }
+
     [Theory]
     [InlineData(GlowStyle.Radiate)]
     [InlineData(GlowStyle.RadiatePulse)]
+    [InlineData(GlowStyle.RadiateSquarePulse)]
     [InlineData(GlowStyle.Orbit)]
     public void Styled_glows_build_animated_shapes(GlowStyle style)
     {
@@ -433,6 +488,7 @@ public class GlowStyleTests
             {
                 GlowStyle.Radiate => GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
                 GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
+                GlowStyle.RadiateSquarePulse => GlowVisuals.BuildRadiateSquarePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
                 _ => GlowVisuals.BuildOrbit(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25, style == GlowStyle.OrbitTwin ? 2 : 1),
             };
             var canvas = Assert.IsType<Canvas>(visual);

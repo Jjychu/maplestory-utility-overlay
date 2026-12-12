@@ -30,6 +30,12 @@ public enum GlowStyle
     /// Added last so saved numbers keep their meaning.
     /// </summary>
     RadiatePulse,
+
+    /// <summary>
+    /// Like <see cref="RadiatePulse"/> with square pulses that follow the cell's box (corners barely rounded, like the
+    /// game's icon), so they cover the whole icon, corners included. Added last so saved numbers keep their meaning.
+    /// </summary>
+    RadiateSquarePulse,
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -41,6 +47,7 @@ public static class GlowStyles
         (GlowStyle.SoftGlow, "Soft glow"),
         (GlowStyle.Radiate, "Radiate (steady border + pulses)"),
         (GlowStyle.RadiatePulse, "Radiate (pulses only, from the centre)"),
+        (GlowStyle.RadiateSquarePulse, "Radiate (square pulses, from the centre)"),
         (GlowStyle.Orbit, "Orbit (one spot)"),
         (GlowStyle.OrbitTwin, "Orbit (two spots)"),
     ];

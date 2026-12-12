@@ -82,6 +82,25 @@ public class AlertSettingsTests
     }
 
     [Fact]
+    public void Radiate_square_pulses_is_added_last_listed_after_pulses_only_and_round_trips()
+    {
+        Assert.Equal(5, (int)GlowStyle.RadiateSquarePulse);
+        Assert.Equal(4, (int)GlowStyle.RadiatePulse);
+        var order = GlowStyles.All.Select(s => s.Style).ToList();
+        Assert.Equal(order.IndexOf(GlowStyle.RadiatePulse) + 1, order.IndexOf(GlowStyle.RadiateSquarePulse));
+        Assert.Equal("Radiate (square pulses, from the centre)", GlowStyles.Label(GlowStyle.RadiateSquarePulse));
+        Assert.Equal("Radiate (pulses only, from the centre)", GlowStyles.Label(GlowStyle.RadiatePulse));
+
+        var section = new InMemorySettingsSection(AlertSettings.SectionKey);
+        section.Set(new AlertSettings { GlowStyle = GlowStyle.RadiateSquarePulse });
+        Assert.Equal(GlowStyle.RadiateSquarePulse, section.Get<AlertSettings>().GlowStyle);
+        Assert.Contains("\"glowStyle\": \"radiateSquarePulse\"", System.Text.Json.JsonSerializer.Serialize(
+            new AlertSettings { GlowStyle = GlowStyle.RadiateSquarePulse }, MapleOverlay.Core.Settings.SettingsJson.Options));
+        section.Set(new Dictionary<string, object?> { ["glowStyle"] = 5 });
+        Assert.Equal(GlowStyle.RadiateSquarePulse, section.Get<AlertSettings>().GlowStyle);
+    }
+
+    [Fact]
     public void Radiate_pulses_only_round_trips_and_older_values_keep_their_meaning()
     {
         var section = new InMemorySettingsSection(AlertSettings.SectionKey);
