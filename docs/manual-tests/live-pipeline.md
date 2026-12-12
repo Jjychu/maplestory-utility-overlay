@@ -33,7 +33,7 @@ Record the result of each line (pass / fail / notes).
 - [ ] With the game unfocused, new banners and sounds still appear (a banner raised while unfocused stays for its normal time), and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Settings > Alerts still glow, since the settings window counts as focused.
 - [ ] Minimized or closed game: the overlay is hidden as before, regardless of the setting.
 - [ ] Focus-loss timing: with the Fatal widget and a glow both showing (skill notifier Test button, then click the game), Alt+Tab to a browser: the Fatal icon disappears at the same moment the glow starts fading (no slow fade of the icon). If the icon still lags, note how long and whether it fades or blinks off, and whether "Animate controls and elements inside windows" in Windows' visual effects settings changes it.
-- [ ] Banners on focus loss: press "Test 3 banners", click the game, then Alt+Tab to a browser while they show: they all fade out quickly (as fast as a glow), whatever the hide-overlay setting. Click the MapleOverlay settings window instead: they stay.
+- [ ] Banners on focus loss: press "Test 3 banners", click the game, then Alt+Tab to a browser while they show: they all fade out quickly (about 150 ms; a glow goes sooner, about 50 ms), whatever the hide-overlay setting. Click the MapleOverlay settings window instead: they stay.
 
 ## Edit-layout resize
 
@@ -115,14 +115,14 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 
 Needs a watched skill with its quickslot cell calibrated (Settings > Skill notifier, then tray > Calibrate...) and its glow on. Recalibrate once after this change if the cell was boxed while the icon was flashing or highlighted.
 
-- [ ] Wait for the skill to come off cooldown and use it as soon as the white flash appears (within half a second): the glow fades out right away instead of playing its full length. Repeat a few times, also with the last-5 s blink setting on in the game.
+- [ ] Wait for the skill to come off cooldown and use it as soon as the white flash appears (within half a second): the glow goes almost at once (about 0.2 s after the key press) instead of playing its full length. Repeat a few times, also with the last-5 s blink setting on in the game.
 - [ ] Let the skill come off cooldown and don't use it: the glow plays its normal length (fixed mode) and is never cut short by the flash fading.
-- [ ] Turn on "Glow until used" for the skill: when it comes off cooldown the glow stays until you use the skill, then fades out within about a quarter of a second.
+- [ ] Turn on "Glow until used" for the skill: when it comes off cooldown the glow stays until you use the skill, then goes within about 0.2 s.
 - [ ] Set the "Glow until used" safety limit to 10 seconds and don't use the skill: the glow fades out after about 10 s. Set it back (default 60).
 - [ ] With a glow showing (either mode), minimize the game, close it, or turn Detection off in the tray: the glow stops. Save a calibration from the wizard: the glow stops.
 - [ ] With a glow showing, remove the skill or untick "Glow around the cell": the glow stops. Other skills' glows keep going.
 - [ ] The Test button on a "Glow until used" skill shows a glow of the Alerts page length (it doesn't wait for a use).
-- [ ] Focus loss: with a glow showing (fixed-length and "Glow until used"), Alt+Tab to a browser: the glow fades out within about a quarter of a second. Banners keep showing. Repeat with Settings > Overlay > "Hide overlay when the game isn't focused" turned off: the glow still stops.
+- [ ] Focus loss: with a glow showing (fixed-length and "Glow until used"), Alt+Tab to a browser: the glow goes almost at once (within about a quarter of a second, including the focus check). Banners keep showing. Repeat with Settings > Overlay > "Hide overlay when the game isn't focused" turned off: the glow still stops.
 - [ ] With a glow showing, click the MapleOverlay settings window: the glow keeps going (own windows don't count as losing focus).
 - [ ] Alt+Tab to another app just before a "Glow until used" skill comes off cooldown: banner, sound and glow still appear, and the glow fades after the Alerts page's glow length instead of staying.
 - [ ] Test buttons (Settings > Skill notifier and Settings > Alerts) still show their glow while the settings window is in front.

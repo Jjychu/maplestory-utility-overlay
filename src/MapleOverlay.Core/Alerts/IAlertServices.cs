@@ -49,7 +49,7 @@ public interface IFlashService
     void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null);
 
     /// <summary>
-    /// Ends the glow tagged with <paramref name="skillId"/> early with a short fade (about 150 ms), e.g. because the
+    /// Ends the glow tagged with <paramref name="skillId"/> early with a short fade (about 50 ms), e.g. because the
     /// skill was used. Other glows are untouched; nothing happens if that glow already ended.
     /// </summary>
     void Cancel(string skillId);

@@ -51,7 +51,7 @@ public sealed class QuickslotWatchConfig
     public const double DefaultUsedDropShare = 0.12;
 
     /// <summary>How many frames in a row a ready cell must stay that dark to count as used (3 = 0.2 s at 15 fps).</summary>
-    public const int DefaultUsedFrames = 3;
+    public const int DefaultUsedFrames = 2;
 
     public QuickslotWatchConfig(
         IEnumerable<WatchedQuickslotCell> cells,

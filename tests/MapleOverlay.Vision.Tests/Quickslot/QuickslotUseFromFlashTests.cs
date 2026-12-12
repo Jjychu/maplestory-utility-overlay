@@ -50,7 +50,7 @@ public class QuickslotUseFromFlashTests
         Assert.Equal(new IOverlayEvent[]
         {
             new SkillReady("a", TimeSpan.FromSeconds(1)),
-            new SkillUsed("a", TimeSpan.FromSeconds(4)),
+            new SkillUsed("a", TimeSpan.FromSeconds(3)),
         }, events);
     }
 
@@ -60,7 +60,7 @@ public class QuickslotUseFromFlashTests
         // Still bright (fading) for two frames, then dark.
         var events = Run(140, 120, 240, 200, 185, 100, 100, 100);
 
-        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(6)), events.OfType<SkillUsed>().Single());
+        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(5)), events.OfType<SkillUsed>().Single());
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class QuickslotUseFromFlashTests
         // though only 3.6 % under the calibrated one.
         var events = Run(140, 120, 240, 160, 160, 135, 135, 135);
 
-        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(6)), events.OfType<SkillUsed>().Single());
+        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(5)), events.OfType<SkillUsed>().Single());
     }
 
     [Fact]
