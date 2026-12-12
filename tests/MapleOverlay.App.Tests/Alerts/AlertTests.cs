@@ -99,6 +99,277 @@ public class GlowLayoutTests
     }
 }
 
+public class GlowStyleTests
+{
+    private static readonly PixelRect Area = new(100, 50, 1280, 720);
+    private static readonly MapleOverlay.Core.ClientRect Cell = new(814, 640, 50, 50);
+
+    [Fact]
+    public void A_skills_own_style_wins_otherwise_the_alerts_page_style()
+    {
+        var settings = new AlertSettings { GlowStyle = GlowStyle.Orbit };
+        Assert.Equal(GlowStyle.Radiate, FlashService.ResolveStyle(GlowStyle.Radiate, settings));
+        Assert.Equal(GlowStyle.SoftGlow, FlashService.ResolveStyle(GlowStyle.SoftGlow, settings));
+        Assert.Equal(GlowStyle.Orbit, FlashService.ResolveStyle(null, settings));
+        Assert.Equal(GlowStyle.Orbit, FlashService.ResolveStyle((GlowStyle)99, settings));
+    }
+
+    [Fact]
+    public void Radiate_stays_tight_round_the_cell()
+    {
+        var soft = GlowLayout.For(Area, Cell)!.Value;
+        var radiate = GlowLayout.For(Area, Cell, GlowStyle.Radiate)!.Value;
+        var orbit = GlowLayout.For(Area, Cell, GlowStyle.Orbit)!.Value;
+        var twin = GlowLayout.For(Area, Cell, GlowStyle.OrbitTwin)!.Value;
+
+        Assert.Equal(25, soft.Spread);
+        Assert.Equal(15, radiate.Spread); // 0.3 x the 50 px cell
+        Assert.Equal(soft, orbit);
+        Assert.Equal(soft, twin);
+        Assert.Equal(new PixelRect(100 + 814 - 15, 50 + 640 - 15, 80, 80), radiate.Bounds);
+        Assert.True(GlowVisuals.RadiateMaxScale(radiate, Cell) > 1); // still pulses outward
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    [InlineData(50)]
+    [InlineData(64)]
+    [InlineData(100)]
+    [InlineData(400)]
+    public void Radiate_halo_and_border_glow_never_pass_the_margin(int side)
+    {
+        var cell = new MapleOverlay.Core.ClientRect(0, 0, side, side);
+        var glow = GlowLayout.For(Area, cell, GlowStyle.Radiate)!.Value;
+
+        Assert.InRange(glow.Spread, GlowLayout.MinRadiateSpread, Math.Max(GlowLayout.MinRadiateSpread, side * GlowLayout.RadiateMarginShare + 0.5));
+        Assert.True(GlowVisuals.RadiateHaloReach(glow, cell) <= glow.Spread);
+        Assert.True(glow.Ring + GlowVisuals.RadiateBorderBlur(glow) <= Math.Max(glow.Spread, glow.Ring + 2));
+        // Every point of the pulse stays within its largest size.
+        var maxScale = GlowVisuals.RadiateMaxScale(glow, cell);
+        for (var ms = 0; ms < 900; ms += 30)
+        {
+            Assert.True(GlowMotion.RadiateHalo(TimeSpan.FromMilliseconds(ms), maxScale).Scale <= maxScale + 1e-9);
+        }
+    }
+
+    [Fact]
+    public void Two_orbit_spots_are_half_a_lap_apart_at_every_moment()
+    {
+        const double perimeter = 187.3;
+        for (var ms = -500; ms <= 2500; ms += 37)
+        {
+            var t = TimeSpan.FromMilliseconds(ms);
+            var first = GlowMotion.OrbitDistance(t, perimeter, 0, 2);
+            var second = GlowMotion.OrbitDistance(t, perimeter, 1, 2);
+            Assert.InRange(first, 0, perimeter);
+            Assert.InRange(second, 0, perimeter);
+            var gap = (second - first + perimeter) % perimeter;
+            Assert.Equal(perimeter / 2, gap, 6);
+            Assert.Equal(GlowMotion.OrbitDistance(t, perimeter), first, 6); // the first spot is the single spot
+        }
+    }
+
+    [Fact]
+    public void Radiate_halo_grows_and_fades_each_pulse_then_starts_again()
+    {
+        var start = GlowMotion.RadiateHalo(TimeSpan.Zero, 2.5);
+        Assert.Equal((1.0, 0.9), start);
+
+        var half = GlowMotion.RadiateHalo(TimeSpan.FromMilliseconds(450), 2.5);
+        Assert.Equal(1 + 1.5 * 0.75, half.Scale, 6); // ease-out: three quarters of the way at half time
+        Assert.Equal(0.45, half.Opacity, 6);
+
+        var late = GlowMotion.RadiateHalo(TimeSpan.FromMilliseconds(890), 2.5);
+        Assert.True(late.Scale > 2.49 && late.Opacity < 0.02);
+
+        Assert.Equal(start, GlowMotion.RadiateHalo(GlowMotion.RadiatePulse, 2.5)); // next pulse
+    }
+
+    [Fact]
+    public void Orbit_goes_round_once_a_second()
+    {
+        Assert.Equal(0, GlowMotion.OrbitDistance(TimeSpan.Zero, 200));
+        Assert.Equal(50, GlowMotion.OrbitDistance(TimeSpan.FromMilliseconds(250), 200), 6);
+        Assert.Equal(50, GlowMotion.OrbitDistance(TimeSpan.FromMilliseconds(2250), 200), 6);
+        Assert.Equal(0.75, GlowMotion.Phase(TimeSpan.FromMilliseconds(-250), TimeSpan.FromSeconds(1)), 6);
+    }
+
+    [Fact]
+    public void Rounded_rect_path_walks_the_border_clockwise()
+    {
+        var path = new RoundedRectPath(10, 20, 100, 60, 10);
+        var r = 10.0;
+        Assert.Equal(2 * (100 + 60) - 8 * r + 2 * Math.PI * r, path.Perimeter, 6);
+
+        Assert.Equal(new System.Windows.Point(20, 20), path.PointAt(0)); // start of the top edge
+        Assert.Equal(new System.Windows.Point(100, 20), path.PointAt(80)); // end of the top edge
+        var topRight = path.PointAt(80 + Math.PI * r / 2); // after the top-right corner
+        Assert.Equal(110, topRight.X, 6);
+        Assert.Equal(30, topRight.Y, 6);
+        var cornerMiddle = path.PointAt(80 + Math.PI * r / 4); // halfway round the corner
+        Assert.Equal(100 + r * Math.Cos(-Math.PI / 4), cornerMiddle.X, 6);
+        Assert.Equal(30 + r * Math.Sin(-Math.PI / 4), cornerMiddle.Y, 6);
+        var bottom = path.PointAt(80 + Math.PI * r / 2 + 40 + Math.PI * r / 2 + 30); // 30 along the bottom edge, leftward
+        Assert.Equal(70, bottom.X, 6);
+        Assert.Equal(80, bottom.Y, 6);
+
+        // Wraps both ways.
+        Assert.Equal(path.PointAt(5), path.PointAt(5 + path.Perimeter));
+        var before = path.PointAt(-5);
+        Assert.InRange(before.X, 10, 20); // 5 back from the start: on the top-left corner
+        Assert.InRange(before.Y, 20, 30);
+    }
+
+    [Fact]
+    public void Rounded_rect_radius_is_limited_to_half_the_short_side()
+    {
+        var path = new RoundedRectPath(0, 0, 20, 10, 50);
+        Assert.Equal(5, path.R);
+        Assert.Equal(2 * 30 - 40 + 10 * Math.PI, path.Perimeter, 6);
+    }
+
+    [Fact]
+    public void Orbit_path_runs_just_outside_the_cell()
+    {
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.Orbit)!.Value; // spread 25, ring 5
+        var path = GlowVisuals.OrbitPath(glow, Cell, 1);
+        Assert.Equal(new RoundedRectPath(22.5, 22.5, 55, 55, 7.5), path);
+    }
+
+    [Fact]
+    public void Radiate_pulses_only_uses_the_same_tight_margin_as_radiate()
+    {
+        Assert.Equal(GlowLayout.For(Area, Cell, GlowStyle.Radiate), GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse));
+        Assert.Equal(GlowStyle.RadiatePulse, FlashService.ResolveStyle(GlowStyle.RadiatePulse, new AlertSettings()));
+    }
+
+    [Fact]
+    public void Radiate_pulses_only_every_pulse_restarts_from_the_centre()
+    {
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse)!.Value;
+        var starts = GlowMotion.PulseOnlyStarts(TimeSpan.FromSeconds(3)).ToList();
+        Assert.Equal(TimeSpan.Zero, starts[0]);
+        Assert.Equal(GlowMotion.PulseOnlyInterval, starts[1] - starts[0]);
+        Assert.Equal(TimeSpan.FromMilliseconds(450), GlowMotion.PulseOnlyInterval);
+        Assert.True(starts.Count >= 6); // pulses keep coming for the whole glow
+
+        foreach (var start in starts)
+        {
+            var frames = GlowVisuals.PulseOnlyAt(glow, Cell, start);
+            // The pulse that starts now is a point at the centre, at its brightest.
+            Assert.Contains(frames, f => f.HalfWidth < 1e-9 && f.HalfHeight < 1e-9 && Math.Abs(f.Opacity - 0.95) < 1e-9);
+            // A moment later it has grown a little but is still small.
+            var soon = GlowVisuals.PulseOnlyAt(glow, Cell, start + TimeSpan.FromMilliseconds(30));
+            Assert.Contains(soon, f => f.HalfWidth > 0 && f.HalfWidth < Cell.Width / 4.0);
+        }
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    [InlineData(50)]
+    [InlineData(64)]
+    [InlineData(400)]
+    public void Radiate_pulses_only_never_pass_the_margin_and_fade_as_they_reach_it(int side)
+    {
+        var cell = new MapleOverlay.Core.ClientRect(0, 0, side, side + 4);
+        var glow = GlowLayout.For(Area, cell, GlowStyle.RadiatePulse)!.Value;
+        var blur = GlowVisuals.RadiateHaloBlur(glow);
+        for (var ms = 0; ms < 5000; ms += 13)
+        {
+            foreach (var f in GlowVisuals.PulseOnlyAt(glow, cell, TimeSpan.FromMilliseconds(ms)))
+            {
+                Assert.True(f.HalfWidth + blur <= cell.Width / 2.0 + glow.Spread + 1e-9);
+                Assert.True(f.HalfHeight + blur <= cell.Height / 2.0 + glow.Spread + 1e-9);
+                Assert.InRange(f.Opacity, 0, 0.95);
+            }
+        }
+        // Near its end a pulse is at full size and almost gone.
+        var late = GlowMotion.PulseOnlyWave(GlowMotion.RadiatePulse - TimeSpan.FromMilliseconds(10));
+        Assert.True(late.Growth > 0.99 && late.Opacity < 0.03);
+    }
+
+    [Fact]
+    public void Radiate_pulses_only_has_no_steady_part()
+    {
+        // Outside a pulse's lifetime it contributes nothing.
+        Assert.Equal((0.0, 0.0), GlowMotion.PulseOnlyWave(TimeSpan.FromMilliseconds(-1)));
+        Assert.Equal((0.0, 0.0), GlowMotion.PulseOnlyWave(GlowMotion.RadiatePulse));
+        // Only the pulses themselves show, never more than two at a time, and none lingers bright at the margin.
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse)!.Value;
+        var full = Cell.Width / 2.0 + GlowVisuals.PulseOnlyRoom(glow);
+        for (var ms = 0; ms < 3000; ms += 7)
+        {
+            var frames = GlowVisuals.PulseOnlyAt(glow, Cell, TimeSpan.FromMilliseconds(ms));
+            Assert.InRange(frames.Count, 1, 2);
+            Assert.DoesNotContain(frames, f => f.HalfWidth >= 0.99 * full && f.Opacity > 0.2);
+        }
+
+        StaThread.Run(() =>
+        {
+            var canvas = Assert.IsType<Canvas>(GlowVisuals.BuildRadiatePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25));
+            Assert.Equal(2, canvas.Children.Count);
+            foreach (var child in canvas.Children.OfType<Canvas>())
+            {
+                // Every element is a pulse that starts invisible and is driven by its animation: no steady border.
+                Assert.Equal(0, child.Opacity);
+                Assert.True(child.HasAnimatedProperties);
+                Assert.IsType<System.Windows.Media.Effects.BlurEffect>(child.Effect);
+                var shape = Assert.IsType<Border>(Assert.Single(child.Children));
+                Assert.Equal(new System.Windows.Thickness(0), shape.BorderThickness);
+            }
+            Assert.Equal(2, canvas.Children.OfType<Canvas>().Count());
+        });
+    }
+
+    [Theory]
+    [InlineData(GlowStyle.Radiate)]
+    [InlineData(GlowStyle.RadiatePulse)]
+    [InlineData(GlowStyle.Orbit)]
+    public void Styled_glows_build_animated_shapes(GlowStyle style)
+    {
+        StaThread.Run(() =>
+        {
+            var glow = GlowLayout.For(Area, Cell, style)!.Value;
+            var visual = style switch
+            {
+                GlowStyle.Radiate => GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
+                GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
+                _ => GlowVisuals.BuildOrbit(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25, style == GlowStyle.OrbitTwin ? 2 : 1),
+            };
+            var canvas = Assert.IsType<Canvas>(visual);
+            Assert.False(canvas.IsHitTestVisible);
+            Assert.NotEmpty(canvas.Children);
+        });
+    }
+
+    [Fact]
+    public void Lighten_mixes_toward_white()
+    {
+        Assert.Equal(System.Windows.Media.Color.FromRgb(128, 191, 255),
+            GlowVisuals.Lighten(System.Windows.Media.Color.FromRgb(0, 127, 255), 0.5));
+    }
+
+    [Fact]
+    public void Alerts_page_saves_the_style_and_the_test_glow_uses_it()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var fake = new FakeAlertServices();
+            var view = new AlertsSettingsView(settings, fake);
+            Assert.Equal(GlowStyle.SoftGlow, view.GlowStyleBox.SelectedValue);
+
+            view.GlowStyleBox.SelectedValue = GlowStyle.Radiate;
+            Assert.Equal(GlowStyle.Radiate, settings.Get<AlertSettings>().GlowStyle);
+
+            view.TestFlash.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(GlowStyle.Radiate, Assert.Single(fake.GlowStyles));
+        });
+    }
+}
+
 public class DefaultSoundTests
 {
     [Fact]

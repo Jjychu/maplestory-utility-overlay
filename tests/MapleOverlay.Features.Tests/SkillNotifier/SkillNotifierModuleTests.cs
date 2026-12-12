@@ -187,6 +187,26 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void A_skills_own_glow_style_goes_to_the_glow_and_no_choice_follows_the_alerts_page()
+    {
+        StartModule();
+        var own = _module.Settings.AddSkill("Own")!;
+        var global = _module.Settings.AddSkill("Global")!;
+        own.GlowStyle = GlowStyle.Orbit;
+        _images.Set(own.Id, Cell(CellR));
+        _images.Set(global.Id, Cell(CellF));
+        Assert.Null(global.GlowStyle); // new skills follow the Alerts page
+
+        Publish(new SkillReady(own.Id, _clock.Now));
+        Publish(new SkillReady(global.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+
+        Assert.Equal(new GlowStyle?[] { GlowStyle.Orbit, null }, _alerts.GlowStyles);
+        var saved = _section.Get<SkillNotifierSettings>().Skills; // stored in the skill's own entry
+        Assert.Equal(GlowStyle.Orbit, saved[0].GlowStyle);
+        Assert.Null(saved[1].GlowStyle);
+    }
+
+    [Fact]
     public void Stopped_module_ignores_events_and_restarts_cleanly()
     {
         StartModule();
@@ -362,16 +382,38 @@ public class SkillNotifierSettingsTests
                 new { id = "skill-notifier-4", name = "Repeat" },
                 new { id = "fatal", name = "Foreign" },
                 new { id = "", name = "Empty" },
-                new { id = "skill-notifier-2", name = "Also", glowColor = "nope" },
+                new { id = "skill-notifier-2", name = "Also", glowColor = "nope", glowStyle = "sparkle" },
+                new { id = "skill-notifier-3", name = "Styled", glowColor = "#FFFFFF", glowStyle = "radiate" },
             },
         });
 
         var settings = new SkillNotifierSettings();
         settings.CopyFrom(section.Get<SkillNotifierSettings>());
 
-        Assert.Equal(new[] { "Keep", "Also" }, settings.Skills.Select(s => s.Name));
+        Assert.Equal(new[] { "Keep", "Also", "Styled" }, settings.Skills.Select(s => s.Name));
         Assert.Equal(AlertColor.DefaultGlow.ToHex(), settings.Skills[1].GlowColor);
+        Assert.Null(settings.Skills[0].GlowStyle); // missing: follow the Alerts page
+        Assert.Null(settings.Skills[1].GlowStyle); // unknown: follow the Alerts page
+        Assert.Equal(GlowStyle.Radiate, settings.Skills[2].GlowStyle);
         Assert.Equal(5, settings.NextSkillNumber); // past the highest id in use
+    }
+
+    [Fact]
+    public void The_style_box_value_maps_to_the_skills_style()
+    {
+        var skill = new WatchedSkill();
+        Assert.Equal(WatchedSkill.DefaultStyleChoice, skill.GlowStyleChoice);
+        skill.GlowStyleChoice = "Orbit";
+        Assert.Equal(GlowStyle.Orbit, skill.GlowStyle);
+        skill.GlowStyleChoice = "OrbitTwin";
+        Assert.Equal(GlowStyle.OrbitTwin, skill.GlowStyle);
+        skill.GlowStyleChoice = "RadiatePulse";
+        Assert.Equal(GlowStyle.RadiatePulse, skill.GlowStyle);
+        skill.GlowStyleChoice = WatchedSkill.DefaultStyleChoice;
+        Assert.Null(skill.GlowStyle);
+        Assert.Equal(
+            new[] { WatchedSkill.DefaultStyleChoice, "SoftGlow", "Radiate", "RadiatePulse", "Orbit", "OrbitTwin" },
+            WatchedSkill.GlowStyleOptions.Select(o => o.Value));
     }
 
     [Fact]

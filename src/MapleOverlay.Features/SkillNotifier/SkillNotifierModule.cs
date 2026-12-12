@@ -134,7 +134,7 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
         if (skill.Glow && CellOf(skill.Id) is { } cell)
         {
-            alerts.Flash.Flash(cell, skill.Color);
+            alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle);
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
         if (skill.PlaySound && (timestamp is null || timestamp != _lastSoundAt))

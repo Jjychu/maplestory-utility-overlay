@@ -7,6 +7,9 @@ using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
+/// <summary>A choice in the per-skill glow style box.</summary>
+public sealed record GlowStyleOption(string Value, string Label);
+
 /// <summary>
 /// One quickslot skill the player watches, and how to alert when it comes off cooldown. Its <see cref="Id"/> is
 /// also the calibration icon id: the wizard asks the player to box the skill's quickslot cell under that id, and the
@@ -23,6 +26,7 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     private bool _glow = true;
     private string _glowColor = AlertColor.DefaultGlow.ToHex();
     private bool _isCalibrated;
+    private GlowStyle? _glowStyle;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -80,6 +84,40 @@ public sealed class WatchedSkill : INotifyPropertyChanged
             }
         }
     }
+
+    /// <summary>
+    /// This skill's glow style, or null to use the style chosen on the Alerts page (the default). Unknown values in
+    /// the file load as null.
+    /// </summary>
+    [JsonConverter(typeof(LenientOptionalGlowStyleConverter))]
+    public GlowStyle? GlowStyle
+    {
+        get => _glowStyle;
+        set
+        {
+            if (_glowStyle != value)
+            {
+                _glowStyle = value is { } s && !Enum.IsDefined(s) ? null : value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GlowStyle)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GlowStyleChoice)));
+            }
+        }
+    }
+
+    /// <summary>The style choices the settings page offers: the Alerts page's style, then each style.</summary>
+    public static IReadOnlyList<GlowStyleOption> GlowStyleOptions { get; } =
+        [new(DefaultStyleChoice, "As on the Alerts page"), .. GlowStyles.All.Select(s => new GlowStyleOption(s.Style.ToString(), s.Label))];
+
+    /// <summary>The value the settings page's style box binds to: a style name, or <see cref="DefaultStyleChoice"/>.</summary>
+    [JsonIgnore]
+    public string GlowStyleChoice
+    {
+        get => GlowStyle?.ToString() ?? DefaultStyleChoice;
+        set => GlowStyle = GlowStyles.TryParse(value);
+    }
+
+    /// <summary><see cref="GlowStyleChoice"/> for "use the Alerts page's style".</summary>
+    public const string DefaultStyleChoice = "Default";
 
     /// <summary>The glow colour as a value (the default glow colour if the stored text is unusable).</summary>
     [JsonIgnore]
@@ -187,6 +225,7 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
             PlaySound = s.PlaySound,
             Glow = s.Glow,
             GlowColor = s.GlowColor,
+            GlowStyle = s.GlowStyle,
         }).ToList());
     }
 

@@ -25,20 +25,27 @@ internal static class GlowLayout
     public const int MaxSpread = 64;
     public const int MinRing = 2;
     public const int MaxRing = 8;
+    /// <summary>How far Radiate reaches past the cell edge, as a share of the cell's shorter side. Tune here.</summary>
+    public const double RadiateMarginShare = 0.3;
+    public const int MinRadiateSpread = 6;
+    public const int MaxRadiateSpread = 48;
 
     /// <summary>
     /// The glow for <paramref name="target"/> (client-area pixels) inside <paramref name="area"/> (the client area on
-    /// screen). The glow reaches half the box's shorter side outside it (8-64 px); the ring is a tenth of it (2-8 px).
-    /// Null for an empty box.
+    /// screen). The glow reaches half the box's shorter side outside it (8-64 px), or for <see cref="GlowStyle.Radiate"/>
+    /// and <see cref="GlowStyle.RadiatePulse"/>, whose halo is kept tight round the cell, <see cref="RadiateMarginShare"/> of it (6-48 px); the ring is a tenth of
+    /// the side (2-8 px). Null for an empty box.
     /// </summary>
-    public static GlowGeometry? For(PixelRect area, ClientRect target)
+    public static GlowGeometry? For(PixelRect area, ClientRect target, GlowStyle style = GlowStyle.SoftGlow)
     {
         if (target.IsEmpty)
         {
             return null;
         }
         var side = Math.Min(target.Width, target.Height);
-        var spread = Math.Clamp((int)Math.Round(side * 0.5), MinSpread, MaxSpread);
+        var spread = style is GlowStyle.Radiate or GlowStyle.RadiatePulse
+            ?Math.Clamp((int)Math.Round(side * RadiateMarginShare), MinRadiateSpread, MaxRadiateSpread)
+            : Math.Clamp((int)Math.Round(side * 0.5), MinSpread, MaxSpread);
         var ring = Math.Clamp((int)Math.Round(side / 10.0), MinRing, MaxRing);
         var bounds = new PixelRect(
             area.X + target.X - spread, area.Y + target.Y - spread, target.Width + 2 * spread, target.Height + 2 * spread);
@@ -82,13 +89,13 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
 {
     private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
 
-    public void Flash(ClientRect target, AlertColor color)
+    public void Flash(ClientRect target, AlertColor color, GlowStyle? style)
     {
         dispatcher.InvokeAsync(() =>
         {
             try
             {
-                FlashCore(target, color);
+                FlashCore(target, color, style);
             }
             catch (Exception ex)
             {
@@ -97,18 +104,19 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         });
     }
 
-    private void FlashCore(ClientRect target, AlertColor color)
+    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested)
     {
         if (_windows.Remove(target, out var previous))
         {
             previous.Close();
         }
+        var current = settings.Get<AlertSettings>();
+        var style = ResolveStyle(requested, current);
         var bounds = area();
-        if (bounds.IsEmpty || GlowLayout.For(bounds, target) is not { } glow)
+        if (bounds.IsEmpty || GlowLayout.For(bounds, target, style) is not { } glow)
         {
             return;
         }
-        var current = settings.Get<AlertSettings>();
 
         var root = new Grid { Opacity = 0 };
         var window = new AlertWindow { Content = root };
@@ -118,7 +126,14 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         _windows[target] = window;
 
         var scale = window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
-        root.Children.Add(BuildGlow(color, glow, scale));
+        root.Children.Add(style switch
+        {
+            GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale),
+            GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(color, glow, target, scale),
+            GlowStyle.Orbit => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 1),
+            GlowStyle.OrbitTwin => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 2),
+            _ => BuildGlow(color, glow, scale),
+        });
 
         var intensity = current.FlashIntensity;
         var timeline = GlowTimeline.For(TimeSpan.FromMilliseconds(current.FlashMilliseconds));
@@ -139,7 +154,11 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         root.BeginAnimation(UIElement.OpacityProperty, animation);
     }
 
-    /// <summary>The ring and halo, sized in device-independent units for a window <paramref name="scale"/> pixels per unit.</summary>
+    /// <summary>The style to draw: the caller's (e.g. a skill's own choice), else the one on the Alerts page.</summary>
+    internal static GlowStyle ResolveStyle(GlowStyle? requested, AlertSettings settings) =>
+        requested is { } style && Enum.IsDefined(style) ? style : settings.GlowStyle;
+
+    /// <summary>The soft-glow ring and halo, sized in device-independent units for a window <paramref name="scale"/> pixels per unit.</summary>
     internal static UIElement BuildGlow(AlertColor color, GlowGeometry glow, double scale)
     {
         var wpfColor = Color.FromRgb(color.R, color.G, color.B);
