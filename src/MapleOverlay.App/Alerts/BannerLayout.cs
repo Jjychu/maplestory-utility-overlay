@@ -185,9 +185,17 @@ internal readonly record struct BannerMetrics(
     public const int MaxHeight = 160;
 
     /// <summary>The sizes for a client area <paramref name="clientHeight"/> pixels tall.</summary>
-    public static BannerMetrics For(int clientHeight)
+    public static BannerMetrics For(int clientHeight) => ForScaled(clientHeight, 1);
+
+    /// <summary>
+    /// The sizes for a client area <paramref name="clientHeight"/> pixels tall, times the player's banner scale
+    /// (set by resizing the placeholder in edit-layout mode; clamped to 0.5-4, a bad value means 1). Every size,
+    /// gaps included, comes from the scaled height, so text is drawn at its real size and stays sharp.
+    /// </summary>
+    public static BannerMetrics ForScaled(int clientHeight, double scale)
     {
-        var h = Math.Clamp((int)Math.Round(Math.Max(0, clientHeight) * HeightShare), MinHeight, MaxHeight);
+        var baseHeight = Math.Clamp((int)Math.Round(Math.Max(0, clientHeight) * HeightShare), MinHeight, MaxHeight);
+        var h = Math.Max(1, (int)Math.Round(baseHeight * WidgetLayout.ClampScale(scale)));
         return new BannerMetrics(
             Height: h,
             MinWidth: (int)Math.Round(h * 4.5),

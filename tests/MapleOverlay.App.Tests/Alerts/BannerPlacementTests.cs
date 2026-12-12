@@ -247,10 +247,33 @@ public class BannerEditItemOverlayTests
         view.Drop(FakeItem.ItemId, new PixelPoint(40, 50));
         view.Resize(FakeItem.ItemId, 2);
         Assert.Equal(new PixelPoint(40, 50), item.MovedTo);
+        Assert.Null(item.ResizedTo); // not resizable: resizes are ignored
         Assert.Equal(0, layoutSection.SaveCount); // the item keeps its own position
 
         overlay.SetEditLayout(false);
         Assert.Empty(view.Items);
+        overlay.Dispose();
+    }
+
+    [Fact]
+    public void A_resizable_item_is_shown_at_its_scale_with_a_grip_and_gets_the_new_scale_then_is_shown_again()
+    {
+        var layoutSection = new InMemorySettingsSection(WidgetLayout.SectionKey);
+        var view = new FakeView();
+        var item = new FakeItem { Resizable = true, Scale = 1.5 };
+        var overlay = new OverlayController(new MapleOverlay.App.Modules.ModuleRegistry(), _ => throw new InvalidOperationException(),
+            new ModuleEnablement(new InMemorySettingsSection(ModuleEnablement.SectionKey)), new WidgetLayout(layoutSection),
+            new StubGameWindowTracker(Game), view, [item]);
+        overlay.Start();
+        overlay.SetEditLayout(true);
+        Assert.Equal((1.5, true), view.Hosted[FakeItem.ItemId]);
+        var shown = item.Previews;
+
+        view.Resize(FakeItem.ItemId, 9);
+
+        Assert.Equal(WidgetLayout.MaxScale, item.ResizedTo); // clamped to 400 %
+        Assert.Equal(shown + 1, item.Previews); // re-shown: a preset spot can depend on the size
+        Assert.Equal(0, layoutSection.SaveCount);
         overlay.Dispose();
     }
 
@@ -259,6 +282,16 @@ public class BannerEditItemOverlayTests
         public const string ItemId = "alerts.banner";
 
         public string Id => ItemId;
+
+        public bool Resizable { get; set; }
+
+        public double Scale { get; set; } = 1;
+
+        public double? ResizedTo { get; private set; }
+
+        public int Previews { get; private set; }
+
+        public void Resized(double scale) => ResizedTo = scale;
 
         public string DisplayName => "Alert banner";
 
@@ -269,6 +302,7 @@ public class BannerEditItemOverlayTests
         public (object Preview, PixelPoint Position) CreatePreview(PixelRect clientArea, double pixelScale)
         {
             LastArea = (clientArea, pixelScale);
+            Previews++;
             return (new object(), new PixelPoint(7, 8));
         }
 
@@ -278,6 +312,8 @@ public class BannerEditItemOverlayTests
     private sealed class FakeView : IOverlayView
     {
         public Dictionary<string, PixelPoint> Items { get; } = [];
+
+        public Dictionary<string, (double Scale, bool Resizable)> Hosted { get; } = [];
 
         public event EventHandler<WidgetMovedEventArgs>? WidgetMoved;
 
@@ -299,7 +335,11 @@ public class BannerEditItemOverlayTests
         {
         }
 
-        public void AddEditItem(string id, string displayName, object preview, PixelPoint position) => Items[id] = position;
+        public void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false)
+        {
+            Items[id] = position;
+            Hosted[id] = (scale, resizable);
+        }
 
         public void RemoveWidget(string moduleId) => Items.Remove(moduleId);
 
@@ -316,7 +356,7 @@ public class BannerEditItemOverlayTests
 public class BannerPlaceholderHostTests
 {
     [Fact]
-    public void The_banner_placeholder_is_draggable_but_has_no_resize_grip()
+    public void A_non_resizable_edit_item_is_draggable_but_has_no_resize_grip()
     {
         StaThread.Run(() =>
         {

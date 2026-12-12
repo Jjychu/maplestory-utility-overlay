@@ -20,10 +20,11 @@ internal interface IOverlayView
 
     /// <summary>
     /// Hosts an edit-layout item's preview (<see cref="IEditLayoutItem"/>) at <paramref name="position"/>: draggable
-    /// like a widget, never resizable. Removed with <see cref="RemoveWidget"/>.
+    /// like a widget, shown at <paramref name="scale"/> and resizable with the corner grip only if
+    /// <paramref name="resizable"/>. Removed with <see cref="RemoveWidget"/>.
     /// </summary>
-    void AddEditItem(string id, string displayName, object preview, PixelPoint position) =>
-        AddWidget(id, displayName, preview, position);
+    void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false) =>
+        AddWidget(id, displayName, preview, position, scale);
 
     /// <summary>Physical pixels per WPF unit on the overlay's monitor.</summary>
     double OverlayPixelScale => 1;
@@ -226,7 +227,7 @@ internal sealed class OverlayController : IDisposable
             try
             {
                 var (preview, position) = item.CreatePreview(state.ClientBounds, _view.OverlayPixelScale);
-                _view.AddEditItem(item.Id, item.DisplayName, preview, position);
+                _view.AddEditItem(item.Id, item.DisplayName, preview, position, item.Scale, item.Resizable);
             }
             catch (Exception ex)
             {
@@ -266,8 +267,13 @@ internal sealed class OverlayController : IDisposable
 
     private void OnWidgetResized(object? sender, WidgetResizedEventArgs e)
     {
-        if (EditItem(e.ModuleId) is not null)
+        if (EditItem(e.ModuleId) is { } item)
         {
+            if (item.Resizable)
+            {
+                item.Resized(WidgetLayout.ClampScale(e.Scale));
+                ShowEditItems(); // its spot can depend on its size (a centred or right/bottom preset)
+            }
             return;
         }
         var module = _registry.Find(e.ModuleId);

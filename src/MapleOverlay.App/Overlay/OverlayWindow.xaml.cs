@@ -79,9 +79,9 @@ internal partial class OverlayWindow : Window, IOverlayView
     public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1) =>
         Host(new WidgetHost(moduleId, displayName, widget as UIElement) { Position = position, Scale = scale });
 
-    /// <summary>An edit-layout item's preview (e.g. the banner): draggable like a widget, no resize grip.</summary>
-    public void AddEditItem(string id, string displayName, object preview, PixelPoint position) =>
-        Host(new WidgetHost(id, displayName, preview as UIElement, resizable: false) { Position = position });
+    /// <summary>An edit-layout item's preview (e.g. the banner): draggable like a widget, resizable only if the item is.</summary>
+    public void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false) =>
+        Host(new WidgetHost(id, displayName, preview as UIElement, resizable) { Position = position, Scale = scale });
 
     double IOverlayView.OverlayPixelScale => PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
 
@@ -366,8 +366,9 @@ internal partial class OverlayWindow : Window, IOverlayView
         host.SetResizing(null);
         host.UpdateLayout();
         Place(host);
-        WidgetResized?.Invoke(this, new WidgetResizedEventArgs(host.ModuleId, host.Scale));
+        // Position first: a resize handler may re-host the item (e.g. the banner placeholder moving to its new spot).
         CommitPosition(host);
+        WidgetResized?.Invoke(this, new WidgetResizedEventArgs(host.ModuleId, host.Scale));
     }
 
     private void OnDoneClick(object sender, RoutedEventArgs e) => EditDoneRequested?.Invoke(this, EventArgs.Empty);

@@ -64,7 +64,7 @@ internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> a
         EnsureWindow(bounds);
         var scale = Scale();
 
-        var shown = new Shown(BuildContent(text, icon, BannerMetrics.For(bounds.Height), scale));
+        var shown = new Shown(BuildContent(text, icon, position.MetricsFor(bounds), scale));
         _canvas!.Children.Add(shown.Element);
         if (_stack.Put(key, shown) is { } replaced)
         {
@@ -174,7 +174,7 @@ internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> a
             _window.PlaceInPixels(bounds);
         }
         var scale = Scale();
-        var metrics = BannerMetrics.For(bounds.Height);
+        var metrics = position.MetricsFor(bounds);
         var anchor = position.AnchorFor(bounds, scale);
 
         var sizes = new (int Width, int Height)[_stack.Count];

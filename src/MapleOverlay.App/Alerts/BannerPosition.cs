@@ -17,10 +17,27 @@ internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layou
     /// <summary>The banner's key in the overlay layout; has a dot, so no module id can clash with it.</summary>
     public const string LayoutKey = "alerts.banner";
 
+    /// <summary>
+    /// The player's banner size: a scale on the size that follows the game window, saved with the banner's entry in
+    /// the overlay layout (1 = 100 %, also for old files without one). Changing the placement doesn't touch it.
+    /// </summary>
+    public double Scale => layout.GetScale(LayoutKey);
+
+    /// <summary>The banner's sizes for a client area like <paramref name="area"/>, with the player's scale applied.</summary>
+    public BannerMetrics MetricsFor(PixelRect area) => BannerMetrics.ForScaled(area.Height, Scale);
+
     /// <summary>The banner's spot inside a client area of <paramref name="area"/>'s size (pixels relative to its top-left).</summary>
     public BannerAnchor AnchorFor(PixelRect area, double scale = 1) =>
-        BannerLayout.Anchor(area.Width, area.Height, BannerMetrics.For(area.Height),
+        BannerLayout.Anchor(area.Width, area.Height, MetricsFor(area),
             alerts.Get<AlertSettings>().BannerPlacement, layout.TryGetPosition(LayoutKey), scale);
+
+    /// <summary>Saves the banner's scale (clamped to 50-400 %), keeping the placement and any dragged spot.</summary>
+    /// <param name="area">The game's client area, used to store the current spot if nothing is saved yet (it is only used with Custom).</param>
+    public void ResizeTo(double scale, PixelRect area)
+    {
+        var anchor = AnchorFor(area);
+        layout.SetScale(LayoutKey, scale, new PixelPoint(anchor.Rect.X, anchor.Rect.Y));
+    }
 
     /// <summary>Saves the dragged spot (top-left of the placeholder, client-area pixels) and switches to the custom placement.</summary>
     public void MoveTo(PixelPoint topLeft)
@@ -37,16 +54,25 @@ internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layou
 
 /// <summary>
 /// The banner in edit-layout mode: a placeholder banner ("Available" with a blank icon frame, the size of a real
-/// skill banner for the current game window) at the banner's current spot, which the player drags to move it.
+/// skill banner for the current game window) at the banner's current spot, which the player drags to move it and
+/// resizes with the corner grip. The preview is built at 100 % and the overlay shows it at the saved scale (as it
+/// does for widgets), so the grip's readout and limits work the same way.
 /// </summary>
 internal sealed class BannerEditItem(BannerPosition position) : IEditLayoutItem
 {
+    private PixelRect _area;
+
     public string Id => BannerPosition.LayoutKey;
 
     public string DisplayName => "Alert banner";
 
+    public bool Resizable => true;
+
+    public double Scale => position.Scale;
+
     public (object Preview, PixelPoint Position) CreatePreview(PixelRect clientArea, double pixelScale)
     {
+        _area = clientArea;
         var scale = pixelScale is > 0 && double.IsFinite(pixelScale) ? pixelScale : 1;
         var anchor = position.AnchorFor(clientArea, scale);
         var preview = BannerService.BuildPreview(BannerMetrics.For(clientArea.Height), scale);
@@ -54,6 +80,8 @@ internal sealed class BannerEditItem(BannerPosition position) : IEditLayoutItem
     }
 
     public void Moved(PixelPoint topLeft) => position.MoveTo(topLeft);
+
+    public void Resized(double scale) => position.ResizeTo(scale, _area);
 
     /// <summary>A plain dark square standing in for a skill icon in the placeholder.</summary>
     internal static TemplateImageData PlaceholderIcon()
