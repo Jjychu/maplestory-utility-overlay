@@ -1,10 +1,10 @@
 # MapleStory Utility Overlay
 
-A small Windows overlay for MapleStory (GMS, PC). It shows extra fight information on top of the game window, such as a Fatal countdown and alerts when a watched skill is ready again.
+A small Windows overlay for MapleStory (GMS, PC). It provides information on top of the game window, such as a Fatal timer and better notifiers for when a skill is off-cooldown.
 
 > This is an unofficial fan project. It is not made by, endorsed by or affiliated with Nexon. MapleStory is Nexon's game.
 
-**It only reads the screen.** The overlay takes pictures of the game window and looks for icons. It never reads game memory, never injects into the game, and never sends keys, clicks or macros to it.
+**It only reads the screen.** The overlay takes pictures of the game window and looks for icons. It never reads game memory, never injects into the game, and never sends keys, clicks or macros to it. It is the equivalent of using window capture mode in OBS.
 
 ## Features
 
@@ -13,7 +13,7 @@ A small Windows overlay for MapleStory (GMS, PC). It shows extra fight informati
 - **Your own calibration:** you draw a few boxes on a screenshot of your game once, so it works at your resolution and UI scale.
 - **Edit layout:** drag and resize the widgets and the alert banner where you want them.
 
-Early version: the Fatal tracker and skill notifier are built, but many parts are not yet checked in the real game. The rebuff reminder is planned and not built yet.
+Early version: the Fatal tracker and skill notifier are built and have been tested in game. The rebuff reminder is planned and not built yet.
 
 ## Requirements
 
