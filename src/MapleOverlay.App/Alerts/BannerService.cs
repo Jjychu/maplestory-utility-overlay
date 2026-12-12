@@ -65,6 +65,10 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// <summary>How many banners are live (not counting ones already fading away), for tests.</summary>
     internal int Count => _stack.Count;
 
+    /// <summary>For tests: the live banner under <paramref name="key"/>: its repeat count and how many copies show (itself included).</summary>
+    internal (int Count, int Copies, bool HasCounter)? Inspect(string? key) =>
+        _stack.Find(key) is { } s ? (s.Count, s.Earlier.Count + 1, s.Counter is not null) : null;
+
     public void Dispose() => _focusLoss.Dispose();
 
     /// <summary>The game lost focus: every banner fades away quickly where it is.</summary>
@@ -80,7 +84,7 @@ internal sealed class BannerService : IBannerService, IDisposable
             _stack.Clear();
             foreach (var shown in all)
             {
-                FadeAway(shown, FocusLossFadeTime);
+                FadeAwayGroup(shown, FocusLossFadeTime);
             }
         }
         catch (Exception ex)
@@ -124,18 +128,45 @@ internal sealed class BannerService : IBannerService, IDisposable
         var bounds = area();
         EnsureWindow(bounds);
         var scale = Scale();
+        var metrics = position.MetricsFor(bounds);
 
-        var shown = new Shown(BuildContent(text, icon, position.MetricsFor(bounds), scale));
-        _canvas!.Children.Add(shown.Element);
-        if (_stack.Put(key, shown) is { } replaced)
+        // The same skill again while its banner shows: untagged banners (text-only callers) always replace.
+        var repeat = key is null ? BannerRepeat.Replace : current.BannerRepeat;
+        var previous = _stack.Find(key);
+        var count = 1;
+        List<Shown> earlier = [];
+        if (previous is not null && repeat == BannerRepeat.Counter)
         {
-            FadeAway(replaced); // the same skill again: the old banner fades out where the new one fades in
+            count = previous.Count + 1;
+        }
+        else if (previous is not null && repeat == BannerRepeat.SidewaysOverlap)
+        {
+            earlier = [.. previous.Earlier, previous];
+            previous.Earlier = [];
+            Revive(previous);
+            foreach (var copy in earlier)
+            {
+                copy.Timer?.Stop(); // the group's time restarts with the newest copy
+            }
+            while (earlier.Count > BannerLayout.MaxRepeatCopies - 1)
+            {
+                FadeAway(earlier[0]);
+                earlier.RemoveAt(0);
+            }
+        }
+
+        var shown = new Shown(BuildBanner(text, icon, metrics, scale, count, out var counter)) { Counter = counter, Count = count, Earlier = earlier };
+        _canvas!.Children.Add(shown.Element);
+        _stack.Put(key, shown);
+        if (previous is not null && repeat != BannerRepeat.SidewaysOverlap)
+        {
+            FadeAwayGroup(previous); // replaced or counted: the old banner fades out where the new one fades in
         }
         if (current.BannerCombine == BannerCombine.OnTop)
         {
-            foreach (var earlier in _stack.RemoveAllExcept(shown))
+            foreach (var other in _stack.RemoveAllExcept(shown))
             {
-                FadeAway(earlier);
+                FadeAwayGroup(other);
             }
         }
         shown.Timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(current.BannerSeconds) };
@@ -144,7 +175,16 @@ internal sealed class BannerService : IBannerService, IDisposable
         Relayout();
     }
 
-    /// <summary>Time is up: the banner fades out in its place, then leaves and the others slide up (or down) into its room.</summary>
+    /// <summary>A banner fading out after its time is shown again as an earlier copy: its fade stops and it is fully visible.</summary>
+    private static void Revive(Shown shown)
+    {
+        shown.Timer?.Stop();
+        shown.FadeToken++;
+        shown.Element.BeginAnimation(UIElement.OpacityProperty, null);
+        shown.Element.Opacity = 1;
+    }
+
+    /// <summary>Time is up: the banner (with any repeat copies) fades out in its place, then leaves and the others slide into its room.</summary>
     private void Expire(Shown shown)
     {
         shown.Timer?.Stop();
@@ -152,6 +192,11 @@ internal sealed class BannerService : IBannerService, IDisposable
         {
             return;
         }
+        foreach (var copy in shown.Earlier)
+        {
+            FadeAway(copy);
+        }
+        shown.Earlier = [];
         FadeOut(shown, FadeOutTime, () =>
         {
             if (_stack.Remove(shown))
@@ -160,6 +205,17 @@ internal sealed class BannerService : IBannerService, IDisposable
                 Relayout();
             }
         });
+    }
+
+    /// <summary>A banner and its repeat copies fade away together.</summary>
+    private void FadeAwayGroup(Shown shown, TimeSpan? duration = null)
+    {
+        foreach (var copy in shown.Earlier)
+        {
+            FadeAway(copy, duration);
+        }
+        shown.Earlier = [];
+        FadeAway(shown, duration);
     }
 
     /// <summary>The banner was replaced or pushed off the spot: it fades out where it is, below the live banners, and is then dropped.</summary>
@@ -248,12 +304,78 @@ internal sealed class BannerService : IBannerService, IDisposable
         var places = BannerLayout.Arrange(sizes, anchor, current.BannerCombine, metrics.Gap,
             (int)Math.Round(metrics.Height * BannerLayout.OverlapShare), bounds.Width, bounds.Height);
 
+        var step = (int)Math.Round(metrics.Height * BannerLayout.RepeatShare);
         for (var i = 0; i < _stack.Count; i++)
         {
             var shown = _stack.Items[i].Item;
-            Panel.SetZIndex(shown.Element, LiveZ + i);
-            MoveTo(shown, places[i].X / scale, places[i].Y / scale);
+            var (w, _) = sizes[i];
+            var copies = shown.Earlier.Count + 1;
+            var xs = BannerLayout.RepeatOffsets(places[i].X, w, copies, step, anchor.Column, bounds.Width);
+            for (var k = 0; k < copies; k++)
+            {
+                var copy = k < shown.Earlier.Count ? shown.Earlier[k] : shown;
+                Panel.SetZIndex(copy.Element, LiveZ + i * BannerLayout.MaxRepeatCopies + k); // newer copies on top
+                MoveTo(copy, xs[k] / scale, places[i].Y / scale);
+            }
+            if (shown.Counter is { } counter)
+            {
+                counter.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                var cw = (int)Math.Ceiling(counter.DesiredSize.Width * scale);
+                var x = xs[copies - 1];
+                Canvas.SetLeft(counter, (BannerLayout.CounterX(x, w, cw, metrics.Gap, bounds.Width) - x) / scale);
+            }
         }
+    }
+
+    /// <summary>
+    /// A banner as drawn on the canvas: the panel (<see cref="BuildContent"/>) and, from the second time in a row,
+    /// a "2x"/"3x" counter in a matching small panel beside it (placed by <see cref="Relayout"/>, outside the banner's
+    /// own size so the layout isn't changed). Fading the returned element fades both.
+    /// </summary>
+    internal static FrameworkElement BuildBanner(string text, TemplateImageData? icon, BannerMetrics metrics, double scale, int count, out FrameworkElement? counter)
+    {
+        var root = new Grid { IsHitTestVisible = false };
+        root.Children.Add(BuildContent(text, icon, metrics, scale));
+        counter = null;
+        if (count >= 2)
+        {
+            counter = BuildCounter(count, metrics, scale);
+            var layer = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+            layer.Children.Add(counter);
+            root.Children.Add(layer);
+        }
+        return root;
+    }
+
+    /// <summary>The "Nx" counter: bold white text on the banner's dark panel, as tall as the banner, so it reads over the game.</summary>
+    internal static FrameworkElement BuildCounter(int count, BannerMetrics metrics, double scale = 1)
+    {
+        double U(double pixels) => pixels / scale;
+        var h = U(metrics.Height);
+        var label = new TextBlock
+        {
+            Text = $"{count}x",
+            Foreground = Brushes.White,
+            FontFamily = new FontFamily("Segoe UI"),
+            FontSize = U(metrics.FontSize),
+            FontWeight = FontWeights.Bold,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        var badge = new Border
+        {
+            Height = h,
+            MinWidth = h,
+            Padding = new Thickness(h * 0.2, 0, h * 0.2, 0),
+            CornerRadius = new CornerRadius(U(metrics.CornerRadius)),
+            BorderThickness = new Thickness(U(metrics.Border)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0xC0, 0xE8, 0xC8, 0x60)),
+            Background = new LinearGradientBrush(Color.FromArgb(0xE0, 0x2A, 0x30, 0x38), Color.FromArgb(0xE0, 0x14, 0x18, 0x1E), 90),
+            Child = label,
+            IsHitTestVisible = false,
+        };
+        badge.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, FadeInTime));
+        return badge;
     }
 
     /// <summary>A new banner appears at its place; one already shown slides there.</summary>
@@ -388,5 +510,14 @@ internal sealed class BannerService : IBannerService, IDisposable
         public bool Placed { get; set; }
 
         public int FadeToken { get; set; }
+
+        /// <summary>How many times in a row this skill was ready while its banner showed (counter mode).</summary>
+        public int Count { get; init; } = 1;
+
+        /// <summary>The "Nx" counter beside the banner, if any.</summary>
+        public FrameworkElement? Counter { get; init; }
+
+        /// <summary>Earlier copies of this skill's banner still showing beneath it (sideways mode), oldest first.</summary>
+        public List<Shown> Earlier { get; set; } = [];
     }
 }

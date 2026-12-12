@@ -57,6 +57,19 @@ internal sealed class AlertsSettingsView : StackPanel
         CombineBox.SelectionChanged += (_, _) => Save(s => s.BannerCombine = CombineBox.SelectedValue is BannerCombine c ? c : s.BannerCombine);
         AddRow("When several banners show", CombineBox);
 
+        RepeatBox = new ComboBox
+        {
+            ItemsSource = RepeatChoices,
+            DisplayMemberPath = "Value",
+            SelectedValuePath = "Key",
+            SelectedValue = current.BannerRepeat,
+            Width = 260,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "What a skill's banner does when the same skill is ready again while it still shows. Each repeat restarts the banner's time.",
+        };
+        RepeatBox.SelectionChanged += (_, _) => Save(s => s.BannerRepeat = RepeatBox.SelectedValue is BannerRepeat r ? r : s.BannerRepeat);
+        AddRow("When the same skill is ready again", RepeatBox);
+
         BannerSeconds = Slider(1, 15, current.BannerSeconds, 1);
         BannerSeconds.ValueChanged += (_, _) => Save(s => s.BannerSeconds = (int)BannerSeconds.Value);
         AddRow("Banner time (seconds)", BannerSeconds);
@@ -96,7 +109,8 @@ internal sealed class AlertsSettingsView : StackPanel
 
         TestBanner = Button("Test banner", () => alerts.Banner.Show("Skill ready: this is a test alert"));
         void TestGlow() => alerts.Flash.Flash(testTarget(), AlertColor.DefaultGlow, _settings.Get<AlertSettings>().GlowStyle);
-        TestSeveralBanners = Button("Test 3 banners", () => ShowSeveralBanners(alerts.Banner));
+        TestSeveralBanners = Button("Test 3 banners", () => ShowSeveralBanners(alerts.Banner, sameSkill: false));
+        TestRepeat = Button("Test repeat", () => ShowSeveralBanners(alerts.Banner, sameSkill: true));
         TestFlash = Button("Test glow", TestGlow);
         TestSound = Button("Test sound", alerts.Sound.Play);
         TestAll = Button("Test all alerts", () =>
@@ -109,7 +123,7 @@ internal sealed class AlertsSettingsView : StackPanel
         {
             Orientation = Orientation.Horizontal,
             Margin = new Thickness(0, 14, 0, 0),
-            Children = { TestAll, TestBanner, TestSeveralBanners, TestFlash, TestSound },
+            Children = { TestAll, TestBanner, TestSeveralBanners, TestRepeat, TestFlash, TestSound },
         });
         Children.Add(new TextBlock
         {
@@ -133,6 +147,18 @@ internal sealed class AlertsSettingsView : StackPanel
     internal ComboBox Placement { get; }
 
     internal ComboBox CombineBox { get; }
+
+    /// <summary>The choices of the "When the same skill is ready again" box, in order.</summary>
+    internal static readonly IReadOnlyList<KeyValuePair<BannerRepeat, string>> RepeatChoices =
+    [
+        new(BannerRepeat.SidewaysOverlap, "Sideways overlap (a new copy over the old)"),
+        new(BannerRepeat.Counter, "Counter (2x, 3x, ...)"),
+        new(BannerRepeat.Replace, "Replace (one banner)"),
+    ];
+
+    internal ComboBox RepeatBox { get; }
+
+    internal Button TestRepeat { get; }
 
     internal Slider BannerSeconds { get; }
 
@@ -190,14 +216,24 @@ internal sealed class AlertsSettingsView : StackPanel
         }
     }
 
-    /// <summary>Three banners for different (test) skills, 0.5 s apart, so the player can see how they combine.</summary>
-    private void ShowSeveralBanners(IBannerService banner)
+    /// <summary>
+    /// Three banners 0.5 s apart: for different (test) skills, to see how they combine, or the same test skill three
+    /// times, to see how a repeat shows.
+    /// </summary>
+    private void ShowSeveralBanners(IBannerService banner, bool sameSkill)
     {
         var shown = 0;
         void Next()
         {
             shown++;
-            banner.Show($"Test banner {shown}", icon: null, key: $"alerts-test-{shown}");
+            if (sameSkill)
+            {
+                banner.Show("Test repeat", icon: null, key: "alerts-test-repeat");
+            }
+            else
+            {
+                banner.Show($"Test banner {shown}", icon: null, key: $"alerts-test-{shown}");
+            }
         }
         Next();
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };

@@ -56,6 +56,10 @@ Record the result of each line (pass / fail / notes).
 - [ ] Drag the placeholder's grip: it scales with its aspect ratio kept between about 50% and 400%, the tag shows `W x H px (N%)`, and it never runs off the right/bottom edge. On release (with a centred or bottom/right preset) it jumps to where the banner of that size will be. "Test banner" and "Test 3 banners" then show banners of that size with sharp text, in Stacked, Slight overlap (offset grows with the size) and On top.
 - [ ] Resize, then pick another preset and drag it to a custom spot: the size is kept each time. Quit and restart: size and spot are kept. An old settings file with no banner scale shows banners at the normal size.
 - [ ] Pick a preset (e.g. BottomCenter) on the Alerts page: the banner snaps there, and Edit layout shows the placeholder there; pick Custom again: it goes back to the dragged spot. Quit and restart: the dragged spot is kept.
+- [ ] "When the same skill is ready again" = Sideways overlap, then "Test repeat": three copies of the same banner, each a little further sideways and drawn over the one before (to the right for a left/centre spot, to the left for a right spot, the other way near an edge); never more than 3 copies, they leave together at the end of the last one's time. Try with a skill that resets fast in game, too.
+- [ ] Same with Counter: one banner with "2x", then "3x" beside it on the left, readable over the game; drag the banner to the left edge: the counter moves to the right side instead of off screen. After the banner has gone, "Test repeat" starts at one again.
+- [ ] Same with Replace: one banner, its time restarting each time.
+- [ ] Repeats with each "When several banners show" mode, at a resized banner (e.g. 200%) and at a preset and a dragged spot; Alt+Tab away while copies or a counter show: everything fades out quickly.
 - [ ] Outside Edit layout nothing about the banner takes focus or blocks clicks: click and type in the game while banners fade and slide over it.
 
 ## Monitors and display changes

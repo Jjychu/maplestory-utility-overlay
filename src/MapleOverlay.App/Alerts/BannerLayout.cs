@@ -140,6 +140,59 @@ internal static class BannerLayout
         return result;
     }
 
+    /// <summary>
+    /// In <see cref="BannerRepeat.SidewaysOverlap"/> mode each repeat of a skill's banner sits this share of the panel
+    /// height further sideways than the one before, drawn over it, so a strip of the earlier copy shows.
+    /// </summary>
+    public const double RepeatShare = 0.4;
+
+    /// <summary>At most this many copies of one skill's banner show side by side; a further repeat drops the oldest.</summary>
+    public const int MaxRepeatCopies = 3;
+
+    /// <summary>
+    /// The left edge of each copy of one skill's banner (oldest first) when it repeats: the oldest at
+    /// <paramref name="baseX"/>, each newer one <paramref name="step"/> further along. They go right for banners lined
+    /// up on the left or centre and left for ones lined up on the right, and the other way if that would leave the
+    /// area; every copy is kept inside it.
+    /// </summary>
+    public static int[] RepeatOffsets(int baseX, int width, int copies, int step, int column, int areaWidth)
+    {
+        var xs = new int[Math.Max(0, copies)];
+        if (xs.Length == 0)
+        {
+            return xs;
+        }
+        var spread = (xs.Length - 1) * Math.Max(0, step);
+        var dir = column == 2 ? -1 : 1;
+        if (dir > 0 && baseX + width + spread > areaWidth && baseX - spread >= 0)
+        {
+            dir = -1;
+        }
+        else if (dir < 0 && baseX - spread < 0 && baseX + width + spread <= areaWidth)
+        {
+            dir = 1;
+        }
+        for (var k = 0; k < xs.Length; k++)
+        {
+            xs[k] = Math.Clamp(baseX + dir * k * step, 0, Math.Max(0, areaWidth - width));
+        }
+        return xs;
+    }
+
+    /// <summary>
+    /// Where the "2x"/"3x" counter goes for a banner at <paramref name="x"/>: just left of it, or just right of it when
+    /// there isn't room on the left, never outside the area.
+    /// </summary>
+    public static int CounterX(int x, int width, int counterWidth, int gap, int areaWidth)
+    {
+        var left = x - gap - counterWidth;
+        if (left >= 0)
+        {
+            return left;
+        }
+        return Math.Clamp(x + width + gap, 0, Math.Max(0, areaWidth - counterWidth));
+    }
+
     // 0, 1 or 2 by the third of the length the point is in.
     private static int Third(double point, int length) =>
         length <= 0 ? 0 : point < length / 3.0 ? 0 : point >= length * 2 / 3.0 ? 2 : 1;
@@ -235,6 +288,14 @@ internal sealed class BannerStack<T>
         }
         _leaving.Add(item);
         return true;
+    }
+
+    /// <summary>The banner shown (or fading out after its time) under <paramref name="key"/>, or null.</summary>
+    public T? Find(string? key)
+    {
+        var k = KeyOf(key);
+        var index = _items.FindIndex(e => e.Key == k);
+        return index < 0 ? null : _items[index].Item;
     }
 
     /// <summary>Takes every banner but <paramref name="keep"/> out of the stack and returns them (oldest first).</summary>
