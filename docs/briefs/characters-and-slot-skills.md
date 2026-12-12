@@ -52,7 +52,7 @@ Out: per-character Fatal, Rebuff, alerts or layout.
 - `src/MapleOverlay.Features/SkillNotifier`: `WatchedSkill` keyed by slot, settings page grid picker, character-aware settings.
 - `src/MapleOverlay.App`: tray Characters submenu, `DetectorFactory.CreateQuickslot` building cells from the grid, settings migration.
 - `src/MapleOverlay.Vision/Quickslot`: unchanged detector, fed cells from the grid.
-- Tests: layout rules checked against the maintainer's screenshots at every measured size and UI size.
+- Tests: layout rules checked against the maintainer's screenshots at every measured size and UI size, committed as golden fixtures under `tests/fixtures/screenshots/` in the implementation PR (the maintainer is fine with committing them as they are).
 
 ## Acceptance criteria
 
@@ -67,4 +67,3 @@ Out: per-character Fatal, Rebuff, alerts or layout.
 - How the player tells the app the bar's alignment and column count: settings fields, or detecting it from the frame.
 - Whether the banner icon is captured once per slot and resolution or grabbed live each time.
 - What happens to a skill when the player shortens the bar so its slot no longer exists (keep it, show "slot missing").
-- Whether to commit the new layout screenshots as golden fixtures (they show the character name and chat, which would need cropping or blurring first).
