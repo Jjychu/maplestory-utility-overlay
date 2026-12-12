@@ -89,8 +89,11 @@ internal readonly record struct GlowTimeline(TimeSpan FadeInEnd, TimeSpan FadeOu
 /// </summary>
 internal sealed class FlashService : IFlashService
 {
-    /// <summary>How quickly a cancelled glow fades away: nearly at once, so it goes as soon as the skill is used.</summary>
-    public static readonly TimeSpan GlowCancelFade = TimeSpan.FromMilliseconds(50);
+    /// <summary>
+    /// How quickly a cancelled glow fades away: the Alerts page's fade-out time (nearly at once by default, so it
+    /// goes as soon as the skill is used).
+    /// </summary>
+    internal static TimeSpan GlowCancelFade(AlertSettings settings) => TimeSpan.FromMilliseconds(settings.GlowStopFadeMilliseconds);
 
     /// <summary>How quickly banners fade when the game loses focus (<see cref="BannerService.FocusLossFadeTime"/>).</summary>
     public static readonly TimeSpan CancelFade = TimeSpan.FromMilliseconds(150);
@@ -185,14 +188,15 @@ internal sealed class FlashService : IFlashService
         }
     }
 
-    private static void FadeAndClose(AlertWindow window)
+    private void FadeAndClose(AlertWindow window)
     {
-        if (window.Content is not UIElement root)
+        var duration = GlowCancelFade(settings.Get<AlertSettings>());
+        if (window.Content is not UIElement root || duration <= TimeSpan.Zero)
         {
             window.Close();
             return;
         }
-        var fade = new DoubleAnimation { To = 0, Duration = GlowCancelFade };
+        var fade = new DoubleAnimation { To = 0, Duration = duration };
         fade.Completed += (_, _) => window.Close();
         root.BeginAnimation(UIElement.OpacityProperty, fade);
     }

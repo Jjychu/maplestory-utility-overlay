@@ -8,13 +8,15 @@ namespace MapleOverlay.App.Calibration;
 /// <summary>
 /// Asks the player to calibrate when the game's client size has no usable profile (first run, resolution changed,
 /// UI size changed, or a newly enabled module needs more boxes). Asks once per client size, UI size and set of
-/// requirements per run, so declining isn't nagged about on every window event.
+/// requirements per run, so declining isn't nagged about on every window event. The player can silence a client
+/// size for good, or turn the question off (<see cref="RecalibrationPromptSettings"/>).
 /// </summary>
 internal sealed class RecalibrationPrompt(
     CalibrationProfileStore store,
     ISettingsSection settings,
+    ISettingsSection promptSettings,
     Func<CalibrationRequirements> requirements,
-    Func<string, bool> confirm,
+    Func<string, CalibrationPromptAnswer> ask,
     Action openWizard)
 {
     private readonly HashSet<string> _asked = [];
@@ -30,6 +32,12 @@ internal sealed class RecalibrationPrompt(
         if (needs.Regions.Count == 0 && needs.Icons.Count == 0)
         {
             return false; // nothing enabled needs calibration
+        }
+
+        var prompt = promptSettings.Get<RecalibrationPromptSettings>();
+        if (!prompt.Enabled || prompt.IsSilenced(clientSize))
+        {
+            return false; // not remembered in _asked, so turning it back on asks
         }
 
         var uiScale = settings.Get<CalibrationSettings>().ValidUiScale;
@@ -48,7 +56,15 @@ internal sealed class RecalibrationPrompt(
             return false;
         }
 
-        if (confirm(Message(check)))
+        var answer = ask(Message(check));
+        if (answer.DontAskAgain)
+        {
+            prompt = promptSettings.Get<RecalibrationPromptSettings>(); // may have changed while the question was open
+            prompt.Silence(clientSize);
+            promptSettings.Set(prompt);
+            _asked.Remove(signature); // the saved list covers it now, so forgetting the size asks again
+        }
+        if (answer.Calibrate)
         {
             openWizard();
         }

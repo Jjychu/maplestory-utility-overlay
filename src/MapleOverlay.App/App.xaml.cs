@@ -70,7 +70,12 @@ public partial class App : Application
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared, layout, _overlayGate);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
         _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
-        AppSettingsPages.Shared.Register("Overlay", () => new OverlaySettingsView(overlaySettings));
+        var updateSettings = Settings.Global(Updates.UpdateCheck.SettingsKey);
+        var promptSettings = Settings.Global(RecalibrationPromptSettings.SectionKey);
+        AppSettingsPages.Shared.Register(GeneralSettingsView.Title, () => new GeneralSettingsView(
+            new OverlaySettingsView(overlaySettings),
+            new CalibrationPromptSettingsView(promptSettings),
+            new Updates.UpdatesSettingsView(updateSettings, Updates.UpdateCheck.CurrentVersion)));
         _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages));
         _overlay.EditLayoutChanged += (_, _) => _overlayGate.Reevaluate();
         _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu()), ShowSettings);
@@ -105,8 +110,9 @@ public partial class App : Application
         _recalibration = new RecalibrationPrompt(
             _profiles!,
             settings.Global(CalibrationSettings.SectionKey),
+            settings.Global(RecalibrationPromptSettings.SectionKey),
             EnabledRequirements,
-            question => TopmostMessageBox.Show(question, "MapleOverlay calibration", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
+            CalibrationPromptDialog.Ask,
             ShowCalibration);
 
         // Only when the client size changes (or the game comes back): the check reads the profile from disk, and
@@ -169,10 +175,13 @@ public partial class App : Application
     {
         var window = new OverlayWindow();
         MainWindow = window;
+        var enablement = new ModuleEnablement(settings.Global(ModuleEnablement.SectionKey));
+        // Before the modules start: an old "Show the Fatal tracker" off becomes the tray's module toggle.
+        FatalOffSwitchMigration.Run(settings.Module(FatalOffSwitchMigration.ModuleId), enablement);
         var overlay = new OverlayController(
             _modules!,
             contextFor,
-            new ModuleEnablement(settings.Global(ModuleEnablement.SectionKey)),
+            enablement,
             layout,
             gameWindow,
             window,

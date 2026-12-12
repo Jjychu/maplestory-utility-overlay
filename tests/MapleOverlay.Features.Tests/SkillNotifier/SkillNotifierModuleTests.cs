@@ -1,3 +1,5 @@
+using System.Windows.Media;
+using System.Windows;
 using System.Runtime.ExceptionServices;
 using System.Windows.Controls;
 using MapleOverlay.Core;
@@ -353,6 +355,49 @@ public class SkillNotifierModuleTests
             Assert.Same(module.Settings, view.DataContext);
             Assert.IsAssignableFrom<UserControl>(view);
         });
+    }
+
+    [Fact]
+    public void Glow_options_grey_out_with_the_glow_off_and_reset_only_style_and_colour()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var skill = settings.AddSkill("A")!;
+            skill.GlowStyle = GlowStyle.Orbit;
+            skill.GlowColor = "#33B5FF";
+            skill.GlowUntilUsed = true;
+            var view = new SkillNotifierSettingsView(settings, _ => { });
+            view.Measure(new Size(500, 2000));
+            view.Arrange(new Rect(0, 0, 500, 2000));
+            view.UpdateLayout();
+            var reset = Descendants(view).OfType<Button>().Single(b => Equals(b.Content, "Reset glow style and colour"));
+            Assert.True(reset.IsEnabled);
+
+            skill.Glow = false;
+            Assert.False(reset.IsEnabled);
+            var untilUsed = Descendants(view).OfType<CheckBox>().Single(b => Equals(b.Content, "Glow until used"));
+            Assert.False(untilUsed.IsEnabled);
+
+            skill.Glow = true;
+            reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Null(skill.GlowStyle);
+            Assert.Equal(AlertColor.DefaultGlow.ToHex(), skill.GlowColor);
+            Assert.True(skill.GlowUntilUsed);
+        });
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var deeper in Descendants(child))
+            {
+                yield return deeper;
+            }
+        }
     }
 
     private static TemplateImageData Cell(ClientRect source) =>

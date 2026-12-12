@@ -39,7 +39,6 @@ public sealed class FatalSettings : INotifyPropertyChanged
     public const int MaxDigitSizePercent = 70;
     public const int DefaultDigitSizePercent = 45;
 
-    private bool _enabled = true;
     private int _digitSizePercent = DefaultDigitSizePercent;
     private double _iconSize = DefaultIconSize;
     private bool _playSoundAtZero;
@@ -61,13 +60,6 @@ public sealed class FatalSettings : INotifyPropertyChanged
     ];
 
     public event PropertyChangedEventHandler? PropertyChanged;
-
-    /// <summary>When false the module ignores Fatal events and hides its widget.</summary>
-    public bool Enabled
-    {
-        get => _enabled;
-        set => Set(ref _enabled, value);
-    }
 
     /// <summary>
     /// The widget's own width and height in device-independent pixels, clamped to [<see cref="MinIconSize"/>,
@@ -150,7 +142,6 @@ public sealed class FatalSettings : INotifyPropertyChanged
     public void CopyFrom(FatalSettings other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        Enabled = other.Enabled;
         IconSize = other.IconSize;
         DigitSizePercent = other.DigitSizePercent;
         PlaySoundAtZero = other.PlaySoundAtZero;

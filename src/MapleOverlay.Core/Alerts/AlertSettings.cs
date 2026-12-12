@@ -33,6 +33,7 @@ public sealed class AlertSettings
     private int _bannerSeconds = 4;
     private int _flashMilliseconds = DefaultFlashMilliseconds;
     private double _flashIntensity = 0.6;
+    private int _glowStopFadeMilliseconds = DefaultGlowStopFadeMilliseconds;
     private double _volume = 0.7;
     private GlowStyle _glowStyle = GlowStyle.SoftGlow;
     private BannerCombine _bannerCombine = BannerCombine.Stacked;
@@ -81,6 +82,20 @@ public sealed class AlertSettings
     {
         get => _flashMilliseconds;
         set => _flashMilliseconds = Math.Clamp(value, MinFlashMilliseconds, MaxFlashMilliseconds);
+    }
+
+    public const int MaxGlowStopFadeMilliseconds = 1000;
+    public const int DefaultGlowStopFadeMilliseconds = 50;
+
+    /// <summary>
+    /// How long a glow takes to fade when it is stopped early (the skill was used, focus lost, detection paused...),
+    /// 0 (at once) to 1000 ms, default 50. Not the glow's normal end fade, and not the banners' fade. Seeing that a
+    /// skill was used takes a couple of captured frames on top of this.
+    /// </summary>
+    public int GlowStopFadeMilliseconds
+    {
+        get => _glowStopFadeMilliseconds;
+        set => _glowStopFadeMilliseconds = Math.Clamp(value, 0, MaxGlowStopFadeMilliseconds);
     }
 
     /// <summary>
