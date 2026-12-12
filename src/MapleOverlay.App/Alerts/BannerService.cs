@@ -21,15 +21,76 @@ namespace MapleOverlay.App.Alerts;
 /// banners for different keys share the spot is the player's choice (<see cref="BannerCombine"/>: stacked, a slight
 /// overlap, or each new one on top replacing the one before). Banners fade in, and fade out (panel, icon and text
 /// together) when their time is up, when the same key replaces them or when a new one takes the spot; the others
-/// then slide to their new places. The window only redraws while something fades or slides. Must be created on,
-/// and is used from, the UI thread; calls from other threads are marshalled.
+/// then slide to their new places. Like the glows, every banner showing when the game loses focus to another
+/// program goes away with a quick fade (<see cref="FocusLossFadeTime"/>; this app's own windows count as focused, and
+/// the overlay's hide setting doesn't matter); a banner raised while the game is unfocused still shows for its time.
+/// The window only redraws while something fades or slides. Must be created on, and is used from, the UI thread;
+/// calls from other threads are marshalled.
 /// </summary>
-internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher, BannerPosition position)
-    : IBannerService
+internal sealed class BannerService : IBannerService, IDisposable
 {
     public static readonly TimeSpan FadeInTime = TimeSpan.FromMilliseconds(150);
     public static readonly TimeSpan FadeOutTime = TimeSpan.FromMilliseconds(350);
     public static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(220);
+
+    /// <summary>How quickly banners fade when the game loses focus: as fast as a stopped glow.</summary>
+    public static readonly TimeSpan FocusLossFadeTime = FlashService.CancelFade;
+
+    private readonly ISettingsSection settings;
+    private readonly Func<PixelRect> area;
+    private readonly Dispatcher dispatcher;
+    private readonly BannerPosition position;
+    private readonly FocusLossTrigger _focusLoss;
+
+    /// <param name="focus">Whether the game is focused (null: banners ignore focus).</param>
+    public BannerService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher, BannerPosition position, IGameFocus? focus = null)
+    {
+        this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        this.area = area ?? throw new ArgumentNullException(nameof(area));
+        this.dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
+        this.position = position ?? throw new ArgumentNullException(nameof(position));
+        _focusLoss = new FocusLossTrigger(focus, () =>
+        {
+            if (dispatcher.CheckAccess())
+            {
+                DismissAll();
+            }
+            else
+            {
+                dispatcher.InvokeAsync(DismissAll);
+            }
+        });
+    }
+
+    /// <summary>How many banners are live (not counting ones already fading away), for tests.</summary>
+    internal int Count => _stack.Count;
+
+    public void Dispose() => _focusLoss.Dispose();
+
+    /// <summary>The game lost focus: every banner fades away quickly where it is.</summary>
+    internal void DismissAll()
+    {
+        try
+        {
+            if (_stack.Count == 0)
+            {
+                return;
+            }
+            var all = _stack.Items.Select(i => i.Item).ToList();
+            _stack.Clear();
+            foreach (var shown in all)
+            {
+                FadeAway(shown, FocusLossFadeTime);
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Dismissing the banners failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>Shows a banner now (the caller is on the UI thread); <see cref="Show(string, TemplateImageData?, string?)"/> marshals here.</summary>
+    internal void ShowNow(string text, TemplateImageData? icon, string? key) => ShowCore(text, icon, key);
 
     // Live banners are drawn at LiveZ + their place in the stack; banners fading away go below every live one.
     private const int LiveZ = 1000;
@@ -91,7 +152,7 @@ internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> a
         {
             return;
         }
-        FadeOut(shown, () =>
+        FadeOut(shown, FadeOutTime, () =>
         {
             if (_stack.Remove(shown))
             {
@@ -102,21 +163,21 @@ internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> a
     }
 
     /// <summary>The banner was replaced or pushed off the spot: it fades out where it is, below the live banners, and is then dropped.</summary>
-    private void FadeAway(Shown shown)
+    private void FadeAway(Shown shown, TimeSpan? duration = null)
     {
         shown.Timer?.Stop();
         Panel.SetZIndex(shown.Element, Panel.GetZIndex(shown.Element) - LiveZ);
-        FadeOut(shown, () =>
+        FadeOut(shown, duration ?? FadeOutTime, () =>
         {
             _canvas?.Children.Remove(shown.Element);
             CloseIfIdle();
         });
     }
 
-    private static void FadeOut(Shown shown, Action done)
+    private static void FadeOut(Shown shown, TimeSpan duration, Action done)
     {
         var token = ++shown.FadeToken; // a later fade on the same banner wins; the earlier one's callback is ignored
-        var fade = new DoubleAnimation { To = 0, Duration = FadeOutTime, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
+        var fade = new DoubleAnimation { To = 0, Duration = duration, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
         fade.Completed += (_, _) =>
         {
             if (token == shown.FadeToken)

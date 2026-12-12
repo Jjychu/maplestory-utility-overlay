@@ -92,4 +92,24 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    /// <summary>DWMWA_TRANSITIONS_FORCEDISABLED: no show/hide animation by the window manager for this window.</summary>
+    public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    /// <summary>Asks the window manager not to animate this window's show and hide; false if it refused (e.g. no DWM).</summary>
+    public static bool DisableTransitions(IntPtr hwnd)
+    {
+        var on = 1;
+        try
+        {
+            return DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, ref on, sizeof(int)) == 0;
+        }
+        catch (DllNotFoundException)
+        {
+            return false;
+        }
+    }
 }

@@ -42,6 +42,9 @@ internal partial class OverlayWindow : Window, IOverlayView
 
     public event EventHandler? EditDoneRequested;
 
+    /// <summary>True once the window manager agreed not to animate the overlay's show and hide (for tests).</summary>
+    internal bool TransitionsDisabled { get; private set; }
+
     /// <summary>The window's current extended style (for tests).</summary>
     internal int ExtendedStyle => _hwnd == IntPtr.Zero ? 0 : NativeMethods.GetExtendedStyle(_hwnd);
 
@@ -167,6 +170,9 @@ internal partial class OverlayWindow : Window, IOverlayView
         _hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
         ApplyExtendedStyle();
+        // Hiding on focus loss must be instant, like the glows (which fade their own content): no window-manager
+        // show/hide animation on the overlay.
+        TransitionsDisabled = NativeMethods.DisableTransitions(_hwnd);
     }
 
     private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)

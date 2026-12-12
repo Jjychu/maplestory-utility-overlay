@@ -30,8 +30,10 @@ Record the result of each line (pass / fail / notes).
 - [ ] Turn on Edit layout from the tray, then Alt+Tab away: the widgets stay visible and can be dragged. Leave edit mode while another app has focus: they hide.
 - [ ] Settings > Overlay: turn off "Hide overlay when the game isn't focused": widgets stay visible when another app has focus. Turn it on again: they hide when unfocused.
 - [ ] The debug view follows the same rule as the widgets.
-- [ ] With the game unfocused, banners and sounds still appear, and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Settings > Alerts still glow, since the settings window counts as focused.
+- [ ] With the game unfocused, new banners and sounds still appear (a banner raised while unfocused stays for its normal time), and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Settings > Alerts still glow, since the settings window counts as focused.
 - [ ] Minimized or closed game: the overlay is hidden as before, regardless of the setting.
+- [ ] Focus-loss timing: with the Fatal widget and a glow both showing (skill notifier Test button, then click the game), Alt+Tab to a browser: the Fatal icon disappears at the same moment the glow starts fading (no slow fade of the icon). If the icon still lags, note how long and whether it fades or blinks off, and whether "Animate controls and elements inside windows" in Windows' visual effects settings changes it.
+- [ ] Banners on focus loss: press "Test 3 banners", click the game, then Alt+Tab to a browser while they show: they all fade out quickly (as fast as a glow), whatever the hide-overlay setting. Click the MapleOverlay settings window instead: they stay.
 
 ## Edit-layout resize
 
