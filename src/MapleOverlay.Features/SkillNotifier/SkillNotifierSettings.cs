@@ -27,6 +27,7 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     private string _glowColor = AlertColor.DefaultGlow.ToHex();
     private bool _isCalibrated;
     private GlowStyle? _glowStyle;
+    private bool _glowUntilUsed;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -104,6 +105,17 @@ public sealed class WatchedSkill : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// False (default): the glow lasts the glow length set on the Alerts page. True: it stays until the skill is used
+    /// (the quickslot detector's <c>SkillUsed</c>), then fades out; it also ends when detection pauses, the skill's
+    /// calibration changes, and at the latest after <see cref="SkillNotifierSettings.GlowUntilUsedLimitSeconds"/>.
+    /// </summary>
+    public bool GlowUntilUsed
+    {
+        get => _glowUntilUsed;
+        set => Set(ref _glowUntilUsed, value);
+    }
+
     /// <summary>The style choices the settings page offers: the Alerts page's style, then each style.</summary>
     public static IReadOnlyList<GlowStyleOption> GlowStyleOptions { get; } =
         [new(DefaultStyleChoice, "As on the Alerts page"), .. GlowStyles.All.Select(s => new GlowStyleOption(s.Style.ToString(), s.Label))];
@@ -155,8 +167,18 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
     /// <summary>At most this many watched skills (a quickslot bar has a few dozen cells; more would just be clutter).</summary>
     public const int MaxSkills = 24;
 
+    /// <summary>Default safety limit of a "glow until used" glow, in seconds.</summary>
+    public const int DefaultGlowUntilUsedLimitSeconds = 60;
+
+    /// <summary>Range of the safety limit, in seconds.</summary>
+    public const int MinGlowUntilUsedLimitSeconds = 5;
+
+    /// <inheritdoc cref="MinGlowUntilUsedLimitSeconds"/>
+    public const int MaxGlowUntilUsedLimitSeconds = 600;
+
     private readonly ObservableCollection<WatchedSkill> _skills = [];
     private int _nextSkillNumber = 1;
+    private int _glowUntilUsedLimitSeconds = DefaultGlowUntilUsedLimitSeconds;
     private bool _replacing;
 
     public SkillNotifierSettings()
@@ -192,6 +214,24 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Safety limit for skills set to glow until used: such a glow fades out after this many seconds even if the
+    /// skill's use was never seen. 5-600 (clamped), default 60; files without it load the default.
+    /// </summary>
+    public int GlowUntilUsedLimitSeconds
+    {
+        get => _glowUntilUsedLimitSeconds;
+        set
+        {
+            var limit = Math.Clamp(value, MinGlowUntilUsedLimitSeconds, MaxGlowUntilUsedLimitSeconds);
+            if (limit != _glowUntilUsedLimitSeconds)
+            {
+                _glowUntilUsedLimitSeconds = limit;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GlowUntilUsedLimitSeconds)));
+            }
+        }
+    }
+
     /// <summary>The watched skill with <paramref name="id"/>, or null.</summary>
     public WatchedSkill? Find(string id) => _skills.FirstOrDefault(s => s.Id == id);
 
@@ -217,6 +257,7 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(other);
         NextSkillNumber = other.NextSkillNumber;
+        GlowUntilUsedLimitSeconds = other.GlowUntilUsedLimitSeconds;
         Replace(other.Skills.Select(s => new WatchedSkill
         {
             Id = s.Id,
@@ -226,6 +267,7 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
             Glow = s.Glow,
             GlowColor = s.GlowColor,
             GlowStyle = s.GlowStyle,
+            GlowUntilUsed = s.GlowUntilUsed,
         }).ToList());
     }
 

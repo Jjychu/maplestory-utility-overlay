@@ -10,7 +10,10 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// detector's <see cref="SkillReady"/>, from the icon's white ready flash) it shows a banner with the skill's icon and "Available",
 /// plays the alert sound and/or glows around the skill's quickslot cell, as chosen per skill. Each watched skill is
 /// a calibration icon (its quickslot cell, boxed inside the quickslot region), so the wizard asks for it and the
-/// detector watches it. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. No overlay widget.
+/// detector watches it. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. A skill set to glow
+/// until used glows until then, at most <see cref="SkillNotifierSettings.GlowUntilUsedLimitSeconds"/>; every glow
+/// also stops when detection pauses (<see cref="DetectionPaused"/>), the calibration changes, the skill is removed or
+/// its glow switched off, or the module stops. No overlay widget.
 /// </summary>
 public sealed class SkillNotifierModule : IFeatureModule
 {
@@ -18,6 +21,9 @@ public sealed class SkillNotifierModule : IFeatureModule
 
     private readonly Dictionary<string, ClientRect?> _cells = new(StringComparer.Ordinal);
     private readonly List<IDisposable> _running = [];
+
+    /// <summary>Skills whose glow this module started and hasn't stopped (a glow may also have ended on its own).</summary>
+    private readonly HashSet<string> _glowing = new(StringComparer.Ordinal);
     private IModuleContext? _context;
     private TimeSpan? _lastSoundAt;
 
@@ -87,6 +93,7 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
         _running.Add(context.Events.Subscribe<SkillReady>(OnSkillReady));
         _running.Add(context.Events.Subscribe<SkillUsed>(OnSkillUsed));
+        _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
         RefreshCells();
     }
 
@@ -98,6 +105,7 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
         _running.Clear();
         _lastSoundAt = null;
+        StopAllGlows(); // a stopped module would never see the use that ends a glow
     }
 
     public object? CreateWidget() => null;
@@ -127,7 +135,34 @@ public sealed class SkillNotifierModule : IFeatureModule
     {
         if (Settings.Find(evt.SkillId) is not null)
         {
+            _glowing.Remove(evt.SkillId);
             _context?.Alerts.Flash.Cancel(evt.SkillId);
+        }
+    }
+
+    /// <summary>
+    /// Detection paused or started over: a use can no longer be seen, so no glow may wait for one. Every glow this
+    /// module started stops (a skill may be used meanwhile, and a glow over a minimized game would hang in the air).
+    /// </summary>
+    private void OnDetectionPaused(DetectionPaused evt) => StopAllGlows();
+
+    /// <summary>The glow's length: the safety limit for a skill that glows until used, else the Alerts page's length.</summary>
+    private TimeSpan? GlowLengthFor(WatchedSkill skill) =>
+        skill.GlowUntilUsed ? TimeSpan.FromSeconds(Settings.GlowUntilUsedLimitSeconds) : null;
+
+    private void StopGlow(string skillId)
+    {
+        if (_glowing.Remove(skillId))
+        {
+            _context?.Alerts.Flash.Cancel(skillId);
+        }
+    }
+
+    private void StopAllGlows()
+    {
+        foreach (var id in _glowing.ToList())
+        {
+            StopGlow(id);
         }
     }
 
@@ -145,7 +180,9 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
         if (skill.Glow && CellOf(skill.Id) is { } cell)
         {
-            alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id);
+            // The Test button always uses the Alerts page's length: no use will come to end a test glow.
+            alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id, timestamp is null ? null : GlowLengthFor(skill));
+            _glowing.Add(skill.Id);
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
         if (skill.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
@@ -165,12 +202,25 @@ public sealed class SkillNotifierModule : IFeatureModule
         return cell;
     }
 
-    private void OnTemplateImagesChanged(object? sender, EventArgs e) => RefreshCells();
+    /// <summary>A profile was saved or the client size changed: cells may have moved, so running glows stop too.</summary>
+    private void OnTemplateImagesChanged(object? sender, EventArgs e)
+    {
+        StopAllGlows();
+        RefreshCells();
+    }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SkillNotifierSettings.Skills))
         {
+            // A removed skill, or one whose glow was switched off, can't be watched for its use any more.
+            foreach (var id in _glowing.ToList())
+            {
+                if (Settings.Find(id) is not { Glow: true })
+                {
+                    StopGlow(id);
+                }
+            }
             RefreshCells();
         }
     }

@@ -91,6 +91,19 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 - [ ] Add a lead longer than what is left in the current cycle (e.g. 20 s with 15 s left): it does not play this cycle and plays from the next one.
 - [ ] The sound is the Alerts page sound (bundled chime or your custom file) at the Alerts volume, not the Windows system sound.
 
+## Skill notifier glow stop and "Glow until used"
+
+Needs a watched skill with its quickslot cell calibrated (Settings > Skill notifier, then tray > Calibrate...) and its glow on. Recalibrate once after this change if the cell was boxed while the icon was flashing or highlighted.
+
+- [ ] Wait for the skill to come off cooldown and use it as soon as the white flash appears (within half a second): the glow fades out right away instead of playing its full length. Repeat a few times, also with the last-5 s blink setting on in the game.
+- [ ] Let the skill come off cooldown and don't use it: the glow plays its normal length (fixed mode) and is never cut short by the flash fading.
+- [ ] Turn on "Glow until used" for the skill: when it comes off cooldown the glow stays until you use the skill, then fades out within about a quarter of a second.
+- [ ] Set the "Glow until used" safety limit to 10 seconds and don't use the skill: the glow fades out after about 10 s. Set it back (default 60).
+- [ ] With a glow showing (either mode), minimize the game, close it, or turn Detection off in the tray: the glow stops. Save a calibration from the wizard: the glow stops.
+- [ ] With a glow showing, remove the skill or untick "Glow around the cell": the glow stops. Other skills' glows keep going.
+- [ ] The Test button on a "Glow until used" skill shows a glow of the Alerts page length (it doesn't wait for a use).
+- [ ] If the glow ever stops right after the flash without the skill being used, note it: box the skill's cell again while the icon is at rest and retest.
+
 ## Window order
 
 - [ ] With the game full screen or borderless and a widget showing, open tray > Settings...: the settings window is drawn above the overlay and the game, widgets and tint don't cover it. Do the same for tray > Calibrate... Open Settings again while it is already open (or minimized): it comes to the front.

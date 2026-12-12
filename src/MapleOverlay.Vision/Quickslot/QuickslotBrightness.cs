@@ -11,24 +11,8 @@ public static class QuickslotBrightness
     /// </summary>
     public static double MeanGrey(CapturedFrame frame, QuickslotBox box)
     {
-        ArgumentNullException.ThrowIfNull(frame);
-        if (!box.FitsInside(frame.Width, frame.Height))
-        {
-            throw new ArgumentOutOfRangeException(nameof(box), box, "The box must lie inside the frame.");
-        }
-
-        var pixels = frame.Pixels.Span;
-        long sum = 0;
-        for (var y = box.Y; y < box.Y + box.Height; y++)
-        {
-            var row = pixels.Slice(y * frame.Stride + box.X * CapturedFrame.BytesPerPixel, box.Width * CapturedFrame.BytesPerPixel);
-            for (var i = 0; i < row.Length; i += CapturedFrame.BytesPerPixel)
-            {
-                // BGRA; weights 0.114 / 0.587 / 0.299 scaled by 1000.
-                sum += row[i] * 114 + row[i + 1] * 587 + row[i + 2] * 299;
-            }
-        }
-        return sum / 1000.0 / ((long)box.Width * box.Height);
+        CheckBox(frame, box);
+        return Mean(frame.Pixels.Span, frame.Stride, box, Grey) / 1000.0;
     }
 
     /// <summary>
@@ -38,20 +22,57 @@ public static class QuickslotBrightness
     /// </summary>
     public static double MeanValue(CapturedFrame frame, QuickslotBox box)
     {
+        CheckBox(frame, box);
+        return Mean(frame.Pixels.Span, frame.Stride, box, Value);
+    }
+
+    /// <summary>
+    /// The ready level (<see cref="WatchedQuickslotCell.ReadyLevel"/>) measured on a calibration template of the cell:
+    /// its mean brightest channel. Null when the template can't be a ready icon at rest: nearly black (an empty or
+    /// failed crop), or as bright in grey as the ready flash (at or above <paramref name="rearmLevel"/>, the level a
+    /// cell must drop under after the flash), because a reference that high would make the icon at rest look used.
+    /// </summary>
+    /// <param name="bgra">The template's pixels, BGRA, rows packed (stride = width * 4).</param>
+    /// <param name="rearmLevel">The cell's ready threshold minus the re-arm margin, as a mean grey level.</param>
+    public static double? ReadyLevelOfTemplate(ReadOnlySpan<byte> bgra, int width, int height, double rearmLevel)
+    {
+        if (width <= 0 || height <= 0 || bgra.Length < width * height * CapturedFrame.BytesPerPixel)
+        {
+            return null;
+        }
+        var box = new QuickslotBox(0, 0, width, height);
+        var stride = width * CapturedFrame.BytesPerPixel;
+        var grey = Mean(bgra, stride, box, Grey) / 1000.0;
+        var value = Mean(bgra, stride, box, Value);
+        return value < MinReadyLevel || grey >= rearmLevel ? null : value;
+    }
+
+    /// <summary>Templates darker than this (mean brightest channel) aren't used as a ready level.</summary>
+    public const double MinReadyLevel = 16;
+
+    private static void CheckBox(CapturedFrame frame, QuickslotBox box)
+    {
         ArgumentNullException.ThrowIfNull(frame);
         if (!box.FitsInside(frame.Width, frame.Height))
         {
             throw new ArgumentOutOfRangeException(nameof(box), box, "The box must lie inside the frame.");
         }
+    }
 
-        var pixels = frame.Pixels.Span;
+    // BGRA; luma weights 0.114 / 0.587 / 0.299 scaled by 1000.
+    private static int Grey(byte b, byte g, byte r) => b * 114 + g * 587 + r * 299;
+
+    private static int Value(byte b, byte g, byte r) => Math.Max(b, Math.Max(g, r));
+
+    private static double Mean(ReadOnlySpan<byte> pixels, int stride, QuickslotBox box, Func<byte, byte, byte, int> measure)
+    {
         long sum = 0;
         for (var y = box.Y; y < box.Y + box.Height; y++)
         {
-            var row = pixels.Slice(y * frame.Stride + box.X * CapturedFrame.BytesPerPixel, box.Width * CapturedFrame.BytesPerPixel);
+            var row = pixels.Slice(y * stride + box.X * CapturedFrame.BytesPerPixel, box.Width * CapturedFrame.BytesPerPixel);
             for (var i = 0; i < row.Length; i += CapturedFrame.BytesPerPixel)
             {
-                sum += Math.Max(row[i], Math.Max(row[i + 1], row[i + 2]));
+                sum += measure(row[i], row[i + 1], row[i + 2]);
             }
         }
         return (double)sum / ((long)box.Width * box.Height);

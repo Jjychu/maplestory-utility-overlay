@@ -93,13 +93,19 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
     private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
     private readonly Dictionary<string, (ClientRect Target, AlertWindow Window)> _tagged = new(StringComparer.Ordinal);
 
-    public void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null)
+    /// <summary>Shortest and longest glow a caller can ask for (<c>length</c>); the Alerts page's length is clamped by its own settings.</summary>
+    public static readonly TimeSpan MinLength = TimeSpan.FromMilliseconds(100);
+
+    /// <inheritdoc cref="MinLength"/>
+    public static readonly TimeSpan MaxLength = TimeSpan.FromHours(1);
+
+    public void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null)
     {
         dispatcher.InvokeAsync(() =>
         {
             try
             {
-                FlashCore(target, color, style, skillId);
+                FlashCore(target, color, style, skillId, length);
             }
             catch (Exception ex)
             {
@@ -147,11 +153,24 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         root.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
-    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested, string? skillId)
+    /// <summary>The glow's total length: the caller's (clamped to <see cref="MinLength"/>-<see cref="MaxLength"/>), else the Alerts page's.</summary>
+    internal static TimeSpan ResolveLength(TimeSpan? requested, AlertSettings settings) =>
+        requested is { } length
+            ? TimeSpan.FromTicks(Math.Clamp(length.Ticks, MinLength.Ticks, MaxLength.Ticks))
+            : TimeSpan.FromMilliseconds(settings.FlashMilliseconds);
+
+    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested, string? skillId, TimeSpan? length)
     {
         if (_windows.Remove(target, out var previous))
         {
             previous.Close();
+        }
+        // The same skill glowing somewhere else (its cell was boxed again) loses its old glow: one glow per skill.
+        if (skillId is not null && _tagged.Remove(skillId, out var old)
+            && _windows.TryGetValue(old.Target, out var shown) && ReferenceEquals(shown, old.Window))
+        {
+            _windows.Remove(old.Target);
+            old.Window.Close();
         }
         var current = settings.Get<AlertSettings>();
         var style = ResolveStyle(requested, current);
@@ -183,7 +202,7 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         });
 
         var intensity = current.FlashIntensity;
-        var timeline = GlowTimeline.For(TimeSpan.FromMilliseconds(current.FlashMilliseconds));
+        var timeline = GlowTimeline.For(ResolveLength(length, current));
         var animation = new DoubleAnimationUsingKeyFrames { Duration = timeline.Total };
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromTimeSpan(timeline.FadeInEnd)));
