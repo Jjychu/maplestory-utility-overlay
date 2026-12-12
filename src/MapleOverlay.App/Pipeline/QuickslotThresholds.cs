@@ -13,7 +13,7 @@ namespace MapleOverlay.App.Pipeline;
 /// {
 ///   "thresholdOverride": null,
 ///   "usedDropShare": 0.12,
-///   "usedFrames": 3,
+///   "usedFrames": 2,
 ///   "profiles": { "1280x720_default": { "skill-notifier-1": 172.5 } }
 /// }
 /// </code>

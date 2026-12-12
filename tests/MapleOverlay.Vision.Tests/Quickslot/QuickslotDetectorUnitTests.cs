@@ -205,19 +205,19 @@ public class QuickslotDetectorUnitTests
         Assert.Equal(new IOverlayEvent[]
         {
             new SkillReady("a", TimeSpan.FromSeconds(1)),
-            new SkillUsed("a", TimeSpan.FromSeconds(8)), // the third dark frame in a row
+            new SkillUsed("a", TimeSpan.FromSeconds(7)), // the second dark frame in a row
         }, events);
     }
 
     [Fact]
-    public void A_short_dip_does_not_count_but_the_cell_is_still_watched()
+    public void A_single_dark_frame_does_not_count_but_the_cell_is_still_watched()
     {
         var detector = UseDetector();
-        var events = Run(detector, 120, 240, 150, 140, 100, 140, 100, 100, 140, 140, 100, 140);
+        var events = Run(detector, 120, 240, 150, 140, 100, 140, 100, 140, 140, 100, 140);
         Assert.Equal([new SkillReady("a", TimeSpan.FromSeconds(1))], events);
 
-        events = Run(detector, 140, 100, 100, 100);
-        Assert.Equal([new SkillUsed("a", TimeSpan.FromSeconds(3))], events);
+        events = Run(detector, 140, 100, 100);
+        Assert.Equal([new SkillUsed("a", TimeSpan.FromSeconds(2))], events);
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public class QuickslotDetectorUnitTests
     public void The_key_press_highlight_before_the_use_does_not_hide_it()
     {
         var events = Run(UseDetector(), 120, 240, 150, 140, 170, 170, 100, 100, 100);
-        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(8)), events.OfType<SkillUsed>().Single());
+        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(7)), events.OfType<SkillUsed>().Single());
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public class QuickslotDetectorUnitTests
     {
         var events = Run(UseDetector(), 120, 240, 150, 140, 100, 100, 100, 140, 100, 100, 100, 240, 150, 140, 100, 100, 100);
         Assert.Equal(
-            [TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(16)],
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)],
             events.OfType<SkillUsed>().Select(e => e.Timestamp));
         Assert.Equal(2, events.OfType<SkillReady>().Count());
     }
