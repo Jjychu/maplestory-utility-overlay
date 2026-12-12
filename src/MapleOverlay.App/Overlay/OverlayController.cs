@@ -18,6 +18,19 @@ internal interface IOverlayView
 
     void RemoveWidget(string moduleId);
 
+    /// <summary>Moves a hosted widget (the game's client size changed, so its saved spot maps elsewhere).</summary>
+    void MoveWidget(string moduleId, PixelPoint position)
+    {
+    }
+
+    /// <summary>
+    /// What module widgets (not edit-layout items) are drawn larger or smaller by for the game's client size, on top
+    /// of each one's own scale.
+    /// </summary>
+    void SetSizeFactor(double factor)
+    {
+    }
+
     /// <summary>
     /// Hosts an edit-layout item's preview (<see cref="IEditLayoutItem"/>) at <paramref name="position"/>: draggable
     /// like a widget, shown at <paramref name="scale"/> and resizable with the corner grip only if
@@ -70,6 +83,7 @@ internal sealed class OverlayController : IDisposable
     private readonly Dictionary<string, object?> _widgets = [];
     private readonly IReadOnlyList<IEditLayoutItem> _editItems;
     private bool _started;
+    private (int Width, int Height) _clientSize;
 
     public OverlayController(
         ModuleRegistry registry,
@@ -108,6 +122,7 @@ internal sealed class OverlayController : IDisposable
         _view.WidgetResized += OnWidgetResized;
         _view.EditDoneRequested += OnEditDoneRequested;
         _tracker.Changed += OnGameWindowChanged;
+        FollowClientSize(_tracker.State);
         _view.ShowGameWindow(_tracker.State);
         foreach (var module in _registry.Modules.Where(m => _enablement.IsEnabled(m.Id)))
         {
@@ -246,8 +261,29 @@ internal sealed class OverlayController : IDisposable
 
     private IEditLayoutItem? EditItem(string id) => _editItems.FirstOrDefault(i => i.Id == id);
 
+    /// <summary>
+    /// When the game's client size changes, converts each widget's saved spot and size to it. Nothing is saved apart
+    /// from the layout's base size, the first time. A minimized or missing game has no size and changes nothing.
+    /// </summary>
+    private void FollowClientSize(GameWindowState state)
+    {
+        var size = (state.ClientBounds.Width, state.ClientBounds.Height);
+        if (!state.CanOverlay || size == _clientSize)
+        {
+            return;
+        }
+        _clientSize = size;
+        _layout.SetClientSize(state.ClientBounds);
+        _view.SetSizeFactor(_layout.SizeFactor);
+        foreach (var module in _registry.Modules.Where(_registry.IsRunning))
+        {
+            _view.MoveWidget(module.Id, _layout.GetPosition(module.Id, IndexOf(module)));
+        }
+    }
+
     private void OnGameWindowChanged(object? sender, GameWindowState state)
     {
+        FollowClientSize(state);
         _view.ShowGameWindow(state);
         if (IsEditingLayout)
         {

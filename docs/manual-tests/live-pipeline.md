@@ -62,6 +62,18 @@ Record the result of each line (pass / fail / notes).
 - [ ] Repeats with each "When several banners show" mode, at a resized banner (e.g. 200%) and at a preset and a dragged spot; Alt+Tab away while copies or a counter show: everything fades out quickly.
 - [ ] Outside Edit layout nothing about the banner takes focus or blocks clicks: click and type in the game while banners fade and slide over it.
 
+## Layout follows the resolution
+
+Note or screenshot where the widgets are at the starting resolution first.
+
+- [ ] Right after updating, with the game at the resolution the layout was saved at: the Fatal icon and the banner are exactly where and as big as before.
+- [ ] Put the Fatal icon near a right or bottom corner and the banner spot (Edit layout) centred. Change the game's resolution (e.g. 1280x720 to 1920x1080 or 2560x1440): within about a second the icon is in the same relative place and bigger in proportion; "Test banner" appears at the same relative place, sized for the new height.
+- [ ] Try a different shape if the game offers one (e.g. 1366x768 or 1024x768): items hugging an edge stay there, centred ones stay centred.
+- [ ] Switch back to the first resolution: widgets and banner are exactly as at the start. Also after quitting and restarting MapleOverlay at the other resolution and switching back.
+- [ ] Pick a preset (e.g. BottomRight) for the banner and repeat: it sits in that corner at every resolution.
+- [ ] At the new resolution, Edit layout: drag and resize the icon and the banner placeholder (limits still about 50%-400% in the tag); switch resolutions and check they follow.
+- [ ] Minimize and restore the game, and close and reopen it: nothing changes size or place.
+
 ## Monitors and display changes
 
 - [ ] Move the game to a second monitor (different scaling if available): overlay and widgets line up exactly with the game.
