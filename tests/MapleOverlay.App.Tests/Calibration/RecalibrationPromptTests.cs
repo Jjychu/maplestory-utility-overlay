@@ -1,4 +1,6 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Controls.Primitives;
 using MapleOverlay.App.Calibration;
 using MapleOverlay.Calibration;
 using MapleOverlay.Calibration.Wizard;
@@ -15,6 +17,8 @@ public sealed class RecalibrationPromptTests : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "MapleOverlayTests", Guid.NewGuid().ToString("N"));
     private readonly InMemorySettingsSection _settings = new("calibration");
+    private readonly InMemorySettingsSection _promptSettings = new(RecalibrationPromptSettings.SectionKey);
+    private bool _dontAskAgain;
     private readonly List<string> _questions = [];
     private CalibrationRequirements _requirements = Needs;
     private bool _answer;
@@ -25,7 +29,10 @@ public sealed class RecalibrationPromptTests : IDisposable
     public RecalibrationPromptTests()
     {
         _store = new CalibrationProfileStore(_root);
-        _prompt = new RecalibrationPrompt(_store, _settings, () => _requirements, q => { _questions.Add(q); return _answer; }, () => _opened++);
+        _prompt = new RecalibrationPrompt(
+            _store, _settings, _promptSettings, () => _requirements,
+            q => { _questions.Add(q); return new CalibrationPromptAnswer(_answer, _dontAskAgain); },
+            () => _opened++);
     }
 
     public void Dispose()
@@ -114,6 +121,102 @@ public sealed class RecalibrationPromptTests : IDisposable
 
         Assert.True(_prompt.Check(new PixelSize(1920, 1080)));
         Assert.Contains("more calibration", _questions.Single());
+    }
+
+    [Theory]
+    [InlineData(1024, 768)]
+    [InlineData(800, 600)]
+    [InlineData(1920, 1080)]
+    public void Every_uncalibrated_size_asks_and_nothing_is_silenced_without_the_tick(int width, int height)
+    {
+        _answer = false;
+
+        Assert.True(_prompt.Check(new PixelSize(width, height)));
+        Assert.Empty(_promptSettings.Get<RecalibrationPromptSettings>().SilencedSizes);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dont_ask_again_silences_that_size_only_and_is_saved(bool calibrate)
+    {
+        _answer = calibrate;
+        _dontAskAgain = true;
+        Assert.True(_prompt.Check(new PixelSize(1024, 768)));
+        Assert.Equal(calibrate ? 1 : 0, _opened);
+        Assert.Equal(["1024x768"], _promptSettings.Get<RecalibrationPromptSettings>().SilencedSizes);
+
+        // A new prompt stands for the next run: the saved size stays quiet, another size still asks.
+        var next = new RecalibrationPrompt(
+            _store, _settings, _promptSettings, () => _requirements,
+            _ => new CalibrationPromptAnswer(false, false), () => { });
+        Assert.False(next.Check(new PixelSize(1024, 768)));
+        Assert.True(next.Check(new PixelSize(1920, 1080)));
+    }
+
+    [Fact]
+    public void Forgetting_a_silenced_size_asks_again_in_the_same_run()
+    {
+        _dontAskAgain = true;
+        Assert.True(_prompt.Check(new PixelSize(1024, 768)));
+        Assert.False(_prompt.Check(new PixelSize(1024, 768)));
+
+        _promptSettings.Set(new RecalibrationPromptSettings());
+
+        Assert.True(_prompt.Check(new PixelSize(1024, 768)));
+    }
+
+    [Fact]
+    public void A_turned_off_prompt_never_asks_and_asks_once_turned_back_on()
+    {
+        _promptSettings.Set(new RecalibrationPromptSettings { Enabled = false });
+        Assert.False(_prompt.Check(new PixelSize(1920, 1080)));
+        Assert.Empty(_questions);
+
+        _promptSettings.Set(new RecalibrationPromptSettings());
+        Assert.True(_prompt.Check(new PixelSize(1920, 1080)));
+    }
+
+    [Fact]
+    public void Dialog_starts_unticked_and_answers_with_the_buttons_and_the_box()
+    {
+        StaThread.Run(() =>
+        {
+            var click = new RoutedEventArgs(ButtonBase.ClickEvent);
+            var dialog = new CalibrationPromptDialog("Calibrate now?");
+            Assert.True(dialog.Topmost);
+            Assert.False(dialog.DontAskAgain.IsChecked);
+            Assert.Equal(new CalibrationPromptAnswer(false, false), dialog.Answer);
+
+            dialog.DontAskAgain.IsChecked = true;
+            dialog.Yes.RaiseEvent(click);
+            Assert.Equal(new CalibrationPromptAnswer(true, true), dialog.Answer);
+
+            var declined = new CalibrationPromptDialog("Calibrate now?");
+            declined.No.RaiseEvent(click);
+            Assert.Equal(new CalibrationPromptAnswer(false, false), declined.Answer);
+        });
+    }
+
+    [Fact]
+    public void General_page_switches_the_prompt_off_and_forgets_silenced_sizes()
+    {
+        StaThread.Run(() =>
+        {
+            var section = new InMemorySettingsSection(RecalibrationPromptSettings.SectionKey);
+            section.Set(new RecalibrationPromptSettings { SilencedSizes = ["1024x768", "800x600"] });
+            var view = new CalibrationPromptSettingsView(section);
+            Assert.True(view.AskToCalibrate.IsChecked);
+            Assert.Contains("1024x768, 800x600", view.SilencedText.Text);
+
+            view.AskToCalibrate.IsChecked = false;
+            view.Forget.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            var saved = section.Get<RecalibrationPromptSettings>();
+            Assert.False(saved.Enabled);
+            Assert.Empty(saved.SilencedSizes);
+            Assert.False(view.Forget.IsEnabled);
+        });
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
@@ -85,6 +86,16 @@ public partial class SkillNotifierSettingsView : UserControl
         if (sender is FrameworkElement { Tag: WatchedSkill skill })
         {
             _test(skill);
+        }
+    }
+
+    /// <summary>Back to the Alerts page's glow style and the default colour; the other choices are kept.</summary>
+    private void OnResetGlowClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WatchedSkill skill })
+        {
+            skill.GlowStyle = null;
+            skill.GlowColor = AlertColor.DefaultGlow.ToHex();
         }
     }
 

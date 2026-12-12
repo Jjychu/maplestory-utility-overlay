@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Threading;
 using MapleOverlay.App.Overlay;
-using MapleOverlay.App.Settings;
 using MapleOverlay.Core.Settings;
 
 namespace MapleOverlay.App.Updates;
@@ -21,14 +20,12 @@ internal static class UpdateCheck
     public static ReleaseVersion CurrentVersion { get; } = ReadCurrentVersion();
 
     /// <summary>
-    /// Registers the Updates settings page and, if the toggle is on, starts the check in the background.
+    /// If the toggle (on the General settings page) is on, starts the check in the background.
     /// Call once from <c>App.OnStartup</c> on the UI thread.
     /// </summary>
     public static void Start(ISettingsSection settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        AppSettingsPages.Shared.Register("Updates", () => new UpdatesSettingsView(settings, CurrentVersion));
-
         var dispatcher = Dispatcher.CurrentDispatcher;
         _ = Task.Run(async () =>
         {

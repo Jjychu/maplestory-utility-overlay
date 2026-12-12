@@ -122,7 +122,7 @@ public sealed class FatalModule : IFeatureModule
 
     private void OnBuffAppeared(BuffAppeared evt)
     {
-        if (!Settings.Enabled || evt.BuffId != FatalIconId)
+        if (evt.BuffId != FatalIconId)
         {
             return;
         }
@@ -132,7 +132,7 @@ public sealed class FatalModule : IFeatureModule
 
     private void OnBuffDisappeared(BuffDisappeared evt)
     {
-        if (!Settings.Enabled || evt.BuffId != FatalIconId)
+        if (evt.BuffId != FatalIconId)
         {
             return;
         }
@@ -150,11 +150,6 @@ public sealed class FatalModule : IFeatureModule
             case nameof(FatalSettings.DigitSizePercent):
                 Widget.DigitSizePercent = Settings.DigitSizePercent;
                 break;
-            case nameof(FatalSettings.Enabled) when !Settings.Enabled:
-                _tracker.Reset();
-                Widget.Hide();
-                break;
-            case nameof(FatalSettings.Enabled):
             case nameof(FatalSettings.DisplayMode):
                 Refresh();
                 break;
@@ -169,7 +164,7 @@ public sealed class FatalModule : IFeatureModule
 
     private void Refresh()
     {
-        if (_context is null || !Settings.Enabled)
+        if (_context is null)
         {
             Widget.Hide();
             return;

@@ -613,6 +613,90 @@ public class AlertWindowAndSettingsViewTests
     }
 
     [Fact]
+    public void Sliders_show_their_value_with_the_glow_length_in_seconds()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var view = new AlertsSettingsView(settings, new FakeAlertServices());
+            Assert.Equal(("4 s", "3 s", "60%", "50 ms", "70%"),
+                (view.BannerSecondsValue.Text, view.GlowLengthValue.Text, view.GlowStrengthValue.Text,
+                    view.GlowStopFadeValue.Text, view.VolumeValue.Text));
+
+            view.FlashMilliseconds.Value = 2500;
+            view.GlowStopFade.Value = 0;
+
+            Assert.Equal(("2.5 s", "0 ms"), (view.GlowLengthValue.Text, view.GlowStopFadeValue.Text));
+            var saved = settings.Get<AlertSettings>();
+            Assert.Equal((2500, 0), (saved.FlashMilliseconds, saved.GlowStopFadeMilliseconds));
+        });
+    }
+
+    [Fact]
+    public void Each_group_resets_only_its_own_settings()
+    {
+        StaThread.Run(() =>
+        {
+            var changed = new AlertSettings
+            {
+                BannerPlacement = BannerPlacement.Custom,
+                BannerSeconds = 9,
+                BannerCombine = BannerCombine.OnTop,
+                BannerRepeat = BannerRepeat.Counter,
+                FlashMilliseconds = 1000,
+                FlashIntensity = 0.9,
+                GlowStyle = GlowStyle.Orbit,
+                GlowStopFadeMilliseconds = 400,
+                Volume = 0.2,
+                CustomSoundPath = "my.wav",
+            };
+            var defaults = new AlertSettings();
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            settings.Set(changed);
+            var view = new AlertsSettingsView(settings, new FakeAlertServices());
+            var click = new System.Windows.RoutedEventArgs(Button.ClickEvent);
+
+            view.ResetGlow.RaiseEvent(click);
+            var saved = settings.Get<AlertSettings>();
+            Assert.Equal(
+                (defaults.FlashMilliseconds, defaults.FlashIntensity, defaults.GlowStyle, defaults.GlowStopFadeMilliseconds),
+                (saved.FlashMilliseconds, saved.FlashIntensity, saved.GlowStyle, saved.GlowStopFadeMilliseconds));
+            Assert.Equal((9, 0.2, "my.wav"), (saved.BannerSeconds, saved.Volume, saved.CustomSoundPath));
+            Assert.Equal("50 ms", view.GlowStopFadeValue.Text);
+
+            view.ResetBanner.RaiseEvent(click);
+            saved = settings.Get<AlertSettings>();
+            Assert.Equal(
+                (defaults.BannerPlacement, defaults.BannerSeconds, defaults.BannerCombine, defaults.BannerRepeat),
+                (saved.BannerPlacement, saved.BannerSeconds, saved.BannerCombine, saved.BannerRepeat));
+            Assert.Equal((0.2, "my.wav"), (saved.Volume, saved.CustomSoundPath));
+
+            view.ResetSound.RaiseEvent(click);
+            saved = settings.Get<AlertSettings>();
+            Assert.Equal((defaults.Volume, (string?)null), (saved.Volume, saved.CustomSoundPath));
+            Assert.Equal("", view.SoundPath.Text);
+        });
+    }
+
+    [Theory]
+    [InlineData(null, 50)]
+    [InlineData(0, 0)]
+    [InlineData(-10, 0)]
+    [InlineData(400, 400)]
+    [InlineData(5000, 1000)]
+    public void The_glow_stop_fade_comes_from_the_settings_and_is_clamped(int? saved, int expected)
+    {
+        var settings = new AlertSettings();
+        if (saved is { } value)
+        {
+            settings.GlowStopFadeMilliseconds = value;
+        }
+
+        Assert.Equal(TimeSpan.FromMilliseconds(expected), FlashService.GlowCancelFade(settings));
+        Assert.Equal(TimeSpan.FromMilliseconds(150), FlashService.CancelFade); // banners are not affected
+    }
+
+    [Fact]
     public void Test_glow_goes_around_the_given_box()
     {
         StaThread.Run(() =>
