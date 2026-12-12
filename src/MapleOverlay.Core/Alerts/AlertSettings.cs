@@ -36,6 +36,7 @@ public sealed class AlertSettings
     private double _volume = 0.7;
     private GlowStyle _glowStyle = GlowStyle.SoftGlow;
     private BannerCombine _bannerCombine = BannerCombine.Stacked;
+    private BannerRepeat _bannerRepeat = BannerRepeat.SidewaysOverlap;
 
     public BannerPlacement BannerPlacement { get; set; } = BannerPlacement.TopCenter;
 
@@ -48,6 +49,17 @@ public sealed class AlertSettings
     {
         get => _bannerCombine;
         set => _bannerCombine = Enum.IsDefined(value) ? value : BannerCombine.Stacked;
+    }
+
+    /// <summary>
+    /// What a skill's banner does when the same skill is ready again while it still shows: a sideways-offset copy over
+    /// it (default), a "2x"/"3x" counter, or replace it. Unknown values load as <see cref="BannerRepeat.SidewaysOverlap"/>.
+    /// </summary>
+    [JsonConverter(typeof(LenientBannerRepeatConverter))]
+    public BannerRepeat BannerRepeat
+    {
+        get => _bannerRepeat;
+        set => _bannerRepeat = Enum.IsDefined(value) ? value : BannerRepeat.SidewaysOverlap;
     }
 
     /// <summary>How long the banner stays, 1-15 s.</summary>

@@ -30,8 +30,10 @@ Record the result of each line (pass / fail / notes).
 - [ ] Turn on Edit layout from the tray, then Alt+Tab away: the widgets stay visible and can be dragged. Leave edit mode while another app has focus: they hide.
 - [ ] Settings > Overlay: turn off "Hide overlay when the game isn't focused": widgets stay visible when another app has focus. Turn it on again: they hide when unfocused.
 - [ ] The debug view follows the same rule as the widgets.
-- [ ] With the game unfocused, banners and sounds still appear, and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Settings > Alerts still glow, since the settings window counts as focused.
+- [ ] With the game unfocused, new banners and sounds still appear (a banner raised while unfocused stays for its normal time), and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Settings > Alerts still glow, since the settings window counts as focused.
 - [ ] Minimized or closed game: the overlay is hidden as before, regardless of the setting.
+- [ ] Focus-loss timing: with the Fatal widget and a glow both showing (skill notifier Test button, then click the game), Alt+Tab to a browser: the Fatal icon disappears at the same moment the glow starts fading (no slow fade of the icon). If the icon still lags, note how long and whether it fades or blinks off, and whether "Animate controls and elements inside windows" in Windows' visual effects settings changes it.
+- [ ] Banners on focus loss: press "Test 3 banners", click the game, then Alt+Tab to a browser while they show: they all fade out quickly (as fast as a glow), whatever the hide-overlay setting. Click the MapleOverlay settings window instead: they stay.
 
 ## Edit-layout resize
 
@@ -49,9 +51,15 @@ Record the result of each line (pass / fail / notes).
 - [ ] "Test 3 banners" with "When several banners show" = Stacked: three banners appear 0.5 s apart one under the other; as each leaves it fades out first, then the ones below slide up smoothly (no jump).
 - [ ] Same with "Slight overlap": each newer banner sits a little lower over the one before, with a strip of the earlier one still showing; leaving banners fade and the rest slide.
 - [ ] Same with "On top": each new banner takes the same spot and the one before fades away under it; only one is left.
-- [ ] Tray > Edit layout: an "Alert banner" placeholder ("Available" with a blank icon frame, orange outline and name tag, no resize grip) shows at the banner's current spot. Drag it somewhere (also under the instructions bar at the top): on Done, Settings > Alerts shows "Custom" and "Test banner" appears exactly where the placeholder was.
+- [ ] Tray > Edit layout: an "Alert banner" placeholder ("Available" with a blank icon frame, orange outline and name tag, resize grip in the bottom-right corner) shows at the banner's current spot. Drag it somewhere (also under the instructions bar at the top): on Done, Settings > Alerts shows "Custom" and "Test banner" appears exactly where the placeholder was.
 - [ ] Drag it near the right edge: wider banners line up on their right edge; near the bottom: stacked banners grow upwards from the spot.
+- [ ] Drag the placeholder's grip: it scales with its aspect ratio kept between about 50% and 400%, the tag shows `W x H px (N%)`, and it never runs off the right/bottom edge. On release (with a centred or bottom/right preset) it jumps to where the banner of that size will be. "Test banner" and "Test 3 banners" then show banners of that size with sharp text, in Stacked, Slight overlap (offset grows with the size) and On top.
+- [ ] Resize, then pick another preset and drag it to a custom spot: the size is kept each time. Quit and restart: size and spot are kept. An old settings file with no banner scale shows banners at the normal size.
 - [ ] Pick a preset (e.g. BottomCenter) on the Alerts page: the banner snaps there, and Edit layout shows the placeholder there; pick Custom again: it goes back to the dragged spot. Quit and restart: the dragged spot is kept.
+- [ ] "When the same skill is ready again" = Sideways overlap, then "Test repeat": three copies of the same banner, each a little further sideways and drawn over the one before (to the right for a left/centre spot, to the left for a right spot, the other way near an edge); never more than 3 copies, they leave together at the end of the last one's time. Try with a skill that resets fast in game, too.
+- [ ] Same with Counter: one banner with "2x", then "3x" beside it on the left, readable over the game; drag the banner to the left edge: the counter moves to the right side instead of off screen. After the banner has gone, "Test repeat" starts at one again.
+- [ ] Same with Replace: one banner, its time restarting each time.
+- [ ] Repeats with each "When several banners show" mode, at a resized banner (e.g. 200%) and at a preset and a dragged spot; Alt+Tab away while copies or a counter show: everything fades out quickly.
 - [ ] Outside Edit layout nothing about the banner takes focus or blocks clicks: click and type in the game while banners fade and slide over it.
 
 ## Monitors and display changes
