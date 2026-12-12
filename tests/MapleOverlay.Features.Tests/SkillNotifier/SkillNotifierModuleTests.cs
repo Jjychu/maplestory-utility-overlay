@@ -522,10 +522,12 @@ public class SkillNotifierSettingsTests
         Assert.Equal(GlowStyle.OrbitTwin, skill.GlowStyle);
         skill.GlowStyleChoice = "RadiatePulse";
         Assert.Equal(GlowStyle.RadiatePulse, skill.GlowStyle);
+        skill.GlowStyleChoice = "RadiateSquarePulse";
+        Assert.Equal(GlowStyle.RadiateSquarePulse, skill.GlowStyle);
         skill.GlowStyleChoice = WatchedSkill.DefaultStyleChoice;
         Assert.Null(skill.GlowStyle);
         Assert.Equal(
-            new[] { WatchedSkill.DefaultStyleChoice, "SoftGlow", "Radiate", "RadiatePulse", "Orbit", "OrbitTwin" },
+            new[] { WatchedSkill.DefaultStyleChoice, "SoftGlow", "Radiate", "RadiatePulse", "RadiateSquarePulse", "Orbit", "OrbitTwin" },
             WatchedSkill.GlowStyleOptions.Select(o => o.Value));
     }
 
