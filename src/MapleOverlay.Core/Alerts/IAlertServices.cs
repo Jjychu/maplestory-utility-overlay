@@ -42,8 +42,11 @@ public interface IFlashService
     /// <paramref name="style"/> (null: the player's choice on the Alerts page). A new glow on the same box restarts
     /// it; glows on different boxes show side by side. An empty box shows nothing. <paramref name="skillId"/> tags the
     /// glow (e.g. with the skill it is for) so <see cref="Cancel"/> can end it early; null leaves it untagged.
+    /// <paramref name="length"/> is how long the glow lasts before it fades out on its own (null: the glow length on the
+    /// Alerts page); a long one with a tag, ended by <see cref="Cancel"/>, makes a glow that stays until something
+    /// happens, with the length as its safety limit.
     /// </summary>
-    void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null);
+    void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null);
 
     /// <summary>
     /// Ends the glow tagged with <paramref name="skillId"/> early with a short fade (about 150 ms), e.g. because the

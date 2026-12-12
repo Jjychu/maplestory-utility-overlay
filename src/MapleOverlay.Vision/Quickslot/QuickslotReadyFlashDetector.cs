@@ -11,8 +11,9 @@ namespace MapleOverlay.Vision.Quickslot;
 /// the threshold minus the re-arm margin. The optional last-5 s cooldown blink stays at or below the
 /// at-rest level, far under the threshold, so it never fires. A cell is not armed until it has been seen
 /// below the re-arm level, so an icon that is already bright when watching starts doesn't fire.
-/// After the flash a cell is ready; when it then goes markedly dark (the cooldown overlay) for a few frames in a row
-/// it publishes <see cref="SkillUsed"/> once (see <see cref="TrackUse"/>).
+/// From the flash on a cell is ready; when it then goes markedly dark (the cooldown overlay) for a few frames in a row,
+/// even while the flash is still fading if the cell's ready level is known, it publishes <see cref="SkillUsed"/> once
+/// (see <see cref="TrackUse"/>).
 /// </summary>
 public sealed class QuickslotReadyFlashDetector : IDetector
 {
@@ -74,6 +75,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                     state.Armed = false;
                     state.MarkReady();
                     events.Publish(new SkillReady(cell.SkillId, frame.Timestamp));
+                    continue; // the flash frame itself is never a use
                 }
             }
             else if (mean < threshold - config.RearmMargin)
@@ -81,8 +83,8 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 state.Armed = true;
             }
 
-            // Once the flash has faded (re-armed), a ready cell is watched for the cooldown darkening.
-            if (state.Ready && state.Armed)
+            // From the ready flash on, a ready cell is watched for the cooldown darkening.
+            if (state.Ready)
             {
                 TrackUse(frame, cell, state, config, events);
             }
@@ -90,22 +92,21 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     }
 
     /// <summary>
-    /// A ready cell's level (mean brightest channel) is compared with its ready level, the lowest level seen since the
-    /// flash faded that wasn't itself dark. <see cref="QuickslotWatchConfig.UsedFrames"/> frames in a row at least
-    /// <see cref="QuickslotWatchConfig.UsedDropShare"/> darker publish <see cref="SkillUsed"/> once; a shorter dip
-    /// resets the count. Only cells that showed the ready flash are watched, so the last-5 s cooldown blink (before
-    /// the flash) never counts.
+    /// A ready cell's level (mean brightest channel) is compared with its ready level: the lowest level seen at rest
+    /// since the flash faded that wasn't itself dark, or before the cell has been seen at rest, the cell's known ready
+    /// level (<see cref="WatchedQuickslotCell.ReadyLevel"/>, from calibration). <see cref="QuickslotWatchConfig.UsedFrames"/>
+    /// frames in a row at least <see cref="QuickslotWatchConfig.UsedDropShare"/> darker publish <see cref="SkillUsed"/>
+    /// once; a shorter dip resets the count. The flash and its fade are brighter than the icon at rest, so they never
+    /// count as dark and never set the ready level (only frames after the flash has faded, i.e. re-armed, do). With a
+    /// known ready level a use while the flash is still fading is seen; without one, the first frame at rest sets the
+    /// level as before. Only cells that showed the ready flash are watched, so the last-5 s cooldown blink (before the
+    /// flash) never counts.
     /// </summary>
     private static void TrackUse(
         CapturedFrame frame, WatchedQuickslotCell cell, CellState state, QuickslotWatchConfig config, IEventPublisher events)
     {
         var level = QuickslotBrightness.MeanValue(frame, cell.Box);
-        if (state.ReadyLevel is not { } ready)
-        {
-            state.ReadyLevel = level;
-            return;
-        }
-        if (level <= ready * (1 - config.UsedDropShare))
+        if ((state.ReadyLevel ?? cell.ReadyLevel) is { } ready && level <= ready * (1 - config.UsedDropShare))
         {
             state.DarkFrames++;
             if (state.DarkFrames >= config.UsedFrames)
@@ -116,7 +117,10 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             return;
         }
         state.DarkFrames = 0;
-        state.ReadyLevel = Math.Min(ready, level);
+        if (state.Armed)
+        {
+            state.ReadyLevel = Math.Min(state.ReadyLevel ?? level, level);
+        }
     }
 
     private void ApplyConfig(QuickslotWatchConfig config)

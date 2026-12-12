@@ -36,7 +36,8 @@ internal interface ICaptureRunner
 /// Decides when capture and detection run: only while detection is switched on, the game window is visible
 /// and there is a calibration for its current client size. Loads the detectors again when the client size
 /// changes, when the game comes back after being lost (a restart) and when a profile is saved. Pauses (stops the
-/// capture thread) while the game is minimized or missing and resumes when it returns. UI thread only.
+/// capture thread) while the game is minimized or missing and resumes when it returns. Whenever running detection
+/// stops or its detectors are rebuilt it publishes <c>DetectionPaused</c>. UI thread only.
 /// </summary>
 internal sealed class PipelineController : IDisposable
 {
@@ -122,6 +123,8 @@ internal sealed class PipelineController : IDisposable
 
     private void Apply()
     {
+        var wasRunning = Status == PipelineStatus.Running;
+        var reloaded = false;
         var state = _tracker.State;
         if (state.Status == GameWindowStatus.NotFound)
         {
@@ -136,6 +139,7 @@ internal sealed class PipelineController : IDisposable
                 Loaded = _loader.Load(size);
                 Pipeline.SetDetectors(Loaded.Detectors);
                 _loadedSize = size;
+                reloaded = true;
             }
         }
 
@@ -169,6 +173,12 @@ internal sealed class PipelineController : IDisposable
         else
         {
             _capture.Stop();
+        }
+
+        // Detection stopped, or started over with new detectors that know nothing of the old ones' state.
+        if (wasRunning && (!run || reloaded))
+        {
+            Pipeline.ReportPaused();
         }
     }
 }

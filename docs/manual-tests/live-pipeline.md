@@ -30,7 +30,7 @@ Record the result of each line (pass / fail / notes).
 - [ ] Turn on Edit layout from the tray, then Alt+Tab away: the widgets stay visible and can be dragged. Leave edit mode while another app has focus: they hide.
 - [ ] Settings > Overlay: turn off "Hide overlay when the game isn't focused": widgets stay visible when another app has focus. Turn it on again: they hide when unfocused.
 - [ ] The debug view follows the same rule as the widgets.
-- [ ] With the game unfocused, an alert (banner, flash, sound; use the Test buttons in Settings > Alerts) still appears, and detection keeps running (tray status stays "Running").
+- [ ] With the game unfocused, banners and sounds still appear, and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Settings > Alerts still glow, since the settings window counts as focused.
 - [ ] Minimized or closed game: the overlay is hidden as before, regardless of the setting.
 
 ## Edit-layout resize
@@ -92,6 +92,23 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 - [ ] Settings > Fatal: add "5 s before 0" and "10 s before 0" (and remove one again). In a fight the sound plays once at about 10 s and once at about 5 s on the countdown of each cycle, not twice, and each new Fatal trigger restarts them. With "alert at 0" on, the third sound plays at 0.
 - [ ] Add a lead longer than what is left in the current cycle (e.g. 20 s with 15 s left): it does not play this cycle and plays from the next one.
 - [ ] The sound is the Alerts page sound (bundled chime or your custom file) at the Alerts volume, not the Windows system sound.
+
+## Skill notifier glow stop and "Glow until used"
+
+Needs a watched skill with its quickslot cell calibrated (Settings > Skill notifier, then tray > Calibrate...) and its glow on. Recalibrate once after this change if the cell was boxed while the icon was flashing or highlighted.
+
+- [ ] Wait for the skill to come off cooldown and use it as soon as the white flash appears (within half a second): the glow fades out right away instead of playing its full length. Repeat a few times, also with the last-5 s blink setting on in the game.
+- [ ] Let the skill come off cooldown and don't use it: the glow plays its normal length (fixed mode) and is never cut short by the flash fading.
+- [ ] Turn on "Glow until used" for the skill: when it comes off cooldown the glow stays until you use the skill, then fades out within about a quarter of a second.
+- [ ] Set the "Glow until used" safety limit to 10 seconds and don't use the skill: the glow fades out after about 10 s. Set it back (default 60).
+- [ ] With a glow showing (either mode), minimize the game, close it, or turn Detection off in the tray: the glow stops. Save a calibration from the wizard: the glow stops.
+- [ ] With a glow showing, remove the skill or untick "Glow around the cell": the glow stops. Other skills' glows keep going.
+- [ ] The Test button on a "Glow until used" skill shows a glow of the Alerts page length (it doesn't wait for a use).
+- [ ] Focus loss: with a glow showing (fixed-length and "Glow until used"), Alt+Tab to a browser: the glow fades out within about a quarter of a second. Banners keep showing. Repeat with Settings > Overlay > "Hide overlay when the game isn't focused" turned off: the glow still stops.
+- [ ] With a glow showing, click the MapleOverlay settings window: the glow keeps going (own windows don't count as losing focus).
+- [ ] Alt+Tab to another app just before a "Glow until used" skill comes off cooldown: banner, sound and glow still appear, and the glow fades after the Alerts page's glow length instead of staying.
+- [ ] Test buttons (Settings > Skill notifier and Settings > Alerts) still show their glow while the settings window is in front.
+- [ ] If the glow ever stops right after the flash without the skill being used, note it: box the skill's cell again while the icon is at rest and retest.
 
 ## Window order
 

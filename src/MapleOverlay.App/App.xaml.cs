@@ -58,18 +58,19 @@ public partial class App : Application
         _pipeline = LivePipeline.Create(clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey));
         _gameWindow = _pipeline.GameWindow;
         var layout = new WidgetLayout(Settings.Global(WidgetLayout.SectionKey));
-        var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared, layout);
-        var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
-        _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
         var overlaySettings = Settings.Global(OverlaySettings.SectionKey);
-        AppSettingsPages.Shared.Register("Overlay", () => new OverlaySettingsView(overlaySettings));
-        // Widgets and the debug view follow focus; alerts, calibration and capture keep the plain tracker.
+        // Widgets and the debug view follow focus; alerts, calibration and capture keep the plain tracker. The gate
+        // also reports the game's focus (ignoring the hide setting), which glows use to stop when it is lost.
         _overlayGate = new FocusGatedGameWindowTracker(
             _gameWindow,
             new Win32ForegroundWindowReader(),
             Environment.ProcessId,
             () => overlaySettings.Get<OverlaySettings>().HideWhenGameNotFocused,
             () => _overlay?.IsEditingLayout ?? false);
+        var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared, layout, _overlayGate);
+        var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
+        _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
+        AppSettingsPages.Shared.Register("Overlay", () => new OverlaySettingsView(overlaySettings));
         _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages));
         _overlay.EditLayoutChanged += (_, _) => _overlayGate.Reevaluate();
         _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu()), ShowSettings);

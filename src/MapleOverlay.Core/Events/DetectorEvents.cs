@@ -21,6 +21,14 @@ public sealed record SkillReady(string SkillId, TimeSpan Timestamp) : IOverlayEv
 /// <param name="SkillId">Icon template id of the quickslot skill, the same id as in <see cref="SkillReady"/>.</param>
 public sealed record SkillUsed(string SkillId, TimeSpan Timestamp) : IOverlayEvent;
 
+/// <summary>
+/// Detection stopped or started over: switched off, the game was minimized or closed, or the detectors were rebuilt
+/// (new client size, new calibration). What the detectors knew about the screen is gone; e.g. a skill seen ready
+/// before may be used without a <see cref="SkillUsed"/> ever coming, so anything waiting for one should stop.
+/// </summary>
+/// <param name="Timestamp">The last frame's timestamp before the pause (zero if no frame was seen).</param>
+public sealed record DetectionPaused(TimeSpan Timestamp) : IOverlayEvent;
+
 /// <summary>The boss HP bar appeared.</summary>
 public sealed record BossFightStarted(TimeSpan Timestamp) : IOverlayEvent;
 

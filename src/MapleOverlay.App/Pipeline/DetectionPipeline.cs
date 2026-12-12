@@ -18,6 +18,7 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     private IDetector[] _detectors = [];
     private long _frames;
     private long _averageTicks;
+    private long _lastFrameTicks;
 
     /// <summary>The detectors that will see the next frame.</summary>
     public IReadOnlyList<IDetector> Detectors => Volatile.Read(ref _detectors);
@@ -34,6 +35,12 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
         Volatile.Write(ref _detectors, [.. detectors]);
     }
 
+    /// <summary>
+    /// Tells the modules that detection paused or started over (<see cref="DetectionPaused"/>, stamped with the last
+    /// frame's time), so nothing keeps waiting for an event the old detectors can no longer send.
+    /// </summary>
+    public void ReportPaused() => _events.Publish(new DetectionPaused(TimeSpan.FromTicks(Interlocked.Read(ref _lastFrameTicks))));
+
     /// <summary>Runs every detector on <paramref name="frame"/>. Called on the capture thread.</summary>
     public void OnFrame(CapturedFrame frame)
     {
@@ -44,6 +51,7 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
             return;
         }
 
+        Interlocked.Exchange(ref _lastFrameTicks, frame.Timestamp.Ticks);
         var start = Stopwatch.GetTimestamp();
         foreach (var detector in detectors)
         {
