@@ -92,3 +92,8 @@ Read the remaining-time countdown on a buff icon and publish `BuffTimerRead`. De
 
 ### T16. Rebuff reminder module (needs T5, T14, T15)
 In `Features/Rebuff`: player picks watched buffs and warn-before seconds per buff. During a boss fight, warn when a watched buff's timer falls under its threshold or the buff disappears. Uses shared alerts. Unit tests with fake events and clock.
+
+## Future ideas (not scheduled)
+
+### Per-character settings (skill notifier)
+Today settings and calibration are global (calibration is per client size + UI size). Players with several characters need different watched skills, and the same class can still have different keybinds, so the set is per character, not per class. Little else differs: keep everything global (Fatal, alerts, layout, calibration) and add a per-character set that only holds the skill notifier's watched skills and their per-skill options (alert style, glow style, colour). The player picks the active set manually at first. Later, detect a log-in to a different character by reading the character name, which the game always shows at the bottom left of the screen (screen-reading only, like the other detectors; a calibrated name region plus a template or letter reader), and switch the set automatically, with a prompt to create a set when the name is new. Other modules can opt in to per-character data later if they need it. Open questions: where sets are stored (a section in the settings file keyed by set id; character names are personal data: keep them local, never in the repo, logs or bug reports), whether a new character can start as a copy of an existing set, and what happens while the name can't be read (keep the last set).
