@@ -8,8 +8,9 @@ using MapleOverlay.Core.Detection;
 namespace MapleOverlay.App.Modules;
 
 /// <summary>
-/// <see cref="ITemplateImages"/> from the saved calibration profile for the game's current client size and the
-/// player's UI size, picked the way the pipeline does (<see cref="ProfileResolver"/>). Reads the profile on each
+/// <see cref="ITemplateImages"/> from the saved calibration profile for the game's current client size (while the
+/// game is minimized or closed: the last size it was visible at, so calibrated icons don't read as missing; none if
+/// it was never seen) and the player's UI size, picked the way the pipeline does (<see cref="ProfileResolver"/>). Reads the profile on each
 /// <see cref="Get"/> (a handful of small PNGs; modules only ask on start and on <see cref="Changed"/>). Each image
 /// carries the template's <c>SourceRect</c> (where it was boxed, client-area pixels) as <see cref="TemplateImageData.Source"/>.
 /// </summary>
@@ -34,7 +35,7 @@ internal sealed class ProfileTemplateImages : ITemplateImages, IDisposable
     public TemplateImageData? Get(string templateId)
     {
         ArgumentNullException.ThrowIfNull(templateId);
-        if (ClientSize(_gameWindow.State) is not { } size)
+        if ((ClientSize(_gameWindow.State) ?? _lastSize) is not { } size)
         {
             return null;
         }

@@ -40,7 +40,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         var bannerPosition = new BannerPosition(settings, layout);
         var services = new AlertServices(
             new BannerService(settings, Area, dispatcher, bannerPosition, gameFocus),
-            new FlashService(settings, Area, dispatcher, gameFocus),
+            new CellGlowGate(new FlashService(settings, Area, dispatcher, gameFocus), () => gameWindow.State.CanOverlay),
             new SoundService(settings, new SystemSoundBackend()))
         {
             BannerEditItem = new BannerEditItem(bannerPosition),
