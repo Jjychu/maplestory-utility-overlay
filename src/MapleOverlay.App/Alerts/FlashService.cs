@@ -83,15 +83,40 @@ internal readonly record struct GlowTimeline(TimeSpan FadeInEnd, TimeSpan FadeOu
 /// effect: a ring hugging the box with a soft halo that fades in quickly, lingers at the configured strength for
 /// most of the configured length, then fades out (<see cref="GlowTimeline"/>). Each glow is its own click-through,
 /// never-activated window; a new glow on the same box (the same skill ready again) replaces and restarts it instead
-/// of stacking, while glows on other boxes stay. Calls from other threads are marshalled to the UI thread.
+/// of stacking, while glows on other boxes stay. Calls from other threads are marshalled to the UI thread. When the
+/// game loses focus every glow fades out like a cancelled one, and a glow asked for while it is unfocused gets the
+/// Alerts page's length (<see cref="GlowFocusGuard"/>).
 /// </summary>
-internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher) : IFlashService
+internal sealed class FlashService : IFlashService
 {
     /// <summary>How quickly a cancelled glow fades away.</summary>
     public static readonly TimeSpan CancelFade = TimeSpan.FromMilliseconds(150);
 
     private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
     private readonly Dictionary<string, (ClientRect Target, AlertWindow Window)> _tagged = new(StringComparer.Ordinal);
+    private readonly ISettingsSection settings;
+    private readonly Func<PixelRect> area;
+    private readonly Dispatcher dispatcher;
+    private readonly GlowFocusGuard _focusGuard;
+
+    /// <param name="focus">Whether the game is focused (null: always counts as focused).</param>
+    public FlashService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher, IGameFocus? focus = null)
+    {
+        this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        this.area = area ?? throw new ArgumentNullException(nameof(area));
+        this.dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
+        _focusGuard = new GlowFocusGuard(focus, () => dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                StopAllCore();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Stopping the glows failed: {ex.Message}");
+            }
+        }));
+    }
 
     /// <summary>Shortest and longest glow a caller can ask for (<c>length</c>); the Alerts page's length is clamped by its own settings.</summary>
     public static readonly TimeSpan MinLength = TimeSpan.FromMilliseconds(100);
@@ -142,7 +167,23 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
             return;
         }
         _windows.Remove(tagged.Target);
-        var window = tagged.Window;
+        FadeAndClose(tagged.Window);
+    }
+
+    /// <summary>The game lost focus: every glow, tagged or not, fades out over <see cref="CancelFade"/>.</summary>
+    private void StopAllCore()
+    {
+        var windows = _windows.Values.ToList();
+        _windows.Clear();
+        _tagged.Clear();
+        foreach (var window in windows)
+        {
+            FadeAndClose(window);
+        }
+    }
+
+    private static void FadeAndClose(AlertWindow window)
+    {
         if (window.Content is not UIElement root)
         {
             window.Close();
@@ -202,7 +243,8 @@ internal sealed class FlashService(ISettingsSection settings, Func<PixelRect> ar
         });
 
         var intensity = current.FlashIntensity;
-        var timeline = GlowTimeline.For(ResolveLength(length, current));
+        // Unfocused (another app in front): the normal fixed length, so an "until used" glow can't linger over it.
+        var timeline = GlowTimeline.For(ResolveLength(_focusGuard.LengthFor(length), current));
         var animation = new DoubleAnimationUsingKeyFrames { Duration = timeline.Total };
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromTimeSpan(timeline.FadeInEnd)));
