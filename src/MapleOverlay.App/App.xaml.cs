@@ -57,7 +57,8 @@ public partial class App : Application
         _profiles = new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory);
         _pipeline = LivePipeline.Create(clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey));
         _gameWindow = _pipeline.GameWindow;
-        var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared);
+        var layout = new WidgetLayout(Settings.Global(WidgetLayout.SectionKey));
+        var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared, layout);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
         _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
         var overlaySettings = Settings.Global(OverlaySettings.SectionKey);
@@ -69,7 +70,7 @@ public partial class App : Application
             Environment.ProcessId,
             () => overlaySettings.Get<OverlaySettings>().HideWhenGameNotFocused,
             () => _overlay?.IsEditingLayout ?? false);
-        _overlay = StartOverlay(Settings, _overlayGate, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages));
+        _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages));
         _overlay.EditLayoutChanged += (_, _) => _overlayGate.Reevaluate();
         _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu()), ShowSettings);
         StartRecalibrationPrompt(Settings, _gameWindow);
@@ -161,7 +162,9 @@ public partial class App : Application
         WindowOrder.BringToFront(_calibrationWindow);
     }
 
-    private OverlayController StartOverlay(SettingsStore settings, IGameWindowTracker gameWindow, Func<IFeatureModule, IModuleContext> contextFor)
+    private OverlayController StartOverlay(
+        SettingsStore settings, WidgetLayout layout, IEditLayoutItem? bannerItem, IGameWindowTracker gameWindow,
+        Func<IFeatureModule, IModuleContext> contextFor)
     {
         var window = new OverlayWindow();
         MainWindow = window;
@@ -169,9 +172,10 @@ public partial class App : Application
             _modules!,
             contextFor,
             new ModuleEnablement(settings.Global(ModuleEnablement.SectionKey)),
-            new WidgetLayout(settings.Global(WidgetLayout.SectionKey)),
+            layout,
             gameWindow,
-            window);
+            window,
+            bannerItem is null ? [] : [bannerItem]);
         overlay.Start();
         return overlay;
     }

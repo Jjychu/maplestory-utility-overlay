@@ -17,23 +17,32 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
 
+    /// <summary>The banner's placeholder for edit-layout mode (set by <see cref="Create"/>), so the player can drag it.</summary>
+    public IEditLayoutItem? BannerEditItem { get; private init; }
+
     /// <summary>
     /// Builds the real services and registers the "Alerts" settings page (with its test buttons). Call once on
     /// the UI thread. <paramref name="gameWindow"/> gives the area alerts cover; without a visible game window
-    /// they use the primary monitor.
+    /// they use the primary monitor. <paramref name="layout"/> is the overlay layout, where a banner dragged in
+    /// edit-layout mode keeps its spot.
     /// </summary>
-    public static AlertServices Create(ISettingsSection settings, IGameWindowTracker gameWindow, AppSettingsPages pages)
+    public static AlertServices Create(ISettingsSection settings, IGameWindowTracker gameWindow, AppSettingsPages pages, WidgetLayout layout)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(gameWindow);
         ArgumentNullException.ThrowIfNull(pages);
 
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         PixelRect Area() => gameWindow.State.CanOverlay ? gameWindow.State.ClientBounds : PrimaryMonitor();
+        var bannerPosition = new BannerPosition(settings, layout);
         var services = new AlertServices(
-            new BannerService(settings, Area, dispatcher),
+            new BannerService(settings, Area, dispatcher, bannerPosition),
             new FlashService(settings, Area, dispatcher),
-            new SoundService(settings, new SystemSoundBackend()));
+            new SoundService(settings, new SystemSoundBackend()))
+        {
+            BannerEditItem = new BannerEditItem(bannerPosition),
+        };
         pages.Register("Alerts", () => new AlertsSettingsView(settings, services, () => TestGlowTarget(Area())));
         return services;
     }

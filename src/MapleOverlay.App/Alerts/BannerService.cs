@@ -15,17 +15,29 @@ namespace MapleOverlay.App.Alerts;
 /// <summary>
 /// Shows banners styled like the game's own notifier: a wide dark semi-transparent rounded panel with a thin lighter
 /// border, an optional icon in a small rounded frame on the left and large bold white text centred in the rest.
-/// Banners stack (oldest first, a small gap apart) in one click-through, never-activated window at the configured
-/// place inside <c>area</c> (the game's client area), sized from the client-area height (<see cref="BannerMetrics"/>).
-/// One banner per key (<see cref="BannerStack{T}"/>): showing a key again replaces that banner and restarts its time;
-/// each banner disappears after the configured seconds. Must be created on, and is used from, the UI thread; calls
-/// from other threads are marshalled.
+/// Banners are drawn in one click-through, never-activated window covering <c>area</c> (the game's client area), at
+/// the banner's spot (<see cref="BannerPosition"/>: a preset placement or where the player dragged it), sized from
+/// the client-area height (<see cref="BannerMetrics"/>). One banner per key (<see cref="BannerStack{T}"/>); how
+/// banners for different keys share the spot is the player's choice (<see cref="BannerCombine"/>: stacked, a slight
+/// overlap, or each new one on top replacing the one before). Banners fade in, and fade out (panel, icon and text
+/// together) when their time is up, when the same key replaces them or when a new one takes the spot; the others
+/// then slide to their new places. The window only redraws while something fades or slides. Must be created on,
+/// and is used from, the UI thread; calls from other threads are marshalled.
 /// </summary>
-internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher) : IBannerService
+internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher, BannerPosition position)
+    : IBannerService
 {
+    public static readonly TimeSpan FadeInTime = TimeSpan.FromMilliseconds(150);
+    public static readonly TimeSpan FadeOutTime = TimeSpan.FromMilliseconds(350);
+    public static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(220);
+
+    // Live banners are drawn at LiveZ + their place in the stack; banners fading away go below every live one.
+    private const int LiveZ = 1000;
+
     private readonly BannerStack<Shown> _stack = new();
     private AlertWindow? _window;
-    private StackPanel? _panel;
+    private Canvas? _canvas;
+    private PixelRect _placed;
 
     public void Show(string text) => Show(text, icon: null, key: null);
 
@@ -50,24 +62,69 @@ internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> a
         var current = settings.Get<AlertSettings>();
         var bounds = area();
         EnsureWindow(bounds);
-        var scale = _window!.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
+        var scale = Scale();
 
         var shown = new Shown(BuildContent(text, icon, BannerMetrics.For(bounds.Height), scale));
+        _canvas!.Children.Add(shown.Element);
         if (_stack.Put(key, shown) is { } replaced)
         {
-            replaced.Timer?.Stop();
+            FadeAway(replaced); // the same skill again: the old banner fades out where the new one fades in
+        }
+        if (current.BannerCombine == BannerCombine.OnTop)
+        {
+            foreach (var earlier in _stack.RemoveAllExcept(shown))
+            {
+                FadeAway(earlier);
+            }
         }
         shown.Timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(current.BannerSeconds) };
-        shown.Timer.Tick += (_, _) =>
-        {
-            shown.Timer.Stop();
-            if (_stack.Remove(shown))
-            {
-                Relayout();
-            }
-        };
+        shown.Timer.Tick += (_, _) => Expire(shown);
         shown.Timer.Start();
         Relayout();
+    }
+
+    /// <summary>Time is up: the banner fades out in its place, then leaves and the others slide up (or down) into its room.</summary>
+    private void Expire(Shown shown)
+    {
+        shown.Timer?.Stop();
+        if (!_stack.Expire(shown))
+        {
+            return;
+        }
+        FadeOut(shown, () =>
+        {
+            if (_stack.Remove(shown))
+            {
+                _canvas?.Children.Remove(shown.Element);
+                Relayout();
+            }
+        });
+    }
+
+    /// <summary>The banner was replaced or pushed off the spot: it fades out where it is, below the live banners, and is then dropped.</summary>
+    private void FadeAway(Shown shown)
+    {
+        shown.Timer?.Stop();
+        Panel.SetZIndex(shown.Element, Panel.GetZIndex(shown.Element) - LiveZ);
+        FadeOut(shown, () =>
+        {
+            _canvas?.Children.Remove(shown.Element);
+            CloseIfIdle();
+        });
+    }
+
+    private static void FadeOut(Shown shown, Action done)
+    {
+        var token = ++shown.FadeToken; // a later fade on the same banner wins; the earlier one's callback is ignored
+        var fade = new DoubleAnimation { To = 0, Duration = FadeOutTime, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
+        fade.Completed += (_, _) =>
+        {
+            if (token == shown.FadeToken)
+            {
+                done();
+            }
+        };
+        shown.Element.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
     private void EnsureWindow(PixelRect bounds)
@@ -76,52 +133,110 @@ internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> a
         {
             return;
         }
-        _panel = new StackPanel { IsHitTestVisible = false };
-        _window = new AlertWindow { SizeToContent = SizeToContent.WidthAndHeight, Content = _panel };
-        _window.PlaceInPixels(new PixelRect(bounds.X, bounds.Y, 1, 1)); // lands the window on the game's monitor, so DPI is right
+        _canvas = new Canvas { IsHitTestVisible = false };
+        _window = new AlertWindow { Content = _canvas };
+        _placed = bounds;
+        _window.PlaceInPixels(bounds); // lands the window on the game's monitor, so DPI is right
         _window.Show();
+        _window.PlaceInPixels(bounds);
     }
 
-    /// <summary>Puts the stack's banners in the window in order and moves the window to the configured place; closes it when empty.</summary>
-    private void Relayout()
+    private double Scale() => _window?.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
+
+    private void CloseIfIdle()
     {
-        if (_window is null || _panel is null)
-        {
-            return;
-        }
-        if (_stack.Count == 0)
+        if (_window is not null && _canvas is { Children.Count: 0 })
         {
             _window.Close();
             _window = null;
-            _panel = null;
+            _canvas = null;
+        }
+    }
+
+    /// <summary>Moves the window over the game, works out each live banner's place and slides banners already shown there.</summary>
+    private void Relayout()
+    {
+        if (_window is null || _canvas is null)
+        {
+            return;
+        }
+        if (_canvas.Children.Count == 0)
+        {
+            CloseIfIdle();
             return;
         }
 
         var current = settings.Get<AlertSettings>();
         var bounds = area();
-        var scale = _window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
-        var metrics = BannerMetrics.For(bounds.Height);
-        var alignment = BannerLayout.Column(current.BannerPlacement) switch
+        if (bounds != _placed)
         {
-            0 => HorizontalAlignment.Left,
-            2 => HorizontalAlignment.Right,
-            _ => HorizontalAlignment.Center,
-        };
+            _placed = bounds;
+            _window.PlaceInPixels(bounds);
+        }
+        var scale = Scale();
+        var metrics = BannerMetrics.For(bounds.Height);
+        var anchor = position.AnchorFor(bounds, scale);
 
-        _panel.Children.Clear();
+        var sizes = new (int Width, int Height)[_stack.Count];
         for (var i = 0; i < _stack.Count; i++)
         {
             var element = _stack.Items[i].Item.Element;
-            element.HorizontalAlignment = alignment;
-            element.Margin = new Thickness(0, i == 0 ? 0 : metrics.Gap / scale, 0, 0);
-            _panel.Children.Add(element);
+            element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            sizes[i] = ((int)Math.Ceiling(element.DesiredSize.Width * scale), (int)Math.Ceiling(element.DesiredSize.Height * scale));
         }
-        _window.UpdateLayout();
+        var places = BannerLayout.Arrange(sizes, anchor, current.BannerCombine, metrics.Gap,
+            (int)Math.Round(metrics.Height * BannerLayout.OverlapShare), bounds.Width, bounds.Height);
 
-        var width = (int)Math.Ceiling(_window.ActualWidth * scale);
-        var height = (int)Math.Ceiling(_window.ActualHeight * scale);
-        var position = BannerLayout.Position(bounds, width, height, current.BannerPlacement, scale);
-        _window.PlaceInPixels(new PixelRect(position.X, position.Y, width, height));
+        for (var i = 0; i < _stack.Count; i++)
+        {
+            var shown = _stack.Items[i].Item;
+            Panel.SetZIndex(shown.Element, LiveZ + i);
+            MoveTo(shown, places[i].X / scale, places[i].Y / scale);
+        }
+    }
+
+    /// <summary>A new banner appears at its place; one already shown slides there.</summary>
+    private static void MoveTo(Shown shown, double x, double y)
+    {
+        var element = shown.Element;
+        if (!shown.Placed)
+        {
+            shown.Placed = true;
+            Canvas.SetLeft(element, x);
+            Canvas.SetTop(element, y);
+            return;
+        }
+        Slide(element, Canvas.LeftProperty, x);
+        Slide(element, Canvas.TopProperty, y);
+    }
+
+    private static void Slide(UIElement element, DependencyProperty property, double to)
+    {
+        if (Math.Abs((double)element.GetValue(property) - to) < 0.01)
+        {
+            return;
+        }
+        // From wherever it is now (even mid-slide) to the new place; the end value is held.
+        element.BeginAnimation(property, new DoubleAnimation
+        {
+            To = to,
+            Duration = SlideTime,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        });
+    }
+
+    /// <summary>
+    /// The placeholder banner shown in edit-layout mode: "Available" with a blank icon frame, exactly
+    /// <see cref="BannerMetrics.MinWidth"/> wide (the reference size <see cref="BannerLayout.Anchor"/> places).
+    /// </summary>
+    internal static FrameworkElement BuildPreview(BannerMetrics metrics, double scale = 1)
+    {
+        var preview = BuildContent("Available", BannerEditItem.PlaceholderIcon(), metrics, scale);
+        preview.BeginAnimation(UIElement.OpacityProperty, null);
+        preview.Opacity = 1;
+        preview.Width = metrics.MinWidth / scale;
+        preview.Height = metrics.Height / scale;
+        return preview;
     }
 
     /// <summary>
@@ -185,7 +300,7 @@ internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> a
             Child = grid,
             IsHitTestVisible = false,
         };
-        plate.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
+        plate.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, FadeInTime));
         return plate;
     }
 
@@ -207,5 +322,10 @@ internal sealed class BannerService(ISettingsSection settings, Func<PixelRect> a
         public FrameworkElement Element { get; } = element;
 
         public DispatcherTimer? Timer { get; set; }
+
+        /// <summary>True once it has a place on the canvas (later moves slide).</summary>
+        public bool Placed { get; set; }
+
+        public int FadeToken { get; set; }
     }
 }
