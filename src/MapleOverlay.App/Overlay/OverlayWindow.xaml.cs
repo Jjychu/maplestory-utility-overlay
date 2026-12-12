@@ -18,6 +18,7 @@ internal partial class OverlayWindow : Window, IOverlayView
     private IntPtr _hwnd;
     private PixelRect? _bounds;
     private bool _editing;
+    private double _sizeFactor = 1;
 
     private WidgetHost? _dragging;
     private Point _dragStart;
@@ -80,11 +81,29 @@ internal partial class OverlayWindow : Window, IOverlayView
     }
 
     public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1) =>
-        Host(new WidgetHost(moduleId, displayName, widget as UIElement) { Position = position, Scale = scale });
+        Host(new WidgetHost(moduleId, displayName, widget as UIElement) { Position = position, Scale = scale, SizeFactor = _sizeFactor });
 
     /// <summary>An edit-layout item's preview (e.g. the banner): draggable like a widget, resizable only if the item is.</summary>
     public void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false) =>
-        Host(new WidgetHost(id, displayName, preview as UIElement, resizable) { Position = position, Scale = scale });
+        Host(new WidgetHost(id, displayName, preview as UIElement, resizable) { Position = position, Scale = scale, FollowsGameSize = false });
+
+    public void MoveWidget(string moduleId, PixelPoint position)
+    {
+        if (_hosts.TryGetValue(moduleId, out var host))
+        {
+            host.Position = position;
+            Place(host);
+        }
+    }
+
+    public void SetSizeFactor(double factor)
+    {
+        _sizeFactor = factor;
+        foreach (var host in _hosts.Values.Where(h => h.FollowsGameSize))
+        {
+            host.SizeFactor = factor;
+        }
+    }
 
     double IOverlayView.OverlayPixelScale => PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
 
@@ -321,7 +340,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         _resizing = host;
         _resizeStart = e.GetPosition(WidgetCanvas);
         _resizeStartScale = host.Scale;
-        _resizeStartWidth = host.BaseWidth * host.Scale;
+        _resizeStartWidth = host.BaseWidth * host.DrawnScale;
         _resizeAspect = host.BaseWidth / host.BaseHeight;
         host.CaptureMouse();
         host.SetResizing(SizeReadout(host));
@@ -339,16 +358,16 @@ internal partial class OverlayWindow : Window, IOverlayView
         host.SetResizing(SizeReadout(host));
     }
 
-    /// <summary>The scale for a widget width, within the allowed range and without running off the right/bottom edge.</summary>
+    /// <summary>The player's scale for a drawn widget width, within the allowed range and without running off the right/bottom edge.</summary>
     private double ScaleForWidth(WidgetHost host, double width)
     {
-        var scale = width / host.BaseWidth;
+        var scale = width / host.BaseWidth / host.SizeFactor;
         // Room to the right and below from the widget's (fixed) top-left corner, minus what isn't widget.
-        var extraX = Math.Max(0, host.ActualWidth - host.BaseWidth * host.Scale);
-        var extraY = Math.Max(0, host.ActualHeight - host.BaseHeight * host.Scale);
+        var extraX = Math.Max(0, host.ActualWidth - host.BaseWidth * host.DrawnScale);
+        var extraY = Math.Max(0, host.ActualHeight - host.BaseHeight * host.DrawnScale);
         var roomX = Root.ActualWidth - Canvas.GetLeft(host) - extraX;
         var roomY = Root.ActualHeight - Canvas.GetTop(host) - extraY;
-        var fit = Math.Min(roomX / host.BaseWidth, roomY / host.BaseHeight);
+        var fit = Math.Min(roomX / host.BaseWidth, roomY / host.BaseHeight) / host.SizeFactor;
         if (fit > 0)
         {
             scale = Math.Min(scale, fit);
@@ -359,8 +378,8 @@ internal partial class OverlayWindow : Window, IOverlayView
     private string SizeReadout(WidgetHost host)
     {
         var scale = PixelScale;
-        var w = PixelConversion.ToPixels(host.BaseWidth * host.Scale, scale);
-        var h = PixelConversion.ToPixels(host.BaseHeight * host.Scale, scale);
+        var w = PixelConversion.ToPixels(host.BaseWidth * host.DrawnScale, scale);
+        var h = PixelConversion.ToPixels(host.BaseHeight * host.DrawnScale, scale);
         return $"{w} x {h} px ({host.Scale * 100:0}%)";
     }
 
