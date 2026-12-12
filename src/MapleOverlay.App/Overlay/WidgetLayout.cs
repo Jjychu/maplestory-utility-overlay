@@ -5,8 +5,16 @@ namespace MapleOverlay.App.Overlay;
 /// <summary>
 /// Saved widget positions and sizes, in the global <c>overlay-layout</c> section, keyed by module id. A
 /// position is the widget's top-left corner in physical pixels from the top-left of the game's client
-/// area, so it doesn't depend on where the game window is or on Windows' display scaling. A size is a
-/// scale factor on the widget's own size (1 = as the module draws it).
+/// area, so it doesn't depend on where the game window is or on Windows' display scaling. A size is the
+/// player's scale factor on the widget's own size (1 = as the module draws it).
+/// <para>
+/// The layout follows the game's client size. Each entry records the client size its position was saved at, and
+/// positions are converted from it when read: each axis keeps its distance from the near edge, the centre or the far
+/// edge (whichever third of the client area it was in), times the ratio of client heights. Sizes are further
+/// multiplied by the client height over <see cref="LayoutData.BaseHeight"/> (<see cref="SizeFactor"/>). The base
+/// is the first client size seen; entries saved without a size of their own belong to it. Nothing saved is
+/// rewritten when only the game window changes, so going back to a size gives exactly the same layout.
+/// </para>
 /// </summary>
 internal sealed class WidgetLayout(ISettingsSection section)
 {
@@ -22,50 +30,115 @@ internal sealed class WidgetLayout(ISettingsSection section)
 
     private readonly ISettingsSection _section = section ?? throw new ArgumentNullException(nameof(section));
 
-    /// <summary>The saved position, or a default slot based on the module's registration index.</summary>
+    /// <summary>The game's client size now (only Width and Height are used); empty until it has been seen.</summary>
+    private PixelRect _client;
+
+    /// <summary>
+    /// The game's client area is this big now: positions are read and saved for it from here on. An empty size
+    /// (minimized or missing game) is ignored. The first size becomes the layout's base and is saved once; a size
+    /// that an older entry (no size of its own) lies outside of can't be where it was saved, so it is passed over.
+    /// </summary>
+    public void SetClientSize(PixelRect client)
+    {
+        if (client.IsEmpty)
+        {
+            return;
+        }
+        _client = client;
+        var data = _section.Get<LayoutData>();
+        if (data.Widgets.Values.All(w => !OwnSize(w).IsEmpty || Fits(w, client)) && AdoptBase(data, client))
+        {
+            _section.Set(data);
+        }
+    }
+
+    /// <summary>What widget sizes are multiplied by at the current client size, on top of the player's scale.</summary>
+    public double SizeFactor
+    {
+        get
+        {
+            var height = _section.Get<LayoutData>().BaseHeight;
+            return _client.IsEmpty || height <= 0 ? 1 : (double)_client.Height / height;
+        }
+    }
+
+    /// <summary>The saved position, or a default slot based on the module's registration index, for the current client size.</summary>
     public PixelPoint GetPosition(string moduleId, int index)
     {
-        if (_section.Get<LayoutData>().Widgets.TryGetValue(moduleId, out var saved))
+        if (TryGetPosition(moduleId) is { } saved)
         {
-            return new PixelPoint(saved.X, saved.Y);
+            return saved;
         }
-        return new PixelPoint(DefaultMargin, DefaultMargin + Math.Max(0, index) * DefaultStep);
+        var data = _section.Get<LayoutData>();
+        var slot = new PixelPoint(DefaultMargin, DefaultMargin + Math.Max(0, index) * DefaultStep);
+        return Convert(slot, new PixelRect(0, 0, data.BaseWidth, data.BaseHeight), _client, (0, 0));
     }
 
-    /// <summary>The saved position, or null if there is none.</summary>
-    public PixelPoint? TryGetPosition(string id) =>
-        _section.Get<LayoutData>().Widgets.TryGetValue(id, out var saved) ? new PixelPoint(saved.X, saved.Y) : null;
+    /// <summary>The saved position for the current client size, or null if there is none.</summary>
+    public PixelPoint? TryGetPosition(string id) => TryGetPosition(id, _client);
 
-    public void SetPosition(string moduleId, PixelPoint position)
+    /// <summary>The saved position converted to a client area of <paramref name="client"/>'s size, or null if there is none.</summary>
+    /// <param name="itemSize">
+    /// The item's size at a given client size, so its centre picks the third it belongs to; without it the top-left
+    /// corner does (fine for something small, and independent of whether it is showing).
+    /// </param>
+    public PixelPoint? TryGetPosition(string id, PixelRect client, Func<PixelRect, (int Width, int Height)>? itemSize = null)
+    {
+        var data = _section.Get<LayoutData>();
+        if (!data.Widgets.TryGetValue(id, out var saved))
+        {
+            return null;
+        }
+        var reference = OwnSize(saved);
+        if (reference.IsEmpty)
+        {
+            var baseSize = new PixelRect(0, 0, data.BaseWidth, data.BaseHeight);
+            reference = Fits(saved, baseSize) ? baseSize : default;
+        }
+        var size = itemSize is null || reference.IsEmpty ? (0, 0) : itemSize(reference);
+        return Convert(new PixelPoint(saved.X, saved.Y), reference, client, size);
+    }
+
+    /// <summary>Saves a position the player chose, in the pixels of the client size it was chosen at.</summary>
+    /// <param name="client">That size; without one, the current size (<see cref="SetClientSize"/>).</param>
+    public void SetPosition(string moduleId, PixelPoint position, PixelRect client = default)
     {
         ArgumentNullException.ThrowIfNull(moduleId);
+        client = client.IsEmpty ? _client : client;
         var data = _section.Get<LayoutData>();
-        if (data.Widgets.TryGetValue(moduleId, out var saved))
+        var changed = AdoptBase(data, client);
+        if (!data.Widgets.TryGetValue(moduleId, out var saved))
         {
-            if (saved.X == position.X && saved.Y == position.Y)
-            {
-                return;
-            }
+            data.Widgets[moduleId] = saved = new WidgetPosition();
+            changed = true;
+        }
+        if (saved.X != position.X || saved.Y != position.Y ||
+            (!client.IsEmpty && (saved.ClientWidth != client.Width || saved.ClientHeight != client.Height)))
+        {
             saved.X = position.X;
             saved.Y = position.Y;
+            saved.ClientWidth = Math.Max(0, client.Width);
+            saved.ClientHeight = Math.Max(0, client.Height);
+            changed = true;
         }
-        else
+        if (changed)
         {
-            data.Widgets[moduleId] = new WidgetPosition { X = position.X, Y = position.Y };
+            _section.Set(data);
         }
-        _section.Set(data);
     }
 
-    /// <summary>The saved scale, or 1 for a widget with none (files that only have x/y, unknown widgets).</summary>
+    /// <summary>The player's saved scale, or 1 for a widget with none (files that only have x/y, unknown widgets).</summary>
     public double GetScale(string moduleId) =>
         _section.Get<LayoutData>().Widgets.TryGetValue(moduleId, out var saved) ? ClampScale(saved.Scale) : 1;
 
     /// <summary>Saves a widget's scale (clamped to the allowed range), keeping its position.</summary>
     /// <param name="defaultPosition">Position to store if the widget has none saved yet, so the scale doesn't move it.</param>
-    public void SetScale(string moduleId, double scale, PixelPoint defaultPosition)
+    /// <param name="client">The client size <paramref name="defaultPosition"/> is for; without one, the current size.</param>
+    public void SetScale(string moduleId, double scale, PixelPoint defaultPosition, PixelRect client = default)
     {
         ArgumentNullException.ThrowIfNull(moduleId);
         scale = ClampScale(scale);
+        client = client.IsEmpty ? _client : client;
         var data = _section.Get<LayoutData>();
         if (data.Widgets.TryGetValue(moduleId, out var saved))
         {
@@ -77,9 +150,53 @@ internal sealed class WidgetLayout(ISettingsSection section)
         }
         else
         {
-            data.Widgets[moduleId] = new WidgetPosition { X = defaultPosition.X, Y = defaultPosition.Y, Scale = scale };
+            data.Widgets[moduleId] = new WidgetPosition
+            {
+                X = defaultPosition.X,
+                Y = defaultPosition.Y,
+                Scale = scale,
+                ClientWidth = Math.Max(0, client.Width),
+                ClientHeight = Math.Max(0, client.Height),
+            };
         }
+        AdoptBase(data, client);
         _section.Set(data);
+    }
+
+    private static bool AdoptBase(LayoutData data, PixelRect client)
+    {
+        if (client.IsEmpty || data.BaseWidth > 0 && data.BaseHeight > 0)
+        {
+            return false;
+        }
+        data.BaseWidth = client.Width;
+        data.BaseHeight = client.Height;
+        return true;
+    }
+
+    private static PixelRect OwnSize(WidgetPosition w) => new(0, 0, w.ClientWidth, w.ClientHeight);
+
+    private static bool Fits(WidgetPosition w, PixelRect client) => w.X < client.Width && w.Y < client.Height;
+
+    /// <summary>A position in a client area of size <paramref name="from"/>, moved to one of size <paramref name="to"/>.</summary>
+    private static PixelPoint Convert(PixelPoint p, PixelRect from, PixelRect to, (int Width, int Height) item)
+    {
+        if (from.IsEmpty || to.IsEmpty || from.Width == to.Width && from.Height == to.Height)
+        {
+            return p;
+        }
+        var ratio = (double)to.Height / from.Height;
+        return new PixelPoint(
+            ConvertAxis(p.X, item.Width, from.Width, to.Width, ratio),
+            ConvertAxis(p.Y, item.Height, from.Height, to.Height, ratio));
+    }
+
+    private static int ConvertAxis(int value, int size, int from, int to, double ratio)
+    {
+        // 0, 1 or 2: the third the item's centre is in, so it is anchored to the near edge, the centre or the far edge.
+        var centre = value + size / 2.0;
+        var third = centre < from / 3.0 ? 0 : centre >= from * 2 / 3.0 ? 2 : 1;
+        return (int)Math.Round(third * to / 2.0 + (value - third * from / 2.0) * ratio);
     }
 
     /// <summary>Clamps to [<see cref="MinScale"/>, <see cref="MaxScale"/>]; a missing, zero, negative or non-finite value means 1.</summary>
@@ -100,10 +217,18 @@ internal sealed class WidgetLayout(ISettingsSection section)
         return double.IsFinite(value) ? Math.Clamp(value, 0, max) : 0;
     }
 
-    /// <summary>The JSON shape of the section: <c>{ "widgets": { "fatal": { "x": 16, "y": 16, "scale": 1.5 } } }</c>; <c>scale</c> is optional.</summary>
+    /// <summary>
+    /// The JSON shape of the section: <c>{ "baseWidth": 1280, "baseHeight": 720, "widgets": { "fatal": { "x": 16, "y": 16,
+    /// "scale": 1.5, "clientWidth": 1280, "clientHeight": 720 } } }</c>; all but x and y are optional.
+    /// </summary>
     public sealed class LayoutData
     {
         public Dictionary<string, WidgetPosition> Widgets { get; set; } = [];
+
+        /// <summary>The first client size seen (0 = none yet): where saved scales are true to size. Never changes once set.</summary>
+        public int BaseWidth { get; set; }
+
+        public int BaseHeight { get; set; }
     }
 
     public sealed class WidgetPosition
@@ -114,5 +239,10 @@ internal sealed class WidgetLayout(ISettingsSection section)
 
         /// <summary>Optional; files saved before widgets could be resized have none, which reads as 1.</summary>
         public double Scale { get; set; } = 1;
+
+        /// <summary>The client size <see cref="X"/>/<see cref="Y"/> were saved at; 0 in older files (they use the base size).</summary>
+        public int ClientWidth { get; set; }
+
+        public int ClientHeight { get; set; }
     }
 }

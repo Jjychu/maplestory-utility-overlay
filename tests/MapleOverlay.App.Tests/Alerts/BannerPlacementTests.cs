@@ -248,7 +248,7 @@ public class BannerEditItemOverlayTests
         view.Resize(FakeItem.ItemId, 2);
         Assert.Equal(new PixelPoint(40, 50), item.MovedTo);
         Assert.Null(item.ResizedTo); // not resizable: resizes are ignored
-        Assert.Equal(0, layoutSection.SaveCount); // the item keeps its own position
+        Assert.Empty(layoutSection.Get<WidgetLayout.LayoutData>().Widgets); // the item keeps its own position
 
         overlay.SetEditLayout(false);
         Assert.Empty(view.Items);
@@ -273,7 +273,7 @@ public class BannerEditItemOverlayTests
 
         Assert.Equal(WidgetLayout.MaxScale, item.ResizedTo); // clamped to 400 %
         Assert.Equal(shown + 1, item.Previews); // re-shown: a preset spot can depend on the size
-        Assert.Equal(0, layoutSection.SaveCount);
+        Assert.Empty(layoutSection.Get<WidgetLayout.LayoutData>().Widgets);
         overlay.Dispose();
     }
 

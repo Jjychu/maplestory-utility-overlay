@@ -47,7 +47,10 @@ internal sealed class AlertsSettingsView : StackPanel
         CombineBox = Choice(CombineChoices, "What happens when a banner for another skill appears while one is showing.");
         CombineBox.SelectionChanged += (_, _) => Save(s => s.BannerCombine = CombineBox.SelectedValue is BannerCombine c ? c : s.BannerCombine);
 
-        RepeatBox = Choice(RepeatChoices, "What a skill's banner does when the same skill is ready again while it still shows. Each repeat restarts the banner's time.");
+        RepeatBox = Choice(
+            RepeatChoices,
+            "What a skill's banner does when the same skill is ready again while it still shows. Each repeat restarts the banner's time. "
+            + "Sideways overlap and Counter are experimental: very quick skill resets can't be detected.");
         RepeatBox.SelectionChanged += (_, _) => Save(s => s.BannerRepeat = RepeatBox.SelectedValue is BannerRepeat r ? r : s.BannerRepeat);
 
         BannerSeconds = Slider(1, 15, 1, "How long a banner stays.");
@@ -181,8 +184,8 @@ internal sealed class AlertsSettingsView : StackPanel
     /// <summary>The choices of the "When the same skill is ready again" box, in order.</summary>
     internal static readonly IReadOnlyList<KeyValuePair<BannerRepeat, string>> RepeatChoices =
     [
-        new(BannerRepeat.SidewaysOverlap, "Sideways overlap (a new copy over the old)"),
-        new(BannerRepeat.Counter, "Counter (2x, 3x, ...)"),
+        new(BannerRepeat.SidewaysOverlap, "Sideways overlap (experimental)"),
+        new(BannerRepeat.Counter, "Counter: 2x, 3x (experimental)"),
         new(BannerRepeat.Replace, "Replace (one banner)"),
     ];
 

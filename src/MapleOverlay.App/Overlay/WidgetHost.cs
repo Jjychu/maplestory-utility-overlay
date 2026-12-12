@@ -39,6 +39,7 @@ internal sealed class WidgetHost : Border
     private readonly Border _grip;
     private readonly double _labelHeight;
     private double _scale = 1;
+    private double _sizeFactor = 1;
     private readonly ContentControl _content;
 
     public WidgetHost(string moduleId, string displayName, UIElement? widget, bool resizable = true)
@@ -118,16 +119,36 @@ internal sealed class WidgetHost : Border
     /// <summary>The resize grip (bottom-right corner); only visible while editing a module that has a widget.</summary>
     public FrameworkElement Grip => _grip;
 
-    /// <summary>The widget's scale factor, 1 = the size the module draws it at. Clamped to the allowed range.</summary>
+    /// <summary>The player's scale factor, 1 = the size the module draws it at. Clamped to the allowed range.</summary>
     public double Scale
     {
         get => _scale;
         set
         {
             _scale = WidgetLayout.ClampScale(value);
-            _content.LayoutTransform = _scale == 1 ? Transform.Identity : new ScaleTransform(_scale, _scale);
+            ApplyScale();
         }
     }
+
+    /// <summary>False for edit-layout items: they are already built for the game window's size.</summary>
+    public bool FollowsGameSize { get; init; } = true;
+
+    /// <summary>What the game's client size multiplies the player's scale by (not clamped, never saved).</summary>
+    public double SizeFactor
+    {
+        get => _sizeFactor;
+        set
+        {
+            _sizeFactor = double.IsFinite(value) && value > 0 ? value : 1;
+            ApplyScale();
+        }
+    }
+
+    /// <summary>The scale the widget is drawn at: <see cref="Scale"/> times <see cref="SizeFactor"/>.</summary>
+    public double DrawnScale => _scale * _sizeFactor;
+
+    private void ApplyScale() =>
+        _content.LayoutTransform = DrawnScale == 1 ? Transform.Identity : new ScaleTransform(DrawnScale, DrawnScale);
 
     /// <summary>The widget's own (unscaled) width in WPF units, or 0 if it has none or isn't laid out yet.</summary>
     public double BaseWidth => (_content.Content as FrameworkElement)?.ActualWidth ?? 0;
