@@ -42,6 +42,17 @@ public partial class SkillNotifierSettingsView : UserControl
         AddButton.IsEnabled = Settings.Skills.Count < SkillNotifierSettings.MaxSkills;
     }
 
+    /// <summary>Enter applies the typed limit (the setting clamps it; the box shows the clamped value).</summary>
+    private void OnLimitKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            LimitBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            LimitBox.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+            e.Handled = true;
+        }
+    }
+
     private void OnAddClick(object sender, RoutedEventArgs e) => AddSkill();
 
     private void OnNewSkillKeyDown(object sender, KeyEventArgs e)

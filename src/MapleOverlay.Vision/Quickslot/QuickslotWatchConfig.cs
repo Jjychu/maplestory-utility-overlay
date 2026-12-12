@@ -1,3 +1,5 @@
+using MapleOverlay.Core.Detection;
+
 namespace MapleOverlay.Vision.Quickslot;
 
 /// <summary>A rectangle in client-area pixels (top-left origin), e.g. one quickslot cell.</summary>
@@ -17,7 +19,14 @@ public readonly record struct QuickslotBox(int X, int Y, int Width, int Height)
 /// Mean grey level (0–255) at or above which the cell counts as showing the ready flash, calibrated from the
 /// player's own captures with <see cref="ReadyFlashCalibrator"/>. Null uses <see cref="QuickslotWatchConfig.DefaultReadyThreshold"/>.
 /// </param>
-public sealed record WatchedQuickslotCell(string SkillId, QuickslotBox Box, double? ReadyThreshold = null);
+/// <param name="ReadyLevel">
+/// The cell's level while ready and at rest, as the mean of each pixel's brightest channel
+/// (<see cref="QuickslotBrightness.MeanValue(CapturedFrame, QuickslotBox)"/>), e.g. measured on the calibration
+/// template (<see cref="QuickslotBrightness.ReadyLevelOfTemplate"/>). It lets a use be seen from the moment of the
+/// ready flash, before the cell has been seen at rest. Null: unknown, so a use is only seen once the flash has faded
+/// and the cell has been seen at rest.
+/// </param>
+public sealed record WatchedQuickslotCell(string SkillId, QuickslotBox Box, double? ReadyThreshold = null, double? ReadyLevel = null);
 
 /// <summary>
 /// What the quickslot detector watches: the cells and their thresholds. Immutable; swap the whole config
@@ -78,6 +87,10 @@ public sealed class QuickslotWatchConfig
             if (cell.ReadyThreshold is { } t)
             {
                 CheckLevel(t, nameof(cells));
+            }
+            if (cell.ReadyLevel is { } r)
+            {
+                CheckLevel(r, nameof(cells));
             }
         }
 

@@ -78,7 +78,9 @@ internal static class DetectorFactory
                 continue;
             }
             var box = new QuickslotBox(template.SourceRect.X, template.SourceRect.Y, template.SourceRect.Width, template.SourceRect.Height);
-            cells.Add(new WatchedQuickslotCell(template.Id, box, thresholds.For(profile.Key.FileName, template.Id)));
+            var threshold = thresholds.For(profile.Key.FileName, template.Id);
+            var effective = thresholds.ValidOverride ?? threshold ?? QuickslotWatchConfig.DefaultReadyThreshold;
+            cells.Add(new WatchedQuickslotCell(template.Id, box, threshold, ReadyLevelOf(template, effective)));
         }
         return new QuickslotWatchConfig(
             cells,
@@ -94,6 +96,22 @@ internal static class DetectorFactory
     {
         var config = QuickslotConfig(profile, thresholds);
         return config.Cells.Count == 0 ? null : new QuickslotReadyFlashDetector(new QuickslotWatchSource(config));
+    }
+
+    /// <summary>
+    /// The cell's ready level measured on its calibration template (the cell boxed while ready), so the detector can
+    /// see a use from the moment of the ready flash. Only when the template is exactly the cell's size (a freely drawn,
+    /// resampled box isn't the cell pixel for pixel); null when it isn't or doesn't look like an icon at rest.
+    /// </summary>
+    internal static double? ReadyLevelOf(IconTemplate template, double readyThreshold)
+    {
+        if (template.Image.Width != template.SourceRect.Width || template.Image.Height != template.SourceRect.Height)
+        {
+            return null;
+        }
+        return QuickslotBrightness.ReadyLevelOfTemplate(
+            template.Image.Pixels.Span, template.Image.Width, template.Image.Height,
+            readyThreshold - QuickslotWatchConfig.DefaultRearmMargin);
     }
 
     private static BuffSearchRegion ToRegion(CalibrationRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);

@@ -24,9 +24,11 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// Builds the real services and registers the "Alerts" settings page (with its test buttons). Call once on
     /// the UI thread. <paramref name="gameWindow"/> gives the area alerts cover; without a visible game window
     /// they use the primary monitor. <paramref name="layout"/> is the overlay layout, where a banner dragged in
-    /// edit-layout mode keeps its spot.
+    /// edit-layout mode keeps its spot. <paramref name="gameFocus"/> lets glows stop when the game loses focus (null:
+    /// glows ignore focus); banners and sounds never look at it.
     /// </summary>
-    public static AlertServices Create(ISettingsSection settings, IGameWindowTracker gameWindow, AppSettingsPages pages, WidgetLayout layout)
+    public static AlertServices Create(
+        ISettingsSection settings, IGameWindowTracker gameWindow, AppSettingsPages pages, WidgetLayout layout, IGameFocus? gameFocus = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(layout);
@@ -38,7 +40,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         var bannerPosition = new BannerPosition(settings, layout);
         var services = new AlertServices(
             new BannerService(settings, Area, dispatcher, bannerPosition),
-            new FlashService(settings, Area, dispatcher),
+            new FlashService(settings, Area, dispatcher, gameFocus),
             new SoundService(settings, new SystemSoundBackend()))
         {
             BannerEditItem = new BannerEditItem(bannerPosition),

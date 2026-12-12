@@ -15,6 +15,15 @@
         <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"
                    Text="After adding a skill, open Calibrate... from the tray icon: it asks you to box the quickslots once, then the skill's quickslot cell (place the box on the skill's icon while it is ready, not on cooldown). Moving the skill to another quickslot means boxing it again." />
 
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+            <TextBlock Text="&quot;Glow until used&quot; safety limit " VerticalAlignment="Center" />
+            <TextBox x:Name="LimitBox" Width="48" Text="{Binding GlowUntilUsedLimitSeconds, UpdateSourceTrigger=LostFocus}"
+                     ToolTip="Seconds, 5-600" KeyDown="OnLimitKeyDown" />
+            <TextBlock Text=" seconds" VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="A skill set to glow until used stops glowing when you use it, when detection pauses (game minimized or closed, detection off, recalibration), and at the latest after this many seconds, in case the use wasn't seen." />
+
         <TextBlock x:Name="NoSkillsText" Foreground="Gray" Margin="0,0,0,4" Text="No skills watched yet." />
         <ItemsControl x:Name="SkillList" ItemsSource="{Binding Skills}">
             <ItemsControl.ItemTemplate>
@@ -51,6 +60,8 @@
                                 <ComboBox Width="220" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
                                           DisplayMemberPath="Label" SelectedValuePath="Value"
                                           SelectedValue="{Binding GlowStyleChoice}" />
+                                <CheckBox Content="Glow until used" IsChecked="{Binding GlowUntilUsed}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                          ToolTip="Keep glowing until you use the skill (its icon goes dark), instead of for the glow length on the Alerts page. Stops at the latest after the safety limit above." />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                 <TextBlock Text="Glow colour " VerticalAlignment="Center" />
