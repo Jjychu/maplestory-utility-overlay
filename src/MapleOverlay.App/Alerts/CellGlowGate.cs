@@ -1,0 +1,23 @@
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+
+namespace MapleOverlay.App.Alerts;
+
+/// <summary>
+/// Drops skill glows while the game can't be overlaid (minimized or closed). A tagged glow goes round a calibrated
+/// cell of the game's client area, which is then nowhere on screen; the alert area's primary-monitor fallback would
+/// draw it at a meaningless spot. Untagged glows (the Alerts page's "Test glow", a box made for that fallback) and
+/// cancels always pass through.
+/// </summary>
+internal sealed class CellGlowGate(IFlashService inner, Func<bool> gameOnScreen) : IFlashService
+{
+    public void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null)
+    {
+        if (skillId is null || gameOnScreen())
+        {
+            inner.Flash(target, color, style, skillId, length);
+        }
+    }
+
+    public void Cancel(string skillId) => inner.Cancel(skillId);
+}
