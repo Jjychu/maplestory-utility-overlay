@@ -22,13 +22,11 @@ Early version: the Fatal tracker and skill notifier are built, but many parts ar
 
 ## Install
 
-1. Go to the [Releases page](https://github.com/Jjychu/maplestory-utility-overlay/releases) and download the `MapleOverlay-<version>-win-x64.zip` file from the latest release.
-2. Optionally, check the zip against `SHA256SUMS.txt` from the same release.
-3. Unzip it and run `MapleOverlay.exe`. The build is not code-signed yet, so Windows may show a SmartScreen warning.
+There is no player release yet. For now, build from source (see [Build from source](#build-from-source)). Releases will appear on the [Releases page](https://github.com/Jjychu/maplestory-utility-overlay/releases) later.
 
 ## First-time setup
 
-1. Start the game in windowed or borderless mode, then start MapleOverlay. Its icon appears in the system tray.
+1. Start the game in windowed or borderless mode, then start MapleOverlay (with `dotnet run` or the published `MapleOverlay.exe`, see Build from source). Its icon appears in the system tray.
 2. Right-click the tray icon and choose **Calibrate...**. Follow the wizard and draw boxes around the regions and icons it asks for on the screenshot of your game.
 3. In the tray, turn on the modules you want under **Modules**.
 4. For the skill notifier, add skills under **Settings... > Skill notifier**, then run **Calibrate...** again to box each skill's quickslot cell.
