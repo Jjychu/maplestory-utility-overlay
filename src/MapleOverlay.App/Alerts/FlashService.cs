@@ -89,7 +89,10 @@ internal readonly record struct GlowTimeline(TimeSpan FadeInEnd, TimeSpan FadeOu
 /// </summary>
 internal sealed class FlashService : IFlashService
 {
-    /// <summary>How quickly a cancelled glow fades away.</summary>
+    /// <summary>How quickly a cancelled glow fades away: nearly at once, so it goes as soon as the skill is used.</summary>
+    public static readonly TimeSpan GlowCancelFade = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>How quickly banners fade when the game loses focus (<see cref="BannerService.FocusLossFadeTime"/>).</summary>
     public static readonly TimeSpan CancelFade = TimeSpan.FromMilliseconds(150);
 
     private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
@@ -156,7 +159,7 @@ internal sealed class FlashService : IFlashService
     }
 
     /// <summary>
-    /// Fades the glow tagged <paramref name="skillId"/> out over <see cref="CancelFade"/> from wherever it is, then
+    /// Fades the glow tagged <paramref name="skillId"/> out over <see cref="GlowCancelFade"/> from wherever it is, then
     /// closes it. It leaves the box's slot at once, so a new glow there isn't affected.
     /// </summary>
     private void CancelCore(string skillId)
@@ -170,7 +173,7 @@ internal sealed class FlashService : IFlashService
         FadeAndClose(tagged.Window);
     }
 
-    /// <summary>The game lost focus: every glow, tagged or not, fades out over <see cref="CancelFade"/>.</summary>
+    /// <summary>The game lost focus: every glow, tagged or not, fades out over <see cref="GlowCancelFade"/>.</summary>
     private void StopAllCore()
     {
         var windows = _windows.Values.ToList();
@@ -189,7 +192,7 @@ internal sealed class FlashService : IFlashService
             window.Close();
             return;
         }
-        var fade = new DoubleAnimation { To = 0, Duration = CancelFade };
+        var fade = new DoubleAnimation { To = 0, Duration = GlowCancelFade };
         fade.Completed += (_, _) => window.Close();
         root.BeginAnimation(UIElement.OpacityProperty, fade);
     }
