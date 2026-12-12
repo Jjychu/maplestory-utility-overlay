@@ -65,7 +65,7 @@ internal sealed class AlertsSettingsView : StackPanel
             SelectedValue = current.BannerRepeat,
             Width = 260,
             HorizontalAlignment = HorizontalAlignment.Left,
-            ToolTip = "What a skill's banner does when the same skill is ready again while it still shows. Each repeat restarts the banner's time.",
+            ToolTip = "What a skill's banner does when the same skill is ready again while it still shows. Each repeat restarts the banner's time. Sideways overlap and Counter are experimental: very quick skill resets can't be detected.",
         };
         RepeatBox.SelectionChanged += (_, _) => Save(s => s.BannerRepeat = RepeatBox.SelectedValue is BannerRepeat r ? r : s.BannerRepeat);
         AddRow("When the same skill is ready again", RepeatBox);
@@ -151,8 +151,8 @@ internal sealed class AlertsSettingsView : StackPanel
     /// <summary>The choices of the "When the same skill is ready again" box, in order.</summary>
     internal static readonly IReadOnlyList<KeyValuePair<BannerRepeat, string>> RepeatChoices =
     [
-        new(BannerRepeat.SidewaysOverlap, "Sideways overlap (a new copy over the old)"),
-        new(BannerRepeat.Counter, "Counter (2x, 3x, ...)"),
+        new(BannerRepeat.SidewaysOverlap, "Sideways overlap (experimental)"),
+        new(BannerRepeat.Counter, "Counter: 2x, 3x (experimental)"),
         new(BannerRepeat.Replace, "Replace (one banner)"),
     ];
 
