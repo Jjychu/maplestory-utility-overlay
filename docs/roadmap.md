@@ -93,6 +93,9 @@ Read the remaining-time countdown on a buff icon and publish `BuffTimerRead`. De
 ### T16. Rebuff reminder module (needs T5, T14, T15)
 In `Features/Rebuff`: player picks watched buffs and warn-before seconds per buff. During a boss fight, warn when a watched buff's timer falls under its threshold or the buff disappears. Uses shared alerts. Unit tests with fake events and clock.
 
+### T17. Summon timers module (needs T15, T5)
+Added 2026-12-13. In `Features/Summons`, per [briefs/summon-timers.md](briefs/summon-timers.md). Do T15 first and prove the digits read at 720p before building the rest.
+
 ## Future ideas (not scheduled)
 
 ### Per-character settings (skill notifier)
