@@ -54,7 +54,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 - Pick with the mouse, or move with ↑ ↓ and press Enter (it starts on the active character); 1–9 pick a character directly. Esc or the hotkey closes it. It takes keyboard focus while open and gives it back to the game.
 - The key is held (`RegisterHotKey`) only while the game is the foreground window, so it works normally elsewhere. The app only listens; it never sends input. With the game in front, a program without administrator rights only got Ctrl + `/` in testing; run as administrator, unbound plain keys (F6, F7, F9, F11, Pause) arrived too.
 - Change or turn off the key on the General settings page.
-- **Administrator rights are optional and off by default.** "Always start as administrator" (or "Restart as administrator now") on the same page asks Windows to elevate; the text says it is for the hotkey, because the game blocks most keys without it. If declined, the app runs normally and says so.
+- **Administrator rights are optional and off by default.** The same page chooses what happens at start (normally, ask each time, or always as administrator) and has "Restart as administrator now"; Windows is asked to elevate; the text says it is for the hotkey, because the game blocks most keys without it. If declined, the app runs normally and says so.
 
 ## Characters *(built; agreed 2026-12-12)*
 

@@ -52,19 +52,23 @@ internal sealed class QuickMenuSettingsView : StackPanel
         }
     }
 
-    internal CheckBox? AlwaysAdmin { get; private set; }
+    internal RadioButton? NeverAdmin { get; private set; }
+
+    internal RadioButton? AskAdmin { get; private set; }
+
+    internal RadioButton? AlwaysAdmin { get; private set; }
 
     private void AddAdministratorOptions(IElevation elevation, Action? quit)
     {
-        AlwaysAdmin = SettingsUi.CheckBox("Always start as administrator", _section.Get<QuickMenuSettings>().AlwaysRunAsAdmin);
-        AlwaysAdmin.Margin = new Thickness(0, 10, 0, 0);
-        AlwaysAdmin.Checked += (_, _) => Change(s => s.AlwaysRunAsAdmin = true);
-        AlwaysAdmin.Unchecked += (_, _) => Change(s => s.AlwaysRunAsAdmin = false);
-        Children.Add(AlwaysAdmin);
+        var saved = _section.Get<QuickMenuSettings>();
+        Children.Add(new TextBlock { Text = "When MapleOverlay starts", Margin = new Thickness(0, 10, 0, 2) });
+        NeverAdmin = Choice("Start normally", !saved.AlwaysRunAsAdmin && !saved.AskToRunAsAdmin, ask: false, always: false);
+        AskAdmin = Choice("Ask me whether to run as administrator", saved.AskToRunAsAdmin && !saved.AlwaysRunAsAdmin, ask: true, always: false);
+        AlwaysAdmin = Choice("Always start as administrator", saved.AlwaysRunAsAdmin, ask: false, always: true);
         Children.Add(SettingsUi.Note(
             "MapleStory blocks most keys from apps without administrator rights, so the hotkey you choose may do nothing "
-            + "in game. Turn this on to use other keys, such as F6. Without it, Ctrl + / still works, and so does "
-            + "everything else in the app. Windows asks for permission each time the app starts."));
+            + "in game. Run as administrator to use other keys, such as F6. Without it, Ctrl + / still works, and so "
+            + "does everything else in the app. Windows asks for permission each time the app starts that way."));
         if (elevation.IsElevated)
         {
             Children.Add(SettingsUi.Note("Running as administrator now."));
@@ -77,6 +81,24 @@ internal sealed class QuickMenuSettingsView : StackPanel
                 quit?.Invoke();
             }
         })));
+    }
+
+    private RadioButton Choice(string text, bool selected, bool ask, bool always)
+    {
+        var button = new RadioButton
+        {
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+            GroupName = "quick-menu-admin",
+            IsChecked = selected,
+            Margin = new Thickness(0, 2, 0, 0),
+        };
+        button.Checked += (_, _) => Change(s =>
+        {
+            s.AskToRunAsAdmin = ask;
+            s.AlwaysRunAsAdmin = always;
+        });
+        Children.Add(button);
+        return button;
     }
 
     internal TextBox KeyBox { get; }

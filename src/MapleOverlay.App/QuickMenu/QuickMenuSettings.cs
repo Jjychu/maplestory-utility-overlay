@@ -19,6 +19,9 @@ public sealed class QuickMenuSettings
     /// <summary>Off unless the player turns it on; see <see cref="IElevation"/>.</summary>
     public bool AlwaysRunAsAdmin { get; set; }
 
+    /// <summary>Ask at each start whether to run as administrator. Ignored with <see cref="AlwaysRunAsAdmin"/>.</summary>
+    public bool AskToRunAsAdmin { get; set; }
+
     /// <summary>The hotkey as the player reads it, e.g. "Ctrl + /".</summary>
     public string Describe()
     {

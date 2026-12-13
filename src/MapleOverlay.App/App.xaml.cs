@@ -55,7 +55,13 @@ public partial class App : Application
 
         // Before anything starts, so the copy that is about to quit never captures or takes the hotkey.
         var elevation = new Win32Elevation();
-        var elevationAtStart = Elevation.AtStart(Settings.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>(), elevation);
+        var elevationAtStart = Elevation.AtStart(
+            Settings.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>(), elevation,
+            () => TopmostMessageBox.Show(
+                "Start MapleOverlay as administrator?\n\nMapleStory blocks most keys from apps without administrator "
+                + "rights, so your quick menu hotkey may not work in game without it. Ctrl + / and everything else "
+                + "work either way.\n\nYou can turn this question off under Settings > General > Quick menu.",
+                "MapleOverlay", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
         if (elevationAtStart == ElevationAtStart.Restarted)
         {
             Shutdown();

@@ -124,7 +124,8 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 
 ## Quick menu
 
-- [ ] "Restart as administrator now" prompts, restarts once, and the page says it is running as administrator. With "Always start as administrator" ticked, the next start prompts; clicking No starts the app normally with a note. Your settings and characters are unchanged.
+- [ ] "Restart as administrator now" prompts, restarts once, and the page says it is running as administrator. With "Always start as administrator" chosen, the next start prompts; clicking No starts the app normally with a note. Your settings and characters are unchanged.
+- [ ] With "Ask me", each normal start asks: Yes leads to the Windows prompt, No starts normally with no further message. Started as administrator, it doesn't ask.
 - [ ] Run as administrator, set an unbound key (such as F6): it opens the menu in game. Without administrator, Ctrl + / does.
 - [ ] In game, press Ctrl + /: the menu opens centred over the game, and the game doesn't react to the key. Also try with the game running as administrator, if you run it that way.
 - [ ] It opens with the current character highlighted; ↑ ↓ and Enter pick, 1-9 swaps character, clicking works; afterwards the game has focus again without a click.

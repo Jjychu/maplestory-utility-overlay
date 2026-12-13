@@ -19,7 +19,7 @@ Early version: the Fatal tracker and skill notifier are built and have been test
 
 ### Administrator rights (optional)
 
-The app runs without them. MapleStory blocks most keys from apps without administrator rights, so the quick menu hotkey you choose may do nothing in game; Ctrl + `/` still works. To use other keys, such as F6, turn on **Settings > General > Quick menu > Always start as administrator**. Windows then asks for permission each time the app starts. It does nothing extra with those rights: it still only reads the screen and listens for your hotkey.
+The app runs without them. MapleStory blocks most keys from apps without administrator rights, so the quick menu hotkey you choose may do nothing in game; Ctrl + `/` still works. To use other keys, such as F6, choose **Always start as administrator**, or **Ask me whether to run as administrator**, under **Settings > General > Quick menu**. Windows asks for permission each time the app starts that way. It does nothing extra with those rights: it still only reads the screen and listens for your hotkey.
 
 ## Requirements
 

@@ -176,22 +176,46 @@ public sealed class QuickMenuTests
     {
         var elevation = new FakeElevation { IsElevated = elevated, Grants = grants };
 
-        var result = Elevation.AtStart(new QuickMenuSettings { AlwaysRunAsAdmin = wanted }, elevation);
+        var result = Elevation.AtStart(new QuickMenuSettings { AlwaysRunAsAdmin = wanted }, elevation, () => true);
 
         Assert.Equal(expected, result.ToString());
         Assert.Equal(starts, elevation.Starts);
     }
 
+    [Theory]
+    [InlineData(false, true, "Restarted", 1, 1)]
+    [InlineData(false, false, "Continue", 1, 0)]
+    [InlineData(true, true, "Continue", 0, 0)]
+    public void Asking_at_start_elevates_only_on_yes(bool elevated, bool yes, string expected, int questions, int starts)
+    {
+        var elevation = new FakeElevation { IsElevated = elevated };
+        var asked = 0;
+
+        var result = Elevation.AtStart(new QuickMenuSettings { AskToRunAsAdmin = true }, elevation, () =>
+        {
+            asked++;
+            return yes;
+        });
+
+        Assert.Equal(expected, result.ToString());
+        Assert.Equal(questions, asked);
+        Assert.Equal(starts, elevation.Starts);
+    }
+
     [Fact]
-    public void The_administrator_checkbox_is_saved_and_survives_a_new_hotkey()
+    public void The_administrator_choice_is_saved_and_survives_a_new_hotkey()
     {
         StaThread.Run(() =>
         {
             var section = new InMemorySettingsSection(QuickMenuSettings.SectionKey);
             var view = new QuickMenuSettingsView(section, new FakeElevation());
-            Assert.False(view.AlwaysAdmin!.IsChecked);
+            Assert.True(view.NeverAdmin!.IsChecked);
 
-            view.AlwaysAdmin.IsChecked = true;
+            view.AskAdmin!.IsChecked = true;
+            Assert.True(section.Get<QuickMenuSettings>().AskToRunAsAdmin);
+
+            view.AlwaysAdmin!.IsChecked = true;
+            Assert.False(section.Get<QuickMenuSettings>().AskToRunAsAdmin);
             view.Choose(Key.F6, ModifierKeys.None);
 
             var saved = section.Get<QuickMenuSettings>();

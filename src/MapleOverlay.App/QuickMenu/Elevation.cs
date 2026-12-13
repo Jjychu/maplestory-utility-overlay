@@ -63,8 +63,13 @@ internal enum ElevationAtStart
 
 internal static class Elevation
 {
-    public static ElevationAtStart AtStart(QuickMenuSettings settings, IElevation elevation) =>
-        !settings.AlwaysRunAsAdmin || elevation.IsElevated ? ElevationAtStart.Continue
-        : elevation.TryStartElevated() ? ElevationAtStart.Restarted
-        : ElevationAtStart.Declined;
+    /// <param name="ask">Asks the player whether to start as administrator this time.</param>
+    public static ElevationAtStart AtStart(QuickMenuSettings settings, IElevation elevation, Func<bool> ask)
+    {
+        var wanted = !elevation.IsElevated
+            && (settings.AlwaysRunAsAdmin || (settings.AskToRunAsAdmin && ask()));
+        return !wanted ? ElevationAtStart.Continue
+            : elevation.TryStartElevated() ? ElevationAtStart.Restarted
+            : ElevationAtStart.Declined;
+    }
 }
