@@ -59,4 +59,5 @@ Out:
 
 ## Open questions
 
+- **To discuss before building:** the design of the settings inside the sections (which controls When, Banner, Sound and Glow use, what sits under "More options", their order and labels). This brief fixes only the page layout.
 - Should the ✓ status marks on Home, the calibration checklist and the quick menu change too? Suggested: keep them, since they aren't checkboxes.
