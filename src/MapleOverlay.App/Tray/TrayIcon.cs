@@ -63,7 +63,7 @@ internal sealed class TrayIcon : IDisposable
                 target.Add(new ToolStripSeparator());
                 continue;
             }
-            var menuItem = new ToolStripMenuItem(item.Text) { Checked = item.IsChecked };
+            var menuItem = new ToolStripMenuItem(item.Text.Replace("&", "&&")) { Checked = item.IsChecked };
             if (item.Children is { } children)
             {
                 if (children.Count == 0)

@@ -1,0 +1,171 @@
+using System.Text.Json;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Settings;
+
+namespace MapleOverlay.App.Characters;
+
+/// <summary>One character: a short stable id and the player's name for it (kept only in the settings file).</summary>
+public sealed class Character
+{
+    public string Id { get; set; } = "";
+
+    public string Name { get; set; } = "";
+}
+
+/// <summary>The global <c>characters</c> settings section.</summary>
+public sealed class CharacterList
+{
+    public const string SectionKey = "characters";
+
+    public int NextNumber { get; set; } = 1;
+
+    public string ActiveId { get; set; } = "";
+
+    public List<Character> Characters { get; set; } = [];
+}
+
+/// <summary>
+/// The player's characters and the data modules keep per character (one global settings section per character and
+/// module). There is always at least one character, and one of them is active.
+/// </summary>
+internal sealed class CharacterStore
+{
+    public const int MaxNameLength = 40;
+
+    private readonly ISettingsStore _store;
+    private readonly IReadOnlyList<string> _moduleIds;
+    private readonly ISettingsSection _section;
+    private readonly CharacterList _list;
+
+    /// <param name="moduleIds">The modules that keep data per character.</param>
+    public CharacterStore(ISettingsStore store, IReadOnlyList<string> moduleIds)
+    {
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _moduleIds = moduleIds ?? throw new ArgumentNullException(nameof(moduleIds));
+        _section = store.Global(CharacterList.SectionKey);
+        _list = _section.Get<CharacterList>();
+        _list.Characters = (_list.Characters ?? []).Where(c => c is { Id.Length: > 0 }).DistinctBy(c => c.Id).ToList();
+        if (_list.Characters.Count == 0)
+        {
+            AddFirst();
+        }
+        else if (_list.Characters.All(c => c.Id != _list.ActiveId))
+        {
+            _list.ActiveId = _list.Characters[0].Id;
+        }
+    }
+
+    /// <summary>Raised after any change to the list or the active character.</summary>
+    public event EventHandler? Changed;
+
+    public IReadOnlyList<Character> Characters => _list.Characters;
+
+    public Character Active => _list.Characters.First(c => c.Id == _list.ActiveId);
+
+    /// <summary>The module's data for whichever character is active.</summary>
+    public ICharacterData DataFor(string moduleId) => new Data(this, moduleId);
+
+    public void Select(string id)
+    {
+        if (id != _list.ActiveId && _list.Characters.Any(c => c.Id == id))
+        {
+            _list.ActiveId = id;
+            Save();
+        }
+    }
+
+    /// <summary>Adds a character, empty or with a copy of the active one's data, and switches to it.</summary>
+    public Character Create(string name, bool copyActive)
+    {
+        var source = _list.ActiveId;
+        var character = new Character { Id = $"character-{_list.NextNumber++}", Name = Clean(name) };
+        foreach (var moduleId in _moduleIds)
+        {
+            var data = copyActive ? SectionOf(source, moduleId).Get<Dictionary<string, JsonElement>>() : [];
+            SectionOf(character.Id, moduleId).Set(data);
+        }
+        _list.Characters.Add(character);
+        _list.ActiveId = character.Id;
+        Save();
+        return character;
+    }
+
+    public void Rename(string id, string name)
+    {
+        if (_list.Characters.FirstOrDefault(c => c.Id == id) is { } character)
+        {
+            character.Name = Clean(name);
+            Save();
+        }
+    }
+
+    /// <summary>Removes a character and its data. The last one can't be removed.</summary>
+    public bool Delete(string id)
+    {
+        if (_list.Characters.Count < 2 || _list.Characters.RemoveAll(c => c.Id == id) == 0)
+        {
+            return false;
+        }
+        foreach (var moduleId in _moduleIds)
+        {
+            SectionOf(id, moduleId).Set(new Dictionary<string, JsonElement>());
+        }
+        if (_list.ActiveId == id)
+        {
+            _list.ActiveId = _list.Characters[0].Id;
+        }
+        Save();
+        return true;
+    }
+
+    /// <summary>
+    /// Characters are new: the watched skills saved before them (in the module's own section) become the first
+    /// character's, and are removed from there.
+    /// </summary>
+    private void AddFirst()
+    {
+        var first = new Character { Id = "character-1", Name = "Character 1" };
+        _list.Characters.Add(first);
+        _list.ActiveId = first.Id;
+        _list.NextNumber = 2;
+        foreach (var moduleId in _moduleIds)
+        {
+            var module = _store.Module(moduleId);
+            var values = module.Get<Dictionary<string, JsonElement>>();
+            if (values.TryGetValue("skills", out var skills))
+            {
+                SectionOf(first.Id, moduleId).Set(new Dictionary<string, JsonElement> { ["skills"] = skills });
+                values.Remove("skills");
+                module.Set(values);
+            }
+        }
+        _section.Set(_list);
+    }
+
+    private static string Clean(string name)
+    {
+        var trimmed = (name ?? "").Trim();
+        return trimmed.Length == 0 ? "Character" : trimmed[..Math.Min(trimmed.Length, MaxNameLength)];
+    }
+
+    private ISettingsSection SectionOf(string characterId, string moduleId) => _store.Global($"{characterId}-{moduleId}");
+
+    private void Save()
+    {
+        _section.Set(_list);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class Data(CharacterStore store, string moduleId) : ICharacterData
+    {
+        public string Name => store.Active.Name;
+
+        public ISettingsSection Settings => store.SectionOf(store.Active.Id, moduleId);
+
+        public event EventHandler? Changed
+        {
+            add => store.Changed += value;
+            remove => store.Changed -= value;
+        }
+    }
+}

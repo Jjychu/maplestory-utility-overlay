@@ -48,9 +48,9 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 - Recalibration is needed when the player changes resolution or UI scale (not for watched skills, whose slots are computed); a changed quickslot bar is set up again from the Skill notifier page.
 - **Planned (agreed 2026-12-12):** the UI layout follows fixed rules from client size and UI size (Default/filter: scale max(1, H/768); Ideal: max(1, floor(H/720)); quickslot bar anchored right or left, 1280x720 stored separately), so the quickslot grid is computed rather than boxed, and watched skills are stored by slot. The computation is built (`UiLayout`: 1x cells of 32 px on a 35 px pitch, ending 13·s above the bottom; right-aligned they end 3·s from the right edge, left-aligned they start at W/2 + 111.5·s, or + 69.25·s on a 1280x720 canvas) and used for the skill notifier's cells; a box the player draws around the whole bar in the wizard overrides it for that size. See [briefs/characters-and-slot-skills.md](briefs/characters-and-slot-skills.md).
 
-## Characters *(planned, agreed 2026-12-12)*
+## Characters *(built; agreed 2026-12-12)*
 
-- A character holds only the skill notifier's watched skills and their per-skill options; everything else is shared. The player switches characters manually (tray submenu now, a hotkey-opened switcher later). A new character starts empty or as a copy. Character names stay on the player's PC.
+- A character holds only the skill notifier's watched skills and their per-skill options; everything else is shared. The player switches characters manually (tray submenu now, a hotkey-opened switcher later). A new character starts empty or as a copy. Character names stay on the player's PC. The tray's Characters submenu switches, creates, renames and deletes (the last one can't be deleted); skills saved before characters became "Character 1".
 - **Wizard (T12):** opened from the tray ("Calibrate..."). It takes a screenshot of the game (or a PNG from disk), asks the player for the in-game UI size, then one box per region, the icon-size box and one box per icon required by the enabled modules, and saves the profile for that client size + UI size. It offers to calibrate when the game's client size has no usable profile or an enabled module needs more; at 1280x720 the three UI sizes share one profile. Icons must be boxed from a fresh, undarkened icon.
 - **Calibration prompt:** the question appears in front of the game and has a "Don't ask again for this resolution" box, unticked by default. The game changes resolution on the character select screen and in the cash shop; those are real resolutions a player may play at, so every uncalibrated size asks until the player ticks the box. Ticking it silences that client size only (saved in the settings file). The General settings page can turn the prompt off entirely and forget the silenced sizes. The tray still shows "No calibration: detection off" and Calibrate... still works.
 
@@ -123,7 +123,7 @@ dev/
 - `QuickslotBar` (global settings): alignment and column count the player confirmed.
 - `CalibrationProfile`: resolution, UI scale, buff bar region, buff favorites region (optional), quickslot region, boss HP bar region, icon size, captured templates.
 - `IconTemplate`: id, name, reference image captured during calibration, the region it's found in (buff regions / quickslot).
-- `Character` *(planned)*: id, name, watched skills.
+- `Character`: id, name (global `characters` section); its watched skills are in the section `<character id>-skill-notifier`.
 - `WatchedSkill`: id (`skill-notifier-<n>`), name, quickslot slot (row, column from the bar's start), icon captured from the slot, banner on/off, sound on/off, glow on/off, glow colour, glow style, glow until used on/off. The skill notifier's settings also hold the "glow until used" safety limit in seconds.
 - `FatalState`: last trigger time; next trigger = last trigger + 30 s.
 - `WatchedBuff` (rebuff): icon template, warn-before seconds (set by player).

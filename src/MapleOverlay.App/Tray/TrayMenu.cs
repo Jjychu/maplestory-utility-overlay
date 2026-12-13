@@ -14,13 +14,19 @@ internal sealed record TrayMenuItem(string Text, Action? OnClick = null, bool Is
 /// <param name="StatusText">Shown in the detection item, e.g. "Running" or "Paused: game minimized".</param>
 internal sealed record PipelineMenu(string StatusText, bool DetectionOn, Action ToggleDetection, bool DebugViewOn, Action ToggleDebugView);
 
+/// <summary>The Characters submenu.</summary>
+internal sealed record CharacterMenu(
+    IReadOnlyList<(string Id, string Name)> Characters, string ActiveId, Action<string> Select,
+    Action NewEmpty, Action NewCopy, Action Rename, Action Delete);
+
 /// <summary>
 /// The tray menu's contents, built fresh each time it opens so checks reflect the current state.
 /// Kept free of WinForms so it can be unit-tested.
 /// </summary>
 internal static class TrayMenu
 {
-    public static IReadOnlyList<TrayMenuItem> Build(OverlayController overlay, Action showSettings, Action showCalibration, Action quit, PipelineMenu? pipeline = null)
+    public static IReadOnlyList<TrayMenuItem> Build(OverlayController overlay, Action showSettings, Action showCalibration, Action quit, PipelineMenu? pipeline = null,
+        CharacterMenu? characters = null)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(showSettings);
@@ -40,6 +46,21 @@ internal static class TrayMenu
             new("Modules", Children: modules),
             new("Edit layout", () => overlay.SetEditLayout(!overlay.IsEditingLayout), overlay.IsEditingLayout),
         };
+        if (characters is not null)
+        {
+            var entries = characters.Characters
+                .Select(c => new TrayMenuItem(c.Name, () => characters.Select(c.Id), c.Id == characters.ActiveId))
+                .ToList();
+            entries.Add(TrayMenuItem.Separator);
+            entries.Add(new TrayMenuItem("New (empty)...", characters.NewEmpty));
+            entries.Add(new TrayMenuItem("New (copy of current)...", characters.NewCopy));
+            entries.Add(new TrayMenuItem("Rename current...", characters.Rename));
+            if (characters.Characters.Count > 1)
+            {
+                entries.Add(new TrayMenuItem("Delete current...", characters.Delete));
+            }
+            items.Insert(1, new TrayMenuItem("Characters", Children: entries));
+        }
         if (pipeline is not null)
         {
             items.Add(new TrayMenuItem($"Detection: {pipeline.StatusText}", pipeline.ToggleDetection, pipeline.DetectionOn));

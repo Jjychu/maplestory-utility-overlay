@@ -358,3 +358,17 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
 
     private void RaiseSkillsChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Skills)));
 }
+
+/// <summary>What the module section keeps when skills are per character: the values every character shares.</summary>
+public sealed class SkillNotifierSharedSettings
+{
+    public int NextSkillNumber { get; set; } = 1;
+
+    public int GlowUntilUsedLimitSeconds { get; set; } = SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds;
+}
+
+/// <summary>One character's watched skills.</summary>
+public sealed class SkillNotifierCharacterSettings
+{
+    public List<WatchedSkill> Skills { get; set; } = [];
+}

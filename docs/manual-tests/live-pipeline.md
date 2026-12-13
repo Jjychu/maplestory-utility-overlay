@@ -122,6 +122,14 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 - [ ] Shorten the bar past a watched skill and set the bar up again: the skill shows "Slot missing" and doesn't alert; lengthen it again and it works.
 - [ ] With skills boxed by an older version: they keep working, and after the bar setup they show their row and column.
 
+## Characters
+
+- [ ] After updating, your watched skills are still there, under "Character 1" in the tray's Characters menu.
+- [ ] New (empty): the Skill notifier page is empty. New (copy of current): same skills; removing one doesn't affect the original.
+- [ ] Switch characters with the Settings window open: the list follows, and only the active character's skills alert.
+- [ ] Switch while a "Glow until used" glow is showing: it stops.
+- [ ] Rename and delete work; with one character there is no Delete. Quit and start again: the same character is active.
+
 ## Skill notifier glow stop and "Glow until used"
 
 Needs a watched skill with its slot picked (Settings > Skill notifier) and its glow on. Pick the slot again if the icon was flashing or highlighted when it was picked.
