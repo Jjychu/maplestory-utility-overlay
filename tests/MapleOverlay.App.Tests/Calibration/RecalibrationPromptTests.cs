@@ -214,14 +214,16 @@ public sealed class RecalibrationPromptTests : IDisposable
             view.AskToCalibrate.IsChecked = false;
             view.Suggestion.RaiseEvent(click);
             Assert.Equal(Visibility.Collapsed, view.Suggestion.Visibility);
-            view.NewSize.Text = "1600 x 900";
-            view.AddTyped();
-            view.NewSize.Text = "wide";
-            view.AddTyped();
+            // The list offers the game's sizes that aren't silenced yet.
+            var offered = view.NewSize.Items.Cast<object>().Select(o => o.ToString()).ToList();
+            Assert.Equal(["1280x720", "1920x1080", "1920x1200", "2560x1440"], offered);
+            view.NewSize.SelectedIndex = 1;
+            view.AddSelected();
+            Assert.DoesNotContain("1920x1080", view.NewSize.Items.Cast<object>().Select(o => o.ToString()));
 
             var saved = section.Get<RecalibrationPromptSettings>();
             Assert.False(saved.Enabled);
-            Assert.Equal(["1024x768", "800x600", "1366x768", "1600x900"], saved.SilencedSizes);
+            Assert.Equal(["1024x768", "800x600", "1366x768", "1920x1080"], saved.SilencedSizes);
 
             var remove = ((System.Windows.Controls.Panel)view.SilencedList.Children[0]).Children
                 .OfType<System.Windows.Controls.Button>().Single();

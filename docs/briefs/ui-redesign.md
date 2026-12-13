@@ -87,3 +87,9 @@ One dark theme (maple orange accent, no light option) shared by every window, me
 ## Open questions
 
 - Settled: an icon is as big as a quickslot cell (32 px × UI scale), which the layout fixtures already verify, so the box starts at that size.
+
+## Changes after the first build (2026-12-12)
+
+- Every skill keeps its own glow style, length, strength, fade and "until used" limit ("More options" on its card), copied from the settings at the top when the skill is added. There is no "Same as all skills" choice.
+- "Don't ask at" sizes are picked from a list of the game's resolutions.
+

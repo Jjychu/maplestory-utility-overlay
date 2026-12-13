@@ -31,7 +31,7 @@
         </Expander>
 
         <StackPanel x:Name="SharedSection">
-            <TextBlock Text="For all skills" Style="{StaticResource Muted}" Margin="0,4,0,6" />
+            <TextBlock Text="Banner and glow" Style="{StaticResource Muted}" Margin="0,4,0,6" />
             <ContentControl x:Name="BannerHost" Focusable="False" />
             <ContentControl x:Name="GlowHost" Focusable="False" />
         </StackPanel>
@@ -151,13 +151,55 @@
                                             BorderThickness="2" Background="{Binding GlowColor}" VerticalAlignment="Center"
                                             ToolTip="{Binding GlowColor}" />
                                 </WrapPanel>
+                                <Expander Header="More options" Margin="0,2,0,0">
+                                    <StackPanel Margin="0,6,0,0">
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock Text="Length" Width="110" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding GlowMilliseconds, StringFormat='{}{0} ms'}" />
+                                        <Slider Minimum="100" Maximum="10000" TickFrequency="50" IsSnapToTickEnabled="True"
+                                                Value="{Binding GlowMilliseconds}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock Text="Strength" Width="110" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding GlowIntensity, StringFormat=P0}" />
+                                        <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                                Value="{Binding GlowIntensity}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock Text="Fade when used" Width="110" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding GlowStopFadeMilliseconds, StringFormat='{}{0} ms'}" />
+                                        <Slider Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
+                                                Value="{Binding GlowStopFadeMilliseconds}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <DockPanel.Style>
+                                            <Style TargetType="DockPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding GlowUntilUsed}" Value="False">
+                                                        <Setter Property="IsEnabled" Value="False" />
+                                                        <Setter Property="Opacity" Value="0.4" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DockPanel.Style>
+                                        <TextBlock Text="Until used limit" Width="110" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding GlowUntilUsedSeconds, StringFormat='{}{0} s'}" />
+                                        <Slider Minimum="5" Maximum="600" TickFrequency="5" IsSnapToTickEnabled="True"
+                                                Value="{Binding GlowUntilUsedSeconds}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
 
                             <DockPanel Margin="0,8,0,0" LastChildFill="False">
                                 <Button DockPanel.Dock="Right" Content="Remove skill" Style="{DynamicResource DangerButton}"
                                         Tag="{Binding}" Click="OnRemoveClick" />
                                 <Button Content="Reset glow" Tag="{Binding}" Click="OnResetGlowClick" IsEnabled="{Binding Glow}"
-                                        ToolTip="Back to the glow style for all skills and the default colour" />
+                                        ToolTip="Copy the glow settings at the top again, with the default colour" />
                             </DockPanel>
                         </StackPanel>
                     </Expander>

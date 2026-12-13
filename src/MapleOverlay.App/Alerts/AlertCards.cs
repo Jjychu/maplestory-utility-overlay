@@ -12,7 +12,7 @@ using MapleOverlay.Core.Settings;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// The banner and glow cards on the Skill notifier page, under "For all skills": closed they show a one-line summary
+/// The banner and glow cards on the Skill notifier page, under "Banner and glow": closed they show a one-line summary
 /// and a Test button; open, a preview and the choices, with the less used ones under "More options". Every change is
 /// saved at once; the services read the settings each time they fire.
 /// </summary>
@@ -319,7 +319,7 @@ internal sealed class GlowSettingsCard : AlertCard
 
         GlowStyleBox = Choice<GlowStyle>(
             GlowStyles.All.Select(s => new KeyValuePair<GlowStyle, string>(s.Style, s.Label)).ToList(),
-            "How the glow around a ready skill's quickslot cell looks. A skill can pick its own.");
+            "How the glow around a ready skill's quickslot cell looks.");
         GlowStyleBox.SelectionChanged += (_, _) => Save(s => s.GlowStyle = GlowStyleBox.SelectedValue is GlowStyle g ? g : s.GlowStyle);
 
         FlashMilliseconds = Slider(AlertSettings.MinFlashMilliseconds, AlertSettings.MaxFlashMilliseconds, 50, "How long a glow lasts.");
@@ -343,7 +343,7 @@ internal sealed class GlowSettingsCard : AlertCard
                 s.GlowStyle = defaults.GlowStyle;
                 s.GlowStopFadeMilliseconds = defaults.GlowStopFadeMilliseconds;
             }),
-            "Default glow length, strength, style and fade-out. Skills with their own style or colour keep them.");
+            "Default glow length, strength, style and fade-out. Skills you already have keep their own.");
 
         var more = new List<UIElement>
         {
@@ -359,6 +359,13 @@ internal sealed class GlowSettingsCard : AlertCard
         {
             Children =
             {
+                new TextBlock
+                {
+                    Text = "New skills start with these. Each skill's card changes its own.",
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 8),
+                    Opacity = 0.7,
+                },
                 PreviewBox(_preview),
                 LabelRow("Style", GlowStyleBox),
                 SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue),

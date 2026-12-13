@@ -46,12 +46,20 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
     /// <summary>The length asked for with every glow, in the same order as <see cref="Glows"/> (null = the Alerts page's length).</summary>
     public List<TimeSpan?> GlowLengths { get; } = [];
 
-    void IFlashService.Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId, TimeSpan? length)
+    /// <summary>The caller's own glow settings with every glow (null = the alert settings).</summary>
+    public List<GlowTuning?> GlowTunings { get; } = [];
+
+    public GlowTuning GlowDefaults { get; set; } = GlowTuning.From(new AlertSettings());
+
+    public GlowStyle DefaultGlowStyle { get; set; } = Core.Alerts.GlowStyle.SoftGlow;
+
+    void IFlashService.Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId, TimeSpan? length, GlowTuning? tuning)
     {
         Glows.Add((target, color));
         GlowStyles.Add(style);
         GlowSkillIds.Add(skillId);
         GlowLengths.Add(length);
+        GlowTunings.Add(tuning);
     }
 
     void IFlashService.Cancel(string skillId) => CancelledGlows.Add(skillId);

@@ -88,6 +88,9 @@ Note or screenshot where the widgets are at the starting resolution first.
 - [ ] While dragging the grip the readout (`W x H px (N%)`) shows in the tag, the outline thickens and the icon doesn't move; after leaving edit mode the icon is where it was.
 - [ ] Fatal tracker page > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits are golden with a dark outline, centered and narrower than the icon, with fine but crisp steps at several sizes (see Fixed-size icon box and Fatal digits); an old settings file without the value shows 30%.
 
+- [ ] Per-skill glow: a new skill starts with the settings at the top; changing its length or strength under "More options" changes only that skill; "Reset glow" copies the top settings again; older skills look as before.
+- [ ] General: "+ Add" under "Don't ask at" takes the size picked in the list.
+
 ## Calibration wizard and Fatal digits
 
 - [ ] "Calibrate" takes the screenshot by itself; with a saved calibration the boxes are filled in and it starts at what is missing. Clicking a checklist item redoes just that one.

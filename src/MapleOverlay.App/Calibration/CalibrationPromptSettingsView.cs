@@ -15,6 +15,10 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
     /// <summary>Character select and the cash shop switch the game to this size.</summary>
     internal static readonly PixelSize Suggested = new(1366, 768);
 
+    /// <summary>The sizes the game can be set to, plus the one character select and the cash shop use.</summary>
+    internal static IReadOnlyList<PixelSize> GameSizes { get; } =
+        [new(1024, 768), new(1280, 720), Suggested, new(1920, 1080), new(1920, 1200), new(2560, 1440)];
+
     private readonly ISettingsSection _settings;
     private readonly CalibrationProfileStore? _profiles;
     private readonly Func<string, bool> _confirm;
@@ -54,18 +58,11 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
         }
         Children.Add(SettingsUi.Label("Don't ask at"));
         Children.Add(SilencedList);
-        NewSize = new TextBox { Width = 100, ToolTip = "Width x height, for example 1366x768" };
-        var add = SettingsUi.Button("+ Add", AddTyped);
-        add.Margin = new Thickness(8, 0, 0, 0);
-        NewSize.KeyDown += (_, e) =>
-        {
-            if (e.Key == System.Windows.Input.Key.Enter)
-            {
-                AddTyped();
-                e.Handled = true;
-            }
-        };
-        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0), Children = { NewSize, add } });
+        NewSize = new ComboBox { Width = 130, ToolTip = "A game resolution to stop asking about" };
+        AddSize = SettingsUi.Button("+ Add", AddSelected);
+        AddSize.Margin = new Thickness(8, 0, 0, 0);
+        NewSize.SelectionChanged += (_, _) => AddSize.IsEnabled = NewSize.SelectedItem is PixelSize;
+        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0), Children = { NewSize, AddSize } });
 
         // The prompt and the wizard change these while this page is away.
         IsVisibleChanged += (_, _) => Refresh();
@@ -80,7 +77,9 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
 
     internal StackPanel SilencedList { get; }
 
-    internal TextBox NewSize { get; }
+    internal ComboBox NewSize { get; }
+
+    internal Button AddSize { get; }
 
     internal void Refresh()
     {
@@ -98,17 +97,19 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
                 Save(s => s.SilencedSizes.Remove(size));
                 Refresh();
             }))), "No sizes.");
+
+        // Only the sizes not already on the list.
+        NewSize.ItemsSource = GameSizes.Where(size => !silenced.Contains(size.ToString())).ToList();
+        NewSize.SelectedIndex = NewSize.Items.Count > 0 ? 0 : -1;
+        NewSize.IsEnabled = AddSize.IsEnabled = NewSize.Items.Count > 0;
     }
 
-    /// <summary>Adds the typed size; anything that isn't "width x height" is left in the box.</summary>
-    internal void AddTyped()
+    /// <summary>Adds the size picked in the list.</summary>
+    internal void AddSelected()
     {
-        var parts = NewSize.Text.ToLowerInvariant().Replace('×', 'x').Split('x', StringSplitOptions.TrimEntries);
-        if (parts.Length == 2 && int.TryParse(parts[0], out var width) && int.TryParse(parts[1], out var height)
-            && width > 0 && height > 0)
+        if (NewSize.SelectedItem is PixelSize size)
         {
-            NewSize.Text = "";
-            Silence(new PixelSize(width, height));
+            Silence(size);
         }
     }
 

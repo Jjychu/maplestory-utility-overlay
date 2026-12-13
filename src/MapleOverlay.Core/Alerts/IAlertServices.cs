@@ -21,6 +21,22 @@ public interface IAlertServices
     /// <paramref name="extraOptions"/> (a WPF element) joins its less used options.
     /// </summary>
     object? CreateGlowSettingsView(object? extraOptions = null) => null;
+
+    /// <summary>The glow settings for all skills as they are now: where a skill's own settings start from.</summary>
+    GlowTuning GlowDefaults => GlowTuning.From(new AlertSettings());
+
+    /// <summary>The glow style chosen for all skills.</summary>
+    GlowStyle DefaultGlowStyle => GlowStyle.SoftGlow;
+}
+
+/// <summary>How long, how strong and how fast to stop: one caller's own choice for its glow.</summary>
+/// <param name="Milliseconds">Length, as <see cref="AlertSettings.FlashMilliseconds"/>.</param>
+/// <param name="Intensity">Peak opacity, as <see cref="AlertSettings.FlashIntensity"/>.</param>
+/// <param name="StopFadeMilliseconds">Fade when stopped early, as <see cref="AlertSettings.GlowStopFadeMilliseconds"/>.</param>
+public sealed record GlowTuning(int Milliseconds, double Intensity, int StopFadeMilliseconds)
+{
+    public static GlowTuning From(AlertSettings settings) =>
+        new(settings.FlashMilliseconds, settings.FlashIntensity, settings.GlowStopFadeMilliseconds);
 }
 
 /// <summary>
@@ -42,7 +58,8 @@ public interface IBannerService
 
 /// <summary>
 /// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot
-/// cell (like the Kanna skip effect). Not a full-screen flash. Length and strength come from the alert settings.
+/// cell (like the Kanna skip effect). Not a full-screen flash. Length and strength come from the alert settings
+/// unless the caller brings its own (<see cref="GlowTuning"/>).
 /// </summary>
 public interface IFlashService
 {
@@ -53,9 +70,10 @@ public interface IFlashService
     /// glow (e.g. with the skill it is for) so <see cref="Cancel"/> can end it early; null leaves it untagged.
     /// <paramref name="length"/> is how long the glow lasts before it fades out on its own (null: the glow length on the
     /// Alerts page); a long one with a tag, ended by <see cref="Cancel"/>, makes a glow that stays until something
-    /// happens, with the length as its safety limit.
+    /// happens, with the length as its safety limit. <paramref name="tuning"/> replaces the alert settings' length,
+    /// strength and fade for this glow (null: the settings).
     /// </summary>
-    void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null);
+    void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null, GlowTuning? tuning = null);
 
     /// <summary>
     /// Ends the glow tagged with <paramref name="skillId"/> early with a short fade (the user's fade-out time, 50 ms by default), e.g. because the

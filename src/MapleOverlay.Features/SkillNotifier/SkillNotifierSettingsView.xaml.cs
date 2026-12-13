@@ -319,7 +319,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is FrameworkElement { Tag: WatchedSkill skill })
         {
-            skill.GlowStyle = null;
+            skill.UseGlowDefaults(
+                _alerts?.GlowDefaults ?? GlowTuning.From(new AlertSettings()),
+                _alerts?.DefaultGlowStyle ?? GlowStyle.SoftGlow,
+                Settings.GlowUntilUsedLimitSeconds);
             skill.GlowColor = AlertColor.DefaultGlow.ToHex();
         }
     }

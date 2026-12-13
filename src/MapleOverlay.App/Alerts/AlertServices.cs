@@ -26,6 +26,13 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public object? CreateGlowSettingsView(object? extraOptions = null) => _glowCard?.Invoke(extraOptions);
 
+    private Func<GlowTuning>? _glowDefaults;
+    private Func<GlowStyle>? _defaultGlowStyle;
+
+    public GlowStyle DefaultGlowStyle => _defaultGlowStyle?.Invoke() ?? GlowStyle.SoftGlow;
+
+    public GlowTuning GlowDefaults => _glowDefaults?.Invoke() ?? GlowTuning.From(new AlertSettings());
+
     /// <summary>The banner's placeholder for edit-layout mode (set by <see cref="Create"/>), so the player can drag it.</summary>
     public IEditLayoutItem? BannerEditItem { get; private init; }
 
@@ -52,6 +59,8 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         {
             BannerEditItem = new BannerEditItem(bannerPosition),
         };
+        services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
+        services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
         services._bannerCard = () => new BannerSettingsCard(settings, services.Banner, () => services.EditLayoutRequested?.Invoke());
         services._glowCard = extra => new GlowSettingsCard(
             settings, services.Flash, () => TestGlowTarget(Area()), extra as System.Windows.UIElement);

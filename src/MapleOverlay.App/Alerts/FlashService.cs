@@ -131,13 +131,13 @@ internal sealed class FlashService : IFlashService
     /// <inheritdoc cref="MinLength"/>
     public static readonly TimeSpan MaxLength = TimeSpan.FromHours(1);
 
-    public void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null)
+    public void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null, GlowTuning? tuning = null)
     {
         dispatcher.InvokeAsync(() =>
         {
             try
             {
-                FlashCore(target, color, style, skillId, length);
+                FlashCore(target, color, style, skillId, length, tuning);
             }
             catch (Exception ex)
             {
@@ -191,7 +191,8 @@ internal sealed class FlashService : IFlashService
 
     private void FadeAndClose(AlertWindow window)
     {
-        var duration = GlowCancelFade(settings.Get<AlertSettings>());
+        // A glow with its own settings carries its fade; the others follow the current setting.
+        var duration = window.Tag is int own ? TimeSpan.FromMilliseconds(own) : GlowCancelFade(settings.Get<AlertSettings>());
         if (window.Content is not UIElement root || duration <= TimeSpan.Zero)
         {
             window.Close();
@@ -208,7 +209,7 @@ internal sealed class FlashService : IFlashService
             ? TimeSpan.FromTicks(Math.Clamp(length.Ticks, MinLength.Ticks, MaxLength.Ticks))
             : TimeSpan.FromMilliseconds(settings.FlashMilliseconds);
 
-    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested, string? skillId, TimeSpan? length)
+    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested, string? skillId, TimeSpan? length, GlowTuning? tuning)
     {
         if (_windows.Remove(target, out var previous))
         {
@@ -230,7 +231,7 @@ internal sealed class FlashService : IFlashService
         }
 
         var root = new Grid { Opacity = 0 };
-        var window = new AlertWindow { Content = root };
+        var window = new AlertWindow { Content = root, Tag = tuning?.StopFadeMilliseconds };
         window.PlaceInPixels(glow.Bounds);
         window.Show();
         window.PlaceInPixels(glow.Bounds); // again after Show, in case the DPI change resized it
@@ -243,9 +244,10 @@ internal sealed class FlashService : IFlashService
         var scale = window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
         root.Children.Add(BuildVisual(style, color, glow, target, scale));
 
-        var intensity = current.FlashIntensity;
+        var intensity = tuning?.Intensity ?? current.FlashIntensity;
         // Unfocused (another app in front): the normal fixed length, so an "until used" glow can't linger over it.
-        var timeline = GlowTimeline.For(ResolveLength(_focusGuard.LengthFor(length), current));
+        TimeSpan? ownLength = tuning is null ? null : TimeSpan.FromMilliseconds(tuning.Milliseconds);
+        var timeline = GlowTimeline.For(ResolveLength(_focusGuard.LengthFor(length) ?? ownLength, current));
         var animation = new DoubleAnimationUsingKeyFrames { Duration = timeline.Total };
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromTimeSpan(timeline.FadeInEnd)));
