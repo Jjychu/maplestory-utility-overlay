@@ -506,7 +506,7 @@ public partial class App : Application
                     && watcher.Look(frame, section.Get<CalibrationSettings>().UiScaleFor(frame.Size, _profiles), bar) is { } uiScale)
                 {
                     UseUiScale(frame.Size, uiScale);
-                    _recalibration?.Check(frame.Size);
+                    _recalibration?.Check(frame.Size, switched: true);
                 }
             });
         };
