@@ -44,14 +44,21 @@ internal sealed class PipelineController : IDisposable
     private readonly IGameWindowTracker _tracker;
     private readonly ICaptureRunner _capture;
     private readonly IDetectorLoader _loader;
+    private readonly Func<PixelSize, bool>? _needsFrames;
     private PixelSize? _loadedSize;
     private bool _started;
 
-    public PipelineController(IGameWindowTracker tracker, ICaptureRunner capture, IDetectorLoader loader, DetectionPipeline pipeline)
+    /// <param name="needsFrames">
+    /// Whether frames are wanted at a client size even with nothing to detect there (to notice a UI size switch).
+    /// </param>
+    public PipelineController(
+        IGameWindowTracker tracker, ICaptureRunner capture, IDetectorLoader loader, DetectionPipeline pipeline,
+        Func<PixelSize, bool>? needsFrames = null)
     {
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _capture = capture ?? throw new ArgumentNullException(nameof(capture));
         _loader = loader ?? throw new ArgumentNullException(nameof(loader));
+        _needsFrames = needsFrames;
         Pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         Loaded = DetectorLoad.None("Not loaded yet");
     }
@@ -159,6 +166,7 @@ internal sealed class PipelineController : IDisposable
         else if (Loaded.Detectors.Count == 0)
         {
             Status = PipelineStatus.NoCalibration;
+            run = _loadedSize is { } at && _needsFrames?.Invoke(at) == true;
         }
         else
         {

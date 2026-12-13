@@ -43,6 +43,27 @@ public class PipelineControllerTests
     }
 
     [Fact]
+    public void Captures_with_nothing_to_detect_when_frames_are_still_wanted()
+    {
+        var wanted = true;
+        var controller = new PipelineController(_tracker, _capture, new ProfileLessLoader(), _pipeline, _ => wanted);
+        controller.Start();
+
+        _tracker.Update(GameStates.Visible());
+        Assert.Equal(PipelineStatus.NoCalibration, controller.Status);
+        Assert.True(_capture.IsRunning);
+
+        wanted = false;
+        controller.Reload();
+        Assert.False(_capture.IsRunning);
+    }
+
+    private sealed class ProfileLessLoader : IDetectorLoader
+    {
+        public DetectorLoad Load(PixelSize clientSize) => DetectorLoad.None("none");
+    }
+
+    [Fact]
     public void Pauses_while_minimized_and_resumes_without_reloading()
     {
         var controller = Create();
