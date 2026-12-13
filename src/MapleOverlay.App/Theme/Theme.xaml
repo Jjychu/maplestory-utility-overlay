@@ -69,7 +69,7 @@
                             <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.Muted}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.Accent}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Box" Property="Opacity" Value="0.45" />
@@ -81,9 +81,9 @@
     </Style>
 
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{StaticResource Theme.Accent}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Theme.Accent}" />
-        <Setter Property="Foreground" Value="{StaticResource Theme.AccentText}" />
+        <Setter Property="Background" Value="{DynamicResource Theme.Accent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource Theme.AccentText}" />
     </Style>
 
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -113,7 +113,7 @@
                     </DockPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{StaticResource Theme.Accent}" />
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource Theme.Accent}" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
@@ -140,12 +140,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Theme.AccentSoft}" />
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.AccentLine}" />
-                            <Setter Property="Foreground" Value="{StaticResource Theme.AccentBright}" />
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.AccentSoft}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.AccentLine}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Theme.AccentBright}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.Accent}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
@@ -176,12 +176,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Theme.Accent}" />
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.Accent}" />
-                            <Setter Property="Foreground" Value="{StaticResource Theme.AccentText}" />
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.Accent}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Theme.AccentText}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.AccentBright}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.AccentBright}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -204,7 +204,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.Accent}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Box" Property="Opacity" Value="0.45" />
@@ -225,7 +225,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Theme.AccentSoft}" />
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.AccentSoft}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Box" Property="Opacity" Value="0.45" />
@@ -305,7 +305,7 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Width="14" Height="14" Fill="{StaticResource Theme.Accent}" />
+                                            <Ellipse Width="14" Height="14" Fill="{DynamicResource Theme.Accent}" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -343,7 +343,7 @@
                                                 <Setter TargetName="Arrow" Property="Data" Value="M0,2 L4,6 L8,2" />
                                             </Trigger>
                                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                                <Setter TargetName="Arrow" Property="Stroke" Value="{StaticResource Theme.Accent}" />
+                                                <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource Theme.Accent}" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -384,7 +384,7 @@
                                             <Setter TargetName="Arrow" Property="Data" Value="M0,2 L4,6 L8,2" />
                                         </Trigger>
                                         <Trigger Property="IsKeyboardFocused" Value="True">
-                                            <Setter TargetName="Arrow" Property="Stroke" Value="{StaticResource Theme.Accent}" />
+                                            <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource Theme.Accent}" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>

@@ -11,7 +11,7 @@ namespace MapleOverlay.App.Calibration;
 /// </summary>
 internal sealed class MagnifierView : FrameworkElement
 {
-    private static readonly Pen BoxPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xF2, 0x8C, 0x28)), 2));
+    private static Pen BoxPen => Frozen(new Pen(Theme.AccentColor.Brush, 2));
     private static readonly Pen GridPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)), 1));
     private static readonly Pen CrossPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0x4D, 0xA6, 0xFF)), 1));
 

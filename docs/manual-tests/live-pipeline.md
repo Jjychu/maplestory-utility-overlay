@@ -195,6 +195,7 @@ Needs a watched skill with its slot picked (Skill notifier page) and its glow on
 - [ ] Sidebar switches turn each feature off (nothing on the overlay, no alerts, no calibration questions for it) and on; the quick menu and the window agree.
 - [ ] Skill notifier: set up the bar inline; "+ Add skill" adds several at once; per-skill sound, volume, colour (preset, wheel, recent) and Test work; Banner and Glow cards change what a test shows.
 - [ ] Fatal page: the sound switch is off on a new install and on for someone who had a time chosen; off is silent and keeps the times. "+ Time", drag a tag's slider and remove one; "Choose file" and "Use built-in"; "Undo all changes"; the preview follows digit size.
+- [ ] General > Appearance: pick a preset and a wheel colour; switches, selected buttons, the quick menu and the tray icon change at once and stay after a restart.
 - [ ] Calibration window: the UI size buttons, "Retake" and ⋯ > "Load PNG" work; "Record" brings the game forward with only the Stop bar over it; "Undo this box" and "Undo all changes" bring the saved boxes back; "Review" then "Save" saves.
 - [ ] General: every option is kept after a restart; add and remove a "Don't ask at" size; delete a calibration (it asks first); "Check now"; "Save debug screenshot" writes two PNGs to Pictures\MapleOverlay.
 - [ ] Popups (new character, delete, calibrate, administrator) are dark, readable and do what their buttons say.
