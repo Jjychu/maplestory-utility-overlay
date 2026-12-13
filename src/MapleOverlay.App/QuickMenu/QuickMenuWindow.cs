@@ -9,8 +9,9 @@ using MapleOverlay.App.Overlay;
 namespace MapleOverlay.App.QuickMenu;
 
 /// <summary>
-/// The menu the hotkey opens, centred over the game. It takes keyboard focus so arrows, Enter and numbers work, and
-/// hands focus back to the game when done. Esc, the hotkey again or clicking elsewhere closes it.
+/// The menu the hotkey opens, centred over the game: characters on the left (scrolling when there are many), everything
+/// else on the right. It takes keyboard focus so arrows, Enter and numbers work, and hands focus back to the game when
+/// done. Esc, the hotkey again or clicking elsewhere closes it.
 /// </summary>
 internal sealed class QuickMenuWindow : Window
 {
@@ -18,6 +19,8 @@ internal sealed class QuickMenuWindow : Window
     private readonly QuickMenuSettings _hotkey;
     private readonly PixelRect _gameBounds;
     private readonly List<(QuickMenuEntry Entry, Button Button)> _rows = [];
+    // The button last selected in each column, so ← → goes back to it.
+    private readonly int?[] _last = new int?[2];
     private IntPtr _game;
     private bool _closing;
     private bool _placed;
@@ -53,7 +56,7 @@ internal sealed class QuickMenuWindow : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         Topmost = true;
-        Width = 300;
+        Width = 500;
         SizeToContent = SizeToContent.Height;
         Background = Back;
         Foreground = Fore;
@@ -93,8 +96,39 @@ internal sealed class QuickMenuWindow : Window
         CenterOverGame();
         Cloak(new WindowInteropHelper(this).Handle, false);
         // Start on the current character, so a swap is one arrow press and Enter.
-        _rows.OrderByDescending(r => r.Entry.IsChecked && r.Entry.Group == QuickMenuContents.Characters)
-            .First().Button.Focus();
+        Select(_rows.OrderByDescending(r => r.Entry.IsChecked && ColumnOf(r.Entry) == 0).First().Button);
+    }
+
+    private static int ColumnOf(QuickMenuEntry entry) => entry.Group == QuickMenuContents.Characters ? 0 : 1;
+
+    private static void Select(Button button)
+    {
+        button.Focus();
+        button.BringIntoView(); // the character list scrolls
+    }
+
+    private List<(QuickMenuEntry Entry, Button Button)> Column(int column) =>
+        _rows.Where(r => ColumnOf(r.Entry) == column).ToList();
+
+    private void Arrow(Key key)
+    {
+        var focused = _rows.FirstOrDefault(r => r.Button.IsKeyboardFocused);
+        var column = focused.Entry is null ? 0 : ColumnOf(focused.Entry);
+        if (key is Key.Left or Key.Right)
+        {
+            var to = key == Key.Left ? 0 : 1;
+            if (to == column)
+            {
+                return;
+            }
+            var other = Column(to);
+            var active = Math.Max(0, other.FindIndex(r => r.Entry.IsChecked && to == 0));
+            Select(other[Math.Clamp(_last[to] ?? active, 0, other.Count - 1)].Button);
+            return;
+        }
+        var rows = Column(column);
+        var from = rows.FindIndex(r => r.Button == focused.Button);
+        Select(rows[Move(from, key == Key.Down ? 1 : -1, rows.Count)].Button);
     }
 
     /// <summary>The row <paramref name="step"/> away from <paramref name="index"/>, wrapping round the ends.</summary>
@@ -113,7 +147,7 @@ internal sealed class QuickMenuWindow : Window
             entry.Run();
             Content = BuildContent();
             UpdateLayout();
-            _rows[Math.Clamp(at, 0, _rows.Count - 1)].Button.Focus();
+            Select(_rows[Math.Clamp(at, 0, _rows.Count - 1)].Button);
         }
         else if (entry.ReturnsToGame)
         {
@@ -148,11 +182,10 @@ internal sealed class QuickMenuWindow : Window
             ReturnToGame();
             return;
         }
-        if (key is Key.Up or Key.Down)
+        if (key is Key.Up or Key.Down or Key.Left or Key.Right)
         {
             e.Handled = true;
-            var from = _rows.FindIndex(r => r.Button.IsKeyboardFocused);
-            _rows[Move(from, key == Key.Down ? 1 : -1, _rows.Count)].Button.Focus();
+            Arrow(key);
             return;
         }
         var picks = key is Key.Enter or Key.Space;
@@ -183,37 +216,120 @@ internal sealed class QuickMenuWindow : Window
     private UIElement BuildContent()
     {
         _rows.Clear();
-        var panel = new StackPanel { Margin = new Thickness(10) };
-        foreach (var group in _build().GroupBy(x => x.Group))
+        var entries = _build();
+
+        var characters = new StackPanel();
+        foreach (var entry in entries.Where(x => ColumnOf(x) == 0))
+        {
+            characters.Children.Add(AddRow(entry));
+        }
+        var others = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
+        foreach (var group in entries.Where(x => ColumnOf(x) == 1).GroupBy(x => x.Group))
         {
             if (group.Key.Length > 0)
             {
-                panel.Children.Add(new TextBlock { Text = group.Key, Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 8, 0, 3) });
+                others.Children.Add(Header(group.Key));
             }
             foreach (var entry in group)
             {
-                var button = Row(entry);
-                button.Click += (_, _) => Pick(entry);
-                button.GotKeyboardFocus += (_, _) =>
-                {
-                    button.Background = Soft;
-                    button.BorderBrush = Accent;
-                };
-                button.LostKeyboardFocus += (_, _) =>
-                {
-                    button.Background = Brushes.Transparent;
-                    button.BorderBrush = Brushes.Transparent;
-                };
-                _rows.Add((entry, button));
-                panel.Children.Add(button);
+                others.Children.Add(AddRow(entry));
             }
         }
+
+        var columns = new Grid();
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        var right = new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 0, 0, 0), Child = others };
+        Grid.SetColumn(right, 1);
+        columns.Children.Add(CharacterColumn(characters, others));
+        columns.Children.Add(right);
+
+        var panel = new StackPanel { Margin = new Thickness(10) };
+        panel.Children.Add(columns);
         panel.Children.Add(new TextBlock
         {
-            Text = $"↑ ↓ and Enter to pick. Esc or {_hotkey.Describe()} closes.",
+            Text = $"← → column, ↑ ↓ move, Enter picks. Esc or {_hotkey.Describe()} closes.",
             Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 10, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), Child = panel };
+    }
+
+    // As tall as the other column at most, so more characters never make the menu grow; then it scrolls.
+    private static FrameworkElement CharacterColumn(StackPanel characters, FrameworkElement others)
+    {
+        var unlimited = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        others.Measure(unlimited);
+        characters.Measure(unlimited);
+        var header = Header(QuickMenuContents.Characters);
+        header.Measure(unlimited);
+        var rowHeight = characters.DesiredSize.Height / Math.Max(1, characters.Children.Count);
+        var room = others.DesiredSize.Height - header.DesiredSize.Height;
+
+        var column = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+        var top = new DockPanel();
+        var above = MoreText();
+        DockPanel.SetDock(above, Dock.Right);
+        top.Children.Add(above);
+        top.Children.Add(header);
+        column.Children.Add(top);
+
+        var list = new ScrollViewer
+        {
+            Content = characters,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            Focusable = false,
+        };
+        column.Children.Add(list);
+
+        if (characters.DesiredSize.Height > room + 0.5)
+        {
+            var below = MoreText();
+            below.Measure(unlimited);
+            // Whole rows only, leaving a line for the count of the ones below.
+            list.MaxHeight = Math.Max(1, Math.Floor((room - below.DesiredSize.Height) / rowHeight)) * rowHeight;
+            column.Children.Add(below);
+            list.ScrollChanged += (_, e) =>
+            {
+                Count(above, "▲", e.VerticalOffset / rowHeight);
+                Count(below, "▼", (e.ExtentHeight - e.ViewportHeight - e.VerticalOffset) / rowHeight);
+            };
+        }
+        return column;
+
+        static void Count(TextBlock text, string arrow, double rows)
+        {
+            var hidden = (int)Math.Round(rows);
+            text.Text = hidden > 0 ? $"{arrow} {hidden} more" : " ";
+        }
+    }
+
+    private static TextBlock MoreText() => new()
+    {
+        Text = " ", Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 8, 6, 3),
+    };
+
+    private static TextBlock Header(string text) =>
+        new() { Text = text, Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 8, 0, 3) };
+
+    private Button AddRow(QuickMenuEntry entry)
+    {
+        var button = Row(entry);
+        var column = ColumnOf(entry);
+        var index = _rows.Count(r => ColumnOf(r.Entry) == column);
+        button.Click += (_, _) => Pick(entry);
+        button.GotKeyboardFocus += (_, _) =>
+        {
+            _last[column] = index;
+            button.Background = Soft;
+            button.BorderBrush = Accent;
+        };
+        button.LostKeyboardFocus += (_, _) =>
+        {
+            button.Background = Brushes.Transparent;
+            button.BorderBrush = Brushes.Transparent;
+        };
+        _rows.Add((entry, button));
+        return button;
     }
 
     private static Button Row(QuickMenuEntry entry)

@@ -140,6 +140,7 @@ Note or screenshot where the widgets are at the starting resolution first.
 - [ ] With "Ask me", each normal start asks: Yes leads to the Windows prompt, No starts normally with no further message. Started as administrator, it doesn't ask.
 - [ ] Run as administrator, set an unbound key (such as F6): it opens the menu in game. Without administrator, Ctrl + / does.
 - [ ] In game, press Ctrl + /: the menu opens centred over the game, and the game doesn't react to the key. Also try with the game running as administrator, if you run it that way.
+- [ ] With a dozen characters the menu is no taller than with two: the left column scrolls (keys and mouse wheel), "more" counts are right, and it opens scrolled to the current character. ← → switches column and returns to where you were.
 - [ ] It opens with the current character highlighted; ↑ ↓ and Enter pick, 1-9 swaps character, clicking works; afterwards the game has focus again without a click.
 - [ ] Esc and Ctrl + / close it; clicking the game or Alt+Tab closes it.
 - [ ] Note whether holding Ctrl for the hotkey also fires a skill bound to Ctrl.
