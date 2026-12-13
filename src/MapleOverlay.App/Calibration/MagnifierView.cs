@@ -27,6 +27,7 @@ internal sealed class MagnifierView : FrameworkElement
         Width = ViewSize;
         Height = ViewSize;
         SnapsToDevicePixels = true;
+        ClipToBounds = true; // the outline of a box bigger than the view would otherwise spill over the screenshot
     }
 
     public BitmapSource? Image
