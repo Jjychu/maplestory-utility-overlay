@@ -99,7 +99,7 @@ internal sealed class HomeView : StackPanel
         {
             var mark = new TextBlock
             {
-                Text = item.Found ? "✓" : item.Optional ? "not set (optional)" : "missing",
+                Text = item.Found ? "Ready" : item.Optional ? "Optional" : "Missing",
             };
             mark.SetResourceReference(TextBlock.ForegroundProperty,
                 item.Found ? "Theme.Ok" : item.Optional ? "Theme.Muted" : "Theme.Warn");

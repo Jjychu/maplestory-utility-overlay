@@ -4,83 +4,111 @@
         xmlns:local="clr-namespace:MapleOverlay.App.Calibration"
         Title="Calibrate MapleOverlay" Width="1180" Height="780" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen">
-    <!-- Top: the screenshot's source and the checklist. Middle: the screenshot. Bottom: the current step. -->
+    <!-- Top: the screenshot's UI size and source. Right: the checklist and the current step. The rest: the screenshot. -->
     <DockPanel Margin="10">
-        <DockPanel DockPanel.Dock="Top" LastChildFill="False">
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button Content="-" Width="28" Click="OnZoomOut" Margin="0,0,4,0" ToolTip="Zoom out" />
-                <Button Content="+" Width="28" Click="OnZoomIn" Margin="0,0,4,0" ToolTip="Zoom in (Ctrl + mouse wheel also zooms)" />
-                <Button Content="Fit" Click="OnZoomFit" Margin="0,0,8,0" />
-                <TextBlock x:Name="ZoomText" Width="40" VerticalAlignment="Center" Foreground="{DynamicResource Theme.Muted}" />
-            </StackPanel>
-            <Button x:Name="CaptureButton" Content="Retake" Margin="0,0,6,0" Click="OnCapture"
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock x:Name="UiScaleLabel" DockPanel.Dock="Left" Text="In-game UI size" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <StackPanel x:Name="UiScaleBox" DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,8,0"
+                        Background="Transparent" VerticalAlignment="Center" />
+            <Button x:Name="CaptureButton" DockPanel.Dock="Left" Content="Retake" VerticalAlignment="Center" Click="OnCapture"
                     ToolTip="Takes a new screenshot of the game. It only reads the screen; nothing is sent to the game." />
-            <Button x:Name="LoadButton" Content="Load PNG..." Margin="0,0,14,0" Click="OnLoadPng" />
-            <TextBlock x:Name="UiScaleLabel" Text="In-game UI size" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <ComboBox x:Name="UiScaleBox" MinWidth="120"
-                      ToolTip="&quot;default&quot; covers Default ratio with or without the filter." />
+            <Button x:Name="MoreButton" DockPanel.Dock="Right" Content="⋯" VerticalAlignment="Center" Click="OnMoreClick"
+                    ToolTip="Load a PNG, or undo your changes" />
+            <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
+                   AllowsTransparency="True">
+                <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
+                        CornerRadius="8" Padding="4" TextElement.Foreground="{DynamicResource Theme.Text}">
+                    <StackPanel MinWidth="170">
+                        <Button x:Name="LoadButton" Content="Load PNG..." Style="{DynamicResource Plain}" Padding="8,4"
+                                HorizontalContentAlignment="Left" Click="OnLoadPng" />
+                        <Button x:Name="UndoAllButton" Content="Undo all changes" Style="{DynamicResource Plain}" Padding="8,4"
+                                HorizontalContentAlignment="Left" Click="OnUndoAll" IsEnabled="False"
+                                ToolTip="Every box back to the saved calibration" />
+                    </StackPanel>
+                </Border>
+            </Popup>
+            <TextBlock x:Name="SourceStatus" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,12,0"
+                       Foreground="{DynamicResource Theme.Muted}" />
         </DockPanel>
-        <TextBlock x:Name="SourceStatus" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,6,0,0"
-                   Foreground="{DynamicResource Theme.Muted}" />
-        <WrapPanel x:Name="Checklist" DockPanel.Dock="Top" Margin="0,6,0,6" />
 
-        <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="330" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
-            <StackPanel x:Name="StepPanel" Visibility="Collapsed">
-                <DockPanel LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,0,0,0">
-                        <Button x:Name="BackButton" Content="Back" Margin="0,0,6,0" Click="OnBack" />
-                        <Button x:Name="ClearButton" Content="Clear box" Margin="0,0,6,0" Click="OnClear" />
-                        <Button x:Name="NextButton" Content="Next" Style="{DynamicResource Primary}" MinWidth="80" Click="OnNext" />
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock x:Name="StepTitle" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
-                        <TextBlock x:Name="StepText" TextWrapping="Wrap" Margin="0,2,0,0" />
-                        <TextBlock x:Name="SizeReadout" Foreground="{DynamicResource Theme.Muted}" Margin="0,2,0,0" />
-                        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Theme.Warn}" TextWrapping="Wrap" />
-                    </StackPanel>
+        <DockPanel DockPanel.Dock="Right" Width="270" Margin="10,0,0,0">
+            <StackPanel x:Name="NavPanel" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed">
+                <WrapPanel Margin="0,0,0,6">
+                    <Button x:Name="UndoStepButton" Content="Undo this box" Margin="0,0,6,0" Click="OnUndoStep"
+                            ToolTipService.ShowOnDisabled="True" ToolTip="Back to the saved box for this item" />
+                    <Button x:Name="ClearButton" Content="Clear box" Click="OnClear" />
+                </WrapPanel>
+                <DockPanel LastChildFill="False">
+                    <Button x:Name="BackButton" Content="Back" Click="OnBack" />
+                    <Button x:Name="NextButton" DockPanel.Dock="Right" Content="Next" Style="{DynamicResource Primary}" MinWidth="90"
+                            Click="OnNext" />
                 </DockPanel>
-
-                <StackPanel x:Name="RecordPanel" Visibility="Collapsed" Margin="0,6,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <Button x:Name="RecordButton" Content="Record" Margin="0,0,6,0" Click="OnRecord" />
-                        <Button x:Name="StopButton" Content="Stop" Margin="0,0,6,0" Click="OnStopRecording" IsEnabled="False" />
-                        <Button x:Name="UseScreenshotButton" Content="Use the screenshot instead" Click="OnUseScreenshot" Visibility="Collapsed" />
-                        <TextBlock x:Name="RecordStatus" TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="640" />
-                    </StackPanel>
-                    <StackPanel x:Name="ScrubPanel" Visibility="Collapsed" Margin="0,6,0,0">
-                        <TextBlock TextWrapping="Wrap" Text="Pick the first frame where the icon is fresh and undarkened (it darkens from the bottom up), then place the box on it." />
-                        <DockPanel Margin="0,4,0,0">
-                            <Button x:Name="StepRightButton" DockPanel.Dock="Right" Content="&gt;" Width="28" Margin="4,0,0,0" Click="OnScrubRight" />
-                            <Button x:Name="StepLeftButton" DockPanel.Dock="Left" Content="&lt;" Width="28" Margin="0,0,4,0" Click="OnScrubLeft" />
-                            <Slider x:Name="ScrubSlider" Minimum="0" Maximum="0" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnScrubChanged" />
-                        </DockPanel>
-                        <TextBlock x:Name="ScrubLabel" Margin="0,2,0,0" />
-                    </StackPanel>
-                </StackPanel>
-
-                <Expander x:Name="TipsBox" Header="Tips" Style="{DynamicResource SubExpander}" Margin="0,6,0,0">
-                    <TextBlock x:Name="TipsText" TextWrapping="Wrap" Foreground="{DynamicResource Theme.Muted}" />
-                </Expander>
-                <Expander x:Name="FineTune" Header="Fine-tune" Style="{DynamicResource SubExpander}" Margin="0,6,0,0">
-                    <WrapPanel>
-                        <TextBlock Text="Arrow keys move" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <ComboBox x:Name="EdgeBox" Width="130" SelectedIndex="0" Margin="0,0,16,0">
-                            <ComboBoxItem Content="Whole box" />
-                            <ComboBoxItem Content="Left edge" />
-                            <ComboBoxItem Content="Top edge" />
-                            <ComboBoxItem Content="Right edge" />
-                            <ComboBoxItem Content="Bottom edge" />
-                        </ComboBox>
-                        <TextBlock Text="Size" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBox x:Name="WidthBox" Width="52" KeyDown="OnSizeBoxKeyDown" LostFocus="OnSizeBoxCommit" />
-                        <TextBlock Text=" × " VerticalAlignment="Center" />
-                        <TextBox x:Name="HeightBox" Width="52" KeyDown="OnSizeBoxKeyDown" LostFocus="OnSizeBoxCommit" />
-                        <CheckBox x:Name="KeepSquareBox" Content="Keep square" IsChecked="True" Margin="16,0,0,0" VerticalAlignment="Center"
-                                  Checked="OnKeepSquareChanged" Unchecked="OnKeepSquareChanged" />
-                    </WrapPanel>
-                </Expander>
             </StackPanel>
-        </ScrollViewer>
+
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Checklist" />
+            </ScrollViewer>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                <StackPanel x:Name="StepPanel" Visibility="Collapsed">
+                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="StepTitle" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                            <TextBlock x:Name="StepText" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            <TextBlock x:Name="SizeReadout" Foreground="{DynamicResource Theme.Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Theme.Warn}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel x:Name="RecordPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                        <WrapPanel>
+                            <Button x:Name="RecordButton" Content="Record" Margin="0,0,6,4" Click="OnRecord" />
+                            <Button x:Name="StopButton" Content="Stop" Margin="0,0,6,4" Click="OnStopRecording" IsEnabled="False" />
+                            <Button x:Name="UseScreenshotButton" Content="Use the screenshot instead" Margin="0,0,0,4"
+                                    Click="OnUseScreenshot" Visibility="Collapsed" />
+                        </WrapPanel>
+                        <TextBlock x:Name="RecordStatus" TextWrapping="Wrap" />
+                        <StackPanel x:Name="ScrubPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                            <TextBlock TextWrapping="Wrap" Text="Pick the first frame where the icon is fresh and undarkened (it darkens from the bottom up), then place the box on it." />
+                            <DockPanel Margin="0,4,0,0">
+                                <Button x:Name="StepRightButton" DockPanel.Dock="Right" Content="&gt;" Width="28" Padding="0,3"
+                                        Margin="4,0,0,0" Click="OnScrubRight" />
+                                <Button x:Name="StepLeftButton" DockPanel.Dock="Left" Content="&lt;" Width="28" Padding="0,3"
+                                        Margin="0,0,4,0" Click="OnScrubLeft" />
+                                <Slider x:Name="ScrubSlider" Minimum="0" Maximum="0" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        ValueChanged="OnScrubChanged" />
+                            </DockPanel>
+                            <TextBlock x:Name="ScrubLabel" Margin="0,2,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Expander x:Name="TipsBox" Header="Tips" Style="{DynamicResource SubExpander}" Margin="0,6,0,0">
+                        <TextBlock x:Name="TipsText" TextWrapping="Wrap" Foreground="{DynamicResource Theme.Muted}" />
+                    </Expander>
+                    <Expander x:Name="FineTune" Header="Fine-tune" Style="{DynamicResource SubExpander}" Margin="0,6,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Arrow keys move" Margin="0,0,0,2" />
+                            <ComboBox x:Name="EdgeBox" Width="150" HorizontalAlignment="Left" SelectedIndex="0" Margin="0,0,0,8">
+                                <ComboBoxItem Content="Whole box" />
+                                <ComboBoxItem Content="Left edge" />
+                                <ComboBoxItem Content="Top edge" />
+                                <ComboBoxItem Content="Right edge" />
+                                <ComboBoxItem Content="Bottom edge" />
+                            </ComboBox>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Size" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBox x:Name="WidthBox" Width="52" KeyDown="OnSizeBoxKeyDown" LostFocus="OnSizeBoxCommit" />
+                                <TextBlock Text=" × " VerticalAlignment="Center" />
+                                <TextBox x:Name="HeightBox" Width="52" KeyDown="OnSizeBoxKeyDown" LostFocus="OnSizeBoxCommit" />
+                            </StackPanel>
+                            <CheckBox x:Name="KeepSquareBox" Content="Keep square" Style="{DynamicResource Switch}" IsChecked="True"
+                                      HorizontalAlignment="Left" Margin="0,8,0,0"
+                                      Checked="OnKeepSquareChanged" Unchecked="OnKeepSquareChanged" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
 
         <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1" Background="#101114">
             <Grid x:Name="Viewport">
@@ -88,7 +116,8 @@
                               SizeChanged="OnScrollerSizeChanged">
                     <Grid>
                         <TextBlock x:Name="Placeholder" Foreground="#AAA" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Text="Start the game and press Retake, or load a PNG screenshot." />
+                                   TextWrapping="Wrap" TextAlignment="Center" Margin="20"
+                                   Text="Start the game and press Retake, or load a PNG screenshot from the ⋯ menu." />
                         <Grid x:Name="CanvasHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                 </ScrollViewer>
@@ -96,6 +125,18 @@
                 <Border x:Name="MagnifierBorder" BorderBrush="#888" BorderThickness="1" Margin="10,10,26,10" Visibility="Collapsed"
                         HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
                     <local:MagnifierView x:Name="Magnifier" />
+                </Border>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,18" Padding="3"
+                        Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1"
+                        CornerRadius="10">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="−" Width="26" Padding="0,2" Style="{DynamicResource Plain}" Click="OnZoomOut" ToolTip="Zoom out" />
+                        <TextBlock x:Name="ZoomText" Width="42" TextAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Theme.Muted}" />
+                        <Button Content="+" Width="26" Padding="0,2" Style="{DynamicResource Plain}" Click="OnZoomIn"
+                                ToolTip="Zoom in (Ctrl + mouse wheel also zooms)" />
+                        <Button Content="Fit" Style="{DynamicResource Plain}" Padding="6,2" Click="OnZoomFit" />
+                    </StackPanel>
                 </Border>
             </Grid>
         </Border>

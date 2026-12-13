@@ -398,6 +398,7 @@ public class FatalModuleTests
     {
         StartModule(FatalDisplayMode.HideWhenStopped);
         _settings.PlaySoundAtZero = true;
+        _settings.PlaySound = true;
         Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
         _clock.AdvanceSeconds(8);
         Publish(new BuffDisappeared(FatalModule.FatalIconId, _clock.Now));
@@ -418,6 +419,30 @@ public class FatalModuleTests
         _clock.AdvanceSeconds(30);
         Tick();
         Assert.Equal(1, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void The_sound_switch_silences_every_time_and_keeps_them()
+    {
+        StartModule(FatalDisplayMode.HideWhenStopped);
+        _settings.LeadAlertSeconds = [5];
+        _settings.PlaySound = false;
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        Tick();
+        _clock.AdvanceSeconds(26);
+        Tick();
+
+        Assert.Equal(0, _alerts.Sounds);
+        Assert.Equal([5], _settings.LeadAlertSeconds);
+    }
+
+    [Theory]
+    [InlineData("""{"PlaySoundAtZero":true}""", true)]
+    [InlineData("""{"LeadAlertSeconds":[5]}""", true)]
+    [InlineData("{}", false)]
+    public void Settings_saved_before_the_sound_switch_turn_it_on_only_with_a_time_chosen(string json, bool on)
+    {
+        Assert.Equal(on, System.Text.Json.JsonSerializer.Deserialize<FatalSettings>(json)!.PlaySound);
     }
 
     [Fact]
@@ -485,6 +510,34 @@ public class FatalModuleTests
 
             var view = Assert.IsType<FatalSettingsView>(_module.CreateSettingsView());
             Assert.Same(_module.Settings, view.DataContext);
+        });
+    }
+
+    [Fact]
+    public void A_warning_time_stays_open_while_the_slider_moves_it_in_one_second_steps()
+    {
+        RunOnSta(() =>
+        {
+            StartModule(FatalDisplayMode.HideWhenStopped);
+            _settings.PlaySound = true;
+            _settings.PlaySoundAtZero = true;
+            var view = Assert.IsType<FatalSettingsView>(_module.CreateSettingsView());
+            var tags = (System.Windows.Controls.WrapPanel)view.FindName("TimeTags");
+            var slider = (System.Windows.Controls.Slider)view.FindName("TimeSlider");
+            var editor = (FrameworkElement)view.FindName("TimeEditor");
+
+            tags.Children.OfType<System.Windows.Controls.Button>().Single()
+                .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); // "+ Time"
+            Assert.Equal(Visibility.Visible, editor.Visibility);
+            Assert.Equal([5], _settings.LeadAlertSeconds);
+
+            slider.Value = 6;
+            slider.Value = 7;
+
+            Assert.Equal(Visibility.Visible, editor.Visibility);
+            Assert.Equal([7], _settings.LeadAlertSeconds);
+            Assert.True(_settings.PlaySoundAtZero);
+            Assert.Equal(1, slider.LargeChange);
         });
     }
 

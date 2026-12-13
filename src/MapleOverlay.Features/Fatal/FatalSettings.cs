@@ -42,6 +42,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
 
     private int _digitSizePercent = DefaultDigitSizePercent;
     private double _iconSize = DefaultIconSize;
+    private bool? _playSound;
     private bool _playSoundAtZero;
     private string? _soundPath;
     private double _soundVolume = SoundDefaults.Volume;
@@ -57,9 +58,9 @@ public sealed class FatalSettings : INotifyPropertyChanged
     /// <summary>The choices for <see cref="DisplayMode"/>, as the settings view lists them.</summary>
     public static IReadOnlyList<FatalDisplayModeOption> DisplayModeOptions { get; } =
     [
-        new(FatalDisplayMode.AlwaysOn, "Always on"),
-        new(FatalDisplayMode.BossFightsOnly, "Only during boss fights (coming later)"),
-        new(FatalDisplayMode.HideWhenStopped, "Hide when Fatal stops triggering"),
+        new(FatalDisplayMode.AlwaysOn, "Always"),
+        new(FatalDisplayMode.HideWhenStopped, "Until Fatal stops"),
+        new(FatalDisplayMode.BossFightsOnly, "Boss fights (later)"),
     ];
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -98,6 +99,24 @@ public sealed class FatalSettings : INotifyPropertyChanged
     {
         get => _soundVolume;
         set => Set(ref _soundVolume, SoundDefaults.Clamp(value));
+    }
+
+    /// <summary>
+    /// The sound's switch. Off keeps the chosen times. Files saved before the switch existed load with it on if any
+    /// time was chosen.
+    /// </summary>
+    public bool PlaySound
+    {
+        get => _playSound ?? (PlaySoundAtZero || LeadAlertSeconds.Count > 0);
+        set
+        {
+            var was = PlaySound;
+            _playSound = value;
+            if (was != value)
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PlaySound)));
+            }
+        }
     }
 
     /// <summary>Play the sound when the countdown reaches zero.</summary>
@@ -166,6 +185,22 @@ public sealed class FatalSettings : INotifyPropertyChanged
         SoundVolume = other.SoundVolume;
         DisplayMode = other.DisplayMode;
         LeadAlertSeconds = new ObservableCollection<int>(other.LeadAlertSeconds);
+        // The switch as stored, so one never touched keeps following the chosen times.
+        var was = PlaySound;
+        _playSound = other._playSound;
+        if (was != PlaySound)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PlaySound)));
+        }
+    }
+
+    /// <summary>True if every setting the page can change is the same.</summary>
+    public bool SameAs(FatalSettings other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return DigitSizePercent == other.DigitSizePercent && PlaySound == other.PlaySound
+            && PlaySoundAtZero == other.PlaySoundAtZero && SoundPath == other.SoundPath && SoundVolume == other.SoundVolume
+            && DisplayMode == other.DisplayMode && LeadAlertSeconds.SequenceEqual(other.LeadAlertSeconds);
     }
 
     private static List<int> Normalize(IEnumerable<int> seconds) =>

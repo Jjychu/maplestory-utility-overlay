@@ -172,7 +172,7 @@ public sealed class FatalModule : IFeatureModule
 
         var now = _context.Clock.Now;
         var update = _tracker.Update(now, Settings.LeadAlertSeconds);
-        if ((update.ReachedZero && Settings.PlaySoundAtZero) || update.LeadsReached.Count > 0)
+        if (Settings.PlaySound && ((update.ReachedZero && Settings.PlaySoundAtZero) || update.LeadsReached.Count > 0))
         {
             // One sound even if several alerts fall in the same update (they'd just stack on top of each other).
             _context.Alerts.Sound.Play(Settings.SoundPath, Settings.SoundVolume);

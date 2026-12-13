@@ -28,6 +28,8 @@ internal sealed class CalibrationPromptDialog : Window
         Theme.DarkTheme.Apply(this);
 
         DontAskAgain = new CheckBox { Content = "Don't ask again for this resolution", Margin = new Thickness(0, 14, 0, 0) };
+        DontAskAgain.SetResourceReference(StyleProperty, "Switch");
+        DontAskAgain.HorizontalAlignment = HorizontalAlignment.Left;
         Yes = Theme.AppDialog.Button("Calibrate", "Primary");
         Yes.IsDefault = true;
         Yes.Click += (_, _) =>

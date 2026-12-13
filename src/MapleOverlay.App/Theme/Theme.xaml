@@ -285,7 +285,10 @@
         </Setter>
     </Style>
 
+    <!-- A click beside the dot moves one step (the WPF default, 1, is the whole of a 0 to 1 slider). Every slider snaps
+         to ticks, so a tiny SmallChange means the next tick. -->
     <Style TargetType="Slider">
+        <Setter Property="SmallChange" Value="0.001" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
@@ -293,10 +296,10 @@
                         <Border Height="4" CornerRadius="2" Background="{StaticResource Theme.Control}" VerticalAlignment="Center" />
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Command="Slider.DecreaseLarge" Opacity="0" />
+                                <RepeatButton Command="Slider.DecreaseSmall" Opacity="0" />
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton Command="Slider.IncreaseLarge" Opacity="0" />
+                                <RepeatButton Command="Slider.IncreaseSmall" Opacity="0" />
                             </Track.IncreaseRepeatButton>
                             <Track.Thumb>
                                 <Thumb>
