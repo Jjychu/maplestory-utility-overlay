@@ -30,6 +30,7 @@ internal sealed partial class CalibrationWizardWindow : Window
     private bool _loading;
     private bool _pickedUiScale;
     private FrameRecorder? _recorder;
+    private RecordingBar? _recordingBar;
     private IDisposable? _stream;
     private DispatcherTimer? _recordTimer;
     private FrameScrubber? _scrubber;
@@ -90,6 +91,8 @@ internal sealed partial class CalibrationWizardWindow : Window
         Closed += (_, _) =>
         {
             _grab?.Cancel();
+            _recordingBar?.Dismiss();
+            _recordingBar = null;
             StopStream();
         };
     }
@@ -150,6 +153,30 @@ internal sealed partial class CalibrationWizardWindow : Window
         _recordTimer = null;
         _stream?.Dispose();
         _stream = null;
+        if (_recordingBar is { } bar)
+        {
+            _recordingBar = null;
+            bar.Dismiss();
+            Show();
+            Activate();
+        }
+    }
+
+    // While recording, only a small bar stays over the game, so the player can see it and stop.
+    private void ShowRecordingBar()
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+        _recordingBar = new RecordingBar(() => OnStopRecording(this, new RoutedEventArgs()));
+        var area = WindowState == WindowState.Maximized
+            ? SystemParameters.WorkArea
+            : new Rect(Left, Top, ActualWidth, ActualHeight);
+        _recordingBar.Left = area.Left + ((area.Width - _recordingBar.Width) / 2);
+        _recordingBar.Top = area.Top;
+        Hide();
+        _recordingBar.Show();
     }
 
     private void OnRecord(object sender, RoutedEventArgs e)
@@ -180,6 +207,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         _recordTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _recordTimer.Tick += (_, _) => UpdateRecordStatus();
         _recordTimer.Start();
+        ShowRecordingBar();
         UpdateRecordStatus();
         Refresh();
     }
@@ -191,6 +219,10 @@ internal sealed partial class CalibrationWizardWindow : Window
             RecordStatus.Text = recorder.Count == 0
                 ? "Recording... waiting for the game (it must be visible and not minimized)."
                 : $"Recording ({recorder.Count} frames kept). Trigger the icon in the game, then press Stop.";
+            if (_recordingBar is { } bar)
+            {
+                bar.Status = RecordStatus.Text;
+            }
         }
     }
 

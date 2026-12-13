@@ -92,6 +92,7 @@ Note or screenshot where the widgets are at the starting resolution first.
 - [ ] Switch between two resolutions with different ratios: Home, the wizard and the bar setup each show the right ratio for the resolution.
 - [ ] At 1920x1080 or 2560x1440, switch the game's ratio: within about ten seconds the app follows it, and asks to calibrate (naming the ratio) if that one has none.
 - [ ] Toggling Detection or a feature in the quick menu leaves it open.
+- [ ] The calibration window stays in front after clicking the game; Record leaves only a small bar with Stop, and Stop brings the window back with the clip.
 - [ ] The quick menu appears over the game with no flash elsewhere.
 - [ ] "Apply to all" beside each top glow setting changes only that setting on every skill.
 - [ ] General: "+ Add" under "Don't ask at" takes the size picked in the list.

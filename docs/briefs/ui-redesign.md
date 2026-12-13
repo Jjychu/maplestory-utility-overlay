@@ -96,3 +96,4 @@ One dark theme (maple orange accent, no light option) shared by every window, me
 - Each glow setting at the top has an "Apply to all" button.
 - Home's Game row also shows the ratio. The UI size is remembered per resolution. The wizard calls the Fatal icon just "Fatal".
 - Quick menu toggles leave the menu open. A ratio switch at the same resolution is detected, and the calibration question names the ratio.
+- The calibration window stays over the game; recording shows only a small bar with Stop.

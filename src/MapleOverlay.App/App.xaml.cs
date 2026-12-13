@@ -539,7 +539,7 @@ public partial class App : Application
             Settings!.Global(CalibrationSettings.SectionKey),
             EnabledRequirements,
             new GameScreenshotSource(_clock ?? new SystemClock()));
-        WindowOrder.Track(_calibrationWindow);
+        _calibrationWindow.Topmost = true; // stays over the game while the player works with both
         _calibrationWindow.Closed += (_, _) => _calibrationWindow = null;
         _calibrationWindow.Saved += (_, _) => OnProfilesChanged();
         _calibrationWindow.Show();
