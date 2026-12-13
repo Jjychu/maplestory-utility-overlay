@@ -1,3 +1,4 @@
+using System.IO;
 using System.Diagnostics;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.Calibration;
@@ -80,7 +81,10 @@ internal sealed class LivePipeline : IDisposable
 
         var capture = new GameCapture(new CaptureOptions(), clock);
         var gameWindow = new CaptureGameWindowTracker(capture.Tracker, ui);
-        var pipeline = new DetectionPipeline(events);
+        var pipeline = new DetectionPipeline(
+            events,
+            log: QuickslotLog.FromEnvironment(
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MapleOverlay")));
         var controller = new PipelineController(
             gameWindow,
             new CaptureServiceRunner(capture.Service, pipeline),
