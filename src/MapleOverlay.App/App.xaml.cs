@@ -6,6 +6,7 @@ using MapleOverlay.App.Debug;
 using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Pipeline;
+using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Quickslots;
 using MapleOverlay.App.Settings;
 using MapleOverlay.App.Tray;
@@ -38,6 +39,8 @@ public partial class App : Application
     private QuickslotService? _quickslots;
     private CharacterStore? _characters;
     private QuickslotSetupWindow? _quickslotWindow;
+    private QuickMenuHotkey? _hotkey;
+    private QuickMenuWindow? _quickMenu;
 
     /// <summary>The settings file (global sections for the App, one section per module).</summary>
     internal SettingsStore? Settings { get; private set; }
@@ -49,6 +52,21 @@ public partial class App : Application
         var clock = new SystemClock();
         _clock = clock;
         Settings = new SettingsStore(SettingsStore.DefaultPath, clock);
+
+        // Before anything starts, so the copy that is about to quit never captures or takes the hotkey.
+        var elevation = new Win32Elevation();
+        var elevationAtStart = Elevation.AtStart(
+            Settings.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>(), elevation,
+            () => TopmostMessageBox.Show(
+                "Start MapleOverlay as administrator?\n\nMapleStory blocks most keys from apps without administrator "
+                + "rights, so your quick menu hotkey may not work in game without it. Ctrl + / and everything else "
+                + "work either way.\n\nYou can turn this question off under Settings > General > Quick menu.",
+                "MapleOverlay", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+        if (elevationAtStart == ElevationAtStart.Restarted)
+        {
+            Shutdown();
+            return;
+        }
 
         // Created on the UI thread, so the bus delivers events there.
         var ui = SynchronizationContextUiDispatcher.FromCurrent();
@@ -85,12 +103,14 @@ public partial class App : Application
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared, layout, _overlayGate);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
         _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
+        var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         var updateSettings = Settings.Global(Updates.UpdateCheck.SettingsKey);
         var promptSettings = Settings.Global(RecalibrationPromptSettings.SectionKey);
         AppSettingsPages.Shared.Register(GeneralSettingsView.Title, () => new GeneralSettingsView(
             new OverlaySettingsView(overlaySettings),
             new CalibrationPromptSettingsView(promptSettings),
-            new Updates.UpdatesSettingsView(updateSettings, Updates.UpdateCheck.CurrentVersion)));
+            new Updates.UpdatesSettingsView(updateSettings, Updates.UpdateCheck.CurrentVersion),
+            new QuickMenuSettingsView(quickMenuSettings, elevation, Shutdown)));
         // Before the modules start: skills saved before characters existed become the first character's.
         _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId]);
         _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(
@@ -99,8 +119,19 @@ public partial class App : Application
         _overlay.EditLayoutChanged += (_, _) => _overlayGate.Reevaluate();
         _tray = new TrayIcon(
             () => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu(), CharacterMenu()), ShowSettings);
+        _hotkey = new QuickMenuHotkey(
+            new Win32HotkeyApi(), new Win32ForegroundWindowReader(), _gameWindow,
+            () => quickMenuSettings.Get<QuickMenuSettings>());
+        _hotkey.Pressed += (_, _) => ShowQuickMenu(quickMenuSettings.Get<QuickMenuSettings>(), screenshots);
         StartRecalibrationPrompt(Settings, _gameWindow);
         _pipeline.Start();
+        if (elevationAtStart == ElevationAtStart.Declined)
+        {
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => TopmostMessageBox.Show(
+                "MapleOverlay is running without administrator rights. MapleStory blocks most keys from it, so your quick "
+                + "menu hotkey may not work in game this time. Ctrl + / still does, and so does everything else in the app.",
+                "MapleOverlay", MessageBoxButton.OK, MessageBoxImage.Information));
+        }
     }
 
     /// <summary>
@@ -144,6 +175,30 @@ public partial class App : Application
         _quickslotWindow.Closed += (_, _) => _quickslotWindow = null;
         _quickslotWindow.Show();
         WindowOrder.BringToFront(_quickslotWindow);
+    }
+
+    private void ShowQuickMenu(QuickMenuSettings hotkey, IScreenshotSource screenshots)
+    {
+        if (_quickMenu is not null)
+        {
+            // Only reachable if the menu couldn't take focus (the hotkey is released once it does).
+            _quickMenu.CloseOnce();
+            return;
+        }
+        if (!_gameWindow!.State.CanOverlay)
+        {
+            return;
+        }
+        var skillsPage = _modules!.Modules.First(m => m.Id == SkillNotifierModule.ModuleId).DisplayName;
+        var entries = QuickMenuContents.Build(
+            CharacterMenu(), _overlay!, PipelineMenu(),
+            characterSkills: () => ShowSettings(skillsPage),
+            settings: () => ShowSettings(),
+            barSetup: () => ShowQuickslotSetup(screenshots),
+            calibrate: ShowCalibration);
+        _quickMenu = new QuickMenuWindow(entries, hotkey, _gameWindow.State.ClientBounds);
+        _quickMenu.Closed += (_, _) => _quickMenu = null;
+        _quickMenu.Open();
     }
 
     private CharacterMenu CharacterMenu()
@@ -292,16 +347,27 @@ public partial class App : Application
     }
 
     /// <summary>Opens the settings window, or brings it to the front if it is already open.</summary>
-    internal void ShowSettings()
+    internal void ShowSettings() => ShowSettings(null);
+
+    /// <summary>As <see cref="ShowSettings()"/>, opened on the page with this title.</summary>
+    private void ShowSettings(string? page)
     {
         if (_settingsWindow is not null)
         {
+            if (page is not null)
+            {
+                _settingsWindow.SelectPage(page);
+            }
             WindowOrder.BringToFront(_settingsWindow);
             return;
         }
         _settingsWindow = new SettingsWindow(SettingsPage.FromModules(_modules?.Modules ?? []));
         WindowOrder.Track(_settingsWindow);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        if (page is not null)
+        {
+            _settingsWindow.SelectPage(page);
+        }
         _settingsWindow.Show();
         WindowOrder.BringToFront(_settingsWindow);
     }
@@ -309,6 +375,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _tray?.Dispose();
+        _hotkey?.Dispose();
+        _quickMenu?.CloseOnce();
         _debugWindow?.Close();
         _quickslotWindow?.Close();
         _quickslots?.Dispose();

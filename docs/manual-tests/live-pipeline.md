@@ -122,6 +122,20 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 - [ ] Shorten the bar past a watched skill and set the bar up again: the skill shows "Slot missing" and doesn't alert; lengthen it again and it works.
 - [ ] With skills boxed by an older version: they keep working, and after the bar setup they show their row and column.
 
+## Quick menu
+
+- [ ] "Restart as administrator now" prompts, restarts once, and the page says it is running as administrator. With "Always start as administrator" chosen, the next start prompts; clicking No starts the app normally with a note. Your settings and characters are unchanged.
+- [ ] With "Ask me", each normal start asks: Yes leads to the Windows prompt, No starts normally with no further message. Started as administrator, it doesn't ask.
+- [ ] Run as administrator, set an unbound key (such as F6): it opens the menu in game. Without administrator, Ctrl + / does.
+- [ ] In game, press Ctrl + /: the menu opens centred over the game, and the game doesn't react to the key. Also try with the game running as administrator, if you run it that way.
+- [ ] It opens with the current character highlighted; ↑ ↓ and Enter pick, 1-9 swaps character, clicking works; afterwards the game has focus again without a click.
+- [ ] Esc and Ctrl + / close it; clicking the game or Alt+Tab closes it.
+- [ ] Note whether holding Ctrl for the hotkey also fires a skill bound to Ctrl.
+- [ ] Holding or mashing a skill key while opening the menu doesn't pick anything.
+- [ ] In a browser and in the app's Settings, Ctrl + / behaves as usual.
+- [ ] Settings > General > Quick menu: set another Ctrl key and check it opens the menu in game. "Turn off" and "Back to Ctrl + /" work.
+- [ ] Each "Open" entry opens its window in front of the game.
+
 ## Characters
 
 - [ ] After updating, your watched skills are still there, under "Character 1" in the tray's Characters menu.
