@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Principal;
+using MapleOverlay.App.Diagnostics;
 
 namespace MapleOverlay.App.QuickMenu;
 
@@ -34,6 +35,7 @@ internal sealed class Win32Elevation : IElevation
             // "runas" makes Windows ask the player; nothing is elevated without that.
             var start = new ProcessStartInfo(Environment.ProcessPath!)
             {
+                Arguments = SingleInstance.WaitArgument,
                 UseShellExecute = true,
                 Verb = "runas",
                 WorkingDirectory = AppContext.BaseDirectory,

@@ -61,6 +61,12 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 - **Popups:** buttons name what they do (calibrate, update, new character, delete, administrator).
 - **Debug view:** calibrated regions, detector matches, the watched quickslot cells with their brightness and ready level, and a status panel. "Save debug screenshot" writes the clean frame and a marked-up one to `Pictures\MapleOverlay`; nothing is uploaded.
 
+## Running and problems
+
+- Only one copy runs at a time: starting it again says it is already running.
+- Errors and warnings go to `log.txt` in `%AppData%\MapleOverlay` (one older file is kept), for bug reports. Nothing is sent anywhere.
+- An unexpected error is shown once, with where the log is; the app keeps running unless it was still starting.
+
 ## Calibration (resolution and UI scale)
 
 - Must work at any resolution and UI scale.
