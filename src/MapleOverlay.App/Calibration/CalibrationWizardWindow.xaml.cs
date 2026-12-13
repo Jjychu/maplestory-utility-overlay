@@ -128,6 +128,9 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
         var hadProgress = HasProgress;
         PreselectUiScale(screenshot);
+        // No ratio to pick where both draw the same.
+        UiScaleLabel.Visibility = UiScaleBox.Visibility =
+            UiLayout.UiScalesDiffer(screenshot.Size) ? Visibility.Visible : Visibility.Collapsed;
         StartSession();
         if (hadProgress)
         {

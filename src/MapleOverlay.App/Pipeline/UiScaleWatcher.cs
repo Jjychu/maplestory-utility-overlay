@@ -27,7 +27,7 @@ internal sealed class UiScaleWatcher
     {
         ArgumentNullException.ThrowIfNull(frame);
         var size = new PixelSize(frame.Width, frame.Height);
-        if ((_last is { } last && frame.Timestamp - last < Every) || !ScalesDiffer(size))
+        if ((_last is { } last && frame.Timestamp - last < Every) || !UiLayout.UiScalesDiffer(size))
         {
             return null;
         }
@@ -60,8 +60,4 @@ internal sealed class UiScaleWatcher
         _candidate = null;
         return seen.UiScale;
     }
-
-    /// <summary>Whether the UI sizes look different at all here (they don't at, say, 1280x720 or 1366x768).</summary>
-    internal static bool ScalesDiffer(PixelSize size) =>
-        UiLayout.Scale(size, UiLayout.DefaultUi) != UiLayout.Scale(size, UiLayout.IdealUi);
 }

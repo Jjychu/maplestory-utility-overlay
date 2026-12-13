@@ -54,8 +54,8 @@ public class UiScaleWatcherTests
     [Fact]
     public void Sizes_where_the_ratios_look_the_same_are_not_watched()
     {
-        Assert.False(UiScaleWatcher.ScalesDiffer(new(1280, 720)));
-        Assert.False(UiScaleWatcher.ScalesDiffer(new(1366, 768)));
-        Assert.True(UiScaleWatcher.ScalesDiffer(Size));
+        Assert.False(UiLayout.UiScalesDiffer(new(1280, 720)));
+        Assert.False(UiLayout.UiScalesDiffer(new(1366, 768)));
+        Assert.True(UiLayout.UiScalesDiffer(Size));
     }
 }

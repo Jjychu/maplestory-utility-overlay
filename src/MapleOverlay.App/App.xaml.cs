@@ -469,7 +469,7 @@ public partial class App : Application
     private async Task ReadUiScale(PixelSize size)
     {
         var section = Settings!.Global(CalibrationSettings.SectionKey);
-        if (!UiScaleWatcher.ScalesDiffer(size) || section.Get<CalibrationSettings>().KnownUiScaleFor(size, _profiles) is not null)
+        if (!UiLayout.UiScalesDiffer(size) || section.Get<CalibrationSettings>().KnownUiScaleFor(size, _profiles) is not null)
         {
             return;
         }

@@ -75,7 +75,9 @@ internal sealed class RecalibrationPrompt(
     public static string Message(CalibrationCheck check)
     {
         var ratio = check.Key.UiScale == ProfileResolver.UiScales[0] ? "Default" : "Ideal";
-        var size = $"{check.Key.ClientSize} ({ratio} ratio)";
+        var size = UiLayout.UiScalesDiffer(check.Key.ClientSize)
+            ? $"{check.Key.ClientSize} ({ratio} ratio)"
+            : $"{check.Key.ClientSize}";
         var why = check.Reason switch
         {
             CalibrationReason.ResolutionChanged =>

@@ -13,10 +13,10 @@ internal static class HomeStatus
     {
         GameWindowStatus.NotFound => ("Not running", true),
         _ when !state.CanOverlay => ("Minimized", false),
-        _ => ($"Found, {state.ClientBounds.Width}×{state.ClientBounds.Height}{Ratio(uiScale)}", false),
+        _ => ($"Found, {state.ClientBounds.Width}×{state.ClientBounds.Height}{Ratio(new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height), uiScale)}", false),
     };
 
-    private static string Ratio(string? uiScale) => uiScale is null ? ""
+    private static string Ratio(PixelSize size, string? uiScale) => uiScale is null || !UiLayout.UiScalesDiffer(size) ? ""
         : uiScale == ProfileResolver.UiScales[0] ? ", Default ratio" : ", Ideal ratio";
 
     /// <param name="requirements">What the features that are on need.</param>

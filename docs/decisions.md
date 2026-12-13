@@ -315,3 +315,4 @@
 | 2026-12-13 | Toggles in the quick menu leave it open | Several can be changed in one go | Closing after every pick |
 | 2026-12-13 | The calibration window stays on top of the game; while recording it gives way to a small bar with the status and Stop | Clicking the game to trigger an icon buried the window, so stopping a recording was awkward | Keeping the large window on top while recording (hides the game) |
 | 2026-12-13 | The wizard starts the icon box at 61 px for 1440 lines on Default | Measured in game; the layout rules give 60, one short | Changing the rounding for every size (only this one is measured) |
+| 2026-12-13 | Where Default and Ideal draw the same (up to 768 lines, and at 1536), no ratio is shown or asked for (Home, calibration question, wizard, bar setup), and one profile serves both | Naming one of two identical ratios looked like a wrong detection | Showing "either" |
