@@ -4,6 +4,7 @@ using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Quickslots;
 using MapleOverlay.Calibration;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Calibration;
 using MapleOverlay.TestSupport;
 using ScreenRect = MapleOverlay.App.Overlay.PixelRect;
 
@@ -61,6 +62,23 @@ public sealed class QuickslotServiceTests : IDisposable
 
         Assert.Equal(8, _service.Columns);
         Assert.Null(_service.Cell(new QuickslotSlot(0, 8)));
+    }
+
+    [Fact]
+    public void A_drawn_box_overrides_the_grid_until_the_bar_is_confirmed_again()
+    {
+        var store = new CalibrationProfileStore(_root);
+        store.Save(new CalibrationProfile(
+            new ProfileKey(new PixelSize(1280, 720), "default"), new PixelSize(32, 32),
+            new Dictionary<string, MapleOverlay.Calibration.PixelRect> { [KnownRegions.QuickslotGrid] = new(100, 100, 277, 67) },
+            []));
+        _service.NotifyChanged();
+        Assert.Equal(new ClientRect(100, 100, 32, 32), _service.Cell(new QuickslotSlot(0, 0)));
+        Assert.Equal(8, _service.Columns);
+
+        _service.Confirm(new QuickslotBarSetup(QuickslotAlignment.Right, 15), "default");
+
+        Assert.Equal(new ClientRect(755, 640, 32, 32), _service.Cell(new QuickslotSlot(0, 0)));
     }
 
     private static GameWindowState Visible(int width, int height) =>

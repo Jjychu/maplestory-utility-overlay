@@ -172,7 +172,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             var window = new CalibrationWizardWindow(new CalibrationProfileStore(_root), settings, () => Needs, new FailingSource());
             var combo = (ComboBox)window.FindName("UiScaleBox");
 
-            Assert.Equal(3, combo.Items.Count);
+            Assert.Equal(2, combo.Items.Count);
             Assert.Equal("ideal", combo.SelectedItem);
             window.Close();
         });

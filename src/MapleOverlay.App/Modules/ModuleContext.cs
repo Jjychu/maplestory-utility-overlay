@@ -7,7 +7,7 @@ namespace MapleOverlay.App.Modules;
 
 /// <summary>The App's <see cref="IModuleContext"/>, one per module. </summary>
 internal sealed class ModuleContext(IEventSubscriber events, IClock clock, ISettingsSection settings, IAlertServices alerts, ITemplateImages templateImages,
-    IQuickslots? quickslots = null) : IModuleContext
+    IQuickslots? quickslots = null, ICharacterData? character = null) : IModuleContext
 {
     public IEventSubscriber Events { get; } = events ?? throw new ArgumentNullException(nameof(events));
 
@@ -20,4 +20,6 @@ internal sealed class ModuleContext(IEventSubscriber events, IClock clock, ISett
     public ITemplateImages TemplateImages { get; } = templateImages ?? throw new ArgumentNullException(nameof(templateImages));
 
     public IQuickslots Quickslots { get; } = quickslots ?? NoQuickslots.Instance;
+
+    public ICharacterData? Character { get; } = character;
 }

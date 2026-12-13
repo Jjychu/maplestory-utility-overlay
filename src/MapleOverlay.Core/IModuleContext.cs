@@ -30,6 +30,9 @@ public interface IModuleContext
     /// </summary>
     ITemplateImages TemplateImages { get; }
 
+    /// <summary>This module's data for the active character; null where there are no characters.</summary>
+    ICharacterData? Character => null;
+
     /// <summary>The player's quickslot bar.</summary>
     IQuickslots Quickslots => NoQuickslots.Instance;
 }

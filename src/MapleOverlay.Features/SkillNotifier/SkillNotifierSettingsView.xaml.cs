@@ -14,13 +14,27 @@ public partial class SkillNotifierSettingsView : UserControl
     private readonly Action<WatchedSkill> _test;
     private readonly IQuickslots _quickslots;
 
-    public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test, IQuickslots? quickslots = null)
+    public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test, IQuickslots? quickslots = null,
+        ICharacterData? character = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _test = test ?? throw new ArgumentNullException(nameof(test));
         _quickslots = quickslots ?? NoQuickslots.Instance;
         InitializeComponent();
         DataContext = settings;
+        if (character is not null)
+        {
+            void ShowName(object? sender, EventArgs e) => CharacterText.Text = $"Skills of {character.Name} (switch in the tray)";
+            ShowName(null, EventArgs.Empty);
+            CharacterText.Visibility = Visibility.Visible;
+            Loaded += (_, _) =>
+            {
+                character.Changed -= ShowName;
+                character.Changed += ShowName;
+                ShowName(null, EventArgs.Empty);
+            };
+            Unloaded += (_, _) => character.Changed -= ShowName;
+        }
         settings.Skills.CollectionChanged += OnSkillsChanged;
         Unloaded += (_, _) => settings.Skills.CollectionChanged -= OnSkillsChanged;
         Loaded += (_, _) =>

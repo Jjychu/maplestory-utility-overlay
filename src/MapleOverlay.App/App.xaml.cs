@@ -1,6 +1,7 @@
 using System.Windows;
 using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Calibration;
+using MapleOverlay.App.Characters;
 using MapleOverlay.App.Debug;
 using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
@@ -15,6 +16,7 @@ using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Core.Threading;
+using MapleOverlay.Features.SkillNotifier;
 
 namespace MapleOverlay.App;
 
@@ -34,6 +36,7 @@ public partial class App : Application
     private ProfileTemplateImages? _templateImages;
     private DebugWindow? _debugWindow;
     private QuickslotService? _quickslots;
+    private CharacterStore? _characters;
     private QuickslotSetupWindow? _quickslotWindow;
 
     /// <summary>The settings file (global sections for the App, one section per module).</summary>
@@ -88,10 +91,14 @@ public partial class App : Application
             new OverlaySettingsView(overlaySettings),
             new CalibrationPromptSettingsView(promptSettings),
             new Updates.UpdatesSettingsView(updateSettings, Updates.UpdateCheck.CurrentVersion)));
-        _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots));
+        // Before the modules start: skills saved before characters existed become the first character's.
+        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId]);
+        _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(
+            bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id)));
         ReloadWhenCellsChange(watchers, Watches, barSettings);
         _overlay.EditLayoutChanged += (_, _) => _overlayGate.Reevaluate();
-        _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu()), ShowSettings);
+        _tray = new TrayIcon(
+            () => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu(), CharacterMenu()), ShowSettings);
         StartRecalibrationPrompt(Settings, _gameWindow);
         _pipeline.Start();
     }
@@ -137,6 +144,43 @@ public partial class App : Application
         _quickslotWindow.Closed += (_, _) => _quickslotWindow = null;
         _quickslotWindow.Show();
         WindowOrder.BringToFront(_quickslotWindow);
+    }
+
+    private CharacterMenu CharacterMenu()
+    {
+        var characters = _characters!;
+        void New(bool copy)
+        {
+            if (NameDialog.Ask(copy ? "New character (copy)" : "New character", "") is { } name)
+            {
+                characters.Create(name, copy);
+            }
+        }
+
+        return new CharacterMenu(
+            characters.Characters.Select(c => (c.Id, c.Name)).ToList(),
+            characters.Active.Id,
+            characters.Select,
+            () => New(copy: false),
+            () => New(copy: true),
+            () =>
+            {
+                var active = characters.Active;
+                if (NameDialog.Ask("Rename character", active.Name) is { } name)
+                {
+                    characters.Rename(active.Id, name);
+                }
+            },
+            () =>
+            {
+                var active = characters.Active;
+                if (TopmostMessageBox.Show(
+                        $"Delete \"{active.Name}\" and its watched skills? This can't be undone.", "MapleOverlay",
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                {
+                    characters.Delete(active.Id);
+                }
+            });
     }
 
     private PipelineMenu PipelineMenu()

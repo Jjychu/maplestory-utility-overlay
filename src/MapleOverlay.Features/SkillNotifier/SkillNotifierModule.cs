@@ -27,6 +27,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private readonly HashSet<string> _glowing = new(StringComparer.Ordinal);
     private IModuleContext? _context;
     private TimeSpan? _lastSoundAt;
+    private bool _loading;
 
     public SkillNotifierModule()
         : this(new SkillNotifierSettings())
@@ -92,9 +93,13 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _context = context;
 
         // Load the saved settings into the instance the settings view binds to, then save every later change.
-        Settings.CopyFrom(context.Settings.Get<SkillNotifierSettings>());
-        Settings.PropertyChanged += (_, _) => context.Settings.Set(Settings);
+        Load();
+        Settings.PropertyChanged += (_, _) => Save();
         Settings.PropertyChanged += OnSettingsChanged;
+        if (context.Character is { } character)
+        {
+            character.Changed += OnCharacterChanged;
+        }
         context.TemplateImages.Changed += OnCellsMoved;
         context.Quickslots.Changed += OnCellsMoved;
         AdoptSlots();
@@ -128,7 +133,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     public object? CreateWidget() => null;
 
     public object? CreateSettingsView() =>
-        new SkillNotifierSettingsView(Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance);
+        new SkillNotifierSettingsView(Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character);
 
     /// <summary>Fires the skill's chosen alerts as if it had just come off cooldown (the settings page's Test button).</summary>
     public void Test(WatchedSkill skill)
@@ -279,6 +284,62 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         StopAllGlows();
         AdoptSlots();
         RefreshCells();
+    }
+
+    // With characters, the skills are the active character's; the rest is shared.
+    private void Load()
+    {
+        var context = _context!;
+        _loading = true;
+        try
+        {
+            if (context.Character is not { } character)
+            {
+                Settings.CopyFrom(context.Settings.Get<SkillNotifierSettings>());
+                return;
+            }
+            var shared = context.Settings.Get<SkillNotifierSharedSettings>();
+            var all = new SkillNotifierSettings
+            {
+                GlowUntilUsedLimitSeconds = shared.GlowUntilUsedLimitSeconds,
+            };
+            all.Skills = new(character.Settings.Get<SkillNotifierCharacterSettings>().Skills);
+            all.NextSkillNumber = Math.Max(all.NextSkillNumber, shared.NextSkillNumber);
+            Settings.CopyFrom(all);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Save()
+    {
+        // While loading, the settings hold a mix of two characters; writing that would corrupt one of them.
+        if (_loading || _context is not { } context)
+        {
+            return;
+        }
+        if (context.Character is not { } character)
+        {
+            context.Settings.Set(Settings);
+            return;
+        }
+        context.Settings.Set(new SkillNotifierSharedSettings
+        {
+            NextSkillNumber = Settings.NextSkillNumber,
+            GlowUntilUsedLimitSeconds = Settings.GlowUntilUsedLimitSeconds,
+        });
+        character.Settings.Set(new SkillNotifierCharacterSettings { Skills = [.. Settings.Skills] });
+    }
+
+    private void OnCharacterChanged(object? sender, EventArgs e)
+    {
+        StopAllGlows(); // another character's skills must not keep glowing, even under the same id
+        Load();
+        AdoptSlots();
+        RefreshCells();
+        QuickslotWatchesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)

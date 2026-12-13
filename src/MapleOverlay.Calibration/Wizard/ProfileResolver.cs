@@ -49,15 +49,24 @@ public sealed record CalibrationCheck(
 /// <summary>Finds the saved profile for the current client size and UI size, and says whether calibration is needed.</summary>
 public static class ProfileResolver
 {
-    /// <summary>The UI size labels the game offers.</summary>
-    public static readonly IReadOnlyList<string> UiScales = ["default", "default-filtered", "ideal"];
+    /// <summary>
+    /// The UI sizes the player chooses between. <c>default</c> covers the game's "Default ratio" with and without the
+    /// filter: they are the same size and in the same place.
+    /// </summary>
+    public static readonly IReadOnlyList<string> UiScales = ["default", "ideal"];
 
-    /// <summary>At this client size all three UI sizes render identically (confirmed in game), so they share a profile.</summary>
+    // The filtered option's own label, from before the two were merged; saved settings and profiles may still use it.
+    private const string OldFiltered = "default-filtered";
+
+    /// <summary>The label to use for a saved UI size: the old filtered one reads as <c>default</c>, unknown ones too.</summary>
+    public static string Normalize(string? uiScale) => uiScale is not null && UiScales.Contains(uiScale) ? uiScale : UiScales[0];
+
+    /// <summary>At this client size all the game's UI sizes render identically (confirmed in game), so they share a profile.</summary>
     public static readonly PixelSize IdenticalUiScalesSize = new(1280, 720);
 
     /// <summary>
     /// Looks up the profile for <paramref name="clientSize"/> and <paramref name="uiScale"/>. At 1280x720 a profile saved
-    /// under any UI size label counts, so switching between the three never asks to recalibrate.
+    /// under any UI size label counts, so switching between them never asks to recalibrate. A profile saved as <c>default-filtered</c> counts as <c>default</c>.
     /// </summary>
     public static CalibrationCheck Resolve(
         CalibrationProfileStore store, PixelSize clientSize, string uiScale, CalibrationRequirements requirements)
@@ -88,10 +97,10 @@ public static class ProfileResolver
     private static (CalibrationProfile? Profile, bool Corrupt) TryFind(CalibrationProfileStore store, ProfileKey key)
     {
         var candidates = new List<ProfileKey> { key };
-        if (key.ClientSize == IdenticalUiScalesSize)
-        {
-            candidates.AddRange(UiScales.Where(s => s != key.UiScale).Select(s => new ProfileKey(key.ClientSize, s)));
-        }
+        string[] others = key.ClientSize == IdenticalUiScalesSize ? [.. UiScales, OldFiltered]
+            : key.UiScale == UiScales[0] ? [OldFiltered]
+            : [];
+        candidates.AddRange(others.Where(s => s != key.UiScale).Select(s => new ProfileKey(key.ClientSize, s)));
 
         var corrupt = false;
         foreach (var candidate in candidates)

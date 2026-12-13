@@ -31,7 +31,7 @@ dotnet run --project tools/MapleOverlay.DevProfileTool -- crop <screenshot.png> 
 The definition uses the same JSON as a saved `profile.json`, minus `imageFile` (the tool fills it in). Comments and trailing commas are allowed.
 
 - All rectangles are **client-area pixels**: `x`, `y` is the top-left corner, relative to the top-left of the game's client area (not the screen or the window frame). Screenshots must be of the client area only, at full size.
-- `clientSize` + `uiScale` identify the profile (folder name `<width>x<height>_<uiScale>`). `uiScale` is a short lowercase label (letters, digits, hyphens); the game's three UI size options are `default`, `default-filtered` and `ideal`.
+- `clientSize` + `uiScale` identify the profile (folder name `<width>x<height>_<uiScale>`). `uiScale` is a short lowercase label (letters, digits, hyphens); the app uses `default` (the game's Default ratio, with or without the filter) and `ideal`.
 - `iconSize`: one buff/quickslot icon, border included.
 - `regions`: keyed by region id (`buff-bar`, `buff-favorites`, `quickslots`, `boss-hp-bar`, or a feature's own id). `buff-favorites` may be left out if the player doesn't use it.
 - `templates`: `id` (the buff/skill id used in events, e.g. `fatal`), `name`, `searchRegionIds` (regions it is searched in; must exist in `regions`), `sourceRect` (where to crop it from the screenshot).

@@ -4,6 +4,7 @@ using MapleOverlay.App.Overlay;
 using MapleOverlay.Calibration;
 using MapleOverlay.Calibration.Wizard;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Settings;
 using CalibrationRect = MapleOverlay.Calibration.PixelRect;
 
@@ -105,6 +106,7 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
             _calibration.Set(calibration);
         }
         _bar.Set(QuickslotBarSettings.From(bar));
+        ForgetDrawnBoxes();
         NotifyChanged();
     }
 
@@ -116,6 +118,26 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
     }
 
     public void Dispose() => _gameWindow.Changed -= OnGameWindowChanged;
+
+    // A box drawn around the old bar would override the grid just confirmed, and the wizard can't remove one.
+    private void ForgetDrawnBoxes()
+    {
+        foreach (var key in _profiles.ListKeys())
+        {
+            try
+            {
+                if (_profiles.Load(key) is { } profile && profile.Regions.ContainsKey(KnownRegions.QuickslotGrid))
+                {
+                    var regions = profile.Regions.Where(r => r.Key != KnownRegions.QuickslotGrid).ToDictionary();
+                    _profiles.Save(new CalibrationProfile(profile.Key, profile.IconSize, regions, profile.Templates));
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Trace.TraceError($"Couldn't update the calibration {key}: {ex}");
+            }
+        }
+    }
 
     private QuickslotGrid? Grid()
     {
