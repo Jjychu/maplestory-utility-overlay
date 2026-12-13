@@ -47,6 +47,7 @@
 - **In progress:** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)).
 - **Built:** layout golden screenshots 16–28 in `tests/fixtures/screenshots/` (7 sizes/UI sizes, left and right quickslots; see its README) for the computed UI layout. No code uses them yet.
 - **Designed, not built:** characters (per-character skill notifier sets), slot-based skills and the computed UI layout: [briefs/characters-and-slot-skills.md](briefs/characters-and-slot-skills.md).
+- **Designed, not built:** a screen-transition guard and optional automatic character switching: [briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md).
 - **Next:** [roadmap.md](roadmap.md) waves 3 and 4: the in-game pass over the T9 checklist (Fatal working in game) and over T11 (skill notifier), then T14/T15/T16. Still open from T11: a wizard step that records the ready flash to calibrate per-cell thresholds.
 
 ## Decisions
@@ -249,6 +250,8 @@
 | 2026-12-12 | Debug screenshots are saved as two local PNGs (clean and marked up), also from the quick menu using the frame at the hotkey press | The clean one can become a test fixture; opening a window would miss the moment | One marked-up image; a button in settings only |
 | 2026-12-12 | On first start after the redesign, the old shared volume and custom sound are copied to every skill and to Fatal; a saved "only during boss fights" becomes "always on" | Nothing changes in how alerts sound; the option can't work yet | Starting every sound at its default; keeping a setting that can't be chosen |
 | 2026-12-12 | A Fatal icon that was never dragged now defaults to just above the HP bar, for existing users too | A widget that was never placed has no saved spot to keep | Writing the old default into existing settings |
+| 2026-12-12 | A screen-transition guard holds the detectors while most quickslot cells and the buff favorites panel change together, until the picture settles. Quickslot icons before and after tell a map change ("Glow until used" stays) from a character switch (it stops). See [briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md) | False glows seen in game; the icon comparison needs no name reading, so it works with automatic switching off | Stopping every glow on any transition; raising the flash threshold; a fixed cooldown after an alert |
+| 2026-12-12 | Automatic character switching is an optional setting, off by default. It matches a picture of the name the player linked, and switches only when the name read differs from the last one, so a manual pick stays until the next in-game character switch. Refines the earlier manual-switching row | The maintainer wants it as an extra, not a requirement, and a manual pick must not be undone by a map change | Always on; OCR (small pixel font, needs a new dependency or interop); re-applying the match after every transition |
 
 ## Known issues
 
