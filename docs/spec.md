@@ -32,6 +32,8 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - Detects when a watched buff disappears from the buff regions mid boss fight and prompts the player to rebuff.
    - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.
 
+**Screen transitions** *(planned; agreed 2026-12-12)*: when most quickslot cells and the buff favorites panel change together (map or channel change, character switch), detection holds until the screen settles, so nothing alerts or restarts Fatal. A "Glow until used" glow survives a map change and stops on a character switch. See [briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md).
+
 ## Settings window
 
 - One page per module, then **Alerts** and **General**. Sliders show their value (glow length in seconds). Pages wrap rather than cut off at the window's minimum size.
@@ -59,6 +61,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 ## Characters *(built; agreed 2026-12-12)*
 
 - A character holds only the skill notifier's watched skills and their per-skill options; everything else is shared. The player switches characters manually (tray submenu or the quick menu). A new character starts empty or as a copy. Character names stay on the player's PC. The tray's Characters submenu switches, creates, renames and deletes (the last one can't be deleted); skills saved before characters became "Character 1".
+- **Planned (agreed 2026-12-12):** optional automatic switching (off by default) that recognises the character name at the bottom left from a picture the player linked; no OCR. It switches only when the name read differs from the last one, so a manual pick stays until the next in-game character switch. See [briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md).
 - **Wizard (T12):** opened from the tray ("Calibrate..."). It takes a screenshot of the game (or a PNG from disk), asks the player for the in-game UI size, then one box per region, the icon-size box and one box per icon required by the enabled modules, and saves the profile for that client size + UI size. It offers to calibrate when the game's client size has no usable profile or an enabled module needs more; at 1280x720 the three UI sizes share one profile. Icons must be boxed from a fresh, undarkened icon.
 - **Calibration prompt:** the question appears in front of the game and has a "Don't ask again for this resolution" box, unticked by default. The game changes resolution on the character select screen and in the cash shop; those are real resolutions a player may play at, so every uncalibrated size asks until the player ticks the box. Ticking it silences that client size only (saved in the settings file). The General settings page can turn the prompt off entirely and forget the silenced sizes. The tray still shows "No calibration: detection off" and Calibrate... still works.
 
