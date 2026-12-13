@@ -20,7 +20,7 @@ internal sealed class QuickslotSetupPanel : StackPanel
     private readonly QuickslotService _service;
     private readonly IGameWindowTracker _gameWindow;
     private readonly IScreenshotSource _screenshots;
-    private readonly Func<(string UiScale, QuickslotBarSetup? Bar)> _saved;
+    private readonly Func<(string? UiScale, QuickslotBarSetup? Bar)> _saved;
     private readonly ComboBox _alignment = new() { ItemsSource = new[] { "Left aligned", "Right aligned" }, SelectedIndex = 1 };
     private readonly ComboBox _columns = new()
     {
@@ -35,7 +35,7 @@ internal sealed class QuickslotSetupPanel : StackPanel
 
     public QuickslotSetupPanel(
         QuickslotService service, IGameWindowTracker gameWindow, IScreenshotSource screenshots,
-        Func<(string UiScale, QuickslotBarSetup? Bar)> saved)
+        Func<(string? UiScale, QuickslotBarSetup? Bar)> saved)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _gameWindow = gameWindow ?? throw new ArgumentNullException(nameof(gameWindow));
@@ -100,8 +100,8 @@ internal sealed class QuickslotSetupPanel : StackPanel
         _preview.SetActive(true);
 
         var (uiScale, bar) = _saved();
-        _ratio.SelectedIndex = Math.Max(0, ProfileResolver.UiScales.ToList().IndexOf(uiScale));
-        if (bar is null)
+        _ratio.SelectedIndex = Math.Max(0, ProfileResolver.UiScales.ToList().IndexOf(uiScale ?? ""));
+        if (bar is null || uiScale is null)
         {
             await DetectAsync();
         }

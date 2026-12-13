@@ -89,7 +89,8 @@ internal sealed class LivePipeline : IDisposable
             gameWindow,
             new CaptureServiceRunner(capture.Service, pipeline),
             new ProfileDetectorLoader(
-                profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches),
+                profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches,
+                size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles)),
             pipeline);
         return new LivePipeline(capture, gameWindow, controller);
     }

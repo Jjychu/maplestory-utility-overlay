@@ -40,7 +40,7 @@ internal sealed class RecalibrationPrompt(
             return false; // not remembered in _asked, so turning it back on asks
         }
 
-        var uiScale = settings.Get<CalibrationSettings>().ValidUiScale;
+        var uiScale = settings.Get<CalibrationSettings>().UiScaleFor(clientSize, store);
         var check = ProfileResolver.Resolve(store, clientSize, uiScale, needs);
         if (!check.NeedsCalibration)
         {

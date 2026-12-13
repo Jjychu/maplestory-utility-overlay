@@ -28,6 +28,7 @@ internal sealed partial class CalibrationWizardWindow : Window
     private CalibrationSession? _session;
     private double? _manualZoom; // null = fit to the window
     private bool _loading;
+    private bool _pickedUiScale;
     private FrameRecorder? _recorder;
     private IDisposable? _stream;
     private DispatcherTimer? _recordTimer;
@@ -55,7 +56,11 @@ internal sealed partial class CalibrationWizardWindow : Window
         _loading = true;
         UiScaleBox.ItemsSource = ProfileResolver.UiScales;
         UiScaleBox.SelectedItem = settings.Get<CalibrationSettings>().ValidUiScale;
-        UiScaleBox.SelectionChanged += (_, _) => OnOptionsChanged(this, new RoutedEventArgs());
+        UiScaleBox.SelectionChanged += (_, _) =>
+        {
+            _pickedUiScale |= !_loading;
+            OnOptionsChanged(this, new RoutedEventArgs());
+        };
         _loading = false;
 
         CanvasHost.Children.Add(_canvas);
@@ -119,6 +124,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             return;
         }
         var hadProgress = HasProgress;
+        PreselectUiScale(screenshot);
         StartSession();
         if (hadProgress)
         {
@@ -258,6 +264,23 @@ internal sealed partial class CalibrationWizardWindow : Window
     /// <summary>Whether anything was drawn in this run (boxes kept from the saved profile don't count).</summary>
     private bool HasProgress =>
         _session is { } s && Enumerable.Range(0, s.Steps.Count).Any(i => s.BoxAt(i) is not null && !s.IsKept(i));
+
+    // The UI size used at this resolution before, else what the quickslot bar on the screenshot shows. A choice the
+    // player made in this window stays.
+    private void PreselectUiScale(TemplateImage screenshot)
+    {
+        if (_pickedUiScale)
+        {
+            return;
+        }
+        var settings = _settings.Get<CalibrationSettings>();
+        var uiScale = settings.KnownUiScaleFor(screenshot.Size, _store)
+            ?? QuickslotDetection.Detect(screenshot, settings.ValidUiScale)?.UiScale
+            ?? settings.ValidUiScale;
+        _loading = true;
+        UiScaleBox.SelectedItem = uiScale;
+        _loading = false;
+    }
 
     private void StartSession()
     {
@@ -579,7 +602,9 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             var profile = _session.BuildProfile();
             _store.Save(profile);
-            _settings.Set(new CalibrationSettings { UiScale = profile.Key.UiScale });
+            var calibration = _settings.Get<CalibrationSettings>();
+            calibration.Remember(profile.Key.ClientSize, profile.Key.UiScale);
+            _settings.Set(calibration);
             Saved?.Invoke(this, profile);
             Notify($"Saved the calibration for {profile.Key.ClientSize} ({profile.Key.UiScale}).");
             Close();

@@ -106,7 +106,11 @@ public partial class App : Application
         _quickslots.SetupRequested = ShowBarSetup;
         _quickslots.SetupViewFactory = () => new QuickslotSetupPanel(
             _quickslots, _gameWindow, _screenshots,
-            () => (calibrationSettings.Get<CalibrationSettings>().ValidUiScale, barSettings.Get<QuickslotBarSettings>().Setup()));
+            () => (
+                GameSize() is { } size
+                    ? calibrationSettings.Get<CalibrationSettings>().KnownUiScaleFor(size, _profiles)
+                    : calibrationSettings.Get<CalibrationSettings>().ValidUiScale,
+                barSettings.Get<QuickslotBarSettings>().Setup()));
         var layout = new WidgetLayout(Settings.Global(WidgetLayout.SectionKey));
         var overlaySettings = Settings.Global(OverlaySettings.SectionKey);
         // Widgets and the debug view follow focus; alerts, calibration and capture keep the plain tracker. The gate
@@ -119,7 +123,11 @@ public partial class App : Application
             () => _overlay?.IsEditingLayout ?? false);
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, layout, _overlayGate);
         alerts.EditLayoutRequested = StartEditLayout;
-        _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
+        _templateImages = new ProfileTemplateImages(_profiles, () =>
+        {
+            var calibration = calibrationSettings.Get<CalibrationSettings>();
+            return GameSize() is { } size ? calibration.UiScaleFor(size, _profiles) : calibration.ValidUiScale;
+        }, _gameWindow);
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
@@ -221,17 +229,26 @@ public partial class App : Application
         }
     }
 
+    private PixelSize? GameSize() =>
+        _gameWindow?.State.ClientBounds is { IsEmpty: false } bounds ? new PixelSize(bounds.Width, bounds.Height) : null;
+
+    private string CurrentUiScale()
+    {
+        var calibration = Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>();
+        return GameSize() is { } size ? calibration.UiScaleFor(size, _profiles) : calibration.ValidUiScale;
+    }
+
     private bool CalibrationNeeded() => CurrentCalibration().Warning;
 
     private (string Text, bool Warning, IReadOnlyList<CalibrationItem> Items) CurrentCalibration() => HomeStatus.Calibration(
-        _profiles!, _gameWindow!.State, Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>().ValidUiScale,
+        _profiles!, _gameWindow!.State, CurrentUiScale(),
         EnabledRequirements());
 
     private string TrayStatus() => CalibrationNeeded() ? "Calibration needed" : _pipeline!.Controller.StatusText;
 
     private HomeState HomeState()
     {
-        var (game, gameWarning) = HomeStatus.Game(_gameWindow!.State);
+        var (game, gameWarning) = HomeStatus.Game(_gameWindow!.State, CurrentUiScale());
         var (calibration, calibrationWarning, items) = CurrentCalibration();
         return new HomeState(
             game, gameWarning, calibration, calibrationWarning, items,

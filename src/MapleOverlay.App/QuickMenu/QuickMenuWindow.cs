@@ -64,7 +64,8 @@ internal sealed class QuickMenuWindow : Window
     public void Open()
     {
         _game = GetForegroundWindow(); // the hotkey is only held while the game is in front
-        new WindowInteropHelper(this).EnsureHandle();
+        // Hidden until it is in place: shown first, it would flash where Windows put it, away from the game.
+        Cloak(new WindowInteropHelper(this).EnsureHandle(), true);
         _openedAt = Environment.TickCount64;
         Show();
         Activate();
@@ -83,6 +84,7 @@ internal sealed class QuickMenuWindow : Window
     {
         base.OnContentRendered(e);
         CenterOverGame();
+        Cloak(new WindowInteropHelper(this).Handle, false);
         // Start on the current character, so a swap is one arrow press and Enter.
         _rows.OrderByDescending(r => r.Entry.IsChecked && r.Entry.Group == QuickMenuContents.Characters)
             .First().Button.Focus();
@@ -284,6 +286,15 @@ internal sealed class QuickMenuWindow : Window
             _gameBounds.Y + Math.Max(0, (_gameBounds.Height - own.Height) / 2),
             0, 0, 0x0001); // SWP_NOSIZE
     }
+
+    private static void Cloak(IntPtr window, bool cloaked)
+    {
+        var value = cloaked ? 1 : 0;
+        _ = DwmSetWindowAttribute(window, 13 /* DWMWA_CLOAK */, ref value, sizeof(int));
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();

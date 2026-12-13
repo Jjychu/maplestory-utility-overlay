@@ -8,12 +8,16 @@ namespace MapleOverlay.App.Settings;
 /// <summary>Works out what the Home page and the tray say about the game and its calibration.</summary>
 internal static class HomeStatus
 {
-    public static (string Text, bool Warning) Game(GameWindowState state) => state.Status switch
+    /// <param name="uiScale">The UI size in use at the game's resolution; null leaves it out.</param>
+    public static (string Text, bool Warning) Game(GameWindowState state, string? uiScale = null) => state.Status switch
     {
         GameWindowStatus.NotFound => ("Not running", true),
         _ when !state.CanOverlay => ("Minimized", false),
-        _ => ($"Found, {state.ClientBounds.Width}×{state.ClientBounds.Height}", false),
+        _ => ($"Found, {state.ClientBounds.Width}×{state.ClientBounds.Height}{Ratio(uiScale)}", false),
     };
+
+    private static string Ratio(string? uiScale) => uiScale is null ? ""
+        : uiScale == ProfileResolver.UiScales[0] ? ", Default ratio" : ", Ideal ratio";
 
     /// <param name="requirements">What the features that are on need.</param>
     public static (string Text, bool Warning, IReadOnlyList<CalibrationItem> Items) Calibration(

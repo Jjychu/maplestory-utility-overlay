@@ -23,7 +23,7 @@ public sealed class FatalModule : IFeatureModule
             new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
         ],
         [
-            new IconRequirement(FatalIconId, "Fatal buff icon (\"DAM\" hourglass)",
+            new IconRequirement(FatalIconId, "Fatal",
                 [KnownRegions.BuffBar, KnownRegions.BuffFavorites]),
         ]);
 
