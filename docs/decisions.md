@@ -47,7 +47,7 @@
 - **In progress:** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)).
 - **Built:** layout golden screenshots 16–28 in `tests/fixtures/screenshots/` (7 sizes/UI sizes, left and right quickslots; see its README) for the computed UI layout. No code uses them yet.
 - **Designed, not built:** characters (per-character skill notifier sets), slot-based skills and the computed UI layout: [briefs/characters-and-slot-skills.md](briefs/characters-and-slot-skills.md).
-- **Designed, not built:** a screen-transition guard and optional automatic character switching: [briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md).
+- **Dropped (2026-12-13):** the screen-transition guard and automatic character switching, both designed and never built ([briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md)).
 - **Next:** [roadmap.md](roadmap.md) waves 3 and 4: the in-game pass over the T9 checklist (Fatal working in game) and over T11 (skill notifier), then T14/T15/T16. Still open from T11: a wizard step that records the ready flash to calibrate per-cell thresholds.
 
 ## Decisions
@@ -254,9 +254,12 @@
 | 2026-12-12 | Automatic character switching is an optional setting, off by default. It matches a picture of the name the player linked, and switches only when the name read differs from the last one, so a manual pick stays until the next in-game character switch. Refines the earlier manual-switching row | The maintainer wants it as an extra, not a requirement, and a manual pick must not be undone by a map change | Always on; OCR (small pixel font, needs a new dependency or interop); re-applying the match after every transition |
 | 2026-12-12 | Every skill has its own glow style, length, strength, fade when used and "until used" limit, copied from the settings at the top when the skill is added; those are now the starting values for new skills. Skills saved earlier copy them once and keep a style already picked | The maintainer wants each skill tunable without a "same as all skills" choice | A "Same as all skills" option or a per-skill override switch |
 | 2026-12-12 | The "Don't ask at" size is picked from a list of the game's resolutions (1024x768, 1280x720, 1366x768, 1920x1080, 1920x1200, 2560x1440) | No typing or format to get wrong | A text box |
+| 2026-12-13 | The screen-transition guard and automatic character switching are dropped; characters are switched by hand only. Supersedes the two 2026-12-12 rows for them and the "optional and later" name reading in the manual-switching row | The maintainer decided not to pursue either | Keeping the guard without automatic switching; leaving both listed as planned |
 
 ## Known issues
 
+- False glows have been seen in game and nothing holds detection during screen transitions (map or channel change, character switch). A transition may also restart Fatal's countdown (inferred from the code).
+- Debug screenshots go to `Pictures\MapleOverlay`. Where Windows keeps Pictures in OneDrive, they are synced to the cloud, names and chat included; the app itself uploads nothing.
 - If MapleOverlay is started while the game is closed or already minimized, skills show "Not calibrated yet" and Fatal shows its placeholder icon until the game is first on screen (no client size is known yet, and none is saved). It corrects itself then, without changing a setting.
 - Very quick skill resets (a skill reused and reset again almost at once, e.g. while holding its key) can be missed: the banner and glow don't fire again. The game doesn't show enough on screen to tell them apart, so this is accepted; the "Sideways overlap" and "Counter" repeat options are experimental for this reason.
 - A module that is turned off in the tray isn't loaded, so its settings page shows the defaults and changes there aren't saved (now also for a player whose Fatal tracker was switched off by the old page's box). Turn the module on first.
