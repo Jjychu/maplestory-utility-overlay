@@ -205,7 +205,8 @@ Needs a watched skill with its slot picked (Skill notifier page) and its glow on
 
 - [ ] Skills from before presets are all there under "Preset 1".
 - [ ] "+ New preset" copies the skills; change a slot in it, switch back and forth: each keeps its own slots, and alerts follow the preset shown, with no glow left over.
-- [ ] The same on the Summon timers page, which has its own presets; "Clear preset" empties only the one shown.\n- [ ] Rename and delete a preset; restart the app: names, skills and the chosen preset are kept. Switch character: its own presets.
+- [ ] The same on the Summon timers page, which has its own presets; "Clear preset" empties only the one shown.
+- [ ] Rename and delete a preset; restart the app: names, skills and the chosen preset are kept. Switch character: its own presets.
 
 ## Summon timers
 
@@ -250,3 +251,10 @@ Calibrate with the summons out. Turn on the debug view to see the icon scores.
 
 - [ ] Task Manager (or Resource Monitor) with detection running at the default 15 fps: note MapleOverlay's CPU and GPU use and the game's frame rate with and without it. The debug status block shows milliseconds per frame (expected well under 5 ms).
 - [ ] With the debug view on, note its extra cost (it redraws about 5 times a second).
+
+## Log, single copy and icon
+
+- [ ] Start MapleOverlay twice: the second says it is already running and quits.
+- [ ] "Restart as administrator now" and "Always start as administrator" still end with one running copy; then start it normally again: "already running", with no Windows prompt.
+- [ ] `log.txt` in the settings folder has a "starting" line for this run.
+- [ ] The published `MapleOverlay.exe` and the settings window show the orange "M" icon.

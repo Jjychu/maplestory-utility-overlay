@@ -5,6 +5,7 @@ using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Calibration;
 using MapleOverlay.App.Characters;
 using MapleOverlay.App.Debug;
+using MapleOverlay.App.Diagnostics;
 using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Pipeline;
@@ -47,6 +48,7 @@ public partial class App : Application
     private QuickMenuWindow? _quickMenu;
     private IScreenshotSource? _screenshots;
     private IElevation? _elevation;
+    private SingleInstance? _instance;
 
     /// <summary>The window to bring back once edit layout ends, if editing was started from it.</summary>
     private bool _restoreWindow;
@@ -57,7 +59,23 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // First, so a failure anywhere below is in the log.
+        Trace.Listeners.Add(new AppLog(Path.GetDirectoryName(SettingsStore.DefaultPath)!));
+        var crashes = CrashReporter.ForApp(this);
+        crashes.Install(this);
         DarkTheme.Register();
+        Trace.TraceInformation(
+            $"MapleOverlay {Updates.UpdateCheck.CurrentVersion} starting on {Environment.OSVersion.VersionString}");
+
+        // Before the settings are read or anything is asked: a second copy only says so and quits.
+        _instance = SingleInstance.TryAcquire(
+            e.Args.Contains(SingleInstance.WaitArgument) ? TimeSpan.FromSeconds(10) : TimeSpan.Zero);
+        if (_instance is null)
+        {
+            AppDialog.Tell("MapleOverlay", "MapleOverlay is already running. Its icon is in the system tray.");
+            Shutdown();
+            return;
+        }
 
         var clock = new SystemClock();
         _clock = clock;
@@ -171,6 +189,7 @@ public partial class App : Application
         StartRecalibrationPrompt(Settings, _gameWindow);
         WatchUiScale(Settings);
         _pipeline.Start();
+        crashes.Started = true;
     }
 
     private const string HomeTitle = "Home";
@@ -640,6 +659,7 @@ public partial class App : Application
         _overlayGate?.Dispose();
         _pipeline?.Dispose(); // stops capture and the game window tracker
         _overlay?.Dispose(); // stops every module
+        _instance?.Dispose(); // last, so a waiting copy starts once this one is done
         base.OnExit(e);
     }
 }

@@ -43,6 +43,10 @@ There is no player release yet. For now, build from source (see [Build from sour
 
 Calibration is needed again if you change resolution or UI scale (watched skills keep working). If you change your quickslot bar's alignment or length, run the quickslot bar setup again.
 
+## If something goes wrong
+
+Errors are written to `log.txt` in `%AppData%\MapleOverlay` (**General > Troubleshooting > Open settings folder**). Attach it to your bug report. It stays on your PC unless you send it.
+
 ## Build from source
 
 You need the .NET 8 SDK (pinned by `global.json`). Running the app and its Windows-only tests needs Windows. Linux can build everything and run the Core, Vision and Calibration tests.

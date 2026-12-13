@@ -10,6 +10,8 @@
     <!-- Per-monitor v2 DPI awareness. WPF reads it from the manifest; WFAC010 is the WinForms analyzer
          suggesting its own startup API, which doesn't apply to a WPF app. -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The exe's icon, also used by the windows. The tray draws its own, in the player's highlight colour. -->
+    <ApplicationIcon>MapleOverlay.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <AssemblyName>MapleOverlay</AssemblyName>
     <RootNamespace>MapleOverlay.App</RootNamespace>
