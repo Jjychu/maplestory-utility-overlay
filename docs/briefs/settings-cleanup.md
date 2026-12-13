@@ -59,9 +59,13 @@ Make both pages easy to scan: the player's list first, one item's settings at a 
 - "Repeat until recast" switch; when on, "Every" 3 to 30 s.
 - Timing behaviour is unchanged: a recast seen on the buff icon cancels the cast's remaining warnings and repeats.
 
+### Status marks
+- Words replace ✓ (and the checklist's – and ○): Home and the calibration checklist say "Ready", "Missing" (amber), "Optional" or "Skipped" as fits; the quick menu says "Active" beside the current character.
+
 ## Scope
 
 In:
+- Status words on Home, the calibration checklist and the quick menu.
 - The two pages and the slot pop-up.
 - The remaining standard checkboxes in calibration and other settings screens become switches.
 - "Banner and glow" defaults move under `⋯` and keep "Apply to all".
@@ -69,7 +73,7 @@ In:
 Out:
 - Changes to detection, alerts or calibration behaviour.
 - Changes to the saved settings format, apart from the three new glow defaults and the lower "At most" limit.
-- The Fatal tracker, Home and General layouts.
+- The Fatal tracker, Home and General layouts (only Home's status marks change).
 - The shelved buff timers.
 
 ## Likely files
@@ -93,4 +97,4 @@ Out:
 
 ## Open questions
 
-- Should the ✓ status marks on Home, the calibration checklist and the quick menu change too? Suggested: keep them, since they aren't checkboxes.
+None.
