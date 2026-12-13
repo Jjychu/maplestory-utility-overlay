@@ -259,13 +259,18 @@ public sealed class CalibrationSession
         }
     }
 
-    /// <summary>An icon is as big as a quickslot cell, which the layout rules give for any client and UI size.</summary>
+    /// <summary>
+    /// An icon is as big as a quickslot cell, which the layout rules give for any client and UI size. At 1440 lines on
+    /// Default the game draws it 61 px wide, one more than the rules give (measured in game).
+    /// </summary>
     public PixelSize ExpectedIconSize
     {
         get
         {
-            var side = (int)Math.Round(
-                UiLayout.CellSize * (UiLayout.Scale(Screenshot.Size, Key.UiScale) ?? 1), MidpointRounding.AwayFromZero);
+            var side = Screenshot.Size.Height == 1440 && Key.UiScale == UiLayout.DefaultUi
+                ? 61
+                : (int)Math.Round(
+                    UiLayout.CellSize * (UiLayout.Scale(Screenshot.Size, Key.UiScale) ?? 1), MidpointRounding.AwayFromZero);
             return new PixelSize(side, side);
         }
     }

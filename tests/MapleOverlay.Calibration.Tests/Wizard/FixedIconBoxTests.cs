@@ -22,6 +22,7 @@ public class FixedIconBoxTests
     [InlineData(1280, 720, "default", 32)]
     [InlineData(2560, 1440, "ideal", 64)]
     [InlineData(1920, 1080, "default", 45)]
+    [InlineData(2560, 1440, "default", 61)]
     [InlineData(1920, 1080, "ideal", 32)]
     public void TheExpectedIconSize_FollowsTheClientAndUiSize(int width, int height, string ui, int side)
     {
