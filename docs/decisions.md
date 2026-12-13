@@ -322,3 +322,4 @@
 | 2026-12-13 | Deleting a calibration asks again if the game is now uncalibrated | The size had already been asked about in that run, so nothing showed | Waiting for the next launch |
 | 2026-12-13 | Each watched skill has an on/off switch: off keeps its slot and settings but it is not watched and nothing alerts (Test still works) | Muting a skill meant deleting it or switching off banner, sound and glow one by one | Only the three alert chips |
 | 2026-12-13 | The wizard's optional quickslot step is "Quickslot bar (optional, only if preview didn't line up)" | The old title was long and said "optional" twice | Keeping the box advice in the title |
+| 2026-12-13 | A skill card stays on one line: a narrower name column (long names are cut off with an ellipsis); the window opens at 840 wide and can be narrowed to 800 | At the default size the switch and chips wrapped under the name | A much wider default window |

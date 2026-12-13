@@ -44,7 +44,7 @@
                     <Expander Style="{DynamicResource CardExpander}">
                         <Expander.Header>
                             <WrapPanel>
-                                <DockPanel Width="230" Margin="0,0,8,0">
+                                <DockPanel Width="185" Margin="0,0,8,0">
                                     <DockPanel.Style>
                                         <Style TargetType="DockPanel">
                                             <Style.Triggers>
@@ -68,17 +68,17 @@
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
-                                        <Grid MaxWidth="150" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <Grid MaxWidth="100" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <TextBlock x:Name="NameText" Text="{Binding Name}" FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                            <TextBox x:Name="NameBox" Visibility="Collapsed" MaxLength="60" MinWidth="120"
+                                            <TextBox x:Name="NameBox" Visibility="Collapsed" MaxLength="60" MinWidth="100"
                                                      Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
                                                      KeyDown="OnNameKeyDown" LostKeyboardFocus="OnNameLostFocus" />
                                         </Grid>
                                         <Button Grid.Column="1" Content="✎" Style="{DynamicResource Plain}" Margin="6,0,0,0"
                                                 HorizontalAlignment="Left" VerticalAlignment="Center"
                                                 ToolTip="Rename" Click="OnRenameClick" />
-                                        <TextBlock Grid.Row="1" Text="{Binding Status}" TextWrapping="Wrap" FontSize="11" MaxWidth="150"
+                                        <TextBlock Grid.Row="1" Text="{Binding Status}" TextWrapping="Wrap" FontSize="11" MaxWidth="100"
                                                    VerticalAlignment="Center">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
