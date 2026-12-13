@@ -8,14 +8,15 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// <summary>
 /// Better skill notifier: the player picks quickslot skills to watch; when one comes off cooldown (the quickslot
 /// detector's <see cref="SkillReady"/>, from the icon's white ready flash) it shows a banner with the skill's icon and "Available",
-/// plays the alert sound and/or glows around the skill's quickslot cell, as chosen per skill. Each watched skill is
-/// a calibration icon (its quickslot cell, boxed inside the quickslot region), so the wizard asks for it and the
-/// detector watches it. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. A skill set to glow
+/// plays the alert sound and/or glows around the skill's quickslot cell, as chosen per skill. A skill is found by
+/// its slot on the quickslot bar (<see cref="IQuickslots"/>), so it works at every resolution; the App watches the
+/// cells listed in <see cref="QuickslotWatches"/>. A skill boxed during calibration, from before slots, keeps using
+/// that box until the bar is set up and it can be matched to a slot. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. A skill set to glow
 /// until used glows until then, at most <see cref="SkillNotifierSettings.GlowUntilUsedLimitSeconds"/>; every glow
 /// also stops when detection pauses (<see cref="DetectionPaused"/>), the calibration changes, the skill is removed or
 /// its glow switched off, or the module stops. No overlay widget.
 /// </summary>
-public sealed class SkillNotifierModule : IFeatureModule
+public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 {
     public const string ModuleId = "skill-notifier";
 
@@ -37,14 +38,19 @@ public sealed class SkillNotifierModule : IFeatureModule
         Settings = settings ?? throw new ArgumentNullException(nameof(settings));
     }
 
+    public event EventHandler? QuickslotWatchesChanged;
+
+    public IReadOnlyList<QuickslotWatch> QuickslotWatches =>
+        Settings.Skills.Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage())).ToList();
+
     public string Id => ModuleId;
 
     public string DisplayName => "Skill notifier";
 
     /// <summary>
-    /// The quickslot region plus one icon (the quickslot cell) per watched skill, searched in the quickslot region.
-    /// Nothing while no skill is watched, so players who don't use the notifier are never asked to box the quickslots.
-    /// Read again each time, so a newly added skill shows up in the next calibration.
+    /// Nothing while no skill is watched. Skills found by slot need no calibration; the player may draw the bar where
+    /// the computed grid doesn't line up (optional). Until the bar is set up, a skill without a slot can still be
+    /// boxed, so the wizard asks for the quickslots and its cell. Read again each time.
     /// </summary>
     public CalibrationRequirements CalibrationRequirements
     {
@@ -55,9 +61,18 @@ public sealed class SkillNotifierModule : IFeatureModule
             {
                 return CalibrationRequirements.None;
             }
+            var boxed = _context?.Quickslots.IsSetUp == true ? [] : skills.Where(s => s.Slot is null).ToList();
+            var regions = new List<RegionRequirement>
+            {
+                new(KnownRegions.QuickslotGrid, "Quickslot bar, a tight box around all cells (only if the preview didn't line up)", IsOptional: true),
+            };
+            if (boxed.Count > 0)
+            {
+                regions.Add(new RegionRequirement(KnownRegions.Quickslots, "Quickslots"));
+            }
             return new CalibrationRequirements(
-                [new RegionRequirement(KnownRegions.Quickslots, "Quickslots")],
-                skills.Select(s => new IconRequirement(
+                regions,
+                boxed.Select(s => new IconRequirement(
                     s.Id, $"Quickslot cell of \"{s.Name}\" (box the skill's icon in the quickslots while it is ready)",
                     [KnownRegions.Quickslots])));
         }
@@ -80,7 +95,9 @@ public sealed class SkillNotifierModule : IFeatureModule
         Settings.CopyFrom(context.Settings.Get<SkillNotifierSettings>());
         Settings.PropertyChanged += (_, _) => context.Settings.Set(Settings);
         Settings.PropertyChanged += OnSettingsChanged;
-        context.TemplateImages.Changed += OnTemplateImagesChanged;
+        context.TemplateImages.Changed += OnCellsMoved;
+        context.Quickslots.Changed += OnCellsMoved;
+        AdoptSlots();
         RefreshCells();
     }
 
@@ -110,7 +127,8 @@ public sealed class SkillNotifierModule : IFeatureModule
 
     public object? CreateWidget() => null;
 
-    public object? CreateSettingsView() => new SkillNotifierSettingsView(Settings, Test);
+    public object? CreateSettingsView() =>
+        new SkillNotifierSettingsView(Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance);
 
     /// <summary>Fires the skill's chosen alerts as if it had just come off cooldown (the settings page's Test button).</summary>
     public void Test(WatchedSkill skill)
@@ -175,10 +193,10 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
         if (skill.ShowBanner)
         {
-            // The player's own calibrated icon of the skill (none: text only); one banner per skill.
-            alerts.Banner.Show(BannerText, _context?.TemplateImages.Get(skill.Id), skill.Id);
+            // The player's own captured icon of the skill (none: text only); one banner per skill.
+            alerts.Banner.Show(BannerText, skill.Icon?.ToImage() ?? _context?.TemplateImages.Get(skill.Id), skill.Id);
         }
-        if (skill.Glow && CellOf(skill.Id) is { } cell)
+        if (skill.Glow && CellOf(skill) is { } cell)
         {
             // The Test button always uses the Alerts page's length: no use will come to end a test glow.
             alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id, timestamp is null ? null : GlowLengthFor(skill));
@@ -192,20 +210,74 @@ public sealed class SkillNotifierModule : IFeatureModule
         }
     }
 
-    private ClientRect? CellOf(string skillId)
+    private ClientRect? CellOf(WatchedSkill skill)
     {
-        if (!_cells.TryGetValue(skillId, out var cell))
+        if (!_cells.TryGetValue(skill.Id, out var cell))
         {
-            cell = _context?.TemplateImages.Get(skillId)?.Source is { IsEmpty: false } source ? source : null;
-            _cells[skillId] = cell;
+            cell = Locate(skill);
+            _cells[skill.Id] = cell;
         }
         return cell;
     }
 
-    /// <summary>A profile was saved or the client size changed: cells may have moved, so running glows stop too.</summary>
-    private void OnTemplateImagesChanged(object? sender, EventArgs e)
+    private ClientRect? Locate(WatchedSkill skill)
+    {
+        if (_context is not { } context)
+        {
+            return null;
+        }
+        if (skill.Slot is { } slot)
+        {
+            if (context.Quickslots.Cell(slot) is { } cell)
+            {
+                return cell;
+            }
+            if (IsMissing(slot))
+            {
+                return null;
+            }
+        }
+        // Boxed during calibration (before slots, or for a size the layout rules don't cover).
+        return context.TemplateImages.Get(skill.Id)?.Source is { IsEmpty: false } source ? source : null;
+    }
+
+    private bool IsMissing(QuickslotSlot slot) =>
+        _context?.Quickslots is { IsSetUp: true } quickslots && slot.Column >= quickslots.Columns;
+
+    /// <summary>
+    /// Once the bar is set up, a skill that only has a box from calibration gets the slot that box is in (and its
+    /// template as the icon), so it works at every resolution from then on.
+    /// </summary>
+    private void AdoptSlots()
+    {
+        if (_context is not { Quickslots.IsSetUp: true } context)
+        {
+            return;
+        }
+        foreach (var skill in Settings.Skills.Where(s => s.Slot is null).ToList())
+        {
+            if (context.TemplateImages.Get(skill.Id) is { Source: { IsEmpty: false } source } template
+                && context.Quickslots.SlotAt(source) is { } slot)
+            {
+                skill.Icon = SkillIcon.From(template);
+                skill.Slot = slot;
+            }
+        }
+    }
+
+    private string StatusOf(WatchedSkill skill, bool located) => skill.Slot switch
+    {
+        { } slot when IsMissing(slot) => $"Slot missing: the bar has only {_context!.Quickslots.Columns} columns.",
+        { } slot => $"Row {slot.Row + 1}, column {slot.Column + 1}."
+            + (located ? "" : " Its place on screen isn't known at this size yet."),
+        null => located ? "Using the box from calibration." : "Pick the skill's slot.",
+    };
+
+    /// <summary>The cells may be elsewhere now (a profile or the bar was saved, or the client size changed): running glows stop too.</summary>
+    private void OnCellsMoved(object? sender, EventArgs e)
     {
         StopAllGlows();
+        AdoptSlots();
         RefreshCells();
     }
 
@@ -222,16 +294,19 @@ public sealed class SkillNotifierModule : IFeatureModule
                 }
             }
             RefreshCells();
+            QuickslotWatchesChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    /// <summary>Forgets the cached cells (a profile was saved or the client size changed) and updates each skill's calibrated flag.</summary>
+    /// <summary>Forgets the cached cells and updates each skill's status.</summary>
     private void RefreshCells()
     {
         _cells.Clear();
         foreach (var skill in Settings.Skills)
         {
-            skill.IsCalibrated = CellOf(skill.Id) is not null;
+            var located = CellOf(skill) is not null;
+            skill.IsCalibrated = located;
+            skill.Status = StatusOf(skill, located);
         }
     }
 }

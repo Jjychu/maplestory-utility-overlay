@@ -6,6 +6,9 @@ public static class KnownRegions
     public const string BuffBar = "buff-bar";
     public const string BuffFavorites = "buff-favorites";
     public const string Quickslots = "quickslots";
+
+    /// <summary>A tight box around all quickslot cells, for sizes where the computed grid doesn't line up.</summary>
+    public const string QuickslotGrid = "quickslot-grid";
     public const string BossHpBar = "boss-hp-bar";
 }
 

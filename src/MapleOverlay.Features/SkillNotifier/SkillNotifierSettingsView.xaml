@@ -12,11 +12,13 @@
         <DockPanel>
             <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add" Padding="10,3" Margin="8,0,0,0" Click="OnAddClick" />
             <TextBox x:Name="NewSkillName" VerticalContentAlignment="Center"
-                     ToolTip="A name for the skill, shown in the calibration wizard" KeyDown="OnNewSkillKeyDown" />
+                     ToolTip="A name for the skill" KeyDown="OnNewSkillKeyDown" />
         </DockPanel>
         <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,8"
-                   Text="Then run Calibrate... from the tray and box the skill's cell while it is ready."
-                   ToolTip="The wizard asks for the quickslots once, then each skill's cell (the box goes on the skill's icon while it is off cooldown). Moving a skill to another quickslot means boxing it again." />
+                   Text="Then pick its slot on your quickslot bar." />
+        <Button x:Name="SetupButton" Content="Set up quickslot bar..." Padding="10,3" Margin="0,0,0,8" HorizontalAlignment="Left"
+                Click="OnSetupClick"
+                ToolTip="The app finds your quickslot bar and shows the boxes over the game. Run it again after you change the bar's alignment or length." />
 
         <WrapPanel Margin="0,0,0,8" Background="Transparent"
                    ToolTip="A skill set to glow until used stops glowing when you use it, when detection pauses (game minimized or closed, detection off, recalibration), and at the latest after this many seconds, in case the use wasn't seen.">
@@ -37,22 +39,23 @@
                                 <Button DockPanel.Dock="Right" Content="Test" Padding="10,3" Margin="8,0,0,0" Tag="{Binding}" Click="OnTestClick"
                                         ToolTip="Fire this skill's alerts now" />
                                 <TextBox Text="{Binding Name}" VerticalContentAlignment="Center"
-                                         ToolTip="The skill's name, shown in the calibration wizard" />
+                                         ToolTip="The skill's name" />
                             </DockPanel>
-                            <TextBlock Margin="0,4,0,4" TextWrapping="Wrap">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="Not calibrated yet: run Calibrate... from the tray." />
-                                        <Setter Property="Foreground" Value="DarkOrange" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsCalibrated}" Value="True">
-                                                <Setter Property="Text" Value="Quickslot cell calibrated." />
-                                                <Setter Property="Foreground" Value="Gray" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            <DockPanel Margin="0,4,0,4">
+                                <Button DockPanel.Dock="Right" Content="Pick slot..." Padding="10,3" Margin="8,0,0,0" Tag="{Binding}" Click="OnPickSlotClick" />
+                                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="DarkOrange" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCalibrated}" Value="True">
+                                                    <Setter Property="Foreground" Value="Gray" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DockPanel>
                             <WrapPanel>
                                 <CheckBox Content="Banner" IsChecked="{Binding ShowBanner}" Margin="0,0,12,0" />
                                 <CheckBox Content="Sound" IsChecked="{Binding PlaySound}" Margin="0,0,12,0" />

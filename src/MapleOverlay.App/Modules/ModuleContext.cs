@@ -6,7 +6,8 @@ using MapleOverlay.Core.Settings;
 namespace MapleOverlay.App.Modules;
 
 /// <summary>The App's <see cref="IModuleContext"/>, one per module. </summary>
-internal sealed class ModuleContext(IEventSubscriber events, IClock clock, ISettingsSection settings, IAlertServices alerts, ITemplateImages templateImages) : IModuleContext
+internal sealed class ModuleContext(IEventSubscriber events, IClock clock, ISettingsSection settings, IAlertServices alerts, ITemplateImages templateImages,
+    IQuickslots? quickslots = null) : IModuleContext
 {
     public IEventSubscriber Events { get; } = events ?? throw new ArgumentNullException(nameof(events));
 
@@ -17,4 +18,6 @@ internal sealed class ModuleContext(IEventSubscriber events, IClock clock, ISett
     public IAlertServices Alerts { get; } = alerts ?? throw new ArgumentNullException(nameof(alerts));
 
     public ITemplateImages TemplateImages { get; } = templateImages ?? throw new ArgumentNullException(nameof(templateImages));
+
+    public IQuickslots Quickslots { get; } = quickslots ?? NoQuickslots.Instance;
 }

@@ -23,6 +23,7 @@ public class SkillNotifierModuleTests
     private readonly FakeAlertServices _alerts = new();
     private readonly InMemorySettingsSection _section = new(SkillNotifierModule.ModuleId);
     private readonly FakeTemplateImages _images = new();
+    private readonly FakeQuickslots _quickslots = new();
     private readonly SkillNotifierModule _module = new();
 
     public SkillNotifierModuleTests()
@@ -47,12 +48,87 @@ public class SkillNotifierModuleTests
 
         var requirements = _module.CalibrationRequirements;
 
-        var region = Assert.Single(requirements.Regions);
+        var region = Assert.Single(requirements.Regions, x => !x.IsOptional);
         Assert.Equal(KnownRegions.Quickslots, region.RegionId);
-        Assert.False(region.IsOptional);
+        Assert.Contains(requirements.Regions, x => x.RegionId == KnownRegions.QuickslotGrid && x.IsOptional);
         Assert.Equal(new[] { r.Id, f.Id }, requirements.Icons.Select(i => i.IconId));
         Assert.All(requirements.Icons, i => Assert.Equal(new[] { KnownRegions.Quickslots }, i.SearchRegionIds));
         Assert.Contains("Ultimate", requirements.Icons[0].DisplayName);
+    }
+
+    [Fact]
+    public void With_the_bar_set_up_skills_need_no_calibration()
+    {
+        _quickslots.SetUp(8);
+        StartModule();
+        _module.Settings.AddSkill("Ultimate");
+
+        var requirements = _module.CalibrationRequirements;
+
+        Assert.Empty(requirements.Icons);
+        Assert.All(requirements.Regions, x => Assert.True(x.IsOptional));
+    }
+
+    [Fact]
+    public void A_skill_glows_around_its_slot_and_shows_its_captured_icon()
+    {
+        _quickslots.SetUp(8);
+        StartModule();
+        var skill = _module.Settings.AddSkill("Ultimate")!;
+        skill.Icon = SkillIcon.From(FakeTemplateImages.Solid(4, 4, 1, 2, 3));
+        skill.Slot = new QuickslotSlot(1, 2);
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Equal(FakeQuickslots.Box(new(1, 2)), Assert.Single(_alerts.Glows).Target);
+        Assert.Equal(4, _alerts.BannerIcons.Single()!.Width);
+        Assert.Equal(new QuickslotWatch(skill.Id, new(1, 2), null).Slot, _module.QuickslotWatches.Single().Slot);
+        Assert.Equal("Row 2, column 3.", skill.Status);
+    }
+
+    [Fact]
+    public void A_slot_beyond_a_shortened_bar_is_kept_and_marked_missing()
+    {
+        _quickslots.SetUp(15);
+        StartModule();
+        var skill = _module.Settings.AddSkill("Ultimate")!;
+        skill.Slot = new QuickslotSlot(0, 10);
+
+        _quickslots.SetUp(8);
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Empty(_alerts.Glows);
+        Assert.False(skill.IsCalibrated);
+        Assert.StartsWith("Slot missing", skill.Status);
+        Assert.Equal(new QuickslotSlot(0, 10), skill.Slot);
+    }
+
+    [Fact]
+    public void A_boxed_skill_takes_the_slot_under_its_box_once_the_bar_is_set_up()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("Ultimate")!;
+        _images.Set(skill.Id, Cell(FakeQuickslots.Box(new(1, 3))));
+        Assert.Null(skill.Slot);
+
+        _quickslots.SetUp(8);
+
+        Assert.Equal(new QuickslotSlot(1, 3), skill.Slot);
+        Assert.Equal(32, skill.Icon!.Width);
+    }
+
+    [Fact]
+    public void A_slot_and_icon_are_saved_with_the_skill()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("Ultimate")!;
+        skill.Icon = SkillIcon.From(FakeTemplateImages.Solid(2, 2, 1, 2, 3));
+        skill.Slot = new QuickslotSlot(1, 4);
+
+        var saved = _section.Get<SkillNotifierSettings>().Skills.Single();
+
+        Assert.Equal(new QuickslotSlot(1, 4), saved.Slot);
+        Assert.Equal(skill.Icon.Bgra, saved.Icon!.Bgra);
     }
 
     [Fact]
@@ -350,7 +426,7 @@ public class SkillNotifierModuleTests
         RunOnSta(() =>
         {
             var module = new SkillNotifierModule();
-            module.Initialize(new TestContext(_bus, _clock, new InMemorySettingsSection(SkillNotifierModule.ModuleId), _images, _alerts));
+            module.Initialize(new TestContext(_bus, _clock, new InMemorySettingsSection(SkillNotifierModule.ModuleId), _images, _alerts, _quickslots));
             var view = Assert.IsType<SkillNotifierSettingsView>(module.CreateSettingsView());
             Assert.Same(module.Settings, view.DataContext);
             Assert.IsAssignableFrom<UserControl>(view);
@@ -405,7 +481,7 @@ public class SkillNotifierModuleTests
 
     private void StartModule()
     {
-        _module.Initialize(new TestContext(_bus, _clock, _section, _images, _alerts));
+        _module.Initialize(new TestContext(_bus, _clock, _section, _images, _alerts, _quickslots));
         _module.Start();
     }
 
@@ -435,7 +511,9 @@ public class SkillNotifierModuleTests
         failure?.Throw();
     }
 
-    private sealed class TestContext(IEventSubscriber events, IClock clock, ISettingsSection settings, ITemplateImages images, IAlertServices alerts) : IModuleContext
+    private sealed class TestContext(
+        IEventSubscriber events, IClock clock, ISettingsSection settings, ITemplateImages images, IAlertServices alerts,
+        IQuickslots quickslots) : IModuleContext
     {
         public IEventSubscriber Events { get; } = events;
 
@@ -446,6 +524,8 @@ public class SkillNotifierModuleTests
         public IAlertServices Alerts { get; } = alerts;
 
         public ITemplateImages TemplateImages { get; } = images;
+
+        public IQuickslots Quickslots { get; } = quickslots;
     }
 }
 
