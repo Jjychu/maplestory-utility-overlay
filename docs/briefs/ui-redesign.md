@@ -92,4 +92,4 @@ One dark theme (maple orange accent, no light option) shared by every window, me
 
 - Every skill keeps its own glow style, length, strength, fade and "until used" limit ("More options" on its card), copied from the settings at the top when the skill is added. There is no "Same as all skills" choice.
 - "Don't ask at" sizes are picked from a list of the game's resolutions.
-
+- The banner time is 0.1–5 s in steps of 0.1. On a skill card the rename pencil sits above "Change", which is in line with the slot text.

@@ -49,20 +49,28 @@
                                             Background="{DynamicResource Theme.Bg}" VerticalAlignment="Center">
                                         <Image Source="{Binding Icon, Converter={StaticResource Icon}}" />
                                     </Border>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <DockPanel>
-                                            <Button DockPanel.Dock="Right" Content="✎" Style="{DynamicResource Plain}"
-                                                    ToolTip="Rename" Click="OnRenameClick" />
-                                            <Grid>
-                                                <TextBlock x:Name="NameText" Text="{Binding Name}" FontWeight="SemiBold"
-                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                <TextBox x:Name="NameBox" Visibility="Collapsed" MaxLength="60"
-                                                         Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
-                                                         KeyDown="OnNameKeyDown" LostKeyboardFocus="OnNameLostFocus" />
-                                            </Grid>
-                                        </DockPanel>
-                                        <WrapPanel>
-                                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="11" MaxWidth="150">
+                                    <!-- Name and slot on the left; the pencil sits above "Change" beside them. -->
+                                    <Grid VerticalAlignment="Center" HorizontalAlignment="Left">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid MaxWidth="150" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock x:Name="NameText" Text="{Binding Name}" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBox x:Name="NameBox" Visibility="Collapsed" MaxLength="60" MinWidth="120"
+                                                     Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                                                     KeyDown="OnNameKeyDown" LostKeyboardFocus="OnNameLostFocus" />
+                                        </Grid>
+                                        <Button Grid.Column="1" Content="✎" Style="{DynamicResource Plain}" Margin="6,0,0,0"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                ToolTip="Rename" Click="OnRenameClick" />
+                                        <TextBlock Grid.Row="1" Text="{Binding Status}" TextWrapping="Wrap" FontSize="11" MaxWidth="150"
+                                                   VerticalAlignment="Center">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Foreground" Value="{DynamicResource Theme.Warn}" />
@@ -73,12 +81,12 @@
                                                         </Style.Triggers>
                                                     </Style>
                                                 </TextBlock.Style>
-                                            </TextBlock>
-                                            <Button Content="Change" FontSize="11" Padding="4,0" Style="{DynamicResource Plain}"
-                                                    Foreground="{DynamicResource Theme.AccentBright}" Tag="{Binding}"
-                                                    Click="OnPickSlotClick" />
-                                        </WrapPanel>
-                                    </StackPanel>
+                                        </TextBlock>
+                                        <Button Grid.Row="1" Grid.Column="1" Content="Change" FontSize="11" Padding="4,0" Margin="6,0,0,0"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center" Style="{DynamicResource Plain}"
+                                                Foreground="{DynamicResource Theme.AccentBright}" Tag="{Binding}"
+                                                Click="OnPickSlotClick" />
+                                    </Grid>
                                 </DockPanel>
                                 <WrapPanel VerticalAlignment="Center">
                                     <CheckBox Content="Banner" Style="{DynamicResource Chip}" IsChecked="{Binding ShowBanner}" Margin="0,2,4,2" />
@@ -151,7 +159,7 @@
                                             BorderThickness="2" Background="{Binding GlowColor}" VerticalAlignment="Center"
                                             ToolTip="{Binding GlowColor}" />
                                 </WrapPanel>
-                                <Expander Header="More options" Margin="0,2,0,0">
+                                <Expander Header="More options" Style="{DynamicResource SubExpander}" Margin="0,2,0,0">
                                     <StackPanel Margin="0,6,0,0">
                                     <DockPanel Margin="0,0,0,4">
                                         <TextBlock Text="Length" Width="110" VerticalAlignment="Center" />

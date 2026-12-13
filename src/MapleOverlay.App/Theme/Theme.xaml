@@ -336,7 +336,7 @@
 
     <!-- A lighter one for "More options", "Tips" and the like inside a card. -->
     <Style x:Key="SubExpander" TargetType="Expander">
-        <Setter Property="Foreground" Value="{StaticResource Theme.Muted}" />
+        <Setter Property="Foreground" Value="{StaticResource Theme.Text}" />
         <Setter Property="Margin" Value="0,8,0,0" />
         <Setter Property="Template">
             <Setter.Value>
@@ -349,7 +349,7 @@
                                     <StackPanel Orientation="Horizontal" Background="Transparent">
                                         <ContentPresenter />
                                         <Path x:Name="Arrow" Margin="6,0,0,0" VerticalAlignment="Center" Width="8" Height="8"
-                                              Data="M2,0 L6,4 L2,8" StrokeThickness="1.5" Stroke="{StaticResource Theme.Muted}" />
+                                              Data="M2,0 L6,4 L2,8" StrokeThickness="1.5" Stroke="{StaticResource Theme.Text}" />
                                     </StackPanel>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsChecked" Value="True">

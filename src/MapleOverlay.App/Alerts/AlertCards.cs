@@ -195,8 +195,8 @@ internal sealed class BannerSettingsCard : AlertCard
         DockPanel.SetDock(Edit, Dock.Right);
         var placementRow = new DockPanel { Children = { Edit, Placement } };
 
-        BannerSeconds = Slider(1, 15, 1, "How long a banner stays.");
-        BannerSeconds.ValueChanged += (_, _) => Save(s => s.BannerSeconds = (int)BannerSeconds.Value);
+        BannerSeconds = Slider(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
+        BannerSeconds.ValueChanged += (_, _) => Save(s => s.BannerSeconds = BannerSeconds.Value);
 
         CombineBox = Choice(CombineChoices, "What happens when a banner for another skill appears while one is showing.");
         CombineBox.SelectionChanged += (_, _) => Save(s => s.BannerCombine = CombineBox.SelectedValue is BannerCombine c ? c : s.BannerCombine);
@@ -229,7 +229,7 @@ internal sealed class BannerSettingsCard : AlertCard
             {
                 PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
                 LabelRow("Position", placementRow),
-                SliderRow("Time", BannerSeconds, v => $"{(int)v} s", out var secondsValue),
+                SliderRow("Time", BannerSeconds, Seconds, out var secondsValue),
                 MoreOptions(
                     SettingsUi.Label("When several banners show"), CombineBox,
                     SettingsUi.Label("When the same skill is ready again"), RepeatBox,
@@ -243,6 +243,8 @@ internal sealed class BannerSettingsCard : AlertCard
     internal ComboBox Placement { get; }
 
     internal Button Edit { get; }
+
+    private static string Seconds(double value) => value.ToString("0.0", CultureInfo.InvariantCulture) + " s";
 
     internal Slider BannerSeconds { get; }
 
@@ -267,7 +269,7 @@ internal sealed class BannerSettingsCard : AlertCard
     }
 
     protected override void Describe(AlertSettings value) =>
-        Summary.Text = $"{Spaced(value.BannerPlacement.ToString())}, {value.BannerSeconds} s";
+        Summary.Text = $"{Spaced(value.BannerPlacement.ToString())}, {Seconds(value.BannerSeconds)}";
 
     /// <summary>"TopCenter" as "Top center".</summary>
     private static string Spaced(string name) =>

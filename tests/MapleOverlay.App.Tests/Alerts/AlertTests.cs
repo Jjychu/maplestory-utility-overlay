@@ -646,7 +646,7 @@ public class AlertWindowAndSettingsViewTests
 
             view.Placement.SelectedItem = BannerPlacement.BottomLeft;
             Assert.Equal(BannerPlacement.BottomLeft, settings.Get<AlertSettings>().BannerPlacement);
-            Assert.Equal("Bottom left, 4 s", view.Summary.Text);
+            Assert.Equal("Bottom left, 4.0 s", view.Summary.Text);
 
             view.Test.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
             view.Edit.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
@@ -663,7 +663,7 @@ public class AlertWindowAndSettingsViewTests
             var fake = new FakeAlertServices();
             var banner = new BannerSettingsCard(settings, fake, () => { });
             var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
-            Assert.Equal(("4 s", "3 s", "60%", "50 ms"),
+            Assert.Equal(("4.0 s", "3 s", "60%", "50 ms"),
                 (banner.BannerSecondsValue.Text, view.GlowLengthValue.Text, view.GlowStrengthValue.Text, view.GlowStopFadeValue.Text));
 
             view.FlashMilliseconds.Value = 2500;
@@ -683,7 +683,7 @@ public class AlertWindowAndSettingsViewTests
             var changed = new AlertSettings
             {
                 BannerPlacement = BannerPlacement.Custom,
-                BannerSeconds = 9,
+                BannerSeconds = 2.5,
                 BannerCombine = BannerCombine.OnTop,
                 BannerRepeat = BannerRepeat.Counter,
                 FlashMilliseconds = 1000,
@@ -704,7 +704,7 @@ public class AlertWindowAndSettingsViewTests
             Assert.Equal(
                 (defaults.FlashMilliseconds, defaults.FlashIntensity, defaults.GlowStyle, defaults.GlowStopFadeMilliseconds),
                 (saved.FlashMilliseconds, saved.FlashIntensity, saved.GlowStyle, saved.GlowStopFadeMilliseconds));
-            Assert.Equal(9, saved.BannerSeconds);
+            Assert.Equal(2.5, saved.BannerSeconds);
             Assert.Equal("50 ms", view.GlowStopFadeValue.Text);
 
             banner.Reset.RaiseEvent(click);
