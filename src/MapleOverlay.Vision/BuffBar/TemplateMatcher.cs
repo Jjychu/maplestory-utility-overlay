@@ -9,36 +9,64 @@ internal readonly record struct MatchResult(int X, int Y, float Score)
     public static MatchResult None { get; } = new(-1, -1, float.NegativeInfinity);
 }
 
+/// <summary>One rectangle of a template that is compared: its place in the template, zero-mean pixels and their sum of squares.</summary>
+internal readonly record struct TemplatePart(int X, int Y, int Width, int Height, float[] Pixels, double Norm)
+{
+    /// <summary>A flat part carries no pattern to match.</summary>
+    public bool IsFlat => Norm <= 1e-3 * Width * Height;
+}
+
 /// <summary>
 /// A template ready for matching: zero-mean grayscale pixels at full size and at a coarse size for the
-/// first search pass.
+/// first search pass. A plain icon is compared whole. An icon that shows a countdown is compared in two
+/// bands, above and below the number, each normalized by itself: the number changes every second, the
+/// icon darkens from the bottom up as its time runs out, and the frame around every buff icon (left out
+/// too) would make unlike icons look alike.
 /// </summary>
 internal sealed class PreparedTemplate
 {
     /// <summary>Coarse templates are shrunk to about this many pixels on their shorter side.</summary>
     private const int CoarseTargetSize = 12;
 
+    /// <summary>The bands are too thin to shrink further than this.</summary>
+    private const int MaxBandedFactor = 3;
+
+    /// <summary>The compared rectangles of a countdown icon, in pixels of a 32 px icon (the text is in rows 12-20).</summary>
+    private static readonly (int Left, int Top, int Right, int Bottom)[] CountdownBands = [(2, 2, 30, 6), (2, 6, 30, 9), (2, 23, 30, 27), (2, 27, 30, 30)];
+
     public PreparedTemplate(BuffIconTemplate template)
     {
         Width = template.Width;
         Height = template.Height;
-        Full = ZeroMean(template.Gray.ToArray(), out var norm);
-        FullNorm = norm;
-
         Factor = Math.Max(1, Math.Min(Width, Height) / CoarseTargetSize);
+        if (template.HasCountdown)
+        {
+            Factor = Math.Min(Factor, MaxBandedFactor);
+        }
         CoarseWidth = Width / Factor;
         CoarseHeight = Height / Factor;
+
+        var gray = template.Gray.ToArray();
+        (int Left, int Top, int Right, int Bottom)[] rects = template.HasCountdown
+            ? [.. CountdownBands.Select(b => Scale(b, Width / 32f, Height / 32f))]
+            : [(0, 0, Width, Height)];
+        Full = [.. rects.Select(r => Part(gray, Width, r))];
+
         if (Factor > 1)
         {
             var coarse = new float[CoarseWidth * CoarseHeight];
-            GrayImage.Downsample(template.Gray, Width, Factor, coarse, CoarseWidth, CoarseHeight);
-            Coarse = ZeroMean(coarse, out norm);
-            CoarseNorm = norm;
+            GrayImage.Downsample(gray, Width, Factor, coarse, CoarseWidth, CoarseHeight);
+
+            // Only the coarse pixels that lie wholly inside a compared rectangle.
+            Coarse = [.. rects.Select(r => Part(coarse, CoarseWidth, (
+                (r.Left + Factor - 1) / Factor,
+                (r.Top + Factor - 1) / Factor,
+                Math.Min(CoarseWidth, r.Right / Factor),
+                Math.Min(CoarseHeight, r.Bottom / Factor))))];
         }
         else
         {
             Coarse = Full;
-            CoarseNorm = FullNorm;
         }
     }
 
@@ -46,9 +74,7 @@ internal sealed class PreparedTemplate
 
     public int Height { get; }
 
-    public float[] Full { get; }
-
-    public double FullNorm { get; }
+    public TemplatePart[] Full { get; }
 
     /// <summary>How much the coarse pass shrinks images; 1 means there is no coarse pass.</summary>
     public int Factor { get; }
@@ -57,20 +83,29 @@ internal sealed class PreparedTemplate
 
     public int CoarseHeight { get; }
 
-    public float[] Coarse { get; }
+    public TemplatePart[] Coarse { get; }
 
-    public double CoarseNorm { get; }
+    private static (int, int, int, int) Scale((int Left, int Top, int Right, int Bottom) r, float x, float y) =>
+        ((int)MathF.Round(r.Left * x), (int)MathF.Round(r.Top * y), (int)MathF.Round(r.Right * x), (int)MathF.Round(r.Bottom * y));
 
-    private static float[] ZeroMean(float[] pixels, out double sumSquares)
+    private static TemplatePart Part(float[] source, int sourceWidth, (int Left, int Top, int Right, int Bottom) r)
     {
-        var mean = pixels.Average();
-        sumSquares = 0;
+        var width = Math.Max(0, r.Right - r.Left);
+        var height = Math.Max(0, r.Bottom - r.Top);
+        var pixels = new float[width * height];
+        for (var y = 0; y < height; y++)
+        {
+            source.AsSpan((r.Top + y) * sourceWidth + r.Left, width).CopyTo(pixels.AsSpan(y * width, width));
+        }
+
+        var mean = pixels.Length == 0 ? 0f : pixels.Average();
+        var sumSquares = 0d;
         for (var i = 0; i < pixels.Length; i++)
         {
             pixels[i] -= mean;
             sumSquares += (double)pixels[i] * pixels[i];
         }
-        return pixels;
+        return new TemplatePart(r.Left, r.Top, width, height, pixels, sumSquares);
     }
 }
 
@@ -103,27 +138,43 @@ internal sealed class TemplateMatcher
         return CoarseToFine(template, full, coarse, acceptScore);
     }
 
-    /// <summary>NCC of the zero-mean template <paramref name="t"/> with the window of <paramref name="image"/> at (x, y).</summary>
-    public static float Score(GrayImage image, int x, int y, float[] t, int width, int height, double templateNorm)
+    /// <summary>
+    /// Match score of the template's parts with the window of <paramref name="image"/> at (x, y): the NCC
+    /// of each part, weighted by its size.
+    /// </summary>
+    public static float Score(GrayImage image, int x, int y, TemplatePart[] parts)
     {
-        var n = width * height;
-        var (sum, sumSquares) = image.WindowSums(x, y, width, height);
-        var variance = sumSquares - sum * sum / n;
-        // Flat windows (and flat templates) carry no pattern to match.
-        if (variance < 1e-3 * n || templateNorm < 1e-3 * n)
+        double total = 0;
+        var weight = 0;
+        foreach (var part in parts)
         {
-            return 0f;
-        }
+            if (part.IsFlat)
+            {
+                continue;
+            }
 
-        // The template is zero-mean, so sum(I * T) equals sum((I - mean I) * T).
-        double dot = 0;
-        var pixels = image.Pixels.AsSpan();
-        var templateSpan = t.AsSpan();
-        for (var row = 0; row < height; row++)
-        {
-            dot += Dot(pixels.Slice((y + row) * image.Width + x, width), templateSpan.Slice(row * width, width));
+            var n = part.Width * part.Height;
+            weight += n;
+            var (sum, sumSquares) = image.WindowSums(x + part.X, y + part.Y, part.Width, part.Height);
+            var variance = sumSquares - sum * sum / n;
+            if (variance < 1e-3 * n)
+            {
+                continue;
+            }
+
+            // The template is zero-mean, so sum(I * T) equals sum((I - mean I) * T).
+            double dot = 0;
+            var pixels = image.Pixels.AsSpan();
+            var templateSpan = part.Pixels.AsSpan();
+            for (var row = 0; row < part.Height; row++)
+            {
+                dot += Dot(
+                    pixels.Slice((y + part.Y + row) * image.Width + x + part.X, part.Width),
+                    templateSpan.Slice(row * part.Width, part.Width));
+            }
+            total += n * (dot / Math.Sqrt(variance * part.Norm));
         }
-        return (float)(dot / Math.Sqrt(variance * templateNorm));
+        return weight == 0 ? 0f : (float)(total / weight);
     }
 
     /// <summary>
@@ -132,30 +183,39 @@ internal sealed class TemplateMatcher
     /// </summary>
     public static float ScoreInFrame(ReadOnlySpan<byte> bgra, int stride, int x, int y, PreparedTemplate template)
     {
-        var width = template.Width;
-        var height = template.Height;
-        var n = width * height;
-        var t = template.Full;
-        double sum = 0, sumSquares = 0, dot = 0;
-        for (var row = 0; row < height; row++)
+        double total = 0;
+        var weight = 0;
+        foreach (var part in template.Full)
         {
-            var src = bgra.Slice((y + row) * stride + x * 4, width * 4);
-            var trow = row * width;
-            for (var col = 0; col < width; col++)
+            if (part.IsFlat)
             {
-                var i = col * 4;
-                double g = (29 * src[i] + 150 * src[i + 1] + 77 * src[i + 2] + 128) >> 8;
-                sum += g;
-                sumSquares += g * g;
-                dot += g * t[trow + col];
+                continue;
+            }
+
+            var n = part.Width * part.Height;
+            weight += n;
+            var t = part.Pixels;
+            double sum = 0, sumSquares = 0, dot = 0;
+            for (var row = 0; row < part.Height; row++)
+            {
+                var src = bgra.Slice((y + part.Y + row) * stride + (x + part.X) * 4, part.Width * 4);
+                var trow = row * part.Width;
+                for (var col = 0; col < part.Width; col++)
+                {
+                    var i = col * 4;
+                    double g = (29 * src[i] + 150 * src[i + 1] + 77 * src[i + 2] + 128) >> 8;
+                    sum += g;
+                    sumSquares += g * g;
+                    dot += g * t[trow + col];
+                }
+            }
+            var variance = sumSquares - sum * sum / n;
+            if (variance >= 1e-3 * n)
+            {
+                total += n * (dot / Math.Sqrt(variance * part.Norm));
             }
         }
-        var variance = sumSquares - sum * sum / n;
-        if (variance < 1e-3 * n || template.FullNorm < 1e-3 * n)
-        {
-            return 0f;
-        }
-        return (float)(dot / Math.Sqrt(variance * template.FullNorm));
+        return weight == 0 ? 0f : (float)(total / weight);
     }
 
     private static MatchResult Exhaustive(GrayImage image, PreparedTemplate template)
@@ -165,7 +225,7 @@ internal sealed class TemplateMatcher
         {
             for (var x = 0; x + template.Width <= image.Width; x++)
             {
-                var score = Score(image, x, y, template.Full, template.Width, template.Height, template.FullNorm);
+                var score = Score(image, x, y, template.Full);
                 if (score > best.Score)
                 {
                     best = new MatchResult(x, y, score);
@@ -193,8 +253,7 @@ internal sealed class TemplateMatcher
         {
             for (var x = 0; x < cols; x++)
             {
-                scores[y * cols + x] = Score(
-                    coarse, x, y, template.Coarse, template.CoarseWidth, template.CoarseHeight, template.CoarseNorm);
+                scores[y * cols + x] = Score(coarse, x, y, template.Coarse);
             }
         }
 
@@ -250,7 +309,7 @@ internal sealed class TemplateMatcher
         {
             for (var x = x0; x <= x1; x += step)
             {
-                var score = Score(image, x, y, template.Full, template.Width, template.Height, template.FullNorm);
+                var score = Score(image, x, y, template.Full);
                 if (score > best.Score)
                 {
                     best = new MatchResult(x, y, score);

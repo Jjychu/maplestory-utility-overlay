@@ -20,7 +20,7 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 - Read the countdown number on the icon. No durations are entered, so duration bonuses and recasts need no setup.
 - Alert once per cast, when the number reaches the player's warning time. A number that jumps back up means a recast and arms the alert again.
 - An icon that disappears before the warning raises nothing.
-- The app carries its own digit shapes, so digits need no calibration step *(to be proved on full-size screenshots, see below)*.
+- The app carries its own digit shapes, so digits need no calibration step (built and proved on the golden screenshots; see Open questions).
 
 **Alerts.** Each summon has a banner and a sound, set up like the skill notifier's, and an optional glow on a quickslot the player picks. The glow starts when the warning fires and stays until a recast is seen on the icon, for at most 60 seconds. It also stops where skill glows stop (detection paused, game not focused, character switched). Without a picked slot there is no glow.
 
@@ -32,7 +32,7 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 
 - **In:**
   - Janus and Erda Shower always offered; class summons the player adds.
-  - Per summon: on/off, warning time (default 10 s), banner, sound, glow (colour and style), Test.
+  - Per summon: on/off, warning time (default 10 s, at least 5 s), banner, sound, glow (colour and style), Test.
   - The countdown reader, matching that ignores the changing number, the wizard steps and the settings page.
 - **Out for now:** an on-screen countdown, telling mobbing from bossing (the player switches the feature off from the quick menu), and the rebuff reminder, which can reuse the reader later.
 
@@ -56,9 +56,10 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 
 ## Open questions
 
-- Do the icons flash or change look in their last seconds? That could affect reading.
-- Can the digits be read reliably at 720p? Test this first, before building the rest.
+- ~~Do the icons flash or change look in their last seconds?~~ No flashing, but the number is no longer shown after 5 (seen in game by the maintainer, 2026-12-13).
+- So the warning time's lowest choice is 5 s (decided 2026-12-13).
+- ~~Can the digits be read reliably at 720p?~~ Yes on still screenshots (2026-12-13): every countdown in the golden screenshots reads correctly at all covered sizes, the all-seconds format included. Not yet checked: live play.
 
 ## Needed from the maintainer to build it
 
-The original full-size PNGs of the two screenshots (or retakes), and one with the all-seconds setting on showing a time over a minute. Names are blurred before anything is committed.
+Nothing more for the reader: a 720p screenshot with the all-seconds setting on, `116` and a summon at `7` arrived on 2026-12-13 (scrubbed, fixture 29). 

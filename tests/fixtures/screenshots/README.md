@@ -74,3 +74,11 @@ The 2560x1440 ideal layout is covered by 08–15. Measured rules (UI scale s, cl
 - Default and default-filtered: s = max(1, H/768). Ideal: s = max(1, floor(H/720)).
 - Right-aligned quickslots end at the right edge, about 8·s above the bottom.
 - Left-aligned quickslots start about 200·s right of the HP/MP gauges, which start at W/2 − 97·s (1280x720 is an exception: gauges at x ≈ 500, bar at x ≈ 700).
+
+## Buff countdowns
+
+The buff bars in 01-28 carry countdowns from `9` to `9:19` at every size above; `CountdownReaderTests` lists what each shows. Only 29 was taken with the game's all-seconds setting.
+
+| # | File | Size | Notes |
+|---|------|------|-------|
+| 29 | `29_720p_all-seconds_buff-timers.png` | 720p | all-seconds setting: `116` and `7` in buff favorites, `26` in the buff bar. Everything outside those two areas is painted grey. Arrived as a lossy WebP and was converted to PNG, so it is not pixel-exact like the others |

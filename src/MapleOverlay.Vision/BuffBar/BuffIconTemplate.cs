@@ -8,8 +8,10 @@ public sealed class BuffIconTemplate
 {
     private readonly float[] _gray;
 
-    private BuffIconTemplate(string id, IReadOnlyList<string> searchRegionIds, int width, int height, float[] gray)
+    private BuffIconTemplate(
+        string id, IReadOnlyList<string> searchRegionIds, int width, int height, float[] gray, bool hasCountdown)
     {
+        HasCountdown = hasCountdown;
         Id = id;
         SearchRegionIds = searchRegionIds;
         Width = width;
@@ -30,13 +32,25 @@ public sealed class BuffIconTemplate
 
     public int Height { get; }
 
+    /// <summary>
+    /// The icon carries a large countdown number (summons, many buffs): the number's area is left out of
+    /// matching and the detector reads it, publishing <c>BuffTimerRead</c>.
+    /// </summary>
+    public bool HasCountdown { get; }
+
     /// <summary>Grayscale pixels row by row, 0-255.</summary>
     internal ReadOnlySpan<float> Gray => _gray;
 
     /// <summary>Creates a template from 32-bit BGRA pixels (the layout of <c>CapturedFrame</c> and calibration template images).</summary>
     /// <param name="stride">Bytes per row; defaults to <c>width * 4</c>.</param>
     public static BuffIconTemplate FromBgra(
-        string id, IEnumerable<string> searchRegionIds, int width, int height, ReadOnlySpan<byte> bgra, int? stride = null)
+        string id,
+        IEnumerable<string> searchRegionIds,
+        int width,
+        int height,
+        ReadOnlySpan<byte> bgra,
+        int? stride = null,
+        bool hasCountdown = false)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -58,6 +72,6 @@ public sealed class BuffIconTemplate
         var regions = searchRegionIds.Distinct(StringComparer.Ordinal).ToArray();
         var gray = new float[width * height];
         GrayImage.ToGray(bgra, rowStride, 0, 0, width, height, gray);
-        return new BuffIconTemplate(id, regions, width, height, gray);
+        return new BuffIconTemplate(id, regions, width, height, gray, hasCountdown);
     }
 }
