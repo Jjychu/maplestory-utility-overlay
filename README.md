@@ -30,11 +30,17 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 ## Install
 
-There is no player release yet. For now, build from source (see [Build from source](#build-from-source)). Releases will appear on the [Releases page](https://github.com/Jjychu/maplestory-utility-overlay/releases) later.
+The current version is a **beta**: some features haven't been checked in game yet.
+
+1. From [MapleOverlay 0.9.0-beta.1](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.1), download `MapleOverlay-0.9.0-beta.1-win-x64.zip`.
+2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
+3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
+
+The app doesn't announce new betas, so check the [Releases page](https://github.com/Jjychu/maplestory-utility-overlay/releases) for a newer one.
 
 ## First-time setup
 
-1. Start the game in windowed or borderless mode, then start MapleOverlay (with `dotnet run` or the published `MapleOverlay.exe`, see Build from source). Its icon appears in the system tray.
+1. Start the game in windowed or borderless mode, then start `MapleOverlay.exe`. Its icon appears in the system tray.
 2. Click the tray icon to open MapleOverlay. **Home** shows what still needs doing; press **Calibrate** and follow the wizard, drawing boxes on the screenshot of your game.
 3. Turn features on or off with the switches in the sidebar.
 4. For the skill notifier, open **Skill notifier**, set up the quickslot bar there (check that the boxes over the game sit on your quickslots), then **+ Add skill**.
