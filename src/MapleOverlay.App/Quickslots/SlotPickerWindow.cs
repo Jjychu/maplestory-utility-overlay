@@ -1,16 +1,11 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
 
-namespace MapleOverlay.Features.SkillNotifier;
-
-/// <summary>One slot the player picked, and its picture if the game could be captured.</summary>
-internal sealed record PickedSlot(QuickslotSlot Slot, TemplateImageData? Picture);
+namespace MapleOverlay.App.Quickslots;
 
 /// <summary>
 /// The quickslot grid as the game shows it (a picture of each cell when the game can be captured). Adding skills, the
@@ -20,6 +15,7 @@ internal sealed record PickedSlot(QuickslotSlot Slot, TemplateImageData? Picture
 internal sealed class SlotPickerWindow : Window
 {
     private readonly int _columns;
+    private readonly string _instructions;
     private readonly IReadOnlySet<QuickslotSlot> _watched;
     private readonly QuickslotSlot? _current;
     private readonly bool _adding;
@@ -31,12 +27,13 @@ internal sealed class SlotPickerWindow : Window
     private IReadOnlyDictionary<QuickslotSlot, TemplateImageData>? _pictures;
 
     internal SlotPickerWindow(
-        string title, int columns, IReadOnlyDictionary<QuickslotSlot, TemplateImageData>? pictures,
-        IReadOnlySet<QuickslotSlot> watched, QuickslotSlot? current, bool adding, int room,
+        SlotPickRequest request, int columns, IReadOnlyDictionary<QuickslotSlot, TemplateImageData>? pictures,
         Func<Task<IReadOnlyDictionary<QuickslotSlot, TemplateImageData>?>>? retake = null)
     {
-        (_columns, _pictures, _watched, _current, _adding, _room) = (columns, pictures, watched, current, adding, room);
-        Title = title;
+        (_columns, _pictures) = (columns, pictures);
+        (_instructions, _watched, _current, _adding, _room) =
+            (request.Hint, request.Taken, request.Current, request.Multiple, request.Room);
+        Title = request.Title;
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -54,7 +51,7 @@ internal sealed class SlotPickerWindow : Window
             Draw();
             again.IsEnabled = true;
         };
-        _add = new Button { MinWidth = 100, Visibility = adding ? Visibility.Visible : Visibility.Collapsed };
+        _add = new Button { MinWidth = 100, Visibility = _adding ? Visibility.Visible : Visibility.Collapsed };
         _add.SetResourceReference(StyleProperty, "Primary");
         _add.Click += (_, _) =>
         {
@@ -91,9 +88,8 @@ internal sealed class SlotPickerWindow : Window
     private void Draw()
     {
         _hint.Text = _pictures is null
-            ? "The game couldn't be captured, so the slots are only numbered. The banner will have no icon."
-            : (_adding ? "Click every skill you want to watch." : "Click the skill's slot.")
-              + " The picture becomes the banner icon, so pick while the skill is ready.";
+            ? "The game couldn't be captured, so the slots are only numbered. There will be no pictures."
+            : _instructions;
         _grid.Children.Clear();
         for (var row = 0; row < 2; row++)
         {
@@ -192,14 +188,4 @@ internal static class SlotPictures
         source.Freeze();
         return source;
     }
-}
-
-/// <summary>A saved <see cref="SkillIcon"/> as an image; nothing without one.</summary>
-internal sealed class SkillIconConverter : IValueConverter
-{
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is SkillIcon icon && icon.ToImage() is { } image ? SlotPictures.ToSource(image) : null;
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        throw new NotSupportedException();
 }

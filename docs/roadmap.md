@@ -94,7 +94,7 @@ Detect the boss HP bar in its calibrated region; publish `BossFightStarted`/`Bos
 In `Features/Rebuff`: player picks watched buffs and warn-before seconds per buff. During a boss fight, warn when a watched buff's timer falls under its threshold or the buff disappears. Uses shared alerts. Unit tests with fake events and clock.
 
 ### T17. Summon timers module (needs T15, T5)
-Added 2026-12-13. In `Features/Summons`, per [briefs/summon-timers.md](briefs/summon-timers.md). Do T15 first and prove the digits read at 720p before building the rest.
+Added 2026-12-13. In `Features/Summons`, per [briefs/summon-timers.md](briefs/summon-timers.md). Built 2026-12-13; the in-game check is left ([manual-tests/live-pipeline.md](manual-tests/live-pipeline.md)).
 
 ## Future ideas (not scheduled)
 

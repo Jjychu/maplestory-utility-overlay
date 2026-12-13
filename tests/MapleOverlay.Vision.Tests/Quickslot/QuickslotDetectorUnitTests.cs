@@ -67,7 +67,7 @@ public class QuickslotDetectorUnitTests
         var events = new RecordingPublisher();
 
         // Default threshold 180, re-arm below 165.
-        foreach (var (t, grey) in new (double, byte)[] { (0, 120), (1, 230), (2, 170), (3, 230), (4, 160), (5, 230) })
+        foreach (var (t, grey) in new (double, byte)[] { (0, 120), (1, 230), (2, 170), (3, 182), (4, 160), (5, 230) })
         {
             detector.Process(Frame(t, (CellA, grey)), events);
         }
@@ -75,6 +75,35 @@ public class QuickslotDetectorUnitTests
         Assert.Equal(
             [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5)],
             events.Events.Cast<SkillReady>().Select(e => e.Timestamp));
+    }
+
+    private static List<(double Seconds, bool Skipped)> Flashes(params byte[] greys)
+    {
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("a", CellA, ReadyLevel: 120)])));
+        var events = new RecordingPublisher();
+        for (var t = 0; t < greys.Length; t++)
+        {
+            detector.Process(Frame(t, (CellA, greys[t])), events);
+        }
+        return events.Events.OfType<SkillReady>().Select(e => (e.Timestamp.TotalSeconds, e.Skipped)).ToList();
+    }
+
+    [Fact]
+    public void A_flash_after_a_cooldown_is_not_a_skip_and_one_without_it_is()
+    {
+        // Cooldown (dark), flash, at rest, flash again with no cooldown between.
+        Assert.Equal([(2, false), (4, true)], Flashes(60, 60, 230, 120, 230));
+        // One dark frame is a key press, not a cooldown.
+        Assert.Equal([(2, true)], Flashes(120, 60, 230));
+    }
+
+    [Fact]
+    public void A_flash_that_restarts_while_fading_fires_again_as_a_skip()
+    {
+        Assert.Equal([(1, true), (3, true)], Flashes(120, 230, 200, 240, 210, 120));
+        // Rising over several frames and fading is one flash.
+        Assert.Equal([(1, true)], Flashes(120, 185, 215, 240, 225, 200, 185, 170, 120));
     }
 
     [Fact]

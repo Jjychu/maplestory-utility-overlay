@@ -20,6 +20,23 @@
             </StackPanel>
         </DockPanel>
 
+        <WrapPanel Margin="0,0,0,8">
+            <TextBlock Text="Preset" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Grid Width="170" VerticalAlignment="Center">
+                <ComboBox x:Name="PresetBox" SelectionChanged="OnPresetSelected"
+                          ToolTip="Skills and slots for one keybind preset. Pick the one you are using in game." />
+                <TextBox x:Name="PresetNameBox" Visibility="Collapsed" MaxLength="30"
+                         KeyDown="OnPresetNameKeyDown" LostKeyboardFocus="OnPresetNameLostFocus" />
+            </Grid>
+            <Button Content="✎" Style="{DynamicResource Plain}" Margin="6,0,8,0" ToolTip="Rename this preset"
+                    Click="OnRenamePresetClick" />
+            <Button x:Name="AddPresetButton" Content="+ New preset" Margin="0,0,6,0" Click="OnAddPresetClick"
+                    ToolTip="Adds a copy of this preset: then change the slots that differ" />
+            <Button x:Name="ClearPresetButton" Content="Clear preset" Margin="0,0,6,0" Click="OnClearPresetClick"
+                    ToolTip="Takes every skill out of this preset; other presets keep theirs" />
+            <Button x:Name="DeletePresetButton" Content="Delete preset" Click="OnDeletePresetClick" />
+        </WrapPanel>
+
         <Expander x:Name="BarSection" Style="{DynamicResource CardExpander}">
             <Expander.Header>
                 <WrapPanel>
@@ -110,23 +127,7 @@
 
                         <StackPanel>
                             <!-- This skill's own sound. -->
-                            <StackPanel IsEnabled="{Binding PlaySound}">
-                                <WrapPanel Margin="0,0,0,4">
-                                    <TextBlock Text="Sound" Width="90" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding SoundPath, Converter={x:Static local:SoundName.Converter}, TargetNullValue=Built-in}"
-                                               Width="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <Button Content="Choose file" Tag="{Binding}" Click="OnChooseSoundClick" Margin="0,0,6,0" />
-                                    <Button Content="Built-in" Tag="{Binding}" Click="OnBuiltInSoundClick" Margin="0,0,6,0" />
-                                    <Button Content="▶" Tag="{Binding}" Click="OnPlaySoundClick" ToolTip="Play it" />
-                                </WrapPanel>
-                                <DockPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Volume" Width="90" VerticalAlignment="Center" />
-                                    <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                               Text="{Binding SoundVolume, StringFormat=P0}" />
-                                    <Slider Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                            SmallChange="0.05" Value="{Binding SoundVolume}" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </StackPanel>
+                            <ContentControl IsEnabled="{Binding PlaySound}" Focusable="False" Loaded="OnSoundHostLoaded" />
 
                             <StackPanel IsEnabled="{Binding Glow}">
                                 <WrapPanel Margin="0,0,0,6">
@@ -136,40 +137,11 @@
                                     <CheckBox Content="Glow until used" Style="{DynamicResource Switch}" IsChecked="{Binding GlowUntilUsed}"
                                               VerticalAlignment="Center"
                                               ToolTip="Keep glowing until you use the skill. Stops at the latest after the limit under Glow." />
+                                    <CheckBox Content="Only on cooldown skip" Style="{DynamicResource Switch}" IsChecked="{Binding GlowOnSkipOnly}"
+                                              VerticalAlignment="Center" Margin="12,0,0,0"
+                                              ToolTip="Glow only when the skill skips its cooldown, not when it comes off cooldown. The banner and sound still play both times." />
                                 </WrapPanel>
-                                <WrapPanel Margin="0,0,0,4">
-                                    <TextBlock Text="Colour" Width="90" VerticalAlignment="Center" />
-                                    <ItemsControl ItemsSource="{x:Static local:SkillNotifierSettingsView.PresetColors}" Focusable="False">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Width="20" Height="20" Margin="2" Background="{Binding}" Tag="{Binding}"
-                                                        ToolTip="{Binding}" Click="OnColorClick" Template="{DynamicResource Swatch}" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <ItemsControl x:Name="RecentList" Focusable="False" Margin="8,0,0,0" Loaded="OnRecentLoaded">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Button Width="20" Height="20" Margin="2" Background="{Binding}" Tag="{Binding}"
-                                                        ToolTip="Recent: {Binding}" Click="OnColorClick" Template="{DynamicResource Swatch}" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <Button Content="Wheel..." Margin="8,0,8,0" Tag="{Binding}" Click="OnWheelClick" />
-                                    <Border Width="20" Height="20" CornerRadius="10" BorderBrush="{DynamicResource Theme.Text}"
-                                            BorderThickness="2" Background="{Binding GlowColor}" VerticalAlignment="Center"
-                                            ToolTip="{Binding GlowColor}" />
-                                </WrapPanel>
+                                <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
                                 <Expander Header="More options" Style="{DynamicResource SubExpander}" Margin="0,2,0,0">
                                     <StackPanel Margin="0,6,0,0">
                                     <DockPanel Margin="0,0,0,4">

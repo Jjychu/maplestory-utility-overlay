@@ -41,13 +41,13 @@ public class BannerAnchorTests
     }
 
     [Fact]
-    public void A_dragged_spot_is_kept_inside_the_window_and_custom_without_one_is_top_centre()
+    public void A_dragged_spot_is_kept_inside_the_window_and_custom_without_one_is_just_above_the_centre()
     {
         var off = BannerLayout.Anchor(1280, 720, M720, BannerPlacement.Custom, new PixelPoint(5000, -40));
         Assert.Equal(new PixelRect(1280 - 189, 0, 189, 42), off.Rect);
 
         var none = BannerLayout.Anchor(1280, 720, M720, BannerPlacement.Custom, custom: null);
-        Assert.Equal(BannerLayout.Anchor(1280, 720, M720, BannerPlacement.TopCenter, null), none);
+        Assert.Equal(BannerLayout.Anchor(1280, 720, M720, BannerPlacement.AboveCenter, null), none);
     }
 }
 
@@ -154,6 +154,7 @@ public class BannerPositionTests
     public void Dragging_saves_the_spot_in_the_overlay_layout_and_switches_to_custom_and_a_preset_snaps_back()
     {
         var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+        alerts.Set(new AlertSettings { BannerPlacement = BannerPlacement.TopCenter }); // the preset these expect
         var layoutSection = new InMemorySettingsSection(WidgetLayout.SectionKey);
         var position = new BannerPosition(alerts, new WidgetLayout(layoutSection));
         var preset = position.AnchorFor(Game);
@@ -191,7 +192,7 @@ public class BannerPositionTests
             Assert.Equal(1, plate.Opacity);
             Assert.Equal("Available", Assert.Single(((Grid)plate.Child).Children.OfType<TextBlock>()).Text);
             Assert.Single(((Grid)plate.Child).Children.OfType<Border>()); // the blank icon frame
-            var expected = BannerLayout.Position(new PixelRect(0, 0, 1280, 720), 189, 42, BannerPlacement.TopCenter, 1.25);
+            var expected = BannerLayout.Position(new PixelRect(0, 0, 1280, 720), 189, 42, BannerPlacement.AboveCenter, 1.25);
             Assert.Equal(expected, at);
             Assert.Contains('.', BannerPosition.LayoutKey); // module ids have no dots, so it can't clash with a widget
 

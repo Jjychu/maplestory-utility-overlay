@@ -32,6 +32,7 @@ public class BannerResizeTests
     public void The_scale_is_saved_with_the_banners_layout_entry_and_survives_placement_changes()
     {
         var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+        alerts.Set(new AlertSettings { BannerPlacement = BannerPlacement.TopCenter }); // the preset these expect
         var layoutSection = new InMemorySettingsSection(WidgetLayout.SectionKey);
         var position = new BannerPosition(alerts, new WidgetLayout(layoutSection));
         Assert.Equal(1, position.Scale); // nothing saved: 100 %
@@ -86,6 +87,7 @@ public class BannerResizeTests
         StaThread.Run(() =>
         {
             var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+            alerts.Set(new AlertSettings { BannerPlacement = BannerPlacement.TopCenter }); // the preset these expect
             var layoutSection = new InMemorySettingsSection(WidgetLayout.SectionKey);
             var item = new BannerEditItem(new BannerPosition(alerts, new WidgetLayout(layoutSection)));
             Assert.True(item.Resizable);

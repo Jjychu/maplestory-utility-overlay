@@ -9,6 +9,12 @@ public interface IAlertServices
 {
     IBannerService Banner { get; }
 
+    /// <summary>
+    /// The banner for summon warnings: looks and times like <see cref="Banner"/>, but with its own spot, moved in
+    /// edit-layout mode.
+    /// </summary>
+    IBannerService SummonBanner => Banner;
+
     IFlashService Flash { get; }
 
     ISoundService Sound { get; }
@@ -23,6 +29,18 @@ public interface IAlertServices
     /// caller can copy it to everything that keeps its own.
     /// </summary>
     object? CreateGlowSettingsView(object? extraOptions = null, Action<GlowSetting>? applyToAll = null) => null;
+
+    /// <summary>
+    /// The sound file and volume controls for <paramref name="choice"/> (a WPF element) to put on a settings page;
+    /// null where there are none.
+    /// </summary>
+    object? CreateSoundOptions(ISoundChoice choice) => null;
+
+    /// <summary>
+    /// The glow colour controls for <paramref name="choice"/> (presets, the recent colours and the colour wheel) to
+    /// put on a settings page; null where there are none.
+    /// </summary>
+    object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => null;
 
     /// <summary>The glow settings for all skills as they are now: where a skill's own settings start from.</summary>
     GlowTuning GlowDefaults => GlowTuning.From(new AlertSettings());

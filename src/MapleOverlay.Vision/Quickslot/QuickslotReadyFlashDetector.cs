@@ -30,6 +30,9 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 /// the threshold minus the re-arm margin. The optional last-5 s cooldown blink stays at or below the
 /// at-rest level, far under the threshold, so it never fires. A cell is not armed until it has been seen
 /// below the re-arm level, so an icon that is already bright when watching starts doesn't fire.
+/// A flash that restarts before it has faded (the skill used during it, skipping its cooldown again) also fires: the
+/// level falls by <see cref="RefreshRise"/> from its peak and then rises by as much. A flash is marked
+/// <see cref="SkillReady.Skipped"/> when the cell hasn't gone dark since the one before.
 /// From the flash on a cell is ready; when it then goes markedly dark (the cooldown overlay) for a few frames in a row,
 /// even while the flash is still fading if the cell's ready level is known, it publishes <see cref="SkillUsed"/> once
 /// (see <see cref="TrackUse"/>).
@@ -39,6 +42,9 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 public sealed class QuickslotReadyFlashDetector : IDetector
 {
     public const string DetectorId = "quickslot-ready-flash";
+
+    /// <summary>How far a fading flash must fall, and then rise again, to count as a new one.</summary>
+    public const double RefreshRise = 15;
 
     private readonly IQuickslotWatchSource _source;
     private readonly Dictionary<string, CellState> _states = new(StringComparer.Ordinal);
@@ -116,19 +122,24 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 state.Hold();
                 continue;
             }
+            TrackCooldown(frame, cell, state, config);
+            var refreshed = !state.Armed && state.Refreshed(mean, threshold);
             if (mean >= threshold)
             {
-                if (state.Armed)
+                if (state.Armed || refreshed)
                 {
+                    // Never dark since the last flash (and dark could have been told): the cooldown was skipped.
+                    var skipped = !state.HadCooldown && (state.RestLevel ?? cell.ReadyLevel) is not null;
                     state.Armed = false;
-                    state.MarkReady();
-                    events.Publish(new SkillReady(cell.SkillId, frame.Timestamp));
+                    state.MarkReady(mean);
+                    events.Publish(new SkillReady(cell.SkillId, frame.Timestamp, skipped));
                     continue; // the flash frame itself is never a use
                 }
             }
             else if (mean < threshold - config.RearmMargin)
             {
                 state.Armed = true;
+                state.FlashOver();
             }
 
             // From the ready flash on, a ready cell is watched for the cooldown darkening.
@@ -169,6 +180,20 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         if (state.Armed)
         {
             state.ReadyLevel = Math.Min(state.ReadyLevel ?? level, level);
+        }
+    }
+
+    // Whether the cooldown overlay has been on the cell since its last flash, watched whether or not it is ready.
+    private static void TrackCooldown(CapturedFrame frame, WatchedQuickslotCell cell, CellState state, QuickslotWatchConfig config)
+    {
+        if ((state.ReadyLevel ?? state.RestLevel ?? cell.ReadyLevel) is not { } rest
+            || QuickslotBrightness.MeanValue(frame, cell.Box) > rest * (1 - config.UsedDropShare))
+        {
+            state.CooldownFrames = 0;
+        }
+        else if (++state.CooldownFrames >= config.UsedFrames)
+        {
+            state.HadCooldown = true;
         }
     }
 
@@ -219,18 +244,55 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         /// <summary>Dark frames in a row while ready.</summary>
         public int DarkFrames { get; set; }
 
-        public void MarkReady()
+        /// <summary>The last ready level measured, kept through later flashes.</summary>
+        public double? RestLevel { get; private set; }
+
+        /// <summary>The cell has been dark for a while since its last flash.</summary>
+        public bool HadCooldown { get; set; }
+
+        /// <summary>Dark frames in a row, ready or not.</summary>
+        public int CooldownFrames { get; set; }
+
+        // The flash now showing: its highest level and the lowest since; 0 while there is none.
+        private double _peak;
+        private double _trough;
+
+        public void MarkReady(double brightness)
         {
             Ready = true;
+            RestLevel = ReadyLevel ?? RestLevel;
             ReadyLevel = null;
             DarkFrames = 0;
+            HadCooldown = false;
+            CooldownFrames = 0;
+            _peak = _trough = brightness;
         }
+
+        /// <summary>True if the fading flash has started again.</summary>
+        public bool Refreshed(double brightness, double threshold)
+        {
+            if (_peak <= 0)
+            {
+                return false;
+            }
+            if (brightness > _peak && _peak - _trough < RefreshRise)
+            {
+                _peak = _trough = brightness; // still rising
+                return false;
+            }
+            _trough = Math.Min(_trough, brightness);
+            return brightness >= threshold && _peak - _trough >= RefreshRise && brightness - _trough >= RefreshRise;
+        }
+
+        public void FlashOver() => _peak = 0;
 
         /// <summary>The bar is covered: nothing seen now counts, but a ready skill stays ready.</summary>
         public void Hold()
         {
             Armed = false;
             DarkFrames = 0;
+            CooldownFrames = 0;
+            _peak = 0;
         }
 
         /// <summary>Forget the state: the cell can't be seen (wrong frame size, off the frame).</summary>
@@ -240,6 +302,10 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             Ready = false;
             ReadyLevel = null;
             DarkFrames = 0;
+            RestLevel = null;
+            HadCooldown = false;
+            CooldownFrames = 0;
+            _peak = 0;
         }
     }
 }

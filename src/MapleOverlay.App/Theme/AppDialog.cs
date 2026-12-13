@@ -5,13 +5,13 @@ namespace MapleOverlay.App.Theme;
 
 /// <summary>
 /// The app's question box: dark, with buttons that name the action. Topmost, so it is in front of the game.
-/// Closing it any other way counts as the second button.
+/// Closing it any other way counts as the second button. Without a second button it only tells the player something.
 /// </summary>
 internal sealed class AppDialog : Window
 {
     private bool _confirmed;
 
-    internal AppDialog(string title, string message, string confirm, string cancel, bool danger = false)
+    internal AppDialog(string title, string message, string confirm, string? cancel, bool danger = false)
     {
         Title = title;
         Width = 400;
@@ -29,8 +29,9 @@ internal sealed class AppDialog : Window
             _confirmed = true;
             Close();
         };
-        Cancel = Button(cancel, null);
-        Cancel.IsCancel = true;
+        Cancel = Button(cancel ?? "", null);
+        Cancel.IsCancel = cancel is not null;
+        Confirm.IsCancel = cancel is null; // Esc closes a plain notice
         Cancel.Click += (_, _) => Close();
 
         Content = new StackPanel
@@ -39,7 +40,7 @@ internal sealed class AppDialog : Window
             Children =
             {
                 new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
-                Buttons(Cancel, Confirm),
+                cancel is null ? Buttons(Confirm) : Buttons(Cancel, Confirm),
             },
         };
         ContentRendered += (_, _) => Activate();
@@ -50,9 +51,21 @@ internal sealed class AppDialog : Window
     internal Button Cancel { get; }
 
     /// <summary>Shows the question (blocking). True if the player chose <paramref name="confirm"/>.</summary>
-    public static bool Ask(string title, string message, string confirm, string cancel, bool danger = false)
+    public static bool Ask(
+        string title, string message, string confirm, string cancel, bool danger = false, Window? owner = null) =>
+        Show(new AppDialog(title, message, confirm, cancel, danger), owner);
+
+    /// <summary>Shows a notice with an OK button (blocking).</summary>
+    public static void Tell(string title, string message, Window? owner = null) =>
+        Show(new AppDialog(title, message, "OK", cancel: null), owner);
+
+    private static bool Show(AppDialog dialog, Window? owner)
     {
-        var dialog = new AppDialog(title, message, confirm, cancel, danger);
+        if (owner is { IsVisible: true })
+        {
+            dialog.Owner = owner;
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        }
         dialog.ShowDialog();
         return dialog._confirmed;
     }

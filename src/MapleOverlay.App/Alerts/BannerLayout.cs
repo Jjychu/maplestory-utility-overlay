@@ -9,9 +9,22 @@ internal static class BannerLayout
     /// <summary>Gap between the banner and the edge of the area, in pixels at 100 % scale.</summary>
     public const int Margin = 24;
 
+    /// <summary>How far down the game window the two near-centre placements are.</summary>
+    public const double AboveCenterShare = 0.35;
+
+    public const double BelowCenterShare = 0.65;
+
     public static PixelPoint Position(PixelRect area, int width, int height, BannerPlacement placement, double scale = 1)
     {
         var margin = (int)Math.Round(Margin * (double.IsFinite(scale) && scale > 0 ? scale : 1));
+        if (placement is BannerPlacement.AboveCenter or BannerPlacement.BelowCenter)
+        {
+            // By the banner's middle, as a share of the height: close to the centre, clear of the character.
+            var share = placement == BannerPlacement.AboveCenter ? AboveCenterShare : BelowCenterShare;
+            return new PixelPoint(
+                Axis(area.X, area.Width, width, 1, margin),
+                area.Y + Math.Max(0, (int)Math.Round((area.Height * share) - (height / 2.0))));
+        }
         var (column, row) = placement switch
         {
             BannerPlacement.TopLeft => (0, 0),
@@ -41,7 +54,8 @@ internal static class BannerLayout
     /// <summary>Which band a placement's row is in: 0 top, 1 middle, 2 bottom.</summary>
     public static int Row(BannerPlacement placement) => placement switch
     {
-        BannerPlacement.MiddleLeft or BannerPlacement.Center or BannerPlacement.MiddleRight => 1,
+        BannerPlacement.MiddleLeft or BannerPlacement.Center or BannerPlacement.MiddleRight
+            or BannerPlacement.AboveCenter or BannerPlacement.BelowCenter => 1,
         BannerPlacement.BottomLeft or BannerPlacement.BottomCenter or BannerPlacement.BottomRight => 2,
         _ => 0,
     };
@@ -59,7 +73,7 @@ internal static class BannerLayout
     /// uses its own column and row; a custom position (<see cref="BannerPlacement.Custom"/> with a saved spot) is
     /// clamped inside the area and takes the column and row of the third of the area its centre is in, so a banner
     /// dragged to the right edge grows to the left and one near the bottom stacks upwards. Custom without a saved
-    /// spot is <see cref="BannerPlacement.TopCenter"/>.
+    /// spot is <see cref="BannerPlacement.AboveCenter"/>.
     /// </summary>
     public static BannerAnchor Anchor(
         int areaWidth, int areaHeight, BannerMetrics metrics, BannerPlacement placement, PixelPoint? custom, double scale = 1)
@@ -74,7 +88,7 @@ internal static class BannerLayout
         }
         if (placement == BannerPlacement.Custom || !Enum.IsDefined(placement))
         {
-            placement = BannerPlacement.TopCenter;
+            placement = BannerPlacement.AboveCenter;
         }
         var p = Position(new PixelRect(0, 0, areaWidth, areaHeight), w, h, placement, scale);
         return new BannerAnchor(new PixelRect(p.X, p.Y, w, h), Column(placement), Row(placement));

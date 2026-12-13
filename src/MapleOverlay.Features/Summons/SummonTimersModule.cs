@@ -1,0 +1,487 @@
+using System.ComponentModel;
+using System.Windows.Threading;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Events;
+
+namespace MapleOverlay.Features.Summons;
+
+/// <summary>
+/// Summon timers: warns a chosen number of seconds before Janus, Erda Shower or a class summon runs out, by the
+/// countdown read on the summon's buff icon (<see cref="BuffTimerRead"/>). Each warning time warns once per cast:
+/// banner and sound and, with a quickslot picked, a glow. The glow either starts at a warning and lasts until the
+/// summon is recast, or (<see cref="Summon.GlowWhenReady"/>) starts at the slot's <see cref="SkillReady"/> and lasts
+/// until <see cref="SkillUsed"/>; at most <see cref="GlowLimit"/> either way. The number going up means a recast, and so
+/// does the icon showing again once the time is out. Under 5 seconds and after the end the icon has no number, so the
+/// time is counted on from the last one read; an icon that goes away well before that was dismissed and warns no more.
+/// No overlay widget.
+/// </summary>
+/// <remarks>
+/// The warning is latched on the number, not on the icon appearing: the detectors are rebuilt on recalibration and
+/// resize, and the same cast must not warn twice.
+/// </remarks>
+public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, IQuickslotWatcher
+{
+    /// <summary>Keys the saved settings: never change it.</summary>
+    public const string ModuleId = "summon-timers";
+
+    public static readonly TimeSpan GlowLimit = TimeSpan.FromSeconds(60);
+
+    /// <summary>No more warnings this long after a summon ran out, however long it isn't recast.</summary>
+    public static readonly TimeSpan AfterEndLimit = TimeSpan.FromMinutes(5);
+
+    /// <summary>An icon gone with more than this left was dismissed, not run out.</summary>
+    private static readonly TimeSpan DismissedMargin = TimeSpan.FromSeconds(10);
+
+    private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>A reading this long after the last cast must have ended is a new cast, whatever its number.</summary>
+    private static readonly TimeSpan EndedSlack = TimeSpan.FromSeconds(2);
+
+    private const string FreshHint =
+        "Cast the summon and take its icon while it is completely fresh, before any timer number shows on it. "
+        + "Too quick to screenshot? Use \"Record\".";
+
+    private const string BoxTips = "Don't take the icon once a countdown number has appeared on it or it has darkened.";
+
+    private readonly Dictionary<string, Cast> _casts = new(StringComparer.Ordinal);
+
+    /// <summary>Summons whose glow this module started and hasn't stopped, with the slot it is on.</summary>
+    private readonly Dictionary<string, QuickslotSlot> _glowing = new(StringComparer.Ordinal);
+
+    private readonly List<IDisposable> _running = [];
+
+    /// <summary>Calibrated icons as last read: reading one loads the profile, and the page's sliders change often.</summary>
+    private readonly Dictionary<string, TemplateImageData?> _icons = new(StringComparer.Ordinal);
+    private IModuleContext? _context;
+    private TimeSpan? _lastSoundAt;
+    private bool _loading;
+
+    /// <summary>The preset whose summons are in use, to notice a switch.</summary>
+    private SummonPreset? _preset;
+
+    private readonly Func<TimeSpan, Action, IDisposable> _startTimer;
+
+    /// <param name="startTimer">Runs an action at an interval until disposed; null for a UI-thread timer.</param>
+    public SummonTimersModule(Func<TimeSpan, Action, IDisposable>? startTimer = null) =>
+        _startTimer = startTimer ?? StartDispatcherTimer;
+
+    public event EventHandler? CountdownIconsChanged;
+
+    public event EventHandler? QuickslotWatchesChanged;
+
+    /// <summary>The slots of summons whose glow waits for the skill to come off cooldown.</summary>
+    public IReadOnlyList<QuickslotWatch> QuickslotWatches => Settings.Summons
+        .Where(s => s is { Enabled: true, Glow: true, GlowWhenReady: true, Slot: not null })
+        .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Picture?.ToImage()))
+        .ToList();
+
+    public SummonSettings Settings { get; } = new();
+
+    public string Id => ModuleId;
+
+    public string DisplayName => "Summon timers";
+
+    public bool IsRunning => _running.Count > 0;
+
+    public IReadOnlyList<string> CountdownIconIds => Settings.Summons.Where(s => s.Enabled).Select(s => s.Id).ToList();
+
+    public bool OwnsIcon(string iconId) => iconId.StartsWith(SummonSettings.IconPrefix, StringComparison.Ordinal);
+
+    /// <summary>One icon per summon that is on, in the buff bar or favorites; nothing while none is. Read again each time.</summary>
+    public CalibrationRequirements CalibrationRequirements
+    {
+        get
+        {
+            var summons = Settings.Summons.Where(s => s.Enabled).ToList();
+            return summons.Count == 0
+                ? CalibrationRequirements.None
+                : new CalibrationRequirements(
+                    [
+                        new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
+                        new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+                    ],
+                    summons.Select(s => new IconRequirement(
+                        s.Id, $"{s.Name} icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites], FreshHint, BoxTips)));
+        }
+    }
+
+    public void Initialize(IModuleContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (_context is not null)
+        {
+            throw new InvalidOperationException("Initialize can only be called once.");
+        }
+        _context = context;
+        Load();
+        Settings.PropertyChanged += OnSettingsChanged;
+        if (context.Character is { } character)
+        {
+            character.Changed += OnCharacterChanged;
+        }
+        context.TemplateImages.Changed += OnScreenChanged;
+        context.Quickslots.Changed += OnScreenChanged;
+        Refresh();
+    }
+
+    public void Start()
+    {
+        var context = _context ?? throw new InvalidOperationException("Initialize must be called before Start.");
+        if (IsRunning)
+        {
+            return;
+        }
+        _running.Add(context.Events.Subscribe<BuffTimerRead>(OnTimerRead));
+        _running.Add(context.Events.Subscribe<SkillReady>(OnSkillReady));
+        _running.Add(context.Events.Subscribe<SkillUsed>(e => StopGlow(e.SkillId)));
+        _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
+        _running.Add(context.Events.Subscribe<BuffAppeared>(OnAppeared));
+        _running.Add(context.Events.Subscribe<BuffDisappeared>(OnDisappeared));
+        _running.Add(_startTimer(TickInterval, Tick));
+        Refresh();
+    }
+
+    public void Stop()
+    {
+        foreach (var item in Enumerable.Reverse(_running))
+        {
+            item.Dispose();
+        }
+        _running.Clear();
+        _casts.Clear();
+        _lastSoundAt = null;
+        StopAllGlows();
+    }
+
+    public object? CreateWidget() => null;
+
+    public object? CreateSettingsView() => new SummonSettingsView(
+        Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts,
+        _context?.Actions);
+
+    /// <summary>Fires the summon's alerts now (the settings page's Test button).</summary>
+    public void Test(Summon summon)
+    {
+        ArgumentNullException.ThrowIfNull(summon);
+        Alert(summon, summon.WarnSeconds, timestamp: null);
+    }
+
+    private void OnTimerRead(BuffTimerRead evt)
+    {
+        if (Settings.Find(evt.BuffId) is not { Enabled: true } summon)
+        {
+            return;
+        }
+        if (!_casts.TryGetValue(summon.Id, out var cast))
+        {
+            _casts[summon.Id] = cast = new Cast();
+        }
+        else if (evt.Remaining > cast.Remaining || evt.Timestamp - cast.At > cast.Remaining + EndedSlack)
+        {
+            cast.WarnedAt = null;
+            StopGlow(summon.Id);
+        }
+        cast.Remaining = evt.Remaining;
+        cast.At = evt.Timestamp;
+        cast.Quiet = false;
+
+        WarnIfDue(summon, cast, evt.Remaining, evt.Timestamp);
+    }
+
+    /// <summary>The warnings under 5 s, after the end and the repeats, which no reading comes for.</summary>
+    private void Tick()
+    {
+        if (_context is not { } context)
+        {
+            return;
+        }
+        var now = context.Clock.Now;
+        foreach (var (id, cast) in _casts.ToList())
+        {
+            var left = cast.Left(now);
+            if (!cast.Quiet && left >= -AfterEndLimit && Settings.Find(id) is { Enabled: true } summon)
+            {
+                WarnIfDue(summon, cast, left, now);
+            }
+        }
+    }
+
+    private void WarnIfDue(Summon summon, Cast cast, TimeSpan left, TimeSpan now)
+    {
+        // Readings can skip values (a covered number publishes nothing), so this is "at or under"; times passed
+        // together warn once. A time is covered once a warning fired at or under it.
+        var crossed = summon.WarnTimes.Select(s => TimeSpan.FromSeconds(s))
+            .Any(t => left <= t && (cast.WarnedAt is not { } warnedAt || t < warnedAt));
+        var repeat = summon.RepeatUntilRecast && cast.WarnedAt is { } last
+            && last - left >= TimeSpan.FromSeconds(summon.RepeatSeconds);
+        if (crossed || repeat)
+        {
+            cast.WarnedAt = left;
+            Alert(summon, (int)Math.Ceiling(left.TotalSeconds), now);
+        }
+    }
+
+    /// <summary>The icon showing again once its time is out is a recast, before any number can be read.</summary>
+    private void OnAppeared(BuffAppeared evt)
+    {
+        if (_casts.TryGetValue(evt.BuffId, out var cast) && cast.Left(evt.Timestamp) <= EndedSlack)
+        {
+            _casts.Remove(evt.BuffId);
+            StopGlow(evt.BuffId);
+        }
+    }
+
+    private void OnDisappeared(BuffDisappeared evt)
+    {
+        if (_casts.TryGetValue(evt.BuffId, out var cast) && cast.Left(evt.Timestamp) > DismissedMargin)
+        {
+            cast.Quiet = true;
+        }
+    }
+
+    /// <summary>The game can't be seen, so a recast couldn't be either: nothing more until a number is read again.</summary>
+    private void OnDetectionPaused(DetectionPaused evt)
+    {
+        foreach (var cast in _casts.Values)
+        {
+            cast.Quiet = true;
+        }
+        StopAllGlows();
+    }
+
+    private static IDisposable StartDispatcherTimer(TimeSpan interval, Action tick)
+    {
+        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = interval };
+        timer.Tick += (_, _) => tick();
+        timer.Start();
+        return new TimerStop(timer);
+    }
+
+    /// <summary>The slot came off cooldown: the glow of a summon set to wait for that.</summary>
+    private void OnSkillReady(SkillReady evt)
+    {
+        if (Settings.Find(evt.SkillId) is { Enabled: true, Glow: true, GlowWhenReady: true } summon)
+        {
+            Glow(summon, GlowLimit);
+        }
+    }
+
+    private void Glow(Summon summon, TimeSpan? length)
+    {
+        if (_context is { Alerts: { } alerts } context && summon.Slot is { } slot && context.Quickslots.Cell(slot) is { } cell)
+        {
+            alerts.Flash.Flash(cell, summon.Color, summon.GlowStyle, summon.Id, length);
+            _glowing[summon.Id] = slot;
+        }
+    }
+
+    private void Alert(Summon summon, int secondsLeft, TimeSpan? timestamp)
+    {
+        if (_context?.Alerts is not { } alerts)
+        {
+            return;
+        }
+        if (summon.ShowBanner)
+        {
+            var when = secondsLeft > 0 ? $"ending in {secondsLeft}s"
+                : secondsLeft == 0 ? "has ended"
+                : $"ended {-secondsLeft}s ago";
+            alerts.SummonBanner.Show($"{summon.Name} {when}", IconOf(summon.Id), summon.Id);
+        }
+        // A test glow has no recast to end it, so it gets the usual length.
+        if (summon.Glow && (timestamp is null || !summon.GlowWhenReady))
+        {
+            // Timed: its own length, on a test too.
+            Glow(summon, summon.UsesGlowSeconds ? TimeSpan.FromSeconds(summon.GlowSeconds)
+                : timestamp is null ? null : GlowLimit);
+        }
+        // Several warnings in the same frame play one sound.
+        if (summon.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
+        {
+            _lastSoundAt = timestamp;
+            alerts.Sound.Play(summon.SoundPath, summon.SoundVolume);
+        }
+    }
+
+    private void StopGlow(string id)
+    {
+        if (_glowing.Remove(id))
+        {
+            _context?.Alerts.Flash.Cancel(id);
+        }
+    }
+
+    private void StopAllGlows()
+    {
+        foreach (var id in _glowing.Keys.ToList())
+        {
+            StopGlow(id);
+        }
+    }
+
+    /// <summary>The calibration or the bar changed: the cells may be elsewhere.</summary>
+    private void OnScreenChanged(object? sender, EventArgs e)
+    {
+        StopAllGlows();
+        _icons.Clear();
+        Refresh();
+    }
+
+    private void OnCharacterChanged(object? sender, EventArgs e)
+    {
+        StopAllGlows();
+        _casts.Clear();
+        Load();
+        Refresh();
+        CountdownIconsChanged?.Invoke(this, EventArgs.Empty);
+        QuickslotWatchesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+        Save();
+        if (e.PropertyName != nameof(SummonSettings.Summons))
+        {
+            return;
+        }
+        // Presets share summon ids, on other slots: nothing may stay glowing across a switch.
+        if (!ReferenceEquals(_preset, Settings.Presets[Settings.ActivePreset]))
+        {
+            _preset = Settings.Presets[Settings.ActivePreset];
+            StopAllGlows();
+        }
+        foreach (var (id, slot) in _glowing.ToList())
+        {
+            if (Settings.Find(id) is not { Enabled: true, Glow: true } summon || summon.Slot != slot)
+            {
+                StopGlow(id);
+            }
+        }
+        foreach (var id in _casts.Keys.ToList())
+        {
+            if (Settings.Find(id) is not { Enabled: true })
+            {
+                _casts.Remove(id);
+            }
+        }
+        Refresh();
+        CountdownIconsChanged?.Invoke(this, EventArgs.Empty);
+        QuickslotWatchesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Refresh()
+    {
+        foreach (var summon in Settings.Summons)
+        {
+            var icon = IconOf(summon.Id);
+            summon.Icon = icon;
+            summon.IsMissing = summon.Enabled && icon is null;
+            summon.Status = !summon.Enabled ? "Off"
+                : icon is null ? "Not calibrated yet"
+                : $"Warns at {string.Join(", ", summon.WarnTimes)} s";
+        }
+    }
+
+    private TemplateImageData? IconOf(string id)
+    {
+        if (!_icons.TryGetValue(id, out var icon))
+        {
+            _icons[id] = icon = _context?.TemplateImages.Get(id);
+        }
+        return icon;
+    }
+
+    // With characters, the summons are the active character's; the counter and recent colours are shared.
+    private void Load()
+    {
+        var context = _context!;
+        _loading = true;
+        try
+        {
+            var shared = context.Settings.Get<SummonSharedSettings>();
+            var own = (context.Character?.Settings ?? context.Settings).Get<SummonCharacterSettings>();
+            Settings.NextSummonNumber = shared.NextSummonNumber;
+            Settings.RecentColors = shared.RecentColors;
+            Settings.Presets = own.Presets;
+            Settings.ActivePreset = own.ActivePreset;
+            _preset = Settings.Presets[Settings.ActivePreset];
+            Settings.Replace(own.Summons ?? []);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Save()
+    {
+        if (_context is not { } context)
+        {
+            return;
+        }
+        if (context.Character is not { } character)
+        {
+            // One section holds both.
+            context.Settings.Set(new Saved
+            {
+                NextSummonNumber = Settings.NextSummonNumber,
+                RecentColors = Settings.RecentColors,
+                Summons = [.. Settings.Summons],
+                Presets = Settings.Presets,
+                ActivePreset = Settings.ActivePreset,
+            });
+            return;
+        }
+        context.Settings.Set(new SummonSharedSettings
+        {
+            NextSummonNumber = Settings.NextSummonNumber,
+            RecentColors = Settings.RecentColors,
+        });
+        character.Settings.Set(new SummonCharacterSettings
+        {
+            Summons = [.. Settings.Summons],
+            Presets = Settings.Presets,
+            ActivePreset = Settings.ActivePreset,
+        });
+    }
+
+    private sealed class Saved
+    {
+        public int NextSummonNumber { get; set; }
+
+        public List<string> RecentColors { get; set; } = [];
+
+        public List<Summon> Summons { get; set; } = [];
+
+        public List<SummonPreset> Presets { get; set; } = [];
+
+        public int ActivePreset { get; set; }
+    }
+
+    private sealed class TimerStop(DispatcherTimer timer) : IDisposable
+    {
+        public void Dispose() => timer.Stop();
+    }
+
+    /// <summary>What is known about a summon's current cast.</summary>
+    private sealed class Cast
+    {
+        public TimeSpan Remaining { get; set; }
+
+        public TimeSpan At { get; set; }
+
+        /// <summary>The time left at the last warning; null before the first.</summary>
+        public TimeSpan? WarnedAt { get; set; }
+
+        /// <summary>No counting on: dismissed, or detection paused since the last reading.</summary>
+        public bool Quiet { get; set; }
+
+        /// <summary>The time left at <paramref name="now"/>, counted on from the last reading; below zero after the end.</summary>
+        public TimeSpan Left(TimeSpan now) => Remaining - (now - At);
+    }
+}

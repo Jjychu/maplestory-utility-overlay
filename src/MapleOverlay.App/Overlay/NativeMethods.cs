@@ -7,6 +7,7 @@ internal static class NativeMethods
 {
     public const int GWL_EXSTYLE = -20;
 
+    public const int WS_EX_TOPMOST = 0x00000008;
     public const int WS_EX_TRANSPARENT = 0x00000020;
     public const int WS_EX_TOOLWINDOW = 0x00000080;
     public const int WS_EX_APPWINDOW = 0x00040000;
@@ -16,6 +17,8 @@ internal static class NativeMethods
     public const int WM_MOUSEACTIVATE = 0x0021;
     public const int MA_NOACTIVATE = 3;
 
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
     public const uint SWP_NOOWNERZORDER = 0x0200;
@@ -82,13 +85,7 @@ internal static class NativeMethods
     }
 
     [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    public const uint MB_SETFOREGROUND = 0x00010000;
-    public const uint MB_TOPMOST = 0x00040000;
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxW")]
-    public static extern int MessageBox(IntPtr hWnd, string text, string caption, uint type);
+    public static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);

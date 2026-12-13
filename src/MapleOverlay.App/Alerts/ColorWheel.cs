@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using MapleOverlay.Core.Alerts;
 
-namespace MapleOverlay.Features.SkillNotifier;
+namespace MapleOverlay.App.Alerts;
 
 /// <summary>Hue around the circle, saturation outwards, brightness on a slider, and the colour as <c>#RRGGBB</c>.</summary>
 internal sealed class ColorWheel : StackPanel

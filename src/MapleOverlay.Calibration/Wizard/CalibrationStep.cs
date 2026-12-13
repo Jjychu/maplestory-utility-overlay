@@ -90,10 +90,12 @@ public static class CalibrationSteps
                 icon.IconId,
                 icon.DisplayName,
                 $"Click the {icon.DisplayName}{(icon.DisplayName.EndsWith(" icon", StringComparison.Ordinal) ? "" : " icon")}, inside the {places}."
-                    + (fatal ? " Too quick to screenshot? Use \"Record\"." : ""),
+                    + (fatal ? " Too quick to screenshot? Use \"Record\"." : "")
+                    + (icon.Hint is { } hint ? " " + hint : ""),
                 IsOptional: false,
                 icon.SearchRegionIds,
-                IconBoxAdvice + " " + FreshIconAdvice + (fatal ? " " + FatalCenterHint + " " + FatalRecordHint : "")));
+                IconBoxAdvice + " " + FreshIconAdvice + (fatal ? " " + FatalCenterHint + " " + FatalRecordHint : "")
+                    + (icon.Tips is { } tips ? " " + tips : "")));
         }
         return steps;
     }

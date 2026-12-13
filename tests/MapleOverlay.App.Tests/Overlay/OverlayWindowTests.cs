@@ -60,7 +60,7 @@ public class OverlayWindowTests
     }
 
     [Fact]
-    public void Widgets_without_content_show_only_in_edit_mode_and_widgets_can_be_rehosted()
+    public void Modules_without_a_widget_get_no_box_and_widgets_can_be_rehosted()
     {
         StaThread.Run(() =>
         {
@@ -70,13 +70,11 @@ public class OverlayWindowTests
             window.AddWidget("a", "Module a", widget, new PixelPoint(10, 20));
             window.AddWidget("b", "Module b", null, new PixelPoint(0, 0));
             var a = window.HostFor("a")!;
-            var b = window.HostFor("b")!;
             Assert.Equal(Visibility.Visible, a.Visibility);
             Assert.False(a.IsHitTestVisible);
-            Assert.Equal(Visibility.Collapsed, b.Visibility);
 
             window.SetEditMode(true);
-            Assert.Equal(Visibility.Visible, b.Visibility);
+            Assert.Null(window.HostFor("b"));
             Assert.True(a.IsHitTestVisible && a.IsEditing);
 
             window.RemoveWidget("a");
@@ -111,9 +109,7 @@ public class OverlayWindowTests
         {
             var window = new OverlayWindow();
             window.AddWidget("a", "Module a", new TextBlock { Text = "timer" }, new PixelPoint(10, 20), 2);
-            window.AddWidget("b", "Module b", null, new PixelPoint(0, 0));
             var a = window.HostFor("a")!;
-            var b = window.HostFor("b")!;
 
             Assert.Equal(2, a.Scale);
             var transform = Assert.IsType<System.Windows.Media.ScaleTransform>(a.ContentHost.LayoutTransform);
@@ -122,7 +118,6 @@ public class OverlayWindowTests
 
             window.SetEditMode(true);
             Assert.Equal(Visibility.Visible, a.Grip.Visibility);
-            Assert.Equal(Visibility.Collapsed, b.Grip.Visibility);
 
             a.SetResizing("96 x 96 px");
             Assert.True(a.IsResizing);

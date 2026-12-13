@@ -79,7 +79,8 @@ internal sealed class LivePipeline : IDisposable
     /// <param name="calibrationSettings">The global <c>calibration</c> section (the player's UI size).</param>
     public static LivePipeline Create(
         IClock clock, IEventPublisher events, IUiDispatcher ui, CalibrationProfileStore profiles, ISettingsSection calibrationSettings,
-        Func<QuickslotBarSetup?>? quickslotBar = null, Func<IReadOnlyList<QuickslotWatch>>? quickslotWatches = null)
+        Func<QuickslotBarSetup?>? quickslotBar = null, Func<IReadOnlyList<QuickslotWatch>>? quickslotWatches = null,
+        Func<CountdownIcons>? countdowns = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(events);
@@ -98,7 +99,7 @@ internal sealed class LivePipeline : IDisposable
             new CaptureServiceRunner(capture.Service, pipeline),
             new ProfileDetectorLoader(
                 profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches,
-                size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles)),
+                size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles), countdowns),
             pipeline,
             // An uncalibrated UI size still has to be watched, or switching to the calibrated one goes unnoticed.
             size => UiLayout.UiScalesDiffer(size) && quickslotBar?.Invoke() is not null);

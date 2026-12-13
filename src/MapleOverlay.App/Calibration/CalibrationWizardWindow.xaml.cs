@@ -7,7 +7,7 @@ using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Settings;
 using System.Windows.Threading;
-using TopmostMessageBox = MapleOverlay.App.Overlay.TopmostMessageBox;
+using MapleOverlay.App.Theme;
 
 namespace MapleOverlay.App.Calibration;
 
@@ -29,6 +29,7 @@ internal sealed partial class CalibrationWizardWindow : Window
     private double? _manualZoom; // null = fit to the window
     private bool _loading;
     private bool _pickedUiScale;
+    private (string StepId, bool Redraw)? _startAt;
     private FrameRecorder? _recorder;
     private RecordingBar? _recordingBar;
     private IDisposable? _stream;
@@ -99,7 +100,7 @@ internal sealed partial class CalibrationWizardWindow : Window
 
     /// <summary>Tells the player something after saving; replaced in tests so no dialog blocks.</summary>
     internal Action<string> Notify { get; set; } = message =>
-        TopmostMessageBox.Show(message, "Calibrate", MessageBoxButton.OK, MessageBoxImage.Information);
+        AppDialog.Tell("Calibrate", message);
 
     /// <summary>Raised after the profile was saved.</summary>
     public event EventHandler<CalibrationProfile>? Saved;
@@ -135,6 +136,39 @@ internal sealed partial class CalibrationWizardWindow : Window
         if (hadProgress)
         {
             SourceStatus.Text += " The size differs from the previous screenshot, so the boxes you drew no longer apply and the wizard started over.";
+        }
+    }
+
+    /// <summary>
+    /// Goes to the step with this id, now or once there is a screenshot. <paramref name="redraw"/> drops its saved
+    /// box, so it has to be taken again.
+    /// </summary>
+    internal void StartAt(string stepId, bool redraw)
+    {
+        _startAt = (stepId, redraw);
+        if (_session is { } session && session.Steps.Count > 0)
+        {
+            GoToStart(session);
+            Refresh();
+        }
+    }
+
+    private void GoToStart(CalibrationSession session)
+    {
+        if (_startAt is not { } start)
+        {
+            return;
+        }
+        _startAt = null;
+        var index = Enumerable.Range(0, session.Steps.Count).FirstOrDefault(i => session.Steps[i].Id == start.StepId, -1);
+        if (index < 0)
+        {
+            return;
+        }
+        session.GoTo(index);
+        if (start.Redraw)
+        {
+            session.ClearBox();
         }
     }
 
@@ -178,8 +212,17 @@ internal sealed partial class CalibrationWizardWindow : Window
             : new Rect(Left, Top, ActualWidth, ActualHeight);
         _recordingBar.Left = area.Left + ((area.Width - _recordingBar.Width) / 2);
         _recordingBar.Top = area.Top;
+        // While this window is still in front, so Windows lets it hand the game the focus.
+        var game = (_screenshots as IFrameStreamSource)?.BringGameToFront();
         Hide();
-        _recordingBar.Show();
+        if (game is { ClientBounds: { IsEmpty: false } bounds })
+        {
+            _recordingBar.ShowCenteredOver(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+        }
+        else
+        {
+            _recordingBar.Show(); // no game window: at the top of where this one was
+        }
     }
 
     private void OnRecord(object sender, RoutedEventArgs e)
@@ -343,6 +386,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             SourceStatus.Text += " Nothing needs calibrating for the modules you have enabled.";
             return;
         }
+        GoToStart(_session);
         Refresh();
         ZoomFit();
     }
@@ -354,8 +398,8 @@ internal sealed partial class CalibrationWizardWindow : Window
             return;
         }
         if (HasProgress
-            && TopmostMessageBox.Show("Changing this restarts the wizard and discards the boxes you've drawn. Continue?",
-                "Calibrate", MessageBoxButton.YesNo, MessageBoxImage.Question, this) != MessageBoxResult.Yes)
+            && !AppDialog.Ask("Calibrate", "Changing this restarts the wizard and discards the boxes you've drawn.",
+                "Restart", "Cancel", danger: true, owner: this))
         {
             return;
         }

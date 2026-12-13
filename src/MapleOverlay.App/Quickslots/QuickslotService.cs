@@ -116,6 +116,17 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
             });
     }
 
+    public async Task<IReadOnlyList<PickedSlot>> PickSlotsAsync(SlotPickRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var picker = new SlotPickerWindow(request, Columns, await CaptureCellsAsync().ConfigureAwait(true), CaptureCellsAsync)
+        {
+            Owner = System.Windows.Application.Current?.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive),
+        };
+        picker.ShowDialog();
+        return picker.Picked;
+    }
+
     public void ShowSetup() => SetupRequested?.Invoke();
 
     /// <summary>Saves the bar the player confirmed (and the UI size it was confirmed with).</summary>

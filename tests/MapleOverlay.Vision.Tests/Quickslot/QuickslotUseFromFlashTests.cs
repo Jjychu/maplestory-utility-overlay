@@ -49,7 +49,7 @@ public class QuickslotUseFromFlashTests
 
         Assert.Equal(new IOverlayEvent[]
         {
-            new SkillReady("a", TimeSpan.FromSeconds(1)),
+            new SkillReady("a", TimeSpan.FromSeconds(1), Skipped: true),
             new SkillUsed("a", TimeSpan.FromSeconds(3)),
         }, events);
     }
@@ -76,7 +76,7 @@ public class QuickslotUseFromFlashTests
     {
         var events = Run(140, 120, 250, 240, 220, 200, 180, 170, 160, 150, 145, 140, 140, 140, 140);
 
-        Assert.Equal([new SkillReady("a", TimeSpan.FromSeconds(1))], events);
+        Assert.Equal([new SkillReady("a", TimeSpan.FromSeconds(1), Skipped: true)], events);
     }
 
     [Fact]

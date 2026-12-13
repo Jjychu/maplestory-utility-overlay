@@ -9,6 +9,8 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 ## Features
 
 - **Fatal tracker:** when the Fatal buff appears, shows a 30-second countdown to the next trigger, with optional sound alerts.
+- **Keybind presets** (new, not yet tried in game): the skill notifier and summon timers keep their own set for each keybind preset you use.
+- **Summon timers** (new, not yet tried in game): warns you a few seconds before Janus, Erda Shower or a class summon runs out, with a banner, sound and optional glow on its quickslot.
 - **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound and/or a glow around its quickslot.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For the Fatal tracker you draw a few boxes on a screenshot of your game once per resolution.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu.

@@ -1,16 +1,11 @@
 using System.Collections.Specialized;
-using System.ComponentModel;
-using System.Globalization;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
-using Microsoft.Win32;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
@@ -21,17 +16,18 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly IQuickslots _quickslots;
     private readonly IAlertServices? _alerts;
     private readonly ICharacterData? _character;
-    private readonly List<ItemsControl> _recentLists = [];
+    private readonly IAppActions _actions;
+    private bool _fillingPresets;
 
     public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test, IQuickslots? quickslots = null,
-        ICharacterData? character = null, IAlertServices? alerts = null)
+        ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _test = test ?? throw new ArgumentNullException(nameof(test));
         _quickslots = quickslots ?? NoQuickslots.Instance;
         _alerts = alerts;
         _character = character;
-        Resources.Add("Swatch", SwatchTemplate());
+        _actions = actions ?? NoAppActions.Instance;
         InitializeComponent();
         DataContext = settings;
 
@@ -52,9 +48,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Refresh();
     }
 
-    /// <summary>Quick glow colours; the three colours last picked on the wheel follow them.</summary>
-    public static IReadOnlyList<string> PresetColors { get; } = ["#FFD54A", "#FF3B3B", "#FF4FD8", "#33B5FF", "#3BFF8C"];
-
     private SkillNotifierSettings Settings => (SkillNotifierSettings)DataContext;
 
     public void ShowSection(string section)
@@ -71,7 +64,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (on)
         {
             Settings.Skills.CollectionChanged += OnSkillsChanged;
-            Settings.PropertyChanged += OnSettingsChanged;
             _quickslots.Changed += OnBarChanged;
             if (_character is not null)
             {
@@ -81,7 +73,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         else
         {
             Settings.Skills.CollectionChanged -= OnSkillsChanged;
-            Settings.PropertyChanged -= OnSettingsChanged;
             _quickslots.Changed -= OnBarChanged;
             if (_character is not null)
             {
@@ -94,25 +85,100 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnBarChanged(object? sender, EventArgs e) => Refresh();
 
-    private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(SkillNotifierSettings.RecentColors))
-        {
-            _recentLists.ForEach(list => list.ItemsSource = Settings.RecentColors);
-        }
-    }
-
     private void Refresh()
     {
         NoSkillsText.Visibility = Settings.Skills.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         AddButton.IsEnabled = Settings.Skills.Count < SkillNotifierSettings.MaxSkills;
         BarSummary.Text = _quickslots.BarSummary ?? (_quickslots.IsSetUp ? $"{_quickslots.Columns} columns" : "Not set up");
         BarSummary.SetResourceReference(TextBlock.ForegroundProperty, _quickslots.IsSetUp ? "Theme.Muted" : "Theme.Warn");
+        FillPresets();
         if (_character is not null)
         {
             CharacterText.Text = $"Skills of {_character.Name}";
             CharacterText.Visibility = Visibility.Visible;
         }
+    }
+
+    private void FillPresets()
+    {
+        _fillingPresets = true;
+        try
+        {
+            PresetBox.ItemsSource = Settings.Presets.Select(p => p.Name).ToList();
+            PresetBox.SelectedIndex = Settings.ActivePreset;
+            AddPresetButton.IsEnabled = Settings.Presets.Count < SkillNotifierSettings.MaxPresets;
+            DeletePresetButton.IsEnabled = Settings.Presets.Count > 1;
+            ClearPresetButton.IsEnabled = Settings.Skills.Count > 0;
+        }
+        finally
+        {
+            _fillingPresets = false;
+        }
+    }
+
+    private void OnPresetSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_fillingPresets && PresetBox.SelectedIndex >= 0)
+        {
+            Settings.SelectPreset(PresetBox.SelectedIndex);
+            Refresh();
+        }
+    }
+
+    private void OnAddPresetClick(object sender, RoutedEventArgs e)
+    {
+        Settings.AddPreset();
+        Refresh();
+    }
+
+    private void OnClearPresetClick(object sender, RoutedEventArgs e)
+    {
+        if (_actions.Confirm("Clear preset", $"Remove every skill from the preset \"{Settings.PresetName}\"?", "Clear"))
+        {
+            Settings.ClearPreset();
+            Refresh();
+        }
+    }
+
+    private void OnDeletePresetClick(object sender, RoutedEventArgs e)
+    {
+        if (_actions.Confirm("Delete preset", $"Delete the preset \"{Settings.PresetName}\" and its skill settings?", "Delete"))
+        {
+            Settings.RemovePreset();
+            Refresh();
+        }
+    }
+
+    private void OnRenamePresetClick(object sender, RoutedEventArgs e)
+    {
+        PresetNameBox.Text = Settings.PresetName;
+        PresetNameBox.Visibility = Visibility.Visible;
+        PresetBox.Visibility = Visibility.Hidden;
+        PresetNameBox.Focus();
+        PresetNameBox.SelectAll();
+    }
+
+    private void OnPresetNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            EndPresetRename();
+            e.Handled = true;
+        }
+    }
+
+    private void OnPresetNameLostFocus(object sender, KeyboardFocusChangedEventArgs e) => EndPresetRename();
+
+    private void EndPresetRename()
+    {
+        if (PresetNameBox.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        PresetNameBox.Visibility = Visibility.Collapsed;
+        PresetBox.Visibility = Visibility.Visible;
+        Settings.PresetName = PresetNameBox.Text;
+        FillPresets();
     }
 
     /// <summary>Copies one of the glow settings at the top to every skill on the page.</summary>
@@ -230,17 +296,12 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private async Task<IReadOnlyList<PickedSlot>> PickAsync(string title, QuickslotSlot? current, bool adding, int room)
+    private Task<IReadOnlyList<PickedSlot>> PickAsync(string title, QuickslotSlot? current, bool adding, int room)
     {
-        var pictures = await _quickslots.CaptureCellsAsync();
         var watched = Settings.Skills.Where(s => s.Slot is not null).Select(s => s.Slot!.Value).ToHashSet();
-        var picker = new SlotPickerWindow(
-            title, _quickslots.Columns, pictures, watched, current, adding, room, _quickslots.CaptureCellsAsync)
-        {
-            Owner = Window.GetWindow(this),
-        };
-        picker.ShowDialog();
-        return picker.Picked;
+        var hint = (adding ? "Click every skill you want to watch." : "Click the skill's slot.")
+            + " The picture becomes the banner icon, so pick while the skill is ready.";
+        return _quickslots.PickSlotsAsync(new SlotPickRequest(title, hint, watched, current, adding, room));
     }
 
     private async void OnPickSlotClick(object sender, RoutedEventArgs e)
@@ -320,35 +381,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private void OnChooseSoundClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { Tag: WatchedSkill skill })
-        {
-            return;
-        }
-        var dialog = new OpenFileDialog { Filter = "Sound files (*.wav;*.mp3)|*.wav;*.mp3|All files|*.*", Title = "Choose an alert sound" };
-        if (dialog.ShowDialog() == true)
-        {
-            skill.SoundPath = dialog.FileName;
-        }
-    }
-
-    private void OnBuiltInSoundClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: WatchedSkill skill })
-        {
-            skill.SoundPath = null;
-        }
-    }
-
-    private void OnPlaySoundClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: WatchedSkill skill })
-        {
-            _alerts?.Sound.Play(skill.SoundPath, skill.SoundVolume);
-        }
-    }
-
     /// <summary>Back to the glow style for all skills and the default colour; the other choices are kept.</summary>
     private void OnResetGlowClick(object sender, RoutedEventArgs e)
     {
@@ -362,90 +394,19 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private void OnRecentLoaded(object sender, RoutedEventArgs e)
+    private void OnSoundHostLoaded(object sender, RoutedEventArgs e)
     {
-        var list = (ItemsControl)sender;
-        list.ItemsSource = Settings.RecentColors;
-        if (!_recentLists.Contains(list))
+        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            _recentLists.Add(list);
-            list.Unloaded += (_, _) => _recentLists.Remove(list);
+            host.Content = _alerts?.CreateSoundOptions(skill);
         }
     }
 
-    private void OnColorClick(object sender, RoutedEventArgs e)
+    private void OnColorHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string color } element && FindSkill(element) is { } skill)
+        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            skill.GlowColor = color;
+            host.Content = _alerts?.CreateColorOptions(skill, Settings);
         }
     }
-
-    /// <summary>Opens the colour wheel under the button; the colour it ends on joins the recent ones.</summary>
-    private void OnWheelClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: WatchedSkill skill } button)
-        {
-            return;
-        }
-        var wheel = new ColorWheel();
-        wheel.Show(skill.Color);
-        string? picked = null;
-        wheel.Picked += color => skill.GlowColor = picked = color;
-        var box = new Border { Child = wheel, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
-        box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
-        box.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
-        var popup = new Popup
-        {
-            PlacementTarget = button,
-            Placement = PlacementMode.Bottom,
-            StaysOpen = false,
-            AllowsTransparency = true,
-            Child = box,
-        };
-        popup.Closed += (_, _) =>
-        {
-            if (picked is not null)
-            {
-                Settings.RememberColor(picked);
-            }
-        };
-        popup.IsOpen = true;
-    }
-
-    /// <summary>A round button showing its background colour.</summary>
-    private static ControlTemplate SwatchTemplate()
-    {
-        var circle = new FrameworkElementFactory(typeof(Border));
-        circle.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
-        circle.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        circle.SetValue(Border.BorderBrushProperty, Brushes.Gray);
-        circle.SetBinding(Border.BackgroundProperty, new Binding(nameof(Background)) { RelativeSource = RelativeSource.TemplatedParent });
-        return new ControlTemplate(typeof(Button)) { VisualTree = circle };
-    }
-
-    /// <summary>The watched skill whose row contains <paramref name="element"/>.</summary>
-    private static WatchedSkill? FindSkill(DependencyObject? element)
-    {
-        for (; element is not null; element = VisualTreeHelper.GetParent(element))
-        {
-            if (element is FrameworkElement { DataContext: WatchedSkill skill })
-            {
-                return skill;
-            }
-        }
-        return null;
-    }
-}
-
-/// <summary>A sound file's path as its file name.</summary>
-public sealed class SoundName : IValueConverter
-{
-    public static SoundName Converter { get; } = new();
-
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is string path ? Path.GetFileName(path) : "Built-in";
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        throw new NotSupportedException();
 }

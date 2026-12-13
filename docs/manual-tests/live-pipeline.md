@@ -38,7 +38,7 @@ Record the result of each line (pass / fail / notes).
 
 ## Edit-layout resize
 
-- [ ] Tray > Edit layout: every widget (and placeholder-less modules' labels) shows an orange label; widgets with content also show a square grip in the bottom-right corner. The banner says to drag the corner handle to resize.
+- [ ] Tray > Edit layout: every widget shows an orange label (features without a widget have no box) and a square grip in the bottom-right corner. The banner says to drag the corner handle to resize.
 - [ ] Drag the Fatal widget's grip: the widget scales with its aspect ratio kept, the outline thickens, the grip turns white and the label shows the size in pixels and percent. The pixel-art icon stays crisp (no blur), the digits stay sharp.
 - [ ] Try it at the smallest (about 50%), the default and the largest (about 400%, limited by the screen edge) sizes: it never goes off the right/bottom edge of the game, and the widget stays inside the game window after release.
 - [ ] Drag the widget body: it still moves. Click the game through the overlay after leaving edit mode (Done and tray toggle both work): clicks reach the game again.
@@ -52,7 +52,7 @@ Record the result of each line (pass / fail / notes).
 - [ ] "Test 3 banners" with "When several banners show" = Stacked: three banners appear 0.5 s apart one under the other; as each leaves it fades out first, then the ones below slide up smoothly (no jump).
 - [ ] Same with "Slight overlap": each newer banner sits a little lower over the one before, with a strip of the earlier one still showing; leaving banners fade and the rest slide.
 - [ ] Same with "On top": each new banner takes the same spot and the one before fades away under it; only one is left.
-- [ ] Tray > Edit layout: an "Alert banner" placeholder ("Available" with a blank icon frame, orange outline and name tag, resize grip in the bottom-right corner) shows at the banner's current spot. Drag it somewhere (also under the instructions bar at the top): on Done, Skill notifier page shows "Custom" and "Test banner" appears exactly where the placeholder was.
+- [ ] Tray > Edit layout: a "Skill notifier banner" placeholder ("Available" with a blank icon frame, orange outline and name tag, resize grip in the bottom-right corner) shows at the banner's current spot. Drag it somewhere (also under the instructions bar at the top): on Done, Skill notifier page shows "Custom" and "Test banner" appears exactly where the placeholder was.
 - [ ] Drag it near the right edge: wider banners line up on their right edge; near the bottom: stacked banners grow upwards from the spot.
 - [ ] Drag the placeholder's grip: it scales with its aspect ratio kept between about 50% and 400%, the tag shows `W x H px (N%)`, and it never runs off the right/bottom edge. On release (with a centred or bottom/right preset) it jumps to where the banner of that size will be. "Test banner" and "Test 3 banners" then show banners of that size with sharp text, in Stacked, Slight overlap (offset grows with the size) and On top.
 - [ ] Resize, then pick another preset and drag it to a custom spot: the size is kept each time. Quit and restart: size and spot are kept. An old settings file with no banner scale shows banners at the normal size.
@@ -198,6 +198,38 @@ Needs a watched skill with its slot picked (Skill notifier page) and its glow on
 - [ ] General: every option is kept after a restart; add and remove a "Don't ask at" size; delete a calibration (it asks first); "Check now"; "Save debug screenshot" writes two PNGs to Pictures\MapleOverlay.
 - [ ] Popups (new character, delete, calibrate, administrator) are dark, readable and do what their buttons say.
 - [ ] Drag the window to its smallest size: nothing is cut off on any page.
+
+## Keybind presets
+
+- [ ] Skills from before presets are all there under "Preset 1".
+- [ ] "+ New preset" copies the skills; change a slot in it, switch back and forth: each keeps its own slots, and alerts follow the preset shown, with no glow left over.
+- [ ] The same on the Summon timers page, which has its own presets; "Clear preset" empties only the one shown.\n- [ ] Rename and delete a preset; restart the app: names, skills and the chosen preset are kept. Switch character: its own presets.
+
+## Summon timers
+
+Calibrate with the summons out. Turn on the debug view to see the icon scores.
+
+- [ ] With every summon off, nothing about them is asked for. Turn on Janus and Erda Shower and add a class summon: "Calibrate the icons" opens the wizard with a step for each; box them (use "Record" if needed). Test on each card shows the banner, sound and (with a slot picked) glow.
+- [ ] Each summon warns once per warning time (add 30 s and 5 s to one), within about 1 s, in the buff bar and in the favorites panel; at 720p and at 1440p.
+- [ ] Above a minute and below, and with the game's all-seconds setting on: the warning still comes at the right time (try a warning time over 60 s).
+- [ ] Recast before the warning and after it: exactly one warning for the new cast.
+- [ ] No warning from a buff with a small corner number, or from a summon dismissed before its warning time.
+- [ ] The glow is on the picked slot from the warning, stops on recast, and stops when detection pauses, the game loses focus, the character is switched, the summon or the feature is switched off, or after 60 s.
+- [ ] With "Glow when: it's off cooldown", nothing glows at the warning; the slot glows when it comes off cooldown and stops when the skill is used.
+- [ ] "Move banner" shows a "Summon banner" placeholder apart from the skill banner; it stays where dragged, and "Reset positions" puts it back.
+- [ ] With "Same, or until a set time passes", the glow stops after that time, or sooner on recast. Without a slot picked the glow chip and glow options are greyed out. In edit layout "Summon ending" is not cut off.
+- [ ] With a warning at 2 s and one at -5 s: both fire about on time. With "Repeat until recast" the banner repeats and stops as soon as you recast; dismissing a summon early, or minimizing the game, gives no later warnings.
+- [ ] In the wizard, "Record" brings MapleStory to the front (also when minimized) with the Stop bar in the middle of the game; Stop brings the wizard back.
+- [ ] With the settings window open over the game, one click on the game puts the game on top; try several times. Alt+Tab back to the settings window: it comes to the front.
+- [ ] Quick menu: hold ↓ or ↑: one step at once, then after a short pause it keeps moving steadily until released. Open the menu while still holding an arrow from walking: the selection doesn't move.
+- [ ] With the game in focus and a widget showing where the settings window will open, open settings from the tray and from the quick menu: the window is over the widget at once, without moving it.
+- [ ] "Only on cooldown skip": a normal cooldown ending shows the banner but no glow; a skipped cooldown glows. Use the skill again while the flash is fading: it alerts again, once. A single flash never alerts twice.
+- [ ] "Recalibrate icon" opens the wizard on that summon's step with no box; the new icon is the one shown and matched after saving.
+- [ ] A large game window over the buffs around the warning time: note whether the warning is late or missing, and that uncovering gives no second one.
+- [ ] Switch character: its own summon settings; Janus and Erda Shower are not asked to be boxed again. At another resolution or ratio they are.
+- [ ] Recalibrate or resize the window while a summon is under its warning time: no second warning.
+- [ ] Skill notifier page after this change: per-skill sound, volume, colours (presets, recent, wheel) and the slot picker ("+ Add skill", "Change") work as before.
+- [ ] Cost: with several summons on and none out, note the debug view's milliseconds per frame.
 
 ## Window order
 

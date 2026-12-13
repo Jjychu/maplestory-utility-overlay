@@ -32,6 +32,19 @@ public class FixedIconBoxTests
     }
 
     [Fact]
+    public void A_module_can_add_its_own_words_to_an_icon_step()
+    {
+        var requirements = new CalibrationRequirements(
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff bar")],
+            [new IconRequirement("summon-janus", "Janus icon", [KnownRegions.BuffBar], "Cast it first.", "Box it early.")]);
+
+        var step = CalibrationSteps.Build(requirements)[^1];
+
+        Assert.Equal("Click the Janus icon, inside the Buff bar. Cast it first.", step.Instructions);
+        Assert.EndsWith(" Box it early.", step.Tips);
+    }
+
+    [Fact]
     public void Placing_GivesABoxOfTheExpectedSize_CenteredOnTheClick()
     {
         var s = AtIconStep();

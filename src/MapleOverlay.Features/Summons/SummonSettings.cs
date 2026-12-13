@@ -1,0 +1,704 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+
+namespace MapleOverlay.Features.Summons;
+
+/// <summary>One more time a summon warns at, besides <see cref="Summon.WarnSeconds"/>.</summary>
+public sealed class SummonWarning : INotifyPropertyChanged
+{
+    private int _seconds = Summon.DefaultExtraWarnSeconds;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public int Seconds
+    {
+        get => _seconds;
+        set
+        {
+            var clamped = Math.Clamp(value, Summon.MinWarnSeconds, Summon.MaxWarnSeconds);
+            if (clamped != _seconds)
+            {
+                _seconds = clamped;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Seconds)));
+            }
+        }
+    }
+}
+
+/// <summary>The picked quickslot's picture while ready: what its ready flash is measured against.</summary>
+public sealed class SlotPicture
+{
+    public int Width { get; set; }
+
+    public int Height { get; set; }
+
+    public byte[] Bgra { get; set; } = [];
+
+    public static SlotPicture? From(TemplateImageData? image) =>
+        image is null ? null : new SlotPicture { Width = image.Width, Height = image.Height, Bgra = image.Bgra.ToArray() };
+
+    public TemplateImageData? ToImage() =>
+        Width > 0 && Height > 0 && Bgra.Length == Width * Height * 4 ? new TemplateImageData(Width, Height, Bgra) : null;
+}
+
+/// <summary>One summon the player can be warned about, and how. Its icon is calibrated under <see cref="Id"/>.</summary>
+public sealed class Summon : ISoundChoice, IGlowColorChoice
+{
+    /// <summary>Below zero: that long after the summon ran out, if it wasn't recast.</summary>
+    public const int MinWarnSeconds = -30;
+    public const int MaxWarnSeconds = 30;
+    public const int MinRepeatSeconds = 3;
+    public const int MaxRepeatSeconds = 30;
+    public const int DefaultRepeatSeconds = 10;
+    public const int DefaultWarnSeconds = 10;
+    public const int DefaultExtraWarnSeconds = 20;
+    public const int MaxExtraWarnings = 3;
+    public const int DefaultGlowSeconds = 5;
+
+    /// <summary>No glow outlasts this, whatever ends it.</summary>
+    public const int MaxGlowSeconds = 60;
+    public const int MaxNameLength = 40;
+
+    private string _id = "";
+    private string _name = "";
+    private bool _enabled;
+    private int _warnSeconds = DefaultWarnSeconds;
+    private bool _showBanner = true;
+    private bool _playSound = true;
+    private string? _soundPath;
+    private double _soundVolume = SoundDefaults.Volume;
+    private bool _glow = true;
+    private string _glowColor = AlertColor.DefaultGlow.ToHex();
+    private GlowStyle? _glowStyle;
+    private QuickslotSlot? _slot;
+    private string _status = "";
+    private bool _isMissing;
+    private TemplateImageData? _icon;
+    private bool _glowWhenReady;
+    private bool _glowTimed;
+    private int _glowSeconds = DefaultGlowSeconds;
+    private bool _repeatUntilRecast;
+    private int _repeatSeconds = DefaultRepeatSeconds;
+    private SlotPicture? _picture;
+
+    public Summon() => ExtraWarnings.CollectionChanged += OnWarningsChanged;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string Id
+    {
+        get => _id;
+        set => Set(ref _id, value ?? "");
+    }
+
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            var trimmed = (value ?? "").Trim();
+            if (trimmed.Length > 0)
+            {
+                Set(ref _name, trimmed[..Math.Min(trimmed.Length, MaxNameLength)]);
+            }
+        }
+    }
+
+    /// <summary>Off until the player turns it on: an enabled summon needs its icon calibrated.</summary>
+    public bool Enabled
+    {
+        get => _enabled;
+        set
+        {
+            if (Set(ref _enabled, value))
+            {
+                Raise(nameof(CanToggleGlow));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Warn when this many seconds are left. The game shows no number under 5, so from there on the time is counted
+    /// from the last number read.
+    /// </summary>
+    public int WarnSeconds
+    {
+        get => _warnSeconds;
+        set => Set(ref _warnSeconds, Math.Clamp(value, MinWarnSeconds, MaxWarnSeconds));
+    }
+
+    /// <summary>More times to warn at, up to <see cref="MaxExtraWarnings"/>; each warns once per cast.</summary>
+    public ObservableCollection<SummonWarning> ExtraWarnings { get; } = [];
+
+    /// <summary>For loading: System.Text.Json needs a setter.</summary>
+    [JsonInclude]
+    [JsonPropertyName("MoreWarnings")]
+    public List<int> MoreWarnings
+    {
+        get => ExtraWarnings.Select(w => w.Seconds).ToList();
+        private set
+        {
+            ExtraWarnings.Clear();
+            foreach (var seconds in (value ?? []).Take(MaxExtraWarnings))
+            {
+                ExtraWarnings.Add(new SummonWarning { Seconds = seconds });
+            }
+        }
+    }
+
+    /// <summary>Every time it warns at, longest first.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<int> WarnTimes => [.. MoreWarnings.Append(WarnSeconds).Distinct().OrderDescending()];
+
+    [JsonIgnore]
+    public bool CanAddWarning => ExtraWarnings.Count < MaxExtraWarnings;
+
+    public void AddWarning()
+    {
+        if (CanAddWarning)
+        {
+            ExtraWarnings.Add(new SummonWarning());
+        }
+    }
+
+    /// <summary>After the first warning of a cast, warn again every <see cref="RepeatSeconds"/> until recast.</summary>
+    public bool RepeatUntilRecast
+    {
+        get => _repeatUntilRecast;
+        set => Set(ref _repeatUntilRecast, value);
+    }
+
+    public int RepeatSeconds
+    {
+        get => _repeatSeconds;
+        set => Set(ref _repeatSeconds, Math.Clamp(value, MinRepeatSeconds, MaxRepeatSeconds));
+    }
+
+    public bool ShowBanner
+    {
+        get => _showBanner;
+        set => Set(ref _showBanner, value);
+    }
+
+    public bool PlaySound
+    {
+        get => _playSound;
+        set => Set(ref _playSound, value);
+    }
+
+    public string? SoundPath
+    {
+        get => _soundPath;
+        set => Set(ref _soundPath, string.IsNullOrWhiteSpace(value) ? null : value);
+    }
+
+    public double SoundVolume
+    {
+        get => _soundVolume;
+        set => Set(ref _soundVolume, SoundDefaults.Clamp(value));
+    }
+
+    /// <summary>Glow on <see cref="Slot"/>, when <see cref="GlowWhenReady"/> says; does nothing without a slot.</summary>
+    public bool Glow
+    {
+        get => _glow;
+        set
+        {
+            if (Set(ref _glow, value))
+            {
+                Raise(nameof(GlowOptionsOn));
+            }
+        }
+    }
+
+    /// <summary>A glow needs a slot to be on: without one its switch is greyed out.</summary>
+    [JsonIgnore]
+    public bool CanToggleGlow => Enabled && Slot is not null;
+
+    /// <summary>Whether the glow's own options mean anything.</summary>
+    [JsonIgnore]
+    public bool GlowOptionsOn => Glow && Slot is not null;
+
+    /// <summary>
+    /// False: the glow starts at each warning and lasts until a recast. True: it starts when the slot comes off
+    /// cooldown and lasts until the skill is used, for summons whose cooldown outlasts them.
+    /// </summary>
+    public bool GlowWhenReady
+    {
+        get => _glowWhenReady;
+        set
+        {
+            if (Set(ref _glowWhenReady, value))
+            {
+                RaiseGlowMode();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The glow of a warning also ends after <see cref="GlowSeconds"/> without a recast. No effect with
+    /// <see cref="GlowWhenReady"/>.
+    /// </summary>
+    public bool GlowTimed
+    {
+        get => _glowTimed;
+        set
+        {
+            if (Set(ref _glowTimed, value))
+            {
+                RaiseGlowMode();
+            }
+        }
+    }
+
+    public int GlowSeconds
+    {
+        get => _glowSeconds;
+        set => Set(ref _glowSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
+    }
+
+    /// <summary>What the "Glow when" box binds to: <c>recast</c>, <c>timed</c> or <c>ready</c>.</summary>
+    [JsonIgnore]
+    public string GlowMode
+    {
+        get => GlowWhenReady ? "ready" : GlowTimed ? "timed" : "recast";
+        set
+        {
+            GlowTimed = value == "timed";
+            GlowWhenReady = value == "ready";
+        }
+    }
+
+    [JsonIgnore]
+    public bool UsesGlowSeconds => GlowMode == "timed";
+
+    public SlotPicture? Picture
+    {
+        get => _picture;
+        set => Set(ref _picture, value);
+    }
+
+    public string GlowColor
+    {
+        get => _glowColor;
+        set => Set(ref _glowColor, AlertColor.TryParse(value, out var color) ? color.ToHex() : AlertColor.DefaultGlow.ToHex());
+    }
+
+    /// <summary>Null: the style chosen for all skills.</summary>
+    [JsonConverter(typeof(LenientOptionalGlowStyleConverter))]
+    public GlowStyle? GlowStyle
+    {
+        get => _glowStyle;
+        set
+        {
+            if (Set(ref _glowStyle, value))
+            {
+                Raise(nameof(GlowStyleChoice));
+            }
+        }
+    }
+
+    public QuickslotSlot? Slot
+    {
+        get => _slot;
+        set
+        {
+            if (Set(ref _slot, value))
+            {
+                Raise(nameof(SlotText));
+                Raise(nameof(CanToggleGlow));
+                Raise(nameof(GlowOptionsOn));
+            }
+        }
+    }
+
+    [JsonIgnore]
+    public AlertColor Color => AlertColor.TryParse(GlowColor, out var color) ? color : AlertColor.DefaultGlow;
+
+    /// <summary>What the style box binds to: a style name, or empty for the default.</summary>
+    [JsonIgnore]
+    public string? GlowStyleChoice
+    {
+        get => GlowStyle?.ToString() ?? "";
+        set => GlowStyle = GlowStyles.TryParse(value);
+    }
+
+    [JsonIgnore]
+    public string SlotText => Slot is { } slot ? $"Row {slot.Row + 1}, column {slot.Column + 1}" : "No slot picked (no glow)";
+
+    /// <summary>A summon the player added, which they can rename and remove.</summary>
+    [JsonIgnore]
+    public bool IsClassSummon => Id != SummonSettings.JanusId && Id != SummonSettings.ErdaShowerId;
+
+    /// <summary>Shown under the name; set by the module.</summary>
+    [JsonIgnore]
+    public string Status
+    {
+        get => _status;
+        internal set => Set(ref _status, value, saved: false);
+    }
+
+    /// <summary>On, but its icon isn't calibrated for this size; set by the module.</summary>
+    [JsonIgnore]
+    public bool IsMissing
+    {
+        get => _isMissing;
+        internal set => Set(ref _isMissing, value, saved: false);
+    }
+
+    /// <summary>The calibrated icon, if any; set by the module.</summary>
+    [JsonIgnore]
+    public TemplateImageData? Icon
+    {
+        get => _icon;
+        internal set => Set(ref _icon, value, saved: false);
+    }
+
+    internal Summon Copy()
+    {
+        var copy = CopyWithoutWarnings();
+        foreach (var seconds in MoreWarnings)
+        {
+            copy.ExtraWarnings.Add(new SummonWarning { Seconds = seconds });
+        }
+        return copy;
+    }
+
+    private Summon CopyWithoutWarnings() => new()
+    {
+        Id = Id,
+        _name = Name,
+        Enabled = Enabled,
+        WarnSeconds = WarnSeconds,
+        ShowBanner = ShowBanner,
+        PlaySound = PlaySound,
+        SoundPath = SoundPath,
+        SoundVolume = SoundVolume,
+        Glow = Glow,
+        GlowColor = GlowColor,
+        GlowStyle = GlowStyle,
+        Slot = Slot,
+        GlowWhenReady = GlowWhenReady,
+        GlowTimed = GlowTimed,
+        GlowSeconds = GlowSeconds,
+        RepeatUntilRecast = RepeatUntilRecast,
+        RepeatSeconds = RepeatSeconds,
+        Picture = Picture,
+    };
+
+    private void RaiseGlowMode()
+    {
+        Raise(nameof(GlowMode));
+        Raise(nameof(UsesGlowSeconds));
+    }
+
+    private void OnWarningsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var warning in e.OldItems?.OfType<SummonWarning>() ?? [])
+        {
+            warning.PropertyChanged -= OnWarningChanged;
+        }
+        foreach (var warning in e.NewItems?.OfType<SummonWarning>() ?? [])
+        {
+            warning.PropertyChanged += OnWarningChanged;
+        }
+        Raise(nameof(CanAddWarning));
+        Raise(nameof(ExtraWarnings));
+    }
+
+    private void OnWarningChanged(object? sender, PropertyChangedEventArgs e) => Raise(nameof(ExtraWarnings));
+
+    /// <summary>True for changes to shown-only values, which need no saving.</summary>
+    internal static bool IsShownOnly(string? property) =>
+        property is nameof(Status) or nameof(IsMissing) or nameof(Icon) or nameof(CanAddWarning)
+            or nameof(CanToggleGlow) or nameof(GlowOptionsOn)
+            or nameof(GlowMode) or nameof(UsesGlowSeconds);
+
+    private bool Set<T>(ref T field, T value, bool saved = true, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return false;
+        }
+        field = value;
+        Raise(name);
+        return true;
+    }
+
+    private void Raise(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>
+/// A named set of summons and their options, for a player who switches keybind presets in game. The chosen preset's
+/// summons are <see cref="SummonSettings.Summons"/>, so its own list here stays empty until another one is chosen.
+/// </summary>
+public sealed class SummonPreset
+{
+    public string Name { get; set; } = "";
+
+    public List<Summon> Summons { get; set; } = [];
+}
+
+/// <summary>
+/// The active character's summons (Janus and Erda Shower first, then the class summons they added) and what all
+/// characters share. A change to any summon raises <c>PropertyChanged(nameof(Summons))</c>.
+/// </summary>
+public sealed class SummonSettings : IRecentColors
+{
+    public const string IconPrefix = "summon-";
+    public const string JanusId = IconPrefix + "janus";
+    public const string ErdaShowerId = IconPrefix + "erda-shower";
+    public const int MaxClassSummons = 10;
+    public const int MaxRecentColors = 3;
+
+    public const int MaxPresets = 8;
+    public const int MaxPresetNameLength = 30;
+
+    private List<string> _recentColors = [];
+    private int _nextSummonNumber = 1;
+    private List<SummonPreset> _presets = [new() { Name = "Preset 1" }];
+    private int _activePreset;
+    private bool _replacing;
+
+    public SummonSettings()
+    {
+        Summons.CollectionChanged += OnSummonsChanged;
+        Replace([]);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public ObservableCollection<Summon> Summons { get; } = [];
+
+    /// <summary>The presets, at least one. Set only when loading.</summary>
+    public List<SummonPreset> Presets
+    {
+        get => _presets;
+        set
+        {
+            var cleaned = (value ?? []).Where(p => p is not null).Take(MaxPresets).ToList();
+            _presets = cleaned.Count > 0 ? cleaned : [new() { Name = "Preset 1" }];
+        }
+    }
+
+    /// <summary>Which preset <see cref="Summons"/> belongs to. Set only when loading.</summary>
+    public int ActivePreset
+    {
+        get => Math.Clamp(_activePreset, 0, _presets.Count - 1);
+        set => _activePreset = value;
+    }
+
+    /// <summary>The chosen preset's name; an empty one is ignored.</summary>
+    public string PresetName
+    {
+        get => _presets[ActivePreset].Name;
+        set
+        {
+            var name = (value ?? "").Trim();
+            name = name[..Math.Min(name.Length, MaxPresetNameLength)];
+            if (name.Length > 0 && name != PresetName)
+            {
+                _presets[ActivePreset].Name = name;
+                Raise(nameof(Presets));
+            }
+        }
+    }
+
+    /// <summary>Puts the chosen preset's summons away and brings out those of the one at <paramref name="index"/>.</summary>
+    public void SelectPreset(int index)
+    {
+        if (index < 0 || index >= _presets.Count || index == ActivePreset)
+        {
+            return;
+        }
+        _presets[ActivePreset].Summons = [.. Summons];
+        Show(index, _presets[index].Summons);
+    }
+
+    /// <summary>Adds a preset that starts as a copy of the chosen one, and chooses it. False when there is no room.</summary>
+    public bool AddPreset()
+    {
+        if (_presets.Count >= MaxPresets)
+        {
+            return false;
+        }
+        _presets[ActivePreset].Summons = [.. Summons];
+        var number = 1;
+        while (_presets.Any(p => p.Name == $"Preset {number}"))
+        {
+            number++;
+        }
+        _presets.Add(new SummonPreset { Name = $"Preset {number}" });
+        Show(_presets.Count - 1, _presets[ActivePreset].Summons); // Replace copies them
+        return true;
+    }
+
+    /// <summary>Back to Janus and Erda Shower, switched off, with no class summons; other presets keep theirs.</summary>
+    public void ClearPreset() => Replace([]);
+
+    /// <summary>Removes the chosen preset and chooses the one before it. False for the last one.</summary>
+    public bool RemovePreset()
+    {
+        if (_presets.Count < 2)
+        {
+            return false;
+        }
+        var removed = ActivePreset;
+        _presets.RemoveAt(removed);
+        var next = Math.Max(0, removed - 1);
+        Show(next, _presets[next].Summons);
+        return true;
+    }
+
+    // Everything is in place before Replace announces the change, so what gets saved is consistent.
+    private void Show(int index, List<Summon> summons)
+    {
+        _activePreset = index;
+        var list = summons.ToList();
+        _presets[index].Summons = [];
+        Replace(list);
+    }
+
+    /// <summary>For the next class summon's icon id. Shared by all characters and never reused.</summary>
+    public int NextSummonNumber
+    {
+        get => _nextSummonNumber;
+        set => _nextSummonNumber = Math.Max(1, value);
+    }
+
+    public List<string> RecentColors
+    {
+        get => _recentColors;
+        set
+        {
+            var cleaned = (value ?? [])
+                .Select(c => AlertColor.TryParse(c, out var parsed) ? parsed.ToHex() : null)
+                .OfType<string>()
+                .Distinct()
+                .Take(MaxRecentColors)
+                .ToList();
+            if (!cleaned.SequenceEqual(_recentColors))
+            {
+                _recentColors = cleaned;
+                Raise(nameof(RecentColors));
+            }
+        }
+    }
+
+    public int ClassSummons => Summons.Count(s => s.IsClassSummon);
+
+    public void RememberColor(string color)
+    {
+        if (AlertColor.TryParse(color, out var parsed))
+        {
+            RecentColors = [parsed.ToHex(), .. _recentColors];
+        }
+    }
+
+    public Summon? Find(string id) => Summons.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>Adds a class summon, or null when there is no room.</summary>
+    public Summon? AddClassSummon(string? name = null)
+    {
+        if (ClassSummons >= MaxClassSummons)
+        {
+            return null;
+        }
+        var number = NextSummonNumber++;
+        var summon = new Summon { Id = $"{IconPrefix}{number}", Name = name ?? $"Summon {number}", Enabled = true };
+        Summons.Add(summon);
+        return summon;
+    }
+
+    /// <summary>Janus and Erda Shower stay.</summary>
+    public bool RemoveSummon(Summon summon) => summon is { IsClassSummon: true } && Summons.Remove(summon);
+
+    /// <summary>Puts <paramref name="saved"/> in place, with Janus and Erda Shower first whether saved or not.</summary>
+    public void Replace(IEnumerable<Summon> saved)
+    {
+        var list = saved.Where(s => s is { Id: not null } && s.Id.StartsWith(IconPrefix, StringComparison.Ordinal))
+            .DistinctBy(s => s.Id)
+            .ToList();
+        _replacing = true;
+        try
+        {
+            foreach (var summon in Summons)
+            {
+                summon.PropertyChanged -= OnSummonChanged;
+            }
+            Summons.Clear();
+            Summons.Add(BuiltIn(list, JanusId, "Janus"));
+            Summons.Add(BuiltIn(list, ErdaShowerId, "Erda Shower"));
+            foreach (var summon in list.Where(s => s.IsClassSummon).Take(MaxClassSummons))
+            {
+                Summons.Add(summon.Copy());
+                if (int.TryParse(summon.Id.AsSpan(IconPrefix.Length), out var number) && number >= NextSummonNumber)
+                {
+                    NextSummonNumber = number + 1;
+                }
+            }
+        }
+        finally
+        {
+            _replacing = false;
+        }
+        Raise(nameof(Summons));
+    }
+
+    private static Summon BuiltIn(List<Summon> saved, string id, string name)
+    {
+        var summon = saved.FirstOrDefault(s => s.Id == id)?.Copy() ?? new Summon { Id = id };
+        summon.Name = name;
+        return summon;
+    }
+
+    private void OnSummonsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var summon in e.OldItems?.OfType<Summon>() ?? [])
+        {
+            summon.PropertyChanged -= OnSummonChanged;
+        }
+        foreach (var summon in e.NewItems?.OfType<Summon>() ?? [])
+        {
+            summon.PropertyChanged -= OnSummonChanged;
+            summon.PropertyChanged += OnSummonChanged;
+        }
+        if (!_replacing)
+        {
+            Raise(nameof(Summons));
+        }
+    }
+
+    private void OnSummonChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!_replacing && !Summon.IsShownOnly(e.PropertyName))
+        {
+            Raise(nameof(Summons));
+        }
+    }
+
+    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>What all characters share (the module's own settings section).</summary>
+public sealed class SummonSharedSettings
+{
+    public int NextSummonNumber { get; set; } = 1;
+
+    public List<string> RecentColors { get; set; } = [];
+}
+
+/// <summary>One character's summons: the chosen preset's, and the other presets.</summary>
+public sealed class SummonCharacterSettings
+{
+    public List<Summon> Summons { get; set; } = [];
+
+    public List<SummonPreset> Presets { get; set; } = [];
+
+    public int ActivePreset { get; set; }
+}

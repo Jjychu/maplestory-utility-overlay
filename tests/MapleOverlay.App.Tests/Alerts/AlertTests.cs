@@ -13,6 +13,8 @@ public class BannerLayoutTests
     [Theory]
     [InlineData(BannerPlacement.TopLeft, 124, 74)]
     [InlineData(BannerPlacement.TopCenter, 540, 74)]
+    [InlineData(BannerPlacement.AboveCenter, 540, 252)]
+    [InlineData(BannerPlacement.BelowCenter, 540, 468)]
     [InlineData(BannerPlacement.TopRight, 956, 74)]
     [InlineData(BannerPlacement.Center, 540, 360)]
     [InlineData(BannerPlacement.BottomLeft, 124, 646)]

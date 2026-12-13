@@ -8,6 +8,18 @@ public interface IAppActions
 
     /// <summary>Opens calibration.</summary>
     void Calibrate();
+
+    /// <summary>
+    /// Opens calibration on one step. <paramref name="redraw"/> drops that step's saved box, so it has to be taken
+    /// again.
+    /// </summary>
+    void Calibrate(string stepId, bool redraw) => Calibrate();
+
+    /// <summary>
+    /// Asks before removing something, in the App's own dialog; <paramref name="action"/> names the button that goes
+    /// ahead. False without an App, so nothing is removed unasked.
+    /// </summary>
+    bool Confirm(string title, string question, string action) => false;
 }
 
 /// <summary>An <see cref="IAppActions"/> that does nothing.</summary>
