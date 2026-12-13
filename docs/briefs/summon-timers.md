@@ -56,9 +56,10 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 
 ## Open questions
 
-- Do the icons flash or change look in their last seconds? That could affect reading.
+- ~~Do the icons flash or change look in their last seconds?~~ No flashing, but the number is no longer shown after 5 (seen in game by the maintainer, 2026-12-13).
+- So a warning time under 5 s can't be read off the icon. Not decided: make 5 s the lowest choice, or count down from the last number read.
 - ~~Can the digits be read reliably at 720p?~~ Yes on still screenshots (2026-12-13): every countdown in the golden screenshots reads correctly at all covered sizes, the all-seconds format included. Not yet checked: live play.
 
 ## Needed from the maintainer to build it
 
-Nothing more for the reader: a 720p screenshot with the all-seconds setting on, `116` and a summon at `7` arrived on 2026-12-13 (scrubbed, fixture 29). Whether icons flash in their last seconds needs watching in game, or a short recording; a single screenshot can't show it.
+Nothing more for the reader: a 720p screenshot with the all-seconds setting on, `116` and a summon at `7` arrived on 2026-12-13 (scrubbed, fixture 29). 
