@@ -5,6 +5,7 @@ using MapleOverlay.App.Debug;
 using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Pipeline;
+using MapleOverlay.App.Quickslots;
 using MapleOverlay.App.Settings;
 using MapleOverlay.App.Tray;
 using MapleOverlay.Calibration;
@@ -32,6 +33,8 @@ public partial class App : Application
     private LivePipeline? _pipeline;
     private ProfileTemplateImages? _templateImages;
     private DebugWindow? _debugWindow;
+    private QuickslotService? _quickslots;
+    private QuickslotSetupWindow? _quickslotWindow;
 
     /// <summary>The settings file (global sections for the App, one section per module).</summary>
     internal SettingsStore? Settings { get; private set; }
@@ -50,13 +53,22 @@ public partial class App : Application
 
         _modules = new ModuleRegistry();
         ModuleRegistrations.RegisterAll(_modules);
+        var watchers = _modules.Modules.OfType<IQuickslotWatcher>().ToArray();
+        IReadOnlyList<QuickslotWatch> Watches() => watchers.SelectMany(w => w.QuickslotWatches).ToList();
+        var barSettings = Settings.Global(QuickslotBarSettings.SectionKey);
         Updates.UpdateCheck.Start(Settings.Global(Updates.UpdateCheck.SettingsKey));
 
         // Capture -> detectors -> event bus -> modules. The pipeline's tracker follows the real game window
         // (polled every 250 ms) and reports on the UI thread; capture starts once the game is visible and calibrated.
         _profiles = new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory);
-        _pipeline = LivePipeline.Create(clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey));
+        _pipeline = LivePipeline.Create(
+            clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
+            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches);
         _gameWindow = _pipeline.GameWindow;
+        var screenshots = new GameScreenshotSource(clock);
+        _quickslots = new QuickslotService(
+            barSettings, Settings.Global(CalibrationSettings.SectionKey), _profiles, _gameWindow, screenshots);
+        _quickslots.SetupRequested = () => ShowQuickslotSetup(screenshots);
         var layout = new WidgetLayout(Settings.Global(WidgetLayout.SectionKey));
         var overlaySettings = Settings.Global(OverlaySettings.SectionKey);
         // Widgets and the debug view follow focus; alerts, calibration and capture keep the plain tracker. The gate
@@ -76,11 +88,55 @@ public partial class App : Application
             new OverlaySettingsView(overlaySettings),
             new CalibrationPromptSettingsView(promptSettings),
             new Updates.UpdatesSettingsView(updateSettings, Updates.UpdateCheck.CurrentVersion)));
-        _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages));
+        _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots));
+        ReloadWhenCellsChange(watchers, Watches, barSettings);
         _overlay.EditLayoutChanged += (_, _) => _overlayGate.Reevaluate();
         _tray = new TrayIcon(() => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu()), ShowSettings);
         StartRecalibrationPrompt(Settings, _gameWindow);
         _pipeline.Start();
+    }
+
+    /// <summary>
+    /// Rebuilds the detectors when the watched cells or the bar change. A rename or another colour changes neither,
+    /// and must not rebuild: that would stop running glows.
+    /// </summary>
+    private void ReloadWhenCellsChange(
+        IReadOnlyList<IQuickslotWatcher> watchers, Func<IReadOnlyList<QuickslotWatch>> watches, ISettingsSection barSettings)
+    {
+        string Signature() =>
+            $"{barSettings.Get<QuickslotBarSettings>().Setup()}|"
+            + string.Join(";", watches().Select(w => $"{w.SkillId}:{w.Slot}:{w.Icon?.Width}"));
+        var last = Signature();
+        void Check()
+        {
+            var next = Signature();
+            if (next != last)
+            {
+                last = next;
+                _pipeline?.Controller.Reload();
+            }
+        }
+        foreach (var watcher in watchers)
+        {
+            watcher.QuickslotWatchesChanged += (_, _) => Check();
+        }
+        _quickslots!.Changed += (_, _) => Check();
+    }
+
+    private void ShowQuickslotSetup(IScreenshotSource screenshots)
+    {
+        if (_quickslotWindow is not null)
+        {
+            WindowOrder.BringToFront(_quickslotWindow);
+            return;
+        }
+        var uiScale = Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>().ValidUiScale;
+        var current = Settings.Global(QuickslotBarSettings.SectionKey).Get<QuickslotBarSettings>().Setup();
+        _quickslotWindow = new QuickslotSetupWindow(_quickslots!, _gameWindow!, screenshots, uiScale, current);
+        WindowOrder.Track(_quickslotWindow);
+        _quickslotWindow.Closed += (_, _) => _quickslotWindow = null;
+        _quickslotWindow.Show();
+        WindowOrder.BringToFront(_quickslotWindow);
     }
 
     private PipelineMenu PipelineMenu()
@@ -164,6 +220,7 @@ public partial class App : Application
         {
             _pipeline?.Controller.Reload(); // use the new calibration right away
             _templateImages?.NotifyProfileChanged();
+            _quickslots?.NotifyChanged();
         };
         _calibrationWindow.Show();
         WindowOrder.BringToFront(_calibrationWindow);
@@ -209,6 +266,8 @@ public partial class App : Application
     {
         _tray?.Dispose();
         _debugWindow?.Close();
+        _quickslotWindow?.Close();
+        _quickslots?.Dispose();
         _overlayGate?.Dispose();
         _pipeline?.Dispose(); // stops capture and the game window tracker
         _overlay?.Dispose(); // stops every module

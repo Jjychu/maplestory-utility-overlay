@@ -69,7 +69,8 @@ internal sealed class LivePipeline : IDisposable
     /// <param name="clock">Also stamps frames, so event timestamps match what modules compare against.</param>
     /// <param name="calibrationSettings">The global <c>calibration</c> section (the player's UI size).</param>
     public static LivePipeline Create(
-        IClock clock, IEventPublisher events, IUiDispatcher ui, CalibrationProfileStore profiles, ISettingsSection calibrationSettings)
+        IClock clock, IEventPublisher events, IUiDispatcher ui, CalibrationProfileStore profiles, ISettingsSection calibrationSettings,
+        Func<QuickslotBarSetup?>? quickslotBar = null, Func<IReadOnlyList<QuickslotWatch>>? quickslotWatches = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(events);
@@ -83,7 +84,8 @@ internal sealed class LivePipeline : IDisposable
         var controller = new PipelineController(
             gameWindow,
             new CaptureServiceRunner(capture.Service, pipeline),
-            new ProfileDetectorLoader(profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale),
+            new ProfileDetectorLoader(
+                profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches),
             pipeline);
         return new LivePipeline(capture, gameWindow, controller);
     }

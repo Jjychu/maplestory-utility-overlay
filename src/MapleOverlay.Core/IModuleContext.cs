@@ -29,4 +29,7 @@ public interface IModuleContext
     /// <see cref="TemplateImageData.Source"/>) where a quickslot skill's cell is for a glow alert.
     /// </summary>
     ITemplateImages TemplateImages { get; }
+
+    /// <summary>The player's quickslot bar.</summary>
+    IQuickslots Quickslots => NoQuickslots.Instance;
 }

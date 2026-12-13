@@ -31,6 +31,25 @@ public sealed record QuickslotGrid(double Scale, double OriginX, double OriginY,
             size);
     }
 
+    /// <summary>
+    /// The grid inside a tight box around all cells (both rows), e.g. one the player drew. Null when the box can't be
+    /// a quickslot bar (too small, or wider than 15 columns).
+    /// </summary>
+    public static QuickslotGrid? FromBounds(PixelRect bounds)
+    {
+        var scale = bounds.Height / (double)(UiLayout.CellPitch + UiLayout.CellSize);
+        if (scale < 0.75)
+        {
+            return null;
+        }
+        var columns = Round((bounds.Width / scale - UiLayout.CellSize) / UiLayout.CellPitch) + 1;
+        return columns is < 1 or > UiLayout.MaxQuickslotColumns
+            ? null
+            // The width spans more pixels than the height, so it gives the more exact scale.
+            : new QuickslotGrid(
+                bounds.Width / (double)((columns - 1) * UiLayout.CellPitch + UiLayout.CellSize), bounds.X, bounds.Y, columns);
+    }
+
     /// <summary>The box around all cells.</summary>
     public PixelRect Bounds
     {

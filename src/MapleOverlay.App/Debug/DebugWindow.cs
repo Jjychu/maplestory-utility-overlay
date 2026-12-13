@@ -122,6 +122,11 @@ internal sealed class DebugWindow : AlertWindow
             Canvas.SetTop(rect, y);
             _canvas.Children.Add(rect);
 
+            if (box.Label.Length == 0)
+            {
+                continue;
+            }
+
             var label = Label(box.Label, brush);
             Canvas.SetLeft(label, x);
             Canvas.SetTop(label, Math.Max(0, y - 16));

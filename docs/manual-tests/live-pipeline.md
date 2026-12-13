@@ -112,9 +112,19 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 - [ ] Add a lead longer than what is left in the current cycle (e.g. 20 s with 15 s left): it does not play this cycle and plays from the next one.
 - [ ] The sound is the Alerts page sound (bundled chime or your custom file) at the Alerts volume, not the Windows system sound.
 
+## Quickslot bar setup and slots
+
+- [ ] Settings > Skill notifier > Set up quickslot bar...: it finds the bar (alignment, columns, UI size) and the boxes over the game sit on the cells. Try right- and left-aligned, and a shortened bar.
+- [ ] Change the columns or alignment in the window: the boxes follow. "It lines up" saves.
+- [ ] Add a skill, Pick slot...: the grid shows each cell's picture as in game. Pick it while the skill is ready; the banner (Test) shows that icon.
+- [ ] Use the skill and wait: banner, sound and glow come on the right cell.
+- [ ] Change the game resolution (and UI size, then set the bar up again if the UI size changed): the skill still alerts, with no Calibrate... for it.
+- [ ] Shorten the bar past a watched skill and set the bar up again: the skill shows "Slot missing" and doesn't alert; lengthen it again and it works.
+- [ ] With skills boxed by an older version: they keep working, and after the bar setup they show their row and column.
+
 ## Skill notifier glow stop and "Glow until used"
 
-Needs a watched skill with its quickslot cell calibrated (Settings > Skill notifier, then tray > Calibrate...) and its glow on. Recalibrate once after this change if the cell was boxed while the icon was flashing or highlighted.
+Needs a watched skill with its slot picked (Settings > Skill notifier) and its glow on. Pick the slot again if the icon was flashing or highlighted when it was picked.
 
 - [ ] Wait for the skill to come off cooldown and use it as soon as the white flash appears (within half a second): the glow goes almost at once (about 0.2 s after the key press) instead of playing its full length. Repeat a few times, also with the last-5 s blink setting on in the game.
 - [ ] Let the skill come off cooldown and don't use it: the glow plays its normal length (fixed mode) and is never cut short by the flash fading.

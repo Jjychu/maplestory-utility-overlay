@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MapleOverlay.Calibration;
 using MapleOverlay.Calibration.Wizard;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Vision.BuffBar;
@@ -91,6 +92,58 @@ internal static class DetectorFactory
             usedFrames: thresholds.ValidUsedFrames);
     }
 
+    /// <summary>
+    /// The watch config for the cells a module asked for. A watch with a slot uses the grid's cell (and is left out
+    /// when the bar has no such column); one without a slot, or with no grid for this size, uses the cell boxed in
+    /// <paramref name="profile"/>, if any.
+    /// </summary>
+    public static QuickslotWatchConfig QuickslotConfig(
+        ProfileKey key, CalibrationProfile? profile, QuickslotGrid? grid, IReadOnlyList<QuickslotWatch> watches,
+        QuickslotThresholds? thresholds = null)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(watches);
+        thresholds ??= QuickslotThresholds.Default;
+        var boxed = profile is null
+            ? []
+            : QuickslotConfig(profile, thresholds).Cells.ToDictionary(c => c.SkillId, StringComparer.Ordinal);
+        var cells = new List<WatchedQuickslotCell>();
+        foreach (var watch in watches)
+        {
+            if (watch.Slot is { } slot && grid is not null)
+            {
+                if (slot.Row is < 0 or >= UiLayout.QuickslotRows || slot.Column < 0 || slot.Column >= grid.Columns)
+                {
+                    continue;
+                }
+                var rect = grid.Cell(slot.Row, slot.Column);
+                if (!rect.FitsInside(key.ClientSize))
+                {
+                    continue;
+                }
+                var threshold = thresholds.For(key.FileName, watch.SkillId);
+                var effective = thresholds.ValidOverride ?? threshold ?? QuickslotWatchConfig.DefaultReadyThreshold;
+                var level = watch.Icon is { } icon
+                    ? QuickslotBrightness.ReadyLevelOfTemplate(
+                        icon.Bgra.Span, icon.Width, icon.Height, effective - QuickslotWatchConfig.DefaultRearmMargin)
+                    : null;
+                cells.Add(new WatchedQuickslotCell(
+                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level));
+            }
+            else if (boxed.TryGetValue(watch.SkillId, out var cell))
+            {
+                cells.Add(cell);
+            }
+        }
+        return new QuickslotWatchConfig(
+            cells,
+            thresholds.ValidOverride,
+            expectedFrameWidth: key.ClientSize.Width,
+            expectedFrameHeight: key.ClientSize.Height,
+            usedDropShare: thresholds.ValidUsedDropShare,
+            usedFrames: thresholds.ValidUsedFrames);
+    }
+
     /// <summary>The quickslot ready-flash detector for <paramref name="profile"/>, or null when it watches no cell.</summary>
     public static QuickslotReadyFlashDetector? CreateQuickslot(CalibrationProfile profile, QuickslotThresholds? thresholds = null)
     {
@@ -119,38 +172,62 @@ internal static class DetectorFactory
 
 /// <summary>
 /// Loads the saved calibration profile for the client size and the player's UI size (at 1280x720 any UI size
-/// label counts, see <see cref="ProfileResolver"/>) and builds the detectors from it. With no usable profile it
-/// returns no detectors, and the recalibration prompt asks the player to calibrate. Builds the buff bar detector
-/// and, when the profile has quickslot skill cells, the quickslot ready-flash detector (thresholds from
-/// <see cref="QuickslotThresholds"/> in the store's folder, read on every load).
+/// label counts, see <see cref="ProfileResolver"/>) and builds the detectors. The buff bar detector needs a
+/// profile; the quickslot detector's cells come from the watching module's slots on the computed grid, so it works
+/// at a size that was never calibrated. With nothing to detect it returns no detectors, and the recalibration
+/// prompt asks the player to calibrate. Thresholds come from <see cref="QuickslotThresholds"/> in the store's
+/// folder, read on every load.
 /// </summary>
-internal sealed class ProfileDetectorLoader(CalibrationProfileStore store, Func<string> uiScale) : IDetectorLoader
+/// <param name="bar">The confirmed quickslot bar, or null.</param>
+/// <param name="watches">The cells to watch; null watches every cell boxed in the profile.</param>
+internal sealed class ProfileDetectorLoader(
+    CalibrationProfileStore store, Func<string> uiScale,
+    Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
         try
         {
-            var profile = ProfileResolver.Find(store, new ProfileKey(clientSize, uiScale()));
-            if (profile is null)
-            {
-                return DetectorLoad.None($"No usable calibration for {clientSize}");
-            }
-
-            var regions = profile.Regions
+            var requested = new ProfileKey(clientSize, uiScale());
+            var profile = ProfileResolver.Find(store, requested);
+            var regions = (profile?.Regions ?? new Dictionary<string, CalibrationRect>())
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))
-                .ToArray();
+                .ToList();
             var detectors = new List<IDetector>();
-            if (DetectorFactory.CreateBuffBar(profile) is { } buffBar)
+            if (profile is not null && DetectorFactory.CreateBuffBar(profile) is { } buffBar)
             {
                 detectors.Add(buffBar);
             }
-            if (DetectorFactory.CreateQuickslot(profile, QuickslotThresholds.Load(store.RootDirectory)) is { } quickslot)
+
+            var thresholds = QuickslotThresholds.Load(store.RootDirectory);
+            QuickslotWatchConfig config;
+            if (watches is null)
             {
-                detectors.Add(quickslot);
+                config = profile is null ? QuickslotWatchConfig.Empty : DetectorFactory.QuickslotConfig(profile, thresholds);
             }
-            return detectors.Count == 0
-                ? new DetectorLoad([], profile.Key.FileName, regions, "The calibration has no buff bar region or quickslot skills")
-                : new DetectorLoad(detectors, profile.Key.FileName, regions, "Calibration loaded");
+            else
+            {
+                var grid = QuickslotGrids.For(clientSize, requested.UiScale, bar?.Invoke(), profile);
+                config = DetectorFactory.QuickslotConfig(profile?.Key ?? requested, profile, grid, watches(), thresholds);
+                if (grid is not null && config.Cells.Count > 0)
+                {
+                    var box = grid.Bounds;
+                    regions.Add(new RegionBox("quickslot cells", box.X, box.Y, box.Width, box.Height));
+                }
+            }
+            if (config.Cells.Count > 0)
+            {
+                detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config)));
+            }
+
+            var used = profile?.Key.FileName;
+            if (detectors.Count > 0)
+            {
+                return new DetectorLoad(detectors, used, regions, profile is null ? "Watching the quickslots (no calibration)" : "Calibration loaded");
+            }
+            return profile is null
+                ? DetectorLoad.None($"No usable calibration for {clientSize}")
+                : new DetectorLoad([], used, regions, "The calibration has no buff bar region or quickslot skills");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

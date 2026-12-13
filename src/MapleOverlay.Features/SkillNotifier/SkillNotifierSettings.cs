@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.SkillNotifier;
@@ -11,9 +12,9 @@ namespace MapleOverlay.Features.SkillNotifier;
 public sealed record GlowStyleOption(string Value, string Label);
 
 /// <summary>
-/// One quickslot skill the player watches, and how to alert when it comes off cooldown. Its <see cref="Id"/> is
-/// also the calibration icon id: the wizard asks the player to box the skill's quickslot cell under that id, and the
-/// quickslot detector publishes <c>SkillReady</c> with it.
+/// One quickslot skill the player watches, and how to alert when it comes off cooldown. It is found by its
+/// <see cref="Slot"/> on the quickslot bar (skills added before slots existed have a cell boxed in the calibration
+/// instead, under their <see cref="Id"/>); the quickslot detector publishes <c>SkillReady</c> with the id.
 /// </summary>
 public sealed class WatchedSkill : INotifyPropertyChanged
 {
@@ -28,6 +29,9 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     private bool _isCalibrated;
     private GlowStyle? _glowStyle;
     private bool _glowUntilUsed;
+    private QuickslotSlot? _slot;
+    private SkillIcon? _icon;
+    private string _status = "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -116,6 +120,28 @@ public sealed class WatchedSkill : INotifyPropertyChanged
         set => Set(ref _glowUntilUsed, value);
     }
 
+    /// <summary>The skill's quickslot slot, or null while none is picked.</summary>
+    public QuickslotSlot? Slot
+    {
+        get => _slot;
+        set => Set(ref _slot, value);
+    }
+
+    /// <summary>The skill's icon, captured from its slot.</summary>
+    public SkillIcon? Icon
+    {
+        get => _icon;
+        set => Set(ref _icon, value);
+    }
+
+    /// <summary>One line saying whether the skill can be watched. Set by the module; not saved.</summary>
+    [JsonIgnore]
+    public string Status
+    {
+        get => _status;
+        set => Set(ref _status, value);
+    }
+
     /// <summary>The style choices the settings page offers: the Alerts page's style, then each style.</summary>
     public static IReadOnlyList<GlowStyleOption> GlowStyleOptions { get; } =
         [new(DefaultStyleChoice, "As on the Alerts page"), .. GlowStyles.All.Select(s => new GlowStyleOption(s.Style.ToString(), s.Label))];
@@ -135,7 +161,7 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     [JsonIgnore]
     public AlertColor Color => AlertColor.ParseOr(_glowColor, AlertColor.DefaultGlow);
 
-    /// <summary>True when the current calibration has this skill's cell. Set by the module; not saved.</summary>
+    /// <summary>True when the skill's cell is known at the game's current size. Set by the module; not saved.</summary>
     [JsonIgnore]
     public bool IsCalibrated
     {
@@ -268,6 +294,8 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
             GlowColor = s.GlowColor,
             GlowStyle = s.GlowStyle,
             GlowUntilUsed = s.GlowUntilUsed,
+            Slot = s.Slot,
+            Icon = s.Icon,
         }).ToList());
     }
 
@@ -322,7 +350,7 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
 
     private void OnSkillChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(WatchedSkill.IsCalibrated))
+        if (e.PropertyName is not (nameof(WatchedSkill.IsCalibrated) or nameof(WatchedSkill.Status)))
         {
             RaiseSkillsChanged();
         }

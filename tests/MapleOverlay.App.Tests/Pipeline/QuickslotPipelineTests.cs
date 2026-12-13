@@ -72,6 +72,40 @@ public sealed class QuickslotPipelineTests : IDisposable
     }
 
     [Fact]
+    public void A_slot_is_watched_at_a_size_that_was_never_calibrated()
+    {
+        // The R cell of the 720p left-aligned bar: upper row, fourth column.
+        var loader = new ProfileDetectorLoader(
+            new CalibrationProfileStore(_root), () => "default",
+            () => new QuickslotBarSetup(QuickslotAlignment.Left, 15),
+            () => [new QuickslotWatch(SkillId, new QuickslotSlot(0, 3), null)]);
+        var load = loader.Load(new PixelSize(1280, 720));
+        var events = new List<SkillReady>();
+        var dispatcher = new ManualUiDispatcher();
+        var bus = new EventBus(dispatcher);
+        bus.Subscribe<SkillReady>(events.Add);
+        var pipeline = new DetectionPipeline(bus);
+        pipeline.SetDetectors(load.Detectors);
+
+        pipeline.OnFrame(FrameOf(Rest720, 0));
+        pipeline.OnFrame(FrameOf(Flash720R, 1));
+        dispatcher.RunPending();
+
+        Assert.Equal(SkillId, Assert.Single(events).SkillId);
+    }
+
+    [Fact]
+    public void A_slot_the_bar_no_longer_has_is_not_watched()
+    {
+        var loader = new ProfileDetectorLoader(
+            new CalibrationProfileStore(_root), () => "default",
+            () => new QuickslotBarSetup(QuickslotAlignment.Left, 8),
+            () => [new QuickslotWatch(SkillId, new QuickslotSlot(0, 12), null)]);
+
+        Assert.Empty(loader.Load(new PixelSize(1280, 720)).Detectors);
+    }
+
+    [Fact]
     public void Quickslot_templates_become_watched_cells_at_their_boxes()
     {
         var config = DetectorFactory.QuickslotConfig(ProfileWithBuffBar(

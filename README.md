@@ -10,7 +10,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 
 - **Fatal tracker:** when the Fatal buff appears, shows a 30-second countdown to the next trigger, with optional sound alerts.
 - **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound and/or a glow around its quickslot.
-- **Your own calibration:** you draw a few boxes on a screenshot of your game once, so it works at your resolution and UI scale.
+- **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For the Fatal tracker you draw a few boxes on a screenshot of your game once per resolution.
 - **Edit layout:** drag and resize the widgets and the alert banner where you want them.
 
 Early version: the Fatal tracker and skill notifier are built and have been tested in game. The rebuff reminder is planned and not built yet.
@@ -29,10 +29,10 @@ There is no player release yet. For now, build from source (see [Build from sour
 1. Start the game in windowed or borderless mode, then start MapleOverlay (with `dotnet run` or the published `MapleOverlay.exe`, see Build from source). Its icon appears in the system tray.
 2. Right-click the tray icon and choose **Calibrate...**. Follow the wizard and draw boxes around the regions and icons it asks for on the screenshot of your game.
 3. In the tray, turn on the modules you want under **Modules**.
-4. For the skill notifier, add skills under **Settings... > Skill notifier**, then run **Calibrate...** again to box each skill's quickslot cell.
+4. For the skill notifier, under **Settings... > Skill notifier** choose **Set up quickslot bar...** and check that the boxes over the game sit on your quickslots. Then add skills and pick each one's slot.
 5. Use **Edit layout** in the tray to move and resize the widgets and the banner.
 
-Calibration is needed again if you change resolution, UI scale or your quickslot layout.
+Calibration is needed again if you change resolution or UI scale (watched skills keep working). If you change your quickslot bar's alignment or length, run the quickslot bar setup again.
 
 ## Build from source
 

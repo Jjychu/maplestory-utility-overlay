@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.SkillNotifier;
@@ -11,11 +12,13 @@ namespace MapleOverlay.Features.SkillNotifier;
 public partial class SkillNotifierSettingsView : UserControl
 {
     private readonly Action<WatchedSkill> _test;
+    private readonly IQuickslots _quickslots;
 
-    public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test)
+    public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test, IQuickslots? quickslots = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _test = test ?? throw new ArgumentNullException(nameof(test));
+        _quickslots = quickslots ?? NoQuickslots.Instance;
         InitializeComponent();
         DataContext = settings;
         settings.Skills.CollectionChanged += OnSkillsChanged;
@@ -70,6 +73,36 @@ public partial class SkillNotifierSettingsView : UserControl
         if (Settings.AddSkill(NewSkillName.Text) is not null)
         {
             NewSkillName.Text = "";
+        }
+    }
+
+    private void OnSetupClick(object sender, RoutedEventArgs e) => _quickslots.ShowSetup();
+
+    private async void OnPickSlotClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: WatchedSkill skill } button)
+        {
+            return;
+        }
+        if (!_quickslots.IsSetUp)
+        {
+            _quickslots.ShowSetup(); // the grid has to be known first
+            return;
+        }
+        button.IsEnabled = false;
+        try
+        {
+            var pictures = await _quickslots.CaptureCellsAsync();
+            var picked = SlotPickerWindow.Pick(skill.Name, _quickslots.Columns, pictures, skill.Slot, Window.GetWindow(this));
+            if (picked is { } choice)
+            {
+                skill.Icon = choice.Picture is { } picture ? SkillIcon.From(picture) : null;
+                skill.Slot = choice.Slot;
+            }
+        }
+        finally
+        {
+            button.IsEnabled = true;
         }
     }
 
