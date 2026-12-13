@@ -496,6 +496,27 @@ public class SkillNotifierModuleTests
         });
     }
 
+    [Fact]
+    public void The_pencil_opens_the_name_for_editing()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            settings.AddSkill("Old name");
+            var view = new SkillNotifierSettingsView(settings, _ => { });
+            view.Measure(new Size(600, 2000));
+            view.Arrange(new Rect(0, 0, 600, 2000));
+            view.UpdateLayout();
+            var pencil = Descendants(view).OfType<Button>().Single(b => Equals(b.ToolTip, "Rename"));
+            var box = Descendants(view).OfType<TextBox>().Single(b => b.Name == "NameBox");
+            Assert.Equal(Visibility.Collapsed, box.Visibility);
+
+            pencil.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(Visibility.Visible, box.Visibility);
+        });
+    }
+
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)

@@ -236,7 +236,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnRenameClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Parent: DockPanel row }
+        if (sender is FrameworkElement { Parent: Panel row }
             && row.Children.OfType<Grid>().FirstOrDefault() is { } grid
             && grid.Children is [TextBlock text, TextBox box])
         {
