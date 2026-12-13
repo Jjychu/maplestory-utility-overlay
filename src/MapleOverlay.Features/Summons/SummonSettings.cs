@@ -369,6 +369,36 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         return copy;
     }
 
+    /// <summary>Takes every saved value of <paramref name="from"/> except the id.</summary>
+    internal void Restore(Summon from)
+    {
+        Name = from.Name;
+        Enabled = from.Enabled;
+        WarnSeconds = from.WarnSeconds;
+        ShowBanner = from.ShowBanner;
+        PlaySound = from.PlaySound;
+        SoundPath = from.SoundPath;
+        SoundVolume = from.SoundVolume;
+        Glow = from.Glow;
+        GlowColor = from.GlowColor;
+        GlowStyle = from.GlowStyle;
+        Picture = from.Picture;
+        Slot = from.Slot;
+        GlowWhenReady = from.GlowWhenReady;
+        GlowTimed = from.GlowTimed;
+        GlowSeconds = from.GlowSeconds;
+        RepeatUntilRecast = from.RepeatUntilRecast;
+        RepeatSeconds = from.RepeatSeconds;
+        if (!MoreWarnings.SequenceEqual(from.MoreWarnings))
+        {
+            ExtraWarnings.Clear();
+            foreach (var seconds in from.MoreWarnings)
+            {
+                ExtraWarnings.Add(new SummonWarning { Seconds = seconds });
+            }
+        }
+    }
+
     private Summon CopyWithoutWarnings() => new()
     {
         Id = Id,
@@ -483,8 +513,28 @@ public sealed class SummonSettings : IRecentColors
         {
             var cleaned = (value ?? []).Where(p => p is not null).Take(MaxPresets).ToList();
             _presets = cleaned.Count > 0 ? cleaned : [new() { Name = "Preset 1" }];
+            LoadCount++;
         }
     }
+
+    /// <summary>Goes up each time other settings are loaded in, e.g. on a character switch. Not saved.</summary>
+    [JsonIgnore]
+    public int LoadCount { get; private set; }
+
+    /// <summary>A separate copy of the presets and summons as they are now.</summary>
+    internal (List<SummonPreset> Presets, int Active, List<Summon> Summons) Snapshot() =>
+        (Copy(_presets), ActivePreset, Summons.Select(s => s.Copy()).ToList());
+
+    /// <summary>Puts a <see cref="Snapshot"/> back. Summon numbers are not reused.</summary>
+    internal void RestoreFrom((List<SummonPreset> Presets, int Active, List<Summon> Summons) then)
+    {
+        _presets = Copy(then.Presets);
+        _activePreset = then.Active;
+        Replace(then.Summons);
+    }
+
+    private static List<SummonPreset> Copy(List<SummonPreset> presets) =>
+        presets.Select(p => new SummonPreset { Name = p.Name, Summons = p.Summons.Select(s => s.Copy()).ToList() }).ToList();
 
     /// <summary>Which preset <see cref="Summons"/> belongs to. Set only when loading.</summary>
     public int ActivePreset

@@ -7,6 +7,32 @@ using MapleOverlay.Core.Settings;
 
 namespace MapleOverlay.App.Alerts;
 
+/// <summary>The banner and glow cards' choices at one moment; other alert settings are left alone.</summary>
+internal sealed class AlertSnapshot(ISettingsSection settings) : IDefaultsSnapshot
+{
+    private readonly Values _then = Read(settings.Get<AlertSettings>());
+
+    public bool Changed => Read(settings.Get<AlertSettings>()) != _then;
+
+    public void Restore()
+    {
+        var now = settings.Get<AlertSettings>();
+        (now.BannerPlacement, now.BannerCombine, now.BannerRepeat, now.BannerSeconds) =
+            (_then.Placement, _then.Combine, _then.Repeat, _then.Seconds);
+        (now.GlowStyle, now.FlashMilliseconds, now.FlashIntensity, now.GlowStopFadeMilliseconds) =
+            (_then.Style, _then.Length, _then.Strength, _then.Fade);
+        settings.Set(now);
+    }
+
+    private static Values Read(AlertSettings s) => new(
+        s.BannerPlacement, s.BannerCombine, s.BannerRepeat, s.BannerSeconds,
+        s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds);
+
+    private sealed record Values(
+        BannerPlacement Placement, BannerCombine Combine, BannerRepeat Repeat, double Seconds,
+        GlowStyle Style, int Length, double Strength, int Fade);
+}
+
 /// <summary>The App's <see cref="IAlertServices"/>, shared by every module.</summary>
 internal sealed class AlertServices(IBannerService banner, IFlashService flash, ISoundService sound) : IAlertServices
 {
@@ -21,19 +47,24 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
 
     private Func<object>? _bannerCard;
-    private Func<object?, Action<GlowSetting>?, object>? _glowCard;
+    private Func<IGlowDefaultsChoice?, Action<GlowSetting>?, object>? _glowCard;
+    private Func<IDefaultsSnapshot>? _snapshot;
 
     /// <summary>Starts edit layout (the banner card's "Edit"); set by the App.</summary>
     public Action? EditLayoutRequested { get; set; }
 
     public object? CreateBannerSettingsView() => _bannerCard?.Invoke();
 
-    public object? CreateGlowSettingsView(object? extraOptions = null, Action<GlowSetting>? applyToAll = null) =>
-        _glowCard?.Invoke(extraOptions, applyToAll);
+    public object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) =>
+        _glowCard?.Invoke(skillDefaults, applyToAll);
+
+    public IDefaultsSnapshot? SnapshotDefaults() => _snapshot?.Invoke();
 
     public object? CreateSoundOptions(ISoundChoice choice) => new SoundOptionsView(choice, Sound);
 
     public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
+
+    public object? CreateGlowPreview(IGlowPreviewChoice choice) => new GlowPreview(choice);
 
     private Func<GlowTuning>? _glowDefaults;
     private Func<GlowStyle>? _defaultGlowStyle;
@@ -79,8 +110,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
         services._bannerCard = () => new BannerSettingsCard(settings, services.Banner, () => services.EditLayoutRequested?.Invoke());
-        services._glowCard = (extra, applyToAll) => new GlowSettingsCard(
-            settings, services.Flash, () => TestGlowTarget(Area()), extra as System.Windows.UIElement, applyToAll);
+        services._glowCard = (skillDefaults, applyToAll) => new GlowSettingsCard(
+            settings, services.Flash, () => TestGlowTarget(Area()), skillDefaults, applyToAll);
+        services._snapshot = () => new AlertSnapshot(settings);
         return services;
     }
 

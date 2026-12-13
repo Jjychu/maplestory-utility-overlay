@@ -597,6 +597,106 @@ public class SummonTimersModuleTests
         error?.Throw();
     }
 
+    [Fact]
+    public void Warning_times_are_tags_that_can_be_added_and_removed_and_the_last_one_stays()
+    {
+        OnSta(() =>
+        {
+            var settings = new SummonSettings();
+            var janus = settings.Summons[0];
+            janus.AddWarning();
+            janus.ExtraWarnings[0].Seconds = -5;
+            var view = new SummonSettingsView(settings, _ => { });
+
+            Assert.Equal(["10 s before", "5 s after", "+ Time"], Tags(view));
+
+            Click(TagButtons(view).Single(b => Equals(b.Content, "×") && b.Parent is StackPanel { Children: [Button { Content: "10 s before" }, ..] }));
+
+            Assert.Equal(-5, janus.WarnSeconds); // the extra one took its place
+            Assert.Empty(janus.ExtraWarnings);
+            Assert.Equal(["5 s after", "+ Time"], Tags(view));
+            Assert.DoesNotContain(TagButtons(view), b => Equals(b.Content, "×"));
+        });
+    }
+
+    [Fact]
+    public void Glow_choices_show_only_once_a_slot_is_picked()
+    {
+        OnSta(() =>
+        {
+            var settings = new SummonSettings();
+            var view = new SummonSettingsView(settings, _ => { });
+            var host = (ContentControl)view.FindName("DetailHost");
+            var options = (FrameworkElement)LogicalTreeHelper.FindLogicalNode((DependencyObject)host.Content, "GlowOptions");
+            Assert.Equal(Visibility.Collapsed, options.Visibility);
+
+            settings.Summons[0].Slot = Slot;
+            view.Select(settings.Summons[0]);
+
+            Assert.Equal(Visibility.Visible, options.Visibility);
+        });
+    }
+
+    [Fact]
+    public void Undo_puts_one_summon_or_every_summon_back()
+    {
+        OnSta(() =>
+        {
+            var settings = new SummonSettings();
+            settings.AddClassSummon("Spider");
+            var view = new SummonSettingsView(settings, _ => { });
+            var janus = settings.Summons[0];
+            var spider = settings.Summons[2];
+
+            janus.WarnSeconds = 25;
+            janus.AddWarning();
+            spider.Name = "Changed";
+            view.Select(janus);
+            view.UndoSelectedSummon();
+
+            Assert.Equal((10, 0, "Changed"), (janus.WarnSeconds, janus.ExtraWarnings.Count, spider.Name));
+
+            settings.RemoveSummon(spider);
+            view.UndoChanges();
+
+            Assert.Equal("Spider", settings.Summons[2].Name);
+        });
+    }
+
+    private static List<Button> TagButtons(SummonSettingsView view)
+    {
+        var host = (ContentControl)view.FindName("DetailHost");
+        var tags = (WrapPanel)LogicalTreeHelper.FindLogicalNode((DependencyObject)host.Content, "WarningTags");
+        return tags.Children.OfType<FrameworkElement>()
+            .SelectMany(c => c is StackPanel pair ? pair.Children.OfType<Button>() : [(Button)c])
+            .ToList();
+    }
+
+    private static List<string> Tags(SummonSettingsView view) =>
+        TagButtons(view).Select(b => (string)b.Content).Where(c => c != "×").ToList();
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    private static void OnSta(Action test)
+    {
+        ExceptionDispatchInfo? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                test();
+            }
+            catch (Exception ex)
+            {
+                error = ExceptionDispatchInfo.Capture(ex);
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        error?.Throw();
+    }
+
     private TimeSpan Now => TimeSpan.FromSeconds(100 + _now);
 
     private Summon Find(string id) => _module.Settings.Find(id)!;

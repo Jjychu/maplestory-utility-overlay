@@ -145,9 +145,9 @@ public class GlowUntilUsedTests
     [InlineData(1, 5)]
     [InlineData(5, 5)]
     [InlineData(45, 45)]
-    [InlineData(600, 600)]
-    [InlineData(5000, 600)]
-    public void The_safety_limit_is_clamped_to_5_to_600_seconds(int value, int expected)
+    [InlineData(180, 180)]
+    [InlineData(600, 180)]
+    public void The_safety_limit_is_clamped_to_5_to_180_seconds(int value, int expected)
     {
         var settings = new SkillNotifierSettings { GlowUntilUsedLimitSeconds = value };
 

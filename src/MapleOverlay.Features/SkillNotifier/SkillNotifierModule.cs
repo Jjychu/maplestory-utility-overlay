@@ -318,6 +318,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             {
                 GlowUntilUsedLimitSeconds = shared.GlowUntilUsedLimitSeconds,
                 RecentColors = shared.RecentColors,
+                GlowColor = shared.GlowColor,
+                GlowOnSkipOnly = shared.GlowOnSkipOnly,
+                GlowUntilUsed = shared.GlowUntilUsed,
             };
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
             all.Presets = own.Presets;
@@ -349,6 +352,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             NextSkillNumber = Settings.NextSkillNumber,
             GlowUntilUsedLimitSeconds = Settings.GlowUntilUsedLimitSeconds,
             RecentColors = Settings.RecentColors,
+            GlowColor = Settings.GlowColor,
+            GlowOnSkipOnly = Settings.GlowOnSkipOnly,
+            GlowUntilUsed = Settings.GlowUntilUsed,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings
         {

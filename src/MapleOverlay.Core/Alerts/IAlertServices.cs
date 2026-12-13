@@ -1,3 +1,4 @@
+using System.ComponentModel;
 namespace MapleOverlay.Core.Alerts;
 
 /// <summary>
@@ -24,11 +25,14 @@ public interface IAlertServices
 
     /// <summary>
     /// The App's glow options as a card to put on a settings page; null without one.
-    /// <paramref name="extraOptions"/> (a WPF element) joins its less used options.
+    /// <paramref name="skillDefaults"/> adds the caller's own defaults (colour, when to glow, how to stop) among them.
     /// <paramref name="applyToAll"/> gives each setting an "Apply to all" button, which passes the setting on so the
     /// caller can copy it to everything that keeps its own.
     /// </summary>
-    object? CreateGlowSettingsView(object? extraOptions = null, Action<GlowSetting>? applyToAll = null) => null;
+    object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) => null;
+
+    /// <summary>The banner and glow options as they are now, to go back to later; null where there are none.</summary>
+    IDefaultsSnapshot? SnapshotDefaults() => null;
 
     /// <summary>
     /// The sound file and volume controls for <paramref name="choice"/> (a WPF element) to put on a settings page;
@@ -41,6 +45,12 @@ public interface IAlertServices
     /// put on a settings page; null where there are none.
     /// </summary>
     object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => null;
+
+    /// <summary>
+    /// A sample quickslot cell with a glow in <paramref name="choice"/>'s style, colour and strength, kept up to date
+    /// while shown. Null where there is none.
+    /// </summary>
+    object? CreateGlowPreview(IGlowPreviewChoice choice) => null;
 
     /// <summary>The glow settings for all skills as they are now: where a skill's own settings start from.</summary>
     GlowTuning GlowDefaults => GlowTuning.From(new AlertSettings());
@@ -56,6 +66,29 @@ public enum GlowSetting
     Length,
     Strength,
     FadeWhenUsed,
+    Color,
+    GlowWhen,
+    Stops,
+    Limit,
+}
+
+/// <summary>The banner and glow options at one moment.</summary>
+public interface IDefaultsSnapshot
+{
+    /// <summary>Whether they differ now.</summary>
+    bool Changed { get; }
+
+    void Restore();
+}
+
+/// <summary>What a new skill's glow starts with, besides the options kept for all alerts.</summary>
+public interface IGlowDefaultsChoice : IGlowColorChoice, IRecentColors
+{
+    bool GlowOnSkipOnly { get; set; }
+
+    bool GlowUntilUsed { get; set; }
+
+    int GlowUntilUsedLimitSeconds { get; set; }
 }
 
 /// <summary>How long, how strong and how fast to stop: one caller's own choice for its glow.</summary>
@@ -125,4 +158,14 @@ public static class SoundDefaults
 
     /// <summary><paramref name="volume"/> in 0-1; anything that isn't a number reads as the default.</summary>
     public static double Clamp(double volume) => double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) : Volume;
+}
+
+/// <summary>What a glow preview shows.</summary>
+public interface IGlowPreviewChoice : INotifyPropertyChanged
+{
+    GlowStyle? GlowStyle { get; }
+
+    string GlowColor { get; }
+
+    double GlowIntensity { get; }
 }

@@ -16,7 +16,7 @@ public sealed record GlowStyleOption(string Value, string Label);
 /// <see cref="Slot"/> on the quickslot bar (skills added before slots existed have a cell boxed in the calibration
 /// instead, under their <see cref="Id"/>); the quickslot detector publishes <c>SkillReady</c> with the id.
 /// </summary>
-public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice
+public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewChoice
 {
     public const string DefaultName = "Skill";
 
@@ -179,6 +179,37 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice
             value, SkillNotifierSettings.MinGlowUntilUsedLimitSeconds, SkillNotifierSettings.MaxGlowUntilUsedLimitSeconds));
     }
 
+    /// <summary>A separate copy with the same saved values.</summary>
+    internal WatchedSkill Clone()
+    {
+        var copy = new WatchedSkill { Id = Id };
+        copy.Restore(this);
+        return copy;
+    }
+
+    /// <summary>Takes every saved value of <paramref name="from"/> except the id.</summary>
+    internal void Restore(WatchedSkill from)
+    {
+        Name = from.Name;
+        Enabled = from.Enabled;
+        ShowBanner = from.ShowBanner;
+        PlaySound = from.PlaySound;
+        SoundPath = from.SoundPath;
+        SoundVolume = from.SoundVolume;
+        Glow = from.Glow;
+        GlowColor = from.GlowColor;
+        GlowStyle = from.GlowStyle;
+        HasOwnGlow = from.HasOwnGlow;
+        GlowMilliseconds = from.GlowMilliseconds;
+        GlowIntensity = from.GlowIntensity;
+        GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
+        GlowUntilUsedSeconds = from.GlowUntilUsedSeconds;
+        GlowUntilUsed = from.GlowUntilUsed;
+        GlowOnSkipOnly = from.GlowOnSkipOnly;
+        Slot = from.Slot;
+        Icon = from.Icon;
+    }
+
     /// <summary>Copies the glow settings for all skills into this skill.</summary>
     public void UseGlowDefaults(GlowTuning shared, GlowStyle style, int sharedLimitSeconds)
     {
@@ -284,7 +315,7 @@ public sealed class SkillPreset
 /// <see cref="PropertyChanged"/> fires for <see cref="Skills"/> whenever a skill is added, removed or a saved
 /// property of one changes, so the module can save.
 /// </summary>
-public sealed class SkillNotifierSettings : IRecentColors
+public sealed class SkillNotifierSettings : IGlowDefaultsChoice
 {
     /// <summary>Prefix of every watched skill's id (also its calibration icon id).</summary>
     public const string IdPrefix = "skill-notifier-";
@@ -299,7 +330,7 @@ public sealed class SkillNotifierSettings : IRecentColors
     public const int MinGlowUntilUsedLimitSeconds = 5;
 
     /// <inheritdoc cref="MinGlowUntilUsedLimitSeconds"/>
-    public const int MaxGlowUntilUsedLimitSeconds = 600;
+    public const int MaxGlowUntilUsedLimitSeconds = 180;
 
     /// <summary>At most this many presets.</summary>
     public const int MaxPresets = 8;
@@ -313,9 +344,42 @@ public sealed class SkillNotifierSettings : IRecentColors
     private int _glowUntilUsedLimitSeconds = DefaultGlowUntilUsedLimitSeconds;
     private bool _replacing;
     private List<string> _recentColors = [];
+    private string _defaultColor = AlertColor.DefaultGlow.ToHex();
+    private bool _defaultOnSkipOnly;
+    private bool _defaultUntilUsed;
 
     /// <summary>How many colours picked on the wheel are offered again.</summary>
     public const int MaxRecentColors = 3;
+
+    /// <summary>The glow colour a new skill starts with.</summary>
+    public string GlowColor
+    {
+        get => _defaultColor;
+        set => SetDefault(ref _defaultColor, AlertColor.ParseOr(value, AlertColor.DefaultGlow).ToHex(), nameof(GlowColor));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.GlowOnSkipOnly"/>.</summary>
+    public bool GlowOnSkipOnly
+    {
+        get => _defaultOnSkipOnly;
+        set => SetDefault(ref _defaultOnSkipOnly, value, nameof(GlowOnSkipOnly));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.GlowUntilUsed"/>.</summary>
+    public bool GlowUntilUsed
+    {
+        get => _defaultUntilUsed;
+        set => SetDefault(ref _defaultUntilUsed, value, nameof(GlowUntilUsed));
+    }
+
+    private void SetDefault<T>(ref T field, T value, string property)
+    {
+        if (!EqualityComparer<T>.Default.Equals(field, value))
+        {
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+        }
+    }
 
     /// <summary>The colours last picked on the colour wheel, newest first; shared by every skill and character.</summary>
     public List<string> RecentColors
@@ -479,7 +543,7 @@ public sealed class SkillNotifierSettings : IRecentColors
 
     /// <summary>
     /// Safety limit for skills set to glow until used: such a glow fades out after this many seconds even if the
-    /// skill's use was never seen. 5-600 (clamped), default 60; files without it load the default.
+    /// skill's use was never seen. 5-180 (clamped), default 60; files without it load the default.
     /// </summary>
     public int GlowUntilUsedLimitSeconds
     {
@@ -495,6 +559,10 @@ public sealed class SkillNotifierSettings : IRecentColors
         }
     }
 
+    /// <summary>Goes up each time <see cref="CopyFrom"/> replaces everything, e.g. on a character switch. Not saved.</summary>
+    [JsonIgnore]
+    public int LoadCount { get; private set; }
+
     /// <summary>The watched skill with <paramref name="id"/>, or null.</summary>
     public WatchedSkill? Find(string id) => _skills.FirstOrDefault(s => s.Id == id);
 
@@ -506,7 +574,14 @@ public sealed class SkillNotifierSettings : IRecentColors
             return null;
         }
         var number = Math.Max(NextSkillNumber, HighestNumber() + 1);
-        var skill = new WatchedSkill { Id = IdPrefix + number, Name = name ?? WatchedSkill.DefaultName };
+        var skill = new WatchedSkill
+        {
+            Id = IdPrefix + number,
+            Name = name ?? WatchedSkill.DefaultName,
+            GlowColor = GlowColor,
+            GlowOnSkipOnly = GlowOnSkipOnly,
+            GlowUntilUsed = GlowUntilUsed,
+        };
         NextSkillNumber = number + 1;
         _skills.Add(skill);
         return skill;
@@ -519,36 +594,19 @@ public sealed class SkillNotifierSettings : IRecentColors
     public void CopyFrom(SkillNotifierSettings other)
     {
         ArgumentNullException.ThrowIfNull(other);
+        LoadCount++;
         NextSkillNumber = other.NextSkillNumber;
         GlowUntilUsedLimitSeconds = other.GlowUntilUsedLimitSeconds;
         RecentColors = [.. other.RecentColors];
+        GlowColor = other.GlowColor;
+        GlowOnSkipOnly = other.GlowOnSkipOnly;
+        GlowUntilUsed = other.GlowUntilUsed;
         Presets = other.Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills.Select(Copy).ToList() }).ToList();
         ActivePreset = other.ActivePreset;
         Replace(other.Skills.Select(Copy).ToList());
     }
 
-    private static WatchedSkill Copy(WatchedSkill s) => new()
-    {
-        Id = s.Id,
-        Name = s.Name,
-        Enabled = s.Enabled,
-        ShowBanner = s.ShowBanner,
-        PlaySound = s.PlaySound,
-        SoundPath = s.SoundPath,
-        SoundVolume = s.SoundVolume,
-        Glow = s.Glow,
-        GlowColor = s.GlowColor,
-        GlowStyle = s.GlowStyle,
-        HasOwnGlow = s.HasOwnGlow,
-        GlowMilliseconds = s.GlowMilliseconds,
-        GlowIntensity = s.GlowIntensity,
-        GlowStopFadeMilliseconds = s.GlowStopFadeMilliseconds,
-        GlowUntilUsedSeconds = s.GlowUntilUsedSeconds,
-        GlowUntilUsed = s.GlowUntilUsed,
-        GlowOnSkipOnly = s.GlowOnSkipOnly,
-        Slot = s.Slot,
-        Icon = s.Icon,
-    };
+    private static WatchedSkill Copy(WatchedSkill s) => s.Clone();
 
     private void Replace(IEnumerable<WatchedSkill> skills)
     {
@@ -618,6 +676,12 @@ public sealed class SkillNotifierSharedSettings
     public int GlowUntilUsedLimitSeconds { get; set; } = SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds;
 
     public List<string> RecentColors { get; set; } = [];
+
+    public string GlowColor { get; set; } = AlertColor.DefaultGlow.ToHex();
+
+    public bool GlowOnSkipOnly { get; set; }
+
+    public bool GlowUntilUsed { get; set; }
 }
 
 /// <summary>One character's watched skills: the chosen preset's, and the other presets.</summary>

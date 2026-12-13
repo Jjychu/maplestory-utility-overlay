@@ -372,8 +372,9 @@ internal sealed class QuickMenuWindow : Window
         row.Children.Add(shortcut);
         var state = entry.IsSwitch ? Switch(entry.IsChecked) : new TextBlock
         {
-            Text = entry.IsChecked ? "✓" : "",
-            Width = 26,
+            Text = entry.IsChecked ? "Active" : "",
+            Margin = new Thickness(8, 0, 0, 0),
+            MinWidth = 26,
             TextAlignment = TextAlignment.Right,
             Foreground = Accent,
         };
