@@ -50,7 +50,7 @@ public class OverlayControllerTests
     }
 
     [Fact]
-    public void Disabled_modules_are_not_started_and_have_no_widget()
+    public void Disabled_modules_are_initialized_but_not_started_and_have_no_widget()
     {
         new ModuleEnablement(_enabledSection).SetEnabled("a", false);
         var a = new TestModule("a");
@@ -58,7 +58,7 @@ public class OverlayControllerTests
 
         overlay.Start();
 
-        Assert.Empty(a.Log);
+        Assert.Equal(new[] { "init" }, a.Log); // loaded, so its settings page works, but not started
         Assert.False(_view.Widgets.ContainsKey("a"));
         Assert.True(_view.Widgets.ContainsKey("b"));
     }
@@ -188,39 +188,6 @@ public class OverlayControllerTests
         overlay.Dispose();
 
         Assert.Equal("stop", a.Log[^1]);
-    }
-
-    [Fact]
-    public void Tray_menu_lists_modules_with_checks_and_its_items_act_on_the_overlay()
-    {
-        new ModuleEnablement(_enabledSection).SetEnabled("b", false);
-        var overlay = CreateController(new TestModule("a"), new TestModule("b"));
-        overlay.Start();
-        var settingsOpened = 0;
-        var calibrationOpened = 0;
-        var quit = 0;
-
-        var menu = TrayMenu.Build(overlay, () => settingsOpened++, () => calibrationOpened++, () => quit++);
-
-        Assert.Equal(new[] { "Modules", "Edit layout", "Settings...", "Calibrate...", "-", "Quit" }, menu.Select(i => i.Text));
-        Assert.True(menu[4].IsSeparator);
-        var modules = menu[0].Children!;
-        Assert.Equal(new[] { ("Module a", true), ("Module b", false) }, modules.Select(m => (m.Text, m.IsChecked)));
-
-        modules[0].OnClick!();
-        Assert.False(overlay.IsEnabled("a"));
-        modules[1].OnClick!();
-        Assert.True(overlay.IsEnabled("b"));
-
-        Assert.False(menu[1].IsChecked);
-        menu[1].OnClick!();
-        Assert.True(overlay.IsEditingLayout);
-        Assert.True(TrayMenu.Build(overlay, () => { }, () => { }, () => { })[1].IsChecked);
-
-        menu[2].OnClick!();
-        menu[3].OnClick!();
-        menu[5].OnClick!();
-        Assert.Equal((1, 1, 1), (settingsOpened, calibrationOpened, quit));
     }
 
     private sealed class FakeView : IOverlayView

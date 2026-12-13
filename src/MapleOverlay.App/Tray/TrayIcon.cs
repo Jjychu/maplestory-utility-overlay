@@ -8,7 +8,7 @@ namespace MapleOverlay.App.Tray;
 
 /// <summary>
 /// The notification-area icon (WinForms <see cref="NotifyIcon"/>; WPF has none). The menu is rebuilt from
-/// <see cref="TrayMenu"/> each time it opens. Double-clicking the icon opens Settings.
+/// <see cref="TrayMenu"/> each time it opens. A left click on the icon opens the window.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
@@ -18,12 +18,16 @@ internal sealed class TrayIcon : IDisposable
     private readonly IntPtr _iconHandle;
     private readonly Func<IReadOnlyList<TrayMenuItem>> _buildMenu;
 
-    public TrayIcon(Func<IReadOnlyList<TrayMenuItem>> buildMenu, Action onDoubleClick)
+    public TrayIcon(Func<IReadOnlyList<TrayMenuItem>> buildMenu, Action onClick)
     {
         _buildMenu = buildMenu ?? throw new ArgumentNullException(nameof(buildMenu));
-        ArgumentNullException.ThrowIfNull(onDoubleClick);
+        ArgumentNullException.ThrowIfNull(onClick);
 
-        _menu = new ContextMenuStrip();
+        _menu = new ContextMenuStrip
+        {
+            Renderer = new DarkMenuRenderer(),
+            ForeColor = Color.FromArgb(0xE8, 0xE9, 0xEC),
+        };
         _menu.Opening += (_, e) =>
         {
             Fill(_menu.Items, _buildMenu());
@@ -41,7 +45,13 @@ internal sealed class TrayIcon : IDisposable
             ContextMenuStrip = _menu,
             Visible = true,
         };
-        _notifyIcon.DoubleClick += (_, _) => onDoubleClick();
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                onClick();
+            }
+        };
     }
 
     public void Dispose()
@@ -64,6 +74,10 @@ internal sealed class TrayIcon : IDisposable
                 continue;
             }
             var menuItem = new ToolStripMenuItem(item.Text.Replace("&", "&&")) { Checked = item.IsChecked };
+            if (item.IsDefault)
+            {
+                menuItem.Font = new Font(menuItem.Font, System.Drawing.FontStyle.Bold);
+            }
             if (item.Children is { } children)
             {
                 if (children.Count == 0)
@@ -71,6 +85,7 @@ internal sealed class TrayIcon : IDisposable
                     menuItem.DropDownItems.Add(new ToolStripMenuItem("(none)") { Enabled = false });
                 }
                 Fill(menuItem.DropDownItems, children);
+                menuItem.DropDown.ForeColor = Color.FromArgb(0xE8, 0xE9, 0xEC);
             }
             else if (item.OnClick is { } onClick)
             {
@@ -113,6 +128,47 @@ internal sealed class TrayIcon : IDisposable
         path.AddArc(x, y + size - d, d, d, 90, 90);
         path.CloseFigure();
         return path;
+    }
+
+    /// <summary>The app's dark colours for the WinForms menu.</summary>
+    private sealed class DarkMenuRenderer() : ToolStripProfessionalRenderer(new DarkColors())
+    {
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = Color.FromArgb(0xE8, 0xE9, 0xEC);
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            e.ArrowColor = Color.FromArgb(0xA2, 0xA8, 0xB5);
+            base.OnRenderArrow(e);
+        }
+    }
+
+    private sealed class DarkColors : ProfessionalColorTable
+    {
+        private static readonly Color Panel = Color.FromArgb(0x1E, 0x21, 0x28);
+        private static readonly Color Line = Color.FromArgb(0x34, 0x38, 0x42);
+        private static readonly Color Hover = Color.FromArgb(0x33, 0x29, 0x1F);
+        private static readonly Color Accent = Color.FromArgb(0x8A, 0x5A, 0x2A);
+
+        public override Color ToolStripDropDownBackground => Panel;
+        public override Color ImageMarginGradientBegin => Panel;
+        public override Color ImageMarginGradientMiddle => Panel;
+        public override Color ImageMarginGradientEnd => Panel;
+        public override Color MenuBorder => Line;
+        public override Color MenuItemBorder => Accent;
+        public override Color MenuItemSelected => Hover;
+        public override Color MenuItemSelectedGradientBegin => Hover;
+        public override Color MenuItemSelectedGradientEnd => Hover;
+        public override Color MenuItemPressedGradientBegin => Hover;
+        public override Color MenuItemPressedGradientEnd => Hover;
+        public override Color SeparatorDark => Line;
+        public override Color SeparatorLight => Panel;
+        public override Color CheckBackground => Hover;
+        public override Color CheckSelectedBackground => Hover;
+        public override Color CheckPressedBackground => Hover;
     }
 
     [DllImport("user32.dll")]

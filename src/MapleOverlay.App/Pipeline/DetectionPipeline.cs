@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.Quickslot;
 
 namespace MapleOverlay.App.Pipeline;
 
@@ -10,7 +11,7 @@ namespace MapleOverlay.App.Pipeline;
 /// only read the pixels and publish events). A throwing detector is reported and doesn't stop the others.
 /// The detector list is swapped as a whole, so it can change (new profile, new client size) while frames flow.
 /// </summary>
-internal sealed class DetectionPipeline(IEventPublisher events, Action<string, Exception>? onError = null)
+internal sealed class DetectionPipeline(IEventPublisher events, Action<string, Exception>? onError = null, QuickslotLog? log = null)
 {
     private readonly IEventPublisher _events = events ?? throw new ArgumentNullException(nameof(events));
     private readonly Action<string, Exception> _onError = onError ?? DefaultOnError;
@@ -58,6 +59,10 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
             try
             {
                 detector.Process(frame, _events);
+                if (log is not null && detector is QuickslotReadyFlashDetector quickslot)
+                {
+                    log.Record(frame.Timestamp, quickslot.LastCells);
+                }
                 lock (_failing)
                 {
                     _failing.Remove(detector.Id);

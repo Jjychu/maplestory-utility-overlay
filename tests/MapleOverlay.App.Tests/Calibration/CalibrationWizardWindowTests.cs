@@ -69,8 +69,6 @@ public sealed class CalibrationWizardWindowTests : IDisposable
 
             session.SetBox(new PixelRect(10, 10, 200, 30));
             session.Next();
-            session.SetBox(new PixelRect(12, 12, 20, 20));
-            session.Next();
             window.Refresh();
             Assert.Equal(Visibility.Visible, panel.Visibility);
 
@@ -86,7 +84,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
     }
 
     [Fact]
-    public void Icon_step_uses_the_fixed_size_box_with_a_magnifier_and_a_draw_freely_switch()
+    public void The_icon_step_starts_at_the_expected_size_and_arrows_nudge_the_box()
     {
         StaThread.Run(() =>
         {
@@ -94,27 +92,43 @@ public sealed class CalibrationWizardWindowTests : IDisposable
                 new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
             window.UseScreenshot(Screenshot(), "Test");
             var session = window.Session!;
-            var freely = (CheckBox)window.FindName("DrawFreelyBox");
-            var magnifier = (FrameworkElement)window.FindName("MagnifierBorder");
-            Assert.Equal(Visibility.Collapsed, freely.Visibility); // region step
-            session.SetBox(new PixelRect(10, 10, 200, 30));
-            session.Next();
-            session.SetBox(new PixelRect(12, 12, 20, 20)); // icon size 20x20
-            window.Refresh();
-            Assert.Equal(Visibility.Visible, magnifier.Visibility);
-            Assert.Equal(Visibility.Visible, ((FrameworkElement)window.FindName("EditPanel")).Visibility);
-            Assert.Equal("20 x 20 px", ((TextBlock)window.FindName("SizeReadout")).Text);
+            var readout = (TextBlock)window.FindName("SizeReadout");
+            session.SetBox(new PixelRect(10, 10, 200, 60));
             session.Next();
             window.Refresh();
 
-            Assert.Equal(Visibility.Visible, freely.Visibility);
-            Assert.Equal(Visibility.Collapsed, ((FrameworkElement)window.FindName("EditPanel")).Visibility);
-            Assert.True(session.UsesFixedBox);
-            Assert.Null(session.PlaceFixedBox(60, 25));
+            Assert.Equal("Expected icon size: 32 × 32 px", readout.Text);
+            Assert.Null(session.PlaceIconBox(60, 40));
             window.Refresh();
-            Assert.Equal("20 x 20 px (icon size)", ((TextBlock)window.FindName("SizeReadout")).Text);
-            freely.IsChecked = true;
-            Assert.False(session.UsesFixedBox);
+            Assert.Equal("32 × 32 px (icon size)", readout.Text);
+
+            window.Nudge(1, 0, shift: false);
+            Assert.Equal(new PixelRect(45, 24, 32, 32), session.CurrentBox);
+            ((ComboBox)window.FindName("EdgeBox")).SelectedIndex = 3; // right edge
+            window.Nudge(1, 0, shift: false);
+            Assert.Equal(new PixelRect(45, 24, 33, 33), session.CurrentBox);
+        });
+    }
+
+    [Fact]
+    public void The_checklist_marks_what_is_done_and_jumps_to_an_item()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var checklist = (WrapPanel)window.FindName("Checklist");
+            session.SetBox(new PixelRect(10, 10, 200, 60));
+            session.Next();
+            window.Refresh();
+            Assert.Equal(
+                ["✓ Buff bar", "○ Fatal", "Review and save"], checklist.Children.OfType<Button>().Select(b => b.Content));
+
+            ((Button)checklist.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Assert.Equal(0, session.CurrentIndex);
         });
     }
 
@@ -131,7 +145,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             CalibrationProfile? saved = null;
             window.Saved += (_, p) => saved = p;
             var next = (Button)window.FindName("NextButton");
-            var steps = (GroupBox)window.FindName("StepGroup");
+            var steps = (StackPanel)window.FindName("StepPanel");
             Assert.Equal(Visibility.Collapsed, steps.Visibility);
 
             window.UseScreenshot(Screenshot(), "Test");
@@ -141,9 +155,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
 
             session.SetBox(new PixelRect(10, 10, 200, 30));
             session.Next();
-            session.SetBox(new PixelRect(12, 12, 20, 20)); // icon size
-            session.Next();
-            session.SetBox(new PixelRect(14, 14, 16, 16)); // fatal icon
+            session.SetBox(new PixelRect(14, 14, 20, 20)); // fatal icon: its size is the icon size
             session.Next();
             Assert.True(session.IsReview);
             window.Refresh();
@@ -188,7 +200,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
 
             window.UseScreenshot(Screenshot(), "Test");
 
-            Assert.Equal(Visibility.Collapsed, ((GroupBox)window.FindName("StepGroup")).Visibility);
+            Assert.Equal(Visibility.Collapsed, ((StackPanel)window.FindName("StepPanel")).Visibility);
             window.Close();
         });
     }

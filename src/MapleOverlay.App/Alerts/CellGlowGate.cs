@@ -11,11 +11,11 @@ namespace MapleOverlay.App.Alerts;
 /// </summary>
 internal sealed class CellGlowGate(IFlashService inner, Func<bool> gameOnScreen) : IFlashService
 {
-    public void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null)
+    public void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null, GlowTuning? tuning = null)
     {
         if (skillId is null || gameOnScreen())
         {
-            inner.Flash(target, color, style, skillId, length);
+            inner.Flash(target, color, style, skillId, length, tuning);
         }
     }
 

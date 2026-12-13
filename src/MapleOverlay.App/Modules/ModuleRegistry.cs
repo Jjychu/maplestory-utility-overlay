@@ -53,12 +53,20 @@ internal sealed partial class ModuleRegistry
         {
             return;
         }
+        Initialize(module, contextFor);
+        module.Start();
+        _running.Add(module);
+    }
+
+    /// <summary>Initializes one registered module without starting it; does nothing the second time.</summary>
+    public void Initialize(IFeatureModule module, Func<IFeatureModule, IModuleContext> contextFor)
+    {
+        ArgumentNullException.ThrowIfNull(contextFor);
+        EnsureRegistered(module);
         if (_initialized.Add(module))
         {
             module.Initialize(contextFor(module));
         }
-        module.Start();
-        _running.Add(module);
     }
 
     /// <summary>Stops one module if it is running.</summary>

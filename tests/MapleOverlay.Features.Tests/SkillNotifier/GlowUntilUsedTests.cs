@@ -51,9 +51,9 @@ public class GlowUntilUsedTests
     public void A_glow_until_used_skill_glows_for_the_safety_limit_and_its_use_ends_it()
     {
         StartModule();
+        _module.Settings.GlowUntilUsedLimitSeconds = 90; // the new skill copies it
         var skill = AddCalibrated("A", CellR);
         skill.GlowUntilUsed = true;
-        _module.Settings.GlowUntilUsedLimitSeconds = 90;
 
         Publish(new SkillReady(skill.Id, _clock.Now));
         Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(90)], _alerts.GlowLengths);

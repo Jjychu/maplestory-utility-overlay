@@ -46,6 +46,15 @@ public interface IQuickslots
 
     /// <summary>Raised on the UI thread when the cells may have moved.</summary>
     event EventHandler? Changed;
+
+    /// <summary>The confirmed bar in a few words, e.g. "Default ratio, right aligned, 15 columns"; null without one.</summary>
+    string? BarSummary => null;
+
+    /// <summary>
+    /// The bar setup as a WPF element for a settings page: while it is visible the found cells show over the game, and
+    /// nothing is kept until the player saves. Null where there is none.
+    /// </summary>
+    object? CreateSetupView() => null;
 }
 
 /// <summary>An <see cref="IQuickslots"/> that knows no bar.</summary>

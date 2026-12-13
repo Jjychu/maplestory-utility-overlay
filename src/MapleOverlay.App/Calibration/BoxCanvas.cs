@@ -24,7 +24,6 @@ internal sealed class BoxCanvas : FrameworkElement
     private IReadOnlyList<PixelRect> _others = [];
     private Point? _dragStart;
     private PixelRect? _dragBox;
-    private (int X, int Y)? _dragStartPixel;
 
     public BoxCanvas()
     {
@@ -32,11 +31,8 @@ internal sealed class BoxCanvas : FrameworkElement
         FocusVisualStyle = null;
     }
 
-    /// <summary>True for a fixed-size box step: the mouse places and drags the box (raising pixel events) instead of drawing one.</summary>
+    /// <summary>True on an icon step: the mouse places and drags the box (raising pixel events) instead of drawing one.</summary>
     public bool FixedMode { get; set; }
-
-    /// <summary>True to make dragged boxes square (the icon-size step with "Keep square").</summary>
-    public bool SquareDrag { get; set; }
 
     /// <summary>The pixel under the mouse (also while dragging), in screenshot pixels.</summary>
     public event EventHandler<(int X, int Y)>? PixelHovered;
@@ -46,9 +42,6 @@ internal sealed class BoxCanvas : FrameworkElement
 
     /// <summary>Fixed mode: the mouse moved to this pixel with the left button held.</summary>
     public event EventHandler<(int X, int Y)>? PixelDragged;
-
-    /// <summary>An arrow key was pressed: (dx, dy, shift).</summary>
-    public event EventHandler<(int Dx, int Dy, bool Shift)>? NudgeRequested;
 
     /// <summary>Raised when the player finishes dragging a box, in screenshot pixels.</summary>
     public event EventHandler<PixelRect>? BoxDrawn;
@@ -138,7 +131,6 @@ internal sealed class BoxCanvas : FrameworkElement
         if (Mapper is { } mapper)
         {
             var pixel = mapper.ToPixel(pos.X, pos.Y);
-            _dragStartPixel = pixel;
             if (FixedMode)
             {
                 PixelPressed?.Invoke(this, pixel);
@@ -161,36 +153,12 @@ internal sealed class BoxCanvas : FrameworkElement
             {
                 PixelDragged?.Invoke(this, pixel);
             }
-            else if (SquareDrag && _dragStartPixel is { } from)
-            {
-                _dragBox = BoxPlacement.SquareFromDrag(from.X, from.Y, pixel.X, pixel.Y, new PixelSize(_image!.PixelWidth, _image.PixelHeight));
-                InvalidateVisual();
-            }
             else
             {
                 _dragBox = mapper.BoxFromDrag(start.X, start.Y, p.X, p.Y);
                 InvalidateVisual();
             }
         }
-    }
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        var (dx, dy) = e.Key switch
-        {
-            Key.Left => (-1, 0),
-            Key.Right => (1, 0),
-            Key.Up => (0, -1),
-            Key.Down => (0, 1),
-            _ => (0, 0),
-        };
-        if (dx != 0 || dy != 0)
-        {
-            NudgeRequested?.Invoke(this, (dx, dy, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)));
-            e.Handled = true;
-            return;
-        }
-        base.OnKeyDown(e);
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
@@ -202,7 +170,6 @@ internal sealed class BoxCanvas : FrameworkElement
         var box = _dragBox;
         _dragStart = null;
         _dragBox = null;
-        _dragStartPixel = null;
         ReleaseMouseCapture();
         InvalidateVisual();
         if (box is { } drawn && !FixedMode)

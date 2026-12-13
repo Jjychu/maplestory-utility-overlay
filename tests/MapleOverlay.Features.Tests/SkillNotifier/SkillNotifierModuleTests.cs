@@ -333,23 +333,51 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void A_skills_own_glow_style_goes_to_the_glow_and_no_choice_follows_the_alerts_page()
+    public void A_new_skill_copies_the_glow_settings_for_all_skills_and_keeps_them()
     {
+        _alerts.DefaultGlowStyle = GlowStyle.Orbit;
+        _alerts.GlowDefaults = new GlowTuning(1500, 0.5, 200);
         StartModule();
-        var own = _module.Settings.AddSkill("Own")!;
-        var global = _module.Settings.AddSkill("Global")!;
-        own.GlowStyle = GlowStyle.Orbit;
-        _images.Set(own.Id, Cell(CellR));
-        _images.Set(global.Id, Cell(CellF));
-        Assert.Null(global.GlowStyle); // new skills follow the Alerts page
+        _module.Settings.GlowUntilUsedLimitSeconds = 30;
+        var first = _module.Settings.AddSkill("First")!;
 
-        Publish(new SkillReady(own.Id, _clock.Now));
-        Publish(new SkillReady(global.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+        _alerts.DefaultGlowStyle = GlowStyle.Radiate;
+        _alerts.GlowDefaults = new GlowTuning(4000, 1, 0);
+        _module.Settings.GlowUntilUsedLimitSeconds = 90;
+        var second = _module.Settings.AddSkill("Second")!;
+        second.GlowUntilUsed = true;
+        _images.Set(first.Id, Cell(CellR));
+        _images.Set(second.Id, Cell(CellF));
 
-        Assert.Equal(new GlowStyle?[] { GlowStyle.Orbit, null }, _alerts.GlowStyles);
+        Publish(new SkillReady(first.Id, _clock.Now));
+        Publish(new SkillReady(second.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+
+        Assert.Equal(new GlowStyle?[] { GlowStyle.Orbit, GlowStyle.Radiate }, _alerts.GlowStyles);
+        Assert.Equal(new GlowTuning?[] { new(1500, 0.5, 200), new(4000, 1, 0) }, _alerts.GlowTunings);
+        Assert.Equal(new TimeSpan?[] { null, TimeSpan.FromSeconds(90) }, _alerts.GlowLengths);
         var saved = _section.Get<SkillNotifierSettings>().Skills; // stored in the skill's own entry
-        Assert.Equal(GlowStyle.Orbit, saved[0].GlowStyle);
-        Assert.Null(saved[1].GlowStyle);
+        Assert.Equal((1500, 30, true), (saved[0].GlowMilliseconds, saved[0].GlowUntilUsedSeconds, saved[0].HasOwnGlow));
+    }
+
+    [Fact]
+    public void A_skill_saved_without_its_own_glow_gets_the_current_settings_and_keeps_a_picked_style()
+    {
+        _section.Set(new
+        {
+            skills = new[]
+            {
+                new { id = "skill-notifier-1", name = "Plain", glowStyle = (string?)null },
+                new { id = "skill-notifier-2", name = "Picked", glowStyle = (string?)"orbit" },
+            },
+        });
+        _alerts.DefaultGlowStyle = GlowStyle.Radiate;
+        _alerts.GlowDefaults = new GlowTuning(1200, 0.6, 100);
+
+        StartModule();
+
+        var skills = _module.Settings.Skills;
+        Assert.Equal(new GlowStyle?[] { GlowStyle.Radiate, GlowStyle.Orbit }, skills.Select(s => s.GlowStyle));
+        Assert.All(skills, s => Assert.Equal((1200, 0.6, 100), (s.GlowMilliseconds, s.GlowIntensity, s.GlowStopFadeMilliseconds)));
     }
 
     [Fact]
@@ -397,7 +425,7 @@ public class SkillNotifierModuleTests
         var loaded = Assert.Single(_module.Settings.Skills);
         Assert.Equal(("skill-notifier-1", "Saved", false, "#3BFF8C"), (loaded.Id, loaded.Name, loaded.PlaySound, loaded.GlowColor));
         Assert.Equal(2, _module.Settings.NextSkillNumber);
-        Assert.Equal(loadCount, _section.SaveCount); // loading doesn't save
+        Assert.Equal(loadCount + 1, _section.SaveCount); // one save: the glow settings copied into the older skill
 
         loaded.Name = "Renamed";
         Assert.Equal("Renamed", Assert.Single(_section.Get<SkillNotifierSettings>().Skills).Name);
@@ -434,7 +462,7 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void Glow_options_grey_out_with_the_glow_off_and_reset_only_style_and_colour()
+    public void Glow_options_grey_out_with_the_glow_off_and_reset_copies_the_settings_for_all_skills()
     {
         RunOnSta(() =>
         {
@@ -447,7 +475,12 @@ public class SkillNotifierModuleTests
             view.Measure(new Size(500, 2000));
             view.Arrange(new Rect(0, 0, 500, 2000));
             view.UpdateLayout();
-            var reset = Descendants(view).OfType<Button>().Single(b => Equals(b.Content, "Reset glow style and colour"));
+            foreach (var card in Descendants(view).OfType<Expander>().ToList())
+            {
+                card.IsExpanded = true; // a closed card builds nothing
+            }
+            view.UpdateLayout();
+            var reset = Descendants(view).OfType<Button>().Single(b => Equals(b.Content, "Reset glow"));
             Assert.True(reset.IsEnabled);
 
             skill.Glow = false;
@@ -457,9 +490,52 @@ public class SkillNotifierModuleTests
 
             skill.Glow = true;
             reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Null(skill.GlowStyle);
+            Assert.Equal(GlowStyle.SoftGlow, skill.GlowStyle);
             Assert.Equal(AlertColor.DefaultGlow.ToHex(), skill.GlowColor);
             Assert.True(skill.GlowUntilUsed);
+        });
+    }
+
+    [Fact]
+    public void The_pencil_opens_the_name_for_editing()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            settings.AddSkill("Old name");
+            var view = new SkillNotifierSettingsView(settings, _ => { });
+            view.Measure(new Size(600, 2000));
+            view.Arrange(new Rect(0, 0, 600, 2000));
+            view.UpdateLayout();
+            var pencil = Descendants(view).OfType<Button>().Single(b => Equals(b.ToolTip, "Rename"));
+            var box = Descendants(view).OfType<TextBox>().Single(b => b.Name == "NameBox");
+            Assert.Equal(Visibility.Collapsed, box.Visibility);
+
+            pencil.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(Visibility.Visible, box.Visibility);
+        });
+    }
+
+    [Fact]
+    public void Apply_to_all_copies_only_that_setting_to_every_skill()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var alerts = new FakeAlertServices { DefaultGlowStyle = GlowStyle.Orbit, GlowDefaults = new GlowTuning(1500, 0.5, 200) };
+            var skills = new[] { settings.AddSkill("A")!, settings.AddSkill("B")! };
+            var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: alerts);
+
+            view.ApplyToAll(GlowSetting.Length);
+            Assert.All(skills, s => Assert.Equal(1500, s.GlowMilliseconds));
+            Assert.All(skills, s => Assert.Null(s.GlowStyle)); // nothing else changes
+
+            view.ApplyToAll(GlowSetting.Style);
+            view.ApplyToAll(GlowSetting.Strength);
+            view.ApplyToAll(GlowSetting.FadeWhenUsed);
+            Assert.All(skills, s => Assert.Equal(
+                (GlowStyle.Orbit, 0.5, 200), (s.GlowStyle!.Value, s.GlowIntensity, s.GlowStopFadeMilliseconds)));
         });
     }
 
@@ -585,8 +661,8 @@ public class SkillNotifierSettingsTests
 
         Assert.Equal(new[] { "Keep", "Also", "Styled" }, settings.Skills.Select(s => s.Name));
         Assert.Equal(AlertColor.DefaultGlow.ToHex(), settings.Skills[1].GlowColor);
-        Assert.Null(settings.Skills[0].GlowStyle); // missing: follow the Alerts page
-        Assert.Null(settings.Skills[1].GlowStyle); // unknown: follow the Alerts page
+        Assert.Null(settings.Skills[0].GlowStyle); // missing: copied from the settings for all skills when the module loads it
+        Assert.Null(settings.Skills[1].GlowStyle); // unknown: the same
         Assert.Equal(GlowStyle.Radiate, settings.Skills[2].GlowStyle);
         Assert.Equal(5, settings.NextSkillNumber); // past the highest id in use
     }
@@ -595,7 +671,7 @@ public class SkillNotifierSettingsTests
     public void The_style_box_value_maps_to_the_skills_style()
     {
         var skill = new WatchedSkill();
-        Assert.Equal(WatchedSkill.DefaultStyleChoice, skill.GlowStyleChoice);
+        Assert.Null(skill.GlowStyleChoice);
         skill.GlowStyleChoice = "Orbit";
         Assert.Equal(GlowStyle.Orbit, skill.GlowStyle);
         skill.GlowStyleChoice = "OrbitTwin";
@@ -604,10 +680,8 @@ public class SkillNotifierSettingsTests
         Assert.Equal(GlowStyle.RadiatePulse, skill.GlowStyle);
         skill.GlowStyleChoice = "RadiateSquarePulse";
         Assert.Equal(GlowStyle.RadiateSquarePulse, skill.GlowStyle);
-        skill.GlowStyleChoice = WatchedSkill.DefaultStyleChoice;
-        Assert.Null(skill.GlowStyle);
         Assert.Equal(
-            new[] { WatchedSkill.DefaultStyleChoice, "SoftGlow", "Radiate", "RadiatePulse", "RadiateSquarePulse", "Orbit", "OrbitTwin" },
+            new[] { "SoftGlow", "Radiate", "RadiatePulse", "RadiateSquarePulse", "Orbit", "OrbitTwin" },
             WatchedSkill.GlowStyleOptions.Select(o => o.Value));
     }
 

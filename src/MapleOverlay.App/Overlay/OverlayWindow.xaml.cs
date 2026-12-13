@@ -43,6 +43,10 @@ internal partial class OverlayWindow : Window, IOverlayView
 
     public event EventHandler? EditDoneRequested;
 
+    public event EventHandler? EditCancelRequested;
+
+    public event EventHandler? EditResetRequested;
+
     /// <summary>True once the window manager agreed not to animate the overlay's show and hide (for tests).</summary>
     internal bool TransitionsDisabled { get; private set; }
 
@@ -397,4 +401,8 @@ internal partial class OverlayWindow : Window, IOverlayView
     }
 
     private void OnDoneClick(object sender, RoutedEventArgs e) => EditDoneRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnCancelClick(object sender, RoutedEventArgs e) => EditCancelRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnResetClick(object sender, RoutedEventArgs e) => EditResetRequested?.Invoke(this, EventArgs.Empty);
 }

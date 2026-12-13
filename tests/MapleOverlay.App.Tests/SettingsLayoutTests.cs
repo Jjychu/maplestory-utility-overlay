@@ -17,13 +17,18 @@ namespace MapleOverlay.App.Tests;
 /// <summary>No settings page may be cut off at the settings window's minimum width.</summary>
 public class SettingsLayoutTests
 {
-    /// <summary>The page area at the window's MinWidth of 640 (less borders, margins, page list and scroll bar), rounded down.</summary>
-    private const double NarrowestPage = 390;
+    /// <summary>The page area at the window's MinWidth of 720 (less borders, margins, sidebar and scroll bar), rounded down.</summary>
+    private const double NarrowestPage = 450;
 
     [Fact]
-    public void Alerts_page_fits_the_narrowest_window()
+    public void Home_page_fits_the_narrowest_window()
     {
-        StaThread.Run(() => AssertFits(new AlertsSettingsView(new InMemorySettingsSection("alerts"), new FakeAlertServices())));
+        StaThread.Run(() => AssertFits(new HomeView(
+            () => new HomeState(
+                "Found, 1920×1080", false, "Missing: Buff bar, Fatal icon", true,
+                [new CalibrationItem("Buff bar", false, false), new CalibrationItem("Buff favorites", false, true)],
+                "Default ratio, right aligned, 15 columns", true, true, "Paused: the game is not calibrated", "Ctrl + /"),
+            new HomeActions(() => { }, () => { }, _ => { }, () => { }, () => { }))));
     }
 
     [Fact]
@@ -37,7 +42,8 @@ public class SettingsLayoutTests
                 new OverlaySettingsView(new InMemorySettingsSection("overlay")),
                 new CalibrationPromptSettingsView(prompt),
                 new UpdatesSettingsView(new InMemorySettingsSection("updates"), ReleaseVersion.Parse("1.0.0")),
-                new QuickMenuSettingsView(new InMemorySettingsSection(QuickMenuSettings.SectionKey), new Win32Elevation())));
+                new QuickMenuSettingsView(new InMemorySettingsSection(QuickMenuSettings.SectionKey), new Win32Elevation()),
+                new Troubleshooting(() => false, _ => { }, () => { }, () => { })));
         });
     }
 
@@ -70,6 +76,10 @@ public class SettingsLayoutTests
         page.Measure(new Size(NarrowestPage, double.PositiveInfinity));
         page.Arrange(new Rect(0, 0, NarrowestPage, page.DesiredSize.Height));
         page.UpdateLayout();
+        Expand(page);
+        page.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+        page.Arrange(new Rect(0, 0, NarrowestPage, page.DesiredSize.Height));
+        page.UpdateLayout();
 
         var checkedCount = 0;
         var pending = new Stack<DependencyObject>([page]);
@@ -93,6 +103,20 @@ public class SettingsLayoutTests
             }
         }
         return checkedCount;
+    }
+
+    // Closed cards build nothing, so open them all to check what's inside.
+    private static void Expand(DependencyObject root)
+    {
+        if (root is Expander expander)
+        {
+            expander.IsExpanded = true;
+            expander.UpdateLayout();
+        }
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            Expand(VisualTreeHelper.GetChild(root, i));
+        }
     }
 
     private static string Describe(FrameworkElement element) => element switch

@@ -134,12 +134,15 @@ internal sealed class DebugWindow : AlertWindow
         }
 
         var status = Label(string.Join(Environment.NewLine, snapshot.Lines), Brushes.White);
+        status.Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x17, 0x19, 0x1E));
+        status.Padding = new Thickness(8, 5, 8, 5);
+        status.CornerRadius = new CornerRadius(6);
         Canvas.SetLeft(status, 8);
-        Canvas.SetBottom(status, 8);
+        Canvas.SetTop(status, 8);
         _canvas.Children.Add(status);
     }
 
-    private static Brush BrushFor(DebugBoxKind kind) => kind switch
+    internal static Brush BrushFor(DebugBoxKind kind) => kind switch
     {
         DebugBoxKind.Hit => Brushes.LimeGreen,
         DebugBoxKind.Miss => Brushes.OrangeRed,

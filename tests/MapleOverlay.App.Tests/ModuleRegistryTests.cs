@@ -2,7 +2,6 @@ using MapleOverlay.App.Modules;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
-using MapleOverlay.Features.Sample;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
@@ -112,16 +111,6 @@ public class ModuleRegistryTests
 
         Assert.Throws<InvalidOperationException>(() => registry.Start(new RecordingModule("a", _log), _ => _context));
         Assert.Throws<InvalidOperationException>(() => registry.Stop(new RecordingModule("a", _log)));
-    }
-
-    [Fact]
-    public void The_app_registers_the_sample_module()
-    {
-        var registry = new ModuleRegistry();
-
-        ModuleRegistrations.RegisterAll(registry);
-
-        Assert.Contains(registry.Modules, m => m is SampleModule);
     }
 
     [Fact]

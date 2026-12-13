@@ -134,7 +134,11 @@ public class AlertSettingsTests
     public void Values_are_clamped()
     {
         var s = new AlertSettings { BannerSeconds = 500, FlashMilliseconds = -3, FlashIntensity = 9, Volume = -1 };
-        Assert.Equal(15, s.BannerSeconds);
+        Assert.Equal(5, s.BannerSeconds);
+        s.BannerSeconds = 0;
+        Assert.Equal(0.1, s.BannerSeconds);
+        s.BannerSeconds = 0.30000000000000004;
+        Assert.Equal(0.3, s.BannerSeconds);
         Assert.Equal(100, s.FlashMilliseconds);
         Assert.Equal(1, s.FlashIntensity);
         Assert.Equal(0, s.Volume);

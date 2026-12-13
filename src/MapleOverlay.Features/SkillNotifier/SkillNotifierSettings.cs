@@ -24,8 +24,15 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     private string _name = DefaultName;
     private bool _showBanner = true;
     private bool _playSound = true;
+    private string? _soundPath;
+    private double _soundVolume = SoundDefaults.Volume;
     private bool _glow = true;
     private string _glowColor = AlertColor.DefaultGlow.ToHex();
+    private bool _hasOwnGlow;
+    private int _glowMilliseconds = AlertSettings.DefaultFlashMilliseconds;
+    private double _glowIntensity = new AlertSettings().FlashIntensity;
+    private int _glowStopFadeMilliseconds = AlertSettings.DefaultGlowStopFadeMilliseconds;
+    private int _glowUntilUsedSeconds = SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds;
     private bool _isCalibrated;
     private GlowStyle? _glowStyle;
     private bool _glowUntilUsed;
@@ -56,11 +63,25 @@ public sealed class WatchedSkill : INotifyPropertyChanged
         set => Set(ref _showBanner, value);
     }
 
-    /// <summary>Play the shared alert sound when the skill is ready.</summary>
+    /// <summary>Play this skill's sound when it is ready.</summary>
     public bool PlaySound
     {
         get => _playSound;
         set => Set(ref _playSound, value);
+    }
+
+    /// <summary>A .wav or .mp3 for this skill; null plays the built-in sound.</summary>
+    public string? SoundPath
+    {
+        get => _soundPath;
+        set => Set(ref _soundPath, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    /// <summary>This skill's volume, 0 to 1.</summary>
+    public double SoundVolume
+    {
+        get => _soundVolume;
+        set => Set(ref _soundVolume, SoundDefaults.Clamp(value));
     }
 
     /// <summary>Glow around the skill's quickslot cell when it is ready.</summary>
@@ -91,7 +112,7 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// This skill's glow style, or null to use the style chosen on the Alerts page (the default). Unknown values in
+    /// This skill's glow style; null only until it is copied from the settings for all skills. Unknown values in
     /// the file load as null.
     /// </summary>
     [JsonConverter(typeof(LenientOptionalGlowStyleConverter))]
@@ -110,7 +131,58 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// False (default): the glow lasts the glow length set on the Alerts page. True: it stays until the skill is used
+    /// Whether the skill has its own glow style, length, strength, fade and "until used" limit yet. They are copied
+    /// from the settings for all skills when the skill is added (or first loaded from an older file), and are the
+    /// skill's own from then on.
+    /// </summary>
+    public bool HasOwnGlow
+    {
+        get => _hasOwnGlow;
+        set => Set(ref _hasOwnGlow, value);
+    }
+
+    /// <summary>Own glow length, used while <see cref="HasOwnGlow"/> is on.</summary>
+    public int GlowMilliseconds
+    {
+        get => _glowMilliseconds;
+        set => Set(ref _glowMilliseconds, Math.Clamp(value, AlertSettings.MinFlashMilliseconds, AlertSettings.MaxFlashMilliseconds));
+    }
+
+    /// <summary>Own glow strength, 0.1-1.</summary>
+    public double GlowIntensity
+    {
+        get => _glowIntensity;
+        set => Set(ref _glowIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _glowIntensity);
+    }
+
+    /// <summary>Own fade when the glow is stopped early.</summary>
+    public int GlowStopFadeMilliseconds
+    {
+        get => _glowStopFadeMilliseconds;
+        set => Set(ref _glowStopFadeMilliseconds, Math.Clamp(value, 0, AlertSettings.MaxGlowStopFadeMilliseconds));
+    }
+
+    /// <summary>Own "glow until used" limit.</summary>
+    public int GlowUntilUsedSeconds
+    {
+        get => _glowUntilUsedSeconds;
+        set => Set(ref _glowUntilUsedSeconds, Math.Clamp(
+            value, SkillNotifierSettings.MinGlowUntilUsedLimitSeconds, SkillNotifierSettings.MaxGlowUntilUsedLimitSeconds));
+    }
+
+    /// <summary>Copies the glow settings for all skills into this skill.</summary>
+    public void UseGlowDefaults(GlowTuning shared, GlowStyle style, int sharedLimitSeconds)
+    {
+        GlowStyle = style;
+        GlowMilliseconds = shared.Milliseconds;
+        GlowIntensity = shared.Intensity;
+        GlowStopFadeMilliseconds = shared.StopFadeMilliseconds;
+        GlowUntilUsedSeconds = sharedLimitSeconds;
+        HasOwnGlow = true;
+    }
+
+    /// <summary>
+    /// False (default): the glow lasts the glow length set for all skills. True: it stays until the skill is used
     /// (the quickslot detector's <c>SkillUsed</c>), then fades out; it also ends when detection pauses, the skill's
     /// calibration changes, and at the latest after <see cref="SkillNotifierSettings.GlowUntilUsedLimitSeconds"/>.
     /// </summary>
@@ -142,20 +214,17 @@ public sealed class WatchedSkill : INotifyPropertyChanged
         set => Set(ref _status, value);
     }
 
-    /// <summary>The style choices the settings page offers: the Alerts page's style, then each style.</summary>
+    /// <summary>The style choices the settings page offers.</summary>
     public static IReadOnlyList<GlowStyleOption> GlowStyleOptions { get; } =
-        [new(DefaultStyleChoice, "As on the Alerts page"), .. GlowStyles.All.Select(s => new GlowStyleOption(s.Style.ToString(), s.Label))];
+        [.. GlowStyles.All.Select(s => new GlowStyleOption(s.Style.ToString(), s.Label))];
 
-    /// <summary>The value the settings page's style box binds to: a style name, or <see cref="DefaultStyleChoice"/>.</summary>
+    /// <summary>The value the settings page's style box binds to: a style name.</summary>
     [JsonIgnore]
-    public string GlowStyleChoice
+    public string? GlowStyleChoice
     {
-        get => GlowStyle?.ToString() ?? DefaultStyleChoice;
+        get => GlowStyle?.ToString();
         set => GlowStyle = GlowStyles.TryParse(value);
     }
-
-    /// <summary><see cref="GlowStyleChoice"/> for "use the Alerts page's style".</summary>
-    public const string DefaultStyleChoice = "Default";
 
     /// <summary>The glow colour as a value (the default glow colour if the stored text is unusable).</summary>
     [JsonIgnore]
@@ -206,6 +275,41 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
     private int _nextSkillNumber = 1;
     private int _glowUntilUsedLimitSeconds = DefaultGlowUntilUsedLimitSeconds;
     private bool _replacing;
+    private List<string> _recentColors = [];
+
+    /// <summary>How many colours picked on the wheel are offered again.</summary>
+    public const int MaxRecentColors = 3;
+
+    /// <summary>The colours last picked on the colour wheel, newest first; shared by every skill and character.</summary>
+    public List<string> RecentColors
+    {
+        get => _recentColors;
+        set
+        {
+            var cleaned = Recent(value ?? []);
+            if (!cleaned.SequenceEqual(_recentColors))
+            {
+                _recentColors = cleaned;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RecentColors)));
+            }
+        }
+    }
+
+    /// <summary>Puts a colour picked on the wheel first among the recent ones.</summary>
+    public void RememberColor(string color)
+    {
+        if (AlertColor.TryParse(color, out var parsed))
+        {
+            RecentColors = [parsed.ToHex(), .. _recentColors];
+        }
+    }
+
+    private static List<string> Recent(IEnumerable<string> colors) => colors
+        .Select(c => AlertColor.TryParse(c, out var parsed) ? parsed.ToHex() : null)
+        .OfType<string>()
+        .Distinct()
+        .Take(MaxRecentColors)
+        .ToList();
 
     public SkillNotifierSettings()
     {
@@ -284,15 +388,23 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(other);
         NextSkillNumber = other.NextSkillNumber;
         GlowUntilUsedLimitSeconds = other.GlowUntilUsedLimitSeconds;
+        RecentColors = [.. other.RecentColors];
         Replace(other.Skills.Select(s => new WatchedSkill
         {
             Id = s.Id,
             Name = s.Name,
             ShowBanner = s.ShowBanner,
             PlaySound = s.PlaySound,
+            SoundPath = s.SoundPath,
+            SoundVolume = s.SoundVolume,
             Glow = s.Glow,
             GlowColor = s.GlowColor,
             GlowStyle = s.GlowStyle,
+            HasOwnGlow = s.HasOwnGlow,
+            GlowMilliseconds = s.GlowMilliseconds,
+            GlowIntensity = s.GlowIntensity,
+            GlowStopFadeMilliseconds = s.GlowStopFadeMilliseconds,
+            GlowUntilUsedSeconds = s.GlowUntilUsedSeconds,
             GlowUntilUsed = s.GlowUntilUsed,
             Slot = s.Slot,
             Icon = s.Icon,
@@ -365,6 +477,8 @@ public sealed class SkillNotifierSharedSettings
     public int NextSkillNumber { get; set; } = 1;
 
     public int GlowUntilUsedLimitSeconds { get; set; } = SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds;
+
+    public List<string> RecentColors { get; set; } = [];
 }
 
 /// <summary>One character's watched skills.</summary>

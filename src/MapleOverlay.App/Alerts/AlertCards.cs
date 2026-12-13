@@ -1,0 +1,492 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using MapleOverlay.App.Overlay;
+using MapleOverlay.App.Settings;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.Core.Settings;
+
+namespace MapleOverlay.App.Alerts;
+
+/// <summary>
+/// The banner and glow cards on the Skill notifier page, under "Banner and glow": closed they show a one-line summary
+/// and a Test button; open, a preview and the choices, with the less used ones under "More options". Every change is
+/// saved at once; the services read the settings each time they fire.
+/// </summary>
+internal abstract class AlertCard : Expander
+{
+    private readonly ISettingsSection _settings;
+
+    protected AlertCard(ISettingsSection settings, string title, Action test)
+    {
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        SetResourceReference(StyleProperty, "CardExpander");
+
+        Summary = SettingsUi.Note("");
+        Summary.Margin = new Thickness(10, 0, 8, 0);
+        Summary.VerticalAlignment = VerticalAlignment.Center;
+        Test = SettingsUi.Button("Test", test);
+        Test.Margin = new Thickness(0);
+        DockPanel.SetDock(Test, Dock.Right);
+        var name = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        Header = new DockPanel { Children = { Test, name, Summary } };
+
+        // Edit layout (banner spot) or another page may have changed the values while this one was away.
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                Reload();
+            }
+        };
+    }
+
+    protected bool Loading { get; private set; }
+
+    internal TextBlock Summary { get; }
+
+    internal Button Test { get; }
+
+    protected AlertSettings Current => _settings.Get<AlertSettings>();
+
+    /// <summary>Shows the saved values in the controls, without saving.</summary>
+    internal void Reload()
+    {
+        Loading = true;
+        var value = Current;
+        Load(value);
+        Loading = false;
+        Describe(value);
+    }
+
+    protected abstract void Load(AlertSettings value);
+
+    /// <summary>Updates the summary line and the preview.</summary>
+    protected abstract void Describe(AlertSettings value);
+
+    protected void Save(Action<AlertSettings> change)
+    {
+        if (Loading)
+        {
+            return;
+        }
+        var value = _settings.Get<AlertSettings>();
+        change(value);
+        _settings.Set(value);
+        Describe(value);
+    }
+
+    /// <summary>Saves a group's defaults and shows the result.</summary>
+    protected void ResetTo(Action<AlertSettings> toDefaults)
+    {
+        Save(toDefaults);
+        Reload();
+    }
+
+    protected static ComboBox Choice<T>(IReadOnlyList<KeyValuePair<T, string>> choices, string toolTip) => new()
+    {
+        ItemsSource = choices,
+        DisplayMemberPath = "Value",
+        SelectedValuePath = "Key",
+        ToolTip = toolTip,
+    };
+
+    protected static Slider Slider(double min, double max, double step, string toolTip) => new()
+    {
+        Minimum = min,
+        Maximum = max,
+        SmallChange = step,
+        TickFrequency = step,
+        IsSnapToTickEnabled = true,
+        VerticalAlignment = VerticalAlignment.Center,
+        ToolTip = toolTip,
+    };
+
+    /// <summary>"Label  [slider]  value".</summary>
+    protected static Grid SliderRow(string label, Slider slider, Func<double, string> format, out TextBlock value)
+    {
+        var text = new TextBlock { Text = format(slider.Value), MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        slider.ValueChanged += (_, _) => text.Text = format(slider.Value);
+        value = text;
+        var row = LabelRow(label, slider);
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(text, 2);
+        row.Children.Add(text);
+        return row;
+    }
+
+    protected static Grid LabelRow(string label, FrameworkElement control)
+    {
+        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        control.VerticalAlignment = VerticalAlignment.Center;
+        var row = new Grid
+        {
+            Margin = new Thickness(0, 3, 0, 3),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(105) },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { text, control },
+        };
+        Grid.SetColumn(control, 1);
+        return row;
+    }
+
+    protected static Expander MoreOptions(params UIElement[] content)
+    {
+        var panel = new StackPanel();
+        foreach (var child in content)
+        {
+            panel.Children.Add(child);
+        }
+        var more = new Expander { Header = "More options", Content = panel };
+        more.SetResourceReference(StyleProperty, "SubExpander");
+        return more;
+    }
+
+    protected static Border PreviewBox(UIElement content) => new()
+    {
+        Height = 90,
+        CornerRadius = new CornerRadius(8),
+        Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x46, 0x55)),
+        Child = content,
+        Margin = new Thickness(0, 0, 0, 8),
+    };
+}
+
+internal sealed class BannerSettingsCard : AlertCard
+{
+    /// <summary>The choices of the "When several banners show" box, in order.</summary>
+    internal static readonly IReadOnlyList<KeyValuePair<BannerCombine, string>> CombineChoices =
+    [
+        new(BannerCombine.Stacked, "Stacked (one under the other)"),
+        new(BannerCombine.Overlap, "Slight overlap (earlier ones peek out)"),
+        new(BannerCombine.OnTop, "On top (replaces the one before)"),
+    ];
+
+    /// <summary>The choices of the "When the same skill is ready again" box, in order.</summary>
+    internal static readonly IReadOnlyList<KeyValuePair<BannerRepeat, string>> RepeatChoices =
+    [
+        new(BannerRepeat.SidewaysOverlap, "Sideways overlap (experimental)"),
+        new(BannerRepeat.Counter, "Counter: 2x, 3x (experimental)"),
+        new(BannerRepeat.Replace, "Replace (one banner)"),
+    ];
+
+    private const string TestText = "Skill ready: this is a test alert";
+
+    /// <param name="editLayout">Starts edit layout, where the banner is dragged.</param>
+    public BannerSettingsCard(ISettingsSection settings, IBannerService banner, Action editLayout)
+        : base(settings, "Banner", () => banner.Show(TestText))
+    {
+        ArgumentNullException.ThrowIfNull(editLayout);
+
+        Placement = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<BannerPlacement>(),
+            ToolTip = "A spot in the game window. Custom is where you dragged it with Edit.",
+        };
+        Placement.SelectionChanged += (_, _) => Save(s => s.BannerPlacement = Placement.SelectedItem is BannerPlacement p ? p : s.BannerPlacement);
+        Edit = SettingsUi.Button("Edit", editLayout, "Drag the banner over the game.");
+        Edit.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(Edit, Dock.Right);
+        var placementRow = new DockPanel { Children = { Edit, Placement } };
+
+        BannerSeconds = Slider(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
+        BannerSeconds.ValueChanged += (_, _) => Save(s => s.BannerSeconds = BannerSeconds.Value);
+
+        CombineBox = Choice(CombineChoices, "What happens when a banner for another skill appears while one is showing.");
+        CombineBox.SelectionChanged += (_, _) => Save(s => s.BannerCombine = CombineBox.SelectedValue is BannerCombine c ? c : s.BannerCombine);
+        RepeatBox = Choice(
+            RepeatChoices,
+            "What a skill's banner does when the same skill is ready again while it still shows. Each repeat restarts the banner's time. "
+            + "Sideways overlap and Counter are experimental: very quick skill resets can't be detected.");
+        RepeatBox.SelectionChanged += (_, _) => Save(s => s.BannerRepeat = RepeatBox.SelectedValue is BannerRepeat r ? r : s.BannerRepeat);
+
+        TestSeveral = SettingsUi.Button("Test 3 banners", () => ShowSeveral(banner, sameSkill: false));
+        TestRepeat = SettingsUi.Button("Test repeat", () => ShowSeveral(banner, sameSkill: true));
+        var defaults = new AlertSettings();
+        Reset = SettingsUi.Button(
+            "Reset banner",
+            () => ResetTo(s =>
+            {
+                s.BannerPlacement = defaults.BannerPlacement;
+                s.BannerCombine = defaults.BannerCombine;
+                s.BannerRepeat = defaults.BannerRepeat;
+                s.BannerSeconds = defaults.BannerSeconds;
+            }),
+            "The choices here go back to their defaults. The spot you dragged the banner to (Custom) and its size stay saved.");
+
+        var preview = BannerService.BuildPreview(BannerMetrics.For(720));
+        preview.HorizontalAlignment = HorizontalAlignment.Center;
+        preview.VerticalAlignment = VerticalAlignment.Center;
+        Content = new StackPanel
+        {
+            Children =
+            {
+                PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
+                LabelRow("Position", placementRow),
+                SliderRow("Time", BannerSeconds, Seconds, out var secondsValue),
+                MoreOptions(
+                    SettingsUi.Label("When several banners show"), CombineBox,
+                    SettingsUi.Label("When the same skill is ready again"), RepeatBox,
+                    SettingsUi.Buttons(TestSeveral, TestRepeat, Reset)),
+            },
+        };
+        BannerSecondsValue = secondsValue;
+        Reload();
+    }
+
+    internal ComboBox Placement { get; }
+
+    internal Button Edit { get; }
+
+    private static string Seconds(double value) => value.ToString("0.0", CultureInfo.InvariantCulture) + " s";
+
+    internal Slider BannerSeconds { get; }
+
+    internal TextBlock BannerSecondsValue { get; }
+
+    internal ComboBox CombineBox { get; }
+
+    internal ComboBox RepeatBox { get; }
+
+    internal Button TestSeveral { get; }
+
+    internal Button TestRepeat { get; }
+
+    internal Button Reset { get; }
+
+    protected override void Load(AlertSettings value)
+    {
+        Placement.SelectedItem = value.BannerPlacement;
+        CombineBox.SelectedValue = value.BannerCombine;
+        RepeatBox.SelectedValue = value.BannerRepeat;
+        BannerSeconds.Value = value.BannerSeconds;
+    }
+
+    protected override void Describe(AlertSettings value) =>
+        Summary.Text = $"{Spaced(value.BannerPlacement.ToString())}, {Seconds(value.BannerSeconds)}";
+
+    /// <summary>"TopCenter" as "Top center".</summary>
+    private static string Spaced(string name) =>
+        string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : c.ToString()));
+
+    /// <summary>
+    /// Three banners 0.5 s apart: for different (test) skills, to see how they combine, or the same test skill three
+    /// times, to see how a repeat shows.
+    /// </summary>
+    private static void ShowSeveral(IBannerService banner, bool sameSkill)
+    {
+        var shown = 0;
+        void Next()
+        {
+            shown++;
+            if (sameSkill)
+            {
+                banner.Show("Test repeat", icon: null, key: "alerts-test-repeat");
+            }
+            else
+            {
+                banner.Show($"Test banner {shown}", icon: null, key: $"alerts-test-{shown}");
+            }
+        }
+        Next();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        timer.Tick += (_, _) =>
+        {
+            Next();
+            if (shown >= 3)
+            {
+                timer.Stop();
+            }
+        };
+        timer.Start();
+    }
+}
+
+internal sealed class GlowSettingsCard : AlertCard
+{
+    private readonly Canvas _preview = new() { Width = 120, Height = 90, HorizontalAlignment = HorizontalAlignment.Center };
+
+    /// <param name="testTarget">The box (client-area pixels) the test glow goes around.</param>
+    /// <param name="extraOptions">The caller's own options for "More options" (the "glow until used" limit).</param>
+    public GlowSettingsCard(ISettingsSection settings, IFlashService flash, Func<ClientRect> testTarget, UIElement? extraOptions = null,
+        Action<GlowSetting>? applyToAll = null)
+        : base(settings, "Glow", () => flash.Flash(testTarget(), AlertColor.DefaultGlow, settings.Get<AlertSettings>().GlowStyle))
+    {
+        ArgumentNullException.ThrowIfNull(testTarget);
+
+        GlowStyleBox = Choice<GlowStyle>(
+            GlowStyles.All.Select(s => new KeyValuePair<GlowStyle, string>(s.Style, s.Label)).ToList(),
+            "How the glow around a ready skill's quickslot cell looks.");
+        GlowStyleBox.SelectionChanged += (_, _) => Save(s => s.GlowStyle = GlowStyleBox.SelectedValue is GlowStyle g ? g : s.GlowStyle);
+
+        FlashMilliseconds = Slider(AlertSettings.MinFlashMilliseconds, AlertSettings.MaxFlashMilliseconds, 50, "How long a glow lasts.");
+        FlashMilliseconds.ValueChanged += (_, _) => Save(s => s.FlashMilliseconds = (int)FlashMilliseconds.Value);
+        FlashIntensity = Slider(0.1, 1, 0.05, "How solid the glow is at its brightest.");
+        FlashIntensity.ValueChanged += (_, _) => Save(s => s.FlashIntensity = FlashIntensity.Value);
+
+        const string stopFadeToolTip =
+            "How fast a glow disappears when it is stopped early, above all when you use the skill. 0 is instant. "
+            + "Noticing that you used the skill takes a couple of captured frames (about 0.13 s) on top of this.";
+        GlowStopFade = Slider(0, AlertSettings.MaxGlowStopFadeMilliseconds, 10, stopFadeToolTip);
+        GlowStopFade.ValueChanged += (_, _) => Save(s => s.GlowStopFadeMilliseconds = (int)GlowStopFade.Value);
+
+        var defaults = new AlertSettings();
+        Reset = SettingsUi.Button(
+            "Reset glow",
+            () => ResetTo(s =>
+            {
+                s.FlashMilliseconds = defaults.FlashMilliseconds;
+                s.FlashIntensity = defaults.FlashIntensity;
+                s.GlowStyle = defaults.GlowStyle;
+                s.GlowStopFadeMilliseconds = defaults.GlowStopFadeMilliseconds;
+            }),
+            "Default glow length, strength, style and fade-out. Skills you already have keep their own.");
+
+        var styleRow = LabelRow("Style", GlowStyleBox);
+        var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
+        var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
+        var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
+        if (applyToAll is not null)
+        {
+            AddApplyButton(styleRow, GlowSetting.Style, applyToAll);
+            AddApplyButton(lengthRow, GlowSetting.Length, applyToAll);
+            AddApplyButton(strengthRow, GlowSetting.Strength, applyToAll);
+            AddApplyButton(fadeRow, GlowSetting.FadeWhenUsed, applyToAll);
+        }
+
+        var more = new List<UIElement> { fadeRow };
+        if (extraOptions is not null)
+        {
+            more.Add(extraOptions);
+        }
+        more.Add(SettingsUi.Buttons(Reset));
+
+        Content = new StackPanel
+        {
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "New skills start with these. 'Apply to all' gives one to every skill.",
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 8),
+                    Opacity = 0.7,
+                },
+                PreviewBox(_preview),
+                styleRow,
+                lengthRow,
+                strengthRow,
+                MoreOptions([.. more]),
+            },
+        };
+        GlowLengthValue = lengthValue;
+        GlowStrengthValue = strengthValue;
+        GlowStopFadeValue = stopFadeValue;
+        Reload();
+    }
+
+    /// <summary>"Apply to all" at the end of a row; it says "Applied" for a moment, as the skills' cards may be closed.</summary>
+    private void AddApplyButton(Grid row, GlowSetting setting, Action<GlowSetting> applyToAll)
+    {
+        const string label = "Apply to all";
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        Button button = null!;
+        button = SettingsUi.Button(
+            label,
+            () =>
+            {
+                applyToAll(setting);
+                button.Content = "Applied";
+                timer.Stop();
+                timer.Start();
+            },
+            "Give every skill on this page this value.");
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            button.Content = label;
+        };
+        button.Margin = new Thickness(8, 0, 0, 0);
+        button.Padding = new Thickness(8, 1, 8, 2);
+        button.FontSize = 11;
+        button.MinWidth = 82;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(button, row.ColumnDefinitions.Count - 1);
+        row.Children.Add(button);
+        ApplyButtons[setting] = button;
+    }
+
+    internal Dictionary<GlowSetting, Button> ApplyButtons { get; } = [];
+
+    internal ComboBox GlowStyleBox { get; }
+
+    internal Slider FlashMilliseconds { get; }
+
+    internal Slider FlashIntensity { get; }
+
+    internal Slider GlowStopFade { get; }
+
+    internal TextBlock GlowLengthValue { get; }
+
+    internal TextBlock GlowStrengthValue { get; }
+
+    internal TextBlock GlowStopFadeValue { get; }
+
+    internal Button Reset { get; }
+
+    protected override void Load(AlertSettings value)
+    {
+        GlowStyleBox.SelectedValue = value.GlowStyle;
+        FlashMilliseconds.Value = value.FlashMilliseconds;
+        FlashIntensity.Value = value.FlashIntensity;
+        GlowStopFade.Value = value.GlowStopFadeMilliseconds;
+    }
+
+    protected override void Describe(AlertSettings value)
+    {
+        var style = GlowStyles.All.First(s => s.Style == value.GlowStyle).Label;
+        var seconds = (value.FlashMilliseconds / 1000.0).ToString("0.##", CultureInfo.InvariantCulture);
+        Summary.Text = $"{style}, {seconds} s, {Percent(value.FlashIntensity)}";
+        DrawPreview(value);
+    }
+
+    private static string Percent(double value) => $"{(int)Math.Round(value * 100)}%";
+
+    /// <summary>A sample cell with the chosen glow around it, at the chosen strength.</summary>
+    private void DrawPreview(AlertSettings value)
+    {
+        _preview.Children.Clear();
+        var cell = new ClientRect(40, 25, 40, 40);
+        var square = new Border
+        {
+            Width = cell.Width,
+            Height = cell.Height,
+            CornerRadius = new CornerRadius(5),
+            Background = new SolidColorBrush(Color.FromRgb(0x6B, 0x5B, 0x95)),
+        };
+        Canvas.SetLeft(square, cell.X);
+        Canvas.SetTop(square, cell.Y);
+        _preview.Children.Add(square);
+        if (GlowLayout.For(new PixelRect(0, 0, 120, 90), cell, value.GlowStyle) is not { } glow)
+        {
+            return;
+        }
+        var visual = new Grid
+        {
+            Width = glow.Bounds.Width,
+            Height = glow.Bounds.Height,
+            Opacity = value.FlashIntensity,
+            Children = { FlashService.BuildVisual(value.GlowStyle, AlertColor.DefaultGlow, glow, cell, 1) },
+        };
+        Canvas.SetLeft(visual, glow.Bounds.X);
+        Canvas.SetTop(visual, glow.Bounds.Y);
+        _preview.Children.Add(visual);
+    }
+}

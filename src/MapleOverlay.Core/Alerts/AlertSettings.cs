@@ -30,7 +30,7 @@ public sealed class AlertSettings
 {
     public const string SectionKey = "alerts";
 
-    private int _bannerSeconds = 4;
+    private double _bannerSeconds = 4;
     private int _flashMilliseconds = DefaultFlashMilliseconds;
     private double _flashIntensity = 0.6;
     private int _glowStopFadeMilliseconds = DefaultGlowStopFadeMilliseconds;
@@ -64,11 +64,16 @@ public sealed class AlertSettings
     }
 
     /// <summary>How long the banner stays, 1-15 s.</summary>
-    public int BannerSeconds
+    public double BannerSeconds
     {
         get => _bannerSeconds;
-        set => _bannerSeconds = Math.Clamp(value, 1, 15);
+        set => _bannerSeconds = double.IsFinite(value)
+            ? Math.Round(Math.Clamp(value, MinBannerSeconds, MaxBannerSeconds), 1)
+            : _bannerSeconds;
     }
+
+    public const double MinBannerSeconds = 0.1;
+    public const double MaxBannerSeconds = 5;
 
     public const int MinFlashMilliseconds = 100;
     public const int MaxFlashMilliseconds = 10000;

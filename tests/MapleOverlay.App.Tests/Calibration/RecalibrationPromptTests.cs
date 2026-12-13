@@ -199,7 +199,7 @@ public sealed class RecalibrationPromptTests : IDisposable
     }
 
     [Fact]
-    public void General_page_switches_the_prompt_off_and_forgets_silenced_sizes()
+    public void General_page_switches_the_prompt_off_and_edits_the_silenced_sizes()
     {
         StaThread.Run(() =>
         {
@@ -207,15 +207,28 @@ public sealed class RecalibrationPromptTests : IDisposable
             section.Set(new RecalibrationPromptSettings { SilencedSizes = ["1024x768", "800x600"] });
             var view = new CalibrationPromptSettingsView(section);
             Assert.True(view.AskToCalibrate.IsChecked);
-            Assert.Contains("1024x768, 800x600", view.SilencedText.Text);
+            Assert.Equal(2, view.SilencedList.Children.Count);
+            Assert.Equal(Visibility.Visible, view.Suggestion.Visibility);
+            var click = new RoutedEventArgs(ButtonBase.ClickEvent);
 
             view.AskToCalibrate.IsChecked = false;
-            view.Forget.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            view.Suggestion.RaiseEvent(click);
+            Assert.Equal(Visibility.Collapsed, view.Suggestion.Visibility);
+            // The list offers the game's sizes that aren't silenced yet.
+            var offered = view.NewSize.Items.Cast<object>().Select(o => o.ToString()).ToList();
+            Assert.Equal(["1280x720", "1920x1080", "1920x1200", "2560x1440"], offered);
+            view.NewSize.SelectedIndex = 1;
+            view.AddSelected();
+            Assert.DoesNotContain("1920x1080", view.NewSize.Items.Cast<object>().Select(o => o.ToString()));
 
             var saved = section.Get<RecalibrationPromptSettings>();
             Assert.False(saved.Enabled);
-            Assert.Empty(saved.SilencedSizes);
-            Assert.False(view.Forget.IsEnabled);
+            Assert.Equal(["1024x768", "800x600", "1366x768", "1920x1080"], saved.SilencedSizes);
+
+            var remove = ((System.Windows.Controls.Panel)view.SilencedList.Children[0]).Children
+                .OfType<System.Windows.Controls.Button>().Single();
+            remove.RaiseEvent(click);
+            Assert.Equal(3, section.Get<RecalibrationPromptSettings>().SilencedSizes.Count);
         });
     }
 

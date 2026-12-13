@@ -7,40 +7,62 @@ namespace MapleOverlay.App.QuickMenu;
 /// <param name="Shortcut">The number key that picks it (the first nine characters); null for none.</param>
 /// <param name="ReturnsToGame">True when the game should get focus back; false when a window of ours opens.</param>
 internal sealed record QuickMenuEntry(
-    string Group, string Text, char? Shortcut, Action Run, bool IsChecked = false, bool ReturnsToGame = true);
+    string Group, string Text, char? Shortcut, Action Run, bool IsChecked = false, bool ReturnsToGame = true)
+{
+    /// <summary>Drawn with an on/off switch rather than a tick.</summary>
+    public bool IsSwitch { get; init; }
+
+    /// <summary>Something needs the player: drawn in amber.</summary>
+    public bool IsWarning { get; init; }
+
+    /// <summary>Picking it leaves the menu open (and redraws it).</summary>
+    public bool KeepsOpen { get; init; }
+}
 
 /// <summary>The quick menu's contents, built fresh each time it opens. Kept free of WPF so it can be unit-tested.</summary>
 internal static class QuickMenuContents
 {
+    public const string Attention = "";
     public const string Characters = "Character";
-    public const string Toggles = "Turn on and off";
+    public const string Toggles = "Toggle";
     public const string Open = "Open";
 
+    /// <param name="calibrate">Null unless calibration is needed.</param>
+    /// <param name="saveScreenshot">Null unless the debug view is on.</param>
     public static IReadOnlyList<QuickMenuEntry> Build(
         CharacterMenu characters, OverlayController overlay, PipelineMenu pipeline,
-        Action characterSkills, Action settings, Action barSetup, Action calibrate)
+        Action editLayout, Action characterSkills, Action openApp,
+        Action? calibrate = null, Action? saveScreenshot = null, bool closeAfterCharacter = true)
     {
-        var entries = characters.Characters
-            .Select((c, i) => new QuickMenuEntry(
-                Characters, c.Name, i < 9 ? (char)('1' + i) : null, () => characters.Select(c.Id), c.Id == characters.ActiveId))
-            .ToList();
+        var entries = new List<QuickMenuEntry>();
+        if (calibrate is not null)
+        {
+            entries.Add(new QuickMenuEntry(Attention, "Calibrate (needed)", null, calibrate, ReturnsToGame: false) { IsWarning = true });
+        }
+        entries.AddRange(characters.Characters.Select((c, i) => new QuickMenuEntry(
+            Characters, c.Name, i < 9 ? (char)('1' + i) : null, () => characters.Select(c.Id), c.Id == characters.ActiveId)
+        {
+            KeepsOpen = !closeAfterCharacter,
+        }));
 
+        entries.Add(new QuickMenuEntry(Toggles, "Detection", null, pipeline.ToggleDetection, pipeline.DetectionOn) { IsSwitch = true, KeepsOpen = true });
         foreach (var module in overlay.Modules)
         {
             var enabled = overlay.IsEnabled(module.Id);
             entries.Add(new QuickMenuEntry(
                 Toggles, module.DisplayName, null,
-                () => overlay.SetModuleEnabled(module.Id, !enabled), enabled));
+                () => overlay.SetModuleEnabled(module.Id, !enabled), enabled)
+            { IsSwitch = true, KeepsOpen = true });
         }
-        entries.Add(new QuickMenuEntry(Toggles, "Detection", null, pipeline.ToggleDetection, pipeline.DetectionOn));
-        entries.Add(new QuickMenuEntry(
-            Toggles, "Edit layout", null, () => overlay.SetEditLayout(!overlay.IsEditingLayout), overlay.IsEditingLayout));
 
         var active = characters.Characters.FirstOrDefault(c => c.Id == characters.ActiveId).Name;
+        entries.Add(new QuickMenuEntry(Open, "Edit layout", null, editLayout));
         entries.Add(new QuickMenuEntry(Open, $"Skills of {active}", null, characterSkills, ReturnsToGame: false));
-        entries.Add(new QuickMenuEntry(Open, "Settings", null, settings, ReturnsToGame: false));
-        entries.Add(new QuickMenuEntry(Open, "Quickslot bar setup", null, barSetup, ReturnsToGame: false));
-        entries.Add(new QuickMenuEntry(Open, "Calibrate", null, calibrate, ReturnsToGame: false));
+        entries.Add(new QuickMenuEntry(Open, "Open MapleOverlay", null, openApp, ReturnsToGame: false));
+        if (saveScreenshot is not null)
+        {
+            entries.Add(new QuickMenuEntry(Open, "Save debug screenshot", null, saveScreenshot));
+        }
         return entries;
     }
 }

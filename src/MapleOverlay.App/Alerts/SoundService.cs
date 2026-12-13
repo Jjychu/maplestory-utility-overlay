@@ -18,27 +18,27 @@ internal interface ISoundBackend
 }
 
 /// <summary>
-/// The alert sound: the user's custom file when one is set and exists, otherwise the bundled default, at the
-/// volume from the alert settings. Never throws; a sound that can't play is logged and skipped.
+/// Alert sounds: the caller's file when one is set and exists, otherwise the bundled default, at the caller's volume.
+/// Never throws; a sound that can't play is logged and skipped.
 /// </summary>
-internal sealed class SoundService(ISettingsSection settings, ISoundBackend backend, Func<string, bool>? fileExists = null) : ISoundService
+internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fileExists = null) : ISoundService
 {
     private readonly Func<string, bool> _fileExists = fileExists ?? File.Exists;
 
-    public void Play()
+    public void Play(string? file = null, double volume = SoundDefaults.Volume)
     {
-        var current = settings.Get<AlertSettings>();
-        if (current.Volume <= 0)
+        volume = SoundDefaults.Clamp(volume);
+        if (volume <= 0)
         {
             return;
         }
         try
         {
-            if (!string.IsNullOrWhiteSpace(current.CustomSoundPath) && _fileExists(current.CustomSoundPath))
+            if (!string.IsNullOrWhiteSpace(file) && _fileExists(file))
             {
                 try
                 {
-                    backend.PlayFile(current.CustomSoundPath, current.Volume);
+                    backend.PlayFile(file, volume);
                     return;
                 }
                 catch (Exception ex)
@@ -46,7 +46,7 @@ internal sealed class SoundService(ISettingsSection settings, ISoundBackend back
                     Trace.TraceWarning($"Custom alert sound failed, using the default: {ex.Message}");
                 }
             }
-            backend.PlayDefault(current.Volume);
+            backend.PlayDefault(volume);
         }
         catch (Exception ex)
         {

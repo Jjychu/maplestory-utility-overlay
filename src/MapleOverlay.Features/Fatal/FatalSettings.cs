@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.Fatal;
 
@@ -42,6 +43,8 @@ public sealed class FatalSettings : INotifyPropertyChanged
     private int _digitSizePercent = DefaultDigitSizePercent;
     private double _iconSize = DefaultIconSize;
     private bool _playSoundAtZero;
+    private string? _soundPath;
+    private double _soundVolume = SoundDefaults.Volume;
     private FatalDisplayMode _displayMode = FatalDisplayMode.AlwaysOn;
     private readonly ObservableCollection<int> _leadAlertSeconds = [];
     private bool _replacingLeads;
@@ -55,7 +58,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
     public static IReadOnlyList<FatalDisplayModeOption> DisplayModeOptions { get; } =
     [
         new(FatalDisplayMode.AlwaysOn, "Always on"),
-        new(FatalDisplayMode.BossFightsOnly, "Only during boss fights"),
+        new(FatalDisplayMode.BossFightsOnly, "Only during boss fights (coming later)"),
         new(FatalDisplayMode.HideWhenStopped, "Hide when Fatal stops triggering"),
     ];
 
@@ -83,7 +86,21 @@ public sealed class FatalSettings : INotifyPropertyChanged
         set => Set(ref _digitSizePercent, Math.Clamp(value, MinDigitSizePercent, MaxDigitSizePercent));
     }
 
-    /// <summary>Play the alert sound when the countdown reaches zero.</summary>
+    /// <summary>A .wav or .mp3 for the Fatal tracker; null plays the built-in sound.</summary>
+    public string? SoundPath
+    {
+        get => _soundPath;
+        set => Set(ref _soundPath, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    /// <summary>The Fatal tracker's volume, 0 to 1.</summary>
+    public double SoundVolume
+    {
+        get => _soundVolume;
+        set => Set(ref _soundVolume, SoundDefaults.Clamp(value));
+    }
+
+    /// <summary>Play the sound when the countdown reaches zero.</summary>
     public bool PlaySoundAtZero
     {
         get => _playSoundAtZero;
@@ -145,6 +162,8 @@ public sealed class FatalSettings : INotifyPropertyChanged
         IconSize = other.IconSize;
         DigitSizePercent = other.DigitSizePercent;
         PlaySoundAtZero = other.PlaySoundAtZero;
+        SoundPath = other.SoundPath;
+        SoundVolume = other.SoundVolume;
         DisplayMode = other.DisplayMode;
         LeadAlertSeconds = new ObservableCollection<int>(other.LeadAlertSeconds);
     }

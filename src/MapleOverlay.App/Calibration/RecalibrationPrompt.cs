@@ -40,7 +40,7 @@ internal sealed class RecalibrationPrompt(
             return false; // not remembered in _asked, so turning it back on asks
         }
 
-        var uiScale = settings.Get<CalibrationSettings>().ValidUiScale;
+        var uiScale = settings.Get<CalibrationSettings>().UiScaleFor(clientSize, store);
         var check = ProfileResolver.Resolve(store, clientSize, uiScale, needs);
         if (!check.NeedsCalibration)
         {
@@ -74,19 +74,20 @@ internal sealed class RecalibrationPrompt(
     /// <summary>The question shown to the player.</summary>
     public static string Message(CalibrationCheck check)
     {
-        var size = check.Key.ClientSize;
+        var ratio = check.Key.UiScale == ProfileResolver.UiScales[0] ? "Default" : "Ideal";
+        var size = $"{check.Key.ClientSize} ({ratio} ratio)";
         var why = check.Reason switch
         {
             CalibrationReason.ResolutionChanged =>
                 $"The game is now {size}, which hasn't been calibrated.",
             CalibrationReason.UiScaleChanged =>
-                $"There is no calibration for the \"{check.Key.UiScale}\" UI size at {size}.",
+                $"There is no calibration for {size} yet.",
             CalibrationReason.Corrupt =>
                 $"The saved calibration for {size} couldn't be read.",
             CalibrationReason.MissingItems =>
                 $"The modules you enabled need more calibration at {size}.",
             _ => $"MapleOverlay hasn't been calibrated for {size} yet.",
         };
-        return why + "\n\nCalibrate now? (You can also do it later from the tray menu: Calibrate...)";
+        return why + "\n\nCalibrate now? You can also do it later from the Home page.";
     }
 }

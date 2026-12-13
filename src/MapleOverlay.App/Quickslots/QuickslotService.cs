@@ -39,8 +39,27 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
 
     public event EventHandler? Changed;
 
-    /// <summary>Opens the setup window; set by the App.</summary>
+    /// <summary>Opens the setup section; set by the App.</summary>
     public Action? SetupRequested { get; set; }
+
+    /// <summary>Builds the setup section for a settings page; set by the App.</summary>
+    public Func<object>? SetupViewFactory { get; set; }
+
+    public object? CreateSetupView() => SetupViewFactory?.Invoke();
+
+    public string? BarSummary => _bar.Get<QuickslotBarSettings>().Setup() is { } bar
+        ? $"{(CurrentUiScale() == ProfileResolver.UiScales[0] ? "Default" : "Ideal")} ratio, "
+          + $"{(bar.Alignment == QuickslotAlignment.Left ? "left" : "right")} aligned, {bar.Columns} columns"
+        : null;
+
+    // The UI size at the game's current (or last seen) resolution.
+    private string CurrentUiScale()
+    {
+        var calibration = _calibration.Get<CalibrationSettings>();
+        return (ClientSize(_gameWindow.State) ?? _lastSize) is { } size
+            ? calibration.UiScaleFor(size, _profiles)
+            : calibration.ValidUiScale;
+    }
 
     public bool IsSetUp => _bar.Get<QuickslotBarSettings>().Setup() is not null || Grid() is not null;
 
@@ -100,11 +119,8 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
     {
         ArgumentNullException.ThrowIfNull(bar);
         var calibration = _calibration.Get<CalibrationSettings>();
-        if (calibration.ValidUiScale != uiScale)
-        {
-            calibration.UiScale = uiScale;
-            _calibration.Set(calibration);
-        }
+        calibration.Remember(ClientSize(_gameWindow.State) ?? _lastSize, uiScale);
+        _calibration.Set(calibration);
         _bar.Set(QuickslotBarSettings.From(bar));
         ForgetDrawnBoxes();
         NotifyChanged();
@@ -154,7 +170,7 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
 
     private QuickslotGrid? GridFor(PixelSize size)
     {
-        var uiScale = _calibration.Get<CalibrationSettings>().ValidUiScale;
+        var uiScale = _calibration.Get<CalibrationSettings>().UiScaleFor(size, _profiles);
         CalibrationProfile? profile = null;
         try
         {

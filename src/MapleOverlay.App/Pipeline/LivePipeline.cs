@@ -1,9 +1,11 @@
+using System.IO;
 using System.Diagnostics;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.Calibration;
 using CaptureOptions = MapleOverlay.Capture.CaptureOptions;
 using CaptureService = MapleOverlay.Capture.CaptureService;
 using GameCapture = MapleOverlay.Capture.GameCapture;
+using MapleOverlay.Core.Detection;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
@@ -66,6 +68,13 @@ internal sealed class LivePipeline : IDisposable
 
     public PipelineController Controller { get; }
 
+    /// <summary>Every captured frame, on the capture thread; its pixels are only valid during the call.</summary>
+    public event EventHandler<CapturedFrame> FrameCaptured
+    {
+        add => _capture.Service.FrameCaptured += value;
+        remove => _capture.Service.FrameCaptured -= value;
+    }
+
     /// <param name="clock">Also stamps frames, so event timestamps match what modules compare against.</param>
     /// <param name="calibrationSettings">The global <c>calibration</c> section (the player's UI size).</param>
     public static LivePipeline Create(
@@ -80,12 +89,16 @@ internal sealed class LivePipeline : IDisposable
 
         var capture = new GameCapture(new CaptureOptions(), clock);
         var gameWindow = new CaptureGameWindowTracker(capture.Tracker, ui);
-        var pipeline = new DetectionPipeline(events);
+        var pipeline = new DetectionPipeline(
+            events,
+            log: QuickslotLog.FromEnvironment(
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MapleOverlay")));
         var controller = new PipelineController(
             gameWindow,
             new CaptureServiceRunner(capture.Service, pipeline),
             new ProfileDetectorLoader(
-                profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches),
+                profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches,
+                size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles)),
             pipeline);
         return new LivePipeline(capture, gameWindow, controller);
     }

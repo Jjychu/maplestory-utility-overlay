@@ -182,13 +182,14 @@ internal static class DetectorFactory
 /// <param name="watches">The cells to watch; null watches every cell boxed in the profile.</param>
 internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
-    Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null) : IDetectorLoader
+    Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
+    Func<PixelSize, string>? uiScaleFor = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
         try
         {
-            var requested = new ProfileKey(clientSize, uiScale());
+            var requested = new ProfileKey(clientSize, uiScaleFor?.Invoke(clientSize) ?? uiScale());
             var profile = ProfileResolver.Find(store, requested);
             var regions = (profile?.Regions ?? new Dictionary<string, CalibrationRect>())
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))

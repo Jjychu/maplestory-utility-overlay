@@ -1,6 +1,7 @@
 using System.Globalization;
 using MapleOverlay.App.Pipeline;
 using MapleOverlay.Vision.BuffBar;
+using MapleOverlay.Vision.Quickslot;
 
 namespace MapleOverlay.App.Debug;
 
@@ -44,6 +45,17 @@ internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyLis
 
         foreach (var detector in controller.Pipeline.Detectors)
         {
+            if (detector is QuickslotReadyFlashDetector quickslots)
+            {
+                foreach (var cell in quickslots.LastCells)
+                {
+                    var ready = cell.ReadyLevel is { } level ? string.Create(inv, $" / ready {level:0}") : "";
+                    boxes.Add(new DebugBox(
+                        cell.Ready ? DebugBoxKind.Hit : DebugBoxKind.Miss,
+                        string.Create(inv, $"{cell.Brightness:0}{ready}"), cell.Box.X, cell.Box.Y, cell.Box.Width, cell.Box.Height));
+                }
+                continue;
+            }
             if (detector is not BuffBarDetector buffBar)
             {
                 continue;
@@ -73,6 +85,7 @@ internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyLis
             lines.Add(string.Create(inv,
                 $"{controller.Pipeline.FramesProcessed} frames, {controller.Pipeline.AverageMilliseconds:0.0} ms per frame"));
         }
+        lines.Add("Blue: region   Green: seen / ready   Red: not");
         return new DebugSnapshot(boxes, lines);
     }
 }

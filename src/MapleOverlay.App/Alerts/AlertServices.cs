@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Forms;
 using MapleOverlay.App.Overlay;
-using MapleOverlay.App.Settings;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Settings;
@@ -17,23 +16,39 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
 
+    private Func<object>? _bannerCard;
+    private Func<object?, Action<GlowSetting>?, object>? _glowCard;
+
+    /// <summary>Starts edit layout (the banner card's "Edit"); set by the App.</summary>
+    public Action? EditLayoutRequested { get; set; }
+
+    public object? CreateBannerSettingsView() => _bannerCard?.Invoke();
+
+    public object? CreateGlowSettingsView(object? extraOptions = null, Action<GlowSetting>? applyToAll = null) =>
+        _glowCard?.Invoke(extraOptions, applyToAll);
+
+    private Func<GlowTuning>? _glowDefaults;
+    private Func<GlowStyle>? _defaultGlowStyle;
+
+    public GlowStyle DefaultGlowStyle => _defaultGlowStyle?.Invoke() ?? GlowStyle.SoftGlow;
+
+    public GlowTuning GlowDefaults => _glowDefaults?.Invoke() ?? GlowTuning.From(new AlertSettings());
+
     /// <summary>The banner's placeholder for edit-layout mode (set by <see cref="Create"/>), so the player can drag it.</summary>
     public IEditLayoutItem? BannerEditItem { get; private init; }
 
     /// <summary>
-    /// Builds the real services and registers the "Alerts" settings page (with its test buttons). Call once on
-    /// the UI thread. <paramref name="gameWindow"/> gives the area alerts cover; without a visible game window
+    /// Builds the real services and their settings cards. Call once on the UI thread. <paramref name="gameWindow"/> gives the area alerts cover; without a visible game window
     /// they use the primary monitor. <paramref name="layout"/> is the overlay layout, where a banner dragged in
     /// edit-layout mode keeps its spot. <paramref name="gameFocus"/> lets glows and banners go when the game loses focus (null:
     /// glows and banners ignore focus); sounds never look at it.
     /// </summary>
     public static AlertServices Create(
-        ISettingsSection settings, IGameWindowTracker gameWindow, AppSettingsPages pages, WidgetLayout layout, IGameFocus? gameFocus = null)
+        ISettingsSection settings, IGameWindowTracker gameWindow, WidgetLayout layout, IGameFocus? gameFocus = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(gameWindow);
-        ArgumentNullException.ThrowIfNull(pages);
 
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         PixelRect Area() => gameWindow.State.CanOverlay ? gameWindow.State.ClientBounds : PrimaryMonitor();
@@ -41,11 +56,15 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         var services = new AlertServices(
             new BannerService(settings, Area, dispatcher, bannerPosition, gameFocus),
             new CellGlowGate(new FlashService(settings, Area, dispatcher, gameFocus), () => gameWindow.State.CanOverlay),
-            new SoundService(settings, new SystemSoundBackend()))
+            new SoundService(new SystemSoundBackend()))
         {
             BannerEditItem = new BannerEditItem(bannerPosition),
         };
-        pages.Register("Alerts", () => new AlertsSettingsView(settings, services, () => TestGlowTarget(Area())));
+        services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
+        services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
+        services._bannerCard = () => new BannerSettingsCard(settings, services.Banner, () => services.EditLayoutRequested?.Invoke());
+        services._glowCard = (extra, applyToAll) => new GlowSettingsCard(
+            settings, services.Flash, () => TestGlowTarget(Area()), extra as System.Windows.UIElement, applyToAll);
         return services;
     }
 

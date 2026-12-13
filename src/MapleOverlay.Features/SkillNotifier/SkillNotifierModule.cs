@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
 
@@ -28,6 +29,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private IModuleContext? _context;
     private TimeSpan? _lastSoundAt;
     private bool _loading;
+    private bool _seeding;
 
     public SkillNotifierModule()
         : this(new SkillNotifierSettings())
@@ -96,6 +98,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         Load();
         Settings.PropertyChanged += (_, _) => Save();
         Settings.PropertyChanged += OnSettingsChanged;
+        SeedGlowSettings();
         if (context.Character is { } character)
         {
             character.Changed += OnCharacterChanged;
@@ -132,8 +135,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     public object? CreateWidget() => null;
 
-    public object? CreateSettingsView() =>
-        new SkillNotifierSettingsView(Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character);
+    public object? CreateSettingsView() => new SkillNotifierSettingsView(
+        Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts);
 
     /// <summary>Fires the skill's chosen alerts as if it had just come off cooldown (the settings page's Test button).</summary>
     public void Test(WatchedSkill skill)
@@ -169,9 +172,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// </summary>
     private void OnDetectionPaused(DetectionPaused evt) => StopAllGlows();
 
-    /// <summary>The glow's length: the safety limit for a skill that glows until used, else the Alerts page's length.</summary>
+    /// <summary>The glow's length: the safety limit for a skill that glows until used, else its usual length (null).</summary>
     private TimeSpan? GlowLengthFor(WatchedSkill skill) =>
-        skill.GlowUntilUsed ? TimeSpan.FromSeconds(Settings.GlowUntilUsedLimitSeconds) : null;
+        skill.GlowUntilUsed
+            ? TimeSpan.FromSeconds(skill.HasOwnGlow ? skill.GlowUntilUsedSeconds : Settings.GlowUntilUsedLimitSeconds)
+            : null;
 
     private void StopGlow(string skillId)
     {
@@ -203,15 +208,19 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         }
         if (skill.Glow && CellOf(skill) is { } cell)
         {
-            // The Test button always uses the Alerts page's length: no use will come to end a test glow.
-            alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id, timestamp is null ? null : GlowLengthFor(skill));
+            // The Test button always uses the normal length: no use will come to end a test glow.
+            var tuning = skill.HasOwnGlow
+                ? new GlowTuning(skill.GlowMilliseconds, skill.GlowIntensity, skill.GlowStopFadeMilliseconds)
+                : null;
+            alerts.Flash.Flash(
+                cell, skill.Color, skill.GlowStyle, skill.Id, timestamp is null ? null : GlowLengthFor(skill), tuning);
             _glowing.Add(skill.Id);
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
         if (skill.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
         {
             _lastSoundAt = timestamp;
-            alerts.Sound.Play();
+            alerts.Sound.Play(skill.SoundPath, skill.SoundVolume);
         }
     }
 
@@ -302,6 +311,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var all = new SkillNotifierSettings
             {
                 GlowUntilUsedLimitSeconds = shared.GlowUntilUsedLimitSeconds,
+                RecentColors = shared.RecentColors,
             };
             all.Skills = new(character.Settings.Get<SkillNotifierCharacterSettings>().Skills);
             all.NextSkillNumber = Math.Max(all.NextSkillNumber, shared.NextSkillNumber);
@@ -316,7 +326,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private void Save()
     {
         // While loading, the settings hold a mix of two characters; writing that would corrupt one of them.
-        if (_loading || _context is not { } context)
+        if (_loading || _seeding || _context is not { } context)
         {
             return;
         }
@@ -329,14 +339,44 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             NextSkillNumber = Settings.NextSkillNumber,
             GlowUntilUsedLimitSeconds = Settings.GlowUntilUsedLimitSeconds,
+            RecentColors = Settings.RecentColors,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings { Skills = [.. Settings.Skills] });
+    }
+
+    /// <summary>Gives a new skill (or one saved by an older version) the glow settings for all skills, as its own.</summary>
+    private void SeedGlowSettings()
+    {
+        if (_seeding || _loading || _context?.Alerts is not { } alerts)
+        {
+            return;
+        }
+        var unseeded = Settings.Skills.Where(s => !s.HasOwnGlow).ToList();
+        if (unseeded.Count == 0)
+        {
+            return;
+        }
+        _seeding = true;
+        try
+        {
+            foreach (var skill in unseeded)
+            {
+                // A style picked before skills had their own settings is kept.
+                skill.UseGlowDefaults(alerts.GlowDefaults, skill.GlowStyle ?? alerts.DefaultGlowStyle, Settings.GlowUntilUsedLimitSeconds);
+            }
+        }
+        finally
+        {
+            _seeding = false;
+        }
+        Save(); // once, with every copied value
     }
 
     private void OnCharacterChanged(object? sender, EventArgs e)
     {
         StopAllGlows(); // another character's skills must not keep glowing, even under the same id
         Load();
+        SeedGlowSettings();
         AdoptSlots();
         RefreshCells();
         QuickslotWatchesChanged?.Invoke(this, EventArgs.Empty);
@@ -346,6 +386,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     {
         if (e.PropertyName == nameof(SkillNotifierSettings.Skills))
         {
+            SeedGlowSettings();
             // A removed skill, or one whose glow was switched off, can't be watched for its use any more.
             foreach (var id in _glowing.ToList())
             {

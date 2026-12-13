@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Calibration;
@@ -9,6 +11,7 @@ using MapleOverlay.App.Pipeline;
 using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Quickslots;
 using MapleOverlay.App.Settings;
+using MapleOverlay.App.Theme;
 using MapleOverlay.App.Tray;
 using MapleOverlay.Calibration;
 using MapleOverlay.Core;
@@ -17,6 +20,7 @@ using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Core.Threading;
+using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
 
 namespace MapleOverlay.App;
@@ -38,9 +42,13 @@ public partial class App : Application
     private DebugWindow? _debugWindow;
     private QuickslotService? _quickslots;
     private CharacterStore? _characters;
-    private QuickslotSetupWindow? _quickslotWindow;
     private QuickMenuHotkey? _hotkey;
     private QuickMenuWindow? _quickMenu;
+    private IScreenshotSource? _screenshots;
+    private IElevation? _elevation;
+
+    /// <summary>The window to bring back once edit layout ends, if editing was started from it.</summary>
+    private bool _restoreWindow;
 
     /// <summary>The settings file (global sections for the App, one section per module).</summary>
     internal SettingsStore? Settings { get; private set; }
@@ -48,20 +56,22 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        DarkTheme.Register();
 
         var clock = new SystemClock();
         _clock = clock;
         Settings = new SettingsStore(SettingsStore.DefaultPath, clock);
 
         // Before anything starts, so the copy that is about to quit never captures or takes the hotkey.
-        var elevation = new Win32Elevation();
+        _elevation = new Win32Elevation();
         var elevationAtStart = Elevation.AtStart(
-            Settings.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>(), elevation,
-            () => TopmostMessageBox.Show(
+            Settings.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>(), _elevation,
+            () => AppDialog.Ask(
+                "MapleOverlay",
                 "Start MapleOverlay as administrator?\n\nMapleStory blocks most keys from apps without administrator "
                 + "rights, so your quick menu hotkey may not work in game without it. Ctrl + / and everything else "
-                + "work either way.\n\nYou can turn this question off under Settings > General > Quick menu.",
-                "MapleOverlay", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+                + "work either way.\n\nYou can turn this question off under General > Quick menu.",
+                "As administrator", "Start normally"));
         if (elevationAtStart == ElevationAtStart.Restarted)
         {
             Shutdown();
@@ -74,8 +84,12 @@ public partial class App : Application
 
         _modules = new ModuleRegistry();
         ModuleRegistrations.RegisterAll(_modules);
+        // A feature that is off isn't watched for.
         var watchers = _modules.Modules.OfType<IQuickslotWatcher>().ToArray();
-        IReadOnlyList<QuickslotWatch> Watches() => watchers.SelectMany(w => w.QuickslotWatches).ToList();
+        IReadOnlyList<QuickslotWatch> Watches() => watchers
+            .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
+            .SelectMany(w => w.QuickslotWatches)
+            .ToList();
         var barSettings = Settings.Global(QuickslotBarSettings.SectionKey);
         Updates.UpdateCheck.Start(Settings.Global(Updates.UpdateCheck.SettingsKey));
 
@@ -86,10 +100,17 @@ public partial class App : Application
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
             () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches);
         _gameWindow = _pipeline.GameWindow;
-        var screenshots = new GameScreenshotSource(clock);
-        _quickslots = new QuickslotService(
-            barSettings, Settings.Global(CalibrationSettings.SectionKey), _profiles, _gameWindow, screenshots);
-        _quickslots.SetupRequested = () => ShowQuickslotSetup(screenshots);
+        _screenshots = new GameScreenshotSource(clock);
+        var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
+        _quickslots = new QuickslotService(barSettings, calibrationSettings, _profiles, _gameWindow, _screenshots);
+        _quickslots.SetupRequested = ShowBarSetup;
+        _quickslots.SetupViewFactory = () => new QuickslotSetupPanel(
+            _quickslots, _gameWindow, _screenshots,
+            () => (
+                GameSize() is { } size
+                    ? calibrationSettings.Get<CalibrationSettings>().KnownUiScaleFor(size, _profiles)
+                    : calibrationSettings.Get<CalibrationSettings>().ValidUiScale,
+                barSettings.Get<QuickslotBarSettings>().Setup()));
         var layout = new WidgetLayout(Settings.Global(WidgetLayout.SectionKey));
         var overlaySettings = Settings.Global(OverlaySettings.SectionKey);
         // Widgets and the debug view follow focus; alerts, calibration and capture keep the plain tracker. The gate
@@ -100,45 +121,56 @@ public partial class App : Application
             Environment.ProcessId,
             () => overlaySettings.Get<OverlaySettings>().HideWhenGameNotFocused,
             () => _overlay?.IsEditingLayout ?? false);
-        var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, AppSettingsPages.Shared, layout, _overlayGate);
-        var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
-        _templateImages = new ProfileTemplateImages(_profiles, () => calibrationSettings.Get<CalibrationSettings>().ValidUiScale, _gameWindow);
+        var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, layout, _overlayGate);
+        alerts.EditLayoutRequested = StartEditLayout;
+        _templateImages = new ProfileTemplateImages(_profiles, () =>
+        {
+            var calibration = calibrationSettings.Get<CalibrationSettings>();
+            return GameSize() is { } size ? calibration.UiScaleFor(size, _profiles) : calibration.ValidUiScale;
+        }, _gameWindow);
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
-        var updateSettings = Settings.Global(Updates.UpdateCheck.SettingsKey);
-        var promptSettings = Settings.Global(RecalibrationPromptSettings.SectionKey);
-        AppSettingsPages.Shared.Register(GeneralSettingsView.Title, () => new GeneralSettingsView(
-            new OverlaySettingsView(overlaySettings),
-            new CalibrationPromptSettingsView(promptSettings),
-            new Updates.UpdatesSettingsView(updateSettings, Updates.UpdateCheck.CurrentVersion),
-            new QuickMenuSettingsView(quickMenuSettings, elevation, Shutdown)));
-        // Before the modules start: skills saved before characters existed become the first character's.
+        // Before the modules start: skills saved before characters existed become the first character's, and
+        // everyone gets the sound that used to be shared.
         _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId]);
+        SoundMigration.Run(Settings, _characters.SectionsFor(SkillNotifierModule.ModuleId), Settings.Module(FatalOffSwitchMigration.ModuleId));
+        var actions = new AppActions(StartEditLayout, ShowCalibration);
         _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(
-            bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id)));
-        ReloadWhenCellsChange(watchers, Watches, barSettings);
-        _overlay.EditLayoutChanged += (_, _) => _overlayGate.Reevaluate();
+            bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions));
+        var reloadCells = ReloadWhenCellsChange(watchers, Watches, barSettings);
+        _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
+        _overlay.ModuleEnabledChanged += (_, _) =>
+        {
+            reloadCells();
+            _settingsWindow?.RefreshSwitches();
+        };
+        _characters.Changed += (_, _) => _settingsWindow?.RefreshCharacters();
         _tray = new TrayIcon(
-            () => TrayMenu.Build(_overlay, ShowSettings, ShowCalibration, Shutdown, PipelineMenu(), CharacterMenu()), ShowSettings);
+            () => TrayMenu.Build(
+                () => ShowSettings(HomeTitle), TrayStatus(), CharacterMenu(), PipelineMenu(), StartEditLayout, Shutdown),
+            () => ShowSettings());
         _hotkey = new QuickMenuHotkey(
             new Win32HotkeyApi(), new Win32ForegroundWindowReader(), _gameWindow,
             () => quickMenuSettings.Get<QuickMenuSettings>());
-        _hotkey.Pressed += (_, _) => ShowQuickMenu(quickMenuSettings.Get<QuickMenuSettings>(), screenshots);
+        _hotkey.Pressed += (_, _) => ShowQuickMenu(quickMenuSettings.Get<QuickMenuSettings>());
         StartRecalibrationPrompt(Settings, _gameWindow);
+        WatchUiScale(Settings);
         _pipeline.Start();
-        if (elevationAtStart == ElevationAtStart.Declined)
-        {
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => TopmostMessageBox.Show(
-                "MapleOverlay is running without administrator rights. MapleStory blocks most keys from it, so your quick "
-                + "menu hotkey may not work in game this time. Ctrl + / still does, and so does everything else in the app.",
-                "MapleOverlay", MessageBoxButton.OK, MessageBoxImage.Information));
-        }
+    }
+
+    private const string HomeTitle = "Home";
+
+    private sealed class AppActions(Action editLayout, Action calibrate) : IAppActions
+    {
+        public void EditLayout() => editLayout();
+
+        public void Calibrate() => calibrate();
     }
 
     /// <summary>
     /// Rebuilds the detectors when the watched cells or the bar change. A rename or another colour changes neither,
-    /// and must not rebuild: that would stop running glows.
+    /// and must not rebuild: that would stop running glows. Returns the check, for changes made elsewhere.
     /// </summary>
-    private void ReloadWhenCellsChange(
+    private Action ReloadWhenCellsChange(
         IReadOnlyList<IQuickslotWatcher> watchers, Func<IReadOnlyList<QuickslotWatch>> watches, ISettingsSection barSettings)
     {
         string Signature() =>
@@ -159,25 +191,159 @@ public partial class App : Application
             watcher.QuickslotWatchesChanged += (_, _) => Check();
         }
         _quickslots!.Changed += (_, _) => Check();
+        return Check;
     }
 
-    private void ShowQuickslotSetup(IScreenshotSource screenshots)
+    private string SkillsTitle => _modules!.Modules.First(m => m.Id == SkillNotifierModule.ModuleId).DisplayName;
+
+    private void ShowBarSetup() => ShowSettings(SkillsTitle, ISectionedSettingsView.QuickslotBarSection);
+
+    /// <summary>Starts edit layout, getting the window out of the way until it is done.</summary>
+    private void StartEditLayout()
     {
-        if (_quickslotWindow is not null)
+        if (!_gameWindow!.State.CanOverlay)
         {
-            WindowOrder.BringToFront(_quickslotWindow);
+            TopmostMessageBox.Show(
+                "Start the game first: the layout is edited on top of it.", "MapleOverlay", MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
-        var uiScale = Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>().ValidUiScale;
-        var current = Settings.Global(QuickslotBarSettings.SectionKey).Get<QuickslotBarSettings>().Setup();
-        _quickslotWindow = new QuickslotSetupWindow(_quickslots!, _gameWindow!, screenshots, uiScale, current);
-        WindowOrder.Track(_quickslotWindow);
-        _quickslotWindow.Closed += (_, _) => _quickslotWindow = null;
-        _quickslotWindow.Show();
-        WindowOrder.BringToFront(_quickslotWindow);
+        if (_settingsWindow is { IsVisible: true, WindowState: not WindowState.Minimized } window)
+        {
+            _restoreWindow = true;
+            window.WindowState = WindowState.Minimized;
+        }
+        _overlay!.SetEditLayout(true);
     }
 
-    private void ShowQuickMenu(QuickMenuSettings hotkey, IScreenshotSource screenshots)
+    private void OnEditLayoutChanged()
+    {
+        _overlayGate!.Reevaluate();
+        if (!_overlay!.IsEditingLayout && _restoreWindow)
+        {
+            _restoreWindow = false;
+            if (_settingsWindow is { } window)
+            {
+                window.WindowState = WindowState.Normal;
+                WindowOrder.BringToFront(window);
+            }
+        }
+    }
+
+    private PixelSize? GameSize() =>
+        _gameWindow?.State.ClientBounds is { IsEmpty: false } bounds ? new PixelSize(bounds.Width, bounds.Height) : null;
+
+    private string CurrentUiScale()
+    {
+        var calibration = Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>();
+        return GameSize() is { } size ? calibration.UiScaleFor(size, _profiles) : calibration.ValidUiScale;
+    }
+
+    private bool CalibrationNeeded() => CurrentCalibration().Warning;
+
+    private (string Text, bool Warning, IReadOnlyList<CalibrationItem> Items) CurrentCalibration() => HomeStatus.Calibration(
+        _profiles!, _gameWindow!.State, CurrentUiScale(),
+        EnabledRequirements());
+
+    private string TrayStatus() => CalibrationNeeded() ? "Calibration needed" : _pipeline!.Controller.StatusText;
+
+    private HomeState HomeState()
+    {
+        var (game, gameWarning) = HomeStatus.Game(_gameWindow!.State, CurrentUiScale());
+        var (calibration, calibrationWarning, items) = CurrentCalibration();
+        return new HomeState(
+            game, gameWarning, calibration, calibrationWarning, items,
+            _quickslots!.BarSummary, _overlay!.IsEnabled(SkillNotifierModule.ModuleId),
+            _pipeline!.Controller.IsEnabled, _pipeline.Controller.StatusText,
+            Settings!.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>().Describe());
+    }
+
+    /// <summary>The window's pages: Home, the features with their switches, then General.</summary>
+    private IReadOnlyList<SettingsPage> Pages()
+    {
+        var home = new HomeView(HomeState, new HomeActions(
+            ShowCalibration, ShowBarSetup, on => _pipeline!.Controller.SetEnabled(on), StartEditLayout,
+            () => ShowSettings(GeneralSettingsView.Title)));
+        var features = SettingsPage.FromModules(_modules!.Modules).Select((page, i) => page with
+        {
+            Group = i == 0 ? "Features" : null,
+            Switch = new PageSwitch(
+                () => _overlay!.IsEnabled(page.ModuleId!), on => _overlay!.SetModuleEnabled(page.ModuleId!, on)),
+        });
+        return [new SettingsPage(HomeTitle, home), .. features, new SettingsPage(GeneralSettingsView.Title, GeneralPage()) { Group = "App" }];
+    }
+
+    private GeneralSettingsView GeneralPage()
+    {
+        var updates = Settings!.Global(Updates.UpdateCheck.SettingsKey);
+        return new GeneralSettingsView(
+            new OverlaySettingsView(Settings.Global(OverlaySettings.SectionKey)),
+            new CalibrationPromptSettingsView(
+                Settings.Global(RecalibrationPromptSettings.SectionKey), _profiles, profilesChanged: OnProfilesChanged),
+            new Updates.UpdatesSettingsView(updates, Updates.UpdateCheck.CurrentVersion, Updates.UpdateCheck.CheckNowAsync),
+            new QuickMenuSettingsView(Settings.Global(QuickMenuSettings.SectionKey), _elevation, Shutdown),
+            new Troubleshooting(
+                () => _debugWindow?.IsShown ?? false,
+                on =>
+                {
+                    if (on != (_debugWindow?.IsShown ?? false))
+                    {
+                        ToggleDebugView();
+                    }
+                },
+                () => SaveDebugScreenshot(null),
+                OpenSettingsFolder));
+    }
+
+    private static void OpenSettingsFolder()
+    {
+        try
+        {
+            var folder = Path.GetDirectoryName(SettingsStore.DefaultPath)!;
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Couldn't open the settings folder: {ex.Message}");
+        }
+    }
+
+    /// <summary>The frame and boxes as they are now, for a screenshot saved a moment later.</summary>
+    private async Task<(TemplateImage Frame, DebugSnapshot Boxes)> GrabAsync()
+    {
+        var boxes = DebugSnapshot.Create(_pipeline!.Controller);
+        var frame = await _screenshots!.GrabGameAsync(CancellationToken.None);
+        return (frame, boxes);
+    }
+
+    private async void SaveDebugScreenshot(Task<(TemplateImage Frame, DebugSnapshot Boxes)>? grabbed)
+    {
+        try
+        {
+            var (frame, boxes) = await (grabbed ?? GrabAsync());
+            var folder = DebugScreenshot.Save(frame, boxes, DebugScreenshot.DefaultFolder, DateTime.Now);
+            if (AppDialog.Ask("MapleOverlay", $"Screenshot saved to {folder}", "Open folder", "Close"))
+            {
+                Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Couldn't save the screenshot: {ex}");
+            TopmostMessageBox.Show(
+                $"Couldn't save the screenshot: {ex.Message}", "MapleOverlay", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OnProfilesChanged()
+    {
+        _pipeline?.Controller.Reload(); // use the calibration as it now is right away
+        _templateImages?.NotifyProfileChanged();
+        _quickslots?.NotifyChanged();
+    }
+
+    private void ShowQuickMenu(QuickMenuSettings hotkey)
     {
         if (_quickMenu is not null)
         {
@@ -189,14 +355,19 @@ public partial class App : Application
         {
             return;
         }
-        var skillsPage = _modules!.Modules.First(m => m.Id == SkillNotifierModule.ModuleId).DisplayName;
-        var entries = QuickMenuContents.Build(
-            CharacterMenu(), _overlay!, PipelineMenu(),
-            characterSkills: () => ShowSettings(skillsPage),
-            settings: () => ShowSettings(),
-            barSetup: () => ShowQuickslotSetup(screenshots),
-            calibrate: ShowCalibration);
-        _quickMenu = new QuickMenuWindow(entries, hotkey, _gameWindow.State.ClientBounds);
+        // Taken now, so the saved picture shows the moment the key was pressed and not the menu's aftermath.
+        var grabbed = _debugWindow?.IsShown == true ? GrabAsync() : null;
+        var needed = CalibrationNeeded();
+        var menuSettings = Settings!.Global(QuickMenuSettings.SectionKey);
+        _quickMenu = new QuickMenuWindow(
+            () => QuickMenuContents.Build(
+                CharacterMenu(), _overlay!, PipelineMenu(), StartEditLayout,
+                characterSkills: () => ShowSettings(SkillsTitle),
+                openApp: () => ShowSettings(),
+                calibrate: needed ? ShowCalibration : null,
+                saveScreenshot: grabbed is null ? null : () => SaveDebugScreenshot(grabbed),
+                closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter),
+            hotkey, _gameWindow.State.ClientBounds);
         _quickMenu.Closed += (_, _) => _quickMenu = null;
         _quickMenu.Open();
     }
@@ -204,20 +375,18 @@ public partial class App : Application
     private CharacterMenu CharacterMenu()
     {
         var characters = _characters!;
-        void New(bool copy)
-        {
-            if (NameDialog.Ask(copy ? "New character (copy)" : "New character", "") is { } name)
-            {
-                characters.Create(name, copy);
-            }
-        }
-
+        var list = characters.Characters.Select(c => (c.Id, c.Name)).ToList();
         return new CharacterMenu(
-            characters.Characters.Select(c => (c.Id, c.Name)).ToList(),
+            list,
             characters.Active.Id,
             characters.Select,
-            () => New(copy: false),
-            () => New(copy: true),
+            () =>
+            {
+                if (NewCharacterDialog.Ask(list, characters.Active.Id) is { } created)
+                {
+                    characters.Create(created.Name, created.CopyFromId);
+                }
+            },
             () =>
             {
                 var active = characters.Active;
@@ -229,9 +398,9 @@ public partial class App : Application
             () =>
             {
                 var active = characters.Active;
-                if (TopmostMessageBox.Show(
-                        $"Delete \"{active.Name}\" and its watched skills? This can't be undone.", "MapleOverlay",
-                        MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                if (AppDialog.Ask(
+                        "MapleOverlay", $"Delete \"{active.Name}\" and its watched skills? This can't be undone.",
+                        "Delete", "Cancel", danger: true))
                 {
                     characters.Delete(active.Id);
                 }
@@ -273,7 +442,7 @@ public partial class App : Application
         // Only when the client size changes (or the game comes back): the check reads the profile from disk, and
         // the tracker also reports every move of the game window.
         PixelSize? lastSize = null;
-        void Check(GameWindowState state)
+        async void Check(GameWindowState state)
         {
             if (state.Status == GameWindowStatus.NotFound)
             {
@@ -287,12 +456,69 @@ public partial class App : Application
             if (size != lastSize)
             {
                 lastSize = size;
+                await ReadUiScale(size); // so the question names the UI size the game is using
                 _recalibration.Check(size);
             }
         }
 
         gameWindow.Changed += (_, state) => Dispatcher.BeginInvoke(() => Check(state));
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => Check(gameWindow.State));
+    }
+
+    /// <summary>At a resolution with no known UI size, reads it off the quickslot bar.</summary>
+    private async Task ReadUiScale(PixelSize size)
+    {
+        var section = Settings!.Global(CalibrationSettings.SectionKey);
+        if (!UiScaleWatcher.ScalesDiffer(size) || section.Get<CalibrationSettings>().KnownUiScaleFor(size, _profiles) is not null)
+        {
+            return;
+        }
+        try
+        {
+            var frame = await _screenshots!.GrabGameAsync(CancellationToken.None);
+            var calibration = section.Get<CalibrationSettings>();
+            if (frame.Size == size && QuickslotDetection.Detect(frame, calibration.ValidUiScale) is { } found)
+            {
+                UseUiScale(size, found.UiScale);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Trace.TraceWarning($"Couldn't read the UI size: {ex.Message}");
+        }
+    }
+
+    /// <summary>Follows a switch of UI size made while the resolution stays the same.</summary>
+    private void WatchUiScale(SettingsStore settings)
+    {
+        var watcher = new UiScaleWatcher();
+        var section = settings.Global(CalibrationSettings.SectionKey);
+        var barSettings = settings.Global(QuickslotBarSettings.SectionKey);
+        _pipeline!.FrameCaptured += (_, captured) =>
+        {
+            if (watcher.Sample(captured) is not { } frame)
+            {
+                return;
+            }
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (barSettings.Get<QuickslotBarSettings>().Setup() is { } bar
+                    && watcher.Look(frame, section.Get<CalibrationSettings>().UiScaleFor(frame.Size, _profiles), bar) is { } uiScale)
+                {
+                    UseUiScale(frame.Size, uiScale);
+                    _recalibration?.Check(frame.Size);
+                }
+            });
+        };
+    }
+
+    private void UseUiScale(PixelSize size, string uiScale)
+    {
+        var section = Settings!.Global(CalibrationSettings.SectionKey);
+        var calibration = section.Get<CalibrationSettings>();
+        calibration.Remember(size, uiScale);
+        section.Set(calibration);
+        OnProfilesChanged(); // other cells and another profile
     }
 
     /// <summary>What the enabled modules need from calibration, merged.</summary>
@@ -313,14 +539,9 @@ public partial class App : Application
             Settings!.Global(CalibrationSettings.SectionKey),
             EnabledRequirements,
             new GameScreenshotSource(_clock ?? new SystemClock()));
-        WindowOrder.Track(_calibrationWindow);
+        _calibrationWindow.Topmost = true; // stays over the game while the player works with both
         _calibrationWindow.Closed += (_, _) => _calibrationWindow = null;
-        _calibrationWindow.Saved += (_, _) =>
-        {
-            _pipeline?.Controller.Reload(); // use the new calibration right away
-            _templateImages?.NotifyProfileChanged();
-            _quickslots?.NotifyChanged();
-        };
+        _calibrationWindow.Saved += (_, _) => OnProfilesChanged();
         _calibrationWindow.Show();
         WindowOrder.BringToFront(_calibrationWindow);
     }
@@ -332,7 +553,7 @@ public partial class App : Application
         var window = new OverlayWindow();
         MainWindow = window;
         var enablement = new ModuleEnablement(settings.Global(ModuleEnablement.SectionKey));
-        // Before the modules start: an old "Show the Fatal tracker" off becomes the tray's module toggle.
+        // Before the modules start: an old "Show the Fatal tracker" off becomes the module's switch.
         FatalOffSwitchMigration.Run(settings.Module(FatalOffSwitchMigration.ModuleId), enablement);
         var overlay = new OverlayController(
             _modules!,
@@ -346,29 +567,28 @@ public partial class App : Application
         return overlay;
     }
 
-    /// <summary>Opens the settings window, or brings it to the front if it is already open.</summary>
+    /// <summary>Opens the window, or brings it to the front if it is already open.</summary>
     internal void ShowSettings() => ShowSettings(null);
 
-    /// <summary>As <see cref="ShowSettings()"/>, opened on the page with this title.</summary>
-    private void ShowSettings(string? page)
+    /// <summary>As <see cref="ShowSettings()"/>, on the page with this title, with <paramref name="section"/> opened.</summary>
+    private void ShowSettings(string? page, string? section = null)
     {
-        if (_settingsWindow is not null)
+        if (_settingsWindow is null)
         {
-            if (page is not null)
-            {
-                _settingsWindow.SelectPage(page);
-            }
-            WindowOrder.BringToFront(_settingsWindow);
-            return;
+            _settingsWindow = new SettingsWindow(Pages());
+            _settingsWindow.SetCharacters(CharacterMenu);
+            WindowOrder.Track(_settingsWindow);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
         }
-        _settingsWindow = new SettingsWindow(SettingsPage.FromModules(_modules?.Modules ?? []));
-        WindowOrder.Track(_settingsWindow);
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        if (_settingsWindow.WindowState == WindowState.Minimized)
+        {
+            _settingsWindow.WindowState = WindowState.Normal;
+        }
         if (page is not null)
         {
-            _settingsWindow.SelectPage(page);
+            _settingsWindow.SelectPage(page, section);
         }
-        _settingsWindow.Show();
         WindowOrder.BringToFront(_settingsWindow);
     }
 
@@ -378,7 +598,6 @@ public partial class App : Application
         _hotkey?.Dispose();
         _quickMenu?.CloseOnce();
         _debugWindow?.Close();
-        _quickslotWindow?.Close();
         _quickslots?.Dispose();
         _overlayGate?.Dispose();
         _pipeline?.Dispose(); // stops capture and the game window tracker

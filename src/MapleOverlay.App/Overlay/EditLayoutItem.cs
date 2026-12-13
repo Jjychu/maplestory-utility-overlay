@@ -33,4 +33,12 @@ internal interface IEditLayoutItem
     void Resized(double scale)
     {
     }
+
+    /// <summary>What puts the item back the way it is now, for edit mode's "Cancel" (the layout section is restored separately).</summary>
+    Action Snapshot() => () => { };
+
+    /// <summary>Back to the default spot, for edit mode's "Reset positions".</summary>
+    void Reset()
+    {
+    }
 }

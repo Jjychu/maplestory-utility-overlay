@@ -14,7 +14,7 @@ namespace MapleOverlay.App.QuickMenu;
 /// </summary>
 internal sealed class QuickMenuWindow : Window
 {
-    private readonly IReadOnlyList<QuickMenuEntry> _entries;
+    private readonly Func<IReadOnlyList<QuickMenuEntry>> _build;
     private readonly QuickMenuSettings _hotkey;
     private readonly PixelRect _gameBounds;
     private readonly List<(QuickMenuEntry Entry, Button Button)> _rows = [];
@@ -25,9 +25,26 @@ internal sealed class QuickMenuWindow : Window
     // Keys pressed this soon after opening were meant for the game (the player was still mashing a skill).
     private const int ShortcutDelayMs = 250;
 
-    public QuickMenuWindow(IReadOnlyList<QuickMenuEntry> entries, QuickMenuSettings hotkey, PixelRect gameBounds)
+    private static readonly Brush Back = Frozen(0x17, 0x19, 0x1E);
+    private static readonly Brush Fore = Frozen(0xE8, 0xE9, 0xEC);
+    private static readonly Brush Muted = Frozen(0xA2, 0xA8, 0xB5);
+    private static readonly Brush Line = Frozen(0x34, 0x38, 0x42);
+    private static readonly Brush Accent = Frozen(0xF2, 0x8C, 0x28);
+    private static readonly Brush Soft = Frozen(0x33, 0x29, 0x1F);
+    private static readonly Brush Warn = Frozen(0xF2, 0xB5, 0x3C);
+    private static readonly Brush Off = Frozen(0x4A, 0x4F, 0x5B);
+
+    private static SolidColorBrush Frozen(byte r, byte g, byte b)
     {
-        _entries = entries;
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <param name="build">The entries, built again after one that leaves the menu open.</param>
+    public QuickMenuWindow(Func<IReadOnlyList<QuickMenuEntry>> build, QuickMenuSettings hotkey, PixelRect gameBounds)
+    {
+        _build = build;
         _hotkey = hotkey;
         _gameBounds = gameBounds;
         Title = "MapleOverlay menu";
@@ -37,6 +54,8 @@ internal sealed class QuickMenuWindow : Window
         Topmost = true;
         Width = 300;
         SizeToContent = SizeToContent.Height;
+        Background = Back;
+        Foreground = Fore;
         Content = BuildContent();
         PreviewKeyDown += OnKey;
         Deactivated += (_, _) => Dispatcher.BeginInvoke(CloseOnce);
@@ -45,7 +64,8 @@ internal sealed class QuickMenuWindow : Window
     public void Open()
     {
         _game = GetForegroundWindow(); // the hotkey is only held while the game is in front
-        new WindowInteropHelper(this).EnsureHandle();
+        // Hidden until it is in place: shown first, it would flash where Windows put it, away from the game.
+        Cloak(new WindowInteropHelper(this).EnsureHandle(), true);
         _openedAt = Environment.TickCount64;
         Show();
         Activate();
@@ -64,6 +84,7 @@ internal sealed class QuickMenuWindow : Window
     {
         base.OnContentRendered(e);
         CenterOverGame();
+        Cloak(new WindowInteropHelper(this).Handle, false);
         // Start on the current character, so a swap is one arrow press and Enter.
         _rows.OrderByDescending(r => r.Entry.IsChecked && r.Entry.Group == QuickMenuContents.Characters)
             .First().Button.Focus();
@@ -79,7 +100,15 @@ internal sealed class QuickMenuWindow : Window
         {
             return;
         }
-        if (entry.ReturnsToGame)
+        if (entry.KeepsOpen)
+        {
+            var at = _rows.FindIndex(r => r.Entry == entry);
+            entry.Run();
+            Content = BuildContent();
+            UpdateLayout();
+            _rows[Math.Clamp(at, 0, _rows.Count - 1)].Button.Focus();
+        }
+        else if (entry.ReturnsToGame)
         {
             ReturnToGame();
             entry.Run();
@@ -146,41 +175,27 @@ internal sealed class QuickMenuWindow : Window
 
     private UIElement BuildContent()
     {
+        _rows.Clear();
         var panel = new StackPanel { Margin = new Thickness(10) };
-        foreach (var group in _entries.GroupBy(x => x.Group))
+        foreach (var group in _build().GroupBy(x => x.Group))
         {
-            panel.Children.Add(new TextBlock
+            if (group.Key.Length > 0)
             {
-                Text = group.Key, Foreground = Brushes.Gray, Margin = new Thickness(0, 6, 0, 2),
-            });
+                panel.Children.Add(new TextBlock { Text = group.Key, Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 8, 0, 3) });
+            }
             foreach (var entry in group)
             {
-                var row = new DockPanel();
-                var shortcut = new TextBlock { Text = entry.Shortcut?.ToString() ?? "", Width = 18, Opacity = 0.6 };
-                var check = new TextBlock { Text = entry.IsChecked ? "✓" : "", Width = 18 };
-                DockPanel.SetDock(shortcut, Dock.Left);
-                DockPanel.SetDock(check, Dock.Right);
-                row.Children.Add(shortcut);
-                row.Children.Add(check);
-                row.Children.Add(new TextBlock { Text = entry.Text, TextTrimming = TextTrimming.CharacterEllipsis });
-                var button = new Button
-                {
-                    Content = row,
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    Padding = new Thickness(6, 3, 6, 3),
-                    Margin = new Thickness(0, 1, 0, 1),
-                };
+                var button = Row(entry);
                 button.Click += (_, _) => Pick(entry);
-                // The default focus outline is too faint to steer by.
                 button.GotKeyboardFocus += (_, _) =>
                 {
-                    button.Background = SystemColors.HighlightBrush;
-                    button.Foreground = SystemColors.HighlightTextBrush;
+                    button.Background = Soft;
+                    button.BorderBrush = Accent;
                 };
                 button.LostKeyboardFocus += (_, _) =>
                 {
-                    button.ClearValue(BackgroundProperty);
-                    button.ClearValue(ForegroundProperty);
+                    button.Background = Brushes.Transparent;
+                    button.BorderBrush = Brushes.Transparent;
                 };
                 _rows.Add((entry, button));
                 panel.Children.Add(button);
@@ -189,9 +204,75 @@ internal sealed class QuickMenuWindow : Window
         panel.Children.Add(new TextBlock
         {
             Text = $"↑ ↓ and Enter to pick. Esc or {_hotkey.Describe()} closes.",
-            Foreground = Brushes.Gray, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
+            Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 10, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
-        return new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Child = panel };
+        return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), Child = panel };
+    }
+
+    private static Button Row(QuickMenuEntry entry)
+    {
+        var row = new DockPanel();
+        var shortcut = new TextBlock { Text = entry.Shortcut?.ToString() ?? "", Width = 18, Foreground = Muted };
+        DockPanel.SetDock(shortcut, Dock.Left);
+        row.Children.Add(shortcut);
+        var state = entry.IsSwitch ? Switch(entry.IsChecked) : new TextBlock
+        {
+            Text = entry.IsChecked ? "✓" : "",
+            Width = 26,
+            TextAlignment = TextAlignment.Right,
+            Foreground = Accent,
+        };
+        DockPanel.SetDock(state, Dock.Right);
+        row.Children.Add(state);
+        row.Children.Add(new TextBlock
+        {
+            Text = entry.Text,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = entry.IsWarning ? Warn : Fore,
+        });
+        return new Button
+        {
+            Content = row,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(6, 4, 6, 4),
+            Margin = new Thickness(0, 1, 0, 1),
+            Background = Brushes.Transparent,
+            BorderBrush = Brushes.Transparent,
+            Foreground = Fore,
+            Template = RowTemplate(),
+        };
+    }
+
+    // A flat row: the default button chrome paints over the dark background on hover and focus.
+    private static ControlTemplate RowTemplate()
+    {
+        var box = new FrameworkElementFactory(typeof(Border));
+        box.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+        box.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        foreach (var property in new[] { Border.BackgroundProperty, Border.BorderBrushProperty, Border.PaddingProperty })
+        {
+            box.SetBinding(property, new System.Windows.Data.Binding(property.Name)
+            {
+                RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent,
+            });
+        }
+        box.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+        return new ControlTemplate(typeof(Button)) { VisualTree = box };
+    }
+
+    private static FrameworkElement Switch(bool on)
+    {
+        var grid = new Grid { Width = 26, Height = 14, VerticalAlignment = VerticalAlignment.Center };
+        grid.Children.Add(new Border { CornerRadius = new CornerRadius(7), Background = on ? Accent : Off });
+        grid.Children.Add(new System.Windows.Shapes.Ellipse
+        {
+            Width = 10,
+            Height = 10,
+            Margin = new Thickness(2),
+            Fill = Brushes.White,
+            HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+        });
+        return grid;
     }
 
     // Both rectangles are in physical pixels, so this is right at any display scale.
@@ -205,6 +286,15 @@ internal sealed class QuickMenuWindow : Window
             _gameBounds.Y + Math.Max(0, (_gameBounds.Height - own.Height) / 2),
             0, 0, 0x0001); // SWP_NOSIZE
     }
+
+    private static void Cloak(IntPtr window, bool cloaked)
+    {
+        var value = cloaked ? 1 : 0;
+        _ = DwmSetWindowAttribute(window, 13 /* DWMWA_CLOAK */, ref value, sizeof(int));
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();

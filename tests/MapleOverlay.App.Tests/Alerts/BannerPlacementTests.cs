@@ -210,15 +210,15 @@ public class BannerSettingsViewTests
         {
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             var fake = new FakeAlertServices();
-            var view = new AlertsSettingsView(settings, fake);
+            var view = new BannerSettingsCard(settings, fake, () => { });
             Assert.Equal(BannerCombine.Stacked, view.CombineBox.SelectedValue);
-            Assert.Equal(3, AlertsSettingsView.CombineChoices.Count);
+            Assert.Equal(3, BannerSettingsCard.CombineChoices.Count);
             Assert.Contains(BannerPlacement.Custom, view.Placement.Items.OfType<BannerPlacement>());
 
             view.CombineBox.SelectedValue = BannerCombine.OnTop;
             Assert.Equal(BannerCombine.OnTop, settings.Get<AlertSettings>().BannerCombine);
 
-            view.TestSeveralBanners.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            view.TestSeveral.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Assert.Equal("alerts-test-1", Assert.Single(fake.BannerKeys));
         });
     }
