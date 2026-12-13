@@ -15,8 +15,11 @@ public sealed class CountdownReader
     /// <summary>Lowest match score (normalized cross-correlation) a glyph is accepted at.</summary>
     private const float MinScore = 0.78f;
 
-    /// <summary>Lowest mean yellowness of a glyph's fill, so a faint shape can't pass for a digit.</summary>
-    private const float MinFill = 0.45f;
+    /// <summary>
+    /// Lowest mean yellowness of a glyph's fill, so a faint shape can't pass for a digit. Far below what a
+    /// captured frame shows (about 0.9) so that a compressed image, which washes the colour out, reads too.
+    /// </summary>
+    private const float MinFill = 0.30f;
 
     /// <summary>
     /// How far (in 1x pixels) the number's middle may be from the icon's. The game centres it to within a

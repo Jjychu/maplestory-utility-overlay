@@ -57,11 +57,8 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 ## Open questions
 
 - Do the icons flash or change look in their last seconds? That could affect reading.
-- ~~Can the digits be read reliably at 720p?~~ Yes on still screenshots (2026-12-13): every countdown in the golden screenshots reads correctly at all covered sizes. Not yet checked: live play, and the all-seconds format on a real screenshot.
+- ~~Can the digits be read reliably at 720p?~~ Yes on still screenshots (2026-12-13): every countdown in the golden screenshots reads correctly at all covered sizes, the all-seconds format included. Not yet checked: live play.
 
 ## Needed from the maintainer to build it
 
-Two full-size PNGs at 720p. Names are blurred before anything is committed.
-
-1. With the all-seconds setting on, while Janus, Erda Shower and/or a class summon are up and at least one shows more than 99 seconds (also gives the summons' own icons as test fixtures).
-2. One of those summons with under 10 seconds left, to see whether its icon flashes or changes look.
+Nothing more for the reader: a 720p screenshot with the all-seconds setting on, `116` and a summon at `7` arrived on 2026-12-13 (scrubbed, fixture 29). Whether icons flash in their last seconds needs watching in game, or a short recording; a single screenshot can't show it.

@@ -25,6 +25,8 @@ public class CountdownDetectorTests
         // 720p: a second icon, cropped showing 1:49.
         { "03", 1194, 40, 32, "02", 1194, 3, 74 },
         { "03", 1194, 40, 32, "11", 1162, 3, 255 },
+        // Cropped from a lossless frame, found in the washed-out one.
+        { "03", 874, 77, 32, "29", 1066, 3, 26 },
         // 1440p Ideal.
         { "08", 2388, 6, 64, "13", 2324, 6, 72 },
         { "08", 2388, 6, 64, "09", 2260, 80, 255 },

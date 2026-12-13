@@ -77,4 +77,8 @@ The 2560x1440 ideal layout is covered by 08–15. Measured rules (UI scale s, cl
 
 ## Buff countdowns
 
-The buff bars in 01-28 carry countdowns from `9` to `9:19` at every size above; `CountdownReaderTests` lists what each shows. None was taken with the game's all-seconds setting.
+The buff bars in 01-28 carry countdowns from `9` to `9:19` at every size above; `CountdownReaderTests` lists what each shows. Only 29 was taken with the game's all-seconds setting.
+
+| # | File | Size | Notes |
+|---|------|------|-------|
+| 29 | `29_720p_all-seconds_buff-timers.png` | 720p | all-seconds setting: `116` and `7` in buff favorites, `26` in the buff bar. Everything outside those two areas is painted grey. Arrived as a lossy WebP and was converted to PNG, so it is not pixel-exact like the others |

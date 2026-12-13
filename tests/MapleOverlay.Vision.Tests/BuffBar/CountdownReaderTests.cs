@@ -32,6 +32,12 @@ public class CountdownReaderTests
         { "16", 32, 3, [1130, 184, 1162, 184, 1194, 184, 1226, 24] },
         { "17", 32, 3, [1130, 246, 1162, 246, 1194, 246, 1226, 36] },
 
+        // 720p with the all-seconds setting. This one went through lossy compression before it reached the
+        // repo, so its yellow is washed out to about half strength.
+        { "29", 32, 3, [1066, 26] },
+        { "29", 32, 562, [714, None, 746, None] },
+        { "29", 32, 594, [714, 7, 746, 116] },
+
         // Other sizes with 1x icons.
         { "18", 32, 3, [874, 150, 906, 150, 938, 150, 970, 99] },
         { "19", 32, 3, [874, 174, 906, 9, 938, 9, 970, 9] },
@@ -125,8 +131,8 @@ public class CountdownReaderTests
         Assert.Equal((TimeSpan.FromSeconds(211), null), (whole, covered));
     }
 
-    // No screenshot shows the game's all-seconds setting yet, so these are drawn from the glyph shapes:
-    // they check layout and parsing, not what the game really draws.
+    // Drawn from the glyph shapes: these check layout and parsing at other sizes, not what the game draws
+    // (screenshot 29 above has a real three-digit number).
     [Theory]
     [InlineData("116", 32, 116)]
     [InlineData("116", 45, 116)]
