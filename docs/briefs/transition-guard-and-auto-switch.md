@@ -1,6 +1,6 @@
 # Feature Briefs: transition guard and automatic character switching
 
-Agreed 2026-12-12. Not built. Build the guard first: automatic switching reads the name when the guard says the screen has settled.
+**Dropped 2026-12-13. Neither feature was built or is planned.** Kept as a record of the 2026-12-12 design; see [decisions.md](../decisions.md).
 
 ## 1. Ignore screen transitions and character switches
 
