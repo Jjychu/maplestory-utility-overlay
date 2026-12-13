@@ -1,6 +1,6 @@
 # Feature brief: cleaner skill notifier and summon timer settings
 
-Agreed 2026-12-13. Not built yet.
+Agreed 2026-12-13. Built, not yet checked in game. Changed while building: "+ Add skill" is in the quickslot bar's card; both pages have undo (all, and the selected item); Home and calibration screens (status words, checkboxes) moved to the Fatal and calibration redesign.
 
 ## Goal
 

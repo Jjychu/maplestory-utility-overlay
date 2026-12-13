@@ -10,7 +10,7 @@ namespace MapleOverlay.App.Quickslots;
 /// <summary>
 /// The quickslot grid as the game shows it (a picture of each cell when the game can be captured). Adding skills, the
 /// player picks any number of slots; changing one skill's slot, a click picks and closes. Slots other skills already
-/// watch are dimmed, ticked and can't be picked.
+/// watch are dimmed and can't be picked.
 /// </summary>
 internal sealed class SlotPickerWindow : Window
 {
@@ -115,16 +115,6 @@ internal sealed class SlotPickerWindow : Window
                 VerticalAlignment = VerticalAlignment.Center,
                 Opacity = taken ? 0.3 : 1,
             });
-        if (taken)
-        {
-            content.Children.Add(new TextBlock
-            {
-                Text = "✓",
-                FontSize = 22,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-        }
         var button = new Button
         {
             Width = 46,

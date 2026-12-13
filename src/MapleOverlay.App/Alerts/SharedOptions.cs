@@ -25,7 +25,7 @@ internal sealed class SoundOptionsView : StackPanel
         ArgumentNullException.ThrowIfNull(sound);
         DataContext = choice;
 
-        var name = new TextBlock { Width = 140, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         name.SetBinding(TextBlock.TextProperty, new Binding(nameof(ISoundChoice.SoundPath))
         {
             Converter = new FileName(),
@@ -45,15 +45,15 @@ internal sealed class SoundOptionsView : StackPanel
         var play = new Button { Content = "▶", ToolTip = "Play it" };
         play.Click += (_, _) => sound.Play(choice.SoundPath, choice.SoundVolume);
 
-        Children.Add(new WrapPanel
-        {
-            Margin = new Thickness(0, 0, 0, 4),
-            Children =
-            {
-                new TextBlock { Text = "Sound", Width = 90, VerticalAlignment = VerticalAlignment.Center },
-                name, choose, builtIn, play,
-            },
-        });
+        name.SetBinding(ToolTipProperty, new Binding(nameof(ISoundChoice.SoundPath)));
+        // The buttons stay on one line; the file name takes what is left and is cut short.
+        builtIn.Margin = new Thickness(0, 0, 6, 0);
+        play.Margin = new Thickness(0);
+        var buttons = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { choose, builtIn, play } };
+        var caption = new TextBlock { Text = "Sound", Width = 90, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(caption, Dock.Left);
+        DockPanel.SetDock(buttons, Dock.Right);
+        Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 4), Children = { caption, buttons, name } });
 
         var percent = new TextBlock { Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         percent.SetBinding(TextBlock.TextProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { StringFormat = "P0" });
@@ -84,28 +84,34 @@ internal sealed class SoundOptionsView : StackPanel
 }
 
 /// <summary>One thing's own glow colour: presets, the colours last picked on the wheel, the wheel and the current colour.</summary>
-internal sealed class ColorOptionsView : WrapPanel
+internal sealed class ColorOptionsView : DockPanel
 {
     private readonly IGlowColorChoice _choice;
     private readonly IRecentColors _recent;
     private readonly WrapPanel _recentPanel = new() { Margin = new Thickness(8, 0, 0, 0) };
     private readonly Border _current;
 
-    public ColorOptionsView(IGlowColorChoice choice, IRecentColors recent)
+    public ColorOptionsView(IGlowColorChoice choice, IRecentColors recent, double labelWidth = 90)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
         Margin = new Thickness(0, 0, 0, 4);
 
-        Children.Add(new TextBlock { Text = "Colour", Width = 90, VerticalAlignment = VerticalAlignment.Center });
+        // The label is apart from the swatches, so what wraps stays under them.
+        var caption = new TextBlock { Text = "Colour", Width = labelWidth, VerticalAlignment = VerticalAlignment.Center };
+        SetDock(caption, Dock.Left);
+        Children.Add(caption);
+        var swatches = new WrapPanel();
+        Children.Add(swatches);
         foreach (var color in PresetColors)
         {
-            Children.Add(Swatch(color, color));
+            swatches.Children.Add(Swatch(color, color));
         }
-        Children.Add(_recentPanel);
+        swatches.Children.Add(_recentPanel);
         var wheel = new Button { Content = "Wheel...", Margin = new Thickness(8, 0, 8, 0) };
         wheel.Click += (_, _) => OpenWheel(wheel);
-        Children.Add(wheel);
+        var picked = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { wheel } };
+        swatches.Children.Add(picked);
         _current = new Border
         {
             Width = 20,
@@ -115,7 +121,7 @@ internal sealed class ColorOptionsView : WrapPanel
             VerticalAlignment = VerticalAlignment.Center,
         };
         _current.SetResourceReference(Border.BorderBrushProperty, "Theme.Text");
-        Children.Add(_current);
+        picked.Children.Add(_current); // beside the wheel button, on whichever line that lands
 
         // Subscribed only while shown: what is edited outlives every copy of these controls.
         Loaded += (_, _) =>

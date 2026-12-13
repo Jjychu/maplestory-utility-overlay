@@ -52,7 +52,7 @@
 - **Built (not checked in game):** keybind presets for the skill notifier and summon timers (per character, each switched on its own page).
 - **Built (not checked in game):** a separate summon banner, both banners starting near the middle; glow only on a cooldown skip (the flash-restart timing is untested against a recording); held arrow keys in the quick menu; the app's own dark dialogs in place of Windows message boxes; fixes for the settings window staying over the game, or under the widgets.
 - **Designed, not built:** characters (per-character skill notifier sets), slot-based skills and the computed UI layout: [briefs/characters-and-slot-skills.md](briefs/characters-and-slot-skills.md).
-- **Designed, not built:** cleaner skill notifier and summon timer settings pages: [briefs/settings-cleanup.md](briefs/settings-cleanup.md).
+- **Built (not checked in game):** cleaner skill notifier and summon timer settings pages, glow defaults and undo ([briefs/settings-cleanup.md](briefs/settings-cleanup.md)). Status words on Home and the calibration checklist, and the calibration screens' checkboxes, are being done with the Fatal page and calibration window redesign.
 - **Dropped (2026-12-13):** the screen-transition guard and automatic character switching, both designed and never built ([briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md)).
 - **Next:** [roadmap.md](roadmap.md) waves 3 and 4: the in-game pass over the T9 checklist (Fatal working in game) and over T11 (skill notifier), then T14/T15/T16. Still open from T11: a wizard step that records the ready flash to calibrate per-cell thresholds.
 
@@ -261,6 +261,8 @@
 | 2026-12-12 | Every skill has its own glow style, length, strength, fade when used and "until used" limit, copied from the settings at the top when the skill is added; those are now the starting values for new skills. Skills saved earlier copy them once and keep a style already picked | The maintainer wants each skill tunable without a "same as all skills" choice | A "Same as all skills" option or a per-skill override switch |
 | 2026-12-12 | The "Don't ask at" size is picked from a list of the game's resolutions (1024x768, 1280x720, 1366x768, 1920x1080, 1920x1200, 2560x1440) | No typing or format to get wrong | A text box |
 | 2026-12-13 | The screen-transition guard and automatic character switching are dropped; characters are switched by hand only. Supersedes the two 2026-12-12 rows for them and the "optional and later" name reading in the manual-switching row | The maintainer decided not to pursue either | Keeping the guard without automatic switching; leaving both listed as planned |
+| 2026-12-13 | While building the settings cleanup: "+ Add skill" sits in the quickslot bar's card beside "Realign bar"; both pages get "Undo all changes" and an undo for the selected skill or summon, back to how things were when the window was opened; the summon glow preview sits beside style and colour, and its default style reads just "Default" | Asked for by the maintainer on seeing each stage; extending undo to summons keeps the two pages alike | "+ Add skill" in the page header; step-by-step undo; saving only on a Save button |
+| 2026-12-13 | The status words on Home and the calibration checklist, and the checkboxes on calibration screens, move from the settings cleanup to the Fatal page and calibration window redesign | Both would otherwise edit the same files | Doing them in both |
 
 ## Known issues
 

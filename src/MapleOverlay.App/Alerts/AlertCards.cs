@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using RadioButton = System.Windows.Controls.RadioButton;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MapleOverlay.App.Overlay;
@@ -312,13 +313,17 @@ internal sealed class GlowSettingsCard : AlertCard
 {
     private readonly Canvas _preview = new() { Width = 120, Height = 90, HorizontalAlignment = HorizontalAlignment.Center };
 
+    private readonly IGlowDefaultsChoice? _skillDefaults;
+    private Action? _showSkillDefaults;
+
     /// <param name="testTarget">The box (client-area pixels) the test glow goes around.</param>
-    /// <param name="extraOptions">The caller's own options for "More options" (the "glow until used" limit).</param>
-    public GlowSettingsCard(ISettingsSection settings, IFlashService flash, Func<ClientRect> testTarget, UIElement? extraOptions = null,
-        Action<GlowSetting>? applyToAll = null)
-        : base(settings, "Glow", () => flash.Flash(testTarget(), AlertColor.DefaultGlow, settings.Get<AlertSettings>().GlowStyle))
+    /// <param name="skillDefaults">The caller's own defaults: colour, when to glow and how to stop.</param>
+    public GlowSettingsCard(ISettingsSection settings, IFlashService flash, Func<ClientRect> testTarget,
+        IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null)
+        : base(settings, "Glow", () => flash.Flash(testTarget(), ColorOf(skillDefaults), settings.Get<AlertSettings>().GlowStyle))
     {
         ArgumentNullException.ThrowIfNull(testTarget);
+        _skillDefaults = skillDefaults;
 
         GlowStyleBox = Choice<GlowStyle>(
             GlowStyles.All.Select(s => new KeyValuePair<GlowStyle, string>(s.Style, s.Label)).ToList(),
@@ -339,19 +344,27 @@ internal sealed class GlowSettingsCard : AlertCard
         var defaults = new AlertSettings();
         Reset = SettingsUi.Button(
             "Reset glow",
-            () => ResetTo(s =>
+            () =>
             {
-                s.FlashMilliseconds = defaults.FlashMilliseconds;
-                s.FlashIntensity = defaults.FlashIntensity;
-                s.GlowStyle = defaults.GlowStyle;
-                s.GlowStopFadeMilliseconds = defaults.GlowStopFadeMilliseconds;
-            }),
-            "Default glow length, strength, style and fade-out. Skills you already have keep their own.");
+                if (_skillDefaults is { } own)
+                {
+                    (own.GlowColor, own.GlowOnSkipOnly, own.GlowUntilUsed, own.GlowUntilUsedLimitSeconds) =
+                        (AlertColor.DefaultGlow.ToHex(), false, false, 60);
+                }
+                ResetTo(s =>
+                {
+                    s.FlashMilliseconds = defaults.FlashMilliseconds;
+                    s.FlashIntensity = defaults.FlashIntensity;
+                    s.GlowStyle = defaults.GlowStyle;
+                    s.GlowStopFadeMilliseconds = defaults.GlowStopFadeMilliseconds;
+                });
+            },
+            "Back to the starting glow settings. Skills you already have keep their own.");
 
         var styleRow = LabelRow("Style", GlowStyleBox);
         var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
         var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
-        var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
+        var fadeRow = SliderRow("Fade time when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
         if (applyToAll is not null)
         {
             AddApplyButton(styleRow, GlowSetting.Style, applyToAll);
@@ -360,12 +373,16 @@ internal sealed class GlowSettingsCard : AlertCard
             AddApplyButton(fadeRow, GlowSetting.FadeWhenUsed, applyToAll);
         }
 
-        var more = new List<UIElement> { fadeRow };
-        if (extraOptions is not null)
+        var rows = new StackPanel();
+        rows.Children.Add(styleRow);
+        if (skillDefaults is not null)
         {
-            more.Add(extraOptions);
+            AddSkillRows(rows, skillDefaults, lengthRow, applyToAll);
         }
-        more.Add(SettingsUi.Buttons(Reset));
+        else
+        {
+            rows.Children.Add(lengthRow);
+        }
 
         Content = new StackPanel
         {
@@ -379,10 +396,8 @@ internal sealed class GlowSettingsCard : AlertCard
                     Opacity = 0.7,
                 },
                 PreviewBox(_preview),
-                styleRow,
-                lengthRow,
-                strengthRow,
-                MoreOptions([.. more]),
+                rows,
+                MoreOptions(strengthRow, fadeRow, SettingsUi.Buttons(Reset)),
             },
         };
         GlowLengthValue = lengthValue;
@@ -390,6 +405,71 @@ internal sealed class GlowSettingsCard : AlertCard
         GlowStopFadeValue = stopFadeValue;
         Reload();
     }
+
+    // Colour, "Glow when", "Stops" and the slider that goes with it: as on a skill, in the same order.
+    private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
+    {
+        var colour = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+        colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 105) { VerticalAlignment = VerticalAlignment.Center });
+        var when = Choices("Glow when", "Off cooldown", "Only on a cooldown skip", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
+        var stops = Choices("Stops", "After a time", "When you use it", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
+        var limit = Slider(5, 180, 5, "Stops at the latest after this long, in case the use wasn't seen.");
+        limit.ValueChanged += (_, _) => own.GlowUntilUsedLimitSeconds = (int)limit.Value;
+        var limitRow = SliderRow("At most", limit, v => $"{(int)v} s", out _);
+        if (applyToAll is not null)
+        {
+            AddApplyButton(colour, GlowSetting.Color, applyToAll);
+            AddApplyButton(when, GlowSetting.GlowWhen, applyToAll);
+            AddApplyButton(stops, GlowSetting.Stops, applyToAll);
+            AddApplyButton(limitRow, GlowSetting.Limit, applyToAll);
+        }
+        foreach (var row in new UIElement[] { colour, when, stops, lengthRow, limitRow })
+        {
+            rows.Children.Add(row);
+        }
+        LimitSlider = limit;
+
+        _showSkillDefaults = () =>
+        {
+            (whenOff.IsChecked, whenOn.IsChecked) = (!own.GlowOnSkipOnly, own.GlowOnSkipOnly);
+            (stopsOff.IsChecked, stopsOn.IsChecked) = (!own.GlowUntilUsed, own.GlowUntilUsed);
+            limit.Value = own.GlowUntilUsedLimitSeconds;
+            lengthRow.Visibility = own.GlowUntilUsed ? Visibility.Collapsed : Visibility.Visible;
+            limitRow.Visibility = own.GlowUntilUsed ? Visibility.Visible : Visibility.Collapsed;
+            DrawPreview(Current);
+        };
+        void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => _showSkillDefaults();
+        Loaded += (_, _) =>
+        {
+            own.PropertyChanged -= OnChanged;
+            own.PropertyChanged += OnChanged;
+            _showSkillDefaults();
+        };
+        Unloaded += (_, _) => own.PropertyChanged -= OnChanged;
+    }
+
+    private Grid Choices(string label, string off, string on, Action<bool> set, out RadioButton first, out RadioButton second)
+    {
+        RadioButton Segment(string text, bool value)
+        {
+            var button = new RadioButton { Content = text };
+            button.SetResourceReference(StyleProperty, "Segment");
+            button.Checked += (_, _) =>
+            {
+                if (!Loading)
+                {
+                    set(value);
+                    _showSkillDefaults?.Invoke();
+                }
+            };
+            return button;
+        }
+        first = Segment(off, false);
+        second = Segment(on, true);
+        return LabelRow(label, new WrapPanel { Children = { first, second } });
+    }
+
+    private static AlertColor ColorOf(IGlowColorChoice? choice) => AlertColor.ParseOr(choice?.GlowColor, AlertColor.DefaultGlow);
 
     /// <summary>"Apply to all" at the end of a row; it says "Applied" for a moment, as the skills' cards may be closed.</summary>
     private void AddApplyButton(Grid row, GlowSetting setting, Action<GlowSetting> applyToAll)
@@ -423,6 +503,8 @@ internal sealed class GlowSettingsCard : AlertCard
         ApplyButtons[setting] = button;
     }
 
+    internal Slider? LimitSlider { get; private set; }
+
     internal Dictionary<GlowSetting, Button> ApplyButtons { get; } = [];
 
     internal ComboBox GlowStyleBox { get; }
@@ -447,6 +529,7 @@ internal sealed class GlowSettingsCard : AlertCard
         FlashMilliseconds.Value = value.FlashMilliseconds;
         FlashIntensity.Value = value.FlashIntensity;
         GlowStopFade.Value = value.GlowStopFadeMilliseconds;
+        _showSkillDefaults?.Invoke();
     }
 
     protected override void Describe(AlertSettings value)
@@ -462,7 +545,49 @@ internal sealed class GlowSettingsCard : AlertCard
     /// <summary>A sample cell with the chosen glow around it, at the chosen strength.</summary>
     private void DrawPreview(AlertSettings value)
     {
-        _preview.Children.Clear();
+        GlowPreview.Draw(_preview, value.GlowStyle, ColorOf(_skillDefaults), value.FlashIntensity);
+    }
+}
+
+/// <summary>A sample cell with a glow around it, following one thing's own style, colour and strength.</summary>
+internal sealed class GlowPreview : Canvas
+{
+    private readonly IGlowPreviewChoice _choice;
+
+    public GlowPreview(IGlowPreviewChoice choice)
+    {
+        _choice = choice ?? throw new ArgumentNullException(nameof(choice));
+        Width = 120;
+        Height = 90;
+        ClipToBounds = true;
+
+        // Subscribed only while shown: what is edited outlives every copy of the preview.
+        Loaded += (_, _) =>
+        {
+            _choice.PropertyChanged -= OnChanged;
+            _choice.PropertyChanged += OnChanged;
+            Redraw();
+        };
+        Unloaded += (_, _) => _choice.PropertyChanged -= OnChanged;
+        Redraw();
+    }
+
+    private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(IGlowPreviewChoice.GlowStyle) or nameof(IGlowPreviewChoice.GlowColor)
+            or nameof(IGlowPreviewChoice.GlowIntensity))
+        {
+            Redraw();
+        }
+    }
+
+    private void Redraw() => Draw(
+        this, _choice.GlowStyle ?? Core.Alerts.GlowStyle.SoftGlow,
+        AlertColor.ParseOr(_choice.GlowColor, AlertColor.DefaultGlow), _choice.GlowIntensity);
+
+    internal static void Draw(Canvas canvas, GlowStyle style, AlertColor color, double intensity)
+    {
+        canvas.Children.Clear();
         var cell = new ClientRect(40, 25, 40, 40);
         var square = new Border
         {
@@ -473,8 +598,8 @@ internal sealed class GlowSettingsCard : AlertCard
         };
         Canvas.SetLeft(square, cell.X);
         Canvas.SetTop(square, cell.Y);
-        _preview.Children.Add(square);
-        if (GlowLayout.For(new PixelRect(0, 0, 120, 90), cell, value.GlowStyle) is not { } glow)
+        canvas.Children.Add(square);
+        if (GlowLayout.For(new PixelRect(0, 0, 120, 90), cell, style) is not { } glow)
         {
             return;
         }
@@ -482,11 +607,11 @@ internal sealed class GlowSettingsCard : AlertCard
         {
             Width = glow.Bounds.Width,
             Height = glow.Bounds.Height,
-            Opacity = value.FlashIntensity,
-            Children = { FlashService.BuildVisual(value.GlowStyle, AlertColor.DefaultGlow, glow, cell, 1) },
+            Opacity = intensity,
+            Children = { FlashService.BuildVisual(style, color, glow, cell, 1) },
         };
         Canvas.SetLeft(visual, glow.Bounds.X);
         Canvas.SetTop(visual, glow.Bounds.Y);
-        _preview.Children.Add(visual);
+        canvas.Children.Add(visual);
     }
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -23,6 +24,17 @@ public partial class SummonSettingsView : UserControl
     private readonly IAlertServices? _alerts;
     private readonly IAppActions _actions;
     private bool _fillingPresets;
+    private Summon? _selected;
+
+    // The warning whose tag is open in the slider: -1 none, 0 the first one, n the nth extra one.
+    private int _editing = -1;
+    private bool _fillingWarning;
+
+    // What "Undo" goes back to: the settings as they were when this page was made (or the character switched).
+    private (List<SummonPreset> Presets, int Active, List<Summon> Summons) _opened;
+    private string _openedState = "";
+    private int _openedLoad;
+    private readonly Dictionary<Summon, Summon> _openedSummons = [];
 
     public SummonSettingsView(SummonSettings settings, Action<Summon> test, IQuickslots? quickslots = null,
         ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null)
@@ -35,6 +47,7 @@ public partial class SummonSettingsView : UserControl
         _actions = actions ?? NoAppActions.Instance;
         InitializeComponent();
         DataContext = settings;
+        RememberForUndo();
 
         // Subscribed only while shown: the module outlives every copy of this page.
         Loaded += (_, _) =>
@@ -49,11 +62,21 @@ public partial class SummonSettingsView : UserControl
 
     public static IReadOnlyList<SummonGlowStyleOption> GlowStyleOptions { get; } =
     [
-        new("", "Default (set on the Skill notifier page)"),
+        new("", "Default"),
         .. GlowStyles.All.Select(s => new SummonGlowStyleOption(s.Style.ToString(), s.Label)),
     ];
 
     private SummonSettings Settings => (SummonSettings)DataContext;
+
+    /// <summary>The summon whose settings show beside the list.</summary>
+    public Summon? Selected => _selected;
+
+    /// <summary>Shows <paramref name="summon"/>'s settings beside the list.</summary>
+    public void Select(Summon? summon)
+    {
+        _selected = summon;
+        Refresh();
+    }
 
     private void Subscribe(bool on)
     {
@@ -99,9 +122,13 @@ public partial class SummonSettingsView : UserControl
 
     private void OnSummonChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Summon.IsMissing) or nameof(Summon.Enabled))
+        if (e.PropertyName is nameof(Summon.IsMissing) or nameof(Summon.Enabled) or nameof(Summon.Slot))
         {
             Refresh();
+        }
+        else
+        {
+            ShowUndo();
         }
     }
 
@@ -118,7 +145,267 @@ public partial class SummonSettingsView : UserControl
             CharacterText.Text = $"Summons of {_character.Name}";
             CharacterText.Visibility = Visibility.Visible;
         }
+        if (_selected is null || !Settings.Summons.Contains(_selected))
+        {
+            _selected = Settings.Summons.FirstOrDefault();
+        }
+        ShowDetail();
+        ShowList();
+        ShowUndo();
     }
+
+    // Built afresh only when the selection changes, so editing a summon doesn't rebuild the controls being used.
+    private void ShowDetail()
+    {
+        if ((DetailHost.Content as FrameworkElement)?.DataContext != _selected)
+        {
+            _editing = -1;
+            if (_selected is null)
+            {
+                DetailHost.Content = null;
+                return;
+            }
+            var built = (FrameworkElement)((DataTemplate)Resources["SummonDetail"]).LoadContent();
+            built.DataContext = _selected;
+            DetailHost.Content = built;
+        }
+        if (_selected is not null)
+        {
+            var hasSlot = _selected.Slot is not null;
+            Part<FrameworkElement>("GlowOptions").Visibility = hasSlot ? Visibility.Visible : Visibility.Collapsed;
+            Part<FrameworkElement>("ClearSlotButton").Visibility = hasSlot ? Visibility.Visible : Visibility.Collapsed;
+            ShowWarnings();
+        }
+    }
+
+    private T Part<T>(string name)
+        where T : class =>
+        (T)(object)LogicalTreeHelper.FindLogicalNode((DependencyObject)DetailHost.Content, name)!;
+
+    private void ShowList()
+    {
+        // The rows follow their summon by binding; rebuild them only for another set of summons.
+        if (!SummonList.Children.OfType<Button>().Select(b => b.Tag).SequenceEqual(Settings.Summons))
+        {
+            SummonList.Children.Clear();
+            foreach (var summon in Settings.Summons)
+            {
+                SummonList.Children.Add(Row(summon));
+            }
+        }
+        foreach (var row in SummonList.Children.OfType<Button>())
+        {
+            var on = row.Tag == _selected;
+            row.BorderThickness = new Thickness(on ? 2 : 1);
+            row.SetResourceReference(Control.BorderBrushProperty, on ? "Theme.Accent" : "Theme.Line");
+            ((FrameworkElement)row.Content).Opacity = ((Summon)row.Tag).Enabled ? 1 : 0.55;
+        }
+    }
+
+    private Button Row(Summon summon)
+    {
+        var picture = new Image();
+        picture.SetBinding(Image.SourceProperty, new Binding(nameof(Summon.Icon)) { Source = summon, Converter = new IconImageConverter() });
+        var frame = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 7, 0), Child = picture };
+        frame.SetResourceReference(Border.BackgroundProperty, "Theme.Bg");
+
+        var name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        name.SetBinding(TextBlock.TextProperty, new Binding(nameof(Summon.Name)) { Source = summon });
+        var status = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap };
+        status.SetBinding(TextBlock.TextProperty, new Binding(nameof(Summon.Status)) { Source = summon });
+        var style = new Style(typeof(TextBlock));
+        style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("Theme.Muted")));
+        var missing = new DataTrigger { Binding = new Binding(nameof(Summon.IsMissing)) { Source = summon }, Value = true };
+        missing.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("Theme.Warn")));
+        style.Triggers.Add(missing);
+        status.Style = style;
+
+        DockPanel.SetDock(frame, Dock.Left);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, status } };
+        var row = new Button
+        {
+            Style = (Style)Resources["SummonRow"],
+            Tag = summon,
+            Content = new DockPanel { Children = { frame, text } },
+        };
+        row.SetResourceReference(Control.BackgroundProperty, "Theme.Card");
+        row.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
+        row.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(Summon.Name)) { Source = summon });
+        row.Click += (_, _) => Select(summon);
+        return row;
+    }
+
+    // ---- warning times, as tags with one slider for the open one ----
+
+    private static string Time(int seconds) =>
+        seconds > 0 ? $"{seconds} s before" : seconds < 0 ? $"{-seconds} s after" : "at 0";
+
+    private static int SecondsOf(Summon summon, int index) =>
+        index == 0 ? summon.WarnSeconds : summon.ExtraWarnings[index - 1].Seconds;
+
+    private void ShowWarnings()
+    {
+        var summon = _selected!;
+        var count = summon.ExtraWarnings.Count + 1;
+        if (_editing >= count)
+        {
+            _editing = -1;
+        }
+        var tags = Part<WrapPanel>("WarningTags");
+        tags.Children.Clear();
+        foreach (var index in Enumerable.Range(0, count).OrderByDescending(i => SecondsOf(summon, i)))
+        {
+            var tag = new Button { Content = Time(SecondsOf(summon, index)), Tag = index, Padding = new Thickness(10, 2, 10, 3) };
+            if (index == _editing)
+            {
+                tag.SetResourceReference(StyleProperty, "Primary");
+                tag.Padding = new Thickness(10, 2, 10, 3);
+            }
+            tag.ToolTip = "Change this warning";
+            tag.Click += (_, _) =>
+            {
+                _editing = _editing == index ? -1 : index;
+                ShowWarnings();
+            };
+            var pair = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { tag } };
+            if (count > 1)
+            {
+                var remove = new Button { Content = "×", ToolTip = "Remove this warning", Margin = new Thickness(2, 0, 0, 0) };
+                remove.SetResourceReference(StyleProperty, "Plain");
+                remove.Click += (_, _) => RemoveWarning(index);
+                pair.Children.Add(remove);
+            }
+            tags.Children.Add(pair);
+        }
+        var add = new Button
+        {
+            Content = "+ Time", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
+            IsEnabled = summon.CanAddWarning,
+        };
+        add.Click += (_, _) =>
+        {
+            summon.AddWarning();
+            _editing = summon.ExtraWarnings.Count;
+            ShowWarnings();
+        };
+        tags.Children.Add(add);
+
+        Part<FrameworkElement>("WarningEditor").Visibility = _editing < 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (_editing >= 0)
+        {
+            _fillingWarning = true;
+            Part<Slider>("WarningSlider").Value = SecondsOf(summon, _editing);
+            _fillingWarning = false;
+            Part<TextBlock>("WarningText").Text = Time(SecondsOf(summon, _editing));
+        }
+    }
+
+    // Only the open tag's text follows the slider: the tags are put back in order when another is opened.
+    private void OnWarningSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_fillingWarning || _selected is not { } summon || _editing < 0 || _editing > summon.ExtraWarnings.Count)
+        {
+            return;
+        }
+        var seconds = (int)e.NewValue;
+        if (_editing == 0)
+        {
+            summon.WarnSeconds = seconds;
+        }
+        else
+        {
+            summon.ExtraWarnings[_editing - 1].Seconds = seconds;
+        }
+        Part<TextBlock>("WarningText").Text = Time(seconds);
+        var tag = Part<WrapPanel>("WarningTags").Children.OfType<StackPanel>()
+            .Select(p => (Button)p.Children[0]).Single(b => (int)b.Tag == _editing);
+        tag.Content = Time(seconds);
+    }
+
+    private void RemoveWarning(int index)
+    {
+        var summon = _selected!;
+        if (index == 0)
+        {
+            summon.WarnSeconds = summon.ExtraWarnings[0].Seconds; // the first extra one becomes the first
+            index = 1;
+        }
+        summon.ExtraWarnings.RemoveAt(index - 1);
+        _editing = -1;
+        ShowWarnings();
+    }
+
+    // ---- undo ----
+
+    private void RememberForUndo()
+    {
+        _opened = Settings.Snapshot();
+        _openedState = State();
+        _openedLoad = Settings.LoadCount;
+        _openedSummons.Clear();
+        foreach (var summon in Settings.Summons.Concat(Settings.Presets.SelectMany(p => p.Summons)))
+        {
+            _openedSummons.TryAdd(summon, summon.Copy());
+        }
+    }
+
+    private string State() => JsonSerializer.Serialize(new { Settings.Summons, Settings.Presets, Settings.ActivePreset });
+
+    private void ShowUndo()
+    {
+        // Another character's settings were loaded: undo must never put these into them.
+        if (Settings.LoadCount != _openedLoad)
+        {
+            RememberForUndo();
+        }
+        UndoButton.IsEnabled = State() != _openedState;
+        if (DetailHost.Content is not null)
+        {
+            Part<Button>("UndoSummonButton").IsEnabled = _selected is not null
+                && _openedSummons.TryGetValue(_selected, out var was)
+                && JsonSerializer.Serialize(was) != JsonSerializer.Serialize(_selected);
+        }
+    }
+
+    /// <summary>Puts the summons and presets back as they were when the page was opened.</summary>
+    public void UndoChanges()
+    {
+        if (Settings.LoadCount != _openedLoad)
+        {
+            ShowUndo();
+            return;
+        }
+        var selected = _selected?.Id;
+        Settings.RestoreFrom(_opened);
+        RememberForUndo(); // the summons are new objects now
+        _selected = selected is null ? null : Settings.Find(selected);
+        DetailHost.Content = null;
+        Refresh();
+    }
+
+    /// <summary>Puts the selected summon back as it was when the page was opened; one added since has nothing to go back to.</summary>
+    public void UndoSelectedSummon()
+    {
+        ShowUndo(); // forgets another character's summons first
+        if (_selected is { } summon && _openedSummons.TryGetValue(summon, out var was))
+        {
+            summon.Restore(was.Copy());
+            _editing = -1;
+            Refresh();
+        }
+    }
+
+    private void OnUndoClick(object sender, RoutedEventArgs e)
+    {
+        if (_actions.Confirm("Undo all changes",
+            "Put every summon and preset back as they were when you opened this window?", "Undo all changes"))
+        {
+            UndoChanges();
+        }
+    }
+
+    private void OnUndoSummonClick(object sender, RoutedEventArgs e) => UndoSelectedSummon();
+
 
     private void FillPresets()
     {
@@ -136,6 +423,8 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
+    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.IsOpen = !MoreMenu.IsOpen;
+
     private void OnPresetSelected(object sender, SelectionChangedEventArgs e)
     {
         if (!_fillingPresets && PresetBox.SelectedIndex >= 0)
@@ -144,10 +433,15 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    private void OnAddPresetClick(object sender, RoutedEventArgs e) => Settings.AddPreset();
+    private void OnAddPresetClick(object sender, RoutedEventArgs e)
+    {
+        MoreMenu.IsOpen = false;
+        Settings.AddPreset();
+    }
 
     private void OnClearPresetClick(object sender, RoutedEventArgs e)
     {
+        MoreMenu.IsOpen = false;
         if (_actions.Confirm("Clear preset",
             $"Clear the preset \"{Settings.PresetName}\"? Its class summons and summon settings are removed.", "Clear"))
         {
@@ -157,6 +451,7 @@ public partial class SummonSettingsView : UserControl
 
     private void OnDeletePresetClick(object sender, RoutedEventArgs e)
     {
+        MoreMenu.IsOpen = false;
         if (_actions.Confirm("Delete preset", $"Delete the preset \"{Settings.PresetName}\" and its summon settings?", "Delete"))
         {
             Settings.RemovePreset();
@@ -165,6 +460,7 @@ public partial class SummonSettingsView : UserControl
 
     private void OnRenamePresetClick(object sender, RoutedEventArgs e)
     {
+        MoreMenu.IsOpen = false;
         PresetNameBox.Text = Settings.PresetName;
         PresetNameBox.Visibility = Visibility.Visible;
         PresetBox.Visibility = Visibility.Hidden;
@@ -195,7 +491,13 @@ public partial class SummonSettingsView : UserControl
         FillPresets();
     }
 
-    private void OnAddClick(object sender, RoutedEventArgs e) => Settings.AddClassSummon();
+    private void OnAddClick(object sender, RoutedEventArgs e)
+    {
+        if (Settings.AddClassSummon() is { } added)
+        {
+            Select(added);
+        }
+    }
 
     private void OnCalibrateClick(object sender, RoutedEventArgs e)
     {
@@ -219,25 +521,10 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    private void OnMoveBannerClick(object sender, RoutedEventArgs e) => _actions.EditLayout();
-
-    private void OnAddWarningClick(object sender, RoutedEventArgs e)
+    private void OnMoveBannerClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: Summon summon })
-        {
-            summon.AddWarning();
-        }
-    }
-
-    private void OnRemoveWarningClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: SummonWarning warning })
-        {
-            foreach (var summon in Settings.Summons)
-            {
-                summon.ExtraWarnings.Remove(warning);
-            }
-        }
+        MoreMenu.IsOpen = false;
+        _actions.EditLayout();
     }
 
     private void OnRemoveClick(object sender, RoutedEventArgs e)
@@ -310,6 +597,17 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
+    private void OnPreviewHostLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContentControl { Content: null, DataContext: Summon summon } host && _alerts is not null)
+        {
+            var preview = new SummonPreview(summon, _alerts);
+            host.Content = _alerts.CreateGlowPreview(preview);
+            host.Unloaded += (_, _) => preview.Detach();
+            host.Loaded += (_, _) => preview.Attach();
+        }
+    }
+
     private void OnRenameClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Parent: Panel row }
@@ -343,6 +641,54 @@ public partial class SummonSettingsView : UserControl
             text.Visibility = Visibility.Visible;
         }
     }
+}
+
+/// <summary>A summon's glow as the preview shows it: the default style and strength where it has none of its own.</summary>
+internal sealed class SummonPreview : IGlowPreviewChoice
+{
+    private readonly Summon _summon;
+    private readonly IAlertServices _alerts;
+    private bool _attached;
+
+    public SummonPreview(Summon summon, IAlertServices alerts)
+    {
+        (_summon, _alerts) = (summon, alerts);
+        Attach();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public GlowStyle? GlowStyle => _summon.GlowStyle ?? _alerts.DefaultGlowStyle;
+
+    public string GlowColor => _summon.GlowColor;
+
+    public double GlowIntensity => _alerts.GlowDefaults.Intensity;
+
+    public void Attach()
+    {
+        if (!_attached)
+        {
+            _summon.PropertyChanged += OnChanged;
+            _attached = true;
+        }
+    }
+
+    public void Detach()
+    {
+        _summon.PropertyChanged -= OnChanged;
+        _attached = false;
+    }
+
+    private void OnChanged(object? sender, PropertyChangedEventArgs e) => PropertyChanged?.Invoke(this, e);
+}
+
+/// <summary>The other side of a two-way choice; with the parameter "Visibility", visible while the value is false.</summary>
+internal sealed class NotConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        parameter is "Visibility" ? (value is true ? Visibility.Collapsed : Visibility.Visible) : value is not true;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
 }
 
 /// <summary>A calibrated icon as an image; nothing without one.</summary>

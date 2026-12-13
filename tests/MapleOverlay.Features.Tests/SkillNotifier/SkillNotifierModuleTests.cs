@@ -2,6 +2,7 @@ using System.Windows.Media;
 using System.Windows;
 using System.Runtime.ExceptionServices;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
@@ -494,7 +495,7 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void Glow_options_grey_out_with_the_glow_off_and_reset_copies_the_settings_for_all_skills()
+    public void Glow_options_hide_with_the_glow_off_and_reset_copies_the_settings_for_all_skills()
     {
         RunOnSta(() =>
         {
@@ -503,29 +504,169 @@ public class SkillNotifierModuleTests
             skill.GlowStyle = GlowStyle.Orbit;
             skill.GlowColor = "#33B5FF";
             skill.GlowUntilUsed = true;
-            var view = new SkillNotifierSettingsView(settings, _ => { });
-            view.Measure(new Size(500, 2000));
-            view.Arrange(new Rect(0, 0, 500, 2000));
-            view.UpdateLayout();
-            foreach (var card in Descendants(view).OfType<Expander>().ToList())
+            var view = LaidOut(new SkillNotifierSettingsView(settings, _ => { }));
+            foreach (var more in Descendants(view).OfType<Expander>().ToList())
             {
-                card.IsExpanded = true; // a closed card builds nothing
+                more.IsExpanded = true; // a closed section builds nothing
             }
             view.UpdateLayout();
             var reset = Descendants(view).OfType<Button>().Single(b => Equals(b.Content, "Reset glow"));
-            Assert.True(reset.IsEnabled);
+            var options = Descendants(view).OfType<StackPanel>().Single(p => p.Name == "GlowOptions");
 
             skill.Glow = false;
-            Assert.False(reset.IsEnabled);
-            var untilUsed = Descendants(view).OfType<CheckBox>().Single(b => Equals(b.Content, "Glow until used"));
-            Assert.False(untilUsed.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, options.Visibility);
 
             skill.Glow = true;
+            Assert.Equal(Visibility.Visible, options.Visibility);
             reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(GlowStyle.SoftGlow, skill.GlowStyle);
             Assert.Equal(AlertColor.DefaultGlow.ToHex(), skill.GlowColor);
-            Assert.True(skill.GlowUntilUsed);
+            Assert.False(skill.GlowUntilUsed); // the default: after a time
         });
+    }
+
+    [Fact]
+    public void Only_the_slider_for_how_the_glow_stops_shows()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var skill = settings.AddSkill("A")!;
+            var view = LaidOut(new SkillNotifierSettingsView(settings, _ => { }));
+            var length = Descendants(view).OfType<DockPanel>().Single(p => p.Name == "LengthRow");
+            var limit = Descendants(view).OfType<DockPanel>().Single(p => p.Name == "LimitRow");
+            Assert.Equal((Visibility.Visible, Visibility.Collapsed), (length.Visibility, limit.Visibility));
+
+            var use = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "When you use it"));
+            use.IsChecked = true;
+
+            Assert.True(skill.GlowUntilUsed);
+            Assert.Equal((Visibility.Collapsed, Visibility.Visible), (length.Visibility, limit.Visibility));
+
+            Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "After a time")).IsChecked = true;
+            Assert.False(skill.GlowUntilUsed);
+        });
+    }
+
+    [Fact]
+    public void The_bar_shows_watched_skills_in_their_slots_and_selects_one_on_click()
+    {
+        RunOnSta(() =>
+        {
+            _quickslots.SetUp(15);
+            var settings = new SkillNotifierSettings();
+            var first = settings.AddSkill("First")!;
+            first.Slot = new QuickslotSlot(0, 0);
+            var second = settings.AddSkill("Second")!;
+            second.Slot = new QuickslotSlot(1, 2);
+            var gone = settings.AddSkill("Gone")!;
+            gone.Slot = new QuickslotSlot(0, _quickslots.Columns);
+            var view = LaidOut(new SkillNotifierSettingsView(settings, _ => { }, _quickslots));
+            var cells = Descendants(view).OfType<UniformGrid>().Single(g => g.Name == "SlotGrid").Children.OfType<Button>().ToList();
+
+            Assert.Equal(_quickslots.Columns * 2, cells.Count);
+            Assert.Same(first, view.Selected);
+            Assert.Contains(Descendants(view).OfType<Button>(), b => Equals(b.Content, "Gone"));
+
+            cells[_quickslots.Columns + 2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Same(second, view.Selected);
+        });
+    }
+
+    [Fact]
+    public void Undo_changes_brings_back_the_settings_the_page_opened_with()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var skill = settings.AddSkill("Kept")!;
+            var view = new SkillNotifierSettingsView(settings, _ => { });
+
+            skill.Glow = false;
+            skill.Name = "Changed";
+            var added = settings.AddSkill("Added")!;
+            view.UndoChanges();
+
+            var back = Assert.Single(settings.Skills);
+            Assert.Equal((skill.Id, "Kept", true), (back.Id, back.Name, back.Glow));
+            Assert.NotEqual(added.Id, settings.AddSkill("Next")!.Id);
+        });
+    }
+
+    [Fact]
+    public void Undo_never_puts_one_characters_skills_into_another()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            settings.AddSkill("First character's");
+            var view = new SkillNotifierSettingsView(settings, _ => { });
+
+            var other = new SkillNotifierSettings();
+            other.AddSkill("Second character's");
+            settings.CopyFrom(other); // what switching character does
+            view.UndoChanges();
+
+            Assert.Equal("Second character's", Assert.Single(settings.Skills).Name);
+        });
+    }
+
+    [Fact]
+    public void Undoing_one_skill_leaves_the_others_as_they_are()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var first = settings.AddSkill("First")!;
+            var second = settings.AddSkill("Second")!;
+            first.Slot = new QuickslotSlot(0, 0);
+            var view = new SkillNotifierSettingsView(settings, _ => { });
+
+            first.Name = "Changed";
+            first.Glow = false;
+            first.Slot = new QuickslotSlot(0, 1);
+            second.Slot = new QuickslotSlot(0, 0); // takes the slot the first one left
+            second.Name = "Also changed";
+            view.Select(first);
+            view.UndoSelectedSkill();
+
+            Assert.Equal(("First", true), (first.Name, first.Glow));
+            Assert.Equal(new QuickslotSlot(0, 1), first.Slot);
+            Assert.Equal("Also changed", second.Name);
+        });
+    }
+
+    [Fact]
+    public void New_skills_copy_the_glow_defaults_and_apply_to_all_changes_existing_ones()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var old = settings.AddSkill("Old")!;
+            settings.GlowColor = "#33B5FF";
+            settings.GlowOnSkipOnly = true;
+            settings.GlowUntilUsed = true;
+            var added = settings.AddSkill("New")!;
+
+            Assert.Equal(("#33B5FF", true, true), (added.GlowColor, added.GlowOnSkipOnly, added.GlowUntilUsed));
+            Assert.False(old.GlowUntilUsed);
+
+            var view = new SkillNotifierSettingsView(settings, _ => { });
+            view.ApplyToAll(GlowSetting.Color);
+            view.ApplyToAll(GlowSetting.Stops);
+
+            Assert.Equal(("#33B5FF", false, true), (old.GlowColor, old.GlowOnSkipOnly, old.GlowUntilUsed));
+        });
+    }
+
+    private static T LaidOut<T>(T view)
+        where T : FrameworkElement
+    {
+        view.Measure(new Size(600, 2000));
+        view.Arrange(new Rect(0, 0, 600, 2000));
+        view.UpdateLayout();
+        return view;
     }
 
     [Fact]

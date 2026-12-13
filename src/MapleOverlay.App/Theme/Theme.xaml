@@ -164,6 +164,31 @@
         <Setter Property="Foreground" Value="{StaticResource Theme.Text}" />
     </Style>
 
+    <!-- One side of a two-way choice; put the radio buttons side by side. -->
+    <Style x:Key="Segment" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource Theme.Text}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Box" Background="Transparent" BorderBrush="{StaticResource Theme.Control}" BorderThickness="1"
+                            CornerRadius="8" Padding="11,3" Margin="0,0,4,0">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Theme.Accent}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.Accent}" />
+                            <Setter Property="Foreground" Value="{StaticResource Theme.AccentText}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.AccentBright}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="TextBox">
         <Setter Property="Foreground" Value="{StaticResource Theme.Text}" />
         <Setter Property="Background" Value="{StaticResource Theme.Bg}" />
