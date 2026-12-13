@@ -21,7 +21,7 @@
                         <TextBlock Text="In-game UI size" />
                         <ComboBox x:Name="UiScaleBox" Margin="0,2,0,2" />
                         <TextBlock x:Name="UiScaleNote" TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,6"
-                                   Text="At 1280x720 all three look the same, so the choice doesn't matter there." />
+                                   Text="&quot;default&quot; covers Default ratio with or without the filter. At 1280x720 the choice doesn't matter." />
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="CaptureButton" Content="Capture from game" Padding="8,3" Margin="0,0,6,0" Click="OnCapture" />
                             <Button x:Name="LoadButton" Content="Load PNG..." Padding="8,3" Click="OnLoadPng" />

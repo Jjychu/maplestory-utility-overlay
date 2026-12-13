@@ -13,6 +13,6 @@ public sealed class CalibrationSettings
     /// <summary>One of <see cref="ProfileResolver.UiScales"/>.</summary>
     public string UiScale { get; set; } = ProfileResolver.UiScales[0];
 
-    /// <summary>The saved UI size if it is a known label, otherwise <c>default</c>.</summary>
-    public string ValidUiScale => ProfileResolver.UiScales.Contains(UiScale) ? UiScale : ProfileResolver.UiScales[0];
+    /// <summary>The saved UI size as one of the current choices (see <see cref="ProfileResolver.Normalize"/>).</summary>
+    public string ValidUiScale => ProfileResolver.Normalize(UiScale);
 }

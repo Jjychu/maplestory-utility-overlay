@@ -88,6 +88,18 @@ public class ProfileResolverTests
     }
 
     [Fact]
+    public void A_profile_saved_as_filtered_counts_as_default()
+    {
+        using var temp = new TempDirectory();
+        var store = new CalibrationProfileStore(temp.Path);
+        store.Save(ProfileFor(P1080, "default-filtered"));
+
+        Assert.Equal(CalibrationStatus.Ready, Resolve(store, P1080, "default").Status);
+        Assert.Equal(CalibrationStatus.NoProfile, Resolve(store, P1080, "ideal").Status);
+        Assert.Equal("default", ProfileResolver.Normalize("default-filtered"));
+    }
+
+    [Fact]
     public void A_profile_missing_something_a_module_needs_is_incomplete()
     {
         using var temp = new TempDirectory();
