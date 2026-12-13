@@ -26,6 +26,32 @@ Make both pages easy to scan: the player's list first, one item's settings at a 
 - Orange switches replace checkboxes.
 - The slot pop-up outlines picked slots in orange and dims watched ones, with no tick.
 
+## Section settings
+
+### Glow (on a skill)
+- On/off; Style with a preview; Colour.
+- "Glow when": Off cooldown / Only on a cooldown skip (replaces the "Only on cooldown skip" switch).
+- "Stops": After a time / When you use it (replaces the "Glow until used" switch). Only the slider that applies shows: Length, or "At most".
+- "At most" is 5 s to 3 minutes (was up to 10 minutes); a saved higher value becomes 3 minutes.
+- "More options": Strength, "Fade time when used" (renamed from "Fade when used"), Reset glow.
+- A skill set to "When you use it" still uses its Length when it becomes ready while the game is unfocused and on Test; the hidden value stays as last set.
+
+### Glow defaults
+- The same settings in the same order, now including Colour, "Glow when" and "Stops" (starting at gold, Off cooldown, After a time).
+- Each visible setting keeps its own "Apply to all". There is no button that applies everything.
+- New skills copy them; existing skills change only through "Apply to all" or "Reset glow". "Reset glow" copies the default colour.
+
+### Sound
+- As today: built-in or a file, play, volume. No shared default.
+
+### Banner (on a skill or summon)
+- On/off only; position and length stay shared.
+
+### When (summon timers)
+- Up to 4 warning times as tags ("10 s before", "at 0", "5 s after"). Clicking a tag opens one slider (30 s before to 30 s after); "+ Time" adds one, × removes one, and the last one stays.
+- "Repeat until recast" switch; when on, "Every" 3 to 30 s.
+- Timing behaviour is unchanged: a recast seen on the buff icon cancels the cast's remaining warnings and repeats.
+
 ## Scope
 
 In:
@@ -34,7 +60,8 @@ In:
 - "Banner and glow" defaults move under `⋯` and keep "Apply to all".
 
 Out:
-- Changes to detection, alerts, calibration behaviour or the saved settings format.
+- Changes to detection, alerts or calibration behaviour.
+- Changes to the saved settings format, apart from the three new glow defaults and the lower "At most" limit.
 - The Fatal tracker, Home and General layouts.
 - The shelved buff timers.
 
@@ -55,9 +82,9 @@ Out:
 - Skills with a missing slot, or boxed before slots existed, are listed under the grid and can be edited.
 - A summon without a slot can be fully set up, apart from glow.
 - No standard checkboxes remain.
-- Existing settings load unchanged; features still reference only Core.
+- Existing settings load unchanged, apart from an "At most" above 3 minutes; features still reference only Core.
 
 ## Open questions
 
-- **To discuss before building:** the design of the settings inside the sections (which controls When, Banner, Sound and Glow use, what sits under "More options", their order and labels). This brief fixes only the page layout.
+- **To discuss before building:** the Glow section of a summon (slot, when it glows, stop time, style, colour).
 - Should the ✓ status marks on Home, the calibration checklist and the quick menu change too? Suggested: keep them, since they aren't checkboxes.
