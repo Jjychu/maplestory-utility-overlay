@@ -5,6 +5,7 @@ using System.Windows.Media;
 using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Calibration;
 using MapleOverlay.App.Overlay;
+using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Settings;
 using MapleOverlay.App.Updates;
 using MapleOverlay.Features.Fatal;
@@ -35,7 +36,8 @@ public class SettingsLayoutTests
             AssertFits(new GeneralSettingsView(
                 new OverlaySettingsView(new InMemorySettingsSection("overlay")),
                 new CalibrationPromptSettingsView(prompt),
-                new UpdatesSettingsView(new InMemorySettingsSection("updates"), ReleaseVersion.Parse("1.0.0"))));
+                new UpdatesSettingsView(new InMemorySettingsSection("updates"), ReleaseVersion.Parse("1.0.0")),
+                new QuickMenuSettingsView(new InMemorySettingsSection(QuickMenuSettings.SectionKey), new Win32Elevation())));
         });
     }
 

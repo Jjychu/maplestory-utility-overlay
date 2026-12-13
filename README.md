@@ -12,9 +12,14 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound and/or a glow around its quickslot.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For the Fatal tracker you draw a few boxes on a screenshot of your game once per resolution.
 - **Characters:** keep a different set of watched skills for each character and switch from the tray.
+- **Quick menu:** press Ctrl + `/` in game to switch characters, turn things on and off or open settings without leaving for the tray. You can change the key.
 - **Edit layout:** drag and resize the widgets and the alert banner where you want them.
 
 Early version: the Fatal tracker and skill notifier are built and have been tested in game. The rebuff reminder is planned and not built yet.
+
+### Administrator rights (optional)
+
+The app runs without them. MapleStory blocks most keys from apps without administrator rights, so the quick menu hotkey you choose may do nothing in game; Ctrl + `/` still works. To use other keys, such as F6, turn on **Settings > General > Quick menu > Always start as administrator**. Windows then asks for permission each time the app starts. It does nothing extra with those rights: it still only reads the screen and listens for your hotkey.
 
 ## Requirements
 

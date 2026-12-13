@@ -25,4 +25,13 @@ public partial class SettingsWindow : Window
             PageList.SelectedIndex = 0;
         }
     }
+
+    /// <summary>Selects the page with this title, if there is one.</summary>
+    internal void SelectPage(string title)
+    {
+        if (PageList.ItemsSource is IEnumerable<SettingsPage> pages && pages.FirstOrDefault(p => p.Title == title) is { } page)
+        {
+            PageList.SelectedItem = page;
+        }
+    }
 }
