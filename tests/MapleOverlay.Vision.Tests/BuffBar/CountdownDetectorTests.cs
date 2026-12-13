@@ -116,13 +116,20 @@ public class CountdownDetectorTests
     {
         var detector = Detector("03", 1162, 40, 32, Frame("04"));
         var events = new RecordingPublisher();
-        var blank = new byte[1280 * 720 * 4];
-
+        // Only this icon goes; a screen with every icon gone would count as covered.
+        var shot = Frame("04");
+        var gone = shot.Pixels.ToArray();
         detector.Process(Frame("04", 0), events);
         detector.Process(Frame("04", 1), events);
+        var icon = detector.LastMatches[0];
+        for (var row = icon.Y; row < icon.Y + icon.Height; row++)
+        {
+            gone.AsSpan(row * shot.Stride + icon.X * 4, icon.Width * 4).Clear();
+        }
+
         for (var i = 2; i < 5; i++)
         {
-            detector.Process(new CapturedFrame(1280, 720, 1280 * 4, blank, TimeSpan.FromSeconds(i)), events);
+            detector.Process(new CapturedFrame(1280, 720, shot.Stride, gone, TimeSpan.FromSeconds(i)), events);
         }
         detector.Process(Frame("04", 5), events);
         detector.Process(Frame("04", 6), events);

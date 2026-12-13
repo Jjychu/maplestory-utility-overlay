@@ -141,7 +141,23 @@ internal static class DetectorFactory
             expectedFrameWidth: key.ClientSize.Width,
             expectedFrameHeight: key.ClientSize.Height,
             usedDropShare: thresholds.ValidUsedDropShare,
-            usedFrames: thresholds.ValidUsedFrames);
+            usedFrames: thresholds.ValidUsedFrames,
+            barCells: grid is null ? null : BarCells(grid, key.ClientSize));
+    }
+
+    private static IEnumerable<QuickslotBox> BarCells(QuickslotGrid grid, PixelSize client)
+    {
+        for (var row = 0; row < UiLayout.QuickslotRows; row++)
+        {
+            for (var column = 0; column < grid.Columns; column++)
+            {
+                var rect = grid.Cell(row, column);
+                if (rect.FitsInside(client))
+                {
+                    yield return new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height);
+                }
+            }
+        }
     }
 
     /// <summary>The quickslot ready-flash detector for <paramref name="profile"/>, or null when it watches no cell.</summary>

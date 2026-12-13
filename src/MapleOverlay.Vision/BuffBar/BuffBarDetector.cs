@@ -17,7 +17,8 @@ public sealed record BuffMatch(string BuffId, string RegionId, int X, int Y, int
 /// <see cref="BuffAppeared"/> / <see cref="BuffDisappeared"/>. A buff counts as present if it is found in
 /// either region. For a template with a countdown it also reads the number on the icon and publishes
 /// <see cref="BuffTimerRead"/> whenever it changes. Only the calibrated regions are read, in grayscale, with templates prepared once; the
-/// search is coarse-to-fine and starts where the icon was last frame.
+/// search is coarse-to-fine and starts where the icon was last frame. A buff isn't reported gone while most of the
+/// icons in its area vanished with it (<see cref="BuffCoverGuard"/>): the area is covered.
 /// </summary>
 /// <remarks>
 /// <see cref="Process"/> must be called from one thread at a time (the capture thread). Frames whose size
@@ -156,13 +157,37 @@ public sealed class BuffBarDetector : IDetector
                 }
             }
 
-            Update(tracked, found, frame.Timestamp, events);
+            if (found)
+            {
+                tracked.Region = tracked.SearchIn.First(r => r.Id == best!.RegionId);
+            }
+            if (!found && tracked.Present && Covered(tracked.Region!, tracked.Template.Width, pixels, frame))
+            {
+                tracked.Misses = 0; // hidden, not gone
+            }
+            else
+            {
+                Update(tracked, found, frame.Timestamp, events);
+            }
             ReadCountdown(tracked, found ? best : null, pixels, frame, events);
             matches[i] = (best ?? new BuffMatch(tracked.Id, tracked.SearchIn[0].Id, -1, -1, 0, 0, float.NegativeInfinity, false))
                 with { Present = tracked.Present };
         }
         Volatile.Write(ref _lastMatches, matches);
+
+        // Remember how many icons each area holds while things are visible, to compare with when one goes missing.
+        foreach (var tracked in _tracked)
+        {
+            if (tracked.Present && tracked.Misses == 0)
+            {
+                tracked.Region!.Guard.Sample(
+                    pixels, frame.Stride, tracked.Region.Rect, tracked.Template.Width, frame.Timestamp);
+            }
+        }
     }
+
+    private static bool Covered(Region region, int iconSize, ReadOnlySpan<byte> pixels, CapturedFrame frame) =>
+        region.Guard.Check(pixels, frame.Stride, region.Rect, iconSize, frame.Timestamp);
 
     /// <summary>Keeps the best match for the debug view; returns true (and remembers the place) if it passes.</summary>
     private static bool Consider(Tracked tracked, Region region, MatchResult result, float threshold, ref BuffMatch? best)
@@ -284,6 +309,8 @@ public sealed class BuffBarDetector : IDetector
 
         public BuffSearchRegion Rect { get; } = rect;
 
+        public BuffCoverGuard Guard { get; } = new();
+
         public GrayImage Full { get; } = new(rect.Width, rect.Height);
 
         public void Load(ReadOnlySpan<byte> pixels, int stride, long frameNumber, int factor)
@@ -325,6 +352,9 @@ public sealed class BuffBarDetector : IDetector
 
         /// <summary>Where the icon last matched in each region (region pixels); tried first next frame.</summary>
         public Dictionary<string, (int X, int Y)> LastPosition { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The area the icon was last found in.</summary>
+        public Region? Region { get; set; }
 
         public bool Present { get; set; }
 

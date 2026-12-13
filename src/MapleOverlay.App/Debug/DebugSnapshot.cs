@@ -47,6 +47,10 @@ internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyLis
         {
             if (detector is QuickslotReadyFlashDetector quickslots)
             {
+                if (quickslots.Covered)
+                {
+                    lines.Add("Quickslots covered: alerts held");
+                }
                 foreach (var cell in quickslots.LastCells)
                 {
                     var ready = cell.ReadyLevel is { } level ? string.Create(inv, $" / ready {level:0}") : "";
