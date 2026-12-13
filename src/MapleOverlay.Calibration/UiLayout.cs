@@ -98,6 +98,12 @@ public static class UiLayout
     };
 
     /// <summary>
+    /// Whether Default and Ideal draw differently at this client size. Where they don't (up to 768 lines, and at
+    /// 1536) there is no ratio to choose or to name.
+    /// </summary>
+    public static bool UiScalesDiffer(PixelSize client) => Scale(client, DefaultUi) != Scale(client, IdealUi);
+
+    /// <summary>
     /// The quickslot grid for a resolution, UI size and bar setup. Null when the rules don't cover it: an unknown
     /// UI size, a column count outside 1-15, or cells that would fall outside the client area.
     /// </summary>

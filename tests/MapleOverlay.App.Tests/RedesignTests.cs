@@ -98,8 +98,10 @@ public sealed class HomeStatusTests : IDisposable
         Assert.False(HomeStatus.Calibration(store, GameWindowState.NotFound, "default", Needs).Warning);
         Assert.Equal(("Not running", true), HomeStatus.Game(GameWindowState.NotFound));
         Assert.Equal(("Found, 1280×720", false), HomeStatus.Game(Visible));
-        Assert.Equal(("Found, 1280×720, Default ratio", false), HomeStatus.Game(Visible, "default"));
-        Assert.Equal(("Found, 1280×720, Ideal ratio", false), HomeStatus.Game(Visible, "ideal"));
+        Assert.Equal(("Found, 1280×720", false), HomeStatus.Game(Visible, "ideal")); // both ratios draw the same here
+        var large = Visible with { ClientBounds = Visible.ClientBounds with { Width = 2560, Height = 1440 } };
+        Assert.Equal(("Found, 2560×1440, Default ratio", false), HomeStatus.Game(large, "default"));
+        Assert.Equal(("Found, 2560×1440, Ideal ratio", false), HomeStatus.Game(large, "ideal"));
     }
 }
 

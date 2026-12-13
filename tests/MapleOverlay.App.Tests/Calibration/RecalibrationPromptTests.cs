@@ -66,6 +66,17 @@ public sealed class RecalibrationPromptTests : IDisposable
     }
 
     [Fact]
+    public void A_switch_of_ui_size_asks_again_after_declining()
+    {
+        var size = new PixelSize(1920, 1080);
+        Assert.True(_prompt.Check(size));
+
+        Assert.True(_prompt.Check(size, askAgain: true));
+        Assert.Equal(2, _questions.Count);
+        Assert.False(_prompt.Check(size)); // but not for a mere window event
+    }
+
+    [Fact]
     public void Declining_does_not_open_the_wizard_and_the_same_size_is_not_asked_again()
     {
         _answer = false;

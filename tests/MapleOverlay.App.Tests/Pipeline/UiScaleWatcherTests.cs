@@ -40,10 +40,13 @@ public class UiScaleWatcherTests
     [InlineData("28_1440p-default_layout_quickslots-left_8col.png", "ideal", "default")]
     [InlineData("24_1080p-ideal_layout_quickslots-left_8col.png", "default", "ideal")]
     [InlineData("22_1080p-default_layout_quickslots-left_8col.png", "ideal", "default")]
+    [InlineData("20_1080p-default_layout_quickslots-right_15col.png", "ideal", "default")]
+    [InlineData("23_1080p-ideal_layout_quickslots-right_15col.png", "default", "ideal")]
     public void Finds_a_switched_ui_size_on_real_screenshots(string file, string was, string now)
     {
         var frame = TemplateImage.LoadPng(RepoFiles.Screenshot(file));
-        var bar = new QuickslotBarSetup(QuickslotAlignment.Left, file.Contains("8col") ? 8 : 15);
+        var bar = new QuickslotBarSetup(
+            file.Contains("right") ? QuickslotAlignment.Right : QuickslotAlignment.Left, file.Contains("8col") ? 8 : 15);
         var watcher = new UiScaleWatcher();
 
         var reports = Enumerable.Range(0, UiScaleWatcher.Agreeing).Select(_ => watcher.Look(frame, was, bar)).ToList();
@@ -54,8 +57,8 @@ public class UiScaleWatcherTests
     [Fact]
     public void Sizes_where_the_ratios_look_the_same_are_not_watched()
     {
-        Assert.False(UiScaleWatcher.ScalesDiffer(new(1280, 720)));
-        Assert.False(UiScaleWatcher.ScalesDiffer(new(1366, 768)));
-        Assert.True(UiScaleWatcher.ScalesDiffer(Size));
+        Assert.False(UiLayout.UiScalesDiffer(new(1280, 720)));
+        Assert.False(UiLayout.UiScalesDiffer(new(1366, 768)));
+        Assert.True(UiLayout.UiScalesDiffer(Size));
     }
 }

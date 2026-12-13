@@ -208,6 +208,21 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void A_switched_off_skill_is_kept_but_neither_watched_nor_alerted()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        _images.Set(skill.Id, Cell(CellR));
+        skill.Enabled = false;
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Equal((0, 0, 0), (_alerts.Banners.Count, _alerts.Flashes, _alerts.Sounds));
+        Assert.Empty(_module.QuickslotWatches);
+        Assert.Single(_module.Settings.Skills);
+    }
+
+    [Fact]
     public void Skills_that_are_not_watched_are_ignored()
     {
         StartModule();

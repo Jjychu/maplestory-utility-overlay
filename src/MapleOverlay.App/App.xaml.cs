@@ -279,7 +279,7 @@ public partial class App : Application
         return new GeneralSettingsView(
             new OverlaySettingsView(Settings.Global(OverlaySettings.SectionKey)),
             new CalibrationPromptSettingsView(
-                Settings.Global(RecalibrationPromptSettings.SectionKey), _profiles, profilesChanged: OnProfilesChanged),
+                Settings.Global(RecalibrationPromptSettings.SectionKey), _profiles, profilesChanged: OnCalibrationDeleted),
             new Updates.UpdatesSettingsView(updates, Updates.UpdateCheck.CurrentVersion, Updates.UpdateCheck.CheckNowAsync),
             new QuickMenuSettingsView(Settings.Global(QuickMenuSettings.SectionKey), _elevation, Shutdown),
             new Troubleshooting(
@@ -469,7 +469,7 @@ public partial class App : Application
     private async Task ReadUiScale(PixelSize size)
     {
         var section = Settings!.Global(CalibrationSettings.SectionKey);
-        if (!UiScaleWatcher.ScalesDiffer(size) || section.Get<CalibrationSettings>().KnownUiScaleFor(size, _profiles) is not null)
+        if (!UiLayout.UiScalesDiffer(size) || section.Get<CalibrationSettings>().KnownUiScaleFor(size, _profiles) is not null)
         {
             return;
         }
@@ -506,10 +506,23 @@ public partial class App : Application
                     && watcher.Look(frame, section.Get<CalibrationSettings>().UiScaleFor(frame.Size, _profiles), bar) is { } uiScale)
                 {
                     UseUiScale(frame.Size, uiScale);
-                    _recalibration?.Check(frame.Size);
+                    _recalibration?.Check(frame.Size, askAgain: true);
                 }
             });
         };
+    }
+
+    // Deleting the calibration in use leaves the game uncalibrated: ask about that straight away.
+    private void OnCalibrationDeleted()
+    {
+        OnProfilesChanged();
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (GameSize() is { } size)
+            {
+                _recalibration?.Check(size, askAgain: true);
+            }
+        });
     }
 
     private void UseUiScale(PixelSize size, string uiScale)

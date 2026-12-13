@@ -97,7 +97,7 @@ public static class ProfileResolver
     private static (CalibrationProfile? Profile, bool Corrupt) TryFind(CalibrationProfileStore store, ProfileKey key)
     {
         var candidates = new List<ProfileKey> { key };
-        string[] others = key.ClientSize == IdenticalUiScalesSize ? [.. UiScales, OldFiltered]
+        string[] others = !UiLayout.UiScalesDiffer(key.ClientSize) ? [.. UiScales, OldFiltered]
             : key.UiScale == UiScales[0] ? [OldFiltered]
             : [];
         candidates.AddRange(others.Where(s => s != key.UiScale).Select(s => new ProfileKey(key.ClientSize, s)));

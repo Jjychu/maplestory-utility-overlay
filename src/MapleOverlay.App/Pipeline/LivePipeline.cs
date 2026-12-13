@@ -99,7 +99,9 @@ internal sealed class LivePipeline : IDisposable
             new ProfileDetectorLoader(
                 profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches,
                 size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles)),
-            pipeline);
+            pipeline,
+            // An uncalibrated UI size still has to be watched, or switching to the calibrated one goes unnoticed.
+            size => UiLayout.UiScalesDiffer(size) && quickslotBar?.Invoke() is not null);
         return new LivePipeline(capture, gameWindow, controller);
     }
 

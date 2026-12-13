@@ -16,9 +16,9 @@
             <Button x:Name="CaptureButton" Content="Retake" Margin="0,0,6,0" Click="OnCapture"
                     ToolTip="Takes a new screenshot of the game. It only reads the screen; nothing is sent to the game." />
             <Button x:Name="LoadButton" Content="Load PNG..." Margin="0,0,14,0" Click="OnLoadPng" />
-            <TextBlock Text="In-game UI size" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBlock x:Name="UiScaleLabel" Text="In-game UI size" VerticalAlignment="Center" Margin="0,0,6,0" />
             <ComboBox x:Name="UiScaleBox" MinWidth="120"
-                      ToolTip="&quot;default&quot; covers Default ratio with or without the filter. At 1280x720 the choice doesn't matter." />
+                      ToolTip="&quot;default&quot; covers Default ratio with or without the filter." />
         </DockPanel>
         <TextBlock x:Name="SourceStatus" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,6,0,0"
                    Foreground="{DynamicResource Theme.Muted}" />

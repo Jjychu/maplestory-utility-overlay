@@ -22,6 +22,7 @@ public sealed class WatchedSkill : INotifyPropertyChanged
 
     private string _id = "";
     private string _name = DefaultName;
+    private bool _enabled = true;
     private bool _showBanner = true;
     private bool _playSound = true;
     private string? _soundPath;
@@ -57,6 +58,13 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     }
 
     /// <summary>Show the banner (with the skill's name) when the skill is ready.</summary>
+    /// <summary>Off keeps the skill and its settings, but it isn't watched and nothing alerts.</summary>
+    public bool Enabled
+    {
+        get => _enabled;
+        set => Set(ref _enabled, value);
+    }
+
     public bool ShowBanner
     {
         get => _showBanner;
@@ -393,6 +401,7 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
         {
             Id = s.Id,
             Name = s.Name,
+            Enabled = s.Enabled,
             ShowBanner = s.ShowBanner,
             PlaySound = s.PlaySound,
             SoundPath = s.SoundPath,

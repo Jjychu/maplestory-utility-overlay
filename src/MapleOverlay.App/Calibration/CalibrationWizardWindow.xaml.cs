@@ -128,6 +128,9 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
         var hadProgress = HasProgress;
         PreselectUiScale(screenshot);
+        // No ratio to pick where both draw the same.
+        UiScaleLabel.Visibility = UiScaleBox.Visibility =
+            UiLayout.UiScalesDiffer(screenshot.Size) ? Visibility.Visible : Visibility.Collapsed;
         StartSession();
         if (hadProgress)
         {
@@ -672,7 +675,9 @@ internal sealed partial class CalibrationWizardWindow : Window
 
         if (session.CurrentStep is { } step)
         {
-            StepTitle.Text = step.Title + (step.IsOptional ? " (optional)" : "");
+            StepTitle.Text = step.Title + (!step.IsOptional ? ""
+                : step.Id == KnownRegions.QuickslotGrid ? " (optional, only if preview didn't line up)"
+                : " (optional)");
             StepText.Text = step.Instructions;
             TipsText.Text = step.Tips;
             TipsBox.Visibility = Visibility.Visible;

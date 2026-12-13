@@ -30,6 +30,7 @@ internal sealed class QuickslotSetupPanel : StackPanel
     private readonly ComboBox _ratio = new() { ItemsSource = Ratios, SelectedIndex = 0 };
     private readonly TextBlock _status = SettingsUi.Note("");
     private readonly Button _save;
+    private readonly UIElement _ratioRow;
     private DebugWindow? _preview;
     private Window? _host;
 
@@ -56,7 +57,8 @@ internal sealed class QuickslotSetupPanel : StackPanel
 
         _status.Margin = new Thickness(0, 0, 0, 8);
         Children.Add(_status);
-        Children.Add(SettingsUi.Row(Text("In-game UI size"), Sized(_ratio)));
+        _ratioRow = SettingsUi.Row(Text("In-game UI size"), Sized(_ratio));
+        Children.Add(_ratioRow);
         Children.Add(SettingsUi.Row(Text("Bar"), Sized(_alignment)));
         Children.Add(SettingsUi.Row(Text("Columns"), Sized(_columns)));
         Children.Add(SettingsUi.Buttons(_save, detect));
@@ -153,6 +155,10 @@ internal sealed class QuickslotSetupPanel : StackPanel
     private DebugSnapshot Preview()
     {
         var bounds = _gameWindow.State.ClientBounds;
+        // No ratio to pick where both draw the same.
+        _ratioRow.Visibility = bounds.IsEmpty || UiLayout.UiScalesDiffer(new PixelSize(bounds.Width, bounds.Height))
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         var grid = bounds.IsEmpty
             ? null
             : UiLayout.Quickslots(new PixelSize(bounds.Width, bounds.Height), UiScale, Chosen());

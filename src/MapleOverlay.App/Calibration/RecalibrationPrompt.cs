@@ -8,7 +8,7 @@ namespace MapleOverlay.App.Calibration;
 /// <summary>
 /// Asks the player to calibrate when the game's client size has no usable profile (first run, resolution changed,
 /// UI size changed, or a newly enabled module needs more boxes). Asks once per client size, UI size and set of
-/// requirements per run, so declining isn't nagged about on every window event. The player can silence a client
+/// requirements per run, so declining isn't nagged about on every window event; a switch of UI size, or deleting a calibration, asks again. The player can silence a client
 /// size for good, or turn the question off (<see cref="RecalibrationPromptSettings"/>).
 /// </summary>
 internal sealed class RecalibrationPrompt(
@@ -20,11 +20,14 @@ internal sealed class RecalibrationPrompt(
     Action openWizard)
 {
     private readonly HashSet<string> _asked = [];
+    private bool _asking;
 
     /// <summary>Call whenever the game's client area is known or changes. Returns true if the player was asked.</summary>
-    public bool Check(PixelSize clientSize)
+    /// <param name="askAgain">The player just changed something (UI size, a deleted calibration): ask even if asked before.</param>
+    public bool Check(PixelSize clientSize, bool askAgain = false)
     {
-        if (!clientSize.IsPositive)
+        // The open question keeps the dispatcher running, so a switch can arrive while it is up: don't stack another.
+        if (!clientSize.IsPositive || _asking)
         {
             return false;
         }
@@ -51,12 +54,25 @@ internal sealed class RecalibrationPrompt(
             check.Key.FileName,
             string.Join(',', needs.Regions.Select(r => r.RegionId)),
             string.Join(',', needs.Icons.Select(i => i.IconId)));
+        if (askAgain)
+        {
+            _asked.Remove(signature);
+        }
         if (!_asked.Add(signature))
         {
             return false;
         }
 
-        var answer = ask(Message(check));
+        CalibrationPromptAnswer answer;
+        _asking = true;
+        try
+        {
+            answer = ask(Message(check));
+        }
+        finally
+        {
+            _asking = false;
+        }
         if (answer.DontAskAgain)
         {
             prompt = promptSettings.Get<RecalibrationPromptSettings>(); // may have changed while the question was open
@@ -75,7 +91,9 @@ internal sealed class RecalibrationPrompt(
     public static string Message(CalibrationCheck check)
     {
         var ratio = check.Key.UiScale == ProfileResolver.UiScales[0] ? "Default" : "Ideal";
-        var size = $"{check.Key.ClientSize} ({ratio} ratio)";
+        var size = UiLayout.UiScalesDiffer(check.Key.ClientSize)
+            ? $"{check.Key.ClientSize} ({ratio} ratio)"
+            : $"{check.Key.ClientSize}";
         var why = check.Reason switch
         {
             CalibrationReason.ResolutionChanged =>

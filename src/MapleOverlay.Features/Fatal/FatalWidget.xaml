@@ -15,7 +15,7 @@
     </UserControl.Visibility>
 
     <Grid>
-        <!-- Placeholder icon drawn in XAML (no game art is shipped): a dark tile with an hourglass and "DAM". -->
+        <!-- Placeholder icon drawn in XAML (no game art is shipped): a dark tile with an hourglass, labelled below. -->
         <Viewbox Stretch="Uniform" RenderOptions.EdgeMode="Aliased">
             <Viewbox.Style>
                 <Style TargetType="Viewbox">
@@ -37,8 +37,6 @@
                 </Border>
                 <Path Fill="#99F0C060" Stroke="#FFF0D080" StrokeThickness="1"
                       Data="M 10,5 L 22,5 L 22,7 L 17,15 L 22,23 L 22,25 L 10,25 L 10,23 L 15,15 L 10,7 Z" />
-                <TextBlock Text="DAM" FontSize="6" FontWeight="Bold" Foreground="#FFFFE6A0"
-                           HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,0.5" />
             </Grid>
         </Viewbox>
 
@@ -54,6 +52,22 @@
                 </Style>
             </Rectangle.Style>
         </Rectangle>
+
+        <!-- Says the tile is not the player's icon. Above the darkening, so it reads in the idle look too. -->
+        <Viewbox Stretch="Uniform" VerticalAlignment="Bottom">
+            <Viewbox.Style>
+                <Style TargetType="Viewbox">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Viewbox.Style>
+            <Border Background="#E6000000" Padding="2,0">
+                <TextBlock Text="PLACEHOLDER" FontFamily="Segoe UI" FontWeight="Bold" Foreground="#FFFFE6A0" />
+            </Border>
+        </Viewbox>
 
         <!-- The player's own Fatal icon (cropped at the calibrated icon size, corners rounded), crisp at any size. -->
         <Grid Width="{Binding IconWidth}" Height="{Binding IconHeight}"
