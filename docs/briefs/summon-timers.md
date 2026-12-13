@@ -20,7 +20,7 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 - Read the countdown number on the icon. No durations are entered, so duration bonuses and recasts need no setup.
 - Alert once per cast, when the number reaches the player's warning time. A number that jumps back up means a recast and arms the alert again.
 - An icon that disappears before the warning raises nothing.
-- The app carries its own digit shapes, so digits need no calibration step *(to be proved on full-size screenshots, see below)*.
+- The app carries its own digit shapes, so digits need no calibration step (built and proved on the golden screenshots; see Open questions).
 
 **Alerts.** Each summon has a banner and a sound, set up like the skill notifier's, and an optional glow on a quickslot the player picks. The glow starts when the warning fires and stays until a recast is seen on the icon, for at most 60 seconds. It also stops where skill glows stop (detection paused, game not focused, character switched). Without a picked slot there is no glow.
 
@@ -57,8 +57,11 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 ## Open questions
 
 - Do the icons flash or change look in their last seconds? That could affect reading.
-- Can the digits be read reliably at 720p? Test this first, before building the rest.
+- ~~Can the digits be read reliably at 720p?~~ Yes on still screenshots (2026-12-13): every countdown in the golden screenshots reads correctly at all covered sizes. Not yet checked: live play, and the all-seconds format on a real screenshot.
 
 ## Needed from the maintainer to build it
 
-The original full-size PNGs of the two screenshots (or retakes), and one with the all-seconds setting on showing a time over a minute. Names are blurred before anything is committed.
+Two full-size PNGs at 720p. Names are blurred before anything is committed.
+
+1. With the all-seconds setting on, while Janus, Erda Shower and/or a class summon are up and at least one shows more than 99 seconds (also gives the summons' own icons as test fixtures).
+2. One of those summons with under 10 seconds left, to see whether its icon flashes or changes look.

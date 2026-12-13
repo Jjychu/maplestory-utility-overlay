@@ -26,6 +26,12 @@ public sealed record BuffBarDetectorOptions
     /// </summary>
     public int FramesToDisappear { get; init; } = 3;
 
+    /// <summary>
+    /// Consecutive frames an icon's countdown must read the same before <c>BuffTimerRead</c> is published
+    /// (stamped with the first of them). At 15 fps a value stays on screen for about 15 frames.
+    /// </summary>
+    public int FramesToConfirmCountdown { get; init; } = 2;
+
     internal void Validate()
     {
         if (!(AppearThreshold is > 0 and <= 1))
@@ -38,5 +44,6 @@ public sealed record BuffBarDetectorOptions
         }
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToAppear, nameof(FramesToAppear));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToDisappear, nameof(FramesToDisappear));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToConfirmCountdown, nameof(FramesToConfirmCountdown));
     }
 }

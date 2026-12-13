@@ -31,7 +31,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - A boss fight is in progress while the boss HP bar is on screen.
    - Detects when a watched buff disappears from the buff regions mid boss fight and prompts the player to rebuff.
    - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.
-4. **Summon timers** *(agreed 2026-12-13, not built; full design in [briefs/summon-timers.md](briefs/summon-timers.md))*
+4. **Summon timers** *(agreed 2026-12-13; the countdown reader is built, the module is not; full design in [briefs/summon-timers.md](briefs/summon-timers.md))*
    - While mobbing, warns a player-chosen number of seconds before Janus, Erda Shower or a class summon the player added runs out, by reading the countdown number on the summon's icon in the buff bar or buff favorites (`1:56` or, with the game's all-seconds setting, `116`). No durations are entered.
    - Per summon: banner and sound, and an optional glow on a picked quickslot that stays until the summon is recast (at most 60 s).
    - All summon settings are per character. The icons are calibrated per resolution and ratio and shared by all characters.
@@ -100,7 +100,7 @@ Capture  ──frames──▶  Detectors  ──events──▶  Feature module
 ```
 
 - **Capture service:** finds the MapleStory window (handling restart, minimize, move and resize) and grabs frames of its client area at a configurable rate on a background thread. A folder of PNG screenshots can stand in for the game in tests and offline work.
-- **Detectors:** shared, reusable readers for screen regions (buff bar, quickslots, in-game notifier). They turn pixels into events like "buff X appeared/disappeared" or "skill Y ready".
+- **Detectors:** shared, reusable readers for screen regions (buff bar, quickslots, in-game notifier). They turn pixels into events like "buff X appeared/disappeared", "buff X has N seconds left" or "skill Y ready". For an icon with a countdown, the buff bar detector matches it without the number's area and reads the number (`1:56`, `35` or all seconds), ignoring the small corner number.
 - **Feature modules:** each feature implements a common interface (enable/disable, settings, handle events, render its widget). Adding a feature means adding a module, not changing the core.
 - **Overlay window:** a transparent, always-on-top, click-through WPF window aligned to the game window, which hosts each module's widgets.
 - **Live pipeline (T9):** the App follows the game window with the capture tracker, captures only while detection is on, the game is visible and a calibration exists, builds the buff bar detector from the saved profile, and sends its events through the event bus to the modules. Detection can be stopped and started from the tray, Home and the quick menu; the debug view (calibrated regions and detector hits drawn over the game) is under General > Troubleshooting.

@@ -15,7 +15,8 @@ public sealed record BuffMatch(string BuffId, string RegionId, int X, int Y, int
 /// <summary>
 /// Finds buff icon templates in the buff bar and, if calibrated, the buff favorites region, and publishes
 /// <see cref="BuffAppeared"/> / <see cref="BuffDisappeared"/>. A buff counts as present if it is found in
-/// either region. Only the calibrated regions are read, in grayscale, with templates prepared once; the
+/// either region. For a template with a countdown it also reads the number on the icon and publishes
+/// <see cref="BuffTimerRead"/> whenever it changes. Only the calibrated regions are read, in grayscale, with templates prepared once; the
 /// search is coarse-to-fine and starts where the icon was last frame.
 /// </summary>
 /// <remarks>
@@ -87,7 +88,10 @@ public sealed class BuffBarDetector : IDetector
                 .ToArray();
             if (searchIn.Length > 0)
             {
-                tracked.Add(new Tracked(template.Id, new PreparedTemplate(template), searchIn));
+                tracked.Add(new Tracked(template.Id, new PreparedTemplate(template), searchIn)
+                {
+                    Countdown = template.HasCountdown ? new CountdownReader() : null,
+                });
             }
         }
         _tracked = [.. tracked];
@@ -153,6 +157,7 @@ public sealed class BuffBarDetector : IDetector
             }
 
             Update(tracked, found, frame.Timestamp, events);
+            ReadCountdown(tracked, found ? best : null, pixels, frame, events);
             matches[i] = (best ?? new BuffMatch(tracked.Id, tracked.SearchIn[0].Id, -1, -1, 0, 0, float.NegativeInfinity, false))
                 with { Present = tracked.Present };
         }
@@ -218,6 +223,44 @@ public sealed class BuffBarDetector : IDetector
                 tracked.Misses = 0;
                 events.Publish(new BuffDisappeared(tracked.Id, tracked.FirstMiss));
             }
+        }
+    }
+
+    /// <summary>
+    /// Publishes the icon's countdown once the same value has been read on enough consecutive frames, so
+    /// one misread frame raises nothing.
+    /// </summary>
+    private void ReadCountdown(
+        Tracked tracked, BuffMatch? match, ReadOnlySpan<byte> pixels, CapturedFrame frame, IEventPublisher events)
+    {
+        if (tracked.Countdown is null)
+        {
+            return;
+        }
+        if (!tracked.Present)
+        {
+            tracked.Published = null;
+        }
+
+        var read = match is null || !tracked.Present
+            ? null
+            : tracked.Countdown.Read(pixels, frame.Stride, frame.Width, frame.Height, match.X, match.Y, match.Width);
+        if (read is null)
+        {
+            tracked.Candidate = null;
+            return;
+        }
+
+        if (read != tracked.Candidate)
+        {
+            tracked.Candidate = read;
+            tracked.CandidateFrames = 0;
+            tracked.CandidateSince = frame.Timestamp;
+        }
+        if (++tracked.CandidateFrames >= _options.FramesToConfirmCountdown && read != tracked.Published)
+        {
+            tracked.Published = read;
+            events.Publish(new BuffTimerRead(tracked.Id, read.Value, tracked.CandidateSince));
         }
     }
 
@@ -292,5 +335,17 @@ public sealed class BuffBarDetector : IDetector
         public TimeSpan FirstHit { get; set; }
 
         public TimeSpan FirstMiss { get; set; }
+
+        /// <summary>Set only for a template with a countdown.</summary>
+        public CountdownReader? Countdown { get; init; }
+
+        /// <summary>The value read on the latest frames, not yet necessarily published.</summary>
+        public TimeSpan? Candidate { get; set; }
+
+        public int CandidateFrames { get; set; }
+
+        public TimeSpan CandidateSince { get; set; }
+
+        public TimeSpan? Published { get; set; }
     }
 }

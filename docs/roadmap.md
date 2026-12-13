@@ -88,7 +88,7 @@ GitHub Actions workflow on tag: publish single-file `.exe`, zip it, publish SHA-
 Detect the boss HP bar in its calibrated region; publish `BossFightStarted`/`BossFightEnded` with debounce (phase transitions, brief disappearances). Golden-screenshot tests.
 
 ### T15. Buff timer digit reader (needs T7)
-Read the remaining-time countdown on a buff icon and publish `BuffTimerRead`. Decide digit templates captured at calibration vs OCR and record the decision. Golden tests across a range of values.
+**Done 2026-12-13** (glyph shapes in code; see decisions.md). Read the remaining-time countdown on a buff icon and publish `BuffTimerRead`. Decide digit templates captured at calibration vs OCR and record the decision. Golden tests across a range of values.
 
 ### T16. Rebuff reminder module (needs T5, T14, T15)
 In `Features/Rebuff`: player picks watched buffs and warn-before seconds per buff. During a boss fight, warn when a watched buff's timer falls under its threshold or the buff disappears. Uses shared alerts. Unit tests with fake events and clock.

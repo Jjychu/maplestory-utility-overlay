@@ -1,0 +1,365 @@
+using System.Collections.Concurrent;
+
+namespace MapleOverlay.Vision.BuffBar;
+
+/// <summary>
+/// Reads the large yellow countdown on a buff icon (<c>1:56</c>, <c>35</c>, or all seconds such as
+/// <c>116</c>) at a known icon position. Glyph shapes come from <see cref="CountdownGlyphs"/>, scaled to
+/// the icon the way the game scales its interface, and matched against how yellow each pixel is, so the
+/// small white number in an icon's corner (minutes) is invisible to it. Anything that doesn't read as a
+/// whole, centred countdown gives null.
+/// </summary>
+/// <remarks>Keeps the last pixels and result, so use one instance per watched icon; not thread-safe.</remarks>
+public sealed class CountdownReader
+{
+    /// <summary>Lowest match score (normalized cross-correlation) a glyph is accepted at.</summary>
+    private const float MinScore = 0.78f;
+
+    /// <summary>Lowest mean yellowness of a glyph's fill, so a faint shape can't pass for a digit.</summary>
+    private const float MinFill = 0.45f;
+
+    /// <summary>
+    /// How far (in 1x pixels) the number's middle may be from the icon's. The game centres it to within a
+    /// pixel; a missing digit moves it by at least 2.5.
+    /// </summary>
+    private const float CentreTolerance = 2.25f;
+
+    private static readonly ConcurrentDictionary<int, ScaledGlyphs> Cache = new();
+
+    private float[] _map = [];
+    private float[] _previous = [];
+    private (int Size, int Width, int Height) _previousShape;
+    private TimeSpan? _result;
+
+    /// <summary>Reads the countdown of the icon whose top-left corner is at (<paramref name="iconX"/>, <paramref name="iconY"/>).</summary>
+    public TimeSpan? Read(
+        ReadOnlySpan<byte> bgra, int stride, int frameWidth, int frameHeight, int iconX, int iconY, int iconSize)
+    {
+        var glyphs = Cache.GetOrAdd(iconSize, size => new ScaledGlyphs(size));
+        var scale = glyphs.Scale;
+
+        // The rows the text and its outline can be in (a calibrated box may be 2 px off at 1x), one icon wide.
+        var margin = (int)Math.Ceiling(2 * scale);
+        var left = Math.Max(0, iconX - margin);
+        var top = Math.Max(0, iconY + (int)Math.Floor((CountdownGlyphs.Top - 3) * scale));
+        var right = Math.Min(frameWidth, iconX + iconSize + margin);
+        var bottom = Math.Min(frameHeight, iconY + (int)Math.Ceiling((CountdownGlyphs.Top + CountdownGlyphs.Height + 3) * scale));
+        var width = right - left;
+        var height = bottom - top;
+        if (width <= 0 || height <= 0)
+        {
+            return null;
+        }
+
+        if (_map.Length != width * height)
+        {
+            _map = new float[width * height];
+            _previous = new float[width * height];
+            _previousShape = default;
+        }
+        LoadYellowness(bgra, stride, left, top, width, height, _map);
+
+        // The number changes once a second: most frames are the same pixels as the last one.
+        if (_previousShape == (iconSize, width, height) && _map.AsSpan().SequenceEqual(_previous))
+        {
+            return _result;
+        }
+        _map.CopyTo(_previous, 0);
+        _previousShape = (iconSize, width, height);
+        _result = Parse(Find(glyphs, _map, width, height), iconX - left + iconSize / 2f, scale);
+        return _result;
+    }
+
+    /// <summary>0 for anything that isn't yellow, up to 1 for the digits' fill colour.</summary>
+    private static void LoadYellowness(
+        ReadOnlySpan<byte> bgra, int stride, int x0, int y0, int width, int height, Span<float> map)
+    {
+        for (var y = 0; y < height; y++)
+        {
+            var row = bgra.Slice((y0 + y) * stride + x0 * 4, width * 4);
+            for (var x = 0; x < width; x++)
+            {
+                var i = x * 4;
+                var yellow = Math.Min(row[i + 1], row[i + 2]) - row[i];
+                map[y * width + x] = Math.Clamp(yellow / 235f, 0f, 1f);
+            }
+        }
+    }
+
+    /// <summary>The best row of glyphs: all on one baseline, not overlapping.</summary>
+    private static List<Hit> Find(ScaledGlyphs glyphs, float[] map, int width, int height)
+    {
+        var best = new List<Hit>();
+        var bestGain = 0f;
+        var hits = new List<Hit>();
+        for (var top = 0; top + glyphs.MinHeight <= height; top++)
+        {
+            for (var phaseY = 0; phaseY < glyphs.Phases; phaseY++)
+            {
+                hits.Clear();
+                foreach (var glyph in glyphs.All)
+                {
+                    foreach (var shape in glyph.Shapes)
+                    {
+                        if (shape.PhaseY != phaseY || top + shape.Height > height)
+                        {
+                            continue;
+                        }
+                        for (var x = 0; x + shape.Width <= width; x++)
+                        {
+                            var score = shape.Score(map, width, x, top, MinFill);
+                            if (score >= MinScore)
+                            {
+                                var inkLeft = x + shape.InkLeft;
+                                var inkRight = inkLeft + glyph.InkWidth;
+                                hits.Add(new Hit(glyph.Character, inkLeft, inkRight, score, (score - MinScore + 0.02f) * glyph.Columns));
+                            }
+                        }
+                    }
+                }
+                if (hits.Count == 0)
+                {
+                    continue;
+                }
+                var (chain, gain) = BestChain(hits, glyphs.Scale);
+                if (gain > bestGain)
+                {
+                    best = chain;
+                    bestGain = gain;
+                }
+            }
+        }
+        return best;
+    }
+
+    /// <summary>The non-overlapping hits with the largest total gain, left to right.</summary>
+    private static (List<Hit> Chain, float Gain) BestChain(List<Hit> hits, float scale)
+    {
+        hits.Sort((a, b) => a.Right.CompareTo(b.Right));
+        Span<float> total = hits.Count <= 512 ? stackalloc float[hits.Count] : new float[hits.Count];
+        Span<int> previous = hits.Count <= 512 ? stackalloc int[hits.Count] : new int[hits.Count];
+        var bestAt = 0;
+        for (var i = 0; i < hits.Count; i++)
+        {
+            total[i] = hits[i].Gain;
+            previous[i] = -1;
+            for (var j = 0; j < i; j++)
+            {
+                // Glyphs never touch: there is at least a pixel of outline (at 1x) between them.
+                if (hits[j].Right <= hits[i].Left - 0.5f * scale && total[j] + hits[i].Gain > total[i])
+                {
+                    total[i] = total[j] + hits[i].Gain;
+                    previous[i] = j;
+                }
+            }
+            if (total[i] > total[bestAt])
+            {
+                bestAt = i;
+            }
+        }
+
+        var chain = new List<Hit>();
+        for (var i = bestAt; i >= 0; i = previous[i])
+        {
+            chain.Add(hits[i]);
+        }
+        chain.Reverse();
+        return (chain, total[bestAt]);
+    }
+
+    /// <summary>
+    /// The time the glyphs spell, or null unless they are <c>m:ss</c> or whole seconds, evenly spaced and
+    /// centred on the icon (so a number with an unreadable digit isn't read as a shorter one).
+    /// </summary>
+    private static TimeSpan? Parse(List<Hit> chain, float iconCentre, float scale)
+    {
+        if (chain.Count is 0 or > 5)
+        {
+            return null;
+        }
+        if (Math.Abs((chain[0].Left + chain[^1].Right) / 2 - iconCentre) > CentreTolerance * scale)
+        {
+            return null;
+        }
+
+        Span<char> text = stackalloc char[chain.Count];
+        for (var i = 0; i < chain.Count; i++)
+        {
+            if (i > 0 && chain[i].Left - chain[i - 1].Right > 3.5f * scale)
+            {
+                return null;
+            }
+            text[i] = chain[i].Character;
+        }
+
+        var colon = text.IndexOf(':');
+        if (colon < 0)
+        {
+            return text.Length <= 3 && int.TryParse(text, out var seconds) ? TimeSpan.FromSeconds(seconds) : null;
+        }
+        if (colon is < 1 or > 2 || text.Length - colon != 3
+            || !int.TryParse(text[..colon], out var minutes)
+            || !int.TryParse(text[(colon + 1)..], out var rest)
+            || rest > 59)
+        {
+            return null;
+        }
+        return new TimeSpan(0, minutes, rest);
+    }
+
+    /// <summary>A glyph found in the search area; <see cref="Left"/> and <see cref="Right"/> bound its fill.</summary>
+    private readonly record struct Hit(char Character, float Left, float Right, float Score, float Gain);
+
+    /// <summary>Every glyph resampled for one icon size.</summary>
+    private sealed class ScaledGlyphs
+    {
+        public ScaledGlyphs(int iconSize)
+        {
+            Scale = iconSize / (float)CountdownGlyphs.BaseIconSize;
+
+            // At a whole multiple the game doubles pixels; in between it blurs them, differently depending
+            // on where the glyph falls between screen pixels.
+            var whole = Math.Abs(Scale - MathF.Round(Scale)) < 0.01f;
+            Phases = whole ? 1 : 2;
+            All = [.. CountdownGlyphs.All.Select(g => new ScaledGlyph(g.Character, g.Rows, Scale, Phases, whole))];
+            MinHeight = All.SelectMany(g => g.Shapes).Min(s => s.Height);
+        }
+
+        public float Scale { get; }
+
+        public int Phases { get; }
+
+        public int MinHeight { get; }
+
+        public ScaledGlyph[] All { get; }
+    }
+
+    private sealed class ScaledGlyph
+    {
+        public ScaledGlyph(char character, string[] rows, float scale, int phases, bool whole)
+        {
+            Character = character;
+            var columns = rows[0].Length;
+            Columns = columns + 2;
+            InkWidth = columns * scale;
+
+            // One empty cell around the glyph: the outline, which must not be yellow.
+            var cells = new float[Columns, rows.Length + 2];
+            for (var y = 0; y < rows.Length; y++)
+            {
+                for (var x = 0; x < columns; x++)
+                {
+                    cells[x + 1, y + 1] = rows[y][x] == '.' ? 0f : (rows[y][x] - '0') / 9f;
+                }
+            }
+
+            Shapes = new Shape[phases * phases];
+            for (var py = 0; py < phases; py++)
+            {
+                for (var px = 0; px < phases; px++)
+                {
+                    Shapes[py * phases + px] = new Shape(cells, scale, px / (float)phases, py / (float)phases, py, whole);
+                }
+            }
+        }
+
+        public char Character { get; }
+
+        /// <summary>Width in 1x cells including the outline.</summary>
+        public int Columns { get; }
+
+        /// <summary>Width of the fill in screen pixels.</summary>
+        public float InkWidth { get; }
+
+        public Shape[] Shapes { get; }
+    }
+
+    /// <summary>One glyph as screen pixels, starting a fraction of a pixel right of and below its window's corner.</summary>
+    private sealed class Shape
+    {
+        private readonly float[] _zeroMean;
+        private readonly int[] _fill;
+        private readonly double _norm;
+
+        public Shape(float[,] cells, float scale, float offsetX, float offsetY, int phaseY, bool whole)
+        {
+            var columns = cells.GetLength(0);
+            var rows = cells.GetLength(1);
+            Width = (int)MathF.Ceiling(columns * scale + offsetX - 0.01f);
+            Height = (int)MathF.Ceiling(rows * scale + offsetY - 0.01f);
+            PhaseY = phaseY;
+            InkLeft = offsetX + scale;
+
+            var values = new float[Width * Height];
+            for (var y = 0; y < Height; y++)
+            {
+                for (var x = 0; x < Width; x++)
+                {
+                    var u = (x + 0.5f - offsetX) / scale;
+                    var v = (y + 0.5f - offsetY) / scale;
+                    values[y * Width + x] = whole
+                        ? Cell(cells, (int)MathF.Floor(u), (int)MathF.Floor(v))
+                        : Bilinear(cells, u - 0.5f, v - 0.5f);
+                }
+            }
+
+            _fill = [.. Enumerable.Range(0, values.Length).Where(i => values[i] >= 0.5f)];
+            var mean = values.Average();
+            _zeroMean = [.. values.Select(value => value - mean)];
+            _norm = _zeroMean.Sum(value => (double)value * value);
+        }
+
+        public int Width { get; }
+
+        public int Height { get; }
+
+        public int PhaseY { get; }
+
+        /// <summary>Where the fill starts, from the window's left edge.</summary>
+        public float InkLeft { get; }
+
+        /// <summary>Match score of this shape at (x, y) of the map; 0 if the fill isn't yellow enough there.</summary>
+        public float Score(float[] map, int mapWidth, int x, int y, float minFill)
+        {
+            var origin = y * mapWidth + x;
+            var fill = 0f;
+            foreach (var i in _fill)
+            {
+                fill += map[origin + i / Width * mapWidth + i % Width];
+            }
+            if (fill < minFill * _fill.Length)
+            {
+                return 0f;
+            }
+
+            double sum = 0, squares = 0, dot = 0;
+            for (var row = 0; row < Height; row++)
+            {
+                var source = map.AsSpan(origin + row * mapWidth, Width);
+                var target = _zeroMean.AsSpan(row * Width, Width);
+                for (var column = 0; column < source.Length; column++)
+                {
+                    double value = source[column];
+                    sum += value;
+                    squares += value * value;
+                    dot += value * target[column];
+                }
+            }
+            var variance = squares - sum * sum / (Width * Height);
+            return variance < 1e-6 ? 0f : (float)(dot / Math.Sqrt(variance * _norm));
+        }
+
+        private static float Cell(float[,] cells, int x, int y) =>
+            x >= 0 && y >= 0 && x < cells.GetLength(0) && y < cells.GetLength(1) ? cells[x, y] : 0f;
+
+        private static float Bilinear(float[,] cells, float u, float v)
+        {
+            var x = (int)MathF.Floor(u);
+            var y = (int)MathF.Floor(v);
+            var fx = u - x;
+            var fy = v - y;
+            return Cell(cells, x, y) * (1 - fx) * (1 - fy) + Cell(cells, x + 1, y) * fx * (1 - fy)
+                + Cell(cells, x, y + 1) * (1 - fx) * fy + Cell(cells, x + 1, y + 1) * fx * fy;
+        }
+    }
+}
