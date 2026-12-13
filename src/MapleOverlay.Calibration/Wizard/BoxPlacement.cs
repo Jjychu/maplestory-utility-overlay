@@ -98,24 +98,6 @@ public static class BoxPlacement
         return Resize(box, side, side, bounds, keepSquare: false);
     }
 
-    /// <summary>
-    /// A square box for a drag from pixel (<paramref name="startX"/>, <paramref name="startY"/>) toward (<paramref name="endX"/>, <paramref name="endY"/>):
-    /// the side is the longer of the two dragged extents (both end pixels included), grown from the start in the drag's direction
-    /// and limited to the room left in the image.
-    /// </summary>
-    public static PixelRect SquareFromDrag(int startX, int startY, int endX, int endY, PixelSize bounds)
-    {
-        startX = Math.Clamp(startX, 0, bounds.Width - 1);
-        startY = Math.Clamp(startY, 0, bounds.Height - 1);
-        var right = endX >= startX;
-        var down = endY >= startY;
-        var side = Math.Max(Math.Abs(endX - startX), Math.Abs(endY - startY)) + 1;
-        var roomX = right ? bounds.Width - startX : startX + 1;
-        var roomY = down ? bounds.Height - startY : startY + 1;
-        side = Math.Max(1, Math.Min(side, Math.Min(roomX, roomY)));
-        return new PixelRect(right ? startX : startX - side + 1, down ? startY : startY - side + 1, side, side);
-    }
-
     /// <summary>The nudge distance for an arrow key: 1 pixel, or <see cref="BigStep"/> with Shift.</summary>
     public static int Step(bool shift) => shift ? BigStep : 1;
 

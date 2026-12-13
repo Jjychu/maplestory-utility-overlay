@@ -41,28 +41,32 @@ public class DebugAndTrayTests
     }
 
     [Fact]
-    public void The_tray_adds_detection_and_debug_items_when_given_a_pipeline_menu()
+    public void The_tray_menu_has_the_window_status_characters_detection_and_edit_layout()
     {
-        var registry = new MapleOverlay.App.Modules.ModuleRegistry();
-        var tracker = new StubGameWindowTracker(GameStates.Visible());
-        var overlay = new OverlayController(
-            registry, _ => throw new InvalidOperationException(), new ModuleEnablement(new MapleOverlay.TestSupport.InMemorySettingsSection()),
-            new WidgetLayout(new MapleOverlay.TestSupport.InMemorySettingsSection()), tracker, new NullView());
+        var picked = new List<string>();
+        var opened = 0;
         var toggled = 0;
-        var debug = 0;
+        var edited = 0;
+        var quit = 0;
 
         var menu = TrayMenu.Build(
-            overlay, () => { }, () => { }, () => { },
-            new PipelineMenu("Paused: game minimized", true, () => toggled++, false, () => debug++));
+            () => opened++, "Calibration needed",
+            new CharacterMenu([("a", "Main"), ("b", "Alt")], "b", picked.Add, () => { }, () => { }, () => { }),
+            new PipelineMenu("Paused", true, () => toggled++, false, () => { }),
+            () => edited++, () => quit++);
 
         Assert.Equal(
-            new[] { "Modules", "Edit layout", "Detection: Paused: game minimized", "Debug view", "Settings...", "Calibrate...", "-", "Quit" },
+            new[] { "Open MapleOverlay", "Calibration needed", "-", "Characters", "Detection", "Edit layout", "-", "Quit" },
             menu.Select(i => i.Text));
-        Assert.True(menu[2].IsChecked);
-        Assert.False(menu[3].IsChecked);
-        menu[2].OnClick!();
-        menu[3].OnClick!();
-        Assert.Equal((1, 1), (toggled, debug));
+        Assert.True(menu[0].IsDefault);
+        Assert.Equal(new[] { ("Main", false), ("Alt", true) }, menu[3].Children!.Select(c => (c.Text, c.IsChecked)));
+        Assert.True(menu[4].IsChecked);
+        foreach (var item in new[] { menu[0], menu[1], menu[3].Children![0], menu[4], menu[5], menu[7] })
+        {
+            item.OnClick!();
+        }
+        Assert.Equal((2, 1, 1, 1), (opened, toggled, edited, quit));
+        Assert.Equal(["a"], picked);
     }
 
     private sealed class NullView : IOverlayView

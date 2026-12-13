@@ -1,9 +1,9 @@
 # Manual test checklist: live pipeline (T9)
 
 Run in the real game, windowed or borderless (exclusive fullscreen minimizes the game on focus loss and can't be used).
-Start with a calibration saved for the game's current size and UI size (tray: Calibrate...), with the Fatal icon boxed
-from a fresh, undarkened icon, a character that can trigger Fatal, and the Fatal module enabled. Turn on the tray's
-**Debug view** for the checks that mention it: it draws the calibrated regions (blue), the best match for each icon with
+Start with a calibration saved for the game's current size and UI size (Home: Calibrate), with the Fatal icon boxed
+from a fresh, undarkened icon, a character that can trigger Fatal, and the Fatal module enabled. Turn on
+**Debug view** (General > Troubleshooting) for the checks that mention it: it draws the calibrated regions (blue), the best match for each icon with
 its score (green = present, red = not) and a status block at the bottom left.
 
 Record the result of each line (pass / fail / notes).
@@ -21,7 +21,7 @@ Record the result of each line (pass / fail / notes).
 - [ ] Resize the game window (windowed): the overlay resizes with it. With a new size that has no calibration the tray shows "No calibration: detection off" and the app offers to calibrate (once per size).
 - [ ] Switch back to the calibrated size: detection resumes ("Running") without restarting the app.
 - [ ] Minimize the game: the overlay hides, tray shows "Paused: game minimized", CPU use of MapleOverlay drops to ~0. Restore: the overlay returns and detection resumes.
-- [ ] Minimize the game (after it has been on screen once), then in Settings > Skill notifier change a watched skill's settings: it stays calibrated. Press Test: banner (with the skill's icon) and sound, but no glow anywhere on the desktop. Repeat with the game closed. Restore and Test: the glow is on the skill's quickslot cell.
+- [ ] Minimize the game (after it has been on screen once), then in Skill notifier page change a watched skill's settings: it stays calibrated. Press Test: banner (with the skill's icon) and sound, but no glow anywhere on the desktop. Repeat with the game closed. Restore and Test: the glow is on the skill's quickslot cell.
 - [ ] Alt+Tab to another window and back: the overlay never covers other apps' windows.
 
 ## Overlay focus
@@ -29,9 +29,9 @@ Record the result of each line (pass / fail / notes).
 - [ ] With a Fatal widget showing (or the edit-layout placeholders), Alt+Tab to a browser: the widgets disappear within about a quarter of a second. Alt+Tab back to the game: they return. Note any lag when focus changes.
 - [ ] Click the MapleOverlay settings window (or the calibration wizard) while the game is behind it: the widgets stay visible. Click the browser again: they hide.
 - [ ] Turn on Edit layout from the tray, then Alt+Tab away: the widgets stay visible and can be dragged. Leave edit mode while another app has focus: they hide.
-- [ ] Settings > General: turn off "Hide overlay when the game isn't focused": widgets stay visible when another app has focus. Turn it on again: they hide when unfocused.
+- [ ] General: turn off "Hide overlay when the game isn't focused": widgets stay visible when another app has focus. Turn it on again: they hide when unfocused.
 - [ ] The debug view follows the same rule as the widgets.
-- [ ] With the game unfocused, new banners and sounds still appear (a banner raised while unfocused stays for its normal time), and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Settings > Alerts still glow, since the settings window counts as focused.
+- [ ] With the game unfocused, new banners and sounds still appear (a banner raised while unfocused stays for its normal time), and detection keeps running (tray status stays "Running"). Glows stop on focus loss (see the skill notifier section); the Test buttons in Skill notifier page still glow, since the settings window counts as focused.
 - [ ] Minimized or closed game: the overlay is hidden as before, regardless of the setting.
 - [ ] Focus-loss timing: with the Fatal widget and a glow both showing (skill notifier Test button, then click the game), Alt+Tab to a browser: the Fatal icon disappears at the same moment the glow starts fading (no slow fade of the icon). If the icon still lags, note how long and whether it fades or blinks off, and whether "Animate controls and elements inside windows" in Windows' visual effects settings changes it.
 - [ ] Banners on focus loss: press "Test 3 banners", click the game, then Alt+Tab to a browser while they show: they all fade out quickly (about 150 ms; a glow goes sooner, about 50 ms), whatever the hide-overlay setting. Click the MapleOverlay settings window instead: they stay.
@@ -43,20 +43,20 @@ Record the result of each line (pass / fail / notes).
 - [ ] Try it at the smallest (about 50%), the default and the largest (about 400%, limited by the screen edge) sizes: it never goes off the right/bottom edge of the game, and the widget stays inside the game window after release.
 - [ ] Drag the widget body: it still moves. Click the game through the overlay after leaving edit mode (Done and tray toggle both work): clicks reach the game again.
 - [ ] Resize, press Done, quit and restart MapleOverlay: the widget comes back at the same position and size. Do it at a second Windows display scale if available.
-- [ ] Old settings: with a `settings.json` that has `fatal.iconSize` of, say, 96 and no `scale` in `overlay-layout`, the widget appears at the same size as before this change (96) and Settings > Fatal has no icon-size slider.
+- [ ] Old settings: with a `settings.json` that has `fatal.iconSize` of, say, 96 and no `scale` in `overlay-layout`, the widget appears at the same size as before this change (96) and Fatal tracker page has no icon-size slider.
 - [ ] Alt+Tab away while editing: resizing still works and the widgets stay visible (see Overlay focus).
 
 ## Banner: fade, move and combine
 
-- [ ] Settings > Alerts > "Test banner": the banner fades in, stays for the banner time, then fades out (panel, icon and text together) instead of vanishing. Press it again while one shows: the old one fades out in place while the new one fades in.
+- [ ] Skill notifier > Banner: "Test banner": the banner fades in, stays for the banner time, then fades out (panel, icon and text together) instead of vanishing. Press it again while one shows: the old one fades out in place while the new one fades in.
 - [ ] "Test 3 banners" with "When several banners show" = Stacked: three banners appear 0.5 s apart one under the other; as each leaves it fades out first, then the ones below slide up smoothly (no jump).
 - [ ] Same with "Slight overlap": each newer banner sits a little lower over the one before, with a strip of the earlier one still showing; leaving banners fade and the rest slide.
 - [ ] Same with "On top": each new banner takes the same spot and the one before fades away under it; only one is left.
-- [ ] Tray > Edit layout: an "Alert banner" placeholder ("Available" with a blank icon frame, orange outline and name tag, resize grip in the bottom-right corner) shows at the banner's current spot. Drag it somewhere (also under the instructions bar at the top): on Done, Settings > Alerts shows "Custom" and "Test banner" appears exactly where the placeholder was.
+- [ ] Tray > Edit layout: an "Alert banner" placeholder ("Available" with a blank icon frame, orange outline and name tag, resize grip in the bottom-right corner) shows at the banner's current spot. Drag it somewhere (also under the instructions bar at the top): on Done, Skill notifier page shows "Custom" and "Test banner" appears exactly where the placeholder was.
 - [ ] Drag it near the right edge: wider banners line up on their right edge; near the bottom: stacked banners grow upwards from the spot.
 - [ ] Drag the placeholder's grip: it scales with its aspect ratio kept between about 50% and 400%, the tag shows `W x H px (N%)`, and it never runs off the right/bottom edge. On release (with a centred or bottom/right preset) it jumps to where the banner of that size will be. "Test banner" and "Test 3 banners" then show banners of that size with sharp text, in Stacked, Slight overlap (offset grows with the size) and On top.
 - [ ] Resize, then pick another preset and drag it to a custom spot: the size is kept each time. Quit and restart: size and spot are kept. An old settings file with no banner scale shows banners at the normal size.
-- [ ] Pick a preset (e.g. BottomCenter) on the Alerts page: the banner snaps there, and Edit layout shows the placeholder there; pick Custom again: it goes back to the dragged spot. Quit and restart: the dragged spot is kept.
+- [ ] Pick a preset (e.g. BottomCenter) on the Skill notifier page: the banner snaps there, and Edit layout shows the placeholder there; pick Custom again: it goes back to the dragged spot. Quit and restart: the dragged spot is kept.
 - [ ] "When the same skill is ready again" = Sideways overlap, then "Test repeat": three copies of the same banner, each a little further sideways and drawn over the one before (to the right for a left/centre spot, to the left for a right spot, the other way near an edge); never more than 3 copies, they leave together at the end of the last one's time. Try with a skill that resets fast in game, too.
 - [ ] Same with Counter: one banner with "2x", then "3x" beside it on the left, readable over the game; drag the banner to the left edge: the counter moves to the right side instead of off screen. After the banner has gone, "Test repeat" starts at one again.
 - [ ] Same with Replace: one banner, its time restarting each time.
@@ -86,19 +86,17 @@ Note or screenshot where the widgets are at the starting resolution first.
 - [ ] Note the Fatal icon's position in normal mode, then turn on Edit layout (tray): the icon is at exactly the same spot (top-left unchanged, nothing jumps), at scale 100% and after resizing to about 50% and 200%.
 - [ ] In edit layout the orange outline hugs only the icon (not the name tag); the "Fatal tracker" tag sits above the outline, outside the icon; near the top edge of the screen it moves below the widget instead.
 - [ ] While dragging the grip the readout (`W x H px (N%)`) shows in the tag, the outline thickens and the icon doesn't move; after leaving edit mode the icon is where it was.
-- [ ] Settings > Fatal > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits are golden with a dark outline, centered and narrower than the icon, with fine but crisp steps at several sizes (see Fixed-size icon box and Fatal digits); an old settings file without the value shows 30%.
+- [ ] Fatal tracker page > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits are golden with a dark outline, centered and narrower than the icon, with fine but crisp steps at several sizes (see Fixed-size icon box and Fatal digits); an old settings file without the value shows 30%.
 
-## Fixed-size icon box and Fatal digits
+## Calibration wizard and Fatal digits
 
-Redo the calibration once (old templates were cropped loosely and are not migrated): Settings > Calibrate.
-
-- [ ] Icon-size step: draw a box around one buff icon, then use the magnifier (pixel grid, orange box outline) to check it. "Arrow keys move" > each edge: arrows move that edge by 1 px, Shift by 5 px; the readout `W x H px` updates live; with "Keep square" on, the box stays square; typing a size (e.g. the icon's real size) and pressing Enter resizes it.
-- [ ] Fatal icon step: the box is already exactly the icon size. Click to place it, drag it, nudge with the arrows (click the screenshot first); the magnifier shows it sitting on the icon's outer edge with none of the neighbouring icon inside.
-- [ ] Record the game, trigger Fatal, Stop, scrub to the first fresh frame and place the box on that recorded frame; Next, Save. Calibrate again and recapture: the kept box stays where it was.
-- [ ] "Draw freely" on an icon step lets you drag any box (the template is resized to the icon size if it differs); the "icon from another part of the screen" option still works.
-- [ ] The Fatal widget shows exactly the icon: not cut off at the bottom, nothing of the neighbouring icon at the top, softly rounded corners, no black corner pixels.
-- [ ] The darkening rises from the bottom and follows the icon's rounded corners exactly.
-- [ ] Digits at 20%, 30%, 50% and 70% (Settings > Fatal): bright yellow (#FFE23A) with a dark outline, centered on the icon both ways (equal space above and below, equal left and right) at each size and at widget scales 50%, 100% and 200%, for one-digit and two-digit numbers.
+- [ ] "Calibrate" takes the screenshot by itself; with a saved calibration the boxes are filled in and it starts at what is missing. Clicking a checklist item redoes just that one.
+- [ ] Fatal icon: clicking places a box that already fits the icon (try 720p and your usual size). Drag it; nudge it with the arrow keys while the magnifier stays on the mouse; change the size under Fine-tune.
+- [ ] The magnifier moves out of the mouse's way; right or middle drag pans when zoomed in.
+- [ ] Record the game, trigger Fatal, Stop, scrub to the first fresh frame and place the box on that recorded frame; Next, Save. Detection uses it at once.
+- [ ] The Fatal widget shows exactly the boxed pixels, resized with the widget, with rounded corners.
+- [ ] Digits at 20%, 30%, 50% and 70% (Fatal page, "Digit size"): bright yellow with a dark outline, centred on the icon.
+- [ ] Edit layout: "Reset positions" puts the Fatal icon just above the HP bar, "Cancel" undoes the moves, "Done" keeps them.
 
 ## Fatal
 
@@ -108,13 +106,13 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 - [ ] Watch the icon darken to the end: note the score at the end of the darkening (debug view) and whether the widget behaves (BuffDisappeared may arrive early; Fatal tolerates it).
 - [ ] Stop triggering Fatal (leave the fight): the widget hides about 5 s after the countdown reaches 0.
 - [ ] Open a tooltip or window over the icon: note whether it counts as absent and whether it re-triggers on return.
-- [ ] Settings > Fatal: add "5 s before 0" and "10 s before 0" (and remove one again). In a fight the sound plays once at about 10 s and once at about 5 s on the countdown of each cycle, not twice, and each new Fatal trigger restarts them. With "alert at 0" on, the third sound plays at 0.
+- [ ] Fatal tracker page: add "5 s before 0" and "10 s before 0" (and remove one again). In a fight the sound plays once at about 10 s and once at about 5 s on the countdown of each cycle, not twice, and each new Fatal trigger restarts them. With "alert at 0" on, the third sound plays at 0.
 - [ ] Add a lead longer than what is left in the current cycle (e.g. 20 s with 15 s left): it does not play this cycle and plays from the next one.
-- [ ] The sound is the Alerts page sound (bundled chime or your custom file) at the Alerts volume, not the Windows system sound.
+- [ ] The sound is the built-in chime or the file chosen on the Fatal page, at its volume, not the Windows system sound.
 
 ## Quickslot bar setup and slots
 
-- [ ] Settings > Skill notifier > Set up quickslot bar...: it finds the bar (alignment, columns, UI size) and the boxes over the game sit on the cells. Try right- and left-aligned, and a shortened bar.
+- [ ] Skill notifier page > Quickslot bar: it finds the bar (alignment, columns, UI size) and the boxes over the game sit on the cells. Try right- and left-aligned, and a shortened bar.
 - [ ] Change the columns or alignment in the window: the boxes follow. "It lines up" saves.
 - [ ] Add a skill, Pick slot...: the grid shows each cell's picture as in game. Pick it while the skill is ready; the banner (Test) shows that icon.
 - [ ] Use the skill and wait: banner, sound and glow come on the right cell.
@@ -133,7 +131,7 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 - [ ] Note whether holding Ctrl for the hotkey also fires a skill bound to Ctrl.
 - [ ] Holding or mashing a skill key while opening the menu doesn't pick anything.
 - [ ] In a browser and in the app's Settings, Ctrl + / behaves as usual.
-- [ ] Settings > General > Quick menu: set another Ctrl key and check it opens the menu in game. "Turn off" and "Back to Ctrl + /" work.
+- [ ] General > Quick menu: set another Ctrl key and check it opens the menu in game. "Turn off" and "Back to Ctrl + /" work.
 - [ ] Each "Open" entry opens its window in front of the game.
 
 ## Characters
@@ -146,7 +144,7 @@ Redo the calibration once (old templates were cropped loosely and are not migrat
 
 ## Skill notifier glow stop and "Glow until used"
 
-Needs a watched skill with its slot picked (Settings > Skill notifier) and its glow on. Pick the slot again if the icon was flashing or highlighted when it was picked.
+Needs a watched skill with its slot picked (Skill notifier page) and its glow on. Pick the slot again if the icon was flashing or highlighted when it was picked.
 
 - [ ] Wait for the skill to come off cooldown and use it as soon as the white flash appears (within half a second): the glow goes almost at once (about 0.2 s after the key press) instead of playing its full length. Repeat a few times, also with the last-5 s blink setting on in the game.
 - [ ] Let the skill come off cooldown and don't use it: the glow plays its normal length (fixed mode) and is never cut short by the flash fading.
@@ -154,37 +152,41 @@ Needs a watched skill with its slot picked (Settings > Skill notifier) and its g
 - [ ] Set the "Glow until used" safety limit to 10 seconds and don't use the skill: the glow fades out after about 10 s. Set it back (default 60).
 - [ ] With a glow showing (either mode), minimize the game, close it, or turn Detection off in the tray: the glow stops. Save a calibration from the wizard: the glow stops.
 - [ ] With a glow showing, remove the skill or untick "Glow around the cell": the glow stops. Other skills' glows keep going.
-- [ ] The Test button on a "Glow until used" skill shows a glow of the Alerts page length (it doesn't wait for a use).
-- [ ] Focus loss: with a glow showing (fixed-length and "Glow until used"), Alt+Tab to a browser: the glow goes almost at once (within about a quarter of a second, including the focus check). Banners keep showing. Repeat with Settings > General > "Hide overlay when the game isn't focused" turned off: the glow still stops.
+- [ ] The Test button on a "Glow until used" skill shows a glow of the Skill notifier page length (it doesn't wait for a use).
+- [ ] Focus loss: with a glow showing (fixed-length and "Glow until used"), Alt+Tab to a browser: the glow goes almost at once (within about a quarter of a second, including the focus check). Banners keep showing. Repeat with General > "Hide overlay when the game isn't focused" turned off: the glow still stops.
 - [ ] With a glow showing, click the MapleOverlay settings window: the glow keeps going (own windows don't count as losing focus).
-- [ ] Alt+Tab to another app just before a "Glow until used" skill comes off cooldown: banner, sound and glow still appear, and the glow fades after the Alerts page's glow length instead of staying.
-- [ ] Test buttons (Settings > Skill notifier and Settings > Alerts) still show their glow while the settings window is in front.
+- [ ] Alt+Tab to another app just before a "Glow until used" skill comes off cooldown: banner, sound and glow still appear, and the glow fades after the Skill notifier page's glow length instead of staying.
+- [ ] Test buttons (Skill notifier page and Skill notifier page) still show their glow while the settings window is in front.
 - [ ] If the glow ever stops right after the flash without the skill being used, note it: box the skill's cell again while the icon is at rest and retest.
 
 ## Glow style "Radiate (square pulses, from the centre)"
 
 - [ ] Choose it for a calibrated skill and press Test, then let the skill come off cooldown: square pulses start at the middle of the icon, fill it to all four corners and fade just past its edge. Corners look barely rounded, not circular.
-- [ ] Set it as the Alerts page's style, change the glow colour and press "Test glow". "Radiate (pulses only, from the centre)" still shows round pulses.
+- [ ] Set it as the Skill notifier page's style, change the glow colour and press "Test glow". "Radiate (pulses only, from the centre)" still shows round pulses.
 - [ ] With "Glow until used", using the skill fades the square pulses out.
 
 ## Calibration prompt
 
 - [ ] Go to character select and the cash shop (or resize the game) at sizes with no calibration: each new size asks, in front of the game, with "Don't ask again for this resolution" unticked. Answer No without ticking, restart the app: it asks again.
-- [ ] Tick the box (with Yes or No): that size never asks again, also after a restart; a different size still asks; the tray shows "No calibration: detection off" at the silenced size and Calibrate... works there.
-- [ ] Settings > General lists the silenced sizes. "Forget silenced resolutions": the next time the game is at one of them it asks again.
+- [ ] Tick the box (with Yes or No): that size never asks again, also after a restart; a different size still asks; the tray shows "Calibration needed" at the silenced size and Calibrate... works there.
+- [ ] General lists the silenced sizes. "Forget silenced resolutions": the next time the game is at one of them it asks again.
 - [ ] Untick "Ask me to calibrate when the game needs it": no size asks. Tick it again: the next new size asks.
 
-## Settings pages
+## Redesigned screens
 
-- [ ] Drag the settings window to its smallest size: on every page nothing is cut off (custom sound row, colour swatches, buttons).
-- [ ] Alerts: each group's test buttons and "Test all alerts" work; sliders show their values (glow length in seconds); each reset changes only its group, and "Reset banner settings" keeps the dragged spot and size (choose Custom to see it).
-- [ ] Skill notifier: with "Glow around the cell" unticked, glow style, colour and "Glow until used" are greyed out; "Reset glow style and colour" keeps the other choices.
-- [ ] A settings file with `fatal.enabled: false` from the previous version: the Fatal tracker is unticked under tray > Modules, and ticking it brings it back and stays after a restart.
-- [ ] Alerts > Glow > "Fade-out when stopped early": at 0 ms a used skill's glow vanishes at once, at 1000 ms it visibly fades; banners and the glow's normal end are unchanged.
+- [ ] After updating: watched skills, calibrations and widget positions are unchanged; each skill and Fatal have the volume and custom sound that used to be shared.
+- [ ] Tray: a left click opens the window on Home; the menu has Open, status, Characters, Detection, Edit layout, Quit.
+- [ ] Home: with the game closed, running, and at an uncalibrated size, each row says what is true; "Calibrate", "Set up", "Edit", "Change key" and the Detection switch work.
+- [ ] Sidebar switches turn each feature off (nothing on the overlay, no alerts, no calibration questions for it) and on; the quick menu and the window agree.
+- [ ] Skill notifier: set up the bar inline; "+ Add skill" adds several at once; per-skill sound, volume, colour (preset, wheel, recent) and Test work; Banner and Glow cards change what a test shows.
+- [ ] Fatal page: silent by default; turn on "At 0" and a lead time and hear them; the preview follows digit size.
+- [ ] General: every option is kept after a restart; add and remove a "Don't ask at" size; delete a calibration (it asks first); "Check now"; "Save debug screenshot" writes two PNGs to Pictures\MapleOverlay.
+- [ ] Popups (new character, delete, calibrate, administrator) are dark, readable and do what their buttons say.
+- [ ] Drag the window to its smallest size: nothing is cut off on any page.
 
 ## Window order
 
-- [ ] With the game full screen or borderless and a widget showing, open tray > Settings...: the settings window is drawn above the overlay and the game, widgets and tint don't cover it. Do the same for tray > Calibrate... Open Settings again while it is already open (or minimized): it comes to the front.
+- [ ] With the game full screen or borderless and a widget showing, open MapleOverlay from the tray: the settings window is drawn above the overlay and the game, widgets and tint don't cover it. Do the same for tray > Calibrate... Open Settings again while it is already open (or minimized): it comes to the front.
 - [ ] Trigger the recalibration prompt (launch at a new resolution, or delete the profile folder under AppData\MapleOverlay and start the app with the game running): the calibration question (Yes / No) appears in front of the game without alt-tab or minimizing, and answering it works. Yes opens the wizard, in front.
 - [ ] If feasible (lower the version in the csproj, or temporarily point at a test release), the update prompt also appears in front of the game.
 - [ ] After closing these windows the overlay still never takes focus and clicks still pass through to the game.

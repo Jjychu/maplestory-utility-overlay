@@ -87,6 +87,6 @@ internal sealed class RecalibrationPrompt(
                 $"The modules you enabled need more calibration at {size}.",
             _ => $"MapleOverlay hasn't been calibrated for {size} yet.",
         };
-        return why + "\n\nCalibrate now? (You can also do it later from the tray menu: Calibrate...)";
+        return why + "\n\nCalibrate now? You can also do it later from the Home page.";
     }
 }

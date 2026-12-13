@@ -12,6 +12,15 @@ public interface IAlertServices
     IFlashService Flash { get; }
 
     ISoundService Sound { get; }
+
+    /// <summary>The App's banner options as a card (a WPF element) to put on a settings page; null without one.</summary>
+    object? CreateBannerSettingsView() => null;
+
+    /// <summary>
+    /// The App's glow options as a card to put on a settings page; null without one.
+    /// <paramref name="extraOptions"/> (a WPF element) joins its less used options.
+    /// </summary>
+    object? CreateGlowSettingsView(object? extraOptions = null) => null;
 }
 
 /// <summary>
@@ -55,8 +64,18 @@ public interface IFlashService
     void Cancel(string skillId);
 }
 
-/// <summary>The alert sound: the bundled default or the user's own file, at the configured volume.</summary>
+/// <summary>Alert sounds. Each thing that makes a sound keeps its own file and volume.</summary>
 public interface ISoundService
 {
-    void Play();
+    /// <summary>Plays <paramref name="file"/> (.wav or .mp3), or the built-in sound when it is empty or missing.</summary>
+    /// <param name="volume">0 (silent) to 1.</param>
+    void Play(string? file = null, double volume = SoundDefaults.Volume);
+}
+
+public static class SoundDefaults
+{
+    public const double Volume = 0.7;
+
+    /// <summary><paramref name="volume"/> in 0-1; anything that isn't a number reads as the default.</summary>
+    public static double Clamp(double volume) => double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) : Volume;
 }

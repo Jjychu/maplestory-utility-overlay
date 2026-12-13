@@ -16,6 +16,11 @@ internal sealed class QuickMenuSettingsView : StackPanel
     public QuickMenuSettingsView(ISettingsSection section, IElevation? elevation = null, Action? quit = null)
     {
         _section = section ?? throw new ArgumentNullException(nameof(section));
+        CloseAfterCharacter = SettingsUi.Switch(
+            "Close after choosing a character", section.Get<QuickMenuSettings>().CloseAfterCharacter,
+            close => Change(s => s.CloseAfterCharacter = close));
+        CloseAfterCharacter.Margin = new Thickness(0, 0, 0, 10);
+        Children.Add(CloseAfterCharacter);
         Children.Add(new TextBlock { Text = "Hotkey (click the box, then press the new key)", TextWrapping = TextWrapping.Wrap });
         KeyBox = new TextBox
         {
@@ -42,8 +47,8 @@ internal sealed class QuickMenuSettingsView : StackPanel
         };
         Children.Add(KeyBox);
         Children.Add(SettingsUi.Buttons(
-            SettingsUi.Button("Turn off", () => Save(0, ModifierKeys.None)),
-            SettingsUi.Button("Back to Ctrl + /", () => Save(QuickMenuSettings.DefaultVirtualKey, ModifierKeys.Control))));
+            SettingsUi.Button("Reset", () => Save(QuickMenuSettings.DefaultVirtualKey, ModifierKeys.Control), "Back to Ctrl + /"),
+            SettingsUi.Button("Turn off", () => Save(0, ModifierKeys.None))));
         Children.Add(SettingsUi.Note(
             "Opens a menu over the game to switch characters and more. Pick a key that nothing is bound to in game."));
         if (elevation is not null)
@@ -52,53 +57,43 @@ internal sealed class QuickMenuSettingsView : StackPanel
         }
     }
 
-    internal RadioButton? NeverAdmin { get; private set; }
+    internal CheckBox CloseAfterCharacter { get; }
 
-    internal RadioButton? AskAdmin { get; private set; }
-
-    internal RadioButton? AlwaysAdmin { get; private set; }
+    /// <summary>Start normally, ask, or always as administrator, in this order.</summary>
+    internal ComboBox? AtStartup { get; private set; }
 
     private void AddAdministratorOptions(IElevation elevation, Action? quit)
     {
         var saved = _section.Get<QuickMenuSettings>();
-        Children.Add(new TextBlock { Text = "When MapleOverlay starts", Margin = new Thickness(0, 10, 0, 2) });
-        NeverAdmin = Choice("Start normally", !saved.AlwaysRunAsAdmin && !saved.AskToRunAsAdmin, ask: false, always: false);
-        AskAdmin = Choice("Ask me whether to run as administrator", saved.AskToRunAsAdmin && !saved.AlwaysRunAsAdmin, ask: true, always: false);
-        AlwaysAdmin = Choice("Always start as administrator", saved.AlwaysRunAsAdmin, ask: false, always: true);
+        Children.Add(new TextBlock { Text = "At startup", Margin = new Thickness(0, 10, 0, 2) });
+        AtStartup = new ComboBox
+        {
+            ItemsSource = new[] { "Start normally", "Ask whether to run as administrator", "Always as administrator" },
+            SelectedIndex = saved.AlwaysRunAsAdmin ? 2 : saved.AskToRunAsAdmin ? 1 : 0,
+            Width = 260,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        AtStartup.SelectionChanged += (_, _) => Change(s =>
+        {
+            s.AskToRunAsAdmin = AtStartup.SelectedIndex == 1;
+            s.AlwaysRunAsAdmin = AtStartup.SelectedIndex == 2;
+        });
+        Children.Add(AtStartup);
         Children.Add(SettingsUi.Note(
-            "MapleStory blocks most keys from apps without administrator rights, so the hotkey you choose may do nothing "
-            + "in game. Run as administrator to use other keys, such as F6. Without it, Ctrl + / still works, and so "
-            + "does everything else in the app. Windows asks for permission each time the app starts that way."));
+            "MapleStory blocks most keys from apps without administrator rights, so a hotkey such as F6 may do nothing "
+            + "in game without them. Ctrl + / works either way."));
         if (elevation.IsElevated)
         {
             Children.Add(SettingsUi.Note("Running as administrator now."));
             return;
         }
-        Children.Add(SettingsUi.Buttons(SettingsUi.Button("Restart as administrator now", () =>
+        Children.Add(SettingsUi.Buttons(SettingsUi.Button("Restart as admin now", () =>
         {
             if (elevation.TryStartElevated())
             {
                 quit?.Invoke();
             }
         })));
-    }
-
-    private RadioButton Choice(string text, bool selected, bool ask, bool always)
-    {
-        var button = new RadioButton
-        {
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
-            GroupName = "quick-menu-admin",
-            IsChecked = selected,
-            Margin = new Thickness(0, 2, 0, 0),
-        };
-        button.Checked += (_, _) => Change(s =>
-        {
-            s.AskToRunAsAdmin = ask;
-            s.AlwaysRunAsAdmin = always;
-        });
-        Children.Add(button);
-        return button;
     }
 
     internal TextBox KeyBox { get; }

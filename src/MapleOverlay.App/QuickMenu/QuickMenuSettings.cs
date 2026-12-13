@@ -16,6 +16,9 @@ public sealed class QuickMenuSettings
     /// <summary>Ctrl by default: it reaches the app without administrator rights, while plain and Shift keys don't.</summary>
     public ModifierKeys Modifiers { get; set; } = ModifierKeys.Control;
 
+    /// <summary>Picking a character closes the menu. Off: it stays open.</summary>
+    public bool CloseAfterCharacter { get; set; } = true;
+
     /// <summary>Off unless the player turns it on; see <see cref="IElevation"/>.</summary>
     public bool AlwaysRunAsAdmin { get; set; }
 

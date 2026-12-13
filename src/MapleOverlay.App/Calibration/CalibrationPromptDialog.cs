@@ -25,31 +25,28 @@ internal sealed class CalibrationPromptDialog : Window
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Topmost = true;
+        Theme.DarkTheme.Apply(this);
 
         DontAskAgain = new CheckBox { Content = "Don't ask again for this resolution", Margin = new Thickness(0, 14, 0, 0) };
-        Yes = Button("Yes", isDefault: true, isCancel: false);
+        Yes = Theme.AppDialog.Button("Calibrate", "Primary");
+        Yes.IsDefault = true;
         Yes.Click += (_, _) =>
         {
             _calibrate = true;
             Close();
         };
-        No = Button("No", isDefault: false, isCancel: true);
+        No = Theme.AppDialog.Button("Not now", null);
+        No.IsCancel = true;
         No.Click += (_, _) => Close();
 
         Content = new StackPanel
         {
-            Margin = new Thickness(16),
+            Margin = new Thickness(18),
             Children =
             {
                 new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
                 DontAskAgain,
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Margin = new Thickness(0, 14, 0, 0),
-                    Children = { Yes, No },
-                },
+                Theme.AppDialog.Buttons(No, Yes),
             },
         };
         ContentRendered += (_, _) => Activate();
@@ -71,14 +68,4 @@ internal sealed class CalibrationPromptDialog : Window
         dialog.ShowDialog();
         return dialog.Answer;
     }
-
-    private static Button Button(string text, bool isDefault, bool isCancel) => new()
-    {
-        Content = text,
-        MinWidth = 80,
-        Padding = new Thickness(10, 3, 10, 3),
-        Margin = new Thickness(8, 0, 0, 0),
-        IsDefault = isDefault,
-        IsCancel = isCancel,
-    };
 }

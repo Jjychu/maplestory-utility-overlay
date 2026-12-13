@@ -1,10 +1,20 @@
+using System.ComponentModel;
 using MapleOverlay.Core;
 
 namespace MapleOverlay.App.Settings;
 
-/// <summary>One entry in the settings window: a title and the content shown when it is selected.</summary>
+/// <summary>One entry in the window's sidebar: a title and the content shown when it is selected.</summary>
 internal sealed record SettingsPage(string Title, object Content)
 {
+    /// <summary>The group heading above this entry, for the first one of a group.</summary>
+    public string? Group { get; init; }
+
+    /// <summary>The on/off switch beside a feature; null for pages without one.</summary>
+    public PageSwitch? Switch { get; init; }
+
+    /// <summary>The module's id, for a module's page.</summary>
+    public string? ModuleId { get; init; }
+
     public override string ToString() => Title;
 
     /// <summary>
@@ -26,8 +36,32 @@ internal sealed record SettingsPage(string Title, object Content)
         }
         catch (Exception ex)
         {
-            return new SettingsPage(module.DisplayName, $"Couldn't open the settings for {module.DisplayName}: {ex.Message}");
+            return new SettingsPage(module.DisplayName, $"Couldn't open the settings for {module.DisplayName}: {ex.Message}")
+            {
+                ModuleId = module.Id,
+            };
         }
-        return new SettingsPage(module.DisplayName, view ?? $"{module.DisplayName} has no settings.");
+        return new SettingsPage(module.DisplayName, view ?? $"{module.DisplayName} has no settings.") { ModuleId = module.Id };
     }
+}
+
+/// <summary>A feature's on/off switch in the sidebar.</summary>
+internal sealed class PageSwitch(Func<bool> isOn, Action<bool> set) : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public bool IsOn
+    {
+        get => isOn();
+        set
+        {
+            if (value != isOn())
+            {
+                set(value);
+            }
+        }
+    }
+
+    /// <summary>It was switched somewhere else (the tray or the quick menu).</summary>
+    public void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsOn)));
 }

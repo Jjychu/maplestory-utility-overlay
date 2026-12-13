@@ -132,8 +132,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     public object? CreateWidget() => null;
 
-    public object? CreateSettingsView() =>
-        new SkillNotifierSettingsView(Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character);
+    public object? CreateSettingsView() => new SkillNotifierSettingsView(
+        Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts);
 
     /// <summary>Fires the skill's chosen alerts as if it had just come off cooldown (the settings page's Test button).</summary>
     public void Test(WatchedSkill skill)
@@ -169,7 +169,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// </summary>
     private void OnDetectionPaused(DetectionPaused evt) => StopAllGlows();
 
-    /// <summary>The glow's length: the safety limit for a skill that glows until used, else the Alerts page's length.</summary>
+    /// <summary>The glow's length: the safety limit for a skill that glows until used, else the length for all skills.</summary>
     private TimeSpan? GlowLengthFor(WatchedSkill skill) =>
         skill.GlowUntilUsed ? TimeSpan.FromSeconds(Settings.GlowUntilUsedLimitSeconds) : null;
 
@@ -203,7 +203,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         }
         if (skill.Glow && CellOf(skill) is { } cell)
         {
-            // The Test button always uses the Alerts page's length: no use will come to end a test glow.
+            // The Test button always uses the normal length: no use will come to end a test glow.
             alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id, timestamp is null ? null : GlowLengthFor(skill));
             _glowing.Add(skill.Id);
         }
@@ -211,7 +211,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         if (skill.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
         {
             _lastSoundAt = timestamp;
-            alerts.Sound.Play();
+            alerts.Sound.Play(skill.SoundPath, skill.SoundVolume);
         }
     }
 
@@ -302,6 +302,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var all = new SkillNotifierSettings
             {
                 GlowUntilUsedLimitSeconds = shared.GlowUntilUsedLimitSeconds,
+                RecentColors = shared.RecentColors,
             };
             all.Skills = new(character.Settings.Get<SkillNotifierCharacterSettings>().Skills);
             all.NextSkillNumber = Math.Max(all.NextSkillNumber, shared.NextSkillNumber);
@@ -329,6 +330,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             NextSkillNumber = Settings.NextSkillNumber,
             GlowUntilUsedLimitSeconds = Settings.GlowUntilUsedLimitSeconds,
+            RecentColors = Settings.RecentColors,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings { Skills = [.. Settings.Skills] });
     }

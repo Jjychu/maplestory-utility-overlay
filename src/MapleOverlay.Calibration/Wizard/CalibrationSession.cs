@@ -16,21 +16,20 @@ public sealed class CalibrationSession
     private readonly CalibrationProfile? _existing;
     private readonly PixelRect?[] _boxes;
     private readonly bool[] _skipped;
-    private readonly bool[] _elsewhere;
-    private readonly bool[] _freeDraw;
-    private readonly bool[] _fixed;
+    private readonly bool[] _kept; // the box, and an icon's picture, are the saved profile's
     private readonly TemplateImage?[] _sources;
 
     /// <param name="screenshot">The game's client area; its size becomes the profile's client size.</param>
     /// <param name="uiScale">The in-game UI size label the player picked (<c>default</c>, <c>default-filtered</c>, <c>ideal</c>).</param>
-    /// <param name="existing">The saved profile for this resolution, if any. Whatever isn't asked again is kept.</param>
-    /// <param name="onlyMissing">Ask only for what <paramref name="existing"/> lacks.</param>
+    /// <param name="existing">
+    /// The saved profile for this resolution, if any. Its boxes are filled in and kept unless redrawn, and the run
+    /// starts at the first thing it lacks.
+    /// </param>
     public CalibrationSession(
         TemplateImage screenshot,
         string uiScale,
         CalibrationRequirements requirements,
-        CalibrationProfile? existing = null,
-        bool onlyMissing = false)
+        CalibrationProfile? existing = null)
     {
         ArgumentNullException.ThrowIfNull(screenshot);
         ArgumentNullException.ThrowIfNull(requirements);
@@ -42,13 +41,31 @@ public sealed class CalibrationSession
         }
         _requirements = requirements;
         _existing = existing;
-        Steps = CalibrationSteps.Build(requirements, existing, onlyMissing);
+        Steps = CalibrationSteps.Build(requirements);
         _boxes = new PixelRect?[Steps.Count];
         _skipped = new bool[Steps.Count];
-        _elsewhere = new bool[Steps.Count];
-        _freeDraw = new bool[Steps.Count];
-        _fixed = new bool[Steps.Count];
+        _kept = new bool[Steps.Count];
         _sources = new TemplateImage?[Steps.Count];
+        if (existing is not null)
+        {
+            Prefill(existing);
+        }
+    }
+
+    private void Prefill(CalibrationProfile existing)
+    {
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            var step = Steps[i];
+            PixelRect? saved = step.Kind == CalibrationStepKind.Region
+                ? existing.TryGetRegion(step.Id, out var rect) ? rect : null
+                : existing.FindTemplate(step.Id)?.SourceRect;
+            _boxes[i] = saved;
+            _kept[i] = saved is not null;
+            _skipped[i] = saved is null && step.IsOptional; // left out last time: don't ask again
+        }
+        var missing = Enumerable.Range(0, Steps.Count).FirstOrDefault(i => _boxes[i] is null && !Steps[i].IsOptional, -1);
+        CurrentIndex = Math.Max(0, missing);
     }
 
     public TemplateImage Screenshot { get; private set; }
@@ -90,11 +107,15 @@ public sealed class CalibrationSession
     /// <returns>False (nothing changed) if this isn't an icon step or the image is not the screenshot's size.</returns>
     public bool SetIconSource(TemplateImage? image)
     {
-        if (!CanTakeIconFromElsewhere || (image is not null && image.Size != Screenshot.Size))
+        if (!IsIconStep || (image is not null && image.Size != Screenshot.Size))
         {
             return false;
         }
         _sources[CurrentIndex] = image;
+        if (image is not null)
+        {
+            _kept[CurrentIndex] = false; // the player wants the picture taken again
+        }
         return true;
     }
 
@@ -106,7 +127,7 @@ public sealed class CalibrationSession
     {
         get
         {
-            if (!CanTakeIconFromElsewhere)
+            if (!IsIconStep)
             {
                 return [];
             }
@@ -120,7 +141,7 @@ public sealed class CalibrationSession
     {
         get
         {
-            if (!CanTakeIconFromElsewhere)
+            if (!IsIconStep)
             {
                 return "Recording is only available on an icon step.";
             }
@@ -148,29 +169,11 @@ public sealed class CalibrationSession
 
     public bool IsSkipped(int index) => _skipped[index];
 
-    /// <summary>True if the icon step at <paramref name="index"/> takes its box from anywhere on the screenshot (opt-in; off by default).</summary>
-    public bool IsIconFromElsewhere(int index) => _elsewhere[index];
+    /// <summary>True if step <paramref name="index"/> still has the saved profile's box.</summary>
+    public bool IsKept(int index) => _kept[index];
 
-    /// <summary>True if the current step is an icon step, the only kind that can take its box from elsewhere.</summary>
-    public bool CanTakeIconFromElsewhere => !IsReview && Steps[CurrentIndex].Kind == CalibrationStepKind.Icon;
-
-    /// <summary>
-    /// Opts the current icon step in or out of boxing the icon from outside its search regions (for example the Skills tab,
-    /// when the icon is hard to catch on the buff bar). The search regions stay as they are; only the source of the pixels moves.
-    /// Turning it off clears a box that is no longer allowed.
-    /// </summary>
-    public void SetIconFromElsewhere(bool value)
-    {
-        if (!CanTakeIconFromElsewhere)
-        {
-            return;
-        }
-        _elsewhere[CurrentIndex] = value;
-        if (!value && _boxes[CurrentIndex] is { } box && ValidateFor(CurrentIndex, box) is not null)
-        {
-            _boxes[CurrentIndex] = null;
-        }
-    }
+    /// <summary>True if the current step is an icon step.</summary>
+    public bool IsIconStep => !IsReview && Steps[CurrentIndex].Kind == CalibrationStepKind.Icon;
 
     /// <summary>The current step's box, if drawn.</summary>
     public PixelRect? CurrentBox => IsReview ? null : _boxes[CurrentIndex];
@@ -214,7 +217,7 @@ public sealed class CalibrationSession
         {
             return "There is no step to draw a box for.";
         }
-        return ValidateFor(CurrentIndex, box, checkFixedSize: false);
+        return ValidateFor(CurrentIndex, box);
     }
 
     /// <summary>Sets the current step's box. Returns an error message, or null if it was accepted.</summary>
@@ -225,20 +228,21 @@ public sealed class CalibrationSession
         {
             _boxes[CurrentIndex] = box;
             _skipped[CurrentIndex] = false;
-            _fixed[CurrentIndex] = false;
+            _kept[CurrentIndex] = false;
         }
         return error;
     }
 
     /// <summary>
-    /// True while keeping the icon-size box square (default). Icons are square, so the edge nudges, the typed size and the
-    /// dragged box of the icon-size step follow it.
+    /// True while keeping an icon's box square (default): icons are square, so the edge nudges and the typed size follow it.
     /// </summary>
     public bool KeepSquare { get; set; } = true;
 
+    private bool Square => IsIconStep && KeepSquare;
+
     /// <summary>
-    /// The size every icon is cropped at: the icon-size step's box if the player has set one in this run, else the existing
-    /// profile's icon size, else <c>default</c> (not positive: unknown).
+    /// The size every icon is cropped at: that of the first icon box drawn in this run, else the saved profile's, else
+    /// what the game's layout rules give for this client and UI size.
     /// </summary>
     public PixelSize IconSize
     {
@@ -246,102 +250,79 @@ public sealed class CalibrationSession
         {
             for (var i = 0; i < Steps.Count; i++)
             {
-                if (Steps[i].Kind == CalibrationStepKind.IconSize && _boxes[i] is { } box)
+                if (Steps[i].Kind == CalibrationStepKind.Icon && !_kept[i] && _boxes[i] is { } box)
                 {
                     return box.Size;
                 }
             }
-            return _existing?.IconSize ?? default;
+            return _existing is { IconSize.IsPositive: true } ? _existing.IconSize : ExpectedIconSize;
+        }
+    }
+
+    /// <summary>An icon is as big as a quickslot cell, which the layout rules give for any client and UI size.</summary>
+    public PixelSize ExpectedIconSize
+    {
+        get
+        {
+            var side = (int)Math.Round(
+                UiLayout.CellSize * (UiLayout.Scale(Screenshot.Size, Key.UiScale) ?? 1), MidpointRounding.AwayFromZero);
+            return new PixelSize(side, side);
         }
     }
 
     /// <summary>
-    /// True if the current step takes a FIXED-SIZE box of exactly <see cref="IconSize"/> that the player places and nudges instead
-    /// of drawing: an icon step with a known icon size, not set to "draw freely" and not boxed from elsewhere.
+    /// Places the current icon step's box centered on pixel (<paramref name="x"/>, <paramref name="y"/>) (a click), at the
+    /// size it already has (else <see cref="IconSize"/>), pushed back inside the search region that holds that pixel
+    /// (else the first boxed one), and always inside the screenshot.
     /// </summary>
-    public bool UsesFixedBox => CanTakeIconFromElsewhere && IconSize.IsPositive && !_freeDraw[CurrentIndex] && !_elsewhere[CurrentIndex];
-
-    /// <summary>True if the current icon step is set to free drawing (the "Draw freely" toggle).</summary>
-    public bool IsFreeDraw => !IsReview && _freeDraw[CurrentIndex];
-
-    /// <summary>Turns "draw freely" on or off for the current icon step. Switching to a fixed box drops a box of another size.</summary>
-    public void SetFreeDraw(bool value)
+    /// <returns>An error message, or null if the box was placed. Returns an error if the step is not an icon step.</returns>
+    public string? PlaceIconBox(int x, int y)
     {
-        if (!CanTakeIconFromElsewhere)
+        if (!IsIconStep)
         {
-            return;
+            return "This step isn't an icon.";
         }
-        _freeDraw[CurrentIndex] = value;
-        if (value)
-        {
-            _fixed[CurrentIndex] = false; // a kept box is now just a drawn one
-        }
-        if (!value && _boxes[CurrentIndex] is { } box && box.Size != IconSize)
-        {
-            _boxes[CurrentIndex] = null;
-            _fixed[CurrentIndex] = false;
-        }
+        var box = BoxPlacement.PlaceCentered(CurrentBox?.Size ?? IconSize, x, y, Screenshot.Size);
+        return SetBox(ClampToSearchRegion(box, x, y));
     }
 
-    /// <summary>
-    /// Places the current step's fixed-size box centered on pixel (<paramref name="x"/>, <paramref name="y"/>) (a click), pushed back
-    /// inside the search region that holds that pixel (else the first boxed one), and always inside the screenshot.
-    /// </summary>
-    /// <returns>An error message, or null if the box was placed. Does nothing (returns an error) if the step is not a fixed-box step.</returns>
-    public string? PlaceFixedBox(int x, int y)
-    {
-        if (!UsesFixedBox)
-        {
-            return "This step doesn't use a fixed-size box.";
-        }
-        var box = BoxPlacement.PlaceCentered(IconSize, x, y, Screenshot.Size);
-        return SetFixed(ClampToSearchRegion(box, x, y));
-    }
-
-    /// <summary>Moves the current fixed-size box by (dx, dy), stopping at the search region and the screenshot edge.</summary>
-    public string? MoveFixedBox(int dx, int dy)
-    {
-        if (!UsesFixedBox || _boxes[CurrentIndex] is not { } box)
-        {
-            return null;
-        }
-        var moved = BoxPlacement.Move(box, dx, dy, Screenshot.Size);
-        return SetFixed(ClampToSearchRegion(moved, box.X + box.Width / 2, box.Y + box.Height / 2));
-    }
-
-    /// <summary>Nudges one edge of the current (free or icon-size) box; follows <see cref="KeepSquare"/> on the icon-size step.</summary>
-    public string? NudgeEdge(BoxEdge edge, int delta)
-    {
-        if (IsReview || UsesFixedBox || _boxes[CurrentIndex] is not { } box)
-        {
-            return null;
-        }
-        var next = BoxPlacement.NudgeEdge(box, edge, delta, Screenshot.Size, KeepSquare && Steps[CurrentIndex].Kind == CalibrationStepKind.IconSize);
-        return next == box ? null : SetBox(next);
-    }
-
-    /// <summary>Moves the current (free or icon-size) box as a whole, stopping at the screenshot edge.</summary>
+    /// <summary>Moves the current box as a whole, stopping at the screenshot edge (and an icon at its search region).</summary>
     public string? MoveBox(int dx, int dy)
     {
-        if (IsReview || UsesFixedBox || _boxes[CurrentIndex] is not { } box)
+        if (IsReview || _boxes[CurrentIndex] is not { } box)
         {
             return null;
         }
         var next = BoxPlacement.Move(box, dx, dy, Screenshot.Size);
+        if (IsIconStep)
+        {
+            next = ClampToSearchRegion(next, box.X + box.Width / 2, box.Y + box.Height / 2);
+        }
+        return next == box ? null : SetBox(next);
+    }
+
+    /// <summary>Nudges one edge of the current box; an icon's follows <see cref="KeepSquare"/>.</summary>
+    public string? NudgeEdge(BoxEdge edge, int delta)
+    {
+        if (IsReview || _boxes[CurrentIndex] is not { } box)
+        {
+            return null;
+        }
+        var next = BoxPlacement.NudgeEdge(box, edge, delta, Screenshot.Size, Square);
         return next == box ? null : SetBox(next);
     }
 
     /// <summary>
-    /// Types a size for the current box (icon-size step or a free-drawn box): keeps its top-left corner, and with
-    /// <see cref="KeepSquare"/> on the icon-size step the height follows the width. With no box yet, starts one at the top-left.
+    /// Types a size for the current box: keeps its top-left corner, and with <see cref="KeepSquare"/> on an icon the
+    /// height follows the width. With no box yet, starts one at the top-left.
     /// </summary>
     public string? SetBoxSize(int width, int height)
     {
-        if (IsReview || UsesFixedBox)
+        if (IsReview)
         {
             return null;
         }
-        var square = KeepSquare && Steps[CurrentIndex].Kind == CalibrationStepKind.IconSize;
+        var square = Square;
         var start = _boxes[CurrentIndex] ?? new PixelRect(0, 0, MinBoxSide, MinBoxSide);
         var next = BoxPlacement.Resize(start, width, height, Screenshot.Size, square);
         if (next == start && (width != start.Width || (!square && height != start.Height)))
@@ -349,18 +330,6 @@ public sealed class CalibrationSession
             return $"That size doesn't fit (at least {MinBoxSide}x{MinBoxSide} and inside the {Screenshot.Size} screenshot).";
         }
         return SetBox(next);
-    }
-
-    private string? SetFixed(PixelRect box)
-    {
-        var error = ValidateFor(CurrentIndex, box);
-        if (error is null)
-        {
-            _boxes[CurrentIndex] = box;
-            _skipped[CurrentIndex] = false;
-            _fixed[CurrentIndex] = true;
-        }
-        return error;
     }
 
     private PixelRect ClampToSearchRegion(PixelRect box, int x, int y)
@@ -387,20 +356,24 @@ public sealed class CalibrationSession
         };
     }
 
+    /// <summary>Removes the current box. An optional one is then left out of the profile.</summary>
     public void ClearBox()
     {
         if (!IsReview)
         {
             _boxes[CurrentIndex] = null;
-            _fixed[CurrentIndex] = false;
-            _skipped[CurrentIndex] = false;
+            _kept[CurrentIndex] = false;
+            _skipped[CurrentIndex] = Steps[CurrentIndex].IsOptional;
         }
     }
 
     /// <summary>True if the current step has a box, or is optional (so it can be skipped).</summary>
     public bool CanAdvance => !IsReview && (_boxes[CurrentIndex] is not null || Steps[CurrentIndex].IsOptional);
 
-    /// <summary>Goes to the next step (or the review screen). On an optional step without a box, that skips it.</summary>
+    /// <summary>
+    /// Goes to the next step still to be done, or the review screen when there is none. On an optional step without a
+    /// box, that skips it.
+    /// </summary>
     public bool Next()
     {
         if (!CanAdvance)
@@ -411,7 +384,10 @@ public sealed class CalibrationSession
         {
             _skipped[CurrentIndex] = true;
         }
-        CurrentIndex++;
+        bool ToDo(int i) => _boxes[i] is null && !_skipped[i];
+        var from = CurrentIndex;
+        CurrentIndex = Enumerable.Range(from + 1, Steps.Count - from - 1).Concat(Enumerable.Range(0, from))
+            .FirstOrDefault(ToDo, Steps.Count);
         return true;
     }
 
@@ -424,6 +400,9 @@ public sealed class CalibrationSession
         CurrentIndex--;
         return true;
     }
+
+    /// <summary>Jumps to a step (from the checklist), or to the review screen at <c>Steps.Count</c>.</summary>
+    public void GoTo(int index) => CurrentIndex = Math.Clamp(index, 0, Steps.Count);
 
     /// <summary>Everything wrong with the boxes drawn so far; the profile can be saved when this is empty.</summary>
     public IReadOnlyList<string> FindProblems()
@@ -439,7 +418,7 @@ public sealed class CalibrationSession
                 }
                 continue;
             }
-            var error = ValidateFor(i, box);
+            var error = _kept[i] ? null : ValidateFor(i, box); // a kept box was accepted when it was saved
             if (error is not null)
             {
                 problems.Add($"{Steps[i].Title}: {error}");
@@ -461,44 +440,44 @@ public sealed class CalibrationSession
         }
 
         var regions = new Dictionary<string, PixelRect>(KnownRegions, StringComparer.Ordinal);
-        var iconSize = _existing?.IconSize ?? default;
+        var iconSize = IconSize;
         var templates = new List<IconTemplate>();
         var redone = new HashSet<string>(StringComparer.Ordinal);
 
         for (var i = 0; i < Steps.Count; i++)
         {
             var step = Steps[i];
-            if (_boxes[i] is not { } box)
+            if (step.Kind != CalibrationStepKind.Icon || _kept[i] || _boxes[i] is not { } box)
             {
                 continue;
             }
-            switch (step.Kind)
+            var name = _requirements.Icons.First(icon => icon.IconId == step.Id).DisplayName;
+            var searchIn = step.SearchRegionIds.Where(regions.ContainsKey).ToArray();
+            var crop = ImageAt(i).Crop(box);
+            if (crop.Size != iconSize)
             {
-                case CalibrationStepKind.IconSize:
-                    iconSize = box.Size;
-                    break;
-                case CalibrationStepKind.Icon:
-                    var name = _requirements.Icons.First(icon => icon.IconId == step.Id).DisplayName;
-                    var searchIn = step.SearchRegionIds.Where(regions.ContainsKey).ToArray();
-                    var crop = ImageAt(i).Crop(box);
-                    if (_elsewhere[i] && iconSize.Width > 0 && iconSize.Height > 0 && crop.Size != iconSize)
-                    {
-                        // A skill-window icon is rarely the buff icon's size; match the detector's icon size.
-                        crop = crop.Resize(iconSize.Width, iconSize.Height);
-                    }
-                    templates.Add(new IconTemplate(step.Id, name, searchIn, box, crop));
-                    redone.Add(step.Id);
-                    break;
+                crop = crop.Resize(iconSize.Width, iconSize.Height); // every icon is matched at one size
             }
+            templates.Add(new IconTemplate(step.Id, name, searchIn, box, crop));
+            redone.Add(step.Id);
         }
         if (_existing is not null)
         {
-            templates.AddRange(_existing.Templates.Where(t => !redone.Contains(t.Id)));
+            // Kept pictures, searched wherever their icon can be now that the regions may have changed.
+            foreach (var kept in _existing.Templates.Where(t => !redone.Contains(t.Id)))
+            {
+                var declared = Steps.FirstOrDefault(step => step.Id == kept.Id)?.SearchRegionIds ?? kept.SearchRegionIds;
+                var searchIn = declared.Where(regions.ContainsKey).ToArray();
+                if (searchIn.Length > 0)
+                {
+                    templates.Add(new IconTemplate(kept.Id, kept.Name, searchIn, kept.SourceRect, kept.Image));
+                }
+            }
         }
         return new CalibrationProfile(Key, iconSize, regions, templates);
     }
 
-    private string? ValidateFor(int index, PixelRect box, bool checkFixedSize = true)
+    private string? ValidateFor(int index, PixelRect box)
     {
         if (box.Width < MinBoxSide || box.Height < MinBoxSide)
         {
@@ -507,10 +486,6 @@ public sealed class CalibrationSession
         if (!box.FitsInside(Screenshot.Size))
         {
             return "The box must lie inside the screenshot.";
-        }
-        if (checkFixedSize && _fixed[index] && box.Size != IconSize)
-        {
-            return $"The box is {box.Size}, but the icon size is now {IconSize}: place it again.";
         }
         var step = Steps[index];
         if (step.Kind != CalibrationStepKind.Icon)
@@ -523,10 +498,6 @@ public sealed class CalibrationSession
         if (searched.Length == 0)
         {
             return "Box the region this icon is in first (go back to the earlier steps).";
-        }
-        if (_elsewhere[index])
-        {
-            return null; // opted in: the pixels may come from anywhere on the screenshot
         }
         if (!searched.Any(id => regions[id].Contains(box)))
         {

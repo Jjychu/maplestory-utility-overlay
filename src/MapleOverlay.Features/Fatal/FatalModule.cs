@@ -113,7 +113,7 @@ public sealed class FatalModule : IFeatureModule
 
     public object? CreateWidget() => new FatalWidget { DataContext = Widget };
 
-    public object? CreateSettingsView() => new FatalSettingsView { DataContext = Settings };
+    public object? CreateSettingsView() => new FatalSettingsView(_context) { DataContext = Settings };
 
     private void OnTemplateImagesChanged(object? sender, EventArgs e) => LoadIcon();
 
@@ -175,7 +175,7 @@ public sealed class FatalModule : IFeatureModule
         if ((update.ReachedZero && Settings.PlaySoundAtZero) || update.LeadsReached.Count > 0)
         {
             // One sound even if several alerts fall in the same update (they'd just stack on top of each other).
-            _context.Alerts.Sound.Play();
+            _context.Alerts.Sound.Play(Settings.SoundPath, Settings.SoundVolume);
         }
 
         if (Settings.DisplayMode == FatalDisplayMode.BossFightsOnly && !_bossFight)

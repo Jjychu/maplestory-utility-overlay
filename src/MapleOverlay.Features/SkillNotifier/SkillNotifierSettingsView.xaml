@@ -2,91 +2,125 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:MapleOverlay.Features.SkillNotifier">
-    <!-- Settings page for the skill notifier. DataContext is SkillNotifierSettings. -->
+    <!-- The skill notifier's page. DataContext is SkillNotifierSettings. Theme keys are dynamic: the App provides them. -->
+    <UserControl.Resources>
+        <local:SkillIconConverter x:Key="Icon" />
+        <Style x:Key="Muted" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.Muted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </UserControl.Resources>
     <StackPanel Margin="4">
-        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="Alerts you when a quickslot skill comes off cooldown."
-                   ToolTip="Each skill can show a banner with its icon, play the alert sound and glow around its quickslot cell. Banner, glow and sound are set up on the Alerts page." />
-
-        <TextBlock x:Name="CharacterText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed" />
-
-        <TextBlock Text="Add a skill to watch" Margin="0,0,0,2" />
-        <DockPanel>
-            <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add" Padding="10,3" Margin="8,0,0,0" Click="OnAddClick" />
-            <TextBox x:Name="NewSkillName" VerticalContentAlignment="Center"
-                     ToolTip="A name for the skill" KeyDown="OnNewSkillKeyDown" />
+        <DockPanel Margin="0,0,0,10">
+            <Button x:Name="AddButton" DockPanel.Dock="Right" Content="+ Add skill" VerticalAlignment="Center"
+                    Style="{DynamicResource Primary}" Click="OnAddClick" />
+            <StackPanel>
+                <TextBlock Style="{DynamicResource PageTitle}" Text="Skill notifier" Margin="0" />
+                <TextBlock x:Name="CharacterText" Style="{StaticResource Muted}" Visibility="Collapsed" />
+            </StackPanel>
         </DockPanel>
-        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,8"
-                   Text="Then pick its slot on your quickslot bar." />
-        <Button x:Name="SetupButton" Content="Set up quickslot bar..." Padding="10,3" Margin="0,0,0,8" HorizontalAlignment="Left"
-                Click="OnSetupClick"
-                ToolTip="The app finds your quickslot bar and shows the boxes over the game. Run it again after you change the bar's alignment or length." />
 
-        <WrapPanel Margin="0,0,0,8" Background="Transparent"
-                   ToolTip="A skill set to glow until used stops glowing when you use it, when detection pauses (game minimized or closed, detection off, recalibration), and at the latest after this many seconds, in case the use wasn't seen.">
-            <TextBlock Text="&quot;Glow until used&quot; limit " VerticalAlignment="Center" />
-            <TextBox x:Name="LimitBox" Width="48" Text="{Binding GlowUntilUsedLimitSeconds, UpdateSourceTrigger=LostFocus}"
-                     KeyDown="OnLimitKeyDown" />
-            <TextBlock Text=" seconds (5-600)" VerticalAlignment="Center" />
-        </WrapPanel>
+        <Expander x:Name="BarSection" Style="{DynamicResource CardExpander}">
+            <Expander.Header>
+                <WrapPanel>
+                    <TextBlock Text="Quickslot bar" FontWeight="SemiBold" Margin="0,0,10,0" />
+                    <TextBlock x:Name="BarSummary" Style="{StaticResource Muted}" />
+                </WrapPanel>
+            </Expander.Header>
+            <ContentControl x:Name="BarHost" Focusable="False" />
+        </Expander>
 
-        <TextBlock x:Name="NoSkillsText" Foreground="Gray" Margin="0,0,0,4" Text="No skills watched yet." />
-        <ItemsControl x:Name="SkillList" ItemsSource="{Binding Skills}">
+        <StackPanel x:Name="SharedSection">
+            <TextBlock Text="For all skills" Style="{StaticResource Muted}" Margin="0,4,0,6" />
+            <ContentControl x:Name="BannerHost" Focusable="False" />
+            <ContentControl x:Name="GlowHost" Focusable="False" />
+        </StackPanel>
+
+        <TextBlock Text="Skills" Style="{StaticResource Muted}" Margin="0,4,0,6" />
+        <TextBlock x:Name="NoSkillsText" Style="{StaticResource Muted}" Text="No skills watched yet. Add one with the button above." />
+        <ItemsControl x:Name="SkillList" ItemsSource="{Binding Skills}" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border BorderBrush="#40808080" BorderThickness="1" CornerRadius="3" Padding="8" Margin="0,0,0,8">
-                        <StackPanel>
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="Remove" Padding="10,3" Margin="8,0,0,0" Tag="{Binding}" Click="OnRemoveClick" />
-                                <Button DockPanel.Dock="Right" Content="Test" Padding="10,3" Margin="8,0,0,0" Tag="{Binding}" Click="OnTestClick"
-                                        ToolTip="Fire this skill's alerts now" />
-                                <TextBox Text="{Binding Name}" VerticalContentAlignment="Center"
-                                         ToolTip="The skill's name" />
-                            </DockPanel>
-                            <DockPanel Margin="0,4,0,4">
-                                <Button DockPanel.Dock="Right" Content="Pick slot..." Padding="10,3" Margin="8,0,0,0" Tag="{Binding}" Click="OnPickSlotClick" />
-                                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="DarkOrange" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsCalibrated}" Value="True">
-                                                    <Setter Property="Foreground" Value="Gray" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </DockPanel>
+                    <Expander Style="{DynamicResource CardExpander}">
+                        <Expander.Header>
                             <WrapPanel>
-                                <CheckBox Content="Banner" IsChecked="{Binding ShowBanner}" Margin="0,0,12,0" />
-                                <CheckBox Content="Sound" IsChecked="{Binding PlaySound}" Margin="0,0,12,0" />
-                                <CheckBox Content="Glow around the cell" IsChecked="{Binding Glow}" />
-                            </WrapPanel>
-                            <!-- Everything about the glow: greyed out while the skill's glow is off. -->
-                            <StackPanel IsEnabled="{Binding Glow}">
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Style.Triggers>
-                                            <Trigger Property="IsEnabled" Value="False">
-                                                <Setter Property="Opacity" Value="0.45" />
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
-                                <WrapPanel Margin="0,6,0,0">
-                                    <TextBlock Text="Glow style " VerticalAlignment="Center" />
-                                    <ComboBox Width="240" Margin="0,0,12,0" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
-                                              DisplayMemberPath="Label" SelectedValuePath="Value"
-                                              SelectedValue="{Binding GlowStyleChoice}" />
-                                    <CheckBox Content="Glow until used" IsChecked="{Binding GlowUntilUsed}" VerticalAlignment="Center"
-                                              ToolTip="Keep glowing until you use the skill, instead of for the glow length on the Alerts page. Stops at the latest after the limit above." />
+                                <DockPanel Width="230" Margin="0,0,8,0">
+                                    <Border DockPanel.Dock="Left" Width="30" Height="30" Margin="0,0,8,0" CornerRadius="4"
+                                            Background="{DynamicResource Theme.Bg}" VerticalAlignment="Center">
+                                        <Image Source="{Binding Icon, Converter={StaticResource Icon}}" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="✎" Style="{DynamicResource Plain}"
+                                                    ToolTip="Rename" Click="OnRenameClick" />
+                                            <Grid>
+                                                <TextBlock x:Name="NameText" Text="{Binding Name}" FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <TextBox x:Name="NameBox" Visibility="Collapsed" MaxLength="60"
+                                                         Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
+                                                         KeyDown="OnNameKeyDown" LostKeyboardFocus="OnNameLostFocus" />
+                                            </Grid>
+                                        </DockPanel>
+                                        <WrapPanel>
+                                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="11" MaxWidth="150">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Theme.Warn}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCalibrated}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Theme.Muted}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <Button Content="Change" FontSize="11" Padding="4,0" Style="{DynamicResource Plain}"
+                                                    Foreground="{DynamicResource Theme.AccentBright}" Tag="{Binding}"
+                                                    Click="OnPickSlotClick" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                                <WrapPanel VerticalAlignment="Center">
+                                    <CheckBox Content="Banner" Style="{DynamicResource Chip}" IsChecked="{Binding ShowBanner}" Margin="0,2,4,2" />
+                                    <CheckBox Content="Sound" Style="{DynamicResource Chip}" IsChecked="{Binding PlaySound}" Margin="0,2,4,2" />
+                                    <CheckBox Content="Glow" Style="{DynamicResource Chip}" IsChecked="{Binding Glow}" Margin="0,2,8,2" />
+                                    <Button Content="Test" Tag="{Binding}" Click="OnTestClick" ToolTip="Fire this skill's alerts now" />
                                 </WrapPanel>
-                                <WrapPanel Margin="0,6,0,0">
-                                    <TextBlock Text="Glow colour " VerticalAlignment="Center" />
-                                    <Border Width="18" Height="18" BorderBrush="Gray" BorderThickness="1" Background="{Binding GlowColor}" Margin="0,0,4,0" />
-                                    <TextBox Text="{Binding GlowColor}" Width="72" Margin="0,0,6,0" VerticalContentAlignment="Center" ToolTip="#RRGGBB" />
-                                    <ItemsControl ItemsSource="{x:Static local:SkillNotifierSettingsView.PresetColors}" VerticalAlignment="Center">
+                            </WrapPanel>
+                        </Expander.Header>
+
+                        <StackPanel>
+                            <!-- This skill's own sound. -->
+                            <StackPanel IsEnabled="{Binding PlaySound}">
+                                <WrapPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Sound" Width="90" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding SoundPath, Converter={x:Static local:SoundName.Converter}, TargetNullValue=Built-in}"
+                                               Width="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <Button Content="Choose file" Tag="{Binding}" Click="OnChooseSoundClick" Margin="0,0,6,0" />
+                                    <Button Content="Built-in" Tag="{Binding}" Click="OnBuiltInSoundClick" Margin="0,0,6,0" />
+                                    <Button Content="▶" Tag="{Binding}" Click="OnPlaySoundClick" ToolTip="Play it" />
+                                </WrapPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Volume" Width="90" VerticalAlignment="Center" />
+                                    <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding SoundVolume, StringFormat=P0}" />
+                                    <Slider Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                            SmallChange="0.05" Value="{Binding SoundVolume}" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </StackPanel>
+
+                            <StackPanel IsEnabled="{Binding Glow}">
+                                <WrapPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Glow style" Width="90" VerticalAlignment="Center" />
+                                    <ComboBox Width="220" Margin="0,0,12,0" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
+                                              DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding GlowStyleChoice}" />
+                                    <CheckBox Content="Glow until used" Style="{DynamicResource Switch}" IsChecked="{Binding GlowUntilUsed}"
+                                              VerticalAlignment="Center"
+                                              ToolTip="Keep glowing until you use the skill. Stops at the latest after the limit under Glow." />
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Colour" Width="90" VerticalAlignment="Center" />
+                                    <ItemsControl ItemsSource="{x:Static local:SkillNotifierSettingsView.PresetColors}" Focusable="False">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <WrapPanel />
@@ -94,18 +128,39 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Button Width="18" Height="18" Margin="2" Padding="0" Background="{Binding}" Tag="{Binding}"
-                                                        ToolTip="{Binding}" Click="OnPresetColorClick" />
+                                                <Button Width="20" Height="20" Margin="2" Background="{Binding}" Tag="{Binding}"
+                                                        ToolTip="{Binding}" Click="OnColorClick" Template="{DynamicResource Swatch}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <ItemsControl x:Name="RecentList" Focusable="False" Margin="8,0,0,0" Loaded="OnRecentLoaded">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Width="20" Height="20" Margin="2" Background="{Binding}" Tag="{Binding}"
+                                                        ToolTip="Recent: {Binding}" Click="OnColorClick" Template="{DynamicResource Swatch}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="Wheel..." Margin="8,0,8,0" Tag="{Binding}" Click="OnWheelClick" />
+                                    <Border Width="20" Height="20" CornerRadius="10" BorderBrush="{DynamicResource Theme.Text}"
+                                            BorderThickness="2" Background="{Binding GlowColor}" VerticalAlignment="Center"
+                                            ToolTip="{Binding GlowColor}" />
                                 </WrapPanel>
-                                <Button Content="Reset glow style and colour" Padding="10,3" Margin="0,6,0,0" HorizontalAlignment="Left"
-                                        Tag="{Binding}" Click="OnResetGlowClick"
-                                        ToolTip="Back to the Alerts page's glow style and the default colour" />
                             </StackPanel>
+
+                            <DockPanel Margin="0,8,0,0" LastChildFill="False">
+                                <Button DockPanel.Dock="Right" Content="Remove skill" Style="{DynamicResource DangerButton}"
+                                        Tag="{Binding}" Click="OnRemoveClick" />
+                                <Button Content="Reset glow" Tag="{Binding}" Click="OnResetGlowClick" IsEnabled="{Binding Glow}"
+                                        ToolTip="Back to the glow style for all skills and the default colour" />
+                            </DockPanel>
                         </StackPanel>
-                    </Border>
+                    </Expander>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>

@@ -65,6 +65,9 @@ internal sealed class CharacterStore
     /// <summary>The module's data for whichever character is active.</summary>
     public ICharacterData DataFor(string moduleId) => new Data(this, moduleId);
 
+    /// <summary>Every character's saved data for a module.</summary>
+    public IEnumerable<ISettingsSection> SectionsFor(string moduleId) => _list.Characters.Select(c => SectionOf(c.Id, moduleId)).ToList();
+
     public void Select(string id)
     {
         if (id != _list.ActiveId && _list.Characters.Any(c => c.Id == id))
@@ -74,14 +77,15 @@ internal sealed class CharacterStore
         }
     }
 
-    /// <summary>Adds a character, empty or with a copy of the active one's data, and switches to it.</summary>
-    public Character Create(string name, bool copyActive)
+    /// <summary>Adds a character, empty or with a copy of another one's data, and switches to it.</summary>
+    /// <param name="copyFromId">The character to copy; null or unknown starts empty.</param>
+    public Character Create(string name, string? copyFromId = null)
     {
-        var source = _list.ActiveId;
+        var source = _list.Characters.Any(c => c.Id == copyFromId) ? copyFromId : null;
         var character = new Character { Id = $"character-{_list.NextNumber++}", Name = Clean(name) };
         foreach (var moduleId in _moduleIds)
         {
-            var data = copyActive ? SectionOf(source, moduleId).Get<Dictionary<string, JsonElement>>() : [];
+            var data = source is null ? [] : SectionOf(source, moduleId).Get<Dictionary<string, JsonElement>>();
             SectionOf(character.Id, moduleId).Set(data);
         }
         _list.Characters.Add(character);

@@ -34,6 +34,32 @@ internal sealed class WidgetLayout(ISettingsSection section)
     private PixelRect _client;
 
     /// <summary>
+    /// The Fatal tracker starts centred just above the player's HP bar: the game anchors that bar 678 UI units from
+    /// the right edge and 55 from the bottom (measured on the 720p and 1440p screenshots).
+    /// </summary>
+    internal static PixelPoint AboveHpBar(PixelRect client)
+    {
+        const int size = 48, gap = 6;
+        var ui = Math.Max(1.0, client.Height / 768.0);
+        return new PixelPoint(
+            Math.Max(0, (int)Math.Round(client.Width - 678 * ui) - size / 2),
+            Math.Max(0, (int)Math.Round(client.Height - 55 * ui) - size - gap));
+    }
+
+    /// <summary>A copy of the saved layout, to put back with <see cref="Restore"/>.</summary>
+    public LayoutData Snapshot() => _section.Get<LayoutData>();
+
+    public void Restore(LayoutData snapshot) => _section.Set(snapshot);
+
+    /// <summary>Forgets every saved position and size: everything goes back to its default spot.</summary>
+    public void Reset()
+    {
+        var data = _section.Get<LayoutData>();
+        data.Widgets.Clear();
+        _section.Set(data);
+    }
+
+    /// <summary>
     /// The game's client area is this big now: positions are read and saved for it from here on. An empty size
     /// (minimized or missing game) is ignored. The first size becomes the layout's base and is saved once; a size
     /// that an older entry (no size of its own) lies outside of can't be where it was saved, so it is passed over.
@@ -68,6 +94,10 @@ internal sealed class WidgetLayout(ISettingsSection section)
         if (TryGetPosition(moduleId) is { } saved)
         {
             return saved;
+        }
+        if (moduleId == "fatal" && !_client.IsEmpty)
+        {
+            return AboveHpBar(_client);
         }
         var data = _section.Get<LayoutData>();
         var slot = new PixelPoint(DefaultMargin, DefaultMargin + Math.Max(0, index) * DefaultStep);

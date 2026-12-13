@@ -447,7 +447,12 @@ public class SkillNotifierModuleTests
             view.Measure(new Size(500, 2000));
             view.Arrange(new Rect(0, 0, 500, 2000));
             view.UpdateLayout();
-            var reset = Descendants(view).OfType<Button>().Single(b => Equals(b.Content, "Reset glow style and colour"));
+            foreach (var card in Descendants(view).OfType<Expander>().ToList())
+            {
+                card.IsExpanded = true; // a closed card builds nothing
+            }
+            view.UpdateLayout();
+            var reset = Descendants(view).OfType<Button>().Single(b => Equals(b.Content, "Reset glow"));
             Assert.True(reset.IsEnabled);
 
             skill.Glow = false;

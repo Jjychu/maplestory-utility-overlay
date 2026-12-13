@@ -20,8 +20,8 @@ public class CalibrationSessionTests
             [new IconRequirement("skill-r", "Skill R", [KnownRegions.Quickslots])]),
     ]);
 
-    private static CalibrationSession NewSession(CalibrationRequirements? requirements = null, CalibrationProfile? existing = null, bool onlyMissing = false) =>
-        new(Images.Gradient(200, 100), "default", requirements ?? Fatal, existing, onlyMissing);
+    private static CalibrationSession NewSession(CalibrationRequirements? requirements = null, CalibrationProfile? existing = null) =>
+        new(Images.Gradient(200, 100), "default", requirements ?? Fatal, existing);
 
     private static void Complete(CalibrationSession s, bool skipFavorites = true)
     {
@@ -36,27 +36,25 @@ public class CalibrationSessionTests
             Assert.Null(s.SetBox(new PixelRect(120, 10, 50, 20)));
             Assert.True(s.Next());
         }
-        Assert.Null(s.SetBox(new PixelRect(5, 5, 12, 12))); // icon size
-        Assert.True(s.Next());
-        Assert.Null(s.SetBox(new PixelRect(20, 12, 10, 10))); // fatal icon inside buff bar
+        Assert.Null(s.SetBox(new PixelRect(20, 12, 12, 12))); // fatal icon inside buff bar; its size is the icon size
         Assert.True(s.Next());
     }
 
     [Fact]
-    public void Steps_are_regions_then_icon_size_then_icons()
+    public void Steps_are_regions_then_icons()
     {
         var steps = CalibrationSteps.Build(FatalAndSkills);
 
         Assert.Equal(
             [("buff-bar", CalibrationStepKind.Region), ("buff-favorites", CalibrationStepKind.Region), ("quickslots", CalibrationStepKind.Region),
-             ("icon-size", CalibrationStepKind.IconSize), ("fatal", CalibrationStepKind.Icon), ("skill-r", CalibrationStepKind.Icon)],
+             ("fatal", CalibrationStepKind.Icon), ("skill-r", CalibrationStepKind.Icon)],
             steps.Select(s => (s.Id, s.Kind)));
         Assert.True(steps[1].IsOptional);
         Assert.False(steps[0].IsOptional);
     }
 
     [Fact]
-    public void Nothing_required_means_no_steps_not_even_icon_size()
+    public void Nothing_required_means_no_steps()
     {
         Assert.Empty(CalibrationSteps.Build(CalibrationRequirements.None));
     }
@@ -66,7 +64,7 @@ public class CalibrationSessionTests
     {
         var step = CalibrationSteps.Build(Fatal).Single(s => s.Kind == CalibrationStepKind.Icon);
 
-        Assert.Contains("undarkened", step.Instructions);
+        Assert.Contains("undarkened", step.Tips);
         Assert.Contains("Buff bar or Buff favorites", step.Instructions);
     }
 
@@ -86,7 +84,7 @@ public class CalibrationSessionTests
         Assert.False(profile.Regions.ContainsKey(KnownRegions.BuffFavorites));
         var template = profile.FindTemplate("fatal")!;
         Assert.Equal(["buff-bar"], template.SearchRegionIds);
-        Assert.Equal(new PixelRect(20, 12, 10, 10), template.SourceRect);
+        Assert.Equal(new PixelRect(20, 12, 12, 12), template.SourceRect);
         Assert.True(template.Image.PixelsEqual(s.Screenshot.Crop(template.SourceRect)));
         Assert.True(profile.FindGaps(Fatal).IsComplete);
     }
@@ -135,8 +133,6 @@ public class CalibrationSessionTests
         s.SetBox(new PixelRect(10, 10, 100, 20));
         s.Next();
         s.Next();
-        s.SetBox(new PixelRect(5, 5, 12, 12));
-        s.Next();
 
         var error = s.SetBox(new PixelRect(150, 60, 10, 10)); // outside the buff bar
 
@@ -150,8 +146,6 @@ public class CalibrationSessionTests
             [new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true)],
             [new IconRequirement("x", "X", [KnownRegions.BuffFavorites])]));
         s.Next(); // skip favorites
-        s.SetBox(new PixelRect(5, 5, 12, 12));
-        s.Next();
 
         Assert.Contains("Box the region", s.SetBox(new PixelRect(20, 12, 10, 10)));
     }
@@ -161,17 +155,11 @@ public class CalibrationSessionTests
     {
         var s = NewSession();
         Complete(s);
-        s.Back();
-        s.Back();
-        s.Back();
-        s.Back(); // buff bar again
-        Assert.Equal(0, s.CurrentIndex);
+        s.GoTo(0);
         s.SetBox(new PixelRect(100, 50, 50, 20));
-        while (!s.IsReview)
-        {
-            s.Next();
-        }
+        s.Next();
 
+        Assert.True(s.IsReview); // everything else was done already
         Assert.Contains(s.FindProblems(), p => p.StartsWith("Fatal icon"));
         Assert.Throws<InvalidOperationException>(s.BuildProfile);
     }
@@ -191,22 +179,26 @@ public class CalibrationSessionTests
     }
 
     [Fact]
-    public void Only_missing_asks_for_what_the_existing_profile_lacks_and_keeps_the_rest()
+    public void An_existing_profile_is_filled_in_and_the_run_starts_at_what_it_lacks()
     {
         var first = NewSession();
         Complete(first);
         var existing = first.BuildProfile();
 
-        var second = new CalibrationSession(Images.Gradient(200, 100), "default", FatalAndSkills, existing, onlyMissing: true);
+        var second = new CalibrationSession(Images.Gradient(200, 100), "default", FatalAndSkills, existing);
 
-        Assert.Equal(["quickslots", "skill-r"], second.Steps.Select(s => s.Id));
+        Assert.Equal("quickslots", second.CurrentStep!.Id);
+        Assert.True(second.IsKept(0));
+        Assert.True(second.IsSkipped(1)); // favorites were left out last time
         second.SetBox(new PixelRect(100, 60, 80, 30));
         second.Next();
+        Assert.Equal("skill-r", second.CurrentStep!.Id); // fatal is kept
         second.SetBox(new PixelRect(110, 70, 10, 10));
         second.Next();
+        Assert.True(second.IsReview);
         var merged = second.BuildProfile();
 
-        Assert.Equal(new PixelSize(12, 12), merged.IconSize);
+        Assert.Equal(new PixelSize(10, 10), merged.IconSize); // the box just drawn sets it
         Assert.Equal(new PixelRect(10, 10, 100, 20), merged.Regions[KnownRegions.BuffBar]);
         Assert.NotNull(merged.FindTemplate("fatal"));
         Assert.NotNull(merged.FindTemplate("skill-r"));
@@ -214,19 +206,52 @@ public class CalibrationSessionTests
     }
 
     [Fact]
-    public void A_full_run_over_an_existing_profile_replaces_its_templates_but_keeps_unrelated_ones()
+    public void A_kept_icon_is_not_cut_again_from_the_new_screenshot_until_it_is_redrawn()
+    {
+        var first = NewSession();
+        Complete(first);
+        var existing = first.BuildProfile();
+        var fresh = Solid(200, 100, 77);
+
+        var s = new CalibrationSession(fresh, "default", Fatal, existing);
+        Assert.Equal(0, s.CurrentIndex); // nothing missing
+        s.Next();
+        Assert.True(s.IsReview);
+        Assert.True(s.BuildProfile().FindTemplate("fatal")!.Image.PixelsEqual(existing.FindTemplate("fatal")!.Image));
+
+        s.GoTo(2);
+        s.SetBox(new PixelRect(30, 12, 12, 12));
+        s.Next();
+
+        Assert.True(s.IsReview);
+        Assert.True(s.BuildProfile().FindTemplate("fatal")!.Image.PixelsEqual(fresh.Crop(new PixelRect(30, 12, 12, 12))));
+    }
+
+    [Fact]
+    public void Clearing_a_kept_optional_region_leaves_it_out()
+    {
+        var first = NewSession();
+        Complete(first, skipFavorites: false);
+        var s = NewSession(existing: first.BuildProfile());
+
+        s.GoTo(1);
+        s.ClearBox();
+
+        Assert.False(s.BuildProfile().Regions.ContainsKey(KnownRegions.BuffFavorites));
+    }
+
+    [Fact]
+    public void Unrelated_templates_and_regions_of_an_existing_profile_are_kept()
     {
         var withSkills = new CalibrationSession(Images.Gradient(200, 100), "default", FatalAndSkills);
         withSkills.SetBox(new PixelRect(10, 10, 100, 20)); withSkills.Next();
         withSkills.Next();
         withSkills.SetBox(new PixelRect(100, 60, 80, 30)); withSkills.Next();
-        withSkills.SetBox(new PixelRect(5, 5, 12, 12)); withSkills.Next();
         withSkills.SetBox(new PixelRect(20, 12, 10, 10)); withSkills.Next();
         withSkills.SetBox(new PixelRect(110, 70, 10, 10)); withSkills.Next();
         var existing = withSkills.BuildProfile();
 
         var fatalOnly = new CalibrationSession(Images.Gradient(200, 100), "default", Fatal, existing);
-        Complete(fatalOnly);
         var result = fatalOnly.BuildProfile();
 
         Assert.NotNull(result.FindTemplate("skill-r"));
@@ -240,9 +265,10 @@ public class CalibrationSessionTests
             new ProfileKey(new PixelSize(300, 200), "default"), new PixelSize(10, 10),
             new Dictionary<string, PixelRect> { [KnownRegions.BuffBar] = new(0, 0, 50, 20) }, []);
 
-        var s = NewSession(existing: other, onlyMissing: true);
+        var s = NewSession(existing: other);
 
-        Assert.Equal(4, s.Steps.Count);
+        Assert.Null(s.CurrentBox);
+        Assert.False(s.IsKept(0));
     }
 
     [Fact]
@@ -253,111 +279,6 @@ public class CalibrationSessionTests
 
     private static TemplateImage Solid(int w, int h, byte v) =>
         new(w, h, Enumerable.Repeat(v, w * h * 4).ToArray());
-
-    // Icon steps: buff bar 10,10,100x20; icon size 12x12; skills-tab icon at 150,60 (outside the bar).
-    private static void CompleteUpToIcon(CalibrationSession s)
-    {
-        s.SetBox(new PixelRect(10, 10, 100, 20)); s.Next();
-        s.Next(); // skip favorites
-        s.SetBox(new PixelRect(5, 5, 12, 12)); s.Next();
-    }
-
-    [Fact]
-    public void Icon_outside_the_search_regions_is_rejected_by_default()
-    {
-        var s = NewSession();
-        CompleteUpToIcon(s);
-
-        Assert.False(s.IsIconFromElsewhere(s.CurrentIndex));
-        Assert.Contains("must lie inside", s.SetBox(new PixelRect(150, 60, 20, 20)));
-        Assert.Null(s.CurrentBox);
-    }
-
-    [Fact]
-    public void Opting_in_allows_a_box_outside_but_still_inside_the_screenshot_and_big_enough()
-    {
-        var s = NewSession();
-        CompleteUpToIcon(s);
-        s.SetIconFromElsewhere(true);
-
-        Assert.Null(s.SetBox(new PixelRect(150, 60, 20, 20)));
-        Assert.NotNull(s.SetBox(new PixelRect(190, 60, 20, 20))); // off the screenshot
-        Assert.NotNull(s.SetBox(new PixelRect(150, 60, 2, 2)));   // too small
-    }
-
-    [Fact]
-    public void Opting_in_is_only_for_icon_steps_and_turning_it_off_clears_an_outside_box()
-    {
-        var s = NewSession();
-        Assert.False(s.CanTakeIconFromElsewhere);
-        s.SetIconFromElsewhere(true); // region step: ignored
-        Assert.False(s.IsIconFromElsewhere(0));
-
-        CompleteUpToIcon(s);
-        Assert.True(s.CanTakeIconFromElsewhere);
-        s.SetIconFromElsewhere(true);
-        s.SetBox(new PixelRect(150, 60, 20, 20));
-        s.SetIconFromElsewhere(false);
-
-        Assert.Null(s.CurrentBox);
-    }
-
-    [Fact]
-    public void Elsewhere_icon_keeps_buff_regions_as_search_regions_and_is_resampled_to_the_icon_size()
-    {
-        var s = NewSession();
-        CompleteUpToIcon(s);
-        s.SetIconFromElsewhere(true);
-        var box = new PixelRect(150, 60, 24, 24);
-        Assert.Null(s.SetBox(box));
-        s.Next();
-
-        var template = s.BuildProfile().FindTemplate("fatal")!;
-
-        Assert.Equal(["buff-bar"], template.SearchRegionIds);
-        Assert.Equal(box, template.SourceRect);
-        Assert.Equal(new PixelSize(12, 12), template.Image.Size);
-    }
-
-    [Fact]
-    public void Elsewhere_icon_of_the_right_size_is_stored_unchanged_and_default_icons_are_never_resampled()
-    {
-        var s = NewSession();
-        CompleteUpToIcon(s);
-        s.SetIconFromElsewhere(true);
-        s.SetBox(new PixelRect(150, 60, 12, 12));
-        s.Next();
-        var same = s.BuildProfile().FindTemplate("fatal")!;
-        Assert.True(same.Image.PixelsEqual(s.Screenshot.Crop(same.SourceRect)));
-
-        var strict = NewSession();
-        Complete(strict);
-        Assert.Equal(new PixelSize(10, 10), strict.BuildProfile().FindTemplate("fatal")!.Image.Size); // 10x10 box, 12x12 icon size
-    }
-
-    [Fact]
-    public void Elsewhere_template_survives_saving_and_loading()
-    {
-        var s = NewSession();
-        CompleteUpToIcon(s);
-        s.SetIconFromElsewhere(true);
-        s.SetBox(new PixelRect(150, 60, 24, 24));
-        s.Next();
-        var profile = s.BuildProfile();
-        var dir = Path.Combine(Path.GetTempPath(), "mo-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            CalibrationProfileFiles.Save(profile, dir);
-            var loaded = CalibrationProfileFiles.Load(dir);
-            var t = loaded.FindTemplate("fatal")!;
-            Assert.Equal(new PixelRect(150, 60, 24, 24), t.SourceRect);
-            Assert.True(t.Image.PixelsEqual(profile.FindTemplate("fatal")!.Image));
-        }
-        finally
-        {
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
-        }
-    }
 
     [Fact]
     public void Resize_of_a_solid_image_stays_solid_both_up_and_down()
@@ -401,16 +322,16 @@ public class CalibrationSessionTests
     {
         var s = NewSession();
         Complete(s);
-        var before = s.BoxAt(3);
+        var before = s.BoxAt(2);
         var fresh = Solid(200, 100, 77);
 
         Assert.True(s.ReplaceScreenshot(fresh));
 
-        Assert.Equal(4, s.Steps.Count);
-        Assert.Equal(before, s.BoxAt(3));
+        Assert.Equal(3, s.Steps.Count);
+        Assert.Equal(before, s.BoxAt(2));
         Assert.True(s.IsReview);
         Assert.Empty(s.FindProblems());
-        Assert.True(s.BuildProfile().FindTemplate("fatal")!.Image.PixelsEqual(fresh.Crop(new PixelRect(20, 12, 10, 10))));
+        Assert.True(s.BuildProfile().FindTemplate("fatal")!.Image.PixelsEqual(fresh.Crop(new PixelRect(20, 12, 12, 12))));
     }
 
     [Fact]
@@ -432,8 +353,6 @@ public class CalibrationSessionTests
         Assert.Null(session.SetBox(new PixelRect(10, 10, 100, 20))); // buff bar
         session.Next();
         session.Next(); // skip favorites
-        Assert.Null(session.SetBox(new PixelRect(5, 5, 12, 12))); // icon size
-        session.Next();
         Assert.Equal("fatal", session.CurrentStep!.Id);
         return session;
     }
@@ -514,17 +433,16 @@ public class CalibrationSessionTests
         AtFatalStep(out var s);
 
         Assert.Contains("Record", s.CurrentStep!.Instructions);
-        Assert.Contains("first frame", s.CurrentStep.Instructions);
+        Assert.Contains("first frame", s.CurrentStep.Tips);
     }
 
     [Fact]
-    public void Fatal_step_comes_after_the_buff_regions_and_icon_size()
+    public void Fatal_step_comes_after_the_buff_regions()
     {
         var ids = CalibrationSteps.Build(Fatal).Select(x => x.Id).ToList();
 
         Assert.True(ids.IndexOf("fatal") > ids.IndexOf("buff-bar"));
         Assert.True(ids.IndexOf("fatal") > ids.IndexOf("buff-favorites"));
-        Assert.True(ids.IndexOf("fatal") > ids.IndexOf("icon-size"));
     }
 
     [Fact]
@@ -557,7 +475,7 @@ public class CalibrationSessionTests
     {
         AtFatalStep(out var s);
         Assert.Null(s.RecordingBlockedReason);
-        s.Back(); s.Back(); s.Back(); // icon size, favorites, buff bar
+        s.Back(); s.Back(); // favorites, buff bar
         s.ClearBox();
         // Fatal step can't be reached without the bar; the reason mentions the buff bar when asked on the icon step with no regions.
         Assert.False(s.Next());
@@ -569,7 +487,6 @@ public class CalibrationSessionTests
         var s = NewSession();
         s.SetBox(new PixelRect(10, 10, 100, 20)); s.Next();
         s.SetBox(new PixelRect(120, 10, 50, 20)); s.Next();
-        s.SetBox(new PixelRect(5, 5, 12, 12)); s.Next();
 
         Assert.Equal(2, s.RecordingRegions.Count);
         Assert.Null(s.RecordingBlockedReason);

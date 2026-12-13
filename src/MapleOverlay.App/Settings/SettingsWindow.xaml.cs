@@ -1,13 +1,19 @@
 using System.Windows;
+using System.Windows.Controls;
+using MapleOverlay.App.Tray;
+using MapleOverlay.Core;
 
 namespace MapleOverlay.App.Settings;
 
 /// <summary>
-/// The settings shell. Hosts the pages it is given, then the App-level pages from <see cref="AppSettingsPages"/>;
+/// The app's window. Hosts the pages it is given, then the App-level pages from <see cref="AppSettingsPages"/>;
 /// it doesn't know about modules or the store.
 /// </summary>
 public partial class SettingsWindow : Window
 {
+    private Func<CharacterMenu>? _characters;
+    private bool _filling;
+
     internal SettingsWindow(IReadOnlyList<SettingsPage> pages)
         : this(pages, AppSettingsPages.Shared)
     {
@@ -18,20 +24,86 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(appPages);
         InitializeComponent();
+        Theme.DarkTheme.Apply(this);
         pages = [.. pages, .. appPages.CreatePages()];
         PageList.ItemsSource = pages;
         if (pages.Count > 0)
         {
             PageList.SelectedIndex = 0;
         }
+        PageList.SelectionChanged += (_, _) => PageScroller.ScrollToTop();
+        CharacterBox.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && CharacterBox.SelectedItem is ComboBoxItem { Tag: string id })
+            {
+                _characters?.Invoke().Select(id);
+            }
+        };
     }
 
-    /// <summary>Selects the page with this title, if there is one.</summary>
-    internal void SelectPage(string title)
+    /// <summary>Selects the page with this title, if there is one, and opens <paramref name="section"/> on it.</summary>
+    internal void SelectPage(string title, string? section = null)
     {
         if (PageList.ItemsSource is IEnumerable<SettingsPage> pages && pages.FirstOrDefault(p => p.Title == title) is { } page)
         {
             PageList.SelectedItem = page;
+            if (section is not null && page.Content is ISectionedSettingsView view)
+            {
+                // After layout, so there is something to scroll to.
+                Dispatcher.BeginInvoke(() => view.ShowSection(section), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
         }
+    }
+
+    /// <summary>Shows the character picker above the pages.</summary>
+    internal void SetCharacters(Func<CharacterMenu> characters)
+    {
+        _characters = characters ?? throw new ArgumentNullException(nameof(characters));
+        CharacterRow.Visibility = Visibility.Visible;
+        RefreshCharacters();
+    }
+
+    /// <summary>The characters or the active one changed.</summary>
+    internal void RefreshCharacters()
+    {
+        if (_characters?.Invoke() is not { } menu)
+        {
+            return;
+        }
+        _filling = true;
+        CharacterBox.Items.Clear();
+        foreach (var (id, name) in menu.Characters)
+        {
+            CharacterBox.Items.Add(new ComboBoxItem { Content = name, Tag = id, IsSelected = id == menu.ActiveId });
+        }
+        _filling = false;
+    }
+
+    /// <summary>A feature was switched on or off somewhere else.</summary>
+    internal void RefreshSwitches()
+    {
+        foreach (var page in PageList.Items.OfType<SettingsPage>())
+        {
+            page.Switch?.Refresh();
+        }
+    }
+
+    private void OnCharacterMoreClick(object sender, RoutedEventArgs e)
+    {
+        if (_characters?.Invoke() is not { } menu)
+        {
+            return;
+        }
+        var context = new ContextMenu { PlacementTarget = CharacterMore };
+        void Add(string text, Action action, bool enabled = true)
+        {
+            var item = new MenuItem { Header = text, IsEnabled = enabled };
+            item.Click += (_, _) => action();
+            context.Items.Add(item);
+        }
+        Add("New character...", menu.New);
+        Add("Rename...", menu.Rename);
+        Add("Delete...", menu.Delete, menu.Characters.Count > 1);
+        context.IsOpen = true;
     }
 }

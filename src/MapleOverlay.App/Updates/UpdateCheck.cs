@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
-using System.Windows;
 using System.Windows.Threading;
-using MapleOverlay.App.Overlay;
 using MapleOverlay.Core.Settings;
 
 namespace MapleOverlay.App.Updates;
@@ -70,19 +68,35 @@ internal static class UpdateCheck
         }
     }
 
+    /// <summary>The "Check now" button: one check, whatever the launch setting says.</summary>
+    public static async Task<UpdateResult> CheckNowAsync()
+    {
+        var failed = false;
+        using var http = GitHubReleaseSource.CreateHttpClient(UpdateChecker.DefaultTimeout);
+        var update = await new UpdateChecker(new GitHubReleaseSource(http), CurrentVersion, UpdateChecker.DefaultTimeout, message =>
+        {
+            failed = true;
+            Trace.TraceWarning(message);
+        }).CheckAsync();
+        return new UpdateResult(update, failed && update is null);
+    }
+
     /// <summary>The prompt text shown for <paramref name="update"/>.</summary>
     internal static string PromptText(AvailableUpdate update) =>
         $"MapleOverlay {update.Latest} is available (you have {update.Current}).\n\n"
-        + "Open the download page in your browser? MapleOverlay won't download or install anything itself.";
+        + "\"Download\" opens the download page in your browser. MapleOverlay won't download or install anything itself.";
 
     private static void Prompt(AvailableUpdate update)
     {
-        var answer = TopmostMessageBox.Show(
-            PromptText(update), "MapleOverlay update", MessageBoxButton.YesNo, MessageBoxImage.Information);
-        if (answer != MessageBoxResult.Yes)
+        if (Theme.AppDialog.Ask("MapleOverlay update", PromptText(update), "Download", "Later"))
         {
-            return;
+            OpenPage(update);
         }
+    }
+
+    /// <summary>Opens the release page in the player's browser.</summary>
+    internal static void OpenPage(AvailableUpdate update)
+    {
         try
         {
             Process.Start(new ProcessStartInfo(update.PageUrl) { UseShellExecute = true });

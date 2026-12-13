@@ -11,15 +11,15 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Fatal tracker:** when the Fatal buff appears, shows a 30-second countdown to the next trigger, with optional sound alerts.
 - **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound and/or a glow around its quickslot.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For the Fatal tracker you draw a few boxes on a screenshot of your game once per resolution.
-- **Characters:** keep a different set of watched skills for each character and switch from the tray.
-- **Quick menu:** press Ctrl + `/` in game to switch characters, turn things on and off or open settings without leaving for the tray. You can change the key.
+- **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu.
+- **Quick menu:** press Ctrl + `/` in game to switch characters, turn things on and off or open the app without leaving the game. You can change the key.
 - **Edit layout:** drag and resize the widgets and the alert banner where you want them.
 
 Early version: the Fatal tracker and skill notifier are built and have been tested in game. The rebuff reminder is planned and not built yet.
 
 ### Administrator rights (optional)
 
-The app runs without them. MapleStory blocks most keys from apps without administrator rights, so the quick menu hotkey you choose may do nothing in game; Ctrl + `/` still works. To use other keys, such as F6, choose **Always start as administrator**, or **Ask me whether to run as administrator**, under **Settings > General > Quick menu**. Windows asks for permission each time the app starts that way. It does nothing extra with those rights: it still only reads the screen and listens for your hotkey.
+The app runs without them. MapleStory blocks most keys from apps without administrator rights, so the quick menu hotkey you choose may do nothing in game; Ctrl + `/` still works. To use other keys, such as F6, choose **Always start as administrator**, or **Ask me whether to run as administrator**, under **General > Quick menu**. Windows asks for permission each time the app starts that way. It does nothing extra with those rights: it still only reads the screen and listens for your hotkey.
 
 ## Requirements
 
@@ -33,11 +33,11 @@ There is no player release yet. For now, build from source (see [Build from sour
 ## First-time setup
 
 1. Start the game in windowed or borderless mode, then start MapleOverlay (with `dotnet run` or the published `MapleOverlay.exe`, see Build from source). Its icon appears in the system tray.
-2. Right-click the tray icon and choose **Calibrate...**. Follow the wizard and draw boxes around the regions and icons it asks for on the screenshot of your game.
-3. In the tray, turn on the modules you want under **Modules**.
-4. For the skill notifier, under **Settings... > Skill notifier** choose **Set up quickslot bar...** and check that the boxes over the game sit on your quickslots. Then add skills and pick each one's slot.
-5. With more than one character, add them under **Characters** in the tray and switch there.
-6. Use **Edit layout** in the tray to move and resize the widgets and the banner.
+2. Click the tray icon to open MapleOverlay. **Home** shows what still needs doing; press **Calibrate** and follow the wizard, drawing boxes on the screenshot of your game.
+3. Turn features on or off with the switches in the sidebar.
+4. For the skill notifier, open **Skill notifier**, set up the quickslot bar there (check that the boxes over the game sit on your quickslots), then **+ Add skill**.
+5. With more than one character, add them with the **⋯** button above the sidebar.
+6. Use **Edit layout** (Home, tray or quick menu) to move and resize the widgets and the banner.
 
 Calibration is needed again if you change resolution or UI scale (watched skills keep working). If you change your quickslot bar's alignment or length, run the quickslot bar setup again.
 

@@ -505,19 +505,19 @@ public class GlowStyleTests
     }
 
     [Fact]
-    public void Alerts_page_saves_the_style_and_the_test_glow_uses_it()
+    public void The_glow_card_saves_the_style_and_the_test_glow_uses_it()
     {
         StaThread.Run(() =>
         {
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             var fake = new FakeAlertServices();
-            var view = new AlertsSettingsView(settings, fake);
+            var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
             Assert.Equal(GlowStyle.SoftGlow, view.GlowStyleBox.SelectedValue);
 
             view.GlowStyleBox.SelectedValue = GlowStyle.Radiate;
             Assert.Equal(GlowStyle.Radiate, settings.Get<AlertSettings>().GlowStyle);
 
-            view.TestFlash.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+            view.Test.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(GlowStyle.Radiate, Assert.Single(fake.GlowStyles));
         });
     }
@@ -569,53 +569,46 @@ public class SoundServiceTests
         }
     }
 
-    private static (SoundService Service, InMemorySettingsSection Settings, RecordingBackend Backend) Make(bool fileExists = true)
+    private static (SoundService Service, RecordingBackend Backend) Make(bool fileExists = true)
     {
-        var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
         var backend = new RecordingBackend();
-        return (new SoundService(settings, backend, _ => fileExists), settings, backend);
+        return (new SoundService(backend, _ => fileExists), backend);
     }
 
     [Fact]
     public void Plays_the_default_at_the_volume()
     {
-        var (service, settings, backend) = Make();
-        settings.Set(new AlertSettings { Volume = 0.4 });
-        service.Play();
+        var (service, backend) = Make();
+        service.Play(volume: 0.4);
         Assert.Equal(["default 0.4"], backend.Calls);
     }
 
     [Fact]
     public void Plays_the_custom_file_when_it_exists()
     {
-        var (service, settings, backend) = Make();
-        settings.Set(new AlertSettings { Volume = 0.5, CustomSoundPath = "my.wav" });
-        service.Play();
+        var (service, backend) = Make();
+        service.Play("my.wav", 0.5);
         Assert.Equal(["file my.wav 0.5"], backend.Calls);
     }
 
     [Fact]
     public void Falls_back_to_the_default_when_the_file_is_missing_or_fails()
     {
-        var (missing, s1, b1) = Make(fileExists: false);
-        s1.Set(new AlertSettings { CustomSoundPath = "gone.wav" });
-        missing.Play();
-        Assert.Single(b1.Calls);
-        Assert.StartsWith("default", b1.Calls[0]);
+        var (missing, b1) = Make(fileExists: false);
+        missing.Play("gone.wav");
+        Assert.StartsWith("default", Assert.Single(b1.Calls));
 
-        var (failing, s2, b2) = Make();
+        var (failing, b2) = Make();
         b2.FailFile = true;
-        s2.Set(new AlertSettings { CustomSoundPath = "bad.mp3" });
-        failing.Play();
+        failing.Play("bad.mp3");
         Assert.StartsWith("default", Assert.Single(b2.Calls));
     }
 
     [Fact]
     public void Silent_volume_plays_nothing()
     {
-        var (service, settings, backend) = Make();
-        settings.Set(new AlertSettings { Volume = 0 });
-        service.Play();
+        var (service, backend) = Make();
+        service.Play(volume: 0);
         Assert.Empty(backend.Calls);
     }
 }
@@ -641,30 +634,23 @@ public class AlertWindowAndSettingsViewTests
     }
 
     [Fact]
-    public void Settings_view_saves_changes_and_test_buttons_fire_alerts()
+    public void The_banner_card_saves_changes_and_its_buttons_work()
     {
         StaThread.Run(() =>
         {
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             var fake = new FakeAlertServices();
-            var view = new AlertsSettingsView(settings, fake);
+            var edits = 0;
+            var view = new BannerSettingsCard(settings, fake, () => edits++);
             Assert.Equal(0, settings.SaveCount); // loading doesn't save
 
             view.Placement.SelectedItem = BannerPlacement.BottomLeft;
-            view.Volume.Value = 0.3;
-            view.SoundPath.Text = " custom.wav ";
-            var saved = settings.Get<AlertSettings>();
-            Assert.Equal(BannerPlacement.BottomLeft, saved.BannerPlacement);
-            Assert.Equal(0.3, saved.Volume);
-            Assert.Equal("custom.wav", saved.CustomSoundPath);
+            Assert.Equal(BannerPlacement.BottomLeft, settings.Get<AlertSettings>().BannerPlacement);
+            Assert.Equal("Bottom left, 4 s", view.Summary.Text);
 
-            view.TestBanner.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
-            view.TestFlash.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
-            view.TestSound.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal((1, 1, 1), (fake.Banners.Count, fake.Flashes, fake.Sounds));
-            view.TestAll.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal((2, 2, 2), (fake.Banners.Count, fake.Flashes, fake.Sounds));
-            Assert.All(fake.Glows, g => Assert.Equal((AlertsSettingsView.DefaultTestTarget, AlertColor.DefaultGlow), g));
+            view.Test.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+            view.Edit.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal((1, 1), (fake.Banners.Count, edits));
         });
     }
 
@@ -674,10 +660,11 @@ public class AlertWindowAndSettingsViewTests
         StaThread.Run(() =>
         {
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
-            var view = new AlertsSettingsView(settings, new FakeAlertServices());
-            Assert.Equal(("4 s", "3 s", "60%", "50 ms", "70%"),
-                (view.BannerSecondsValue.Text, view.GlowLengthValue.Text, view.GlowStrengthValue.Text,
-                    view.GlowStopFadeValue.Text, view.VolumeValue.Text));
+            var fake = new FakeAlertServices();
+            var banner = new BannerSettingsCard(settings, fake, () => { });
+            var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
+            Assert.Equal(("4 s", "3 s", "60%", "50 ms"),
+                (banner.BannerSecondsValue.Text, view.GlowLengthValue.Text, view.GlowStrengthValue.Text, view.GlowStopFadeValue.Text));
 
             view.FlashMilliseconds.Value = 2500;
             view.GlowStopFade.Value = 0;
@@ -689,7 +676,7 @@ public class AlertWindowAndSettingsViewTests
     }
 
     [Fact]
-    public void Each_group_resets_only_its_own_settings()
+    public void Each_card_resets_only_its_own_settings()
     {
         StaThread.Run(() =>
         {
@@ -703,34 +690,28 @@ public class AlertWindowAndSettingsViewTests
                 FlashIntensity = 0.9,
                 GlowStyle = GlowStyle.Orbit,
                 GlowStopFadeMilliseconds = 400,
-                Volume = 0.2,
-                CustomSoundPath = "my.wav",
             };
             var defaults = new AlertSettings();
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             settings.Set(changed);
-            var view = new AlertsSettingsView(settings, new FakeAlertServices());
+            var fake = new FakeAlertServices();
+            var banner = new BannerSettingsCard(settings, fake, () => { });
+            var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
             var click = new System.Windows.RoutedEventArgs(Button.ClickEvent);
 
-            view.ResetGlow.RaiseEvent(click);
+            view.Reset.RaiseEvent(click);
             var saved = settings.Get<AlertSettings>();
             Assert.Equal(
                 (defaults.FlashMilliseconds, defaults.FlashIntensity, defaults.GlowStyle, defaults.GlowStopFadeMilliseconds),
                 (saved.FlashMilliseconds, saved.FlashIntensity, saved.GlowStyle, saved.GlowStopFadeMilliseconds));
-            Assert.Equal((9, 0.2, "my.wav"), (saved.BannerSeconds, saved.Volume, saved.CustomSoundPath));
+            Assert.Equal(9, saved.BannerSeconds);
             Assert.Equal("50 ms", view.GlowStopFadeValue.Text);
 
-            view.ResetBanner.RaiseEvent(click);
+            banner.Reset.RaiseEvent(click);
             saved = settings.Get<AlertSettings>();
             Assert.Equal(
                 (defaults.BannerPlacement, defaults.BannerSeconds, defaults.BannerCombine, defaults.BannerRepeat),
                 (saved.BannerPlacement, saved.BannerSeconds, saved.BannerCombine, saved.BannerRepeat));
-            Assert.Equal((0.2, "my.wav"), (saved.Volume, saved.CustomSoundPath));
-
-            view.ResetSound.RaiseEvent(click);
-            saved = settings.Get<AlertSettings>();
-            Assert.Equal((defaults.Volume, (string?)null), (saved.Volume, saved.CustomSoundPath));
-            Assert.Equal("", view.SoundPath.Text);
         });
     }
 
@@ -759,9 +740,9 @@ public class AlertWindowAndSettingsViewTests
         {
             var fake = new FakeAlertServices();
             var target = new MapleOverlay.Core.ClientRect(10, 20, 30, 30);
-            var view = new AlertsSettingsView(new InMemorySettingsSection(AlertSettings.SectionKey), fake, () => target);
+            var view = new GlowSettingsCard(new InMemorySettingsSection(AlertSettings.SectionKey), fake, () => target);
 
-            view.TestFlash.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+            view.Test.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
 
             Assert.Equal(target, Assert.Single(fake.Glows).Target);
         });

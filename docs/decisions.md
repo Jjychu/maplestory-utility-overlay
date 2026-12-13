@@ -2,6 +2,9 @@
 
 ## Status
 
+- **Built (awaiting an in-game check):** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)): one dark style; a window with a character picker, Home, the two features with switches, and General; per-skill and Fatal sounds; banner and glow settings on the Skill notifier page with the bar setup inline; a shorter tray; a reworked quick menu; a new calibration wizard without the icon-size step; edit-layout Reset/Cancel; debug cell readings and debug screenshots. The `Sample` module is gone. Older entries below that mention the Alerts page, the tray's Modules menu or the icon-size step describe the app before this.
+- **Next:** check the redesign in game (the checklist's "Redesigned screens" section).
+
 - **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p, plus 13 layout frames at other sizes added 2026-12-13; see its README).
   - T6: calibration profile model and store (`CalibrationProfile`, `IconTemplate`, per resolution + UI scale), requirement merging from enabled modules, hand-written dev profiles in `dev/calibration-profiles/` and the crop tool `tools/MapleOverlay.DevProfileTool`.
 - **Built:** T4 settings store: `%AppData%/MapleOverlay/settings.json` (`SettingsStore` in Core) with global sections and one section per module, exposed as `IModuleContext.Settings`; settings shell window in App.
@@ -244,6 +247,8 @@
 | 2026-12-12 | The wizard drops the icon-size step, free drawing and "icon from another part of the screen"; the Fatal box sets the icon size | Fatal is the only icon, so the size step repeated it; a Skills-tab Fatal icon never matched in game | Keeping a separate measuring step |
 | 2026-12-12 | The quickslot bar is set up inside the Skill notifier page; the separate window goes | One fewer window, next to the skills it affects | Keeping the popup |
 | 2026-12-12 | Debug screenshots are saved as two local PNGs (clean and marked up), also from the quick menu using the frame at the hotkey press | The clean one can become a test fixture; opening a window would miss the moment | One marked-up image; a button in settings only |
+| 2026-12-12 | On first start after the redesign, the old shared volume and custom sound are copied to every skill and to Fatal; a saved "only during boss fights" becomes "always on" | Nothing changes in how alerts sound; the option can't work yet | Starting every sound at its default; keeping a setting that can't be chosen |
+| 2026-12-12 | A Fatal icon that was never dragged now defaults to just above the HP bar, for existing users too | A widget that was never placed has no saved spot to keep | Writing the old default into existing settings |
 
 ## Known issues
 

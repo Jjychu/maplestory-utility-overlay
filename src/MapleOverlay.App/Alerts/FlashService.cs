@@ -241,15 +241,7 @@ internal sealed class FlashService : IFlashService
         }
 
         var scale = window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
-        root.Children.Add(style switch
-        {
-            GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale),
-            GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(color, glow, target, scale),
-            GlowStyle.RadiateSquarePulse => GlowVisuals.BuildRadiateSquarePulse(color, glow, target, scale),
-            GlowStyle.Orbit => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 1),
-            GlowStyle.OrbitTwin => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 2),
-            _ => BuildGlow(color, glow, scale),
-        });
+        root.Children.Add(BuildVisual(style, color, glow, target, scale));
 
         var intensity = current.FlashIntensity;
         // Unfocused (another app in front): the normal fixed length, so an "until used" glow can't linger over it.
@@ -275,7 +267,18 @@ internal sealed class FlashService : IFlashService
         root.BeginAnimation(UIElement.OpacityProperty, animation);
     }
 
-    /// <summary>The style to draw: the caller's (e.g. a skill's own choice), else the one on the Alerts page.</summary>
+    /// <summary>One glow's look in <paramref name="style"/>, without its fade; also the settings card's preview.</summary>
+    internal static UIElement BuildVisual(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double scale) => style switch
+    {
+        GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale),
+        GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(color, glow, target, scale),
+        GlowStyle.RadiateSquarePulse => GlowVisuals.BuildRadiateSquarePulse(color, glow, target, scale),
+        GlowStyle.Orbit => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 1),
+        GlowStyle.OrbitTwin => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 2),
+        _ => BuildGlow(color, glow, scale),
+    };
+
+    /// <summary>The style to draw: the caller's (e.g. a skill's own choice), else the player's default.</summary>
     internal static GlowStyle ResolveStyle(GlowStyle? requested, AlertSettings settings) =>
         requested is { } style && Enum.IsDefined(style) ? style : settings.GlowStyle;
 

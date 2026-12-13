@@ -1,4 +1,4 @@
-using MapleOverlay.Features.Sample;
+using MapleOverlay.Features.Fatal;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.Features.Tests;
@@ -12,7 +12,7 @@ public class ArchitectureTests
     public void Features_reference_only_Core()
     {
         var violations = ArchitectureRules.ForbiddenProjectDependencies(
-            typeof(SampleModule).Assembly, FeaturesRoot, "MapleOverlay.Core");
+            typeof(FatalModule).Assembly, FeaturesRoot, "MapleOverlay.Core");
 
         Assert.Empty(violations);
     }
@@ -20,7 +20,7 @@ public class ArchitectureTests
     [Fact]
     public void Features_do_not_reference_each_other()
     {
-        var violations = ArchitectureRules.CrossFeatureDependencies(typeof(SampleModule).Assembly, FeaturesRoot);
+        var violations = ArchitectureRules.CrossFeatureDependencies(typeof(FatalModule).Assembly, FeaturesRoot);
 
         Assert.Empty(violations);
     }
@@ -28,7 +28,7 @@ public class ArchitectureTests
     [Fact]
     public void Every_feature_type_lives_in_a_feature_folder()
     {
-        var stray = typeof(SampleModule).Assembly.GetTypes()
+        var stray = typeof(FatalModule).Assembly.GetTypes()
             .Where(t => t.Namespace == FeaturesRoot && !IsCompilerGenerated(t))
             .Select(t => t.FullName)
             .ToArray();

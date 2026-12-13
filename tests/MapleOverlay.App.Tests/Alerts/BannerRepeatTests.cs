@@ -159,13 +159,13 @@ public class BannerRepeatTests
     }
 
     [Fact]
-    public void Settings_page_saves_the_repeat_choice_and_test_repeat_uses_one_key()
+    public void The_banner_card_saves_the_repeat_choice_and_test_repeat_uses_one_key()
     {
         StaThread.Run(() =>
         {
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             var fake = new FakeAlertServices();
-            var view = new AlertsSettingsView(settings, fake);
+            var view = new BannerSettingsCard(settings, fake, () => { });
             Assert.Equal(BannerRepeat.SidewaysOverlap, view.RepeatBox.SelectedValue);
 
             view.RepeatBox.SelectedValue = BannerRepeat.Counter;

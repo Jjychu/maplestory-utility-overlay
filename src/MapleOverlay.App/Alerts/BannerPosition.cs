@@ -57,6 +57,18 @@ internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layou
         layout.SetScale(LayoutKey, scale, new PixelPoint(anchor.Rect.X, anchor.Rect.Y), area);
     }
 
+    public BannerPlacement Placement => alerts.Get<AlertSettings>().BannerPlacement;
+
+    public void SetPlacement(BannerPlacement placement)
+    {
+        var settings = alerts.Get<AlertSettings>();
+        if (settings.BannerPlacement != placement)
+        {
+            settings.BannerPlacement = placement;
+            alerts.Set(settings);
+        }
+    }
+
     /// <summary>Saves the dragged spot (top-left of the placeholder, client-area pixels) and switches to the custom placement.</summary>
     /// <param name="area">The game's client area the spot is in.</param>
     public void MoveTo(PixelPoint topLeft, PixelRect area = default)
@@ -101,6 +113,14 @@ internal sealed class BannerEditItem(BannerPosition position) : IEditLayoutItem
     public void Moved(PixelPoint topLeft) => position.MoveTo(topLeft, _area);
 
     public void Resized(double scale) => position.ResizeTo(scale, _area);
+
+    public Action Snapshot()
+    {
+        var placement = position.Placement;
+        return () => position.SetPlacement(placement);
+    }
+
+    public void Reset() => position.SetPlacement(new AlertSettings().BannerPlacement);
 
     /// <summary>A plain dark square standing in for a skill icon in the placeholder.</summary>
     internal static TemplateImageData PlaceholderIcon()

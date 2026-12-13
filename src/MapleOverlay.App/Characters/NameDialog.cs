@@ -1,9 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
+using MapleOverlay.App.Theme;
 
 namespace MapleOverlay.App.Characters;
 
-/// <summary>Asks for a character's name. Topmost, so it is in front of the game.</summary>
+/// <summary>Asks for a name. Topmost, so it is in front of the game.</summary>
 internal sealed class NameDialog : Window
 {
     private readonly TextBox _name;
@@ -16,25 +17,22 @@ internal sealed class NameDialog : Window
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Topmost = true;
+        DarkTheme.Apply(this);
 
         _name = new TextBox { Text = initial, MaxLength = CharacterStore.MaxNameLength };
-        var ok = new Button { Content = "OK", MinWidth = 80, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
-        ok.Click += (_, _) => DialogResult = true;
-        var cancel = new Button { Content = "Cancel", MinWidth = 80, IsCancel = true };
+        var save = AppDialog.Button("Save", "Primary");
+        save.IsDefault = true;
+        save.Click += (_, _) => DialogResult = true;
+        var cancel = AppDialog.Button("Cancel", null);
+        cancel.IsCancel = true;
         Content = new StackPanel
         {
-            Margin = new Thickness(16),
+            Margin = new Thickness(18),
             Children =
             {
                 new TextBlock { Text = "Name (stays on this PC)", Margin = new Thickness(0, 0, 0, 4) },
                 _name,
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Margin = new Thickness(0, 12, 0, 0),
-                    Children = { ok, cancel },
-                },
+                AppDialog.Buttons(cancel, save),
             },
         };
         ContentRendered += (_, _) =>

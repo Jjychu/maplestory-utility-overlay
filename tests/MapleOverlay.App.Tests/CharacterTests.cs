@@ -61,7 +61,7 @@ public sealed class CharacterTests : IDisposable
         var (module, characters, bus) = Start(Store());
         var first = module.Settings.AddSkill("First")!;
 
-        var second = characters.Create("Second", copyActive: false);
+        var second = characters.Create("Second");
         Assert.Empty(module.Settings.Skills);
         var other = module.Settings.AddSkill("Other")!;
         Assert.NotEqual(first.Id, other.Id);
@@ -84,7 +84,7 @@ public sealed class CharacterTests : IDisposable
         var (module, characters, _) = Start(Store());
         module.Settings.AddSkill("Ultimate");
 
-        characters.Create("Alt", copyActive: true);
+        characters.Create("Alt", copyFromId: "character-1");
         Assert.Equal(["Ultimate"], Names(module));
         module.Settings.AddSkill("Extra");
 
@@ -97,7 +97,7 @@ public sealed class CharacterTests : IDisposable
     {
         var (module, characters, _) = Start(Store());
         module.Settings.AddSkill("First");
-        var second = characters.Create("Second", copyActive: false);
+        var second = characters.Create("Second");
         characters.Rename(second.Id, "Renamed");
         Assert.Equal("Renamed", characters.Active.Name);
 

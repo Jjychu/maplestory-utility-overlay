@@ -59,10 +59,10 @@ public sealed class QuickMenuTests
             new ModuleEnablement(new InMemorySettingsSection()), new WidgetLayout(new InMemorySettingsSection()),
             new StubGameWindowTracker(GameWindowState.NotFound), new NoView());
         var characters = new CharacterMenu(
-            [("a", "Main"), ("b", "A rather long alternate character name")], "b", picked.Add, () => { }, () => { }, () => { }, () => { });
+            [("a", "Main"), ("b", "A rather long alternate character name")], "b", picked.Add, () => { }, () => { }, () => { });
         return QuickMenuContents.Build(
             characters, overlay, new PipelineMenu("Running", true, () => { }, false, () => { }),
-            () => { }, () => { }, () => { }, () => { });
+            () => { }, () => { }, () => { });
     }
 
     [Fact]
@@ -209,12 +209,12 @@ public sealed class QuickMenuTests
         {
             var section = new InMemorySettingsSection(QuickMenuSettings.SectionKey);
             var view = new QuickMenuSettingsView(section, new FakeElevation());
-            Assert.True(view.NeverAdmin!.IsChecked);
+            Assert.Equal(0, view.AtStartup!.SelectedIndex);
 
-            view.AskAdmin!.IsChecked = true;
+            view.AtStartup.SelectedIndex = 1;
             Assert.True(section.Get<QuickMenuSettings>().AskToRunAsAdmin);
 
-            view.AlwaysAdmin!.IsChecked = true;
+            view.AtStartup.SelectedIndex = 2;
             Assert.False(section.Get<QuickMenuSettings>().AskToRunAsAdmin);
             view.Choose(Key.F6, ModifierKeys.None);
 

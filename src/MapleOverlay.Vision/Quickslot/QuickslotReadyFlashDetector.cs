@@ -4,6 +4,12 @@ using MapleOverlay.Core.Events;
 
 namespace MapleOverlay.Vision.Quickslot;
 
+/// <summary>One watched cell as last seen.</summary>
+/// <param name="Brightness">Its mean grey level (the ready flash is found on this).</param>
+/// <param name="ReadyLevel">Its level while ready, once known.</param>
+/// <param name="Ready">It showed the ready flash and hasn't been seen used since.</param>
+public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, double Brightness, double? ReadyLevel, bool Ready);
+
 /// <summary>
 /// Watches the player's chosen quickslot cells and publishes <see cref="SkillReady"/> when one shows the
 /// bright white ready flash. Each cell's mean grey level is tracked frame to frame: the flash fires once
@@ -29,6 +35,11 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     }
 
     public string Id => DetectorId;
+
+    private IReadOnlyList<QuickslotCellReading> _readings = [];
+
+    /// <summary>What the last frame showed of each watched cell, for the debug view. Replaced whole every frame.</summary>
+    public IReadOnlyList<QuickslotCellReading> LastCells => Volatile.Read(ref _readings);
 
     /// <summary>
     /// Only the quickslot region. The watched skill icons are declared by the module that lets the player
@@ -57,6 +68,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             return;
         }
 
+        var readings = new List<QuickslotCellReading>(config.Cells.Count);
         foreach (var cell in config.Cells)
         {
             var state = _states[cell.SkillId];
@@ -68,6 +80,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
             var mean = QuickslotBrightness.MeanGrey(frame, cell.Box);
             var threshold = config.ThresholdFor(cell);
+            readings.Add(new QuickslotCellReading(cell.SkillId, cell.Box, mean, state.ReadyLevel ?? cell.ReadyLevel, state.Ready));
             if (mean >= threshold)
             {
                 if (state.Armed)
@@ -89,6 +102,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 TrackUse(frame, cell, state, config, events);
             }
         }
+        Volatile.Write(ref _readings, readings);
     }
 
     /// <summary>

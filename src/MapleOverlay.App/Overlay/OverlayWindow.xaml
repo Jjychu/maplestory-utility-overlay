@@ -14,12 +14,14 @@
     <Grid x:Name="Root">
         <Border x:Name="EditTint" Background="#40000000" BorderBrush="#FFFFA500" BorderThickness="2" Visibility="Collapsed" />
         <Border x:Name="EditBanner" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
-                Margin="0,12,0,0" Padding="12,6" CornerRadius="4" Background="#E0202020">
+                Margin="0,12,0,0" Padding="12,8" CornerRadius="10" Background="#F217191E" BorderBrush="#343842" BorderThickness="1">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Foreground="White" VerticalAlignment="Center"
-                           Text="Edit layout: drag widgets and the alert banner to move them, drag the corner handle to resize." />
-                <Button x:Name="DoneButton" Content="Done" Margin="12,0,0,0" Padding="10,2" Focusable="False"
-                        Click="OnDoneClick" />
+                <TextBlock Foreground="#E8E9EC" VerticalAlignment="Center" Margin="0,0,6,0"
+                           Text="Drag to move, drag the corner to resize." />
+                <Button Content="Reset positions" Margin="8,0,0,0" Focusable="False" Click="OnResetClick" />
+                <Button Content="Cancel" Margin="8,0,0,0" Focusable="False" Click="OnCancelClick" />
+                <Button x:Name="DoneButton" Content="Done" Margin="8,0,0,0" Focusable="False" Click="OnDoneClick"
+                        Style="{DynamicResource Primary}" />
             </StackPanel>
         </Border>
         <!-- Widgets (and the banner placeholder) draw over the instructions bar, so one under it can still be dragged. -->

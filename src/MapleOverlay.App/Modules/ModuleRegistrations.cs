@@ -1,4 +1,3 @@
-using MapleOverlay.Features.Sample;
 
 namespace MapleOverlay.App.Modules;
 
@@ -7,7 +6,6 @@ internal static class ModuleRegistrations
 {
     public static void RegisterAll(ModuleRegistry registry)
     {
-        registry.Register(new SampleModule());
         registry.Register(new MapleOverlay.Features.Fatal.FatalModule());
         registry.Register(new MapleOverlay.Features.SkillNotifier.SkillNotifierModule());
     }

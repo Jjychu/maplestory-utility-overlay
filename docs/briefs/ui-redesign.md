@@ -86,4 +86,4 @@ One dark theme (maple orange accent, no light option) shared by every window, me
 
 ## Open questions
 
-- Whether the expected icon size matches the game at non-whole UI scales (check against the fixtures).
+- Settled: an icon is as big as a quickslot cell (32 px × UI scale), which the layout fixtures already verify, so the box starts at that size.

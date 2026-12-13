@@ -95,18 +95,6 @@ public class BoxPlacementTests
     }
 
     [Fact]
-    public void SquareFromDrag_GrowsInTheDragDirectionAndIsLimitedByTheImage()
-    {
-        Assert.Equal(new PixelRect(50, 50, 21, 21), BoxPlacement.SquareFromDrag(50, 50, 70, 60, Bounds));
-        Assert.Equal(new PixelRect(30, 30, 21, 21), BoxPlacement.SquareFromDrag(50, 50, 30, 40, Bounds));
-        var nearBottom = BoxPlacement.SquareFromDrag(50, 90, 120, 95, Bounds);
-        Assert.Equal(10, nearBottom.Width);
-        Assert.Equal(10, nearBottom.Height);
-        Assert.True(nearBottom.FitsInside(Bounds));
-        Assert.Equal(new PixelRect(7, 7, 1, 1), BoxPlacement.SquareFromDrag(7, 7, 7, 7, Bounds));
-    }
-
-    [Fact]
     public void Step_IsOneOrFiveWithShift()
     {
         Assert.Equal(1, BoxPlacement.Step(false));

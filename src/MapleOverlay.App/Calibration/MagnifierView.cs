@@ -16,7 +16,7 @@ internal sealed class MagnifierView : FrameworkElement
     private static readonly Pen CrossPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0x4D, 0xA6, 0xFF)), 1));
 
     /// <summary>Side of the view in WPF units.</summary>
-    public const double ViewSize = 300;
+    public const double ViewSize = 220;
 
     private BitmapSource? _image;
     private (int X, int Y) _center;

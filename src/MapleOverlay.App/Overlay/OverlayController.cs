@@ -52,6 +52,20 @@ internal interface IOverlayView
 
     /// <summary>The player clicked "Done" on the overlay while editing the layout.</summary>
     event EventHandler? EditDoneRequested;
+
+    /// <summary>The player clicked "Cancel": put back what editing changed.</summary>
+    event EventHandler? EditCancelRequested
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>The player clicked "Reset positions".</summary>
+    event EventHandler? EditResetRequested
+    {
+        add { }
+        remove { }
+    }
 }
 
 internal sealed class WidgetMovedEventArgs(string moduleId, PixelPoint position) : EventArgs
@@ -107,6 +121,11 @@ internal sealed class OverlayController : IDisposable
 
     public bool IsEditingLayout { get; private set; }
 
+    /// <summary>Raised after a module was turned on or off.</summary>
+    public event EventHandler? ModuleEnabledChanged;
+
+    private Action? _undoEdits;
+
     /// <summary>Raised after edit-layout mode is turned on or off.</summary>
     public event EventHandler? EditLayoutChanged;
 
@@ -121,12 +140,22 @@ internal sealed class OverlayController : IDisposable
         _view.WidgetMoved += OnWidgetMoved;
         _view.WidgetResized += OnWidgetResized;
         _view.EditDoneRequested += OnEditDoneRequested;
+        _view.EditCancelRequested += OnEditCancelRequested;
+        _view.EditResetRequested += OnEditResetRequested;
         _tracker.Changed += OnGameWindowChanged;
         FollowClientSize(_tracker.State);
         _view.ShowGameWindow(_tracker.State);
-        foreach (var module in _registry.Modules.Where(m => _enablement.IsEnabled(m.Id)))
+        foreach (var module in _registry.Modules)
         {
-            Activate(module);
+            if (_enablement.IsEnabled(module.Id))
+            {
+                Activate(module);
+            }
+            else
+            {
+                // Turned off, but its page still shows and saves its settings.
+                _registry.Initialize(module, _contextFor);
+            }
         }
     }
 
@@ -150,6 +179,7 @@ internal sealed class OverlayController : IDisposable
             _view.RemoveWidget(module.Id);
             _registry.Stop(module);
         }
+        ModuleEnabledChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void SetEditLayout(bool editing)
@@ -161,6 +191,7 @@ internal sealed class OverlayController : IDisposable
         IsEditingLayout = editing;
         if (editing)
         {
+            _undoEdits = SnapshotLayout();
             ShowEditItems();
         }
         else
@@ -180,6 +211,8 @@ internal sealed class OverlayController : IDisposable
             _view.WidgetMoved -= OnWidgetMoved;
             _view.WidgetResized -= OnWidgetResized;
             _view.EditDoneRequested -= OnEditDoneRequested;
+            _view.EditCancelRequested -= OnEditCancelRequested;
+            _view.EditResetRequested -= OnEditResetRequested;
         }
         _registry.StopAll();
     }
@@ -317,4 +350,51 @@ internal sealed class OverlayController : IDisposable
     }
 
     private void OnEditDoneRequested(object? sender, EventArgs e) => SetEditLayout(false);
+
+    private void OnEditCancelRequested(object? sender, EventArgs e)
+    {
+        if (!IsEditingLayout)
+        {
+            return;
+        }
+        var undo = _undoEdits;
+        SetEditLayout(false); // ends a drag in progress first, so it can't save over what is put back
+        undo?.Invoke();
+        ApplyLayout();
+    }
+
+    private void OnEditResetRequested(object? sender, EventArgs e)
+    {
+        _layout.Reset();
+        foreach (var item in _editItems)
+        {
+            item.Reset();
+        }
+        ApplyLayout();
+    }
+
+    private Action SnapshotLayout()
+    {
+        var layout = _layout.Snapshot();
+        var items = _editItems.Select(i => i.Snapshot()).ToList();
+        return () =>
+        {
+            _layout.Restore(layout);
+            items.ForEach(restore => restore());
+        };
+    }
+
+    /// <summary>Re-hosts the widgets (and, while editing, the previews) where and as big as the layout now says.</summary>
+    private void ApplyLayout()
+    {
+        foreach (var module in _registry.Modules.Where(_registry.IsRunning))
+        {
+            _view.AddWidget(module.Id, module.DisplayName, WidgetFor(module), _layout.GetPosition(module.Id, IndexOf(module)),
+                _layout.GetScale(module.Id));
+        }
+        if (IsEditingLayout)
+        {
+            ShowEditItems();
+        }
+    }
 }

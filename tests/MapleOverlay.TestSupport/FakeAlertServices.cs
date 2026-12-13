@@ -56,5 +56,12 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     void IFlashService.Cancel(string skillId) => CancelledGlows.Add(skillId);
 
-    void ISoundService.Play() => Sounds++;
+    /// <summary>The file and volume of every sound, in order.</summary>
+    public List<(string? File, double Volume)> PlayedSounds { get; } = [];
+
+    void ISoundService.Play(string? file, double volume)
+    {
+        Sounds++;
+        PlayedSounds.Add((file, volume));
+    }
 }

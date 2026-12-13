@@ -35,4 +35,7 @@ public interface IModuleContext
 
     /// <summary>The player's quickslot bar.</summary>
     IQuickslots Quickslots => NoQuickslots.Instance;
+
+    /// <summary>What a settings page can ask the App to do.</summary>
+    IAppActions Actions => NoAppActions.Instance;
 }
