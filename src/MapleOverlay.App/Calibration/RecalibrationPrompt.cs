@@ -8,7 +8,7 @@ namespace MapleOverlay.App.Calibration;
 /// <summary>
 /// Asks the player to calibrate when the game's client size has no usable profile (first run, resolution changed,
 /// UI size changed, or a newly enabled module needs more boxes). Asks once per client size, UI size and set of
-/// requirements per run, so declining isn't nagged about on every window event; a switch of UI size asks again. The player can silence a client
+/// requirements per run, so declining isn't nagged about on every window event; a switch of UI size, or deleting a calibration, asks again. The player can silence a client
 /// size for good, or turn the question off (<see cref="RecalibrationPromptSettings"/>).
 /// </summary>
 internal sealed class RecalibrationPrompt(
@@ -23,8 +23,8 @@ internal sealed class RecalibrationPrompt(
     private bool _asking;
 
     /// <summary>Call whenever the game's client area is known or changes. Returns true if the player was asked.</summary>
-    /// <param name="switched">The player just switched UI size: ask even if this was asked before.</param>
-    public bool Check(PixelSize clientSize, bool switched = false)
+    /// <param name="askAgain">The player just changed something (UI size, a deleted calibration): ask even if asked before.</param>
+    public bool Check(PixelSize clientSize, bool askAgain = false)
     {
         // The open question keeps the dispatcher running, so a switch can arrive while it is up: don't stack another.
         if (!clientSize.IsPositive || _asking)
@@ -54,7 +54,7 @@ internal sealed class RecalibrationPrompt(
             check.Key.FileName,
             string.Join(',', needs.Regions.Select(r => r.RegionId)),
             string.Join(',', needs.Icons.Select(i => i.IconId)));
-        if (switched)
+        if (askAgain)
         {
             _asked.Remove(signature);
         }

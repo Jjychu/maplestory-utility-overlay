@@ -96,6 +96,7 @@ Note or screenshot where the widgets are at the starting resolution first.
 - [ ] At 1280x720 or 1366x768, no ratio is named or asked for on Home, in the wizard, the calibration question or the bar setup.
 - [ ] On a character with no skills, at a size with one ratio uncalibrated, switch to the calibrated ratio and leave the prompt unanswered: Home follows within about ten seconds.
 - [ ] Decline the calibration question, switch ratio away and back: it asks again, and never stacks two questions.
+- [ ] With the game running, delete the calibration for its current size and ratio under General: the question appears at once.
 - [ ] The quick menu appears over the game with no flash elsewhere.
 - [ ] "Apply to all" beside each top glow setting changes only that setting on every skill.
 - [ ] General: "+ Add" under "Don't ask at" takes the size picked in the list.

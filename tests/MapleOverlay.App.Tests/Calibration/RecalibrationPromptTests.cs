@@ -71,7 +71,7 @@ public sealed class RecalibrationPromptTests : IDisposable
         var size = new PixelSize(1920, 1080);
         Assert.True(_prompt.Check(size));
 
-        Assert.True(_prompt.Check(size, switched: true));
+        Assert.True(_prompt.Check(size, askAgain: true));
         Assert.Equal(2, _questions.Count);
         Assert.False(_prompt.Check(size)); // but not for a mere window event
     }
