@@ -19,14 +19,25 @@ public interface IAlertServices
     /// <summary>
     /// The App's glow options as a card to put on a settings page; null without one.
     /// <paramref name="extraOptions"/> (a WPF element) joins its less used options.
+    /// <paramref name="applyToAll"/> gives each setting an "Apply to all" button, which passes the setting on so the
+    /// caller can copy it to everything that keeps its own.
     /// </summary>
-    object? CreateGlowSettingsView(object? extraOptions = null) => null;
+    object? CreateGlowSettingsView(object? extraOptions = null, Action<GlowSetting>? applyToAll = null) => null;
 
     /// <summary>The glow settings for all skills as they are now: where a skill's own settings start from.</summary>
     GlowTuning GlowDefaults => GlowTuning.From(new AlertSettings());
 
     /// <summary>The glow style chosen for all skills.</summary>
     GlowStyle DefaultGlowStyle => GlowStyle.SoftGlow;
+}
+
+/// <summary>One of the glow settings for all skills.</summary>
+public enum GlowSetting
+{
+    Style,
+    Length,
+    Strength,
+    FadeWhenUsed,
 }
 
 /// <summary>How long, how strong and how fast to stop: one caller's own choice for its glow.</summary>

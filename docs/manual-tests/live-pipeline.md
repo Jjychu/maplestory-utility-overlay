@@ -89,6 +89,7 @@ Note or screenshot where the widgets are at the starting resolution first.
 - [ ] Fatal tracker page > "Countdown digit size": the slider goes from 20% to 70% and the digits resize live; the default (30%) is clearly smaller than before; the digits are golden with a dark outline, centered and narrower than the icon, with fine but crisp steps at several sizes (see Fixed-size icon box and Fatal digits); an old settings file without the value shows 30%.
 
 - [ ] Per-skill glow: a new skill starts with the settings at the top; changing its length or strength under "More options" changes only that skill; "Reset glow" copies the top settings again; older skills look as before.
+- [ ] "Apply to all" beside each top glow setting changes only that setting on every skill.
 - [ ] General: "+ Add" under "Don't ask at" takes the size picked in the list.
 
 ## Calibration wizard and Fatal digits

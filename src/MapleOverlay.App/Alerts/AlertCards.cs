@@ -314,7 +314,8 @@ internal sealed class GlowSettingsCard : AlertCard
 
     /// <param name="testTarget">The box (client-area pixels) the test glow goes around.</param>
     /// <param name="extraOptions">The caller's own options for "More options" (the "glow until used" limit).</param>
-    public GlowSettingsCard(ISettingsSection settings, IFlashService flash, Func<ClientRect> testTarget, UIElement? extraOptions = null)
+    public GlowSettingsCard(ISettingsSection settings, IFlashService flash, Func<ClientRect> testTarget, UIElement? extraOptions = null,
+        Action<GlowSetting>? applyToAll = null)
         : base(settings, "Glow", () => flash.Flash(testTarget(), AlertColor.DefaultGlow, settings.Get<AlertSettings>().GlowStyle))
     {
         ArgumentNullException.ThrowIfNull(testTarget);
@@ -347,10 +348,19 @@ internal sealed class GlowSettingsCard : AlertCard
             }),
             "Default glow length, strength, style and fade-out. Skills you already have keep their own.");
 
-        var more = new List<UIElement>
+        var styleRow = LabelRow("Style", GlowStyleBox);
+        var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
+        var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
+        var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
+        if (applyToAll is not null)
         {
-            SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue),
-        };
+            AddApplyButton(styleRow, GlowSetting.Style, applyToAll);
+            AddApplyButton(lengthRow, GlowSetting.Length, applyToAll);
+            AddApplyButton(strengthRow, GlowSetting.Strength, applyToAll);
+            AddApplyButton(fadeRow, GlowSetting.FadeWhenUsed, applyToAll);
+        }
+
+        var more = new List<UIElement> { fadeRow };
         if (extraOptions is not null)
         {
             more.Add(extraOptions);
@@ -363,15 +373,15 @@ internal sealed class GlowSettingsCard : AlertCard
             {
                 new TextBlock
                 {
-                    Text = "New skills start with these. Each skill's card changes its own.",
+                    Text = "New skills start with these. 'Apply to all' gives one to every skill.",
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 8),
                     Opacity = 0.7,
                 },
                 PreviewBox(_preview),
-                LabelRow("Style", GlowStyleBox),
-                SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue),
-                SliderRow("Strength", FlashIntensity, Percent, out var strengthValue),
+                styleRow,
+                lengthRow,
+                strengthRow,
                 MoreOptions([.. more]),
             },
         };
@@ -380,6 +390,40 @@ internal sealed class GlowSettingsCard : AlertCard
         GlowStopFadeValue = stopFadeValue;
         Reload();
     }
+
+    /// <summary>"Apply to all" at the end of a row; it says "Applied" for a moment, as the skills' cards may be closed.</summary>
+    private void AddApplyButton(Grid row, GlowSetting setting, Action<GlowSetting> applyToAll)
+    {
+        const string label = "Apply to all";
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        Button button = null!;
+        button = SettingsUi.Button(
+            label,
+            () =>
+            {
+                applyToAll(setting);
+                button.Content = "Applied";
+                timer.Stop();
+                timer.Start();
+            },
+            "Give every skill on this page this value.");
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            button.Content = label;
+        };
+        button.Margin = new Thickness(8, 0, 0, 0);
+        button.Padding = new Thickness(8, 1, 8, 2);
+        button.FontSize = 11;
+        button.MinWidth = 82;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(button, row.ColumnDefinitions.Count - 1);
+        row.Children.Add(button);
+        ApplyButtons[setting] = button;
+    }
+
+    internal Dictionary<GlowSetting, Button> ApplyButtons { get; } = [];
 
     internal ComboBox GlowStyleBox { get; }
 

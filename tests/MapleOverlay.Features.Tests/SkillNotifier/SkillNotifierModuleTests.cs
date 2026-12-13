@@ -517,6 +517,28 @@ public class SkillNotifierModuleTests
         });
     }
 
+    [Fact]
+    public void Apply_to_all_copies_only_that_setting_to_every_skill()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var alerts = new FakeAlertServices { DefaultGlowStyle = GlowStyle.Orbit, GlowDefaults = new GlowTuning(1500, 0.5, 200) };
+            var skills = new[] { settings.AddSkill("A")!, settings.AddSkill("B")! };
+            var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: alerts);
+
+            view.ApplyToAll(GlowSetting.Length);
+            Assert.All(skills, s => Assert.Equal(1500, s.GlowMilliseconds));
+            Assert.All(skills, s => Assert.Null(s.GlowStyle)); // nothing else changes
+
+            view.ApplyToAll(GlowSetting.Style);
+            view.ApplyToAll(GlowSetting.Strength);
+            view.ApplyToAll(GlowSetting.FadeWhenUsed);
+            Assert.All(skills, s => Assert.Equal(
+                (GlowStyle.Orbit, 0.5, 200), (s.GlowStyle!.Value, s.GlowIntensity, s.GlowStopFadeMilliseconds)));
+        });
+    }
+
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)

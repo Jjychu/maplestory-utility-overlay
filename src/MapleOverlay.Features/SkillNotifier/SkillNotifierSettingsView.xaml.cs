@@ -38,7 +38,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         BarHost.Content = _quickslots.CreateSetupView();
         BarSection.IsExpanded = !_quickslots.IsSetUp && BarHost.Content is not null;
         BannerHost.Content = alerts?.CreateBannerSettingsView();
-        GlowHost.Content = alerts?.CreateGlowSettingsView(LimitOption(settings));
+        GlowHost.Content = alerts?.CreateGlowSettingsView(LimitOption(settings), ApplyToAll);
         SharedSection.Visibility = BannerHost.Content is null && GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
 
         // Subscribed only while shown: the module and the App outlive every copy of this page.
@@ -115,8 +115,33 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
+    /// <summary>Copies one of the glow settings at the top to every skill on the page.</summary>
+    public void ApplyToAll(GlowSetting setting)
+    {
+        var shared = _alerts?.GlowDefaults ?? GlowTuning.From(new AlertSettings());
+        var style = _alerts?.DefaultGlowStyle ?? GlowStyle.SoftGlow;
+        foreach (var skill in Settings.Skills.ToList())
+        {
+            switch (setting)
+            {
+                case GlowSetting.Style:
+                    skill.GlowStyle = style;
+                    break;
+                case GlowSetting.Length:
+                    skill.GlowMilliseconds = shared.Milliseconds;
+                    break;
+                case GlowSetting.Strength:
+                    skill.GlowIntensity = shared.Intensity;
+                    break;
+                case GlowSetting.FadeWhenUsed:
+                    skill.GlowStopFadeMilliseconds = shared.StopFadeMilliseconds;
+                    break;
+            }
+        }
+    }
+
     /// <summary>The "glow until used" safety limit, which joins the glow card's less used options.</summary>
-    private static UIElement LimitOption(SkillNotifierSettings settings)
+    private UIElement LimitOption(SkillNotifierSettings settings)
     {
         var box = new TextBox { Width = 50, Margin = new Thickness(8, 0, 6, 0) };
         box.SetBinding(TextBox.TextProperty, new Binding(nameof(SkillNotifierSettings.GlowUntilUsedLimitSeconds))
@@ -134,6 +159,15 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 e.Handled = true;
             }
         };
+        var apply = new Button { Content = "Apply to all", FontSize = 11, Padding = new Thickness(8, 1, 8, 2), Margin = new Thickness(8, 0, 0, 0) };
+        apply.ToolTip = "Give every skill on this page this limit.";
+        apply.Click += (_, _) =>
+        {
+            foreach (var skill in settings.Skills.ToList())
+            {
+                skill.GlowUntilUsedSeconds = settings.GlowUntilUsedLimitSeconds;
+            }
+        };
         return new WrapPanel
         {
             Margin = new Thickness(0, 4, 0, 4),
@@ -145,6 +179,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 new TextBlock { Text = "\"Glow until used\" limit", VerticalAlignment = VerticalAlignment.Center },
                 box,
                 new TextBlock { Text = "seconds (5-600)", VerticalAlignment = VerticalAlignment.Center },
+                apply,
             },
         };
     }

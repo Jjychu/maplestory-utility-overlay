@@ -17,14 +17,15 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
 
     private Func<object>? _bannerCard;
-    private Func<object?, object>? _glowCard;
+    private Func<object?, Action<GlowSetting>?, object>? _glowCard;
 
     /// <summary>Starts edit layout (the banner card's "Edit"); set by the App.</summary>
     public Action? EditLayoutRequested { get; set; }
 
     public object? CreateBannerSettingsView() => _bannerCard?.Invoke();
 
-    public object? CreateGlowSettingsView(object? extraOptions = null) => _glowCard?.Invoke(extraOptions);
+    public object? CreateGlowSettingsView(object? extraOptions = null, Action<GlowSetting>? applyToAll = null) =>
+        _glowCard?.Invoke(extraOptions, applyToAll);
 
     private Func<GlowTuning>? _glowDefaults;
     private Func<GlowStyle>? _defaultGlowStyle;
@@ -62,8 +63,8 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
         services._bannerCard = () => new BannerSettingsCard(settings, services.Banner, () => services.EditLayoutRequested?.Invoke());
-        services._glowCard = extra => new GlowSettingsCard(
-            settings, services.Flash, () => TestGlowTarget(Area()), extra as System.Windows.UIElement);
+        services._glowCard = (extra, applyToAll) => new GlowSettingsCard(
+            settings, services.Flash, () => TestGlowTarget(Area()), extra as System.Windows.UIElement, applyToAll);
         return services;
     }
 
