@@ -41,6 +41,13 @@ Make both pages easy to scan: the player's list first, one item's settings at a 
 - Each visible setting keeps its own "Apply to all". There is no button that applies everything.
 - New skills copy them; existing skills change only through "Apply to all" or "Reset glow". "Reset glow" copies the default colour.
 
+### Glow (on a summon)
+- Turning it on shows "Pick slot"; the other settings appear once a slot is picked (the slot can be removed).
+- "Glow when": At each warning / When off cooldown.
+- "Stops" (at each warning only): When you recast / After a time (1-60 s slider; a recast still stops it early). "When off cooldown" glows until the skill is used, with nothing else to set.
+- Style (including "Default") and Colour, with the same controls as on a skill.
+- Same three behaviours as before. Every glow still ends after 60 s; strength and fade come from the glow defaults.
+
 ### Sound
 - As today: built-in or a file, play, volume. No shared default.
 
@@ -86,5 +93,4 @@ Out:
 
 ## Open questions
 
-- **To discuss before building:** the Glow section of a summon (slot, when it glows, stop time, style, colour).
 - Should the ✓ status marks on Home, the calibration checklist and the quick menu change too? Suggested: keep them, since they aren't checkboxes.
