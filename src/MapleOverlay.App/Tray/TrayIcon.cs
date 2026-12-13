@@ -14,8 +14,8 @@ internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
-    private readonly Icon _icon;
-    private readonly IntPtr _iconHandle;
+    private Icon _icon;
+    private IntPtr _iconHandle;
     private readonly Func<IReadOnlyList<TrayMenuItem>> _buildMenu;
 
     public TrayIcon(Func<IReadOnlyList<TrayMenuItem>> buildMenu, Action onClick)
@@ -45,6 +45,7 @@ internal sealed class TrayIcon : IDisposable
             ContextMenuStrip = _menu,
             Visible = true,
         };
+        Theme.AccentColor.Changed += Redraw;
         _notifyIcon.MouseClick += (_, e) =>
         {
             if (e.Button == MouseButtons.Left)
@@ -54,8 +55,20 @@ internal sealed class TrayIcon : IDisposable
         };
     }
 
+    // The highlight colour changed.
+    private void Redraw()
+    {
+        var (old, oldHandle) = (_icon, _iconHandle);
+        _iconHandle = CreateIconHandle();
+        _icon = Icon.FromHandle(_iconHandle);
+        _notifyIcon.Icon = _icon;
+        old.Dispose();
+        DestroyIcon(oldHandle);
+    }
+
     public void Dispose()
     {
+        Theme.AccentColor.Changed -= Redraw;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _menu.Dispose();
@@ -96,7 +109,7 @@ internal sealed class TrayIcon : IDisposable
     }
 
     /// <summary>
-    /// Draws the icon at runtime (a maple-orange rounded square with an "M"), so there is no image file to
+    /// Draws the icon at runtime (a rounded square in the highlight colour with an "M"), so there is no image file to
     /// ship and the single-file exe stays one file.
     /// </summary>
     private static IntPtr CreateIconHandle()
@@ -109,7 +122,7 @@ internal sealed class TrayIcon : IDisposable
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.Clear(Color.Transparent);
             using var path = RoundedSquare(1, 1, size - 2, 7);
-            using var fill = new SolidBrush(Color.FromArgb(0xF2, 0x8C, 0x28));
+            using var fill = new SolidBrush(Color.FromArgb(Theme.AccentColor.Color.R, Theme.AccentColor.Color.G, Theme.AccentColor.Color.B));
             g.FillPath(fill, path);
             using var font = new Font("Segoe UI", 17, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
             using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };

@@ -153,7 +153,7 @@ internal sealed class SlotPickerWindow : Window
         button.BorderThickness = new Thickness(on ? 3 : 1);
         if (on)
         {
-            button.BorderBrush = new SolidColorBrush(Color.FromRgb(0xF2, 0x8C, 0x28));
+            button.BorderBrush = Theme.AccentColor.Brush;
         }
         else
         {

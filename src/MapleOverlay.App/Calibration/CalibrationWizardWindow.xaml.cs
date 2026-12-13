@@ -55,17 +55,34 @@ internal sealed partial class CalibrationWizardWindow : Window
         _screenshots = screenshots ?? throw new ArgumentNullException(nameof(screenshots));
         InitializeComponent();
 
-        _loading = true;
-        UiScaleBox.ItemsSource = ProfileResolver.UiScales;
-        UiScaleBox.SelectedItem = settings.Get<CalibrationSettings>().ValidUiScale;
-        UiScaleBox.SelectionChanged += (_, _) =>
+        foreach (var uiScale in ProfileResolver.UiScales)
         {
-            _pickedUiScale |= !_loading;
-            OnOptionsChanged(this, new RoutedEventArgs());
-        };
-        _loading = false;
+            var choice = new System.Windows.Controls.RadioButton
+            {
+                Content = char.ToUpperInvariant(uiScale[0]) + uiScale[1..],
+                Tag = uiScale,
+                ToolTip = uiScale == UiLayout.DefaultUi ? "Covers Default ratio with or without the filter." : "Ideal ratio",
+            };
+            choice.SetResourceReference(StyleProperty, "Segment");
+            System.Windows.Controls.ToolTipService.SetShowOnDisabled(choice, true);
+            UiScaleBox.Children.Add(choice);
+        }
+        SelectUiScale(settings.Get<CalibrationSettings>().ValidUiScale);
+        foreach (var choice in UiScaleChoices)
+        {
+            choice.Checked += (_, _) =>
+            {
+                _pickedUiScale |= !_loading;
+                OnOptionsChanged(this, new RoutedEventArgs());
+            };
+        }
 
         CanvasHost.Children.Add(_canvas);
+        Viewport.SizeChanged += (_, e) =>
+        {
+            Magnifier.Width = Magnifier.Height = MagnifierView.SizeFor(e.NewSize.Width, e.NewSize.Height);
+            Magnifier.InvalidateVisual();
+        };
         _canvas.BoxDrawn += OnBoxDrawn;
         _canvas.PixelHovered += (_, p) =>
         {
@@ -337,7 +354,21 @@ internal sealed partial class CalibrationWizardWindow : Window
         Refresh();
     }
 
-    private string SelectedUiScale => (string?)UiScaleBox.SelectedItem ?? ProfileResolver.UiScales[0];
+    private IEnumerable<System.Windows.Controls.RadioButton> UiScaleChoices =>
+        UiScaleBox.Children.OfType<System.Windows.Controls.RadioButton>();
+
+    private string SelectedUiScale =>
+        (string?)UiScaleChoices.FirstOrDefault(c => c.IsChecked == true)?.Tag ?? ProfileResolver.UiScales[0];
+
+    private void SelectUiScale(string uiScale)
+    {
+        _loading = true;
+        foreach (var choice in UiScaleChoices)
+        {
+            choice.IsChecked = (string)choice.Tag == uiScale;
+        }
+        _loading = false;
+    }
 
     /// <summary>Whether anything was drawn in this run (boxes kept from the saved profile don't count).</summary>
     private bool HasProgress =>
@@ -355,9 +386,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         var uiScale = settings.KnownUiScaleFor(screenshot.Size, _store)
             ?? QuickslotDetection.Detect(screenshot, settings.ValidUiScale)?.UiScale
             ?? settings.ValidUiScale;
-        _loading = true;
-        UiScaleBox.SelectedItem = uiScale;
-        _loading = false;
+        SelectUiScale(uiScale);
     }
 
     private void StartSession()
@@ -378,10 +407,10 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
 
         _session = new CalibrationSession(_screenshot, SelectedUiScale, _requirements(), existing);
-        StepPanel.Visibility = Visibility.Visible;
+        StepPanel.Visibility = NavPanel.Visibility = Visibility.Visible;
         if (_session.Steps.Count == 0)
         {
-            StepPanel.Visibility = Visibility.Collapsed;
+            StepPanel.Visibility = NavPanel.Visibility = Visibility.Collapsed;
             Checklist.Children.Clear();
             SourceStatus.Text += " Nothing needs calibrating for the modules you have enabled.";
             return;
@@ -431,8 +460,11 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
     }
 
+    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.IsOpen = true;
+
     private void OnLoadPng(object sender, RoutedEventArgs e)
     {
+        MoreMenu.IsOpen = false;
         var dialog = new OpenFileDialog { Filter = "PNG screenshot (*.png)|*.png", Title = "Load a screenshot of the game" };
         if (dialog.ShowDialog(this) != true)
         {
@@ -501,7 +533,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         };
         if ((dx == 0 && dy == 0) || _session is not { IsReview: false }
             || System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.TextBox
-            || UiScaleBox.IsDropDownOpen || EdgeBox.IsDropDownOpen)
+            || EdgeBox.IsDropDownOpen)
         {
             return;
         }
@@ -644,6 +676,36 @@ internal sealed partial class CalibrationWizardWindow : Window
         Refresh();
     }
 
+    private void OnUndoStep(object sender, RoutedEventArgs e)
+    {
+        if (_session is { } session)
+        {
+            if (_clipStepIndex == session.CurrentIndex)
+            {
+                DropClip();
+            }
+            session.RevertStep();
+            ErrorText.Text = "";
+            Refresh();
+        }
+    }
+
+    private void OnUndoAll(object sender, RoutedEventArgs e)
+    {
+        MoreMenu.IsOpen = false;
+        DropClip();
+        _session?.RevertAll();
+        ErrorText.Text = "";
+        Refresh();
+    }
+
+    private void DropClip()
+    {
+        _scrubber = null;
+        _clipStepIndex = -1;
+        RecordStatus.Text = "";
+    }
+
     private void OnBack(object sender, RoutedEventArgs e)
     {
         if (_session?.Back() == true)
@@ -712,6 +774,12 @@ internal sealed partial class CalibrationWizardWindow : Window
         _canvas.OtherBoxes = others;
         _canvas.CurrentBox = session.CurrentBox;
         UiScaleBox.IsEnabled = !HasProgress;
+        UiScaleBox.ToolTip = HasProgress ? "Undo all changes (under ⋯) to switch" : null;
+        System.Windows.Controls.ToolTipService.SetShowOnDisabled(UiScaleBox, true);
+        UndoAllButton.IsEnabled = session.HasChanges && !IsRecording;
+        UndoStepButton.IsEnabled = session.CanRevert && !IsRecording;
+        UndoStepButton.Visibility = session.IsReview ? Visibility.Collapsed : Visibility.Visible;
+        ClearButton.Visibility = UndoStepButton.Visibility;
         BackButton.IsEnabled = session.CurrentIndex > 0 && !IsRecording;
         ShowImage(session.CurrentImage);
         RefreshChecklist(session);
@@ -741,8 +809,8 @@ internal sealed partial class CalibrationWizardWindow : Window
         var problems = session.FindProblems();
         StepTitle.Text = $"Review: {session.Key.ClientSize}, UI size \"{session.Key.UiScale}\"";
         StepText.Text = problems.Count == 0
-            ? "Everything is set. Saving replaces the saved calibration for this size. Click an item above to redo it."
-            : "Click an item above to finish it.";
+            ? "Everything is set. Saving replaces the saved calibration for this size. Click an item in the list to redo it."
+            : "Click an item in the list to finish it.";
         ErrorText.Text = string.Join(Environment.NewLine, problems);
         ClearButton.IsEnabled = false;
         NextButton.Content = "Save";
@@ -752,33 +820,66 @@ internal sealed partial class CalibrationWizardWindow : Window
     private void RefreshChecklist(CalibrationSession session)
     {
         Checklist.Children.Clear();
-        for (var i = 0; i <= session.Steps.Count; i++)
+        CalibrationStepKind? group = null;
+        for (var i = 0; i < session.Steps.Count; i++)
         {
-            var index = i;
-            var text = "Review and save";
-            if (i < session.Steps.Count)
+            var step = session.Steps[i];
+            if (step.Kind != group)
             {
-                var mark = session.BoxAt(i) is not null ? "✓" : session.IsSkipped(i) ? "–" : "○";
-                text = $"{mark} {session.Steps[i].Title}";
+                group = step.Kind;
+                var header = new System.Windows.Controls.TextBlock
+                {
+                    Text = group == CalibrationStepKind.Region ? "Areas" : "Icons",
+                    Margin = new Thickness(8, i == 0 ? 0 : 8, 0, 2),
+                };
+                header.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Theme.Muted");
+                Checklist.Children.Add(header);
             }
-            var item = new System.Windows.Controls.Button
+            var (word, colour) = session.BoxAt(i) is not null ? ("Ready", "Theme.Ok")
+                : session.IsSkipped(i) ? ("Skipped", "Theme.Muted")
+                : step.IsOptional ? ("Optional", "Theme.Muted")
+                : ("Missing", "Theme.Warn");
+            var status = new System.Windows.Controls.TextBlock { Text = word, Margin = new Thickness(8, 0, 0, 0) };
+            status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, colour);
+            System.Windows.Controls.DockPanel.SetDock(status, System.Windows.Controls.Dock.Right);
+            var row = new System.Windows.Controls.DockPanel
             {
-                Content = text,
-                Margin = new Thickness(0, 0, 6, 4),
-                IsEnabled = !IsRecording,
+                Children =
+                {
+                    status,
+                    new System.Windows.Controls.TextBlock { Text = step.Title, TextTrimming = TextTrimming.CharacterEllipsis },
+                },
             };
+            var item = ChecklistButton(session, i, row, "Plain");
+            item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
+            item.Padding = new Thickness(7, 2, 7, 2);
+            item.ToolTip = step.Title;
             if (i == session.CurrentIndex)
             {
-                item.SetResourceReference(StyleProperty, "Primary");
+                item.SetResourceReference(BackgroundProperty, "Theme.AccentSoft");
+                item.SetResourceReference(BorderBrushProperty, "Theme.AccentLine");
             }
-            item.Click += (_, _) =>
-            {
-                session.GoTo(index);
-                ErrorText.Text = "";
-                Refresh();
-            };
             Checklist.Children.Add(item);
         }
+        var review = ChecklistButton(session, session.Steps.Count, "Review", session.IsReview ? "Primary" : null);
+        review.Margin = new Thickness(0, 8, 0, 0);
+        Checklist.Children.Add(review);
+    }
+
+    private System.Windows.Controls.Button ChecklistButton(CalibrationSession session, int index, object content, string? style)
+    {
+        var button = new System.Windows.Controls.Button { Content = content, IsEnabled = !IsRecording };
+        if (style is not null)
+        {
+            button.SetResourceReference(StyleProperty, style);
+        }
+        button.Click += (_, _) =>
+        {
+            session.GoTo(index);
+            ErrorText.Text = "";
+            Refresh();
+        };
+        return button;
     }
 
     /// <summary>The size readout and typing, "Fine-tune" and the magnifier for the current step.</summary>

@@ -14,9 +14,10 @@ namespace MapleOverlay.App.Calibration;
 /// </summary>
 internal sealed class BoxCanvas : FrameworkElement
 {
-    private static readonly Pen CurrentPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xF2, 0x8C, 0x28)), 2));
+    private static Pen CurrentPen => Frozen(new Pen(Theme.AccentColor.Brush, 2));
     private static readonly Pen OtherPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x4D, 0xA6, 0xFF)), 1));
-    private static readonly Brush CurrentFill = Frozen(new SolidColorBrush(Color.FromArgb(0x30, 0xF2, 0x8C, 0x28)));
+    private static Brush CurrentFill =>
+        Frozen(new SolidColorBrush(Theme.AccentColor.Color) { Opacity = 0x30 / 255.0 });
 
     private BitmapSource? _image;
     private double _zoom = 1;

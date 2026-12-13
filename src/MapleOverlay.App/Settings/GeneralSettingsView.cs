@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using MapleOverlay.App.Calibration;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.QuickMenu;
+using MapleOverlay.App.Theme;
 using MapleOverlay.App.Updates;
 
 namespace MapleOverlay.App.Settings;
@@ -11,19 +12,23 @@ namespace MapleOverlay.App.Settings;
 internal sealed record Troubleshooting(
     Func<bool> DebugViewOn, Action<bool> SetDebugView, Action SaveScreenshot, Action OpenSettingsFolder);
 
-/// <summary>The "General" page: the overlay, quick menu, calibration prompt and update options, one card each.</summary>
+/// <summary>The "General" page: the appearance, overlay, quick menu, calibration prompt and update options, one card each.</summary>
 internal sealed class GeneralSettingsView : StackPanel
 {
     public const string Title = "General";
 
     public GeneralSettingsView(OverlaySettingsView overlay, CalibrationPromptSettingsView calibrationPrompt, UpdatesSettingsView updates,
-        QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null)
+        QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null, AppearanceSettingsView? appearance = null)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(calibrationPrompt);
         ArgumentNullException.ThrowIfNull(updates);
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(Title));
+        if (appearance is not null)
+        {
+            Children.Add(SettingsUi.Card("Appearance", appearance));
+        }
         Children.Add(SettingsUi.Card("Overlay", overlay));
         if (quickMenu is not null)
         {

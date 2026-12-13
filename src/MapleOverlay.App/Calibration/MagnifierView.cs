@@ -11,12 +11,19 @@ namespace MapleOverlay.App.Calibration;
 /// </summary>
 internal sealed class MagnifierView : FrameworkElement
 {
-    private static readonly Pen BoxPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xF2, 0x8C, 0x28)), 2));
+    private static Pen BoxPen => Frozen(new Pen(Theme.AccentColor.Brush, 2));
     private static readonly Pen GridPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)), 1));
     private static readonly Pen CrossPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0x4D, 0xA6, 0xFF)), 1));
 
-    /// <summary>Side of the view in WPF units.</summary>
+    /// <summary>Side of the view in WPF units, in a large window.</summary>
     public const double ViewSize = 220;
+
+    /// <summary>The smallest it gets: two units a pixel still fits the widest span (64 pixels).</summary>
+    public const double MinViewSize = 130;
+
+    /// <summary>The side for a screenshot area of this size: about a third of its shorter side.</summary>
+    public static double SizeFor(double width, double height) =>
+        Math.Clamp(Math.Round(Math.Min(width, height) * 0.32), MinViewSize, ViewSize);
 
     private BitmapSource? _image;
     private (int X, int Y) _center;
@@ -51,15 +58,16 @@ internal sealed class MagnifierView : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, ViewSize, ViewSize));
+        var size = Width;
+        dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, size, size));
         if (_image is null)
         {
             return;
         }
         // Show the whole box and a margin when there is one, but never fewer than 24 pixels across.
         var span = MagnifierMath.PixelSpan(_box);
-        var cell = MagnifierMath.CellSize(span, ViewSize);
-        var n = (int)Math.Floor(ViewSize / cell); // pixels across the view
+        var cell = MagnifierMath.CellSize(span, size);
+        var n = (int)Math.Floor(size / cell); // pixels across the view
         var left = _center.X - n / 2;
         var top = _center.Y - n / 2;
 
@@ -107,6 +115,6 @@ internal static class MagnifierMath
     public static int PixelSpan(PixelRect? box) =>
         Math.Clamp(box is { } b ? Math.Max(b.Width, b.Height) + 8 : 24, 24, 64);
 
-    /// <summary>Whole-WPF-unit size of one screenshot pixel so that <paramref name="span"/> pixels fill the view (at least 3).</summary>
-    public static int CellSize(int span, double viewSize) => Math.Max(3, (int)Math.Floor(viewSize / span));
+    /// <summary>Whole-WPF-unit size of one screenshot pixel so that <paramref name="span"/> pixels fill the view (at least 2).</summary>
+    public static int CellSize(int span, double viewSize) => Math.Max(2, (int)Math.Floor(viewSize / span));
 }

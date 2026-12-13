@@ -36,8 +36,8 @@ internal sealed class QuickMenuWindow : Window
     private static readonly Brush Fore = Frozen(0xE8, 0xE9, 0xEC);
     private static readonly Brush Muted = Frozen(0xA2, 0xA8, 0xB5);
     private static readonly Brush Line = Frozen(0x34, 0x38, 0x42);
-    private static readonly Brush Accent = Frozen(0xF2, 0x8C, 0x28);
-    private static readonly Brush Soft = Frozen(0x33, 0x29, 0x1F);
+    private static Brush Accent => Theme.AccentColor.Brush;
+    private static Brush Soft => Theme.AccentColor.SoftBrush;
     private static readonly Brush Warn = Frozen(0xF2, 0xB5, 0x3C);
     private static readonly Brush Off = Frozen(0x4A, 0x4F, 0x5B);
 

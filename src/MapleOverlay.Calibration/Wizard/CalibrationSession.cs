@@ -56,13 +56,7 @@ public sealed class CalibrationSession
     {
         for (var i = 0; i < Steps.Count; i++)
         {
-            var step = Steps[i];
-            PixelRect? saved = step.Kind == CalibrationStepKind.Region
-                ? existing.TryGetRegion(step.Id, out var rect) ? rect : null
-                : existing.FindTemplate(step.Id)?.SourceRect;
-            _boxes[i] = saved;
-            _kept[i] = saved is not null;
-            _skipped[i] = saved is null && step.IsOptional; // left out last time: don't ask again
+            Revert(i);
         }
         var missing = Enumerable.Range(0, Steps.Count).FirstOrDefault(i => _boxes[i] is null && !Steps[i].IsOptional, -1);
         CurrentIndex = Math.Max(0, missing);
@@ -370,6 +364,53 @@ public sealed class CalibrationSession
             _kept[CurrentIndex] = false;
             _skipped[CurrentIndex] = Steps[CurrentIndex].IsOptional;
         }
+    }
+
+    /// <summary>True if the current step differs from how it started: the saved profile's box, or none.</summary>
+    public bool CanRevert => !IsReview && Changed(CurrentIndex);
+
+    /// <summary>Puts the current step back as it started.</summary>
+    public void RevertStep()
+    {
+        if (!IsReview)
+        {
+            Revert(CurrentIndex);
+        }
+    }
+
+    /// <summary>Puts every step back as it started; the current step stays where it is.</summary>
+    public void RevertAll()
+    {
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            Revert(i);
+        }
+    }
+
+    /// <summary>True if any step differs from how it started.</summary>
+    public bool HasChanges => Enumerable.Range(0, Steps.Count).Any(Changed);
+
+    private PixelRect? SavedBox(int index)
+    {
+        var step = Steps[index];
+        return _existing is null ? null
+            : step.Kind == CalibrationStepKind.Region ? _existing.TryGetRegion(step.Id, out var rect) ? rect : null
+            : _existing.FindTemplate(step.Id)?.SourceRect;
+    }
+
+    // Left out of the saved profile, so it isn't asked for again.
+    private bool SavedSkip(int index) => _existing is not null && SavedBox(index) is null && Steps[index].IsOptional;
+
+    private bool Changed(int index) =>
+        _sources[index] is not null || _boxes[index] != SavedBox(index) || _skipped[index] != SavedSkip(index)
+        || _kept[index] != (SavedBox(index) is not null);
+
+    private void Revert(int index)
+    {
+        _boxes[index] = SavedBox(index);
+        _kept[index] = _boxes[index] is not null;
+        _skipped[index] = SavedSkip(index);
+        _sources[index] = null;
     }
 
     /// <summary>True if the current step has a box, or is optional (so it can be skipped).</summary>

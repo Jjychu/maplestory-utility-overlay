@@ -228,6 +228,29 @@ public class CalibrationSessionTests
     }
 
     [Fact]
+    public void Reverting_puts_the_saved_box_and_picture_back()
+    {
+        var first = NewSession();
+        Complete(first);
+        var s = NewSession(existing: first.BuildProfile());
+        Assert.False(s.HasChanges);
+        s.GoTo(0);
+        var saved = s.CurrentBox;
+
+        s.ClearBox();
+        Assert.True(s.CanRevert);
+        s.RevertStep();
+
+        Assert.Equal(saved, s.CurrentBox);
+        Assert.True(s.IsKept(0));
+        Assert.False(s.HasChanges);
+
+        s.ClearBox();
+        s.RevertAll();
+        Assert.False(s.HasChanges);
+    }
+
+    [Fact]
     public void Clearing_a_kept_optional_region_leaves_it_out()
     {
         var first = NewSession();

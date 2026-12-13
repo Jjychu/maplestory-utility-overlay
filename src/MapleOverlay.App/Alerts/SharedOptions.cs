@@ -91,7 +91,8 @@ internal sealed class ColorOptionsView : DockPanel
     private readonly WrapPanel _recentPanel = new() { Margin = new Thickness(8, 0, 0, 0) };
     private readonly Border _current;
 
-    public ColorOptionsView(IGlowColorChoice choice, IRecentColors recent, double labelWidth = 90)
+    public ColorOptionsView(
+        IGlowColorChoice choice, IRecentColors recent, double labelWidth = 90, IReadOnlyList<string>? presets = null)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
@@ -103,7 +104,7 @@ internal sealed class ColorOptionsView : DockPanel
         Children.Add(caption);
         var swatches = new WrapPanel();
         Children.Add(swatches);
-        foreach (var color in PresetColors)
+        foreach (var color in presets ?? PresetColors)
         {
             swatches.Children.Add(Swatch(color, color));
         }

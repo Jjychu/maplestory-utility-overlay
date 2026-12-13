@@ -62,6 +62,8 @@ public partial class App : Application
         var clock = new SystemClock();
         _clock = clock;
         Settings = new SettingsStore(SettingsStore.DefaultPath, clock);
+        // Before any window is made.
+        AccentColor.Apply(Settings.Global(AppearanceSettings.SectionKey).Get<AppearanceSettings>().AccentColor);
 
         // Before anything starts, so the copy that is about to quit never captures or takes the hotkey.
         _elevation = new Win32Elevation();
@@ -315,7 +317,8 @@ public partial class App : Application
                     }
                 },
                 () => SaveDebugScreenshot(null),
-                OpenSettingsFolder));
+                OpenSettingsFolder),
+            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey)));
     }
 
     private static void OpenSettingsFolder()

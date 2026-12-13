@@ -119,18 +119,55 @@ public sealed class CalibrationWizardWindowTests : IDisposable
                 new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
             window.UseScreenshot(Screenshot(), "Test");
             var session = window.Session!;
-            var checklist = (WrapPanel)window.FindName("Checklist");
+            var checklist = (StackPanel)window.FindName("Checklist");
             session.SetBox(new PixelRect(10, 10, 200, 60));
             session.Next();
             window.Refresh();
-            Assert.Equal(
-                ["✓ Buff bar", "○ Fatal", "Review and save"], checklist.Children.OfType<Button>().Select(b => b.Content));
+            Assert.Equal(["Buff bar: Ready", "Fatal: Missing", "Review"], Rows(checklist));
 
-            ((Button)checklist.Children[0]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            checklist.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
             Assert.Equal(0, session.CurrentIndex);
         });
     }
+
+    [Fact]
+    public void Undo_puts_one_box_or_all_of_them_back()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var one = (Button)window.FindName("UndoStepButton");
+            var all = (Button)window.FindName("UndoAllButton");
+            var sizes = (StackPanel)window.FindName("UiScaleBox");
+            Assert.False(one.IsEnabled);
+            Assert.False(all.IsEnabled);
+
+            session.SetBox(new PixelRect(10, 10, 200, 60));
+            session.Next();
+            session.SetBox(new PixelRect(14, 14, 20, 20));
+            window.Refresh();
+            Assert.False(sizes.IsEnabled);
+
+            one.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Null(session.CurrentBox);
+            Assert.NotNull(session.BoxAt(0));
+
+            all.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Null(session.BoxAt(0));
+            Assert.True(sizes.IsEnabled);
+            Assert.False(all.IsEnabled);
+        });
+    }
+
+    private static List<string> Rows(StackPanel checklist) => checklist.Children.OfType<Button>()
+        .Select(b => b.Content is DockPanel row
+            ? string.Join(": ", row.Children.OfType<TextBlock>().Reverse().Select(t => t.Text))
+            : (string)b.Content)
+        .ToList();
 
     private static TemplateImage Screenshot() => new(320, 180, new byte[320 * 180 * 4]);
 
@@ -182,10 +219,10 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             var settings = new InMemorySettingsSection("calibration");
             settings.Set(new CalibrationSettings { UiScale = "ideal" });
             var window = new CalibrationWizardWindow(new CalibrationProfileStore(_root), settings, () => Needs, new FailingSource());
-            var combo = (ComboBox)window.FindName("UiScaleBox");
+            var choices = ((StackPanel)window.FindName("UiScaleBox")).Children.OfType<RadioButton>().ToList();
 
-            Assert.Equal(2, combo.Items.Count);
-            Assert.Equal("ideal", combo.SelectedItem);
+            Assert.Equal(["Default", "Ideal"], choices.Select(c => (string)c.Content));
+            Assert.Equal("ideal", choices.Single(c => c.IsChecked == true).Tag);
             window.Close();
         });
     }
