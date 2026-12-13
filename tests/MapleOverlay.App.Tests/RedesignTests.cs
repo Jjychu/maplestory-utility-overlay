@@ -146,6 +146,7 @@ public class RedesignedQuickMenuTests
             entries.Select(e => e.Text));
         Assert.Equal([true, true, true], entries.Where(e => e.Group == QuickMenuContents.Toggles).Select(e => e.IsSwitch));
         Assert.False(entries.Single(e => e.Text == "Edit layout").IsSwitch);
+        Assert.All(entries.Where(e => e.IsSwitch), e => Assert.True(e.KeepsOpen)); // toggling leaves the menu up
         Assert.False(entries[0].KeepsOpen);
     }
 

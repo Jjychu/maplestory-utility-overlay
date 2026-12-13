@@ -45,14 +45,14 @@ internal static class QuickMenuContents
             KeepsOpen = !closeAfterCharacter,
         }));
 
-        entries.Add(new QuickMenuEntry(Toggles, "Detection", null, pipeline.ToggleDetection, pipeline.DetectionOn) { IsSwitch = true });
+        entries.Add(new QuickMenuEntry(Toggles, "Detection", null, pipeline.ToggleDetection, pipeline.DetectionOn) { IsSwitch = true, KeepsOpen = true });
         foreach (var module in overlay.Modules)
         {
             var enabled = overlay.IsEnabled(module.Id);
             entries.Add(new QuickMenuEntry(
                 Toggles, module.DisplayName, null,
                 () => overlay.SetModuleEnabled(module.Id, !enabled), enabled)
-            { IsSwitch = true });
+            { IsSwitch = true, KeepsOpen = true });
         }
 
         var active = characters.Characters.FirstOrDefault(c => c.Id == characters.ActiveId).Name;

@@ -95,3 +95,4 @@ One dark theme (maple orange accent, no light option) shared by every window, me
 - The banner time is 0.1–5 s in steps of 0.1. On a skill card the rename pencil sits above "Change", which is in line with the slot text.
 - Each glow setting at the top has an "Apply to all" button.
 - Home's Game row also shows the ratio. The UI size is remembered per resolution. The wizard calls the Fatal icon just "Fatal".
+- Quick menu toggles leave the menu open. A ratio switch at the same resolution is detected, and the calibration question names the ratio.

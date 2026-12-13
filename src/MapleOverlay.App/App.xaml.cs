@@ -153,6 +153,7 @@ public partial class App : Application
             () => quickMenuSettings.Get<QuickMenuSettings>());
         _hotkey.Pressed += (_, _) => ShowQuickMenu(quickMenuSettings.Get<QuickMenuSettings>());
         StartRecalibrationPrompt(Settings, _gameWindow);
+        WatchUiScale(Settings);
         _pipeline.Start();
     }
 
@@ -441,7 +442,7 @@ public partial class App : Application
         // Only when the client size changes (or the game comes back): the check reads the profile from disk, and
         // the tracker also reports every move of the game window.
         PixelSize? lastSize = null;
-        void Check(GameWindowState state)
+        async void Check(GameWindowState state)
         {
             if (state.Status == GameWindowStatus.NotFound)
             {
@@ -455,12 +456,69 @@ public partial class App : Application
             if (size != lastSize)
             {
                 lastSize = size;
+                await ReadUiScale(size); // so the question names the UI size the game is using
                 _recalibration.Check(size);
             }
         }
 
         gameWindow.Changed += (_, state) => Dispatcher.BeginInvoke(() => Check(state));
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => Check(gameWindow.State));
+    }
+
+    /// <summary>At a resolution with no known UI size, reads it off the quickslot bar.</summary>
+    private async Task ReadUiScale(PixelSize size)
+    {
+        var section = Settings!.Global(CalibrationSettings.SectionKey);
+        if (!UiScaleWatcher.ScalesDiffer(size) || section.Get<CalibrationSettings>().KnownUiScaleFor(size, _profiles) is not null)
+        {
+            return;
+        }
+        try
+        {
+            var frame = await _screenshots!.GrabGameAsync(CancellationToken.None);
+            var calibration = section.Get<CalibrationSettings>();
+            if (frame.Size == size && QuickslotDetection.Detect(frame, calibration.ValidUiScale) is { } found)
+            {
+                UseUiScale(size, found.UiScale);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Trace.TraceWarning($"Couldn't read the UI size: {ex.Message}");
+        }
+    }
+
+    /// <summary>Follows a switch of UI size made while the resolution stays the same.</summary>
+    private void WatchUiScale(SettingsStore settings)
+    {
+        var watcher = new UiScaleWatcher();
+        var section = settings.Global(CalibrationSettings.SectionKey);
+        var barSettings = settings.Global(QuickslotBarSettings.SectionKey);
+        _pipeline!.FrameCaptured += (_, captured) =>
+        {
+            if (watcher.Sample(captured) is not { } frame)
+            {
+                return;
+            }
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (barSettings.Get<QuickslotBarSettings>().Setup() is { } bar
+                    && watcher.Look(frame, section.Get<CalibrationSettings>().UiScaleFor(frame.Size, _profiles), bar) is { } uiScale)
+                {
+                    UseUiScale(frame.Size, uiScale);
+                    _recalibration?.Check(frame.Size);
+                }
+            });
+        };
+    }
+
+    private void UseUiScale(PixelSize size, string uiScale)
+    {
+        var section = Settings!.Global(CalibrationSettings.SectionKey);
+        var calibration = section.Get<CalibrationSettings>();
+        calibration.Remember(size, uiScale);
+        section.Set(calibration);
+        OnProfilesChanged(); // other cells and another profile
     }
 
     /// <summary>What the enabled modules need from calibration, merged.</summary>

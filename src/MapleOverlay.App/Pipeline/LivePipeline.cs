@@ -5,6 +5,7 @@ using MapleOverlay.Calibration;
 using CaptureOptions = MapleOverlay.Capture.CaptureOptions;
 using CaptureService = MapleOverlay.Capture.CaptureService;
 using GameCapture = MapleOverlay.Capture.GameCapture;
+using MapleOverlay.Core.Detection;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
@@ -66,6 +67,13 @@ internal sealed class LivePipeline : IDisposable
     public IGameWindowTracker GameWindow { get; }
 
     public PipelineController Controller { get; }
+
+    /// <summary>Every captured frame, on the capture thread; its pixels are only valid during the call.</summary>
+    public event EventHandler<CapturedFrame> FrameCaptured
+    {
+        add => _capture.Service.FrameCaptured += value;
+        remove => _capture.Service.FrameCaptured -= value;
+    }
 
     /// <param name="clock">Also stamps frames, so event timestamps match what modules compare against.</param>
     /// <param name="calibrationSettings">The global <c>calibration</c> section (the player's UI size).</param>
