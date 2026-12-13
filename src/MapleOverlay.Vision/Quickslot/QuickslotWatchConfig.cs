@@ -60,10 +60,12 @@ public sealed class QuickslotWatchConfig
         int? expectedFrameWidth = null,
         int? expectedFrameHeight = null,
         double usedDropShare = DefaultUsedDropShare,
-        int usedFrames = DefaultUsedFrames)
+        int usedFrames = DefaultUsedFrames,
+        IEnumerable<QuickslotBox>? barCells = null)
     {
         ArgumentNullException.ThrowIfNull(cells);
         Cells = [.. cells];
+        BarCells = barCells is null ? [] : [.. barCells];
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var cell in Cells)
@@ -132,6 +134,11 @@ public sealed class QuickslotWatchConfig
     public static QuickslotWatchConfig Empty { get; } = new([]);
 
     public IReadOnlyList<WatchedQuickslotCell> Cells { get; }
+
+    /// <summary>
+    /// Every cell of the bar, watched or not, to tell when the bar is covered. Empty: only the watched cells are known.
+    /// </summary>
+    public IReadOnlyList<QuickslotBox> BarCells { get; }
 
     /// <summary>Player/config override: when set, used for every cell instead of the calibrated thresholds.</summary>
     public double? ThresholdOverride { get; }

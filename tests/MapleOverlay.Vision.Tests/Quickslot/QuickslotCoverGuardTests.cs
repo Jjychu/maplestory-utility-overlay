@@ -1,0 +1,129 @@
+using MapleOverlay.Calibration;
+using MapleOverlay.Core.Detection;
+using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.Quickslot;
+
+namespace MapleOverlay.Vision.Tests.Quickslot;
+
+public class QuickslotCoverGuardTests
+{
+    private const string Rest = "10_720p_quickslots-at-rest_favorites-no-fatal.png";
+    private const string FlashR = "01_720p_quickslot-white-flash-R_no-boss-bar.png";
+
+    private static readonly QuickslotBox[] Bar = Cells(new PixelSize(1280, 720), "default");
+
+    private readonly QuickslotReadyFlashDetector _detector = new(new QuickslotWatchSource(
+        new QuickslotWatchConfig([new WatchedQuickslotCell("r", GoldenCells.R720)], barCells: Bar)));
+
+    private readonly RecordingPublisher _events = new();
+    private double _seconds;
+
+    [Fact]
+    public void A_ready_flash_is_not_taken_for_a_cover()
+    {
+        Feed(Rest, 3);
+        Feed(FlashR, 1);
+
+        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.False(_detector.Covered);
+    }
+
+    [Fact]
+    public void A_bright_window_over_most_of_the_bar_raises_nothing()
+    {
+        Feed(Rest, 3);
+        Feed(Covered(240), 10);
+        Assert.True(_detector.Covered);
+        Feed(Rest, 10);
+
+        Assert.Empty(_events.Events);
+        Assert.False(_detector.Covered);
+    }
+
+    [Fact]
+    public void A_dark_screen_does_not_count_a_ready_skill_as_used()
+    {
+        Feed(Rest, 3);
+        Feed(FlashR, 1);
+        Feed(Rest, 3);
+        Feed(Covered(0), 10);
+        Feed(Rest, 10);
+
+        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+    }
+
+    [Fact]
+    public void Flashes_are_seen_again_once_the_bar_is_clear()
+    {
+        Feed(Rest, 3);
+        Feed(Covered(240), 10);
+        Feed(Rest, 10);
+        Feed(FlashR, 1);
+
+        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+    }
+
+    [Fact]
+    public void A_bar_covered_for_long_is_taken_as_it_is()
+    {
+        Feed(Rest, 3);
+        Feed(Covered(40), 1);
+        _seconds += 31;
+        Feed(Covered(40), 1);
+
+        Assert.False(_detector.Covered);
+    }
+
+    [Theory]
+    [InlineData("default", "01_720p_quickslot-white-flash-R_no-boss-bar.png", "02_720p_quickslot-white-flash-F_no-boss-bar.png", "03_720p_boss-bar_buff-timers.png", "04_720p_quickslot-5s-blink-dark-R.png", "11_720p_quickslot-white-flash-fading-R-F_favorites-no-fatal.png")]
+    [InlineData("ideal", "14_1440p_quickslots-at-rest_favorites-no-fatal.png", "15_1440p_quickslot-white-flash-R-F_favorites-no-fatal.png", "08_1440p_no-boss-bar_cooldowns_buff-timers.png", "09_1440p_boss-bar_buff-timers.png", "12_1440p_quickslot-5s-blink-bright-E_favorites-no-fatal.png")]
+    public void Ordinary_play_is_never_taken_for_a_cover(string uiScale, params string[] files)
+    {
+        var first = GoldenFrames.Load(files[0]);
+        var cells = Cells(new PixelSize(first.Width, first.Height), uiScale);
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("a", cells[0])], barCells: cells)));
+
+        foreach (var file in files.Concat(files))
+        {
+            detector.Process(GoldenFrames.Load(file), _events);
+            Assert.False(detector.Covered, file);
+        }
+    }
+
+    private void Feed(string file, int frames) => Feed(GoldenFrames.Load(file), frames);
+
+    private void Feed(CapturedFrame frame, int frames)
+    {
+        for (var i = 0; i < frames; i++)
+        {
+            _seconds += 1.0 / 15;
+            _detector.Process(
+                new CapturedFrame(frame.Width, frame.Height, frame.Stride, frame.Pixels, TimeSpan.FromSeconds(_seconds)),
+                _events);
+        }
+    }
+
+    /// <summary>The rest frame with a flat panel over the left two thirds of the bar, R included.</summary>
+    private static CapturedFrame Covered(byte grey)
+    {
+        var rest = GoldenFrames.Load(Rest);
+        var pixels = rest.Pixels.ToArray();
+        var left = Bar.Min(c => c.X);
+        var right = left + (Bar.Max(c => c.X + c.Width) - left) * 2 / 3;
+        for (var y = Bar.Min(c => c.Y); y < Bar.Max(c => c.Y + c.Height); y++)
+        {
+            pixels.AsSpan(y * rest.Stride + left * 4, (right - left) * 4).Fill(grey);
+        }
+        return new CapturedFrame(rest.Width, rest.Height, rest.Stride, pixels, default);
+    }
+
+    private static QuickslotBox[] Cells(PixelSize client, string uiScale)
+    {
+        var grid = UiLayout.Quickslots(client, uiScale, new QuickslotBarSetup(QuickslotAlignment.Left, 15))!;
+        return [.. from row in Enumerable.Range(0, UiLayout.QuickslotRows)
+                   from column in Enumerable.Range(0, grid.Columns)
+                   let cell = grid.Cell(row, column)
+                   select new QuickslotBox(cell.X, cell.Y, cell.Width, cell.Height)];
+    }
+}

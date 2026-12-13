@@ -1,0 +1,58 @@
+namespace MapleOverlay.Vision.BuffBar;
+
+/// <summary>
+/// Tells when a large part of one buff area is covered. Buffs move as others come and go, so it counts the icon
+/// frames in the area (<see cref="IconOutline"/>) and compares with the count from the last moments a watched buff
+/// showed there. Covered means at least half of them, and at least <see cref="MinGone"/>, vanished together.
+/// </summary>
+internal sealed class BuffCoverGuard
+{
+    /// <summary>Fewer icons than this going at once is ordinary (buffs running out).</summary>
+    public const int MinGone = 3;
+
+    /// <summary>A cover lasting this long is taken as real, so buffs that all ended are still reported.</summary>
+    public static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(30);
+
+    private static readonly TimeSpan SampleEvery = TimeSpan.FromSeconds(0.5);
+
+    private int _count;
+    private TimeSpan? _sampled;
+    private TimeSpan? _coveredSince;
+
+    /// <summary>Counts the icons now, at most every half second. Not while covered.</summary>
+    public void Sample(ReadOnlySpan<byte> bgra, int stride, BuffSearchRegion area, int iconSize, TimeSpan now)
+    {
+        if (_coveredSince is not null || now - _sampled < SampleEvery)
+        {
+            return;
+        }
+        _sampled = now;
+        _count = Count(bgra, stride, area, iconSize);
+    }
+
+    /// <summary>Call when a watched buff is missing from the area: true if the area is covered.</summary>
+    public bool Check(ReadOnlySpan<byte> bgra, int stride, BuffSearchRegion area, int iconSize, TimeSpan now)
+    {
+        if (_count < MinGone)
+        {
+            return false;
+        }
+        var shown = Count(bgra, stride, area, iconSize);
+        if (shown > _count / 2 || _count - shown < MinGone)
+        {
+            _coveredSince = null;
+            return false;
+        }
+        _coveredSince ??= now;
+        if (now - _coveredSince < GiveUpAfter)
+        {
+            return true;
+        }
+        _coveredSince = null;
+        _count = shown;
+        return false;
+    }
+
+    private static int Count(ReadOnlySpan<byte> bgra, int stride, BuffSearchRegion area, int iconSize) =>
+        IconOutline.Count(bgra, stride, area.X, area.Y, area.Width, area.Height, iconSize);
+}

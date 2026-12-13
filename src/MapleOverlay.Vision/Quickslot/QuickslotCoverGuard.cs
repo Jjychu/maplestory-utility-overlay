@@ -1,0 +1,75 @@
+using MapleOverlay.Core.Detection;
+
+namespace MapleOverlay.Vision.Quickslot;
+
+/// <summary>
+/// Tells when a large part of the quickslot bar is covered (a game window, a cutscene, a screen flash). It remembers
+/// which cells have shown an icon frame (<see cref="IconOutline"/>), so empty slots don't count, and calls the bar
+/// covered while <see cref="CoveredShare"/> of them have lost it.
+/// </summary>
+internal sealed class QuickslotCoverGuard
+{
+    /// <summary>Share of the icons that must be gone. Skills flashing ready together lose their frames too, so not low.</summary>
+    public const double CoveredShare = 0.4;
+
+    /// <summary>With fewer icons than this seen, a couple of ready flashes would look like a cover, so nothing is held.</summary>
+    public const int MinIcons = 8;
+
+    /// <summary>Clear frames needed after a cover, so a window fading out isn't read as skills being used.</summary>
+    public const int SettleFrames = 5;
+
+    /// <summary>A bar covered this long is taken as it now is (e.g. its skills were moved).</summary>
+    public static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(30);
+
+    private readonly HashSet<QuickslotBox> _icons = [];
+    private TimeSpan? _coveredSince;
+    private int _settle;
+
+    /// <summary>True if this frame must not be used.</summary>
+    public bool Check(CapturedFrame frame, IReadOnlyList<QuickslotBox> cells)
+    {
+        var pixels = frame.Pixels.Span;
+        var shown = new List<QuickslotBox>(cells.Count);
+        var missing = 0;
+        foreach (var box in cells)
+        {
+            if (box.FitsInside(frame.Width, frame.Height)
+                && IconOutline.IsAt(pixels, frame.Stride, box.X, box.Y, Math.Min(box.Width, box.Height)))
+            {
+                shown.Add(box);
+            }
+            else if (_icons.Contains(box))
+            {
+                missing++;
+            }
+        }
+
+        if (_icons.Count >= MinIcons && missing >= _icons.Count * CoveredShare)
+        {
+            _coveredSince ??= frame.Timestamp;
+            if (frame.Timestamp - _coveredSince < GiveUpAfter)
+            {
+                _settle = SettleFrames;
+                return true;
+            }
+            _icons.Clear();
+            _settle = 0;
+        }
+
+        _coveredSince = null;
+        _icons.UnionWith(shown);
+        if (_settle > 0)
+        {
+            _settle--;
+            return true;
+        }
+        return false;
+    }
+
+    public void Reset()
+    {
+        _icons.Clear();
+        _coveredSince = null;
+        _settle = 0;
+    }
+}

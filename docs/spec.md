@@ -31,6 +31,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - A boss fight is in progress while the boss HP bar is on screen.
    - Detects when a watched buff disappears from the buff regions mid boss fight and prompts the player to rebuff.
    - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.
+   - **Covered quickslots and buffs** *(built, checked in game)*: while a large part of the quickslot bar is covered (a game window, cutscene or screen flash), no skill alerts and no skill counts as used. While a large part of a buff area is covered, a watched buff that vanished with the rest isn't reported gone, so uncovering it doesn't restart Fatal (or, once built, repeat a summon warning). Both give up after 30 s.
 4. **Summon timers** *(agreed 2026-12-13; the countdown reader is built, the module is not; full design in [briefs/summon-timers.md](briefs/summon-timers.md))*
    - While mobbing, warns a player-chosen number of seconds before Janus, Erda Shower or a class summon the player added runs out, by reading the countdown number on the summon's icon in the buff bar or buff favorites (`1:56` or, with the game's all-seconds setting, `116`). No durations are entered. The warning time is at least 5 s: the game stops showing the number after 5.
    - Per summon: banner and sound, and an optional glow on a picked quickslot that stays until the summon is recast (at most 60 s).

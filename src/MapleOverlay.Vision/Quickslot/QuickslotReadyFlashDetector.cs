@@ -33,6 +33,8 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 /// From the flash on a cell is ready; when it then goes markedly dark (the cooldown overlay) for a few frames in a row,
 /// even while the flash is still fading if the cell's ready level is known, it publishes <see cref="SkillUsed"/> once
 /// (see <see cref="TrackUse"/>).
+/// While a large part of the bar is covered (<see cref="QuickslotCoverGuard"/>) it publishes nothing: cells have to be
+/// seen at rest again before they can fire, and ready cells stay ready.
 /// </summary>
 public sealed class QuickslotReadyFlashDetector : IDetector
 {
@@ -40,7 +42,13 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
     private readonly IQuickslotWatchSource _source;
     private readonly Dictionary<string, CellState> _states = new(StringComparer.Ordinal);
+    private readonly QuickslotCoverGuard _guard = new();
     private QuickslotWatchConfig? _config;
+    private IReadOnlyList<QuickslotBox> _barCells = [];
+    private volatile bool _covered;
+
+    /// <summary>The last frame was held back because the bar was covered, for the debug view.</summary>
+    public bool Covered => _covered;
 
     public QuickslotReadyFlashDetector(IQuickslotWatchSource source)
     {
@@ -78,8 +86,12 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         {
             // Wrong resolution: the boxes don't point at the quickslots. Start over once it matches again.
             DisarmAll();
+            _guard.Reset();
+            _covered = false;
             return;
         }
+
+        _covered = _guard.Check(frame, _barCells);
 
         var readings = new List<QuickslotCellReading>(config.Cells.Count);
         foreach (var cell in config.Cells)
@@ -97,8 +109,13 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             {
                 Threshold = threshold,
                 Level = QuickslotBrightness.MeanValue(frame, cell.Box),
-                Armed = state.Armed,
+                Armed = state.Armed && !_covered,
             });
+            if (_covered)
+            {
+                state.Hold();
+                continue;
+            }
             if (mean >= threshold)
             {
                 if (state.Armed)
@@ -174,6 +191,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             _states[id] = state;
         }
         _config = config;
+        _barCells = config.BarCells.Count > 0 ? config.BarCells : [.. config.Cells.Select(c => c.Box)];
     }
 
     private void DisarmAll()
@@ -205,6 +223,13 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         {
             Ready = true;
             ReadyLevel = null;
+            DarkFrames = 0;
+        }
+
+        /// <summary>The bar is covered: nothing seen now counts, but a ready skill stays ready.</summary>
+        public void Hold()
+        {
+            Armed = false;
             DarkFrames = 0;
         }
 
