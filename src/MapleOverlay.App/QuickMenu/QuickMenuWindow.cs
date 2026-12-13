@@ -20,6 +20,7 @@ internal sealed class QuickMenuWindow : Window
     private readonly List<(QuickMenuEntry Entry, Button Button)> _rows = [];
     private IntPtr _game;
     private bool _closing;
+    private bool _placed;
     private long _openedAt;
 
     // Keys pressed this soon after opening were meant for the game (the player was still mashing a skill).
@@ -83,6 +84,12 @@ internal sealed class QuickMenuWindow : Window
     protected override void OnContentRendered(EventArgs e)
     {
         base.OnContentRendered(e);
+        // Raised again for every redraw: only the first one places the menu and picks where the selection starts.
+        if (_placed)
+        {
+            return;
+        }
+        _placed = true;
         CenterOverGame();
         Cloak(new WindowInteropHelper(this).Handle, false);
         // Start on the current character, so a swap is one arrow press and Enter.
