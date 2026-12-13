@@ -1,6 +1,6 @@
 # MapleStory Utility Overlay — Spec
 
-_Last updated: 2026-12-13 (transition guard and automatic switching dropped). Written from an interview with the maintainer; the repo had no code yet. Items marked *(inferred)* are assumptions and need confirming._
+_Last updated: 2026-12-13 (summon timers agreed; transition guard and automatic switching dropped). Written from an interview with the maintainer; the repo had no code yet. Items marked *(inferred)* are assumptions and need confirming._
 
 ## Purpose
 
@@ -31,6 +31,10 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - A boss fight is in progress while the boss HP bar is on screen.
    - Detects when a watched buff disappears from the buff regions mid boss fight and prompts the player to rebuff.
    - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.
+4. **Summon timers** *(agreed 2026-12-13, not built; full design in [briefs/summon-timers.md](briefs/summon-timers.md))*
+   - While mobbing, warns a player-chosen number of seconds before Janus, Erda Shower or a class summon the player added runs out, by reading the countdown number on the summon's icon in the buff bar or buff favorites (`1:56` or, with the game's all-seconds setting, `116`). No durations are entered.
+   - Per summon: banner and sound, and an optional glow on a picked quickslot that stays until the summon is recast (at most 60 s).
+   - All summon settings are per character. The icons are calibrated per resolution and ratio and shared by all characters.
 
 ## Window, tray and popups
 
@@ -66,7 +70,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 
 ## Characters *(built; agreed 2026-12-12)*
 
-- A character holds only the skill notifier's watched skills and their per-skill options; everything else is shared. The player switches characters manually (the window, the tray or the quick menu). A new character starts empty or as a copy of any character. Character names stay on the player's PC. The window's ⋯ menu creates, renames and deletes (the last one can't be deleted); skills saved before characters became "Character 1".
+- A character holds only the skill notifier's watched skills and their per-skill options (and, once built, the summon timers' settings); everything else is shared. The player switches characters manually (the window, the tray or the quick menu). A new character starts empty or as a copy of any character. Character names stay on the player's PC. The window's ⋯ menu creates, renames and deletes (the last one can't be deleted); skills saved before characters became "Character 1".
 - **Wizard:** opened from Home, the quick menu or the calibration question. A checklist runs along the top, the screenshot fills the width and the current step sits below. It takes the screenshot by itself when the game is found ("Retake", "Load PNG") and preselects the in-game UI size (kept per resolution), then one box per region and per icon required by the enabled modules, and saves the profile for that client size + UI size. A saved profile's boxes are filled in and kept unless redrawn; it starts at the first thing missing, and clicking a checklist item redoes just that one. One line of instruction, with "Tips" and "Fine-tune" (which edge the arrow keys move, size, keep square) closed. A magnifier floats in a corner, follows the mouse and moves out of its way; arrow keys nudge the box; right or middle drag pans. At 1280x720 the three UI sizes share one profile. Icons must be boxed from a fresh, undarkened icon. The window stays over the game, and while recording shrinks to a small bar with Stop.
 - **Calibration prompt:** the question names the resolution and ratio. A ratio switched at the same resolution is noticed from the quickslot bar (it takes about ten seconds, with the bar set up and detection running) and asks if that ratio has no calibration, on every switch to it. Deleting the calibration in use asks too. The question appears in front of the game and has a "Don't ask again for this resolution" box, unticked by default. The game changes resolution on the character select screen and in the cash shop; those are real resolutions a player may play at, so every uncalibrated size asks until the player ticks the box or adds it on the General page, which also suggests 1366×768. Silencing covers that client size only (saved in the settings file). The General page can turn the prompt off entirely. Home and the tray still show that calibration is needed.
 
@@ -142,6 +146,7 @@ dev/
 - `Character`: id, name (global `characters` section); its watched skills are in the section `<character id>-skill-notifier`.
 - `WatchedSkill`: id (`skill-notifier-<n>`), name, quickslot slot (row, column from the bar's start), icon captured from the slot, banner on/off, sound on/off, sound file and volume, glow on/off, glow colour, glow style, glow length, strength, fade when used, glow until used on/off and its limit in seconds. The skill notifier's settings hold the "until used" limit that new skills start with.
 - `FatalState`: last trigger time; next trigger = last trigger + 30 s.
+- `Summon` (summon timers, planned; per character): name, on/off, warning seconds, banner, sound file and volume, glow on/off, colour and style, quickslot slot. Its icon template is in the calibration profile.
 - `WatchedBuff` (rebuff): icon template, warn-before seconds (set by player).
 
 ## Constraints

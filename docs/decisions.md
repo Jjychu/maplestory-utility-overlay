@@ -46,6 +46,7 @@
 - **Built:** Quick menu on a hotkey (`App/QuickMenu`). Unit-tested; not yet tried in game ([manual-tests/live-pipeline.md](manual-tests/live-pipeline.md)).
 - **In progress:** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)).
 - **Built:** layout golden screenshots 16–28 in `tests/fixtures/screenshots/` (7 sizes/UI sizes, left and right quickslots; see its README) for the computed UI layout. No code uses them yet.
+- **Designed, not built:** summon timers for mobbing ([briefs/summon-timers.md](briefs/summon-timers.md)).
 - **Designed, not built:** characters (per-character skill notifier sets), slot-based skills and the computed UI layout: [briefs/characters-and-slot-skills.md](briefs/characters-and-slot-skills.md).
 - **Dropped (2026-12-13):** the screen-transition guard and automatic character switching, both designed and never built ([briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md)).
 - **Next:** [roadmap.md](roadmap.md) waves 3 and 4: the in-game pass over the T9 checklist (Fatal working in game) and over T11 (skill notifier), then T14/T15/T16. Still open from T11: a wizard step that records the ready flash to calibrate per-cell thresholds.
@@ -284,6 +285,7 @@
 
 ## Gotchas
 
+- Timed buff icons carry a large yellow countdown (`1:56`, `35`, or seconds only such as `116` with the game's all-seconds setting); a small number in an icon's corner is minutes on some buffs, not a countdown.
 - Exclusive fullscreen doesn't work: confirmed in game (2026-12-11) that a fullscreen resolution minimizes the game as soon as it loses focus (e.g. clicking another window), so capture produces no frames and an overlay can't sit over it. Players need windowed or borderless mode. Windowed capture is confirmed working.
 - Fatal's 30 s timer counts from the start of the previous trigger, not from when the buff ends.
 - The game's optional "flash during the last 5 s of cooldown" setting also makes quickslot icons flash, but dimmer than the ready flash. The skill detector must use a brightness threshold that tells them apart.
@@ -327,3 +329,7 @@
 | 2026-12-13 | Each watched skill has an on/off switch: off keeps its slot and settings but it is not watched and nothing alerts (Test still works) | Muting a skill meant deleting it or switching off banner, sound and glow one by one | Only the three alert chips |
 | 2026-12-13 | The wizard's optional quickslot step is "Quickslot bar (optional, only if preview didn't line up)" | The old title was long and said "optional" twice | Keeping the box advice in the title |
 | 2026-12-13 | A skill card stays on one line: a narrower name column (long names are cut off with an ellipsis); the window opens at 840 wide and can be narrowed to 800 | At the default size the switch and chips wrapped under the name | A much wider default window |
+| 2026-12-13 | New feature, summon timers: warn a chosen number of seconds before Janus, Erda Shower or a player-added class summon runs out ([briefs/summon-timers.md](briefs/summon-timers.md)) | Mobbing players want to recast before a summon drops | A built-in list of every class's summons |
+| 2026-12-13 | Summon time left is read from the countdown on the summon's icon, in both number formats | Every timed icon shows it, so recasts and duration bonuses need no setup | The player entering durations; a timer started when the quickslot skill is used (use is only seen after a ready flash) |
+| 2026-12-13 | One warning per cast (banner and sound, optional quickslot glow until recast, at most 60 s); nothing if the icon disappears first; no on-screen countdown at first | The game already shows the number; the glow keeps the reminder up until acted on | Repeating banners; an overlay countdown from the start |
+| 2026-12-13 | All summon settings are per character; summon icons are calibrated per resolution and ratio and shared by all characters | Characters differ in what they watch and how, while Janus and Erda Shower look the same on all of them | Shared Janus and Erda Shower settings; boxing icons per character |
