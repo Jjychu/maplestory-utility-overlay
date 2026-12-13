@@ -44,6 +44,7 @@
 - **In progress:** nothing.
 - **Built:** layout golden screenshots 16–28 in `tests/fixtures/screenshots/` (7 sizes/UI sizes, left and right quickslots; see its README) for the computed UI layout. No code uses them yet.
 - **Designed, not built:** characters (per-character skill notifier sets), slot-based skills and the computed UI layout: [briefs/characters-and-slot-skills.md](briefs/characters-and-slot-skills.md).
+- **Designed, not built:** a screen-transition guard and optional automatic character switching: [briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md).
 - **Next:** [roadmap.md](roadmap.md) waves 3 and 4: the in-game pass over the T9 checklist (Fatal working in game) and over T11 (skill notifier), then T14/T15/T16. Still open from T11: a wizard step that records the ready flash to calibrate per-cell thresholds.
 
 ## Decisions
@@ -238,6 +239,8 @@
 | 2026-12-12 | A single-key hotkey needs the app run as administrator; the app doesn't require it | An in-game test run as administrator received F6, F7, F9, F11, Pause and Ctrl + `/`; without it only Ctrl + `/` arrived. The in-game keys for Ctrl, Alt and Shift often all hold skills, so modifier hotkeys fire one | Requiring administrator in the app manifest (a prompt at every start for every player) |
 | 2026-12-12 | Opt-in "Always start as administrator" setting and a "Restart as administrator now" button: the app relaunches itself with `runas` before starting anything; declining leaves it running normally | The maintainer asked for it, with the reason stated where it is turned on, since players are likely to be wary | On by default; a scheduled task to skip the Windows prompt (a standing elevated entry on the player's PC) |
 | 2026-12-12 | A third start choice, "Ask me whether to run as administrator": the app asks, with the reason, before starting anything; No starts normally without further notice | The maintainer asked for a per-start choice between never and always | A separate checkbox next to "always" (the two would contradict each other) |
+| 2026-12-12 | A screen-transition guard holds the detectors while most quickslot cells and the buff favorites panel change together, until the picture settles. Quickslot icons before and after tell a map change ("Glow until used" stays) from a character switch (it stops). See [briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md) | False glows seen in game; the icon comparison needs no name reading, so it works with automatic switching off | Stopping every glow on any transition; raising the flash threshold; a fixed cooldown after an alert |
+| 2026-12-12 | Automatic character switching is an optional setting, off by default. It matches a picture of the name the player linked, and switches only when the name read differs from the last one, so a manual pick stays until the next in-game character switch. Refines the earlier manual-switching row | The maintainer wants it as an extra, not a requirement, and a manual pick must not be undone by a map change | Always on; OCR (small pixel font, needs a new dependency or interop); re-applying the match after every transition |
 
 ## Known issues
 
