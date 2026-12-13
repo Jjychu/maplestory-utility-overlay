@@ -45,6 +45,15 @@
                         <Expander.Header>
                             <WrapPanel>
                                 <DockPanel Width="230" Margin="0,0,8,0">
+                                    <DockPanel.Style>
+                                        <Style TargetType="DockPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Enabled}" Value="False">
+                                                    <Setter Property="Opacity" Value="0.45" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DockPanel.Style>
                                     <Border DockPanel.Dock="Left" Width="30" Height="30" Margin="0,0,8,0" CornerRadius="4"
                                             Background="{DynamicResource Theme.Bg}" VerticalAlignment="Center">
                                         <Image Source="{Binding Icon, Converter={StaticResource Icon}}" />
@@ -89,9 +98,11 @@
                                     </Grid>
                                 </DockPanel>
                                 <WrapPanel VerticalAlignment="Center">
-                                    <CheckBox Content="Banner" Style="{DynamicResource Chip}" IsChecked="{Binding ShowBanner}" Margin="0,2,4,2" />
-                                    <CheckBox Content="Sound" Style="{DynamicResource Chip}" IsChecked="{Binding PlaySound}" Margin="0,2,4,2" />
-                                    <CheckBox Content="Glow" Style="{DynamicResource Chip}" IsChecked="{Binding Glow}" Margin="0,2,8,2" />
+                                    <CheckBox Style="{DynamicResource Switch}" IsChecked="{Binding Enabled}" VerticalAlignment="Center"
+                                              Margin="0,0,10,0" ToolTip="Alerts for this skill on or off. Its settings are kept." />
+                                    <CheckBox Content="Banner" IsEnabled="{Binding Enabled}" Style="{DynamicResource Chip}" IsChecked="{Binding ShowBanner}" Margin="0,2,4,2" />
+                                    <CheckBox Content="Sound" IsEnabled="{Binding Enabled}" Style="{DynamicResource Chip}" IsChecked="{Binding PlaySound}" Margin="0,2,4,2" />
+                                    <CheckBox Content="Glow" IsEnabled="{Binding Enabled}" Style="{DynamicResource Chip}" IsChecked="{Binding Glow}" Margin="0,2,8,2" />
                                     <Button Content="Test" Tag="{Binding}" Click="OnTestClick" ToolTip="Fire this skill's alerts now" />
                                 </WrapPanel>
                             </WrapPanel>

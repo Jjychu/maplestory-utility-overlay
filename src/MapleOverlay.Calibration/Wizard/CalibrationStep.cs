@@ -71,7 +71,9 @@ public static class CalibrationSteps
                 CalibrationStepKind.Region,
                 region.RegionId,
                 region.DisplayName,
-                region.IsOptional
+                region.RegionId == KnownRegions.QuickslotGrid
+                    ? "Draw a tight box around all the quickslot cells, or press Skip if the preview lined up."
+                    : region.IsOptional
                     ? $"Draw a box around the {region.DisplayName}, or press Skip if you don't use it."
                     : $"Draw a box around the whole {region.DisplayName}.",
                 region.IsOptional,

@@ -44,7 +44,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     public event EventHandler? QuickslotWatchesChanged;
 
     public IReadOnlyList<QuickslotWatch> QuickslotWatches =>
-        Settings.Skills.Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage())).ToList();
+        Settings.Skills.Where(s => s.Enabled).Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage())).ToList();
 
     public string Id => ModuleId;
 
@@ -67,7 +67,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var boxed = _context?.Quickslots.IsSetUp == true ? [] : skills.Where(s => s.Slot is null).ToList();
             var regions = new List<RegionRequirement>
             {
-                new(KnownRegions.QuickslotGrid, "Quickslot bar, a tight box around all cells (only if the preview didn't line up)", IsOptional: true),
+                new(KnownRegions.QuickslotGrid, "Quickslot bar", IsOptional: true),
             };
             if (boxed.Count > 0)
             {
@@ -150,7 +150,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     private void OnSkillReady(SkillReady evt)
     {
-        if (Settings.Find(evt.SkillId) is { } skill)
+        if (Settings.Find(evt.SkillId) is { Enabled: true } skill)
         {
             Alert(skill, evt.Timestamp);
         }
@@ -387,10 +387,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         if (e.PropertyName == nameof(SkillNotifierSettings.Skills))
         {
             SeedGlowSettings();
-            // A removed skill, or one whose glow was switched off, can't be watched for its use any more.
+            // A removed or switched-off skill, or one whose glow was switched off, can't be watched for its use any more.
             foreach (var id in _glowing.ToList())
             {
-                if (Settings.Find(id) is not { Glow: true })
+                if (Settings.Find(id) is not { Enabled: true, Glow: true })
                 {
                     StopGlow(id);
                 }

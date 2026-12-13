@@ -675,7 +675,9 @@ internal sealed partial class CalibrationWizardWindow : Window
 
         if (session.CurrentStep is { } step)
         {
-            StepTitle.Text = step.Title + (step.IsOptional ? " (optional)" : "");
+            StepTitle.Text = step.Title + (!step.IsOptional ? ""
+                : step.Id == KnownRegions.QuickslotGrid ? " (optional, only if preview didn't line up)"
+                : " (optional)");
             StepText.Text = step.Instructions;
             TipsText.Text = step.Tips;
             TipsBox.Visibility = Visibility.Visible;
