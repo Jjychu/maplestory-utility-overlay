@@ -31,6 +31,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private bool _loading;
     private bool _seeding;
 
+    /// <summary>The preset whose skills are watched now, to notice a switch.</summary>
+    private SkillPreset? _preset;
+
     public SkillNotifierModule()
         : this(new SkillNotifierSettings())
     {
@@ -96,6 +99,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
         // Load the saved settings into the instance the settings view binds to, then save every later change.
         Load();
+        _preset = Settings.Presets[Settings.ActivePreset];
         Settings.PropertyChanged += (_, _) => Save();
         Settings.PropertyChanged += OnSettingsChanged;
         SeedGlowSettings();
@@ -136,7 +140,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     public object? CreateWidget() => null;
 
     public object? CreateSettingsView() => new SkillNotifierSettingsView(
-        Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts);
+        Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts, _context?.Actions);
 
     /// <summary>Fires the skill's chosen alerts as if it had just come off cooldown (the settings page's Test button).</summary>
     public void Test(WatchedSkill skill)
@@ -152,7 +156,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     {
         if (Settings.Find(evt.SkillId) is { Enabled: true } skill)
         {
-            Alert(skill, evt.Timestamp);
+            Alert(skill, evt.Timestamp, evt.Skipped);
         }
     }
 
@@ -194,7 +198,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         }
     }
 
-    private void Alert(WatchedSkill skill, TimeSpan? timestamp)
+    private void Alert(WatchedSkill skill, TimeSpan? timestamp, bool skipped = false)
     {
         var alerts = _context?.Alerts;
         if (alerts is null)
@@ -206,7 +210,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             // The player's own captured icon of the skill (none: text only); one banner per skill.
             alerts.Banner.Show(BannerText, skill.Icon?.ToImage() ?? _context?.TemplateImages.Get(skill.Id), skill.Id);
         }
-        if (skill.Glow && CellOf(skill) is { } cell)
+        // The Test button (no timestamp) shows the glow whatever it is set to show for.
+        var glowDue = timestamp is null || skipped || !skill.GlowOnSkipOnly;
+        if (skill.Glow && glowDue && CellOf(skill) is { } cell)
         {
             // The Test button always uses the normal length: no use will come to end a test glow.
             var tuning = skill.HasOwnGlow
@@ -313,7 +319,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 GlowUntilUsedLimitSeconds = shared.GlowUntilUsedLimitSeconds,
                 RecentColors = shared.RecentColors,
             };
-            all.Skills = new(character.Settings.Get<SkillNotifierCharacterSettings>().Skills);
+            var own = character.Settings.Get<SkillNotifierCharacterSettings>();
+            all.Presets = own.Presets;
+            all.ActivePreset = own.ActivePreset;
+            all.Skills = new(own.Skills);
             all.NextSkillNumber = Math.Max(all.NextSkillNumber, shared.NextSkillNumber);
             Settings.CopyFrom(all);
         }
@@ -341,7 +350,12 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             GlowUntilUsedLimitSeconds = Settings.GlowUntilUsedLimitSeconds,
             RecentColors = Settings.RecentColors,
         });
-        character.Settings.Set(new SkillNotifierCharacterSettings { Skills = [.. Settings.Skills] });
+        character.Settings.Set(new SkillNotifierCharacterSettings
+        {
+            Skills = [.. Settings.Skills],
+            Presets = Settings.Presets,
+            ActivePreset = Settings.ActivePreset,
+        });
     }
 
     /// <summary>Gives a new skill (or one saved by an older version) the glow settings for all skills, as its own.</summary>
@@ -376,6 +390,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     {
         StopAllGlows(); // another character's skills must not keep glowing, even under the same id
         Load();
+        _preset = Settings.Presets[Settings.ActivePreset];
         SeedGlowSettings();
         AdoptSlots();
         RefreshCells();
@@ -386,6 +401,12 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     {
         if (e.PropertyName == nameof(SkillNotifierSettings.Skills))
         {
+            // Presets share skill ids, on other slots: nothing may stay glowing across a switch.
+            if (!_loading && !ReferenceEquals(_preset, Settings.Presets[Settings.ActivePreset]))
+            {
+                _preset = Settings.Presets[Settings.ActivePreset];
+                StopAllGlows();
+            }
             SeedGlowSettings();
             // A removed or switched-off skill, or one whose glow was switched off, can't be watched for its use any more.
             foreach (var id in _glowing.ToList())

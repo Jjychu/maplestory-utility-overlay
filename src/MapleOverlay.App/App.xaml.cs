@@ -22,6 +22,7 @@ using MapleOverlay.Core.Settings;
 using MapleOverlay.Core.Threading;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
+using MapleOverlay.Features.Summons;
 
 namespace MapleOverlay.App;
 
@@ -90,6 +91,13 @@ public partial class App : Application
             .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
             .SelectMany(w => w.QuickslotWatches)
             .ToList();
+        var countdownWatchers = _modules.Modules.OfType<IBuffCountdownWatcher>().ToArray();
+        CountdownIcons Countdowns() => new(
+            countdownWatchers
+                .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
+                .SelectMany(w => w.CountdownIconIds)
+                .ToHashSet(StringComparer.Ordinal),
+            id => countdownWatchers.Any(w => w.OwnsIcon(id)));
         var barSettings = Settings.Global(QuickslotBarSettings.SectionKey);
         Updates.UpdateCheck.Start(Settings.Global(Updates.UpdateCheck.SettingsKey));
 
@@ -98,7 +106,7 @@ public partial class App : Application
         _profiles = new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory);
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
-            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches);
+            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns);
         _gameWindow = _pipeline.GameWindow;
         _screenshots = new GameScreenshotSource(clock);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
@@ -131,12 +139,18 @@ public partial class App : Application
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
-        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId]);
+        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId]);
         SoundMigration.Run(Settings, _characters.SectionsFor(SkillNotifierModule.ModuleId), Settings.Module(FatalOffSwitchMigration.ModuleId));
-        var actions = new AppActions(StartEditLayout, ShowCalibration);
-        _overlay = StartOverlay(Settings, layout, alerts.BannerEditItem, _overlayGate, module => new ModuleContext(
+        var actions = new AppActions(StartEditLayout, ShowCalibration, (stepId, redraw) =>
+        {
+            ShowCalibration();
+            _calibrationWindow?.StartAt(stepId, redraw);
+        });
+        IEditLayoutItem[] bannerItems =
+            [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem }.OfType<IEditLayoutItem>()];
+        _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
             bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions));
-        var reloadCells = ReloadWhenCellsChange(watchers, Watches, barSettings);
+        var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings);
         _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
         _overlay.ModuleEnabledChanged += (_, _) =>
         {
@@ -159,23 +173,30 @@ public partial class App : Application
 
     private const string HomeTitle = "Home";
 
-    private sealed class AppActions(Action editLayout, Action calibrate) : IAppActions
+    private sealed class AppActions(Action editLayout, Action calibrate, Action<string, bool> calibrateAt) : IAppActions
     {
+        public void Calibrate(string stepId, bool redraw) => calibrateAt(stepId, redraw);
+
+        public bool Confirm(string title, string question, string action) =>
+            Theme.AppDialog.Ask(title, question, action, "Cancel", danger: true);
+
         public void EditLayout() => editLayout();
 
         public void Calibrate() => calibrate();
     }
 
     /// <summary>
-    /// Rebuilds the detectors when the watched cells or the bar change. A rename or another colour changes neither,
+    /// Rebuilds the detectors when the watched cells, the countdown icons or the bar change. A rename or another colour changes neither,
     /// and must not rebuild: that would stop running glows. Returns the check, for changes made elsewhere.
     /// </summary>
     private Action ReloadWhenCellsChange(
-        IReadOnlyList<IQuickslotWatcher> watchers, Func<IReadOnlyList<QuickslotWatch>> watches, ISettingsSection barSettings)
+        IReadOnlyList<IQuickslotWatcher> watchers, Func<IReadOnlyList<QuickslotWatch>> watches,
+        IReadOnlyList<IBuffCountdownWatcher> countdownWatchers, Func<CountdownIcons> countdowns, ISettingsSection barSettings)
     {
         string Signature() =>
             $"{barSettings.Get<QuickslotBarSettings>().Setup()}|"
-            + string.Join(";", watches().Select(w => $"{w.SkillId}:{w.Slot}:{w.Icon?.Width}"));
+            + string.Join(";", watches().Select(w => $"{w.SkillId}:{w.Slot}:{w.Icon?.Width}"))
+            + $"|{string.Join(";", countdowns().Watched.Order(StringComparer.Ordinal))}";
         var last = Signature();
         void Check()
         {
@@ -190,6 +211,10 @@ public partial class App : Application
         {
             watcher.QuickslotWatchesChanged += (_, _) => Check();
         }
+        foreach (var watcher in countdownWatchers)
+        {
+            watcher.CountdownIconsChanged += (_, _) => Check();
+        }
         _quickslots!.Changed += (_, _) => Check();
         return Check;
     }
@@ -203,9 +228,7 @@ public partial class App : Application
     {
         if (!_gameWindow!.State.CanOverlay)
         {
-            TopmostMessageBox.Show(
-                "Start the game first: the layout is edited on top of it.", "MapleOverlay", MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            Theme.AppDialog.Tell("MapleOverlay", "Start the game first: the layout is edited on top of it.");
             return;
         }
         if (_settingsWindow is { IsVisible: true, WindowState: not WindowState.Minimized } window)
@@ -331,8 +354,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Trace.TraceWarning($"Couldn't save the screenshot: {ex}");
-            TopmostMessageBox.Show(
-                $"Couldn't save the screenshot: {ex.Message}", "MapleOverlay", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Theme.AppDialog.Tell("MapleOverlay", $"Couldn't save the screenshot: {ex.Message}");
         }
     }
 
@@ -560,7 +582,7 @@ public partial class App : Application
     }
 
     private OverlayController StartOverlay(
-        SettingsStore settings, WidgetLayout layout, IEditLayoutItem? bannerItem, IGameWindowTracker gameWindow,
+        SettingsStore settings, WidgetLayout layout, IReadOnlyList<IEditLayoutItem> editItems, IGameWindowTracker gameWindow,
         Func<IFeatureModule, IModuleContext> contextFor)
     {
         var window = new OverlayWindow();
@@ -575,7 +597,7 @@ public partial class App : Application
             layout,
             gameWindow,
             window,
-            bannerItem is null ? [] : [bannerItem]);
+            editItems);
         overlay.Start();
         return overlay;
     }

@@ -12,7 +12,8 @@ public sealed record BuffTimerRead(string BuffId, TimeSpan Remaining, TimeSpan T
 
 /// <summary>A watched quickslot skill showed its bright white "ready" flash.</summary>
 /// <param name="SkillId">Icon template id of the quickslot skill.</param>
-public sealed record SkillReady(string SkillId, TimeSpan Timestamp) : IOverlayEvent;
+/// <param name="Skipped">The flash came without the cell having gone dark since the last one: the cooldown was skipped.</param>
+public sealed record SkillReady(string SkillId, TimeSpan Timestamp, bool Skipped = false) : IOverlayEvent;
 
 /// <summary>
 /// A watched quickslot skill that was ready (after its <see cref="SkillReady"/>) was used: its cell went markedly

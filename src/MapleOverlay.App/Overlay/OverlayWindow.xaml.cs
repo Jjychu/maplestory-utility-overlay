@@ -84,8 +84,16 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
     }
 
-    public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1) =>
-        Host(new WidgetHost(moduleId, displayName, widget as UIElement) { Position = position, Scale = scale, SizeFactor = _sizeFactor });
+    public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1)
+    {
+        // A module without a widget has nothing to place, so it gets no box in edit layout either.
+        if (widget is not UIElement element)
+        {
+            RemoveWidget(moduleId);
+            return;
+        }
+        Host(new WidgetHost(moduleId, displayName, element) { Position = position, Scale = scale, SizeFactor = _sizeFactor });
+    }
 
     /// <summary>An edit-layout item's preview (e.g. the banner): draggable like a widget, resizable only if the item is.</summary>
     public void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false) =>
@@ -234,6 +242,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         var ownWindowInFront = NativeMethods.GetForegroundProcessId() == Environment.ProcessId;
         NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, b.X, b.Y, b.Width, b.Height,
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER | (ownWindowInFront ? NativeMethods.SWP_NOZORDER : 0));
+        WindowOrder.RaiseAboveOverlay();
     }
 
     private void PlaceAll()

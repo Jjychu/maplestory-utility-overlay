@@ -87,6 +87,23 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void A_skill_set_to_glow_on_a_skip_only_still_shows_its_banner_when_it_comes_off_cooldown()
+    {
+        _quickslots.SetUp(8);
+        StartModule();
+        var skill = _module.Settings.AddSkill("Ultimate")!;
+        skill.Slot = new QuickslotSlot(1, 2);
+        skill.GlowOnSkipOnly = true;
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+        Assert.Empty(_alerts.Glows);
+        Assert.Single(_alerts.BannerIcons);
+
+        Publish(new SkillReady(skill.Id, _clock.Now + TimeSpan.FromSeconds(1), Skipped: true));
+        Assert.Single(_alerts.Glows);
+    }
+
+    [Fact]
     public void A_slot_beyond_a_shortened_bar_is_kept_and_marked_missing()
     {
         _quickslots.SetUp(15);

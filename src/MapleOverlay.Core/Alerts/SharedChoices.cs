@@ -1,0 +1,29 @@
+using System.ComponentModel;
+
+namespace MapleOverlay.Core.Alerts;
+
+/// <summary>Something that keeps its own alert sound; raises a change for each property.</summary>
+public interface ISoundChoice : INotifyPropertyChanged
+{
+    /// <summary>A .wav or .mp3 file, or null for the built-in sound.</summary>
+    string? SoundPath { get; set; }
+
+    /// <summary>0 (silent) to 1.</summary>
+    double SoundVolume { get; set; }
+}
+
+/// <summary>Something that keeps its own glow colour; raises a change for it.</summary>
+public interface IGlowColorChoice : INotifyPropertyChanged
+{
+    /// <summary><c>#RRGGBB</c>.</summary>
+    string GlowColor { get; set; }
+}
+
+/// <summary>The colours last picked on the colour wheel; raises a change for <see cref="RecentColors"/>.</summary>
+public interface IRecentColors : INotifyPropertyChanged
+{
+    /// <summary>Newest first.</summary>
+    List<string> RecentColors { get; }
+
+    void RememberColor(string color);
+}

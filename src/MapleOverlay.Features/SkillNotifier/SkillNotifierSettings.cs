@@ -16,7 +16,7 @@ public sealed record GlowStyleOption(string Value, string Label);
 /// <see cref="Slot"/> on the quickslot bar (skills added before slots existed have a cell boxed in the calibration
 /// instead, under their <see cref="Id"/>); the quickslot detector publishes <c>SkillReady</c> with the id.
 /// </summary>
-public sealed class WatchedSkill : INotifyPropertyChanged
+public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice
 {
     public const string DefaultName = "Skill";
 
@@ -37,6 +37,7 @@ public sealed class WatchedSkill : INotifyPropertyChanged
     private bool _isCalibrated;
     private GlowStyle? _glowStyle;
     private bool _glowUntilUsed;
+    private bool _glowOnSkipOnly;
     private QuickslotSlot? _slot;
     private SkillIcon? _icon;
     private string _status = "";
@@ -200,6 +201,16 @@ public sealed class WatchedSkill : INotifyPropertyChanged
         set => Set(ref _glowUntilUsed, value);
     }
 
+    /// <summary>
+    /// True: the glow shows only when the skill skips its cooldown (it flashes ready without having gone dark), not
+    /// when it comes off cooldown. The banner and sound play either way. Default false.
+    /// </summary>
+    public bool GlowOnSkipOnly
+    {
+        get => _glowOnSkipOnly;
+        set => Set(ref _glowOnSkipOnly, value);
+    }
+
     /// <summary>The skill's quickslot slot, or null while none is picked.</summary>
     public QuickslotSlot? Slot
     {
@@ -258,11 +269,22 @@ public sealed class WatchedSkill : INotifyPropertyChanged
 }
 
 /// <summary>
+/// A named set of watched skills, for a player who switches keybind presets in game. The chosen preset's skills are
+/// <see cref="SkillNotifierSettings.Skills"/>, so its own list here stays empty until another one is chosen.
+/// </summary>
+public sealed class SkillPreset
+{
+    public string Name { get; set; } = "";
+
+    public List<WatchedSkill> Skills { get; set; } = [];
+}
+
+/// <summary>
 /// The skill notifier's settings: the watched quickslot skills, saved in the module's <c>skill-notifier</c> section.
 /// <see cref="PropertyChanged"/> fires for <see cref="Skills"/> whenever a skill is added, removed or a saved
 /// property of one changes, so the module can save.
 /// </summary>
-public sealed class SkillNotifierSettings : INotifyPropertyChanged
+public sealed class SkillNotifierSettings : IRecentColors
 {
     /// <summary>Prefix of every watched skill's id (also its calibration icon id).</summary>
     public const string IdPrefix = "skill-notifier-";
@@ -279,7 +301,14 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
     /// <inheritdoc cref="MinGlowUntilUsedLimitSeconds"/>
     public const int MaxGlowUntilUsedLimitSeconds = 600;
 
+    /// <summary>At most this many presets.</summary>
+    public const int MaxPresets = 8;
+
+    public const int MaxPresetNameLength = 30;
+
     private readonly ObservableCollection<WatchedSkill> _skills = [];
+    private List<SkillPreset> _presets = [new() { Name = "Preset 1" }];
+    private int _activePreset;
     private int _nextSkillNumber = 1;
     private int _glowUntilUsedLimitSeconds = DefaultGlowUntilUsedLimitSeconds;
     private bool _replacing;
@@ -335,6 +364,102 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
     {
         get => _skills;
         set => Replace(value ?? []);
+    }
+
+    /// <summary>
+    /// The presets, at least one (files from before presets load as one). Set only when loading; use
+    /// <see cref="SelectPreset"/>, <see cref="AddPreset"/> and <see cref="RemovePreset"/> to change them.
+    /// </summary>
+    public List<SkillPreset> Presets
+    {
+        get => _presets;
+        set
+        {
+            var cleaned = (value ?? []).Where(p => p is not null).Take(MaxPresets).ToList();
+            _presets = cleaned.Count > 0 ? cleaned : [new() { Name = "Preset 1" }];
+        }
+    }
+
+    /// <summary>Which preset <see cref="Skills"/> belongs to. Set only when loading.</summary>
+    public int ActivePreset
+    {
+        get => Math.Clamp(_activePreset, 0, _presets.Count - 1);
+        set => _activePreset = value;
+    }
+
+    /// <summary>The chosen preset's name; an empty one is ignored.</summary>
+    [JsonIgnore]
+    public string PresetName
+    {
+        get => _presets[ActivePreset].Name;
+        set
+        {
+            var name = (value ?? "").Trim();
+            name = name[..Math.Min(name.Length, MaxPresetNameLength)];
+            if (name.Length > 0 && name != PresetName)
+            {
+                _presets[ActivePreset].Name = name;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Presets)));
+            }
+        }
+    }
+
+    /// <summary>Puts the chosen preset's skills away and brings out those of the one at <paramref name="index"/>.</summary>
+    public void SelectPreset(int index)
+    {
+        if (index < 0 || index >= _presets.Count || index == ActivePreset)
+        {
+            return;
+        }
+        _presets[ActivePreset].Skills = [.. _skills];
+        Show(index, _presets[index].Skills);
+    }
+
+    /// <summary>
+    /// Adds a preset that starts as a copy of the chosen one, and chooses it: usually only the slots differ.
+    /// False when there is no room.
+    /// </summary>
+    public bool AddPreset()
+    {
+        if (_presets.Count >= MaxPresets)
+        {
+            return false;
+        }
+        var copies = _skills.Select(Copy).ToList();
+        _presets[ActivePreset].Skills = [.. _skills];
+        var number = 1;
+        while (_presets.Any(p => p.Name == $"Preset {number}"))
+        {
+            number++;
+        }
+        _presets.Add(new SkillPreset { Name = $"Preset {number}" });
+        Show(_presets.Count - 1, copies);
+        return true;
+    }
+
+    /// <summary>Takes every skill out of the chosen preset; the preset itself and the others stay.</summary>
+    public void ClearPreset() => Replace([]);
+
+    /// <summary>Removes the chosen preset and its skills, and chooses the one before it. False for the last one.</summary>
+    public bool RemovePreset()
+    {
+        if (_presets.Count < 2)
+        {
+            return false;
+        }
+        var removed = ActivePreset;
+        _presets.RemoveAt(removed);
+        var next = Math.Max(0, removed - 1);
+        Show(next, _presets[next].Skills);
+        return true;
+    }
+
+    // Everything is in place before Replace announces the change, so what gets saved is consistent.
+    private void Show(int index, List<WatchedSkill> skills)
+    {
+        _activePreset = index;
+        _presets[index].Skills = [];
+        Replace(skills);
     }
 
     /// <summary>The number the next added skill's id gets; never reused, so a removed skill's calibration can't be mistaken for a new one.</summary>
@@ -397,28 +522,33 @@ public sealed class SkillNotifierSettings : INotifyPropertyChanged
         NextSkillNumber = other.NextSkillNumber;
         GlowUntilUsedLimitSeconds = other.GlowUntilUsedLimitSeconds;
         RecentColors = [.. other.RecentColors];
-        Replace(other.Skills.Select(s => new WatchedSkill
-        {
-            Id = s.Id,
-            Name = s.Name,
-            Enabled = s.Enabled,
-            ShowBanner = s.ShowBanner,
-            PlaySound = s.PlaySound,
-            SoundPath = s.SoundPath,
-            SoundVolume = s.SoundVolume,
-            Glow = s.Glow,
-            GlowColor = s.GlowColor,
-            GlowStyle = s.GlowStyle,
-            HasOwnGlow = s.HasOwnGlow,
-            GlowMilliseconds = s.GlowMilliseconds,
-            GlowIntensity = s.GlowIntensity,
-            GlowStopFadeMilliseconds = s.GlowStopFadeMilliseconds,
-            GlowUntilUsedSeconds = s.GlowUntilUsedSeconds,
-            GlowUntilUsed = s.GlowUntilUsed,
-            Slot = s.Slot,
-            Icon = s.Icon,
-        }).ToList());
+        Presets = other.Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills.Select(Copy).ToList() }).ToList();
+        ActivePreset = other.ActivePreset;
+        Replace(other.Skills.Select(Copy).ToList());
     }
+
+    private static WatchedSkill Copy(WatchedSkill s) => new()
+    {
+        Id = s.Id,
+        Name = s.Name,
+        Enabled = s.Enabled,
+        ShowBanner = s.ShowBanner,
+        PlaySound = s.PlaySound,
+        SoundPath = s.SoundPath,
+        SoundVolume = s.SoundVolume,
+        Glow = s.Glow,
+        GlowColor = s.GlowColor,
+        GlowStyle = s.GlowStyle,
+        HasOwnGlow = s.HasOwnGlow,
+        GlowMilliseconds = s.GlowMilliseconds,
+        GlowIntensity = s.GlowIntensity,
+        GlowStopFadeMilliseconds = s.GlowStopFadeMilliseconds,
+        GlowUntilUsedSeconds = s.GlowUntilUsedSeconds,
+        GlowUntilUsed = s.GlowUntilUsed,
+        GlowOnSkipOnly = s.GlowOnSkipOnly,
+        Slot = s.Slot,
+        Icon = s.Icon,
+    };
 
     private void Replace(IEnumerable<WatchedSkill> skills)
     {
@@ -490,8 +620,12 @@ public sealed class SkillNotifierSharedSettings
     public List<string> RecentColors { get; set; } = [];
 }
 
-/// <summary>One character's watched skills.</summary>
+/// <summary>One character's watched skills: the chosen preset's, and the other presets.</summary>
 public sealed class SkillNotifierCharacterSettings
 {
     public List<WatchedSkill> Skills { get; set; } = [];
+
+    public List<SkillPreset> Presets { get; set; } = [];
+
+    public int ActivePreset { get; set; }
 }

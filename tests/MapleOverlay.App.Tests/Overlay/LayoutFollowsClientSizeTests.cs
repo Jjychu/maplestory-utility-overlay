@@ -185,6 +185,7 @@ public class LayoutFollowsClientSizeTests
     public void A_dragged_banner_spot_follows_the_client_size_and_a_preset_is_placed_for_it()
     {
         var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+        alerts.Set(new AlertSettings { BannerPlacement = BannerPlacement.TopCenter }); // the preset these expect
         var position = new BannerPosition(alerts, Layout(P720));
         var presetAt1440 = position.AnchorFor(P1440);
         Assert.Equal(new PixelRect((2560 - 378) / 2, 24, 378, 84), presetAt1440.Rect);

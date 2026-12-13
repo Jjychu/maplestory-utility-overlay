@@ -17,9 +17,16 @@ public enum BannerPlacement
 
     /// <summary>
     /// Where the player dragged the banner in edit-layout mode (the position is kept in the App's overlay layout).
-    /// Without a saved position it behaves like <see cref="TopCenter"/>. Added last so saved numbers keep their meaning.
+    /// Without a saved position it behaves like <see cref="AboveCenter"/>. Added after the nine so saved numbers keep their
+    /// meaning.
     /// </summary>
     Custom,
+
+    /// <summary>Centred, a little above the middle of the game window: the default.</summary>
+    AboveCenter,
+
+    /// <summary>Centred, a little below the middle.</summary>
+    BelowCenter,
 }
 
 /// <summary>
@@ -39,7 +46,7 @@ public sealed class AlertSettings
     private BannerCombine _bannerCombine = BannerCombine.Stacked;
     private BannerRepeat _bannerRepeat = BannerRepeat.SidewaysOverlap;
 
-    public BannerPlacement BannerPlacement { get; set; } = BannerPlacement.TopCenter;
+    public BannerPlacement BannerPlacement { get; set; } = BannerPlacement.AboveCenter;
 
     /// <summary>
     /// How banners for different skills share the spot: stacked (default), overlapping a little, or each new one on

@@ -13,16 +13,27 @@ namespace MapleOverlay.App.Alerts;
 /// (the dragged spot is kept, so choosing Custom again returns there). The spot follows the game's client size like
 /// a widget's (<see cref="WidgetLayout"/>); the banner's size already does (<see cref="BannerMetrics"/>).
 /// </summary>
-internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layout)
+/// <param name="key">Which banner: its entry in the overlay layout.</param>
+/// <param name="ownDefault">
+/// For a banner with a spot of its own: where it goes until the player drags it. Null for the main banner, whose
+/// placement is picked on the Alerts page.
+/// </param>
+internal sealed class BannerPosition(
+    ISettingsSection alerts, WidgetLayout layout, string key = BannerPosition.LayoutKey, BannerPlacement? ownDefault = null)
 {
     /// <summary>The banner's key in the overlay layout; has a dot, so no module id can clash with it.</summary>
     public const string LayoutKey = "alerts.banner";
+
+    /// <summary>The summon banner's key in the overlay layout.</summary>
+    public const string SummonLayoutKey = "alerts.banner.summons";
+
+    public string Key => key;
 
     /// <summary>
     /// The player's banner size: a scale on the size that follows the game window, saved with the banner's entry in
     /// the overlay layout (1 = 100 %, also for old files without one). Changing the placement doesn't touch it.
     /// </summary>
-    public double Scale => layout.GetScale(LayoutKey);
+    public double Scale => layout.GetScale(key);
 
     /// <summary>The banner's sizes for a client area like <paramref name="area"/>, with the player's scale applied.</summary>
     public BannerMetrics MetricsFor(PixelRect area) => BannerMetrics.ForScaled(area.Height, Scale);
@@ -30,13 +41,13 @@ internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layou
     /// <summary>The banner's spot inside a client area of <paramref name="area"/>'s size (pixels relative to its top-left).</summary>
     public BannerAnchor AnchorFor(PixelRect area, double scale = 1) =>
         BannerLayout.Anchor(area.Width, area.Height, MetricsFor(area),
-            alerts.Get<AlertSettings>().BannerPlacement, Spot(area), scale);
+            Placement, Spot(area), scale);
 
     /// <summary>The dragged spot converted to a client area of <paramref name="area"/>'s size, if there is one.</summary>
     private PixelPoint? Spot(PixelRect area)
     {
         var scale = Scale;
-        return layout.TryGetPosition(LayoutKey, area, reference =>
+        return layout.TryGetPosition(key, area, reference =>
         {
             var metrics = BannerMetrics.ForScaled(reference.Height, scale);
             return (metrics.MinWidth, metrics.Height);
@@ -51,16 +62,23 @@ internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layou
         // otherwise a resize at another resolution could move it.
         if (Spot(area) is { } spot)
         {
-            layout.SetPosition(LayoutKey, spot, area);
+            layout.SetPosition(key, spot, area);
         }
         var anchor = AnchorFor(area);
-        layout.SetScale(LayoutKey, scale, new PixelPoint(anchor.Rect.X, anchor.Rect.Y), area);
+        layout.SetScale(key, scale, new PixelPoint(anchor.Rect.X, anchor.Rect.Y), area);
     }
 
-    public BannerPlacement Placement => alerts.Get<AlertSettings>().BannerPlacement;
+    public BannerPlacement Placement => ownDefault is not { } fallback
+        ? alerts.Get<AlertSettings>().BannerPlacement
+        : layout.TryGetPosition(key, default) is null ? fallback : BannerPlacement.Custom;
 
+    /// <summary>Picks the main banner's placement; a banner with its own spot has none to pick.</summary>
     public void SetPlacement(BannerPlacement placement)
     {
+        if (ownDefault is not null)
+        {
+            return;
+        }
         var settings = alerts.Get<AlertSettings>();
         if (settings.BannerPlacement != placement)
         {
@@ -73,7 +91,11 @@ internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layou
     /// <param name="area">The game's client area the spot is in.</param>
     public void MoveTo(PixelPoint topLeft, PixelRect area = default)
     {
-        layout.SetPosition(LayoutKey, topLeft, area);
+        layout.SetPosition(key, topLeft, area);
+        if (ownDefault is not null)
+        {
+            return;
+        }
         var settings = alerts.Get<AlertSettings>();
         if (settings.BannerPlacement != BannerPlacement.Custom)
         {
@@ -89,13 +111,14 @@ internal sealed class BannerPosition(ISettingsSection alerts, WidgetLayout layou
 /// resizes with the corner grip. The preview is built at 100 % and the overlay shows it at the saved scale (as it
 /// does for widgets), so the grip's readout and limits work the same way.
 /// </summary>
-internal sealed class BannerEditItem(BannerPosition position) : IEditLayoutItem
+internal sealed class BannerEditItem(
+    BannerPosition position, string displayName = "Skill notifier banner", string previewText = "Available") : IEditLayoutItem
 {
     private PixelRect _area;
 
-    public string Id => BannerPosition.LayoutKey;
+    public string Id => position.Key;
 
-    public string DisplayName => "Alert banner";
+    public string DisplayName => displayName;
 
     public bool Resizable => true;
 
@@ -106,7 +129,7 @@ internal sealed class BannerEditItem(BannerPosition position) : IEditLayoutItem
         _area = clientArea;
         var scale = pixelScale is > 0 && double.IsFinite(pixelScale) ? pixelScale : 1;
         var anchor = position.AnchorFor(clientArea, scale);
-        var preview = BannerService.BuildPreview(BannerMetrics.For(clientArea.Height), scale);
+        var preview = BannerService.BuildPreview(BannerMetrics.For(clientArea.Height), scale, previewText);
         return (preview, new PixelPoint(anchor.Rect.X, anchor.Rect.Y));
     }
 

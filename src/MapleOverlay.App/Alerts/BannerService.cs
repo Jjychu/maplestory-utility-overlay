@@ -412,9 +412,9 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// The placeholder banner shown in edit-layout mode: "Available" with a blank icon frame, exactly
     /// <see cref="BannerMetrics.MinWidth"/> wide (the reference size <see cref="BannerLayout.Anchor"/> places).
     /// </summary>
-    internal static FrameworkElement BuildPreview(BannerMetrics metrics, double scale = 1)
+    internal static FrameworkElement BuildPreview(BannerMetrics metrics, double scale = 1, string text = "Available")
     {
-        var preview = BuildContent("Available", BannerEditItem.PlaceholderIcon(), metrics, scale);
+        var preview = BuildContent(text, BannerEditItem.PlaceholderIcon(), metrics, scale, shrinkText: true);
         preview.BeginAnimation(UIElement.OpacityProperty, null);
         preview.Opacity = 1;
         preview.Width = metrics.MinWidth / scale;
@@ -426,7 +426,9 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// One banner's look, sized from <paramref name="metrics"/> (physical pixels) for a window <paramref name="scale"/>
     /// pixels per unit. Plain WPF shapes; the icon is the player's own calibrated template, never shipped art.
     /// </summary>
-    internal static FrameworkElement BuildContent(string text, TemplateImageData? icon, BannerMetrics metrics, double scale = 1)
+    /// <param name="shrinkText">Keep the text on one line, made smaller if need be: for a box of fixed size.</param>
+    internal static FrameworkElement BuildContent(
+        string text, TemplateImageData? icon, BannerMetrics metrics, double scale = 1, bool shrinkText = false)
     {
         double U(double pixels) => pixels / scale;
         var h = U(metrics.Height);
@@ -467,6 +469,18 @@ internal sealed class BannerService : IBannerService, IDisposable
             };
             RenderOptions.SetBitmapScalingMode(frame.Child, BitmapScalingMode.HighQuality);
             grid.Children.Add(frame);
+        }
+        if (shrinkText)
+        {
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.Margin = new Thickness(pad, 0, pad, 0);
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            // What the icon frame and the border leave of the narrowest banner.
+            var room = U(metrics.MinWidth) - U(metrics.IconSize) - pad - border;
+            if (label.DesiredSize.Width > room)
+            {
+                label.FontSize *= (room - 2 * pad) / (label.DesiredSize.Width - 2 * pad);
+            }
         }
         Grid.SetColumn(label, 1);
         grid.Children.Add(label);

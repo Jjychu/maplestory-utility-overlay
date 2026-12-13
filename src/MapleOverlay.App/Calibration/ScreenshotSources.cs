@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using MapleOverlay.Calibration;
 using MapleOverlay.Capture;
 using PixelRect = MapleOverlay.Calibration.PixelRect;
@@ -21,6 +22,12 @@ internal interface IFrameStreamSource
 {
     /// <summary>Starts capturing; every frame is passed to <paramref name="onFrame"/> (copy what you need, don't keep it). Dispose to stop.</summary>
     IDisposable Start(Action<CapturedFrame> onFrame);
+
+    /// <summary>
+    /// Puts the game window in front, restoring it if minimized, and returns it; null if it isn't running. Only
+    /// changes which window is on top: nothing is sent to the game.
+    /// </summary>
+    GameWindowInfo? BringGameToFront() => null;
 }
 
 /// <summary>
@@ -40,6 +47,29 @@ internal sealed class GameScreenshotSource(IClock clock) : IScreenshotSource, IF
         capture.Start();
         return new StopCapture(capture);
     }
+
+    public GameWindowInfo? BringGameToFront()
+    {
+        var finder = new GameWindowFinder(new Win32WindowSystem(), new CaptureOptions());
+        if (finder.Find() is not { } game)
+        {
+            return null;
+        }
+        if (game.IsMinimized)
+        {
+            ShowWindow(game.Handle, Restore);
+        }
+        SetForegroundWindow(game.Handle);
+        return finder.Find() ?? game; // the bounds after restoring
+    }
+
+    private const int Restore = 9; // SW_RESTORE
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr window, int command);
 
     private sealed class StopCapture(GameCapture capture) : IDisposable
     {

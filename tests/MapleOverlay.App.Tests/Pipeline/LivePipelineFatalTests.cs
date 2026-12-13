@@ -117,6 +117,35 @@ public sealed class LivePipelineFatalTests : IDisposable
         Assert.Contains(snapshot.Lines, l => l.StartsWith("fatal: present", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_countdown_modules_icon_is_read_only_while_it_is_watched(bool watched)
+    {
+        // A timed buff of screenshot 03 (1:51 left) stands in for a summon's icon.
+        const string id = "summon-janus";
+        var store = SaveDevProfile();
+        var profile = store.Load(new ProfileKey(new PixelSize(1280, 720), "default"))!;
+        var box = new MapleOverlay.Calibration.PixelRect(1162, 40, 32, 32);
+        var summon = new IconTemplate(id, "Janus", [KnownRegions.BuffBar], box, Golden720().Crop(box));
+        store.Save(new CalibrationProfile(profile.Key, profile.IconSize, profile.Regions, [.. profile.Templates, summon]));
+        var icons = new CountdownIcons(
+            watched ? new HashSet<string> { id } : new HashSet<string>(), name => name.StartsWith("summon-", StringComparison.Ordinal));
+        var load = new ProfileDetectorLoader(store, () => "default", countdowns: () => icons).Load(profile.Key.ClientSize);
+        var bus = new RecordingEvents();
+        var pipeline = new DetectionPipeline(bus);
+        pipeline.SetDetectors(load.Detectors);
+
+        pipeline.OnFrame(FrameOf(Golden720(), 1));
+        pipeline.OnFrame(FrameOf(Golden720(), 2));
+
+        Assert.Contains(bus.Events, e => e is BuffAppeared { BuffId: "fatal" });
+        Assert.Equal(
+            watched ? [new BuffTimerRead(id, TimeSpan.FromSeconds(111), TimeSpan.FromSeconds(1))] : [],
+            bus.Events.OfType<BuffTimerRead>());
+        Assert.Equal(watched, bus.Events.Any(e => e is BuffAppeared { BuffId: id }));
+    }
+
     [Fact]
     public void Frames_of_another_size_are_skipped_without_events()
     {

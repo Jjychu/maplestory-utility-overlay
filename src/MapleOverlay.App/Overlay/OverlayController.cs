@@ -12,7 +12,7 @@ internal interface IOverlayView
 
     /// <summary>
     /// Hosts a module's widget at <paramref name="position"/> (physical pixels from the client area's
-    /// top-left). A null widget is only shown, as a labelled placeholder, in edit-layout mode.
+    /// top-left). A null widget is not shown, in edit-layout mode either.
     /// </summary>
     void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1);
 

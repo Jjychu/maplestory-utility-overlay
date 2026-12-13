@@ -9,7 +9,7 @@ public class AlertSettingsTests
     public void Defaults_are_in_range()
     {
         var s = new AlertSettings();
-        Assert.Equal(BannerPlacement.TopCenter, s.BannerPlacement);
+        Assert.Equal(BannerPlacement.AboveCenter, s.BannerPlacement);
         Assert.InRange(s.Volume, 0, 1);
         Assert.Null(s.CustomSoundPath);
         Assert.Equal(3000, s.FlashMilliseconds);

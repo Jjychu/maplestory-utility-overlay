@@ -3,13 +3,16 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using MapleOverlay.App.Alerts;
+using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Calibration;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Settings;
 using MapleOverlay.App.Updates;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
+using MapleOverlay.Features.Summons;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
@@ -65,9 +68,37 @@ public class SettingsLayoutTests
         {
             var settings = new SkillNotifierSettings();
             settings.AddSkill("A skill with a rather long name that the player typed in");
-            var view = new SkillNotifierSettingsView(settings, _ => { });
+            var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: new CardAlerts());
             Assert.True(AssertFits(view) > 30);
         });
+    }
+
+    [Fact]
+    public void Summon_timers_page_fits_the_narrowest_window()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new SummonSettings();
+            settings.AddClassSummon("A summon with a rather long name as typed");
+            var view = new SummonSettingsView(settings, _ => { }, alerts: new CardAlerts());
+            Assert.True(AssertFits(view) > 30);
+        });
+    }
+
+    /// <summary>The fake alerts with the App's real sound and colour controls, so those are measured too.</summary>
+    private sealed class CardAlerts : IAlertServices
+    {
+        private readonly FakeAlertServices _fake = new();
+
+        public IBannerService Banner => _fake.Banner;
+
+        public IFlashService Flash => _fake.Flash;
+
+        public ISoundService Sound => _fake.Sound;
+
+        public object? CreateSoundOptions(ISoundChoice choice) => new SoundOptionsView(choice, Sound);
+
+        public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
     }
 
     /// <summary>Lays the page out at the narrowest width and checks every control ends inside it. Returns how many were checked.</summary>

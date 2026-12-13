@@ -12,6 +12,10 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 {
     public IBannerService Banner { get; } = banner ?? throw new ArgumentNullException(nameof(banner));
 
+    private IBannerService? _summonBanner;
+
+    public IBannerService SummonBanner => _summonBanner ?? Banner;
+
     public IFlashService Flash { get; } = flash ?? throw new ArgumentNullException(nameof(flash));
 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
@@ -27,6 +31,10 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     public object? CreateGlowSettingsView(object? extraOptions = null, Action<GlowSetting>? applyToAll = null) =>
         _glowCard?.Invoke(extraOptions, applyToAll);
 
+    public object? CreateSoundOptions(ISoundChoice choice) => new SoundOptionsView(choice, Sound);
+
+    public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
+
     private Func<GlowTuning>? _glowDefaults;
     private Func<GlowStyle>? _defaultGlowStyle;
 
@@ -36,6 +44,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     /// <summary>The banner's placeholder for edit-layout mode (set by <see cref="Create"/>), so the player can drag it.</summary>
     public IEditLayoutItem? BannerEditItem { get; private init; }
+
+    /// <summary>The summon banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
+    public IEditLayoutItem? SummonBannerEditItem { get; private init; }
 
     /// <summary>
     /// Builds the real services and their settings cards. Call once on the UI thread. <paramref name="gameWindow"/> gives the area alerts cover; without a visible game window
@@ -53,13 +64,18 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         PixelRect Area() => gameWindow.State.CanOverlay ? gameWindow.State.ClientBounds : PrimaryMonitor();
         var bannerPosition = new BannerPosition(settings, layout);
+        // Just below the middle until dragged; the skill banner starts just above it.
+        var summonPosition = new BannerPosition(
+            settings, layout, BannerPosition.SummonLayoutKey, BannerPlacement.BelowCenter);
         var services = new AlertServices(
             new BannerService(settings, Area, dispatcher, bannerPosition, gameFocus),
             new CellGlowGate(new FlashService(settings, Area, dispatcher, gameFocus), () => gameWindow.State.CanOverlay),
             new SoundService(new SystemSoundBackend()))
         {
             BannerEditItem = new BannerEditItem(bannerPosition),
+            SummonBannerEditItem = new BannerEditItem(summonPosition, "Summon banner", "Summon ending"),
         };
+        services._summonBanner = new BannerService(settings, Area, dispatcher, summonPosition, gameFocus);
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
         services._bannerCard = () => new BannerSettingsCard(settings, services.Banner, () => services.EditLayoutRequested?.Invoke());

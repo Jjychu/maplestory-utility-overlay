@@ -20,6 +20,19 @@ public interface IQuickslotWatcher
     event EventHandler? QuickslotWatchesChanged;
 }
 
+/// <summary>What to ask the player in the quickslot slot picker.</summary>
+/// <param name="Title">The picker window's title.</param>
+/// <param name="Hint">What to click and why.</param>
+/// <param name="Taken">Slots that are already watched: dimmed and not pickable.</param>
+/// <param name="Current">The slot now chosen, outlined; or null.</param>
+/// <param name="Multiple">True to pick several and confirm; false to pick one with a click.</param>
+/// <param name="Room">The most that may be picked.</param>
+public sealed record SlotPickRequest(
+    string Title, string Hint, IReadOnlySet<QuickslotSlot> Taken, QuickslotSlot? Current, bool Multiple, int Room);
+
+/// <summary>One slot the player picked, and its picture if the game could be captured.</summary>
+public sealed record PickedSlot(QuickslotSlot Slot, TemplateImageData? Picture);
+
 /// <summary>The player's quickslot bar: where its cells are at the game's current size.</summary>
 public interface IQuickslots
 {
@@ -40,6 +53,12 @@ public interface IQuickslots
 
     /// <summary>Takes one picture of the game and returns every cell's pixels; null if the game can't be captured.</summary>
     Task<IReadOnlyDictionary<QuickslotSlot, TemplateImageData>?> CaptureCellsAsync();
+
+    /// <summary>
+    /// Shows the bar as a grid with a picture of each cell and returns what the player picked; empty if nothing was.
+    /// </summary>
+    Task<IReadOnlyList<PickedSlot>> PickSlotsAsync(SlotPickRequest request) =>
+        Task.FromResult<IReadOnlyList<PickedSlot>>([]);
 
     /// <summary>Opens the bar setup (detect, preview over the game, accept or correct).</summary>
     void ShowSetup();

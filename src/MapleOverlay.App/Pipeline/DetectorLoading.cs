@@ -30,6 +30,14 @@ internal interface IDetectorLoader
     DetectorLoad Load(PixelSize clientSize);
 }
 
+/// <summary>Which calibrated icons carry a countdown (<see cref="IBuffCountdownWatcher"/>).</summary>
+/// <param name="Watched">Icons to read now: matched without the number's area, and the number is read.</param>
+/// <param name="Owned">True for a countdown module's icons; those not in <paramref name="Watched"/> aren't searched.</param>
+internal sealed record CountdownIcons(IReadOnlySet<string> Watched, Func<string, bool> Owned)
+{
+    public static CountdownIcons None { get; } = new(new HashSet<string>(), _ => false);
+}
+
 /// <summary>Turns a calibration profile into detectors.</summary>
 internal static class DetectorFactory
 {
@@ -38,7 +46,8 @@ internal static class DetectorFactory
     /// template searched in them. Returns null if the profile has no buff bar region. Templates that list neither
     /// buff region (quickslot skills) are ignored by the detector itself.
     /// </summary>
-    public static BuffBarDetector? CreateBuffBar(CalibrationProfile profile, BuffBarDetectorOptions? options = null)
+    public static BuffBarDetector? CreateBuffBar(
+        CalibrationProfile profile, BuffBarDetectorOptions? options = null, CountdownIcons? countdowns = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (!profile.TryGetRegion(KnownRegions.BuffBar, out var bar))
@@ -46,8 +55,12 @@ internal static class DetectorFactory
             return null;
         }
         BuffSearchRegion? favorites = profile.TryGetRegion(KnownRegions.BuffFavorites, out var fav) ? ToRegion(fav) : null;
-        var templates = profile.Templates.Select(t =>
-            BuffIconTemplate.FromBgra(t.Id, t.SearchRegionIds, t.Image.Width, t.Image.Height, t.Image.Pixels.Span));
+        countdowns ??= CountdownIcons.None;
+        var templates = profile.Templates
+            .Where(t => countdowns.Watched.Contains(t.Id) || !countdowns.Owned(t.Id))
+            .Select(t => BuffIconTemplate.FromBgra(
+                t.Id, t.SearchRegionIds, t.Image.Width, t.Image.Height, t.Image.Pixels.Span,
+                hasCountdown: countdowns.Watched.Contains(t.Id)));
         return new BuffBarDetector(
             profile.Key.ClientSize.Width, profile.Key.ClientSize.Height, ToRegion(bar), favorites, templates, options);
     }
@@ -199,7 +212,7 @@ internal static class DetectorFactory
 internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
-    Func<PixelSize, string>? uiScaleFor = null) : IDetectorLoader
+    Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -211,7 +224,7 @@ internal sealed class ProfileDetectorLoader(
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))
                 .ToList();
             var detectors = new List<IDetector>();
-            if (profile is not null && DetectorFactory.CreateBuffBar(profile) is { } buffBar)
+            if (profile is not null && DetectorFactory.CreateBuffBar(profile, countdowns: countdowns?.Invoke()) is { } buffBar)
             {
                 detectors.Add(buffBar);
             }

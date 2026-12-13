@@ -22,7 +22,10 @@ public sealed record RegionRequirement(string RegionId, string DisplayName, bool
 /// <param name="IconId">Template id, also used as the buff/skill id in events, e.g. <c>fatal</c>.</param>
 /// <param name="DisplayName">Shown in the calibration wizard.</param>
 /// <param name="SearchRegionIds">Regions the icon is searched in; each must be declared in the same requirements.</param>
-public sealed record IconRequirement(string IconId, string DisplayName, IReadOnlyList<string> SearchRegionIds);
+/// <param name="Hint">Extra words for the wizard's one-line instruction, or null.</param>
+/// <param name="Tips">Extra advice the wizard shows on request, or null.</param>
+public sealed record IconRequirement(
+    string IconId, string DisplayName, IReadOnlyList<string> SearchRegionIds, string? Hint = null, string? Tips = null);
 
 /// <summary>
 /// What a module or detector needs from calibration. The wizard (T12) builds its steps from the

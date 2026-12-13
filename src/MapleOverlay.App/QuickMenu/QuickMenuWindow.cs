@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using MapleOverlay.App.Overlay;
 
 namespace MapleOverlay.App.QuickMenu;
@@ -23,6 +24,8 @@ internal sealed class QuickMenuWindow : Window
     private readonly int?[] _last = new int?[2];
     private IntPtr _game;
     private bool _closing;
+    private readonly ArrowHold _hold = new();
+    private readonly DispatcherTimer _holdTimer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(10) };
     private bool _placed;
     private long _openedAt;
 
@@ -62,6 +65,16 @@ internal sealed class QuickMenuWindow : Window
         Foreground = Fore;
         Content = BuildContent();
         PreviewKeyDown += OnKey;
+        PreviewKeyUp += (_, e) =>
+        {
+            _hold.Release(e.Key == Key.System ? e.SystemKey : e.Key);
+            if (_hold.Held is null)
+            {
+                _holdTimer.Stop();
+            }
+        };
+        _holdTimer.Tick += (_, _) => MoveHeld();
+        Closed += (_, _) => _holdTimer.Stop();
         Deactivated += (_, _) => Dispatcher.BeginInvoke(CloseOnce);
     }
 
@@ -135,6 +148,21 @@ internal sealed class QuickMenuWindow : Window
     internal static int Move(int index, int step, int count) =>
         index < 0 ? (step > 0 ? 0 : count - 1) : (index + step + count) % count;
 
+    private void MoveHeld()
+    {
+        // The release can be missed if focus moved away while the key was down.
+        if (_closing || _hold.Held is not { } held || !Keyboard.IsKeyDown(held))
+        {
+            _hold.Release(_hold.Held ?? Key.None);
+            _holdTimer.Stop();
+            return;
+        }
+        if (_hold.Due(Environment.TickCount64) is { } key)
+        {
+            Arrow(key);
+        }
+    }
+
     private void Pick(QuickMenuEntry entry)
     {
         if (_closing)
@@ -172,7 +200,9 @@ internal sealed class QuickMenuWindow : Window
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (e.IsRepeat)
         {
-            e.Handled = true; // a key held down since before the menu opened, such as an attack key
+            // The keyboard's own repeats do nothing: a held arrow is timed here, and anything else held, such as an
+            // attack key held since before the menu opened, stays ignored.
+            e.Handled = true;
             return;
         }
         if (key == Key.Escape
@@ -185,6 +215,8 @@ internal sealed class QuickMenuWindow : Window
         if (key is Key.Up or Key.Down or Key.Left or Key.Right)
         {
             e.Handled = true;
+            _hold.Press(key, Environment.TickCount64);
+            _holdTimer.Start();
             Arrow(key);
             return;
         }
