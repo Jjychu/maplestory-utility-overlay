@@ -48,3 +48,29 @@ Rough boxes to start a dev calibration profile; tighten them when cropping templ
 | White ready flash, fading (file 11) | ~195–205 | — |
 
 The ready flash sits far above both the at-rest level and the 5 s blink, so a threshold around 180+ separates them at both scales. The blink stays at or below the at-rest level.
+
+## Layout fixtures (16–28)
+
+Added 2026-12-13 for the computed UI layout ([briefs/characters-and-slot-skills.md](../../../docs/briefs/characters-and-slot-skills.md)). One scene (a training map), all quickslots at rest, taken at each resolution and UI size to check the UI scale and quickslot position rules. The character's own name tag, the enemy list entry with the character's name, the chat and the bottom-left level/name block are blurred. Quickslots, HP/MP gauges and the buff favorites panel are untouched.
+
+| # | Size | UI size | Quickslots | Notes |
+|---|------|---------|------------|-------|
+| 16 | 1280x720 | any (all three are the same) | right, 15 columns | |
+| 17 | 1280x720 | any | left, 8 columns | |
+| 18 | 1024x768 | default | right, 15 columns | the bar overlaps the HP/MP gauges at this width |
+| 19 | 1024x768 | default | left, 8 columns | buff favorites moved to the top |
+| 20 | 1920x1080 | default | right, 15 columns | |
+| 21 | 1920x1080 | default-filtered | right, 15 columns | same geometry as 20 |
+| 22 | 1920x1080 | default | left, 8 columns | |
+| 23 | 1920x1080 | ideal | right, 15 columns | ideal is 1x here, smaller than default |
+| 24 | 1920x1080 | ideal | left, 8 columns | |
+| 25 | 1920x1200 | default | right, 15 columns | the enemy list sits over the buff bar's second row; that blur covers part of it |
+| 26 | 2560x1440 | default | right, 15 columns | |
+| 27 | 2560x1440 | default-filtered | right, 15 columns | same geometry as 26 |
+| 28 | 2560x1440 | default | left, 8 columns | |
+
+The 2560x1440 ideal layout is covered by 08–15. Measured rules (UI scale s, client width W, height H), good to about ±1–2 px:
+
+- Default and default-filtered: s = max(1, H/768). Ideal: s = max(1, floor(H/720)).
+- Right-aligned quickslots end at the right edge, about 8·s above the bottom.
+- Left-aligned quickslots start about 200·s right of the HP/MP gauges, which start at W/2 − 97·s (1280x720 is an exception: gauges at x ≈ 500, bar at x ≈ 700).

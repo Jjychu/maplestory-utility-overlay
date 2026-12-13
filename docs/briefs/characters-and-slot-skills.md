@@ -29,6 +29,7 @@ Measured on maintainer screenshots at 1024x768, 1280x720, 1920x1080, 1920x1200 a
 - **Quickslot bar, right-aligned:** its right edge is the client's right edge, its bottom about 8·s above the client's bottom.
 - **Quickslot bar, left-aligned:** it starts just right of the HP/MP gauges. The gauges start at W/2 − 97·s, and the bar about 200·s to the right of that (≈ W/2 + 103·s). Same bottom as right-aligned. The gauges don't move with the quickslot alignment.
 - **1280x720 is an exception:** its bottom HUD is shifted left (gauges at x ≈ 500, i.e. W/2 − 140; left-aligned bar at x ≈ 700), so its numbers are stored directly instead of computed.
+- At 1024x768 a full 15-column right-aligned bar overlaps the HP/MP gauges.
 - Cell size and spacing scale with s. The 1x values and exact edge offsets (padding to the first cell) are to be measured from the fixtures during implementation.
 
 So the quickslot grid at any resolution follows from client size, UI size, alignment and bar length (columns). The UI size itself could be guessed by trying both scales against the frame, so the wizard may not need to ask for it.
@@ -52,7 +53,7 @@ Out: per-character Fatal, Rebuff, alerts or layout.
 - `src/MapleOverlay.Features/SkillNotifier`: `WatchedSkill` keyed by slot, settings page grid picker, character-aware settings.
 - `src/MapleOverlay.App`: tray Characters submenu, `DetectorFactory.CreateQuickslot` building cells from the grid, settings migration.
 - `src/MapleOverlay.Vision/Quickslot`: unchanged detector, fed cells from the grid.
-- Tests: layout rules checked against the maintainer's screenshots at every measured size and UI size, committed as golden fixtures under `tests/fixtures/screenshots/` in the implementation PR (the maintainer is fine with committing them as they are).
+- Tests: layout rules checked against the maintainer's screenshots at every measured size and UI size, already committed as golden fixtures 16–28 under `tests/fixtures/screenshots/` (see its README).
 
 ## Acceptance criteria
 
