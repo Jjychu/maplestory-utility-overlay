@@ -32,7 +32,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - Detects when a watched buff disappears from the buff regions mid boss fight and prompts the player to rebuff.
    - Reads the remaining-time countdown shown on the buff icon; the player sets, per buff, how many seconds before it runs out the warning should fire.
 4. **Summon timers** *(agreed 2026-12-13; the countdown reader is built, the module is not; full design in [briefs/summon-timers.md](briefs/summon-timers.md))*
-   - While mobbing, warns a player-chosen number of seconds before Janus, Erda Shower or a class summon the player added runs out, by reading the countdown number on the summon's icon in the buff bar or buff favorites (`1:56` or, with the game's all-seconds setting, `116`). No durations are entered.
+   - While mobbing, warns a player-chosen number of seconds before Janus, Erda Shower or a class summon the player added runs out, by reading the countdown number on the summon's icon in the buff bar or buff favorites (`1:56` or, with the game's all-seconds setting, `116`). No durations are entered. The warning time is at least 5 s: the game stops showing the number after 5.
    - Per summon: banner and sound, and an optional glow on a picked quickslot that stays until the summon is recast (at most 60 s).
    - All summon settings are per character. The icons are calibrated per resolution and ratio and shared by all characters.
 

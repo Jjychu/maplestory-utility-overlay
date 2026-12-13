@@ -32,7 +32,7 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 
 - **In:**
   - Janus and Erda Shower always offered; class summons the player adds.
-  - Per summon: on/off, warning time (default 10 s), banner, sound, glow (colour and style), Test.
+  - Per summon: on/off, warning time (default 10 s, at least 5 s), banner, sound, glow (colour and style), Test.
   - The countdown reader, matching that ignores the changing number, the wizard steps and the settings page.
 - **Out for now:** an on-screen countdown, telling mobbing from bossing (the player switches the feature off from the quick menu), and the rebuff reminder, which can reuse the reader later.
 
@@ -57,7 +57,7 @@ Seen on two of the maintainer's screenshots taken about 13 seconds apart (not co
 ## Open questions
 
 - ~~Do the icons flash or change look in their last seconds?~~ No flashing, but the number is no longer shown after 5 (seen in game by the maintainer, 2026-12-13).
-- So a warning time under 5 s can't be read off the icon. Not decided: make 5 s the lowest choice, or count down from the last number read.
+- So the warning time's lowest choice is 5 s (decided 2026-12-13).
 - ~~Can the digits be read reliably at 720p?~~ Yes on still screenshots (2026-12-13): every countdown in the golden screenshots reads correctly at all covered sizes, the all-seconds format included. Not yet checked: live play.
 
 ## Needed from the maintainer to build it
