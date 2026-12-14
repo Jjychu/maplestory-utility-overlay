@@ -12,6 +12,7 @@ using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
+using MapleOverlay.Features.Summons;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
@@ -54,6 +55,97 @@ public sealed class SoundMigrationTests : IDisposable
         skills.Set(migrated);
         SoundMigration.Run(store, [skills], fatal);
         Assert.Equal(0.9, skills.Get<SkillNotifierSettings>().Skills[0].SoundVolume);
+    }
+}
+
+public sealed class VolumeCurveTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "MapleOverlayTests", Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Sounds_start_in_the_middle_of_the_slider_well_below_full()
+    {
+        Assert.Equal(0.5, SoundDefaults.Volume);
+        Assert.Equal(0.15, SoundDefaults.AmplitudeOf(SoundDefaults.Volume), 9);
+        Assert.Equal(0, SoundDefaults.AmplitudeOf(0));
+        Assert.Equal(1, SoundDefaults.AmplitudeOf(1));
+        Assert.Equal(0.4, SoundDefaults.AmplitudeOf(SoundDefaults.VolumeOf(0.4)), 9);
+        Assert.Equal(SoundDefaults.Volume, new AlertSettings().Volume);
+        Assert.Equal(SoundDefaults.Volume, new WatchedSkill().SoundVolume);
+        Assert.Equal(SoundDefaults.Volume, new Summon().SoundVolume);
+        Assert.Equal(SoundDefaults.Volume, new FatalSettings().SoundVolume);
+    }
+
+    [Fact]
+    public void A_new_install_gets_the_quieter_volume_saved_for_fatal()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"), new FakeClock());
+        var fatal = store.Module("fatal");
+
+        SoundMigration.Run(store, [], fatal);
+
+        Assert.Equal(SoundDefaults.Volume, fatal.Get<FatalSettings>().SoundVolume);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0.05, 0.33)] // turned far down: sounds the same
+    [InlineData(0.15, 0.5)]
+    [InlineData(0.25, 0.5)] // and up to the old default: the new default
+    [InlineData(0.55, 0.5)]
+    [InlineData(0.7000000000000001, 0.5)]
+    [InlineData(0.9, 0.96)] // turned up: sounds the same
+    [InlineData(1, 1)]
+    public void A_saved_volume_moves_onto_the_curve(double saved, double expected)
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"), new FakeClock());
+        var fatal = store.Module("fatal");
+        fatal.Set(new FatalSettings { SoundVolume = saved });
+
+        VolumeCurveMigration.Run(store, [fatal]);
+
+        Assert.Equal(expected, fatal.Get<FatalSettings>().SoundVolume);
+    }
+
+    [Fact]
+    public void Skills_and_summons_move_too_also_in_presets_and_only_once()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"), new FakeClock());
+        var skills = store.Global("character-1-skill-notifier");
+        skills.Set(new SkillNotifierCharacterSettings
+        {
+            Skills = [new() { Id = "skill-notifier-1", Name = "A", SoundVolume = 0.7 }],
+            Presets = [new() { Name = "Other", Skills = [new() { Id = "skill-notifier-2", SoundVolume = 0.9 }] }],
+        });
+        var summons = store.Global("character-1-summon-timers");
+        summons.Set(new SummonCharacterSettings
+        {
+            Summons = [new() { Id = SummonSettings.JanusId, SoundVolume = 0.25 }],
+            Presets = [new() { Name = "Other", Summons = [new() { Id = SummonSettings.ErdaShowerId, SoundVolume = 0.05 }] }],
+        });
+
+        VolumeCurveMigration.Run(store, [skills, summons]);
+
+        var migrated = skills.Get<SkillNotifierCharacterSettings>();
+        Assert.Equal(("A", 0.5), (migrated.Skills[0].Name, migrated.Skills[0].SoundVolume));
+        Assert.Equal(0.96, migrated.Presets[0].Skills[0].SoundVolume);
+        var timers = summons.Get<SummonCharacterSettings>();
+        Assert.Equal(0.5, timers.Summons[0].SoundVolume);
+        Assert.Equal(0.33, timers.Presets[0].Summons[0].SoundVolume);
+
+        // What the player sets afterwards stays.
+        migrated.Skills[0].SoundVolume = 0.7;
+        skills.Set(migrated);
+        VolumeCurveMigration.Run(store, [skills, summons]);
+        Assert.Equal(0.7, skills.Get<SkillNotifierCharacterSettings>().Skills[0].SoundVolume);
     }
 }
 

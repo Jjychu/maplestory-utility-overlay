@@ -143,7 +143,7 @@ public class AlertSettingsTests
         Assert.Equal(1, s.FlashIntensity);
         Assert.Equal(0, s.Volume);
         s.Volume = double.NaN;
-        Assert.Equal(0.7, s.Volume);
+        Assert.Equal(SoundDefaults.Volume, s.Volume);
     }
 
     [Fact]

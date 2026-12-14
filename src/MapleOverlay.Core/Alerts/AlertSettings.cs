@@ -41,7 +41,7 @@ public sealed class AlertSettings
     private int _flashMilliseconds = DefaultFlashMilliseconds;
     private double _flashIntensity = 0.6;
     private int _glowStopFadeMilliseconds = DefaultGlowStopFadeMilliseconds;
-    private double _volume = 0.7;
+    private double _volume = SoundDefaults.Volume;
     private GlowStyle _glowStyle = GlowStyle.SoftGlow;
     private BannerCombine _bannerCombine = BannerCombine.Stacked;
     private BannerRepeat _bannerRepeat = BannerRepeat.SidewaysOverlap;
@@ -132,7 +132,7 @@ public sealed class AlertSettings
     public double Volume
     {
         get => _volume;
-        set => _volume = ClampUnit(value, 0, 0.7);
+        set => _volume = ClampUnit(value, 0, SoundDefaults.Volume);
     }
 
     /// <summary>A .wav or .mp3 to play instead of the bundled sound. Empty or missing file: the default plays.</summary>

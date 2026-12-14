@@ -161,6 +161,13 @@ public partial class App : Application
         // everyone gets the sound that used to be shared.
         _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId]);
         SoundMigration.Run(Settings, _characters.SectionsFor(SkillNotifierModule.ModuleId), Settings.Module(FatalOffSwitchMigration.ModuleId));
+        VolumeCurveMigration.Run(
+            Settings,
+            [
+                .. _characters.SectionsFor(SkillNotifierModule.ModuleId),
+                .. _characters.SectionsFor(SummonTimersModule.ModuleId),
+                Settings.Module(FatalOffSwitchMigration.ModuleId),
+            ]);
         var actions = new AppActions(StartEditLayout, ShowCalibration, (stepId, redraw) =>
         {
             ShowCalibration();

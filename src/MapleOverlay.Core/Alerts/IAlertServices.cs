@@ -154,7 +154,22 @@ public interface ISoundService
 
 public static class SoundDefaults
 {
-    public const double Volume = 0.7;
+    /// <summary>The volume setting a sound starts at. The slider still goes to 1.</summary>
+    public const double Volume = 0.5;
+
+    /// <summary>The amplitude <see cref="Volume"/> plays at.</summary>
+    public const double Amplitude = 0.15;
+
+    private static readonly double Curve = Math.Log(Amplitude) / Math.Log(Volume);
+
+    /// <summary>
+    /// The amplitude (0-1) a volume setting plays at. Loudness is heard roughly logarithmically, so the setting isn't
+    /// used as the amplitude itself: 0 and 1 are silent and full, and the curve passes through the default.
+    /// </summary>
+    public static double AmplitudeOf(double volume) => Math.Pow(Clamp(volume), Curve);
+
+    /// <summary>The volume setting that plays at <paramref name="amplitude"/>.</summary>
+    public static double VolumeOf(double amplitude) => Math.Pow(Math.Clamp(amplitude, 0, 1), 1 / Curve);
 
     /// <summary><paramref name="volume"/> in 0-1; anything that isn't a number reads as the default.</summary>
     public static double Clamp(double volume) => double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) : Volume;

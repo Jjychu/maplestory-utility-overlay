@@ -10,15 +10,16 @@ namespace MapleOverlay.App.Alerts;
 /// <summary>Plays sounds. Split from <see cref="SoundService"/> so the choice of sound can be tested.</summary>
 internal interface ISoundBackend
 {
-    /// <summary>Plays the bundled default at <paramref name="volume"/> (0-1).</summary>
+    /// <summary>Plays the bundled default at <paramref name="volume"/>, an amplitude (0-1).</summary>
     void PlayDefault(double volume);
 
-    /// <summary>Plays the file at <paramref name="volume"/> (0-1). Throws if it can't be played.</summary>
+    /// <summary>Plays the file at <paramref name="volume"/>, an amplitude (0-1). Throws if it can't be played.</summary>
     void PlayFile(string path, double volume);
 }
 
 /// <summary>
-/// Alert sounds: the caller's file when one is set and exists, otherwise the bundled default, at the caller's volume.
+/// Alert sounds: the caller's file when one is set and exists, otherwise the bundled default, at the caller's volume
+/// setting (turned into an amplitude by <see cref="SoundDefaults.AmplitudeOf"/>).
 /// Never throws; a sound that can't play is logged and skipped.
 /// </summary>
 internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fileExists = null) : ISoundService
@@ -32,13 +33,14 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
         {
             return;
         }
+        var amplitude = SoundDefaults.AmplitudeOf(volume);
         try
         {
             if (!string.IsNullOrWhiteSpace(file) && _fileExists(file))
             {
                 try
                 {
-                    backend.PlayFile(file, volume);
+                    backend.PlayFile(file, amplitude);
                     return;
                 }
                 catch (Exception ex)
@@ -46,7 +48,7 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
                     Trace.TraceWarning($"Custom alert sound failed, using the default: {ex.Message}");
                 }
             }
-            backend.PlayDefault(volume);
+            backend.PlayDefault(amplitude);
         }
         catch (Exception ex)
         {
