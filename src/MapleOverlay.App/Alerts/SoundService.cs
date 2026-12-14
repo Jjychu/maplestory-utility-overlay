@@ -10,10 +10,10 @@ namespace MapleOverlay.App.Alerts;
 /// <summary>Plays sounds. Split from <see cref="SoundService"/> so the choice of sound can be tested.</summary>
 internal interface ISoundBackend
 {
-    /// <summary>Plays the bundled default at <paramref name="volume"/> (0-1).</summary>
+    /// <summary>Plays the bundled default at <paramref name="volume"/>, an amplitude (0-1).</summary>
     void PlayDefault(double volume);
 
-    /// <summary>Plays the file at <paramref name="volume"/> (0-1). Throws if it can't be played.</summary>
+    /// <summary>Plays the file at <paramref name="volume"/>, an amplitude (0-1). Throws if it can't be played.</summary>
     void PlayFile(string path, double volume);
 }
 
@@ -21,6 +21,11 @@ internal interface ISoundBackend
 /// Alert sounds: the caller's file when one is set and exists, otherwise the bundled default, at the caller's volume.
 /// Never throws; a sound that can't play is logged and skipped.
 /// </summary>
+/// <remarks>
+/// The volume is the slider's position; what reaches the backend is its square, as the amplitude. Loudness is heard
+/// roughly logarithmically, so passing the position straight through left most of the slider sounding loud. 0 and 1
+/// are unchanged.
+/// </remarks>
 internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fileExists = null) : ISoundService
 {
     private readonly Func<string, bool> _fileExists = fileExists ?? File.Exists;
@@ -32,13 +37,14 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
         {
             return;
         }
+        var amplitude = volume * volume;
         try
         {
             if (!string.IsNullOrWhiteSpace(file) && _fileExists(file))
             {
                 try
                 {
-                    backend.PlayFile(file, volume);
+                    backend.PlayFile(file, amplitude);
                     return;
                 }
                 catch (Exception ex)
@@ -46,7 +52,7 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
                     Trace.TraceWarning($"Custom alert sound failed, using the default: {ex.Message}");
                 }
             }
-            backend.PlayDefault(volume);
+            backend.PlayDefault(amplitude);
         }
         catch (Exception ex)
         {

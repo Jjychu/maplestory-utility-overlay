@@ -578,11 +578,12 @@ public class SoundServiceTests
     }
 
     [Fact]
-    public void Plays_the_default_at_the_volume()
+    public void Plays_the_default_at_the_square_of_the_volume()
     {
         var (service, backend) = Make();
-        service.Play(volume: 0.4);
-        Assert.Equal(["default 0.4"], backend.Calls);
+        service.Play(volume: 0.5);
+        service.Play(volume: 1);
+        Assert.Equal(["default 0.25", "default 1"], backend.Calls);
     }
 
     [Fact]
@@ -590,7 +591,7 @@ public class SoundServiceTests
     {
         var (service, backend) = Make();
         service.Play("my.wav", 0.5);
-        Assert.Equal(["file my.wav 0.5"], backend.Calls);
+        Assert.Equal(["file my.wav 0.25"], backend.Calls);
     }
 
     [Fact]
