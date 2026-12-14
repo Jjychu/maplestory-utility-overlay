@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Released:** `v0.9.0-beta.2` (2026-12-13), as a GitHub pre-release, with quieter alerts and the quick menu's held arrows fixed. It follows `v0.9.0-beta.1`, the first build for players. The two earlier test releases and their tags were deleted.
+- **Released:** `v0.9.0-beta.3` (2026-12-13), as a GitHub pre-release, with calibration recording at up to 60 fps and saving a calibration in parts. It follows `v0.9.0-beta.2` (quieter alerts, the quick menu's held arrows fixed) and `v0.9.0-beta.1`, the first build for players. The two earlier test releases and their tags were deleted.
 - **Built (level checked by the maintainer, 2026-12-13):** alert sounds are quieter: a curved volume slider that starts at 50%, and saved volumes moved onto it once (2026-12-13 rows).
 - **Built (two copies tried on one PC; crash dialog not seen in the app):** release basics: a log file, a report of unhandled errors, one running copy at a time and an app icon (2026-12-13 rows).
 - **Built (awaiting an in-game check):** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)): one dark style; a window with a character picker, Home, the two features with switches, and General; per-skill and Fatal sounds; banner and glow settings on the Skill notifier page with the bar setup inline; a shorter tray; a reworked quick menu; a new calibration wizard without the icon-size step; edit-layout Reset/Cancel; debug cell readings and debug screenshots. The `Sample` module is gone. Older entries below that mention the Alerts page, the tray's Modules menu or the icon-size step describe the app before this.
@@ -282,6 +282,7 @@
 | 2026-12-13 | A calibration can be saved with required boxes missing. Only a wrong box blocks "Save"; a cleared box with a saved version keeps that version. What is missing is listed on the review screen and after saving, and Home already shows it | One thing that can't be captured right now shouldn't lose everything else drawn | Keeping "Save" greyed until complete; a separate draft file (a second kind of profile to load and merge); deleting a saved box when it is cleared (loses a working calibration on an unfinished redo) |
 | 2026-12-13 | `MapleOverlay.App.Tests` runs one test at a time (`DisableTestParallelization`) | WPF tests run in parallel now and then all stopped together: one run in 60 locally, with six tests stuck at once, and one CI run hung in this project. The app has a single UI thread, so tests shouldn't need WPF to work from many at once. The run takes a few seconds longer | One xUnit collection for the WPF tests only (easy to miss on a new test class); a time limit alone (the run still fails) |
 | 2026-12-13 | CI stops a job after 15 minutes, and a test run with no test starting or finishing for 2 minutes is aborted with the running tests named and a small dump uploaded (`--blame-hang-timeout`) | A hung run kept going until cancelled by hand (up to 6 hours), and its log didn't say which test | Only the job limit (no test name); a full memory dump (hundreds of MB) |
+| 2026-12-13 | Released the pre-release `v0.9.0-beta.3`; the README links to it and says a calibration can be saved in parts | Testers get the faster recording and partial saves, neither checked in game yet | Checking both in game before releasing |
 
 ## Known issues
 

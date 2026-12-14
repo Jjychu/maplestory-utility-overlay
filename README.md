@@ -34,7 +34,7 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 The current version is a **beta**: some features may not work perfectly.
 
-1. From [MapleOverlay 0.9.0-beta.2](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.2), download `MapleOverlay-0.9.0-beta.2-win-x64.zip`.
+1. From [MapleOverlay 0.9.0-beta.3](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.3), download `MapleOverlay-0.9.0-beta.3-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
@@ -43,7 +43,7 @@ The app tells you about new stable releases when it starts, but not about new be
 ## First-time setup
 
 1. Start the game in windowed or borderless mode, then start `MapleOverlay.exe`. Its icon appears in the system tray.
-2. Click the tray icon to open MapleOverlay. **Home** shows what still needs doing; press **Calibrate** and follow the wizard, drawing boxes on the screenshot of your game.
+2. Click the tray icon to open MapleOverlay. **Home** shows what still needs doing; press **Calibrate** and follow the wizard, drawing boxes on the screenshot of your game. If you can't capture something right now, you can save with boxes missing and add them later.
 
    <img src="docs/images/home.png" width="600" alt="The Home page, showing the game found, calibration ready, the quickslot bar and detection running.">
 
