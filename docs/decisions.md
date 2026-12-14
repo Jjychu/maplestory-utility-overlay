@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Released:** `v0.9.0-beta.1` (2026-12-13), the first build for players, as a GitHub pre-release. The two earlier test releases were deleted (their tags remain).
+- **Released:** `v0.9.0-beta.2` (2026-12-13), as a GitHub pre-release, with quieter alerts and the quick menu's held arrows fixed. It follows `v0.9.0-beta.1`, the first build for players. The two earlier test releases and their tags were deleted.
 - **Built (level checked by the maintainer, 2026-12-13):** alert sounds are quieter: a curved volume slider that starts at 50%, and saved volumes moved onto it once (2026-12-13 rows).
 - **Built (two copies tried on one PC; crash dialog not seen in the app):** release basics: a log file, a report of unhandled errors, one running copy at a time and an app icon (2026-12-13 rows).
 - **Built (awaiting an in-game check):** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)): one dark style; a window with a character picker, Home, the two features with switches, and General; per-skill and Fatal sounds; banner and glow settings on the Skill notifier page with the bar setup inline; a shorter tray; a reworked quick menu; a new calibration wizard without the icon-size step; edit-layout Reset/Cancel; debug cell readings and debug screenshots. The `Sample` module is gone. Older entries below that mention the Alerts page, the tray's Modules menu or the icon-size step describe the app before this.
@@ -276,6 +276,7 @@
 | 2026-12-13 | The maintainer has tried summon timers and keybind presets in game, so the README drops their "not yet tried" labels. The README also shows a GIF of the overlay in game and screenshots of Home and the quickslot bar setup (`docs/images/`) | Players can see what the app does before installing it | A text-only README; a separate GIF for each feature |
 | 2026-12-13 | Alert sounds start at a volume of 50%, which plays at 15% of full amplitude; a setting plays at its value to the power of about 2.74, so 100% is still full. Built-in chime and custom files alike | The alerts were too loud in game: the setting was used as the amplitude itself. The maintainer wanted 15% of the old scale to be the middle of the slider | A lower default only (most of the slider stays loud); a square curve (not the level asked for); a quieter chime (100% could not reach full, custom files unaffected) |
 | 2026-12-13 | Saved volumes are moved onto the curve once (`VolumeCurveMigration`): the position that sounds the same, but one at 70% (the old default) or lower ends no higher than 50% | Every skill, summon and Fatal saves its volume, so the old numbers would otherwise mean something far quieter. A volume at or below the old default never asked for more than the default | Keeping the numbers (a saved 15% would be nearly silent); resetting all to 50% (loses deliberate choices); keeping the loudness of every one (saved 35-55% would stay louder than the new default) |
+| 2026-12-13 | Released the pre-release `v0.9.0-beta.2`; the README links to it | Testers get the quieter alerts and the arrow key fix | Waiting for a full release |
 
 ## Known issues
 
