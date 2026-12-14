@@ -280,6 +280,8 @@
 | 2026-12-13 | Released the pre-release `v0.9.0-beta.2`; the README links to it | Testers get the quieter alerts and the arrow key fix | Waiting for a full release |
 | 2026-12-13 | The wizard's recording captures at up to 60 fps (was 15, about 13 in practice), with a 1 ms system timer while it runs, keeping the last 10 s within 512 MB (was 200 MB). Buffers of dropped frames are written over, and the memory is collected when the wizard closes. Supersedes the rate and size in the 2026-12-11 recording row | The moment a buff shows no number is short. Measured with a stand-in frame source: the default Windows timer held a 60 fps loop to 35. The 1440p dev boxes are about 0.86 MB a frame, so 10 s at 60 fps is about 515 MB | 30 fps (half the chances to catch it); keeping 200 MB (under 4 s at 60 fps, too little to reach Stop); compressing frames (CPU next to the game, and game scenery compresses badly) |
 | 2026-12-13 | A calibration can be saved with required boxes missing. Only a wrong box blocks "Save"; a cleared box with a saved version keeps that version. What is missing is listed on the review screen and after saving, and Home already shows it | One thing that can't be captured right now shouldn't lose everything else drawn | Keeping "Save" greyed until complete; a separate draft file (a second kind of profile to load and merge); deleting a saved box when it is cleared (loses a working calibration on an unfinished redo) |
+| 2026-12-13 | `MapleOverlay.App.Tests` runs one test at a time (`DisableTestParallelization`) | WPF tests run in parallel now and then all stopped together: one run in 60 locally, with six tests stuck at once, and one CI run hung in this project. The app has a single UI thread, so tests shouldn't need WPF to work from many at once. The run takes a few seconds longer | One xUnit collection for the WPF tests only (easy to miss on a new test class); a time limit alone (the run still fails) |
+| 2026-12-13 | CI stops a job after 15 minutes, and a test run with no test starting or finishing for 2 minutes is aborted with the running tests named and a small dump uploaded (`--blame-hang-timeout`) | A hung run kept going until cancelled by hand (up to 6 hours), and its log didn't say which test | Only the job limit (no test name); a full memory dump (hundreds of MB) |
 
 ## Known issues
 
@@ -311,6 +313,7 @@
 
 ## Gotchas
 
+- A test that loads the theme or another resource by its `;component/` address has to touch `Application.Current` first: .NET only understands those addresses once WPF's `Application` class is initialised. Without it the test passes or fails depending on which tests ran before.
 - Timed buff icons carry a large yellow countdown (`1:56`, `35`, or seconds only such as `116` with the game's all-seconds setting); a small number in an icon's corner is minutes on some buffs, not a countdown.
 - Exclusive fullscreen doesn't work: confirmed in game (2026-12-11) that a fullscreen resolution minimizes the game as soon as it loses focus (e.g. clicking another window), so capture produces no frames and an overlay can't sit over it. Players need windowed or borderless mode. Windowed capture is confirmed working.
 - Fatal's 30 s timer counts from the start of the previous trigger, not from when the buff ends.
