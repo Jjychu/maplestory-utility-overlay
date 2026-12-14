@@ -155,6 +155,24 @@ public sealed class TemplateImage
         return new TemplateImage(rect.Width, rect.Height, CopyRect(frame.Pixels.Span, frame.Stride, rect));
     }
 
+    /// <summary>
+    /// Writes <paramref name="rect"/> of <paramref name="frame"/> over this image's pixels. Only for the recorder's own
+    /// buffers that nothing else holds any more.
+    /// </summary>
+    internal void Overwrite(CapturedFrame frame, PixelRect rect)
+    {
+        if (rect.Size != Size || !rect.FitsInside(new PixelSize(frame.Width, frame.Height)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(rect), rect, $"Must be {Size} and inside the {frame.Width}x{frame.Height} frame.");
+        }
+        var source = frame.Pixels.Span;
+        var rowBytes = rect.Width * BytesPerPixel;
+        for (var y = 0; y < rect.Height; y++)
+        {
+            source.Slice((rect.Y + y) * frame.Stride + rect.X * BytesPerPixel, rowBytes).CopyTo(_bgra.AsSpan(y * rowBytes, rowBytes));
+        }
+    }
+
     /// <summary>True if both images have the same size and identical pixels.</summary>
     public bool PixelsEqual(TemplateImage other)
     {

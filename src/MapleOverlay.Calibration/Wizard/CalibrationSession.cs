@@ -450,7 +450,25 @@ public sealed class CalibrationSession
     /// <summary>Jumps to a step (from the checklist), or to the review screen at <c>Steps.Count</c>.</summary>
     public void GoTo(int index) => CurrentIndex = Math.Clamp(index, 0, Steps.Count);
 
-    /// <summary>Everything wrong with the boxes drawn so far; the profile can be saved when this is empty.</summary>
+    /// <summary>
+    /// True if step <paramref name="index"/> has no box now but the saved calibration has one, which saving keeps
+    /// (it was cleared and not redrawn).
+    /// </summary>
+    public bool KeepsSaved(int index) => _boxes[index] is null && !_skipped[index] && SavedBox(index) is not null;
+
+    /// <summary>
+    /// The required steps a save would still lack: no box now and none saved. They don't stop a save; the features that
+    /// need them stay off until they are added.
+    /// </summary>
+    public IReadOnlyList<CalibrationStep> FindMissing() =>
+        [.. Enumerable.Range(0, Steps.Count)
+            .Where(i => !Steps[i].IsOptional && _boxes[i] is null && SavedBox(i) is null)
+            .Select(i => Steps[i])];
+
+    /// <summary>True if <see cref="BuildProfile"/> works and there is something to put in the profile.</summary>
+    public bool CanSave => (_existing is not null || _boxes.Any(b => b is not null)) && FindProblems().Count == 0;
+
+    /// <summary>Everything wrong with the boxes drawn so far; the profile can't be saved until this is empty.</summary>
     public IReadOnlyList<string> FindProblems()
     {
         var problems = new List<string>();
@@ -458,10 +476,6 @@ public sealed class CalibrationSession
         {
             if (_boxes[i] is not { } box)
             {
-                if (!Steps[i].IsOptional)
-                {
-                    problems.Add($"{Steps[i].Title}: no box drawn.");
-                }
                 continue;
             }
             var error = _kept[i] ? null : ValidateFor(i, box); // a kept box was accepted when it was saved
@@ -475,14 +489,15 @@ public sealed class CalibrationSession
 
     /// <summary>
     /// Builds the profile: the new boxes and templates, plus whatever the existing profile has that this run didn't redo.
+    /// It may be incomplete (see <see cref="FindMissing"/>).
     /// </summary>
-    /// <exception cref="InvalidOperationException">Some boxes are missing or invalid (see <see cref="FindProblems"/>).</exception>
+    /// <exception cref="InvalidOperationException">Some boxes are invalid (see <see cref="FindProblems"/>).</exception>
     public CalibrationProfile BuildProfile()
     {
         var problems = FindProblems();
         if (problems.Count > 0)
         {
-            throw new InvalidOperationException("Calibration is not complete: " + string.Join(" ", problems));
+            throw new InvalidOperationException("Calibration has invalid boxes: " + string.Join(" ", problems));
         }
 
         var regions = new Dictionary<string, PixelRect>(KnownRegions, StringComparer.Ordinal);

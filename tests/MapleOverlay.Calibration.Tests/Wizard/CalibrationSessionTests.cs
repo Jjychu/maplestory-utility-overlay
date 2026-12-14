@@ -161,7 +161,69 @@ public class CalibrationSessionTests
 
         Assert.True(s.IsReview); // everything else was done already
         Assert.Contains(s.FindProblems(), p => p.StartsWith("Fatal icon"));
+        Assert.False(s.CanSave); // a wrong box still blocks, unlike a missing one
         Assert.Throws<InvalidOperationException>(s.BuildProfile);
+    }
+
+    [Fact]
+    public void A_partial_run_can_be_saved_and_says_what_is_still_missing()
+    {
+        var s = NewSession(FatalAndSkills);
+        Assert.False(s.CanSave); // nothing drawn
+        s.SetBox(new PixelRect(10, 10, 100, 20)); // buff bar only
+
+        Assert.True(s.CanSave);
+        Assert.Equal(["quickslots", "fatal", "skill-r"], s.FindMissing().Select(step => step.Id));
+        var profile = s.BuildProfile();
+
+        Assert.True(profile.Regions.ContainsKey(KnownRegions.BuffBar));
+        Assert.Empty(profile.Templates);
+        var gaps = profile.FindGaps(FatalAndSkills);
+        Assert.False(gaps.IsComplete);
+        Assert.Equal(["fatal", "skill-r"], gaps.MissingIcons.Select(i => i.IconId));
+    }
+
+    [Fact]
+    public void Finishing_a_partial_calibration_later_keeps_what_was_saved()
+    {
+        var first = NewSession(FatalAndSkills);
+        first.SetBox(new PixelRect(10, 10, 100, 20));
+        first.GoTo(3);
+        first.SetBox(new PixelRect(20, 12, 12, 12));
+        var partial = first.BuildProfile();
+
+        var second = NewSession(FatalAndSkills, partial);
+        Assert.Equal("quickslots", second.CurrentStep!.Id); // starts at the first thing missing
+        second.SetBox(new PixelRect(100, 60, 80, 30));
+        second.Next();
+        second.SetBox(new PixelRect(110, 70, 12, 12));
+        var full = second.BuildProfile();
+
+        Assert.Empty(second.FindMissing());
+        Assert.True(full.FindGaps(FatalAndSkills).IsComplete);
+        Assert.True(full.FindTemplate("fatal")!.Image.PixelsEqual(partial.FindTemplate("fatal")!.Image));
+    }
+
+    [Fact]
+    public void Saving_after_clearing_a_saved_box_keeps_the_saved_one()
+    {
+        var first = NewSession();
+        Complete(first);
+        var existing = first.BuildProfile();
+        var s = NewSession(existing: existing);
+
+        s.GoTo(0);
+        s.ClearBox();
+        s.GoTo(2);
+        s.ClearBox();
+
+        Assert.True(s.KeepsSaved(0));
+        Assert.True(s.KeepsSaved(2));
+        Assert.False(s.KeepsSaved(1));
+        Assert.Empty(s.FindMissing());
+        var saved = s.BuildProfile();
+        Assert.Equal(existing.Regions[KnownRegions.BuffBar], saved.Regions[KnownRegions.BuffBar]);
+        Assert.True(saved.FindTemplate("fatal")!.Image.PixelsEqual(existing.FindTemplate("fatal")!.Image));
     }
 
     [Fact]

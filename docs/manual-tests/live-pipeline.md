@@ -180,6 +180,10 @@ Needs a watched skill with its slot picked (Skill notifier page) and its glow on
 - [ ] Set it as the Skill notifier page's style, change the glow colour and press "Test glow". "Radiate (pulses only, from the centre)" still shows round pulses.
 - [ ] With "Glow until used", using the skill fades the square pulses out.
 
+- [ ] Record at 1440p while casting a summon: the Stop bar says it keeps about 10 s, scrubbing shows many more frames than before, and there is a frame of the buff with no number on it. Note any drop in the game's frame rate while recording.
+- [ ] Box only some of the areas and icons, then "Review and save": it lists what is still to do, saves, and Home shows the same items as missing. Open the wizard again: the saved boxes are there and it starts at the first missing one.
+- [ ] Clear a saved box and "Save" without redrawing it: the old one is still used.
+
 ## Calibration prompt
 
 - [ ] Go to character select and the cash shop (or resize the game) at sizes with no calibration: each new size asks, in front of the game, with "Don't ask again for this resolution" unticked. Answer No without ticking, restart the app: it asks again.

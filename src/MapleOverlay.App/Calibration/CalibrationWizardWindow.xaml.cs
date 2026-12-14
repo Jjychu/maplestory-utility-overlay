@@ -112,6 +112,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             _recordingBar?.Dismiss();
             _recordingBar = null;
             StopStream();
+            ReleaseRecording();
         };
     }
 
@@ -281,7 +282,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             RecordStatus.Text = recorder.Count == 0
                 ? "Recording... waiting for the game (it must be visible and not minimized)."
-                : $"Recording ({recorder.Count} frames kept). Trigger the icon in the game, then press Stop.";
+                : $"Recording (last {recorder.Duration.TotalSeconds:0} s kept, {recorder.Count} frames). Trigger the icon in the game, then press Stop.";
             if (_recordingBar is { } bar)
             {
                 bar.Status = RecordStatus.Text;
@@ -699,6 +700,18 @@ internal sealed partial class CalibrationWizardWindow : Window
         Refresh();
     }
 
+    // A recording is hundreds of megabytes, and an app idling in the tray might not collect it for a long time.
+    private void ReleaseRecording()
+    {
+        if (_recorder is null && _scrubber is null)
+        {
+            return;
+        }
+        _recorder = null;
+        _scrubber = null;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+    }
+
     private void DropClip()
     {
         _scrubber = null;
@@ -742,12 +755,15 @@ internal sealed partial class CalibrationWizardWindow : Window
         try
         {
             var profile = _session.BuildProfile();
+            var missing = _session.FindMissing();
             _store.Save(profile);
             var calibration = _settings.Get<CalibrationSettings>();
             calibration.Remember(profile.Key.ClientSize, profile.Key.UiScale);
             _settings.Set(calibration);
             Saved?.Invoke(this, profile);
-            Notify($"Saved the calibration for {profile.Key.ClientSize} ({profile.Key.UiScale}).");
+            Notify($"Saved the calibration for {profile.Key.ClientSize} ({profile.Key.UiScale})."
+                + (missing.Count == 0 ? ""
+                    : $"\n\nStill to do: {Names(missing)}. Features that need them stay off until you open calibration again and add them."));
             Close();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CalibrationProfileException or InvalidOperationException)
@@ -807,15 +823,24 @@ internal sealed partial class CalibrationWizardWindow : Window
         SizeReadout.Text = "";
         _canvas.FixedMode = false;
         var problems = session.FindProblems();
+        var missing = session.FindMissing();
         StepTitle.Text = $"Review: {session.Key.ClientSize}, UI size \"{session.Key.UiScale}\"";
-        StepText.Text = problems.Count == 0
-            ? "Everything is set. Saving replaces the saved calibration for this size. Click an item in the list to redo it."
-            : "Click an item in the list to finish it.";
+        StepText.Text = problems.Count > 0 ? "Fix these before saving: click an item in the list to redo it."
+            : missing.Count > 0
+                ? $"Still to do: {Names(missing)}. You can save now and add the rest later; features that need them stay off "
+                    + "until then. Click an item in the list to do it."
+                : "Everything is set. Saving replaces the saved calibration for this size. Click an item in the list to redo it.";
+        if (Enumerable.Range(0, session.Steps.Count).Any(session.KeepsSaved))
+        {
+            StepText.Text += " Boxes you cleared and didn't redraw keep their saved version.";
+        }
         ErrorText.Text = string.Join(Environment.NewLine, problems);
         ClearButton.IsEnabled = false;
         NextButton.Content = "Save";
-        NextButton.IsEnabled = problems.Count == 0;
+        NextButton.IsEnabled = session.CanSave && !IsRecording;
     }
+
+    private static string Names(IEnumerable<CalibrationStep> steps) => string.Join(", ", steps.Select(s => s.Title));
 
     private void RefreshChecklist(CalibrationSession session)
     {
@@ -836,6 +861,7 @@ internal sealed partial class CalibrationWizardWindow : Window
                 Checklist.Children.Add(header);
             }
             var (word, colour) = session.BoxAt(i) is not null ? ("Ready", "Theme.Ok")
+                : session.KeepsSaved(i) ? ("Saved", "Theme.Muted")
                 : session.IsSkipped(i) ? ("Skipped", "Theme.Muted")
                 : step.IsOptional ? ("Optional", "Theme.Muted")
                 : ("Missing", "Theme.Warn");
@@ -861,7 +887,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             }
             Checklist.Children.Add(item);
         }
-        var review = ChecklistButton(session, session.Steps.Count, "Review", session.IsReview ? "Primary" : null);
+        var review = ChecklistButton(session, session.Steps.Count, "Review and save", session.IsReview ? "Primary" : null);
         review.Margin = new Thickness(0, 8, 0, 0);
         Checklist.Children.Add(review);
     }

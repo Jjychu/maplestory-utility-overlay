@@ -93,6 +93,25 @@ public sealed class LivePipelineFatalTests : IDisposable
     }
 
     [Fact]
+    public void A_partly_calibrated_profile_loads_with_only_what_it_has()
+    {
+        // An icon boxed in the favorites, with the buff bar (which the detector needs) still to do.
+        var client = new PixelSize(1280, 720);
+        var favorites = new MapleOverlay.Calibration.PixelRect(710, 560, 135, 65);
+        var box = new MapleOverlay.Calibration.PixelRect(713, 593, 32, 32);
+        var store = new CalibrationProfileStore(_root);
+        store.Save(new CalibrationProfile(
+            new ProfileKey(client, "default"), new PixelSize(32, 32),
+            new Dictionary<string, MapleOverlay.Calibration.PixelRect> { [KnownRegions.BuffFavorites] = favorites },
+            [new IconTemplate("fatal", "Fatal", [KnownRegions.BuffFavorites], box, Golden720().Crop(box))]));
+
+        var load = new ProfileDetectorLoader(store, () => "default").Load(client);
+
+        Assert.Empty(load.Detectors);
+        Assert.Equal("1280x720_default", load.Profile);
+    }
+
+    [Fact]
     public void Fatal_appears_on_the_first_frame_that_shows_it_and_the_debug_snapshot_shows_the_hit()
     {
         var store = SaveDevProfile();
