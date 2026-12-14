@@ -36,17 +36,30 @@ internal interface IFrameStreamSource
 /// </summary>
 internal sealed class GameScreenshotSource(IClock clock) : IScreenshotSource, IFrameStreamSource
 {
+    /// <summary>Recording takes every frame it can: the moment an icon has no number yet can be very short.</summary>
+    internal const double RecordingFramesPerSecond = CaptureOptions.MaxFramesPerSecond;
+
     /// <summary>
-    /// Records at the normal capture rate (15 fps). This starts its own capture next to the live pipeline's, only while
-    /// recording, exactly like <see cref="GrabGameAsync"/>; the pipeline's capture belongs to App startup code.
+    /// Records at <see cref="RecordingFramesPerSecond"/>. This starts its own capture next to the live pipeline's, only
+    /// while recording, exactly like <see cref="GrabGameAsync"/>; the pipeline's capture belongs to App startup code.
     /// </summary>
     public IDisposable Start(Action<CapturedFrame> onFrame)
     {
-        var capture = new GameCapture(new CaptureOptions { FramesPerSecond = CaptureOptions.DefaultFramesPerSecond }, clock);
+        var capture = new GameCapture(new CaptureOptions { FramesPerSecond = RecordingFramesPerSecond }, clock);
         capture.Service.FrameCaptured += (_, frame) => onFrame(frame);
+        // Windows' default timer wakes about every 15.6 ms, which holds a 60 fps loop to roughly 35.
+        var fineTimer = TimeBeginPeriod(TimerMilliseconds) == 0;
         capture.Start();
-        return new StopCapture(capture);
+        return new StopCapture(capture, fineTimer);
     }
+
+    private const uint TimerMilliseconds = 1;
+
+    [DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]
+    private static extern uint TimeBeginPeriod(uint milliseconds);
+
+    [DllImport("winmm.dll", EntryPoint = "timeEndPeriod")]
+    private static extern uint TimeEndPeriod(uint milliseconds);
 
     public GameWindowInfo? BringGameToFront()
     {
@@ -71,12 +84,23 @@ internal sealed class GameScreenshotSource(IClock clock) : IScreenshotSource, IF
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr window, int command);
 
-    private sealed class StopCapture(GameCapture capture) : IDisposable
+    private sealed class StopCapture(GameCapture capture, bool fineTimer) : IDisposable
     {
+        private bool _done;
+
         public void Dispose()
         {
+            if (_done)
+            {
+                return;
+            }
+            _done = true;
             capture.Stop();
             capture.Dispose();
+            if (fineTimer)
+            {
+                TimeEndPeriod(TimerMilliseconds);
+            }
         }
     }
 

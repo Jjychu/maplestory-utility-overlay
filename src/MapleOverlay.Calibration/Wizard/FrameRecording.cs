@@ -34,8 +34,11 @@ public sealed class FrameRingBuffer
 {
     public static readonly TimeSpan DefaultMaxDuration = TimeSpan.FromSeconds(10);
 
-    /// <summary>About 200 MB of crop pixels.</summary>
-    public const long DefaultMaxBytes = 200L * 1024 * 1024;
+    /// <summary>
+    /// 512 MB of crop pixels: room for the full <see cref="DefaultMaxDuration"/> at 60 fps with generous 1440p buff bar
+    /// and favorites boxes (about 0.9 MB a frame). Bigger boxes keep less time.
+    /// </summary>
+    public const long DefaultMaxBytes = 512L * 1024 * 1024;
 
     private readonly Queue<RecordedFrame> _frames = new();
 
@@ -55,15 +58,24 @@ public sealed class FrameRingBuffer
 
     public long TotalBytes { get; private set; }
 
-    public void Add(RecordedFrame frame)
+    /// <summary>Time from the oldest frame held to the newest.</summary>
+    public TimeSpan Duration => _frames.Count == 0 ? TimeSpan.Zero : _newest - _frames.Peek().Time;
+
+    private TimeSpan _newest;
+
+    /// <param name="dropped">Told about each frame pushed out, so its pixel buffers can be used again.</param>
+    public void Add(RecordedFrame frame, Action<RecordedFrame>? dropped = null)
     {
         ArgumentNullException.ThrowIfNull(frame);
         _frames.Enqueue(frame);
         TotalBytes += frame.ByteSize;
+        _newest = frame.Time;
         while (_frames.Count > 1
             && (TotalBytes > MaxBytes || frame.Time - _frames.Peek().Time > MaxDuration))
         {
-            TotalBytes -= _frames.Dequeue().ByteSize;
+            var oldest = _frames.Dequeue();
+            TotalBytes -= oldest.ByteSize;
+            dropped?.Invoke(oldest);
         }
     }
 
@@ -79,6 +91,11 @@ public sealed class FrameRecorder
     private readonly PixelSize _clientSize;
     private readonly IReadOnlyList<PixelRect> _regions;
     private bool _frozen;
+
+    // Crops of frames that fell out of the buffer, written over by the next frames: at 60 fps allocating new ones every
+    // time would let dead buffers pile up to far more than the buffer itself holds.
+    private readonly Stack<IReadOnlyList<RecordedCrop>> _spare = new();
+    private const int MaxSpare = 2;
 
     /// <param name="clientSize">Frames of any other size are ignored (the regions mean nothing there).</param>
     /// <param name="regions">Client-area rectangles to keep from every frame.</param>
@@ -98,6 +115,12 @@ public sealed class FrameRecorder
         get { lock (_gate) { return _buffer.Count; } }
     }
 
+    /// <summary>Time from the oldest frame held to the newest.</summary>
+    public TimeSpan Duration
+    {
+        get { lock (_gate) { return _buffer.Duration; } }
+    }
+
     /// <summary>Records <paramref name="frame"/> unless it is the wrong size or recording was stopped. Returns true if it was kept.</summary>
     public bool Record(CapturedFrame frame)
     {
@@ -106,14 +129,39 @@ public sealed class FrameRecorder
         {
             return false;
         }
-        var crops = _regions.Select(r => new RecordedCrop(r, TemplateImage.FromFrame(frame, r))).ToArray();
+        IReadOnlyList<RecordedCrop>? crops;
         lock (_gate)
         {
             if (_frozen)
             {
                 return false;
             }
-            _buffer.Add(new RecordedFrame(frame.Timestamp, crops));
+            _spare.TryPop(out crops);
+        }
+        if (crops is null)
+        {
+            crops = _regions.Select(r => new RecordedCrop(r, TemplateImage.FromFrame(frame, r))).ToArray();
+        }
+        else
+        {
+            foreach (var crop in crops)
+            {
+                crop.Image.Overwrite(frame, crop.Origin);
+            }
+        }
+        lock (_gate)
+        {
+            if (_frozen)
+            {
+                return false;
+            }
+            _buffer.Add(new RecordedFrame(frame.Timestamp, crops), old =>
+            {
+                if (_spare.Count < MaxSpare)
+                {
+                    _spare.Push(old.Crops);
+                }
+            });
             return true;
         }
     }
@@ -124,6 +172,7 @@ public sealed class FrameRecorder
         lock (_gate)
         {
             _frozen = true;
+            _spare.Clear();
             return new RecordedClip(_clientSize, _buffer.Snapshot());
         }
     }
@@ -199,7 +248,7 @@ public sealed class FrameScrubber
         ? "No frames were recorded."
         : Index == Clip.Count - 1
             ? $"Frame {Index + 1} of {Clip.Count}, the last one"
-            : $"Frame {Index + 1} of {Clip.Count}, {Clip.BeforeEnd(Index).TotalSeconds:0.0} s before the end";
+            : $"Frame {Index + 1} of {Clip.Count}, {Clip.BeforeEnd(Index).TotalSeconds:0.00} s before the end";
 
     /// <summary>The current frame's full-size image over <paramref name="background"/>.</summary>
     public TemplateImage Compose(TemplateImage background) => Clip.Compose(Index, background);

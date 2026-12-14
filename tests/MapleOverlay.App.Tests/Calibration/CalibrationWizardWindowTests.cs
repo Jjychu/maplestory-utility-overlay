@@ -123,7 +123,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             session.SetBox(new PixelRect(10, 10, 200, 60));
             session.Next();
             window.Refresh();
-            Assert.Equal(["Buff bar: Ready", "Fatal: Missing", "Review"], Rows(checklist));
+            Assert.Equal(["Buff bar: Ready", "Fatal: Missing", "Review and save"], Rows(checklist));
 
             checklist.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
@@ -208,6 +208,39 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             Assert.Equal(new PixelSize(20, 20), loaded.IconSize);
             Assert.NotNull(loaded.FindTemplate("fatal"));
             Assert.Equal("default", settings.Get<CalibrationSettings>().UiScale);
+        });
+    }
+
+    [Fact]
+    public void Saves_part_of_a_calibration_and_says_what_is_still_to_do()
+    {
+        StaThread.Run(() =>
+        {
+            var store = new CalibrationProfileStore(_root);
+            var window = new CalibrationWizardWindow(
+                store, new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            var message = "";
+            window.Notify = m => message = m;
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var next = (Button)window.FindName("NextButton");
+
+            session.GoTo(session.Steps.Count);
+            window.Refresh();
+            Assert.False(next.IsEnabled); // nothing to save yet
+
+            session.GoTo(0);
+            session.SetBox(new PixelRect(10, 10, 200, 30));
+            session.GoTo(session.Steps.Count);
+            window.Refresh();
+            Assert.True(next.IsEnabled);
+            Assert.Contains("Still to do: Fatal", ((TextBlock)window.FindName("StepText")).Text);
+            next.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Assert.Contains("Still to do: Fatal", message);
+            var saved = store.Load(new ProfileKey(new PixelSize(320, 180), "default"))!;
+            Assert.True(saved.Regions.ContainsKey(KnownRegions.BuffBar));
+            Assert.Empty(saved.Templates);
         });
     }
 

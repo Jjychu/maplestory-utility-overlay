@@ -95,18 +95,38 @@ public class FrameRecordingTests
     }
 
     [Fact]
-    public void Default_cap_holds_ten_seconds_at_fifteen_fps_of_a_wide_buff_bar_well_under_200_MB()
+    public void Default_cap_holds_ten_seconds_at_sixty_fps_of_generous_1440p_boxes()
     {
-        // 1440p buff bar region, say 800x80: 256 KB a frame; 150 frames is about 38 MB.
+        // The 1440p dev profile's buff bar (820x215) and favorites (270x140): about 0.86 MB a frame.
         var buffer = new FrameRingBuffer();
-        var crop = new RecordedCrop(new PixelRect(0, 0, 800, 80), new TemplateImage(800, 80, new byte[800 * 80 * 4]));
-        for (var i = 0; i < 300; i++)
+        var bar = new RecordedCrop(new PixelRect(0, 0, 820, 215), new TemplateImage(820, 215, new byte[820 * 215 * 4]));
+        var favorites = new RecordedCrop(new PixelRect(0, 0, 270, 140), new TemplateImage(270, 140, new byte[270 * 140 * 4]));
+        for (var i = 0; i < 900; i++)
         {
-            buffer.Add(new RecordedFrame(TimeSpan.FromSeconds(i / 15.0), [crop]));
+            buffer.Add(new RecordedFrame(TimeSpan.FromSeconds(i / 60.0), [bar, favorites]));
         }
 
-        Assert.InRange(buffer.Count, 150, 151);
+        Assert.InRange(buffer.Count, 600, 601);
+        Assert.InRange(buffer.Duration.TotalSeconds, 9.9, 10.01);
         Assert.True(buffer.TotalBytes < FrameRingBuffer.DefaultMaxBytes);
+    }
+
+    [Fact]
+    public void Reusing_dropped_buffers_leaves_every_kept_frame_with_its_own_pixels()
+    {
+        var region = new PixelRect(20, 10, 10, 10);
+        var recorder = new FrameRecorder(Client, [region], new FrameRingBuffer(maxBytes: 3 * 10 * 10 * 4));
+        for (var i = 1; i <= 20; i++)
+        {
+            Assert.True(recorder.Record(Frame((byte)i, i)));
+        }
+
+        Assert.Equal(TimeSpan.FromSeconds(2), recorder.Duration);
+        var clip = recorder.Freeze();
+        Assert.False(recorder.Record(Frame(99, 21)));
+
+        Assert.Equal([18, 19, 20], clip.Frames.Select(f => (int)f.Crops[0].Image.Pixels.Span[0]));
+        Assert.Equal([18, 19, 20], clip.Frames.Select(f => (int)f.Time.TotalSeconds));
     }
 
     [Fact]
@@ -162,7 +182,7 @@ public class FrameRecordingTests
 
         Assert.Equal("Frame 4 of 4, the last one", scrubber.Label);
         scrubber.Seek(1);
-        Assert.Equal("Frame 2 of 4, 1.0 s before the end", scrubber.Label);
+        Assert.Equal("Frame 2 of 4, 1.00 s before the end", scrubber.Label);
     }
 
     [Fact]
