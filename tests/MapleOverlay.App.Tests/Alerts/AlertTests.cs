@@ -559,7 +559,7 @@ public class SoundServiceTests
 
         public bool FailFile { get; set; }
 
-        public void PlayDefault(double volume) => Calls.Add($"default {volume}");
+        public void PlayDefault(double volume) => Calls.Add($"default {volume:0.###}");
 
         public void PlayFile(string path, double volume)
         {
@@ -567,7 +567,7 @@ public class SoundServiceTests
             {
                 throw new InvalidOperationException("bad file");
             }
-            Calls.Add($"file {path} {volume}");
+            Calls.Add($"file {path} {volume:0.###}");
         }
     }
 
@@ -578,12 +578,12 @@ public class SoundServiceTests
     }
 
     [Fact]
-    public void Plays_the_default_at_the_square_of_the_volume()
+    public void Plays_the_default_at_the_amplitude_of_the_volume()
     {
         var (service, backend) = Make();
         service.Play(volume: 0.5);
         service.Play(volume: 1);
-        Assert.Equal(["default 0.25", "default 1"], backend.Calls);
+        Assert.Equal([$"default {0.15}", "default 1"], backend.Calls);
     }
 
     [Fact]
@@ -591,7 +591,7 @@ public class SoundServiceTests
     {
         var (service, backend) = Make();
         service.Play("my.wav", 0.5);
-        Assert.Equal(["file my.wav 0.25"], backend.Calls);
+        Assert.Equal([$"file my.wav {0.15}"], backend.Calls);
     }
 
     [Fact]

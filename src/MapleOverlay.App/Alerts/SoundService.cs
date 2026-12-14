@@ -18,14 +18,10 @@ internal interface ISoundBackend
 }
 
 /// <summary>
-/// Alert sounds: the caller's file when one is set and exists, otherwise the bundled default, at the caller's volume.
+/// Alert sounds: the caller's file when one is set and exists, otherwise the bundled default, at the caller's volume
+/// setting (turned into an amplitude by <see cref="SoundDefaults.AmplitudeOf"/>).
 /// Never throws; a sound that can't play is logged and skipped.
 /// </summary>
-/// <remarks>
-/// The volume is the slider's position; what reaches the backend is its square, as the amplitude. Loudness is heard
-/// roughly logarithmically, so passing the position straight through left most of the slider sounding loud. 0 and 1
-/// are unchanged.
-/// </remarks>
 internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fileExists = null) : ISoundService
 {
     private readonly Func<string, bool> _fileExists = fileExists ?? File.Exists;
@@ -37,7 +33,7 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
         {
             return;
         }
-        var amplitude = volume * volume;
+        var amplitude = SoundDefaults.AmplitudeOf(volume);
         try
         {
             if (!string.IsNullOrWhiteSpace(file) && _fileExists(file))

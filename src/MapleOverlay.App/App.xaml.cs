@@ -161,7 +161,7 @@ public partial class App : Application
         // everyone gets the sound that used to be shared.
         _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId]);
         SoundMigration.Run(Settings, _characters.SectionsFor(SkillNotifierModule.ModuleId), Settings.Module(FatalOffSwitchMigration.ModuleId));
-        QuieterSoundMigration.Run(
+        VolumeCurveMigration.Run(
             Settings,
             [
                 .. _characters.SectionsFor(SkillNotifierModule.ModuleId),

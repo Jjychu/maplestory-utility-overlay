@@ -5,13 +5,14 @@ using MapleOverlay.Core.Settings;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// The default volume was lowered from 70%, but every skill, summon and the Fatal tracker saves its volume, so an
-/// existing player would hear no difference. Once, every saved volume still at the old default is brought to the new
-/// one; any other volume was chosen by the player and stays. Run after <see cref="SoundMigration"/>.
+/// Saved volumes used to be the amplitude itself and are now a position on <see cref="SoundDefaults.AmplitudeOf"/>.
+/// Once, each is moved to the position that sounds the same, except that one at or below the old default (70%) ends
+/// no higher than the new default: its owner had not asked for anything louder than the default. Run after
+/// <see cref="SoundMigration"/>.
 /// </summary>
-internal static class QuieterSoundMigration
+internal static class VolumeCurveMigration
 {
-    public const string SectionKey = "quieter-sound-migration";
+    public const string SectionKey = "volume-curve-migration";
 
     private const double OldDefault = 0.7;
 
@@ -31,12 +32,12 @@ internal static class QuieterSoundMigration
             var changed = false;
             foreach (var node in data.Values)
             {
-                changed |= Lower(node);
+                changed |= Move(node);
             }
             // The Fatal tracker's volume is at the top of its section.
-            if (data.TryGetValue("soundVolume", out var own) && IsOldDefault(own))
+            if (data.TryGetValue("soundVolume", out var own) && Convert(own) is { } moved)
             {
-                data["soundVolume"] = SoundDefaults.Volume;
+                data["soundVolume"] = moved;
                 changed = true;
             }
             if (changed)
@@ -48,32 +49,44 @@ internal static class QuieterSoundMigration
     }
 
     // Skills and summons sit in lists, also inside their presets.
-    private static bool Lower(JsonNode? node)
+    private static bool Move(JsonNode? node)
     {
         var changed = false;
         if (node is JsonArray list)
         {
             foreach (var item in list)
             {
-                changed |= Lower(item);
+                changed |= Move(item);
             }
         }
         else if (node is JsonObject values)
         {
-            if (values.TryGetPropertyValue("soundVolume", out var volume) && IsOldDefault(volume))
+            if (values.TryGetPropertyValue("soundVolume", out var volume) && Convert(volume) is { } moved)
             {
-                values["soundVolume"] = SoundDefaults.Volume;
+                values["soundVolume"] = moved;
                 changed = true;
             }
             foreach (var child in values.Select(p => p.Value).Where(v => v is JsonArray or JsonObject).ToList())
             {
-                changed |= Lower(child);
+                changed |= Move(child);
             }
         }
         return changed;
     }
 
-    // The volume slider can save 70% as 0.7000000000000001.
-    private static bool IsOldDefault(JsonNode? node) =>
-        node is JsonValue value && value.TryGetValue<double>(out var volume) && Math.Abs(volume - OldDefault) < 0.001;
+    /// <summary>The new position for a saved volume, or null if it stays as it is.</summary>
+    private static double? Convert(JsonNode? node)
+    {
+        if (node is not JsonValue value || !value.TryGetValue<double>(out var old))
+        {
+            return null;
+        }
+        var position = Math.Round(SoundDefaults.VolumeOf(old), 2);
+        // The volume slider can save 70% as 0.7000000000000001.
+        if (old < OldDefault + 0.001)
+        {
+            position = Math.Min(position, SoundDefaults.Volume);
+        }
+        return position == old ? null : position;
+    }
 }
