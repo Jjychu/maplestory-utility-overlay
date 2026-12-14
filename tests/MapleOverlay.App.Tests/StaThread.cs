@@ -1,5 +1,9 @@
 using System.Runtime.ExceptionServices;
 
+// One test at a time. xUnit would otherwise build WPF windows and themes on many threads at once, which the app never
+// does (it has one UI thread) and which now and then left several tests waiting on each other for good.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace MapleOverlay.App.Tests;
 
 /// <summary>Runs WPF code on its own STA thread and rethrows any failure.</summary>

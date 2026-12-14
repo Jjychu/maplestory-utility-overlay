@@ -14,6 +14,10 @@ public sealed class SliderStepTests
     public void A_click_beside_the_dot_moves_one_tick(double min, double max, double tick, double from, double to) =>
         StaThread.Run(() =>
         {
+            // The theme's address only loads once WPF's Application class has been initialised. Without this line the
+            // test passed or failed depending on whether another test had happened to do that first.
+            _ = Application.Current;
+
             var theme = new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) };
             var slider = new Slider
             {

@@ -11,6 +11,8 @@ permissions:
 jobs:
   build-test:
     runs-on: windows-latest
+    # A normal run takes a few minutes; without a limit a hung one keeps going for 6 hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -25,7 +27,7 @@ jobs:
         run: dotnet build MapleOverlay.sln -c Release --no-restore
 
       - name: Test
-        run: dotnet test MapleOverlay.sln -c Release --no-build --logger trx --results-directory TestResults
+        run: dotnet test MapleOverlay.sln -c Release --no-build --logger trx --results-directory TestResults --blame-hang-timeout 2m --blame-hang-dump-type mini
 
       - name: Publish single-file exe
         run: dotnet publish src/MapleOverlay.App/MapleOverlay.App.csproj -p:PublishProfile=win-x64
