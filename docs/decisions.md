@@ -3,7 +3,7 @@
 ## Status
 
 - **Released:** `v0.9.0-beta.1` (2026-12-13), the first build for players, as a GitHub pre-release. The two earlier test releases were deleted (their tags remain).
-- **Built (not heard in game yet):** alert sounds are quieter: a curved volume slider that starts at 50%, and saved volumes moved onto it once (2026-12-13 rows).
+- **Built (level checked by the maintainer, 2026-12-13):** alert sounds are quieter: a curved volume slider that starts at 50%, and saved volumes moved onto it once (2026-12-13 rows).
 - **Built (two copies tried on one PC; crash dialog not seen in the app):** release basics: a log file, a report of unhandled errors, one running copy at a time and an app icon (2026-12-13 rows).
 - **Built (awaiting an in-game check):** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)): one dark style; a window with a character picker, Home, the two features with switches, and General; per-skill and Fatal sounds; banner and glow settings on the Skill notifier page with the bar setup inline; a shorter tray; a reworked quick menu; a new calibration wizard without the icon-size step; edit-layout Reset/Cancel; debug cell readings and debug screenshots. The `Sample` module is gone. Older entries below that mention the Alerts page, the tray's Modules menu or the icon-size step describe the app before this.
 - **Built (awaiting an in-game check):** the calibration window and Fatal tracker page redesign (decisions dated 2026-12-13); status words on Home and the calibration checklist.
