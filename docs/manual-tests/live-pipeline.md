@@ -224,7 +224,8 @@ Calibrate with the summons out. Turn on the debug view to see the icon scores.
 - [ ] With a warning at 2 s and one at -5 s: both fire about on time. With "Repeat until recast" the banner repeats and stops as soon as you recast; dismissing a summon early, or minimizing the game, gives no later warnings.
 - [ ] In the wizard, "Record" brings MapleStory to the front (also when minimized) with the Stop bar in the middle of the game; Stop brings the wizard back.
 - [ ] With the settings window open over the game, one click on the game puts the game on top; try several times. Alt+Tab back to the settings window: it comes to the front.
-- [ ] Quick menu: hold ↓ or ↑: one step at once, then after a short pause it keeps moving steadily until released. Open the menu while still holding an arrow from walking: the selection doesn't move.
+- [x] Quick menu: hold ↓ or ↑: one step at once, then after a short pause it keeps moving steadily until released (2026-12-13).
+- [ ] Quick menu: open it while still holding an arrow from walking: the selection doesn't move. Held arrows work both as administrator and, with Ctrl + `/`, without; the character in game never moves while the menu is up.
 - [ ] With the game in focus and a widget showing where the settings window will open, open settings from the tray and from the quick menu: the window is over the widget at once, without moving it.
 - [ ] "Only on cooldown skip": a normal cooldown ending shows the banner but no glow; a skipped cooldown glows. Use the skill again while the flash is fading: it alerts again, once. A single flash never alerts twice.
 - [ ] "Recalibrate icon" opens the wizard on that summon's step with no box; the new icon is the one shown and matched after saving.
