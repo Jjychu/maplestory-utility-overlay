@@ -12,6 +12,7 @@ using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
+using MapleOverlay.Features.Summons;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
@@ -54,6 +55,81 @@ public sealed class SoundMigrationTests : IDisposable
         skills.Set(migrated);
         SoundMigration.Run(store, [skills], fatal);
         Assert.Equal(0.9, skills.Get<SkillNotifierSettings>().Skills[0].SoundVolume);
+    }
+}
+
+public sealed class QuieterSoundTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "MapleOverlayTests", Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Every_sound_starts_quieter_than_the_old_seventy_percent_and_can_still_be_full()
+    {
+        Assert.True(SoundDefaults.Volume <= 0.3);
+        Assert.Equal(SoundDefaults.Volume, new AlertSettings().Volume);
+        Assert.Equal(SoundDefaults.Volume, new WatchedSkill().SoundVolume);
+        Assert.Equal(SoundDefaults.Volume, new Summon().SoundVolume);
+        Assert.Equal(SoundDefaults.Volume, new FatalSettings().SoundVolume);
+        Assert.Equal(1, new WatchedSkill { SoundVolume = 1 }.SoundVolume);
+    }
+
+    [Fact]
+    public void A_new_install_gets_the_quieter_volume_saved_for_fatal()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"), new FakeClock());
+        var fatal = store.Module("fatal");
+
+        SoundMigration.Run(store, [], fatal);
+
+        Assert.Equal(SoundDefaults.Volume, fatal.Get<FatalSettings>().SoundVolume);
+    }
+
+    [Fact]
+    public void Saved_volumes_still_at_the_old_default_are_lowered_once_and_chosen_ones_are_kept()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"), new FakeClock());
+        var skills = store.Global("character-1-skill-notifier");
+        skills.Set(new SkillNotifierCharacterSettings
+        {
+            Skills =
+            [
+                new() { Id = "skill-notifier-1", Name = "Default", SoundVolume = 0.7 },
+                new() { Id = "skill-notifier-2", Name = "Chosen", SoundVolume = 0.9 },
+            ],
+            Presets = [new() { Name = "Other", Skills = [new() { Id = "skill-notifier-3", SoundVolume = 0.7000000000000001 }] }],
+        });
+        var summons = store.Global("character-1-summon-timers");
+        summons.Set(new SummonCharacterSettings
+        {
+            Summons = [new() { Id = SummonSettings.JanusId, SoundVolume = 0.7 }],
+            Presets = [new() { Name = "Other", Summons = [new() { Id = SummonSettings.ErdaShowerId, SoundVolume = 0.4 }] }],
+        });
+        var fatal = store.Module("fatal");
+        fatal.Set(new FatalSettings { SoundVolume = 0.7 });
+
+        QuieterSoundMigration.Run(store, [skills, summons, fatal]);
+
+        var migrated = skills.Get<SkillNotifierCharacterSettings>();
+        Assert.Equal([SoundDefaults.Volume, 0.9], migrated.Skills.Select(s => s.SoundVolume));
+        Assert.Equal("Default", migrated.Skills[0].Name);
+        Assert.Equal(SoundDefaults.Volume, migrated.Presets[0].Skills[0].SoundVolume);
+        var timers = summons.Get<SummonCharacterSettings>();
+        Assert.Equal(SoundDefaults.Volume, timers.Summons[0].SoundVolume);
+        Assert.Equal(0.4, timers.Presets[0].Summons[0].SoundVolume);
+        Assert.Equal(SoundDefaults.Volume, fatal.Get<FatalSettings>().SoundVolume);
+
+        // Turning it back up to 70% afterwards sticks.
+        fatal.Set(new FatalSettings { SoundVolume = 0.7 });
+        QuieterSoundMigration.Run(store, [skills, summons, fatal]);
+        Assert.Equal(0.7, fatal.Get<FatalSettings>().SoundVolume);
     }
 }
 

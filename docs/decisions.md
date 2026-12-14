@@ -3,6 +3,7 @@
 ## Status
 
 - **Released:** `v0.9.0-beta.1` (2026-12-13), the first build for players, as a GitHub pre-release. The two earlier test releases were deleted (their tags remain).
+- **Built (not heard in game yet):** alert sounds start at 25% volume instead of 70%, and saved 70% volumes are lowered once (2026-12-13 row).
 - **Built (two copies tried on one PC; crash dialog not seen in the app):** release basics: a log file, a report of unhandled errors, one running copy at a time and an app icon (2026-12-13 rows).
 - **Built (awaiting an in-game check):** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)): one dark style; a window with a character picker, Home, the two features with switches, and General; per-skill and Fatal sounds; banner and glow settings on the Skill notifier page with the bar setup inline; a shorter tray; a reworked quick menu; a new calibration wizard without the icon-size step; edit-layout Reset/Cancel; debug cell readings and debug screenshots. The `Sample` module is gone. Older entries below that mention the Alerts page, the tray's Modules menu or the icon-size step describe the app before this.
 - **Built (awaiting an in-game check):** the calibration window and Fatal tracker page redesign (decisions dated 2026-12-13); status words on Home and the calibration checklist.
@@ -272,6 +273,7 @@
 | 2026-12-13 | The exe has a shipped `MapleOverlay.ico` (the tray design in the default orange). The tray icon is still drawn at runtime in the chosen highlight colour | The exe showed Windows' blank icon | Using the file for the tray too (would lose the colour choice) |
 | 2026-12-13 | The first player build is the pre-release `v0.9.0-beta.1`, an unsigned zip; the early test releases are deleted and the README links to the beta. Supersedes the README's "no player release yet" | Testers can try it before a full release; old test builds marked latest would mislead | Releasing 1.0.0 before the in-game pass; keeping the test releases |
 | 2026-12-13 | The maintainer has tried summon timers and keybind presets in game, so the README drops their "not yet tried" labels. The README also shows a GIF of the overlay in game and screenshots of Home and the quickslot bar setup (`docs/images/`) | Players can see what the app does before installing it | A text-only README; a separate GIF for each feature |
+| 2026-12-13 | Alert sounds start at 25% volume (was 70%); the slider still goes to 100% and the built-in chime is unchanged. Volumes saved at 70% are lowered to 25% once (`QuieterSoundMigration`); any other saved volume is kept | The alerts were too loud in game. Every skill, summon and Fatal saves its volume, so a new default alone would change nothing for an existing player | A quieter chime (100% could no longer reach today's loudness, and custom files would stay as loud); a curve on the slider (changes volumes the player chose); new default only |
 
 ## Known issues
 

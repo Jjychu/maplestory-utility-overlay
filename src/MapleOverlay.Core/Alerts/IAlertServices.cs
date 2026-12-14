@@ -154,7 +154,8 @@ public interface ISoundService
 
 public static class SoundDefaults
 {
-    public const double Volume = 0.7;
+    /// <summary>What a sound starts at. The slider still goes to 1.</summary>
+    public const double Volume = 0.25;
 
     /// <summary><paramref name="volume"/> in 0-1; anything that isn't a number reads as the default.</summary>
     public static double Clamp(double volume) => double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) : Volume;
