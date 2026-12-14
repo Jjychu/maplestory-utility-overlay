@@ -150,10 +150,9 @@ internal sealed class QuickMenuWindow : Window
 
     private void MoveHeld()
     {
-        // The release can be missed if focus moved away while the key was down.
-        if (_closing || _hold.Held is not { } held || !Keyboard.IsKeyDown(held))
+        // Not Keyboard.IsKeyDown (see ArrowHold). A release can only be missed with focus gone, which closes the menu.
+        if (_closing || _hold.Held is null)
         {
-            _hold.Release(_hold.Held ?? Key.None);
             _holdTimer.Stop();
             return;
         }
@@ -200,9 +199,13 @@ internal sealed class QuickMenuWindow : Window
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (e.IsRepeat)
         {
-            // The keyboard's own repeats do nothing: a held arrow is timed here, and anything else held, such as an
-            // attack key held since before the menu opened, stays ignored.
+            // Only a held arrow moves, at the menu's own pace; anything else held, such as an attack key held since
+            // before the menu opened, stays ignored.
             e.Handled = true;
+            if (_hold.Repeat(key, Environment.TickCount64) is { } arrow)
+            {
+                Arrow(arrow);
+            }
             return;
         }
         if (key == Key.Escape
