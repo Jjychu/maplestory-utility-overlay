@@ -317,7 +317,8 @@
                          KeyDown="OnPresetNameKeyDown" LostKeyboardFocus="OnPresetNameLostFocus" />
             </Grid>
             <Button x:Name="MoreButton" Content="⋯" Margin="6,0,0,0" Click="OnMoreClick"
-                    ToolTip="Presets, and banner and glow defaults" />
+                    ToolTip="Presets" />
+            <Button x:Name="DefaultsButton" Content="Banner and glow defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
             <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
                 <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
@@ -333,8 +334,6 @@
                                 ToolTip="Takes every skill out of this preset; other presets keep theirs" />
                         <Button x:Name="DeletePresetButton" Content="Delete preset" Style="{DynamicResource Plain}" Padding="8,4"
                                 HorizontalContentAlignment="Left" Click="OnDeletePresetClick" />
-                        <Button x:Name="DefaultsButton" Content="Banner and glow defaults" Style="{DynamicResource Plain}" Padding="8,4"
-                                HorizontalContentAlignment="Left" Click="OnDefaultsClick" />
                     </StackPanel>
                 </Border>
             </Popup>
@@ -382,8 +381,15 @@
                 <Button DockPanel.Dock="Right" Content="Back to skills" Click="OnBackClick" />
                 <TextBlock Text="Banner and glow defaults" FontWeight="SemiBold" VerticalAlignment="Center" />
             </DockPanel>
-            <ContentControl x:Name="BannerHost" Focusable="False" />
-            <ContentControl x:Name="GlowHost" Focusable="False" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="9*" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="11*" />
+                </Grid.ColumnDefinitions>
+                <ContentControl x:Name="BannerHost" Focusable="False" VerticalAlignment="Top" />
+                <ContentControl x:Name="GlowHost" Grid.Column="2" Focusable="False" VerticalAlignment="Top" />
+            </Grid>
         </StackPanel>
     </StackPanel>
 </UserControl>

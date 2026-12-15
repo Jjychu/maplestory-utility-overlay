@@ -128,7 +128,7 @@ internal abstract class AlertCard : Expander
             Margin = new Thickness(0, 3, 0, 3),
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = new GridLength(105) },
+                new ColumnDefinition { Width = new GridLength(78) },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
             Children = { text, control },
@@ -364,7 +364,7 @@ internal sealed class GlowSettingsCard : AlertCard
         var styleRow = LabelRow("Style", GlowStyleBox);
         var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
         var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
-        var fadeRow = SliderRow("Fade time when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
+        var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
         if (applyToAll is not null)
         {
             AddApplyButton(styleRow, GlowSetting.Style, applyToAll);
@@ -390,7 +390,7 @@ internal sealed class GlowSettingsCard : AlertCard
             {
                 new TextBlock
                 {
-                    Text = "New skills start with these. 'Apply to all' gives one to every skill.",
+                    Text = "New skills start with these. 'All' gives one to every skill.",
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 8),
                     Opacity = 0.7,
@@ -410,7 +410,7 @@ internal sealed class GlowSettingsCard : AlertCard
     private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
     {
         var colour = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-        colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 105) { VerticalAlignment = VerticalAlignment.Center });
+        colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 78) { VerticalAlignment = VerticalAlignment.Center });
         var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
         var stops = Choices("Lasts", "Set time", "Until used", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
         var limit = Slider(5, 180, 5, "Stops at the latest after this long, in case the use wasn't seen.");
@@ -423,7 +423,7 @@ internal sealed class GlowSettingsCard : AlertCard
             AddApplyButton(stops, GlowSetting.Stops, applyToAll);
             AddApplyButton(limitRow, GlowSetting.Limit, applyToAll);
         }
-        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(105, 0, 0, 6) };
+        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(78, 0, 0, 6) };
         note.SetResourceReference(FrameworkElement.StyleProperty, "Muted");
         foreach (var row in new UIElement[] { colour, when, stops, note, lengthRow, limitRow })
         {
@@ -476,7 +476,7 @@ internal sealed class GlowSettingsCard : AlertCard
     /// <summary>"Apply to all" at the end of a row; it says "Applied" for a moment, as the skills' cards may be closed.</summary>
     private void AddApplyButton(Grid row, GlowSetting setting, Action<GlowSetting> applyToAll)
     {
-        const string label = "Apply to all";
+        const string label = "All";
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         Button button = null!;
         button = SettingsUi.Button(
@@ -484,11 +484,11 @@ internal sealed class GlowSettingsCard : AlertCard
             () =>
             {
                 applyToAll(setting);
-                button.Content = "Applied";
+                button.Content = "✓";
                 timer.Stop();
                 timer.Start();
             },
-            "Give every skill on this page this value.");
+            "Apply to all: give every skill on this page this value.");
         timer.Tick += (_, _) =>
         {
             timer.Stop();
@@ -497,7 +497,7 @@ internal sealed class GlowSettingsCard : AlertCard
         button.Margin = new Thickness(8, 0, 0, 0);
         button.Padding = new Thickness(8, 1, 8, 2);
         button.FontSize = 11;
-        button.MinWidth = 82;
+        button.MinWidth = 40;
         button.VerticalAlignment = VerticalAlignment.Center;
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(button, row.ColumnDefinitions.Count - 1);

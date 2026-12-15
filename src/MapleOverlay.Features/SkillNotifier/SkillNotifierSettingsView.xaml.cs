@@ -440,7 +440,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnDefaultsClick(object sender, RoutedEventArgs e)
     {
-        MoreMenu.IsOpen = false;
         _showingDefaults = true;
         Refresh();
     }
