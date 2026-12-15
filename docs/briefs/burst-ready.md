@@ -1,0 +1,22 @@
+# Burst ready alerts
+
+- **Goal:** alert the player when the burst skill and the mini burst skill come off cooldown, with the same alert options as other skills (banner, sound, glow, screen glow). The two share one banner of their own. This is separate from the burst buff windows ("Only during" on the screen glow), which stay as they are.
+- **Approach:**
+  - Two fixed entries in the skill notifier, "Burst" and "Mini burst", each with an on/off box (off by default) and the four alert sections. They are not ordinary watched skills.
+  - In the game, one button triggers a whole sequence of skills, and the player puts that button on a quickslot. The app watches that one slot per entry and ignores the skills inside it.
+  - These slots do not give the white flash other skills give when off cooldown. On a recording, a slot on cooldown is dimmed with a countdown number in the middle (a dark strip along the bottom edge shrinks as it ends). When it is ready the slot is plainly bright with no number and no strip. So "ready" means: not dimmed, no number. A new check in `Vision` does this; the white-flash detector is not used.
+  - The two entries share one banner design (separate from the ordinary skill banner and the summon banner), edited from either entry. Each keeps its own sound, glow and screen glow.
+- **Scope:**
+  - In: the two entries, the ready check, per-entry alerts, the shared banner, saving per character, Undo and Defaults handling, spec and decisions updates, tests.
+  - Out: any change to the burst buff windows or their screen glow option, and to the white-flash detector. The two features do not depend on each other.
+- **Likely files:** `Features/SkillNotifier/*` (settings, module, view), a ready check in `Vision`, banner plumbing in `Core/Alerts` and `App/Alerts`, `docs/spec.md`, `docs/decisions.md`, tests with fixtures.
+- **Acceptance criteria:**
+  - Each entry alerts once when its slot goes from dimmed-with-number to bright-with-no-number.
+  - No alert for a slot that was never on cooldown, and no alert from a white flash.
+  - Burst and mini burst use one shared banner; each has its own sound, glow and screen glow.
+  - Off by default; settings are saved per character; Undo and Defaults work.
+  - The ready check is tested on cropped, lossless fixtures (the two slots only, no character name).
+- **Open questions:**
+  - How the player picks the two slots: the same way as other skills (pick on the quickslot grid), or a calibration step.
+  - Whether the slot's look differs by theme or UI size, so a ready check cannot rely on one fixed colour. Needs a second recording at another UI size.
+  - Whether the ready check should also ignore a slot that is dimmed for another reason (for example the skill is unusable).
