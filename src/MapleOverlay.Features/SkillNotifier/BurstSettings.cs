@@ -5,14 +5,14 @@ using MapleOverlay.Core;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
-/// <summary>How the app knows a burst is on.</summary>
-public enum BurstSource
+/// <summary>How long a burst lasts, told by its buff icon.</summary>
+public enum BurstLength
 {
-    /// <summary>A buff icon, boxed in the calibration: the burst lasts while it shows.</summary>
-    Buff,
+    /// <summary>While the buff shows.</summary>
+    WhileShown,
 
-    /// <summary>A watched quickslot skill: the burst lasts <see cref="BurstSettings.Seconds"/> from its use.</summary>
-    Skill,
+    /// <summary><see cref="BurstSettings.Seconds"/> from when the buff is first seen.</summary>
+    Timer,
 }
 
 /// <summary>One of the two burst windows (burst and mini burst) a screen border can be limited to.</summary>
@@ -23,27 +23,19 @@ public sealed class BurstSettings : INotifyPropertyChanged
     public const int DefaultSeconds = 30;
     public const int DefaultMiniSeconds = 20;
 
-    private BurstSource _source = BurstSource.Skill;
-    private string? _skillId;
+    private BurstLength _lasts = BurstLength.WhileShown;
     private int _seconds = DefaultSeconds;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
-    public BurstSource Source
+    public BurstLength Lasts
     {
-        get => _source;
-        set => Set(ref _source, Enum.IsDefined(value) ? value : BurstSource.Skill);
+        get => _lasts;
+        set => Set(ref _lasts, Enum.IsDefined(value) ? value : BurstLength.WhileShown);
     }
 
-    /// <summary>The watched skill whose use starts the burst, or null while none is picked.</summary>
-    public string? SkillId
-    {
-        get => _skillId;
-        set => Set(ref _skillId, string.IsNullOrWhiteSpace(value) ? null : value);
-    }
-
-    /// <summary>How long a burst started by a skill lasts.</summary>
+    /// <summary>How long a <see cref="BurstLength.Timer"/> burst lasts.</summary>
     public int Seconds
     {
         get => _seconds;
@@ -54,7 +46,7 @@ public sealed class BurstSettings : INotifyPropertyChanged
     {
         if (other is not null)
         {
-            (Source, SkillId, Seconds) = (other.Source, other.SkillId, other.Seconds);
+            (Lasts, Seconds) = (other.Lasts, other.Seconds);
         }
     }
 

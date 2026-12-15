@@ -74,22 +74,23 @@ public class ScreenBorderTests
     }
 
     [Fact]
-    public void Limited_to_a_skill_started_burst_it_shows_only_inside_it()
+    public void A_timed_burst_lasts_its_time_from_when_the_buff_is_first_seen()
     {
-        var burst = _module.Settings.AddSkill("Burst")!;
-        burst.Enabled = false; // only starts the burst
         var skill = _module.Settings.AddSkill("W")!;
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
         skill.BorderInBurst = true;
-        _module.Settings.Burst.SkillId = burst.Id;
+        _module.Settings.Burst.Lasts = BurstLength.Timer;
         _module.Settings.Burst.Seconds = 30;
-        Assert.Contains(_module.QuickslotWatches, w => w.SkillId == burst.Id);
+        var icon = BurstSettings.IconId(null, mini: false);
+        Assert.Contains(_module.CalibrationRequirements.Icons, i => i.IconId == icon);
 
         Publish(new SkillReady(skill.Id, _clock.Now));
         Assert.Empty(_alerts.Borders);
 
-        Publish(new SkillUsed(burst.Id, _clock.Now));
+        Publish(new BuffAppeared(icon, _clock.Now));
+        Publish(new BuffDisappeared(icon, _clock.Now)); // the timer runs on
+        Publish(new BuffAppeared(icon, _clock.Now + TimeSpan.FromSeconds(10))); // no restart
         Publish(new SkillReady(skill.Id, _clock.Now + TimeSpan.FromSeconds(29)));
         Publish(new SkillReady(skill.Id, _clock.Now + TimeSpan.FromSeconds(31)));
         Assert.Single(_alerts.Borders);
@@ -102,7 +103,6 @@ public class ScreenBorderTests
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
         skill.BorderInMiniBurst = true;
-        _module.Settings.MiniBurst.Source = BurstSource.Buff;
         var icon = BurstSettings.IconId(null, mini: true);
         Assert.Contains(_module.CalibrationRequirements.Icons, i => i.IconId == icon);
 
@@ -117,12 +117,12 @@ public class ScreenBorderTests
     [Fact]
     public void Burst_settings_are_saved()
     {
-        _module.Settings.MiniBurst.Source = BurstSource.Buff;
+        _module.Settings.MiniBurst.Lasts = BurstLength.Timer;
         _module.Settings.Burst.Seconds = 45;
 
         var saved = _section.Get<SkillNotifierSettings>();
 
-        Assert.Equal((45, BurstSource.Buff), (saved.Burst.Seconds, saved.MiniBurst.Source));
+        Assert.Equal((45, BurstLength.Timer), (saved.Burst.Seconds, saved.MiniBurst.Lasts));
     }
 
     [Fact]

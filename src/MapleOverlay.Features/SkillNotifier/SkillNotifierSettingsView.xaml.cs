@@ -718,7 +718,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (sender is ContentControl { Content: null } host)
         {
             host.Content = new BurstOptionsView(
-                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst, Settings.Skills,
+                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
                 BurstSettings.IconId(_character, mini), _icons, _actions);
         }
     }

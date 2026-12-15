@@ -199,12 +199,13 @@
                                                      ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." />
                                     </WrapPanel>
                                     <WrapPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Ends" Width="90" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Timed"
+                                        <TextBlock Text="Lasts" Width="90" VerticalAlignment="Center" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Set time"
                                                      IsChecked="{Binding GlowUntilUsed, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="On use"
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Until used"
                                                      IsChecked="{Binding GlowUntilUsed}" />
                                     </WrapPanel>
+                                    <TextBlock Text="Using the skill always ends it." Margin="90,-4,0,6" Style="{DynamicResource Muted}" />
 
                                     <DockPanel x:Name="LengthRow" Margin="0,0,0,4"
                                                Visibility="{Binding GlowUntilUsed, Converter={StaticResource Not}, ConverterParameter=Visibility}">

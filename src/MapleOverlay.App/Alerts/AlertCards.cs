@@ -406,13 +406,13 @@ internal sealed class GlowSettingsCard : AlertCard
         Reload();
     }
 
-    // Colour, "When", "Ends" and the slider that goes with it: as on a skill, in the same order.
+    // Colour, "When", "Lasts" and the slider that goes with it: as on a skill, in the same order.
     private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
     {
         var colour = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
         colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 105) { VerticalAlignment = VerticalAlignment.Center });
         var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
-        var stops = Choices("Ends", "Timed", "On use", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
+        var stops = Choices("Lasts", "Set time", "Until used", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
         var limit = Slider(5, 180, 5, "Stops at the latest after this long, in case the use wasn't seen.");
         limit.ValueChanged += (_, _) => own.GlowUntilUsedLimitSeconds = (int)limit.Value;
         var limitRow = SliderRow("At most", limit, v => $"{(int)v} s", out _);
@@ -423,7 +423,9 @@ internal sealed class GlowSettingsCard : AlertCard
             AddApplyButton(stops, GlowSetting.Stops, applyToAll);
             AddApplyButton(limitRow, GlowSetting.Limit, applyToAll);
         }
-        foreach (var row in new UIElement[] { colour, when, stops, lengthRow, limitRow })
+        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(105, 0, 0, 6) };
+        note.SetResourceReference(FrameworkElement.StyleProperty, "Muted");
+        foreach (var row in new UIElement[] { colour, when, stops, note, lengthRow, limitRow })
         {
             rows.Children.Add(row);
         }
