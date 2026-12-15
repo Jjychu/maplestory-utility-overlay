@@ -128,6 +128,32 @@
         </Setter>
     </Style>
 
+    <!-- A plain square that fills with the accent colour when on: no check mark. -->
+    <Style x:Key="FillBox" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border Background="Transparent" Padding="2">
+                        <Border x:Name="Box" Width="14" Height="14" CornerRadius="3" BorderThickness="1"
+                                BorderBrush="Transparent" Background="{StaticResource Theme.Control}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Theme.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- A small pill that is on or off. -->
     <Style x:Key="Chip" TargetType="CheckBox">
         <Setter Property="Foreground" Value="{StaticResource Theme.Muted}" />

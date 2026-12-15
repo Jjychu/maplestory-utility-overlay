@@ -122,7 +122,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="BannerSwitch" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
+                                    <CheckBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Show a banner when this skill is ready" />
                                     <RadioButton x:Name="BannerTab" Grid.Column="1" GroupName="skill-alert" Tag="Banner" Content="Banner"
                                                  Style="{StaticResource AlertTab}" Checked="OnAlertTabChecked" />
@@ -132,7 +132,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="SoundSwitch" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
+                                    <CheckBox x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Play a sound when this skill is ready" />
                                     <RadioButton x:Name="SoundTab" Grid.Column="1" GroupName="skill-alert" Tag="Sound" Content="Sound"
                                                  Style="{StaticResource AlertTab}" Checked="OnAlertTabChecked" />
@@ -142,7 +142,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="GlowSwitch" IsChecked="{Binding Glow}" VerticalAlignment="Center"
+                                    <CheckBox x:Name="GlowSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding Glow}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Glow around this skill's quickslot when it is ready" />
                                     <RadioButton x:Name="GlowTab" Grid.Column="1" GroupName="skill-alert" Tag="Glow" Content="Glow"
                                                  Style="{StaticResource AlertTab}" Checked="OnAlertTabChecked" />
@@ -152,7 +152,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="BorderSwitch" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
+                                    <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Flash the edges of the whole game screen" />
                                     <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen border"
                                                  Style="{StaticResource AlertTab}" Checked="OnAlertTabChecked" />
