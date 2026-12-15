@@ -15,6 +15,7 @@
 - **Built (not checked in game):** the screen glow (flash of the screen's edges) for skills, with its own defaults ([briefs/screen-border.md](briefs/screen-border.md)).
 - **Built and checked in game (beta 4):** the shorter wording and tighter layouts on every settings page: a skill's and a summon's four sections as a side list and the Defaults button.
 - **Next:** check the redesign in game (the checklist's "Redesigned screens" section).
+- **Planned:** burst and mini burst ready alerts, as in [briefs/burst-ready.md](briefs/burst-ready.md) (not built).
 
 - **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p, plus 13 layout frames at other sizes added 2026-12-13; see its README).
   - T6: calibration profile model and store (`CalibrationProfile`, `IconTemplate`, per resolution + UI scale), requirement merging from enabled modules, hand-written dev profiles in `dev/calibration-profiles/` and the crop tool `tools/MapleOverlay.DevProfileTool`.
@@ -309,6 +310,7 @@
 | 2026-12-15 | The settings window opens at 900×580 (smallest width 880; the calibration window opens at 1000×660; the three Defaults cards stack under 700 wide); the burst and mini burst boxes sit side by side; the summon glow choice is "Off CD"; the General page is one column again | The maintainer found the window too big, the burst boxes too tall, and the two General columns unneeded | Two columns on General; stacking burst and mini burst; keeping 1000 wide |
 | 2026-12-15 | The quick menu's "Skills of <character>" row is now "Calibrate" (the amber "Calibrate (needed)" row replaces it while something needs calibrating) | The maintainer no longer needs a shortcut to the skills; calibrating is the useful one | Keeping both rows |
 | 2026-12-15 | Released the pre-release `v0.9.0-beta.4`; the README links to it | Testers get the screen glow, burst buffs, the settings key and the new layouts | Waiting for more changes |
+| 2026-12-15 | Planned burst and mini burst ready alerts: two fixed skill notifier entries, each watching one quickslot and counted ready when the button is no longer dimmed and its number is gone (these skills give no white flash); one shared banner; independent of the burst buff windows | The maintainer's burst is one button that triggers a whole sequence, and a recording showed the dimmed-then-bright change | Reusing the white-flash detector; treating them as ordinary watched skills |
 
 ## Known issues
 
