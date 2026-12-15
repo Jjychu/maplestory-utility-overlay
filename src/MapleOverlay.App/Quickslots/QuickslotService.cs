@@ -48,8 +48,13 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
     public object? CreateSetupView() => SetupViewFactory?.Invoke();
 
     public string? BarSummary => _bar.Get<QuickslotBarSettings>().Setup() is { } bar
-        ? $"{bar.Columns} columns, {(bar.Alignment == QuickslotAlignment.Left ? "left" : "right")} aligned"
+        ? $"{RatioPrefix()}"
+          + $"{(bar.Alignment == QuickslotAlignment.Left ? "left" : "right")} aligned, {bar.Columns} columns"
         : null;
+
+    private string RatioPrefix() =>
+        (ClientSize(_gameWindow.State) ?? _lastSize) is { } size && !UiLayout.UiScalesDiffer(size) ? ""
+        : CurrentUiScale() == ProfileResolver.UiScales[0] ? "Default ratio, " : "Ideal ratio, ";
 
     // The UI size at the game's current (or last seen) resolution.
     internal string CurrentUiScale()

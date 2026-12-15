@@ -71,7 +71,7 @@ internal sealed class HomeView : StackPanel
         {
             Children.Add(SettingsUi.Box(Line(
                 "Quickslot bar", state.BarSummary ?? "Not set up", state.BarSummary is null,
-                SettingsUi.Button(state.BarSummary is null ? "Set up" : "Set up again", _actions.SetUpBar))));
+                SettingsUi.Button(state.BarSummary is null ? "Set up" : "Redo", _actions.SetUpBar))));
         }
         var detection = SettingsUi.Switch("", state.DetectionOn, _actions.SetDetection);
         Children.Add(SettingsUi.Box(Line("Detection", state.DetectionStatus, false, detection)));
