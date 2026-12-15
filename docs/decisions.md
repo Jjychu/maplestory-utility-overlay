@@ -9,7 +9,7 @@
 - **Built (awaiting an in-game check):** the calibration window and Fatal tracker page redesign (decisions dated 2026-12-13); status words on Home and the calibration checklist.
 - **Built (awaiting an in-game check):** calibration recording at up to 60 fps, and saving a calibration in parts (2026-12-13 rows).
 - **Fixed (checked in game by the maintainer):** ready flashes missed because bright scenery made the covered-view guard think the quickslots were covered (2026-12-14 row).
-- **Fixed (not checked in game):** left-aligned computed quickslot cells were 1 px left at 2560x1440 Ideal (2026-12-14 row).
+- **Fixed (checked in game by the maintainer):** left-aligned computed quickslot cells were 1 px left at 2560x1440 Ideal (2026-12-14 row).
 - **Next:** check the redesign in game (the checklist's "Redesigned screens" section).
 
 - **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p, plus 13 layout frames at other sizes added 2026-12-13; see its README).
