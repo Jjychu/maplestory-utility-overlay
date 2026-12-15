@@ -109,7 +109,7 @@ internal sealed class ColorOptionsView : DockPanel
             swatches.Children.Add(Swatch(color, color));
         }
         swatches.Children.Add(_recentPanel);
-        var wheel = new Button { Content = "Wheel...", Margin = new Thickness(8, 0, 8, 0) };
+        var wheel = new Button { Content = "+", ToolTip = "Pick any colour", Margin = new Thickness(4, 0, 8, 0) };
         wheel.Click += (_, _) => OpenWheel(wheel);
         var picked = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { wheel } };
         swatches.Children.Add(picked);

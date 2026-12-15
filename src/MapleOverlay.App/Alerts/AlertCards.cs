@@ -406,13 +406,13 @@ internal sealed class GlowSettingsCard : AlertCard
         Reload();
     }
 
-    // Colour, "Glow when", "Stops" and the slider that goes with it: as on a skill, in the same order.
+    // Colour, "When", "Ends" and the slider that goes with it: as on a skill, in the same order.
     private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
     {
         var colour = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
         colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 105) { VerticalAlignment = VerticalAlignment.Center });
-        var when = Choices("Glow when", "Off cooldown", "Only on a cooldown skip", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
-        var stops = Choices("Stops", "After a time", "When you use it", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
+        var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
+        var stops = Choices("Ends", "Timed", "On use", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
         var limit = Slider(5, 180, 5, "Stops at the latest after this long, in case the use wasn't seen.");
         limit.ValueChanged += (_, _) => own.GlowUntilUsedLimitSeconds = (int)limit.Value;
         var limitRow = SliderRow("At most", limit, v => $"{(int)v} s", out _);

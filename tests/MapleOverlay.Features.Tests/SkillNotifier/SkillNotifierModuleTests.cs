@@ -537,13 +537,13 @@ public class SkillNotifierModuleTests
             var limit = Descendants(view).OfType<DockPanel>().Single(p => p.Name == "LimitRow");
             Assert.Equal((Visibility.Visible, Visibility.Collapsed), (length.Visibility, limit.Visibility));
 
-            var use = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "When you use it"));
+            var use = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "On use"));
             use.IsChecked = true;
 
             Assert.True(skill.GlowUntilUsed);
             Assert.Equal((Visibility.Collapsed, Visibility.Visible), (length.Visibility, limit.Visibility));
 
-            Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "After a time")).IsChecked = true;
+            Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Timed")).IsChecked = true;
             Assert.False(skill.GlowUntilUsed);
         });
     }

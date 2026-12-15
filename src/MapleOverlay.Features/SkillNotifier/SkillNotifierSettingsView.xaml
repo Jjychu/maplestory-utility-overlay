@@ -191,18 +191,18 @@
                                     </DockPanel>
 
                                     <WrapPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Glow when" Width="90" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
+                                        <TextBlock Text="When" Width="90" VerticalAlignment="Center" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Every time"
                                                      IsChecked="{Binding GlowOnSkipOnly, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Only on a cooldown skip"
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Skips only"
                                                      IsChecked="{Binding GlowOnSkipOnly}"
                                                      ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." />
                                     </WrapPanel>
                                     <WrapPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Stops" Width="90" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="After a time"
+                                        <TextBlock Text="Ends" Width="90" VerticalAlignment="Center" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Timed"
                                                      IsChecked="{Binding GlowUntilUsed, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="When you use it"
+                                        <RadioButton Style="{DynamicResource Segment}" Content="On use"
                                                      IsChecked="{Binding GlowUntilUsed}" />
                                     </WrapPanel>
 
@@ -248,10 +248,10 @@
                                 <StackPanel x:Name="BorderOptions" Margin="0"
                                             Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
                                     <WrapPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Shows when" Width="90" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
+                                        <TextBlock Text="When" Width="90" VerticalAlignment="Center" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Every time"
                                                      IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Only on a cooldown skip"
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Skips only"
                                                      IsChecked="{Binding BorderOnSkipOnly}" />
                                     </WrapPanel>
                                     <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
@@ -288,7 +288,7 @@
                         <Button x:Name="UndoSkillButton" Content="Undo this skill's changes" Click="OnUndoSkillClick"
                                 ToolTipService.ShowOnDisabled="True"
                                 ToolTip="This skill back to how it was when you opened this window" />
-                        <Button DockPanel.Dock="Right" Content="Remove skill" Style="{DynamicResource DangerButton}"
+                        <Button DockPanel.Dock="Right" Content="Remove" Style="{DynamicResource DangerButton}"
                                 Tag="{Binding}" Click="OnRemoveClick" />
                     </DockPanel>
                 </StackPanel>
