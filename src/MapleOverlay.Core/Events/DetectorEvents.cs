@@ -28,7 +28,7 @@ public sealed record SkillUsed(string SkillId, TimeSpan Timestamp) : IOverlayEve
 /// before may be used without a <see cref="SkillUsed"/> ever coming, so anything waiting for one should stop.
 /// </summary>
 /// <param name="Timestamp">The last frame's timestamp before the pause (zero if no frame was seen).</param>
-public sealed record DetectionPaused(TimeSpan Timestamp) : IOverlayEvent;
+public sealed record DetectionPaused(TimeSpan Timestamp, bool Resumes = false) : IOverlayEvent;
 
 /// <summary>The boss HP bar appeared.</summary>
 public sealed record BossFightStarted(TimeSpan Timestamp) : IOverlayEvent;

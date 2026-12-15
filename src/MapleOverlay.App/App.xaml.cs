@@ -151,11 +151,7 @@ public partial class App : Application
             () => _overlay?.IsEditingLayout ?? false);
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, layout, _overlayGate);
         alerts.EditLayoutRequested = StartEditLayout;
-        _templateImages = new ProfileTemplateImages(_profiles, () =>
-        {
-            var calibration = calibrationSettings.Get<CalibrationSettings>();
-            return GameSize() is { } size ? calibration.UiScaleFor(size, _profiles) : calibration.ValidUiScale;
-        }, _gameWindow);
+        _templateImages = new ProfileTemplateImages(_profiles, _quickslots.CurrentUiScale, _gameWindow);
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
@@ -546,9 +542,12 @@ public partial class App : Application
         var watcher = new UiScaleWatcher();
         var section = settings.Global(CalibrationSettings.SectionKey);
         var barSettings = settings.Global(QuickslotBarSettings.SectionKey);
+        // Read on the capture thread for every frame.
+        var hasBar = barSettings.Get<QuickslotBarSettings>().Setup() is not null;
+        _quickslots!.Changed += (_, _) => Volatile.Write(ref hasBar, barSettings.Get<QuickslotBarSettings>().Setup() is not null);
         _pipeline!.FrameCaptured += (_, captured) =>
         {
-            if (watcher.Sample(captured) is not { } frame)
+            if (!Volatile.Read(ref hasBar) || watcher.Sample(captured) is not { } frame)
             {
                 return;
             }

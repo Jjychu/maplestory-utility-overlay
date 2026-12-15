@@ -50,7 +50,7 @@ public partial class FatalSettingsView : UserControl
         DataContextChanged += (_, e) =>
         {
             Watch(e.OldValue as FatalSettings, false);
-            Watch(e.NewValue as FatalSettings, true);
+            Watch(e.NewValue as FatalSettings, IsLoaded);
             _opened = null;
             if (e.NewValue is FatalSettings settings)
             {

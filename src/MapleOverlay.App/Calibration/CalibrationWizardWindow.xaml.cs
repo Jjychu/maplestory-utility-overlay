@@ -166,6 +166,11 @@ internal sealed partial class CalibrationWizardWindow : Window
         _startAt = (stepId, redraw);
         if (_session is { } session && session.Steps.Count > 0)
         {
+            if (!HasProgress && Enumerable.Range(0, session.Steps.Count).All(i => session.Steps[i].Id != stepId))
+            {
+                StartSession(); // what needs calibrating has changed since the wizard opened
+                return;
+            }
             GoToStart(session);
             Refresh();
         }
@@ -396,6 +401,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             return;
         }
+        _clipStepIndex = -1; // a recording belongs to the session it was made in
         var key = new ProfileKey(_screenshot.Size, SelectedUiScale);
         CalibrationProfile? existing = null;
         try

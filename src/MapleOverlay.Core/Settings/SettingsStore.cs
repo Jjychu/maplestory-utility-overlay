@@ -87,7 +87,7 @@ public sealed partial class SettingsStore : ISettingsStore
             _onError(new SettingsException($"Couldn't read '{FilePath}'.", ex));
             problem = "unreadable";
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or ArgumentException) // the latter: a key given twice
         {
             _onError(new SettingsException($"'{FilePath}' is not valid JSON.", ex));
             problem = "corrupt";
@@ -152,7 +152,9 @@ public sealed partial class SettingsStore : ISettingsStore
             {
                 return false;
             }
-            into[key] = (JsonObject)section.DeepClone();
+            var copy = (JsonObject)section.DeepClone();
+            _ = copy.ContainsKey(key); // reads the keys now, so a doubled one is found while loading
+            into[key] = copy;
         }
         return true;
     }

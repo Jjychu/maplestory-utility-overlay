@@ -117,6 +117,11 @@ public sealed class GameWindowTracker : IGameWindowTracker, IDisposable
             var previous = Current;
             GameWindowInfo? next = previous is { } known ? _finder.Refresh(known) : null;
             next ??= _finder.Find();
+            if (next is { MatchedBy: not GameWindowMatch.Class }
+                && _finder.Find() is { MatchedBy: GameWindowMatch.Class } better)
+            {
+                next = better;
+            }
 
             if (previous is { } prev && next is { } cur && prev.Handle != cur.Handle)
             {

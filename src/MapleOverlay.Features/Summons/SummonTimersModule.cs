@@ -244,6 +244,10 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     /// <summary>The game can't be seen, so a recast couldn't be either: nothing more until a number is read again.</summary>
     private void OnDetectionPaused(DetectionPaused evt)
     {
+        if (evt.Resumes)
+        {
+            return; // new detectors are already looking
+        }
         foreach (var cast in _casts.Values)
         {
             cast.Quiet = true;

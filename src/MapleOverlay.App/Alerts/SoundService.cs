@@ -77,7 +77,11 @@ internal sealed class SystemSoundBackend : ISoundBackend
     {
         _player?.Close();
         var player = new MediaPlayer();
-        player.MediaFailed += (_, e) => Trace.TraceWarning($"Alert sound failed: {e.ErrorException?.Message}");
+        player.MediaFailed += (_, e) =>
+        {
+            Trace.TraceWarning($"Custom alert sound failed, using the default: {e.ErrorException?.Message}");
+            PlayDefault(volume);
+        };
         player.Open(new Uri(Path.GetFullPath(path)));
         player.Volume = Math.Clamp(volume, 0, 1);
         player.Play();
