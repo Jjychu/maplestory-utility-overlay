@@ -34,7 +34,7 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 The current version is a **beta**: some features may not work perfectly.
 
-1. From [MapleOverlay 0.9.0-beta.3](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.3), download `MapleOverlay-0.9.0-beta.3-win-x64.zip`.
+1. From [MapleOverlay 0.9.0-beta.4](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.4), download `MapleOverlay-0.9.0-beta.4-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 

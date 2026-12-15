@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Released:** `v0.9.0-beta.3` (2026-12-13), as a GitHub pre-release, with calibration recording at up to 60 fps and saving a calibration in parts. It follows `v0.9.0-beta.2` (quieter alerts, the quick menu's held arrows fixed) and `v0.9.0-beta.1`, the first build for players. The two earlier test releases and their tags were deleted.
+- **Released:** `v0.9.0-beta.4` (2026-12-15), as a GitHub pre-release, with the screen glow, burst and mini burst buffs, the quick menu's settings key, shorter settings pages with side lists and Defaults, and the bug fixes. It follows `v0.9.0-beta.3` (calibration recording at up to 60 fps, saving a calibration in parts), `v0.9.0-beta.2` (quieter alerts, the quick menu's held arrows fixed) and `v0.9.0-beta.1`, the first build for players. The two earlier test releases and their tags were deleted.
 - **Built (level checked by the maintainer, 2026-12-13):** alert sounds are quieter: a curved volume slider that starts at 50%, and saved volumes moved onto it once (2026-12-13 rows).
 - **Built (two copies tried on one PC; crash dialog not seen in the app):** release basics: a log file, a report of unhandled errors, one running copy at a time and an app icon (2026-12-13 rows).
 - **Built (awaiting an in-game check):** the settings and UI redesign ([briefs/ui-redesign.md](briefs/ui-redesign.md)): one dark style; a window with a character picker, Home, the two features with switches, and General; per-skill and Fatal sounds; banner and glow settings on the Skill notifier page with the bar setup inline; a shorter tray; a reworked quick menu; a new calibration wizard without the icon-size step; edit-layout Reset/Cancel; debug cell readings and debug screenshots. The `Sample` module is gone. Older entries below that mention the Alerts page, the tray's Modules menu or the icon-size step describe the app before this.
@@ -13,7 +13,7 @@
 - **Fixed (unit-tested, not checked in game):** the bugs from the 2026-12-14 code review and the doubled slot picker (rows dated 2026-12-14).
 - **Built (not checked in game):** S in the quick menu opens a feature's settings.
 - **Built (not checked in game):** the screen glow (flash of the screen's edges) for skills, with its own defaults ([briefs/screen-border.md](briefs/screen-border.md)).
-- **Built (not checked in game):** the shorter wording and tighter layouts on every settings page: a skill's and a summon's four sections as a side list, the banner and glow defaults on their own button, and the General page in two columns.
+- **Built and checked in game (beta 4):** the shorter wording and tighter layouts on every settings page: a skill's and a summon's four sections as a side list and the Defaults button.
 - **Next:** check the redesign in game (the checklist's "Redesigned screens" section).
 
 - **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p, plus 13 layout frames at other sizes added 2026-12-13; see its README).
@@ -308,6 +308,7 @@
 | 2026-12-15 | "Screen border" is now called "Screen glow"; it has its own defaults (colour, when, length, strength) as a third card on the "Defaults" page, with "All", "Undo screen glow" and "Reset screen glow"; the defaults button is just "Defaults"; the settings window's smallest width is 1000 (opens at 1040) | The maintainer wanted the same defaults as the cell glow, shorter names, and the page to fit at its smallest | Keeping 900 as the smallest width (the cards wrapped); defaults only for the cell glow |
 | 2026-12-15 | The settings window opens at 900×580 (smallest width 880; the calibration window opens at 1000×660; the three Defaults cards stack under 700 wide); the burst and mini burst boxes sit side by side; the summon glow choice is "Off CD"; the General page is one column again | The maintainer found the window too big, the burst boxes too tall, and the two General columns unneeded | Two columns on General; stacking burst and mini burst; keeping 1000 wide |
 | 2026-12-15 | The quick menu's "Skills of <character>" row is now "Calibrate" (the amber "Calibrate (needed)" row replaces it while something needs calibrating) | The maintainer no longer needs a shortcut to the skills; calibrating is the useful one | Keeping both rows |
+| 2026-12-15 | Released the pre-release `v0.9.0-beta.4`; the README links to it | Testers get the screen glow, burst buffs, the settings key and the new layouts | Waiting for more changes |
 
 ## Known issues
 
