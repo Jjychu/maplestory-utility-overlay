@@ -108,8 +108,18 @@ public class SettingsLayoutTests
         {
             var settings = new SummonSettings();
             settings.AddClassSummon("A summon with a rather long name as typed");
+            settings.Summons[0].Slot = new MapleOverlay.Core.QuickslotSlot(0, 3);
+            settings.Summons[0].Glow = true;
+            settings.Summons[0].PlaySound = true;
             var view = new SummonSettingsView(settings, _ => { }, alerts: new CardAlerts());
-            Assert.True(AssertFits(view) > 30);
+            foreach (var tab in new[] { "When", "Banner", "Sound", "Glow" })
+            {
+                view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+                view.Arrange(new Rect(view.DesiredSize));
+                view.UpdateLayout();
+                ((RadioButton)Find(view, tab + "Tab")).IsChecked = true;
+                Assert.True(AssertFits(view) > 20);
+            }
         });
     }
 
@@ -152,7 +162,7 @@ public class SettingsLayoutTests
                 Assert.True(bounds.Right <= NarrowestPage + 0.5, $"{Describe(element)} ends at {bounds.Right:0} of {NarrowestPage}");
                 checkedCount++;
             }
-            if (next is TextBoxBase or ComboBox or Slider)
+            if (next is TextBoxBase or ComboBox or Slider or Border { ClipToBounds: true }) // a clipped preview draws past its box
             {
                 continue; // their insides scroll or overlap by design
             }

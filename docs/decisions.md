@@ -301,6 +301,7 @@
 | 2026-12-14 | Burst and mini burst start from a buff icon only, lasting while it shows or a set time from when it is first seen (replaces the skill-started choice) | The maintainer found starting from a skill unnecessary | Keeping the watched-skill choice |
 | 2026-12-14 | The glow's "Ends: Timed / On use" is now "Lasts: Set time / Until used", with a line saying use always ends it | It read as if a timed glow stayed after the skill was used | Making a timed glow stay after use |
 | 2026-12-14 | The banner and glow defaults have their own button, sit side by side with no "More options", and Glow has "Undo glow" beside "Reset glow" | The maintainer wants them easy to reach, fully shown, and a way back to how they were | Leaving them in the ⋯ menu, stacked |
+| 2026-12-14 | The Summon timers page uses the same side list as a skill (When, Banner, Sound, Glow), with "Edit layout" under Banner and shorter wording | The maintainer wants the pages to work alike without scrolling | Keeping the stacked sections; the banner move in the ⋯ menu |
 
 ## Known issues
 
