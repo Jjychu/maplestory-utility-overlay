@@ -49,8 +49,6 @@ internal sealed class QuickMenuSettingsView : StackPanel
         Children.Add(SettingsUi.Buttons(
             SettingsUi.Button("Reset", () => Save(QuickMenuSettings.DefaultVirtualKey, ModifierKeys.Control), "Back to Ctrl + /"),
             SettingsUi.Button("Turn off", () => Save(0, ModifierKeys.None))));
-        Children.Add(SettingsUi.Note(
-            "Opens a menu over the game to switch characters and more. Pick a key that nothing is bound to in game."));
         if (elevation is not null)
         {
             AddAdministratorOptions(elevation, quit);
@@ -70,8 +68,8 @@ internal sealed class QuickMenuSettingsView : StackPanel
         {
             ItemsSource = new[] { "Start normally", "Ask whether to run as administrator", "Always as administrator" },
             SelectedIndex = saved.AlwaysRunAsAdmin ? 2 : saved.AskToRunAsAdmin ? 1 : 0,
-            Width = 260,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            MaxWidth = 260,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         AtStartup.SelectionChanged += (_, _) => Change(s =>
         {
@@ -80,8 +78,7 @@ internal sealed class QuickMenuSettingsView : StackPanel
         });
         Children.Add(AtStartup);
         Children.Add(SettingsUi.Note(
-            "MapleStory blocks most keys from apps without administrator rights, so a hotkey such as F6 may do nothing "
-            + "in game without them. Ctrl + / works either way."));
+            "Most keys, such as F6, only work in game with admin rights."));
         if (elevation.IsElevated)
         {
             Children.Add(SettingsUi.Note("Running as administrator now."));

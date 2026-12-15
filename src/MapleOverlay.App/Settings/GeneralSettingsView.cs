@@ -25,26 +25,58 @@ internal sealed class GeneralSettingsView : StackPanel
         ArgumentNullException.ThrowIfNull(updates);
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(Title));
-        if (appearance is not null)
-        {
-            Children.Add(SettingsUi.Card("Appearance", appearance));
-        }
-        Children.Add(SettingsUi.Card("Overlay", overlay));
+
+        // Two columns, so nothing needs scrolling; one when the window is narrow.
+        var left = new StackPanel();
+        var right = new StackPanel();
         if (quickMenu is not null)
         {
-            Children.Add(SettingsUi.Card("Quick menu", quickMenu));
+            left.Children.Add(SettingsUi.Card("Quick menu", quickMenu));
         }
-        Children.Add(SettingsUi.Card("Calibration prompt", calibrationPrompt));
-        Children.Add(SettingsUi.Card("Updates", updates));
+        left.Children.Add(SettingsUi.Card("Updates", updates));
+        if (appearance is not null)
+        {
+            right.Children.Add(SettingsUi.Card("Appearance", appearance));
+        }
+        right.Children.Add(SettingsUi.Card("Overlay", overlay));
+        right.Children.Add(SettingsUi.Card("Calibration prompt", calibrationPrompt));
         if (troubleshooting is not null)
         {
-            Children.Add(Card(troubleshooting));
+            right.Children.Add(Card(troubleshooting));
         }
+
+        var columns = new Grid();
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
+        columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        columns.Children.Add(left);
+        columns.Children.Add(right);
+        Children.Add(columns);
+        void Place(bool narrow)
+        {
+            columns.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            Grid.SetColumn(right, narrow ? 0 : 1);
+            Grid.SetRow(right, narrow ? 1 : 0);
+            right.Margin = new Thickness(narrow ? 0 : 8, 0, 0, 0);
+        }
+        Place(false);
+        columns.SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged)
+            {
+                Place(e.NewSize.Width < NarrowWidth);
+            }
+        };
     }
+
+    /// <summary>Below this width the two columns are stacked.</summary>
+    private const double NarrowWidth = 540;
 
     private static Expander Card(Troubleshooting actions)
     {
-        var debug = SettingsUi.Switch("Debug view (boxes and scores over the game)", actions.DebugViewOn(), actions.SetDebugView);
+        var debug = SettingsUi.Switch("Debug view", actions.DebugViewOn(), actions.SetDebugView);
+        debug.ToolTip = "Boxes and scores over the game";
         var panel = new StackPanel
         {
             Children =

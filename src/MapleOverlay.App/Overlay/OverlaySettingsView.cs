@@ -12,7 +12,7 @@ internal sealed class OverlaySettingsView : StackPanel
         ArgumentNullException.ThrowIfNull(settings);
 
         HideWhenUnfocused = SettingsUi.Switch(
-            "Hide overlay when the game isn't focused", settings.Get<OverlaySettings>().HideWhenGameNotFocused,
+            "Hide when the game isn't in focus", settings.Get<OverlaySettings>().HideWhenGameNotFocused,
             hide => Save(settings, hide));
         HideWhenUnfocused.ToolTip =
             "Widgets hide while another program has focus (for example after Alt+Tab) and return when the game does. "

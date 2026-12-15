@@ -219,12 +219,11 @@ public sealed class RecalibrationPromptTests : IDisposable
             var view = new CalibrationPromptSettingsView(section);
             Assert.True(view.AskToCalibrate.IsChecked);
             Assert.Equal(2, view.SilencedList.Children.Count);
-            Assert.Equal(Visibility.Visible, view.Suggestion.Visibility);
             var click = new RoutedEventArgs(ButtonBase.ClickEvent);
 
             view.AskToCalibrate.IsChecked = false;
-            view.Suggestion.RaiseEvent(click);
-            Assert.Equal(Visibility.Collapsed, view.Suggestion.Visibility);
+            Assert.Equal(CalibrationPromptSettingsView.Suggested, view.NewSize.SelectedItem); // the size to skip comes first
+            view.AddSelected();
             // The list offers the game's sizes that aren't silenced yet.
             var offered = view.NewSize.Items.Cast<object>().Select(o => o.ToString()).ToList();
             Assert.Equal(["1280x720", "1920x1080", "1920x1200", "2560x1440"], offered);
