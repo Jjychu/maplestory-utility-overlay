@@ -13,6 +13,7 @@
 - **Fixed (unit-tested, not checked in game):** the bugs from the 2026-12-14 code review and the doubled slot picker (rows dated 2026-12-14).
 - **Built (not checked in game):** S in the quick menu opens a feature's settings.
 - **Built (not checked in game):** the screen border flash for skills ([briefs/screen-border.md](briefs/screen-border.md)).
+- **Built (not checked in game):** the shorter wording and tighter layouts on every settings page: a skill's and a summon's four sections as a side list, the banner and glow defaults on their own button, and the General page in two columns.
 - **Next:** check the redesign in game (the checklist's "Redesigned screens" section).
 
 - **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p, plus 13 layout frames at other sizes added 2026-12-13; see its README).
@@ -302,6 +303,7 @@
 | 2026-12-14 | The glow's "Ends: Timed / On use" is now "Lasts: Set time / Until used", with a line saying use always ends it | It read as if a timed glow stayed after the skill was used | Making a timed glow stay after use |
 | 2026-12-14 | The banner and glow defaults have their own button, sit side by side with no "More options", and Glow has "Undo glow" beside "Reset glow" | The maintainer wants them easy to reach, fully shown, and a way back to how they were | Leaving them in the ⋯ menu, stacked |
 | 2026-12-14 | The Summon timers page uses the same side list as a skill (When, Banner, Sound, Glow), with "Edit layout" under Banner and shorter wording | The maintainer wants the pages to work alike without scrolling | Keeping the stacked sections; the banner move in the ⋯ menu |
+| 2026-12-14 | The settings pages were reworded and condensed page by page with the maintainer (Home, Fatal, Skill notifier and its defaults, Summon timers, General); General is two columns; the boss fight display choice is hidden until boss fights are detected | The maintainer found some wording too long and some pages needing scrolling | Leaving the wording; stacked cards |
 
 ## Known issues
 
