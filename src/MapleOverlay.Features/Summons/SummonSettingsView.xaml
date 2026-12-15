@@ -215,9 +215,9 @@
                                                                   SelectedValue="{Binding GlowStyleChoice}"
                                                                   ToolTip="Default is the style set in the Skill notifier's glow defaults" />
                                                     </DockPanel>
-                                                    <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
                                                 </StackPanel>
                                             </DockPanel>
+                                            <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
                                         </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
@@ -281,7 +281,7 @@
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="128" />
+                <ColumnDefinition Width="160" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,10,0">
