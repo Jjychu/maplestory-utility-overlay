@@ -17,6 +17,9 @@ internal sealed record QuickMenuEntry(
 
     /// <summary>Picking it leaves the menu open (and redraws it).</summary>
     public bool KeepsOpen { get; init; }
+
+    /// <summary>What the S key opens on this row (a feature's settings page); null for rows without one.</summary>
+    public Action? OpenSettings { get; init; }
 }
 
 /// <summary>The quick menu's contents, built fresh each time it opens. Kept free of WPF so it can be unit-tested.</summary>
@@ -32,7 +35,8 @@ internal static class QuickMenuContents
     public static IReadOnlyList<QuickMenuEntry> Build(
         CharacterMenu characters, OverlayController overlay, PipelineMenu pipeline,
         Action editLayout, Action characterSkills, Action openApp,
-        Action? calibrate = null, Action? saveScreenshot = null, bool closeAfterCharacter = true)
+        Action? calibrate = null, Action? saveScreenshot = null, bool closeAfterCharacter = true,
+        Action<string>? openSettings = null)
     {
         var entries = new List<QuickMenuEntry>();
         if (calibrate is not null)
@@ -52,7 +56,11 @@ internal static class QuickMenuContents
             entries.Add(new QuickMenuEntry(
                 Toggles, module.DisplayName, null,
                 () => overlay.SetModuleEnabled(module.Id, !enabled), enabled)
-            { IsSwitch = true, KeepsOpen = true });
+            {
+                IsSwitch = true,
+                KeepsOpen = true,
+                OpenSettings = openSettings is null ? null : () => openSettings(module.DisplayName),
+            });
         }
 
         var active = characters.Characters.FirstOrDefault(c => c.Id == characters.ActiveId).Name;

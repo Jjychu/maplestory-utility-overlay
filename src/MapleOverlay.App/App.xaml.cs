@@ -414,7 +414,8 @@ public partial class App : Application
                 openApp: () => ShowSettings(),
                 calibrate: needed ? ShowCalibration : null,
                 saveScreenshot: grabbed is null ? null : () => SaveDebugScreenshot(grabbed),
-                closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter),
+                closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter,
+                openSettings: title => ShowSettings(title)),
             hotkey, _gameWindow.State.ClientBounds);
         _quickMenu.Closed += (_, _) => _quickMenu = null;
         _quickMenu.Open();

@@ -223,6 +223,17 @@ internal sealed class QuickMenuWindow : Window
             Arrow(key);
             return;
         }
+        if (key == Key.S && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            var focused = _rows.FirstOrDefault(r => r.Button.IsKeyboardFocused);
+            if (Environment.TickCount64 - _openedAt >= ShortcutDelayMs && focused.Entry?.OpenSettings is { } open)
+            {
+                open(); // while we are still in front, so the window can take focus
+                CloseOnce();
+            }
+            return;
+        }
         var picks = key is Key.Enter or Key.Space;
         char? typed = key switch
         {
@@ -283,7 +294,7 @@ internal sealed class QuickMenuWindow : Window
         panel.Children.Add(columns);
         panel.Children.Add(new TextBlock
         {
-            Text = $"← → column, ↑ ↓ move, Enter picks. Esc or {_hotkey.Describe()} closes.",
+            Text = $"← → column, ↑ ↓ move, Enter picks, S opens a feature's settings. Esc or {_hotkey.Describe()} closes.",
             Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 10, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), Child = panel };
