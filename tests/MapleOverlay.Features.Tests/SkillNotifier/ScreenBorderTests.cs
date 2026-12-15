@@ -126,6 +126,23 @@ public class ScreenBorderTests
     }
 
     [Fact]
+    public void A_new_skill_starts_with_the_screen_glow_defaults_and_they_are_saved()
+    {
+        var settings = _module.Settings;
+        settings.ScreenGlowColor = "#00FF00";
+        settings.ScreenGlowOnSkipOnly = false;
+        settings.ScreenGlowIntensity = 0.4;
+        settings.ScreenGlowMilliseconds = 2000;
+
+        var skill = settings.AddSkill("A")!;
+
+        Assert.Equal(("#00FF00", false, 0.4, 2000), (skill.BorderColor, skill.BorderOnSkipOnly, skill.BorderIntensity, skill.BorderMilliseconds));
+        var saved = _section.Get<SkillNotifierSettings>();
+        Assert.Equal(("#00FF00", false, 0.4, 2000),
+            (saved.ScreenGlowColor, saved.ScreenGlowOnSkipOnly, saved.ScreenGlowIntensity, saved.ScreenGlowMilliseconds));
+    }
+
+    [Fact]
     public void A_copy_keeps_the_border_settings()
     {
         var skill = _module.Settings.AddSkill("A")!;

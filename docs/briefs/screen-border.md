@@ -1,4 +1,4 @@
-# Screen border flash
+# Screen glow flash
 
 - **Goal:** make a skill's ready flash hard to miss, the way the game itself shows a cooldown skip on one class: the screen's edges flash a colour.
 - **Approach:** the skill notifier asks the shared alert services for a border flash; the App draws four edge washes in one click-through window over the game, fading out on its own.

@@ -139,6 +139,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         BannerHost.Content = _alerts?.CreateBannerSettingsView();
         GlowHost.Content = _alerts?.CreateGlowSettingsView(Settings, ApplyToAll);
+        ScreenGlowHost.Content = new ScreenGlowDefaultsCard(Settings, _alerts, ApplyScreenGlowToAll);
     }
 
     private Delegate DefaultsUsed(RoutedEvent used)
@@ -173,6 +174,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.GlowColor,
         Settings.GlowOnSkipOnly,
         Settings.GlowUntilUsed,
+        Settings.ScreenGlowColor,
+        Settings.ScreenGlowOnSkipOnly,
+        Settings.ScreenGlowIntensity,
+        Settings.ScreenGlowMilliseconds,
         Settings.Burst,
         Settings.MiniBurst,
     });
@@ -531,6 +536,29 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
+
+    /// <summary>Copies one of the screen glow defaults to every skill on the page.</summary>
+    internal void ApplyScreenGlowToAll(ScreenGlowSetting setting)
+    {
+        foreach (var skill in Settings.Skills.ToList())
+        {
+            switch (setting)
+            {
+                case ScreenGlowSetting.Color:
+                    skill.BorderColor = Settings.ScreenGlowColor;
+                    break;
+                case ScreenGlowSetting.When:
+                    skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;
+                    break;
+                case ScreenGlowSetting.Length:
+                    skill.BorderMilliseconds = Settings.ScreenGlowMilliseconds;
+                    break;
+                case ScreenGlowSetting.Strength:
+                    skill.BorderIntensity = Settings.ScreenGlowIntensity;
+                    break;
+            }
+        }
+    }
 
     private async void OnAddClick(object sender, RoutedEventArgs e)
     {

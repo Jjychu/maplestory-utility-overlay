@@ -127,7 +127,7 @@
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Flash the edges of the whole game screen" />
-                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen border"
+                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen glow"
                                                  Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
                                 </Grid>
                                 </StackPanel>
@@ -313,7 +313,7 @@
             </Grid>
             <Button x:Name="MoreButton" Content="⋯" Margin="6,0,0,0" Click="OnMoreClick"
                     ToolTip="Presets" />
-            <Button x:Name="DefaultsButton" Content="Banner and glow defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
+            <Button x:Name="DefaultsButton" Content="Defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
             <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
                 <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
@@ -374,15 +374,18 @@
         <StackPanel x:Name="SharedSection" Visibility="Collapsed">
             <DockPanel Margin="0,0,0,8">
                 <Button DockPanel.Dock="Right" Content="Back to skills" Click="OnBackClick" />
-                <TextBlock Text="Banner and glow defaults" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="Defaults" FontWeight="SemiBold" VerticalAlignment="Center" />
             </DockPanel>
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="9*" />
+                    <ColumnDefinition Width="1*" />
                     <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="11*" />
+                    <ColumnDefinition Width="1*" />
                 </Grid.ColumnDefinitions>
-                <ContentControl x:Name="BannerHost" Focusable="False" VerticalAlignment="Top" />
+                <StackPanel VerticalAlignment="Top">
+                    <ContentControl x:Name="BannerHost" Focusable="False" />
+                    <ContentControl x:Name="ScreenGlowHost" Focusable="False" />
+                </StackPanel>
                 <ContentControl x:Name="GlowHost" Grid.Column="2" Focusable="False" VerticalAlignment="Top" />
             </Grid>
         </StackPanel>

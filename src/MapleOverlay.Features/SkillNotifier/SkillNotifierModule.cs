@@ -405,6 +405,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 GlowColor = shared.GlowColor,
                 GlowOnSkipOnly = shared.GlowOnSkipOnly,
                 GlowUntilUsed = shared.GlowUntilUsed,
+                ScreenGlowColor = shared.ScreenGlowColor,
+                ScreenGlowOnSkipOnly = shared.ScreenGlowOnSkipOnly,
+                ScreenGlowIntensity = shared.ScreenGlowIntensity,
+                ScreenGlowMilliseconds = shared.ScreenGlowMilliseconds,
             };
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
             all.Presets = own.Presets;
@@ -441,6 +445,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             GlowColor = Settings.GlowColor,
             GlowOnSkipOnly = Settings.GlowOnSkipOnly,
             GlowUntilUsed = Settings.GlowUntilUsed,
+            ScreenGlowColor = Settings.ScreenGlowColor,
+            ScreenGlowOnSkipOnly = Settings.ScreenGlowOnSkipOnly,
+            ScreenGlowIntensity = Settings.ScreenGlowIntensity,
+            ScreenGlowMilliseconds = Settings.ScreenGlowMilliseconds,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings
         {

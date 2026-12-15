@@ -12,7 +12,7 @@
 - **Fixed (checked in game by the maintainer):** left-aligned computed quickslot cells were 1 px left at 2560x1440 Ideal (2026-12-14 row).
 - **Fixed (unit-tested, not checked in game):** the bugs from the 2026-12-14 code review and the doubled slot picker (rows dated 2026-12-14).
 - **Built (not checked in game):** S in the quick menu opens a feature's settings.
-- **Built (not checked in game):** the screen border flash for skills ([briefs/screen-border.md](briefs/screen-border.md)).
+- **Built (not checked in game):** the screen glow (flash of the screen's edges) for skills, with its own defaults ([briefs/screen-border.md](briefs/screen-border.md)).
 - **Built (not checked in game):** the shorter wording and tighter layouts on every settings page: a skill's and a summon's four sections as a side list, the banner and glow defaults on their own button, and the General page in two columns.
 - **Next:** check the redesign in game (the checklist's "Redesigned screens" section).
 
@@ -305,6 +305,7 @@
 | 2026-12-14 | The Summon timers page uses the same side list as a skill (When, Banner, Sound, Glow), with "Edit layout" under Banner and shorter wording | The maintainer wants the pages to work alike without scrolling | Keeping the stacked sections; the banner move in the ⋯ menu |
 | 2026-12-14 | The settings pages were reworded and condensed page by page with the maintainer (Home, Fatal, Skill notifier and its defaults, Summon timers, General); General is two columns; the boss fight display choice is hidden until boss fights are detected | The maintainer found some wording too long and some pages needing scrolling | Leaving the wording; stacked cards |
 | 2026-12-15 | A skill's settings box is always the same height (the burst and mini burst blocks keep their room whether chosen or not); section names no longer change width when selected; labels are narrower; the settings window's smallest width is 900 (was 800) and it opens at 960 | At the smallest window the glow choices wrapped onto several lines, "Banner" wrapped when selected, and a skill with both bursts chosen made a taller box | A scrolling settings area; smaller choice buttons; moving the burst setup elsewhere |
+| 2026-12-15 | "Screen border" is now called "Screen glow"; it has its own defaults (colour, when, length, strength) as a third card on the "Defaults" page, with "All", "Undo screen glow" and "Reset screen glow"; the defaults button is just "Defaults"; the settings window's smallest width is 1000 (opens at 1040) | The maintainer wanted the same defaults as the cell glow, shorter names, and the page to fit at its smallest | Keeping 900 as the smallest width (the cards wrapped); defaults only for the cell glow |
 
 ## Known issues
 
