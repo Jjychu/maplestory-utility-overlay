@@ -86,7 +86,9 @@
                         <DockPanel>
                             <CheckBox x:Name="BannerSwitch" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
                                       IsChecked="{Binding ShowBanner}" ToolTip="Show a banner when this skill is ready" />
-                            <TextBlock Text="Banner" FontWeight="SemiBold" />
+                            <Button x:Name="EditBannerButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,12,0"
+                                    Click="OnEditBannerClick" ToolTip="Move and resize the banner (all skills share it)" />
+                            <TextBlock Text="Banner" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </DockPanel>
                     </Border>
 

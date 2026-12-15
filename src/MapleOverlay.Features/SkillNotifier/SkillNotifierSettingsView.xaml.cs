@@ -678,6 +678,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
+    private void OnEditBannerClick(object sender, RoutedEventArgs e) => _actions.EditLayout();
+
     private void OnBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: false);
 
     private void OnMiniBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: true);
