@@ -15,7 +15,9 @@ public sealed class DispatcherCountdownTicker(TimeSpan interval) : ICountdownTic
     public IDisposable Start(Action onTick)
     {
         ArgumentNullException.ThrowIfNull(onTick);
-        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = interval };
+        // Normal, not Background: Background ticks wait behind rendering, so while an alert animates the countdown
+        // could stall and then jump, skipping numbers.
+        var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = interval };
         timer.Tick += (_, _) => onTick();
         timer.Start();
         return new Stopper(timer);
