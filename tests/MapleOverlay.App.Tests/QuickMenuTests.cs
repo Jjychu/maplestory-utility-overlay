@@ -77,7 +77,7 @@ public sealed class QuickMenuTests
         entries[0].Run();
         Assert.Equal(["a"], picked);
         Assert.All(entries.Skip(2), e => Assert.Null(e.Shortcut));
-        Assert.Contains(entries, e => e.Text == "Skills of A rather long alternate character name" && !e.ReturnsToGame);
+        Assert.Contains(entries, e => e.Text == "Calibrate" && !e.ReturnsToGame);
     }
 
     private sealed class NoView : IOverlayView

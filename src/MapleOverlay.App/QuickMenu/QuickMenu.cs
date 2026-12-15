@@ -30,11 +30,11 @@ internal static class QuickMenuContents
     public const string Toggles = "Toggle";
     public const string Open = "Open";
 
-    /// <param name="calibrate">Null unless calibration is needed.</param>
+    /// <param name="calibrate">Null unless calibration is needed (then shown in amber at the top instead of the plain "Calibrate").</param>
     /// <param name="saveScreenshot">Null unless the debug view is on.</param>
     public static IReadOnlyList<QuickMenuEntry> Build(
         CharacterMenu characters, OverlayController overlay, PipelineMenu pipeline,
-        Action editLayout, Action characterSkills, Action openApp,
+        Action editLayout, Action openCalibration, Action openApp,
         Action? calibrate = null, Action? saveScreenshot = null, bool closeAfterCharacter = true,
         Action<string>? openSettings = null)
     {
@@ -63,9 +63,12 @@ internal static class QuickMenuContents
             });
         }
 
-        var active = characters.Characters.FirstOrDefault(c => c.Id == characters.ActiveId).Name;
         entries.Add(new QuickMenuEntry(Open, "Edit layout", null, editLayout));
-        entries.Add(new QuickMenuEntry(Open, $"Skills of {active}", null, characterSkills, ReturnsToGame: false));
+        if (calibrate is null)
+        {
+            // When calibration is needed, the amber row at the top is the way in.
+            entries.Add(new QuickMenuEntry(Open, "Calibrate", null, openCalibration, ReturnsToGame: false));
+        }
         entries.Add(new QuickMenuEntry(Open, "Open MapleOverlay", null, openApp, ReturnsToGame: false));
         if (saveScreenshot is not null)
         {

@@ -410,7 +410,7 @@ public partial class App : Application
         _quickMenu = new QuickMenuWindow(
             () => QuickMenuContents.Build(
                 CharacterMenu(), _overlay!, PipelineMenu(), StartEditLayout,
-                characterSkills: () => ShowSettings(SkillsTitle),
+                openCalibration: ShowCalibration,
                 openApp: () => ShowSettings(),
                 calibrate: needed ? ShowCalibration : null,
                 saveScreenshot: grabbed is null ? null : () => SaveDebugScreenshot(grabbed),
