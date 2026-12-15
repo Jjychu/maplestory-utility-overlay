@@ -9,7 +9,7 @@
 - **Built (awaiting an in-game check):** the calibration window and Fatal tracker page redesign (decisions dated 2026-12-13); status words on Home and the calibration checklist.
 - **Built (awaiting an in-game check):** calibration recording at up to 60 fps, and saving a calibration in parts (2026-12-13 rows).
 - **Fixed (checked in game by the maintainer):** ready flashes missed because bright scenery made the covered-view guard think the quickslots were covered (2026-12-14 row).
-- **Fixed (not checked in game):** left-aligned computed quickslot cells were 1 px left at 2560x1440 Ideal (2026-12-14 row).
+- **Fixed (checked in game by the maintainer):** left-aligned computed quickslot cells were 1 px left at 2560x1440 Ideal (2026-12-14 row).
 - **Fixed (unit-tested, not checked in game):** the bugs from the 2026-12-14 code review and the doubled slot picker (rows dated 2026-12-14).
 - **Next:** check the redesign in game (the checklist's "Redesigned screens" section).
 
