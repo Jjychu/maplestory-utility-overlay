@@ -64,6 +64,19 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             SharedSection.AddHandler(used, DefaultsUsed(used), handledEventsToo: true);
         }
+        // Side by side when there's room, one under the other when the window is small.
+        DefaultsColumns.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged)
+            {
+                return;
+            }
+            var narrow = e.NewSize.Width < 700;
+            DefaultsGap.Width = new GridLength(narrow ? 0 : 8);
+            DefaultsRight.Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            Grid.SetColumn(GlowHost, narrow ? 0 : 2);
+            Grid.SetRow(GlowHost, narrow ? 1 : 0);
+        };
         DefaultsButton.Visibility = BannerHost.Content is null && GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
 
         // Subscribed only while shown: the module and the App outlive every copy of this page.

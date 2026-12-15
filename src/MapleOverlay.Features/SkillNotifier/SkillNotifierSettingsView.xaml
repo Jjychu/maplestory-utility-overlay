@@ -381,11 +381,15 @@
                 <Button DockPanel.Dock="Right" Content="Back to skills" Click="OnBackClick" />
                 <TextBlock Text="Defaults" FontWeight="SemiBold" VerticalAlignment="Center" />
             </DockPanel>
-            <Grid>
+            <Grid x:Name="DefaultsColumns">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1*" />
-                    <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition x:Name="DefaultsGap" Width="8" />
+                    <ColumnDefinition x:Name="DefaultsRight" Width="1*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Top">
                     <ContentControl x:Name="BannerHost" Focusable="False" />

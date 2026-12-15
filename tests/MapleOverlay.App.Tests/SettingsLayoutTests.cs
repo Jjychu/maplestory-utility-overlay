@@ -128,7 +128,7 @@ public class SettingsLayoutTests
     {
         StaThread.Run(() =>
         {
-            const double smallest = 720; // the page area at the window's MinWidth of 1000
+            const double smallest = 620; // the page area at the window's MinWidth of 880
             var settings = new SummonSettings();
             settings.Summons[0].Slot = new MapleOverlay.Core.QuickslotSlot(0, 3);
             settings.Summons[0].Glow = true;
@@ -156,7 +156,7 @@ public class SettingsLayoutTests
     {
         StaThread.Run(() =>
         {
-            const double smallest = 720; // the page area at the window's MinWidth of 1000
+            const double smallest = 620; // the page area at the window's MinWidth of 880
             var settings = new SkillNotifierSettings();
             settings.AddSkill("W");
             var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: new CardAlerts());
