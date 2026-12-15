@@ -10,6 +10,8 @@ namespace MapleOverlay.Features.SkillNotifier;
 internal enum ScreenGlowSetting
 {
     Color,
+    Look,
+    Lasts,
     When,
     Length,
     Strength,
@@ -27,23 +29,30 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private readonly TextBlock _summary = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) };
     private readonly RadioButton _everyTime = Segment("Every time");
     private readonly RadioButton _skipsOnly = Segment("Skips only");
+    private readonly ComboBox _pattern = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox _motion = new() { MinWidth = 120, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly RadioButton _setTime = Segment("Set time");
+    private readonly RadioButton _untilUsed = Segment("Until used");
     private readonly Slider _length = new()
     {
         Minimum = WatchedSkill.MinBorderMilliseconds, Maximum = WatchedSkill.MaxBorderMilliseconds,
-        TickFrequency = 100, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
+        TickFrequency = WatchedSkill.BorderStepMilliseconds, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly Slider _strength = new()
     {
         Minimum = 0.1, Maximum = 1, TickFrequency = 0.05, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock _lengthText = Value();
+
     private readonly TextBlock _strengthText = Value();
+    private readonly CheckBox _fade = new() { Content = "Fade" };
     private readonly Button _undo = new() { Content = "Undo screen glow", Margin = new Thickness(0, 0, 6, 0) };
     private readonly Button _reset = new() { Content = "Reset screen glow" };
     private Values? _opened;
     private bool _filling;
 
-    private sealed record Values(string Color, bool SkipOnly, double Strength, int Length);
+    private sealed record Values(
+        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, bool UntilUsed, bool Fade);
 
     public ScreenGlowDefaultsCard(SkillNotifierSettings settings, IAlertServices? alerts, Action<ScreenGlowSetting> applyToAll)
     {
@@ -55,7 +64,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         var test = new Button { Content = "Test", Margin = new Thickness(0) };
         test.Click += (_, _) => alerts?.Flash.FlashBorder(
             AlertColor.ParseOr(_settings.ScreenGlowColor, AlertColor.DefaultGlow), _settings.ScreenGlowIntensity,
-            TimeSpan.FromMilliseconds(_settings.ScreenGlowMilliseconds));
+            TimeSpan.FromMilliseconds(_settings.ScreenGlowMilliseconds),
+            new ScreenGlowLook(_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, NoFade: !_settings.ScreenGlowFade));
         DockPanel.SetDock(test, Dock.Right);
         Header = new DockPanel
         {
@@ -72,6 +82,39 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             AddApply(row, 1, ScreenGlowSetting.Color, applyToAll);
             rows.Children.Add(row);
         }
+
+        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>())
+        {
+            _pattern.Items.Add(new ComboBoxItem { Content = PatternName(pattern), Tag = pattern });
+        }
+        _pattern.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _pattern.SelectedItem is ComboBoxItem { Tag: ScreenGlowPattern chosen })
+            {
+                _settings.ScreenGlowPattern = chosen;
+            }
+        };
+        foreach (var motion in Enum.GetValues<ScreenGlowMotion>())
+        {
+            _motion.Items.Add(new ComboBoxItem { Content = MotionName(motion), Tag = motion });
+        }
+        _motion.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _motion.SelectedItem is ComboBoxItem { Tag: ScreenGlowMotion chosen })
+            {
+                _settings.ScreenGlowMotion = chosen;
+            }
+        };
+        _motion.ToolTip = "How its strength moves: holding steady, breathing, beating, double flashing or building up.";
+        _fade.SetResourceReference(StyleProperty, "Chip");
+        _fade.Margin = new Thickness(8, 0, 0, 0);
+        _fade.ToolTip = "On: it fades away at the end. Off: it disappears at once.";
+        _fade.Click += (_, _) => _settings.ScreenGlowFade = _fade.IsChecked == true;
+        rows.Children.Add(Row("Pattern", new StackPanel { Orientation = Orientation.Horizontal, Children = { _pattern, _motion, _fade } }, null, ScreenGlowSetting.Look, applyToAll));
+        _setTime.Click += (_, _) => _settings.ScreenGlowUntilUsed = false;
+        _untilUsed.Click += (_, _) => _settings.ScreenGlowUntilUsed = true;
+        _untilUsed.ToolTip = "Stays until the skill is used, at most the safety limit.";
+        rows.Children.Add(Row("Lasts", new WrapPanel { Children = { _setTime, _untilUsed } }, null, ScreenGlowSetting.Lasts, applyToAll));
 
         _everyTime.Click += (_, _) => _settings.ScreenGlowOnSkipOnly = false;
         _skipsOnly.Click += (_, _) => _settings.ScreenGlowOnSkipOnly = true;
@@ -124,16 +167,40 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Refresh();
 
     private Values Read() => new(
-        _settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds);
+        _settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds,
+        _settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFade);
+
+    internal static string MotionName(ScreenGlowMotion motion) => motion switch
+    {
+        ScreenGlowMotion.Pulse => "Pulse",
+        ScreenGlowMotion.Heartbeat => "Heartbeat",
+        ScreenGlowMotion.DoubleFlash => "Double flash",
+        ScreenGlowMotion.Ramp => "Ramp up",
+        _ => "Steady",
+    };
+
+    internal static string PatternName(ScreenGlowPattern pattern) => pattern switch
+    {
+        ScreenGlowPattern.Vignette => "Vignette",
+        ScreenGlowPattern.Orbit => "Orbit (1 orb)",
+        ScreenGlowPattern.OrbitTwin => "Orbit (2 orbs)",
+        ScreenGlowPattern.Rain => "Rain",
+        _ => "Edges",
+    };
 
     private void Refresh()
     {
         _filling = true;
         (_everyTime.IsChecked, _skipsOnly.IsChecked) = (!_settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowOnSkipOnly);
+        _pattern.SelectedIndex = Math.Max(0, Enum.GetValues<ScreenGlowPattern>().ToList().IndexOf(_settings.ScreenGlowPattern));
+        _motion.SelectedIndex = (int)_settings.ScreenGlowMotion;
+        _fade.IsChecked = _settings.ScreenGlowFade;
+        (_setTime.IsChecked, _untilUsed.IsChecked) = (!_settings.ScreenGlowUntilUsed, _settings.ScreenGlowUntilUsed);
+        _length.IsEnabled = !_settings.ScreenGlowUntilUsed;
         _length.Value = _settings.ScreenGlowMilliseconds;
         _strength.Value = _settings.ScreenGlowIntensity;
         _filling = false;
-        _lengthText.Text = $"{_settings.ScreenGlowMilliseconds} ms";
+        _lengthText.Text = $"{_settings.ScreenGlowMilliseconds / 1000.0:0.0} s";
         _strengthText.Text = $"{(int)Math.Round(_settings.ScreenGlowIntensity * 100)}%";
         _summary.Text = $"{_settings.ScreenGlowMilliseconds / 1000.0:0.##} s, {_strengthText.Text}";
         _undo.IsEnabled = _opened is not null && Read() != _opened;
@@ -145,6 +212,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         {
             (_settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds) =
                 (then.Color, then.SkipOnly, then.Strength, then.Length);
+            (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFade) = (then.Pattern, then.Motion, then.UntilUsed, then.Fade);
             Refresh();
         }
     }
@@ -153,6 +221,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     {
         (_settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds) =
             (AlertColor.DefaultGlow.ToHex(), true, WatchedSkill.DefaultBorderIntensity, WatchedSkill.DefaultBorderMilliseconds);
+        (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFade) = (ScreenGlowPattern.Edges, ScreenGlowMotion.Steady, false, true);
         Refresh();
     }
 

@@ -8,6 +8,11 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 {
     public IBannerService Banner => this;
 
+    /// <summary>The burst and mini burst banner: its own recorder, so tests see which banner was used.</summary>
+    public RecordingBanner BurstBanner { get; } = new();
+
+    IBannerService IAlertServices.BurstBanner => BurstBanner;
+
     public IFlashService Flash => this;
 
     public ISoundService Sound => this;
@@ -69,7 +74,17 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     public int CancelledBorders { get; private set; }
 
-    void IFlashService.FlashBorder(AlertColor color, double intensity, TimeSpan length) => Borders.Add((color, intensity, length));
+    /// <summary>The look of every screen border asked for, in step with <see cref="Borders"/>.</summary>
+    public List<ScreenGlowLook> BorderLooks { get; } = [];
+
+    void IFlashService.FlashBorder(AlertColor color, double intensity, TimeSpan length) =>
+        ((IFlashService)this).FlashBorder(color, intensity, length, default);
+
+    void IFlashService.FlashBorder(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
+    {
+        Borders.Add((color, intensity, length));
+        BorderLooks.Add(look);
+    }
 
     void IFlashService.CancelBorder() => CancelledBorders++;
 
@@ -80,5 +95,19 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
     {
         Sounds++;
         PlayedSounds.Add((file, volume));
+    }
+}
+
+/// <summary>A banner that records what it was asked to show.</summary>
+public sealed class RecordingBanner : IBannerService
+{
+    public List<string> Banners { get; } = [];
+
+    public List<string?> Keys { get; } = [];
+
+    void IBannerService.Show(string text, TemplateImageData? icon, string? key)
+    {
+        Banners.Add(text);
+        Keys.Add(key);
     }
 }

@@ -15,6 +15,16 @@ public enum BurstLength
     Timer,
 }
 
+/// <summary>How the app tells a burst has started.</summary>
+public enum BurstSource
+{
+    /// <summary>By the burst's buff icon in the buff bar.</summary>
+    BuffIcon,
+
+    /// <summary>When the burst's own button is used (the Burst or Mini burst entry's slot goes on cooldown), for a set time.</summary>
+    Slot,
+}
+
 /// <summary>One of the two burst windows (burst and mini burst) a screen border can be limited to.</summary>
 public sealed class BurstSettings : INotifyPropertyChanged
 {
@@ -25,17 +35,29 @@ public sealed class BurstSettings : INotifyPropertyChanged
 
     private BurstLength _lasts = BurstLength.WhileShown;
     private int _seconds = DefaultSeconds;
+    private BurstSource _source = BurstSource.BuffIcon;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(LenientEnumConverter<BurstLength>))]
     public BurstLength Lasts
     {
         get => _lasts;
         set => Set(ref _lasts, Enum.IsDefined(value) ? value : BurstLength.WhileShown);
     }
 
-    /// <summary>How long a <see cref="BurstLength.Timer"/> burst lasts.</summary>
+    /// <summary>
+    /// Told by the buff icon (default) or by the burst's own button being used: then it lasts <see cref="Seconds"/> from
+    /// the use. The button is the Burst or Mini burst entry's slot, which has to be picked and on.
+    /// </summary>
+    [JsonConverter(typeof(LenientEnumConverter<BurstSource>))]
+    public BurstSource Source
+    {
+        get => _source;
+        set => Set(ref _source, Enum.IsDefined(value) ? value : BurstSource.BuffIcon);
+    }
+
+    /// <summary>How long a <see cref="BurstLength.Timer"/> or <see cref="BurstSource.Slot"/> burst lasts.</summary>
     public int Seconds
     {
         get => _seconds;
@@ -46,7 +68,7 @@ public sealed class BurstSettings : INotifyPropertyChanged
     {
         if (other is not null)
         {
-            (Lasts, Seconds) = (other.Lasts, other.Seconds);
+            (Lasts, Seconds, Source) = (other.Lasts, other.Seconds, other.Source);
         }
     }
 

@@ -238,7 +238,15 @@ internal sealed class ProfileDetectorLoader(
             else
             {
                 var grid = QuickslotGrids.For(clientSize, requested.UiScale, bar?.Invoke(), profile);
-                config = DetectorFactory.QuickslotConfig(profile?.Key ?? requested, profile, grid, watches(), thresholds);
+                var asked = watches();
+                var key = profile?.Key ?? requested;
+                config = DetectorFactory.QuickslotConfig(key, profile, grid, [.. asked.Where(w => !w.NoFlash)], thresholds);
+                // Burst and mini burst give no white flash: their own detector reads the cooldown number and strip.
+                var cooldown = DetectorFactory.QuickslotConfig(key, profile, grid, [.. asked.Where(w => w.NoFlash)], thresholds);
+                if (cooldown.Cells.Count > 0)
+                {
+                    detectors.Add(new CooldownReadyDetector(new QuickslotWatchSource(cooldown)));
+                }
                 if (grid is not null && config.Cells.Count > 0)
                 {
                     var box = grid.Bounds;

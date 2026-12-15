@@ -150,7 +150,7 @@ internal static class GlowVisuals
 {
     private const int HaloSamples = 16;
     private const int OrbitSamples = 60;
-    private const int CometDots = 12;
+    internal const int CometDots = 12;
     private const int SquarePulseTexture = 128;
 
     /// <summary>The corner rounding of a square pulse, as a share of its half-size: barely rounded, like the game's icon.</summary>
@@ -488,7 +488,7 @@ internal static class GlowVisuals
     }
 
     /// <summary>A repeating key-frame animation sampled from <paramref name="value"/> over one <paramref name="period"/>.</summary>
-    private static DoubleAnimationUsingKeyFrames Sampled(TimeSpan period, int samples, Func<TimeSpan, double> value, TimeSpan? begin = null)
+    internal static DoubleAnimationUsingKeyFrames Sampled(TimeSpan period, int samples, Func<TimeSpan, double> value, TimeSpan? begin = null)
     {
         var animation = new DoubleAnimationUsingKeyFrames
         {

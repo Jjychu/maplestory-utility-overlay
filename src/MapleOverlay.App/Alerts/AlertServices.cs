@@ -42,6 +42,10 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public IBannerService SummonBanner => _summonBanner ?? Banner;
 
+    private IBannerService? _burstBanner;
+
+    public IBannerService BurstBanner => _burstBanner ?? Banner;
+
     public IFlashService Flash { get; } = flash ?? throw new ArgumentNullException(nameof(flash));
 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
@@ -79,6 +83,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The summon banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
     public IEditLayoutItem? SummonBannerEditItem { get; private init; }
 
+    /// <summary>The burst and mini burst banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
+    public IEditLayoutItem? BurstBannerEditItem { get; private init; }
+
     /// <summary>
     /// Builds the real services and their settings cards. Call once on the UI thread. <paramref name="gameWindow"/> gives the area alerts cover; without a visible game window
     /// they use the primary monitor. <paramref name="layout"/> is the overlay layout, where a banner dragged in
@@ -98,14 +105,21 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         // Just below the middle until dragged; the skill banner starts just above it.
         var summonPosition = new BannerPosition(
             settings, layout, BannerPosition.SummonLayoutKey, BannerPlacement.BelowCenter);
+        // At the top, away from the two others, until dragged.
+        var burstPosition = new BannerPosition(
+            settings, layout, BannerPosition.BurstLayoutKey, BannerPlacement.TopCenter);
+        var flash = new FlashService(settings, Area, dispatcher, gameFocus);
+        gameWindow.Changed += (_, _) => flash.AreaChanged();
         var services = new AlertServices(
             new BannerService(settings, Area, dispatcher, bannerPosition, gameFocus),
-            new CellGlowGate(new FlashService(settings, Area, dispatcher, gameFocus), () => gameWindow.State.CanOverlay),
+            new CellGlowGate(flash, () => gameWindow.State.CanOverlay),
             new SoundService(new SystemSoundBackend()))
         {
             BannerEditItem = new BannerEditItem(bannerPosition),
             SummonBannerEditItem = new BannerEditItem(summonPosition, "Summon banner", "Summon ending"),
+            BurstBannerEditItem = new BannerEditItem(burstPosition, "Burst banner", "Burst ready"),
         };
+        services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus);
         services._summonBanner = new BannerService(settings, Area, dispatcher, summonPosition, gameFocus);
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;

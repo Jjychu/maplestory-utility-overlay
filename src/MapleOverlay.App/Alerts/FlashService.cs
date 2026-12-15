@@ -101,6 +101,8 @@ internal sealed class FlashService : IFlashService
 
     private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
     private AlertWindow? _border;
+    /// <summary>How to place each showing glow window against the game's current area, so they follow it when it moves.</summary>
+    private readonly Dictionary<AlertWindow, Func<PixelRect, PixelRect?>> _followers = [];
     private readonly Dictionary<string, (ClientRect Target, AlertWindow Window)> _tagged = new(StringComparer.Ordinal);
     private readonly ISettingsSection settings;
     private readonly Func<PixelRect> area;
@@ -163,13 +165,16 @@ internal sealed class FlashService : IFlashService
         });
     }
 
-    public void FlashBorder(AlertColor color, double intensity, TimeSpan length)
+    public void FlashBorder(AlertColor color, double intensity, TimeSpan length) =>
+        FlashBorder(color, intensity, length, default);
+
+    public void FlashBorder(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
     {
         dispatcher.InvokeAsync(() =>
         {
             try
             {
-                FlashBorderCore(color, intensity, length);
+                FlashBorderCore(color, intensity, length, look);
             }
             catch (Exception ex)
             {
@@ -193,7 +198,31 @@ internal sealed class FlashService : IFlashService
         });
     }
 
-    private void FlashBorderCore(AlertColor color, double intensity, TimeSpan length)
+    /// <summary>The game window moved or resized: the showing glows and screen border move with it.</summary>
+    public void AreaChanged()
+    {
+        dispatcher.InvokeAsync(() =>
+        {
+            var bounds = area();
+            if (bounds.IsEmpty)
+            {
+                return;
+            }
+            foreach (var (window, place) in _followers.ToList())
+            {
+                if (!window.IsVisible)
+                {
+                    _followers.Remove(window);
+                }
+                else if (place(bounds) is { } rect)
+                {
+                    window.PlaceInPixels(rect);
+                }
+            }
+        });
+    }
+
+    private void FlashBorderCore(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
     {
         _border?.Close();
         _border = null;
@@ -202,14 +231,15 @@ internal sealed class FlashService : IFlashService
         {
             return;
         }
-        var root = ScreenBorder.Build(color);
+        var root = ScreenBorder.Build(color, look.Pattern);
         root.Opacity = 0;
         var window = new AlertWindow { Content = root };
         window.PlaceInPixels(bounds);
         window.Show();
         window.PlaceInPixels(bounds); // again after Show, in case the DPI change resized it
         _border = window;
-        var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()));
+        _followers[window] = b => b;
+        var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);
         animation.Completed += (_, _) =>
         {
             if (ReferenceEquals(_border, window))
@@ -305,6 +335,7 @@ internal sealed class FlashService : IFlashService
         window.Show();
         window.PlaceInPixels(glow.Bounds); // again after Show, in case the DPI change resized it
         _windows[target] = window;
+        _followers[window] = b => GlowLayout.For(b, target, style)?.Bounds;
         if (skillId is not null)
         {
             _tagged[skillId] = (target, window);

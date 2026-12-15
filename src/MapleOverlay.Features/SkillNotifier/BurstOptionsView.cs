@@ -6,67 +6,80 @@ using MapleOverlay.Core;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
-/// <summary>One burst window: its buff icon and how long it lasts. Shared by all of the character's skills.</summary>
+/// <summary>
+/// One burst window, kept short: its title and how it is told (the buff icon, or its own button), then for the buff icon
+/// its calibration and whether it lasts while shown or a set time, and the time itself only when one is used.
+/// Shared by all of the character's skills.
+/// </summary>
 internal sealed class BurstOptionsView : StackPanel
 {
-    private const double LabelWidth = 64;
-
     private readonly BurstSettings _burst;
     private readonly string _iconId;
     private readonly ITemplateImages? _icons;
     private readonly IAppActions _actions;
-    private readonly RadioButton _shown = Segment("While shown");
-    private readonly RadioButton _timed = Segment("Timer");
-    private readonly DockPanel _timerRow = new() { Margin = new Thickness(0, 0, 0, 4) };
-    private readonly Button _calibrate = new();
+    private readonly ComboBox _source = new() { MinWidth = 120, ToolTip = "How the app tells this burst has started" };
+    private readonly ComboBox _lasts = new() { MinWidth = 110, ToolTip = "As long as the buff icon shows, or a set time from when it is first seen" };
+    private readonly DockPanel _iconRow = new() { Margin = new Thickness(0, 4, 0, 0) };
+    private readonly DockPanel _timeRow = new() { Margin = new Thickness(0, 4, 0, 0) };
+    private readonly Button _calibrate = new() { Padding = new Thickness(8, 2, 8, 3) };
     private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+    private bool _filling;
 
     public BurstOptionsView(
         string title, BurstSettings burst, string iconId, ITemplateImages? icons, IAppActions actions)
     {
         (_burst, _iconId, _icons, _actions) = (burst, iconId, icons, actions);
         Margin = new Thickness(0, 4, 0, 4);
-        Children.Add(new TextBlock
-        {
-            Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
-            ToolTip = "Used by every skill of this character",
-        });
 
-        var buffRow = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-        var caption = Caption("Buff icon");
-        DockPanel.SetDock(caption, Dock.Left);
-        buffRow.Children.Add(caption);
+        var head = new DockPanel();
+        var name = new TextBlock
+        {
+            Text = title, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0), ToolTip = "Used by every skill of this character",
+        };
+        DockPanel.SetDock(name, Dock.Left);
+        head.Children.Add(name);
+        _source.Items.Add(new ComboBoxItem { Content = "Buff icon", Tag = BurstSource.BuffIcon });
+        _source.Items.Add(new ComboBoxItem { Content = $"{title} button", Tag = BurstSource.Slot });
+        _source.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _source.SelectedItem is ComboBoxItem { Tag: BurstSource source })
+            {
+                _burst.Source = source;
+            }
+        };
+        head.Children.Add(_source);
+        Children.Add(head);
+
         _calibrate.Click += (_, _) => _actions.Calibrate(_iconId, redraw: HasIcon);
         DockPanel.SetDock(_calibrate, Dock.Left);
-        buffRow.Children.Add(_calibrate);
-        buffRow.Children.Add(_state);
-        Children.Add(buffRow);
+        _iconRow.Children.Add(_calibrate);
+        _lasts.Items.Add(new ComboBoxItem { Content = "While shown", Tag = BurstLength.WhileShown });
+        _lasts.Items.Add(new ComboBoxItem { Content = "Timer", Tag = BurstLength.Timer });
+        _lasts.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _lasts.SelectedItem is ComboBoxItem { Tag: BurstLength length })
+            {
+                _burst.Lasts = length;
+            }
+        };
+        DockPanel.SetDock(_lasts, Dock.Right);
+        _iconRow.Children.Add(_lasts);
+        _iconRow.Children.Add(_state);
+        Children.Add(_iconRow);
 
-        var lasts = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-        lasts.Children.Add(Caption("Lasts"));
-        lasts.Children.Add(_shown);
-        lasts.Children.Add(_timed);
-        _shown.ToolTip = "As long as the buff icon shows";
-        _timed.ToolTip = "A set time from when the buff is first seen";
-        _shown.Click += (_, _) => _burst.Lasts = BurstLength.WhileShown;
-        _timed.Click += (_, _) => _burst.Lasts = BurstLength.Timer;
-        Children.Add(lasts);
-
-        var lengthCaption = Caption("Time");
-        DockPanel.SetDock(lengthCaption, Dock.Left);
-        _timerRow.Children.Add(lengthCaption);
-        var seconds = new TextBlock { Width = 60, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var seconds = new TextBlock { Width = 46, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         seconds.SetBinding(TextBlock.TextProperty, new Binding(nameof(BurstSettings.Seconds)) { Source = burst, StringFormat = "{0} s" });
         DockPanel.SetDock(seconds, Dock.Right);
-        _timerRow.Children.Add(seconds);
+        _timeRow.Children.Add(seconds);
         var slider = new Slider
         {
             Minimum = BurstSettings.MinSeconds, Maximum = BurstSettings.MaxSeconds, TickFrequency = 1,
             IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
         };
         slider.SetBinding(RangeBase.ValueProperty, new Binding(nameof(BurstSettings.Seconds)) { Source = burst, Mode = BindingMode.TwoWay });
-        _timerRow.Children.Add(slider);
-        Children.Add(_timerRow);
+        _timeRow.Children.Add(slider);
+        Children.Add(_timeRow);
 
         // Subscribed only while shown: the settings and the calibration outlive this view.
         Loaded += (_, _) =>
@@ -105,20 +118,14 @@ internal sealed class BurstOptionsView : StackPanel
 
     private void Refresh()
     {
-        var timed = _burst.Lasts == BurstLength.Timer;
-        (_shown.IsChecked, _timed.IsChecked) = (!timed, timed);
-        _timerRow.Visibility = timed ? Visibility.Visible : Visibility.Hidden; // keeps the block the same height
-        _calibrate.Content = HasIcon ? "Recalibrate" : "Calibrate";
+        _filling = true;
+        var fromSlot = _burst.Source == BurstSource.Slot;
+        _source.SelectedIndex = fromSlot ? 1 : 0;
+        _lasts.SelectedIndex = _burst.Lasts == BurstLength.Timer ? 1 : 0;
+        _filling = false;
+        _iconRow.Visibility = fromSlot ? Visibility.Collapsed : Visibility.Visible;
+        _timeRow.Visibility = fromSlot || _burst.Lasts == BurstLength.Timer ? Visibility.Visible : Visibility.Collapsed;
+        _calibrate.Content = HasIcon ? "Recalibrate icon" : "Calibrate icon";
         _state.Text = HasIcon ? "" : "Not set";
-    }
-
-    private static TextBlock Caption(string text) =>
-        new() { Text = text, Width = LabelWidth, VerticalAlignment = VerticalAlignment.Center };
-
-    private static RadioButton Segment(string text)
-    {
-        var button = new RadioButton { Content = text };
-        button.SetResourceReference(StyleProperty, "Segment");
-        return button;
     }
 }

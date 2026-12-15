@@ -9,7 +9,11 @@ public readonly record struct QuickslotSlot(int Row, int Column);
 /// <param name="SkillId">Published as <c>SkillReady.SkillId</c>.</param>
 /// <param name="Slot">Its slot, or null for a skill that was only boxed during calibration.</param>
 /// <param name="Icon">The skill's icon captured while ready, if any.</param>
-public sealed record QuickslotWatch(string SkillId, QuickslotSlot? Slot, TemplateImageData? Icon);
+/// <param name="NoFlash">
+/// The skill gives no white ready flash (the burst and mini burst buttons): it is ready when its cooldown number and
+/// strip are gone, not when it flashes.
+/// </param>
+public sealed record QuickslotWatch(string SkillId, QuickslotSlot? Slot, TemplateImageData? Icon, bool NoFlash = false);
 
 /// <summary>Implemented by a module that needs quickslot cells watched; the App builds the detector from it.</summary>
 public interface IQuickslotWatcher

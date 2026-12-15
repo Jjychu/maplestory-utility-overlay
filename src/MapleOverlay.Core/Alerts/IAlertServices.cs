@@ -16,6 +16,12 @@ public interface IAlertServices
     /// </summary>
     IBannerService SummonBanner => Banner;
 
+    /// <summary>
+    /// The banner for the burst and mini burst ready alerts, shared by the two: looks and times like <see cref="Banner"/>,
+    /// but with its own spot, moved in edit-layout mode.
+    /// </summary>
+    IBannerService BurstBanner => Banner;
+
     IFlashService Flash { get; }
 
     ISoundService Sound { get; }
@@ -118,6 +124,51 @@ public interface IBannerService
     void Show(string text, TemplateImageData? icon, string? key);
 }
 
+/// <summary>Where the screen glow's colour sits.</summary>
+public enum ScreenGlowPattern
+{
+    /// <summary>Coming in from all four edges (the game's own skip effect).</summary>
+    Edges,
+
+    /// <summary>A soft wash all round, the middle clear.</summary>
+    Vignette,
+
+    /// <summary>One glowing orb with a fading tail circling the edge of the screen.</summary>
+    Orbit,
+
+    /// <summary>Two orbs, half a lap apart, circling the edge of the screen.</summary>
+    OrbitTwin,
+
+    /// <summary>Streaks falling down the whole screen, which takes a faint tint.</summary>
+    Rain,
+}
+
+/// <summary>How the screen glow's strength moves while it lasts.</summary>
+public enum ScreenGlowMotion
+{
+    /// <summary>Holds steady at its strength.</summary>
+    Steady,
+
+    /// <summary>Breathes in and out.</summary>
+    Pulse,
+
+    /// <summary>Beats twice, then rests.</summary>
+    Heartbeat,
+
+    /// <summary>Two sharp flashes, a pause, again.</summary>
+    DoubleFlash,
+
+    /// <summary>Starts faint and gets stronger the longer it lasts.</summary>
+    Ramp,
+}
+
+/// <summary>How the screen glow looks and moves. The default is the original look: edges, fading out.</summary>
+/// <param name="Pattern">Where the colour sits.</param>
+/// <param name="Motion">How its strength moves while it lasts (the sweep and the rain move on their own as well).</param>
+/// <param name="NoFade">Gone at once when its time is up, instead of fading away (the default).</param>
+/// <param name="Hold">Stays at full strength until it is cancelled (a glow until used), the length being its safety limit.</param>
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false);
+
 /// <summary>
 /// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot
 /// cell (like the Kanna skip effect). Separate from it, <see cref="FlashBorder"/> flashes the screen's edges. Length and strength come from the alert settings
@@ -149,6 +200,9 @@ public interface IFlashService
     /// </summary>
     /// <param name="intensity">Peak opacity, 0.1-1.</param>
     void FlashBorder(AlertColor color, double intensity, TimeSpan length);
+
+    /// <summary>The same in the given pattern and motion (services that have only the one look ignore it).</summary>
+    void FlashBorder(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look) => FlashBorder(color, intensity, length);
 
     /// <summary>Ends the screen border flash early with a short fade; nothing happens if none is showing.</summary>
     void CancelBorder();

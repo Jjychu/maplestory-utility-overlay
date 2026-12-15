@@ -185,6 +185,34 @@ public sealed partial class SettingsStore : ISettingsStore
         }
     }
 
+    private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A section that can't be read is replaced by defaults on the next save, which would lose it: write it to
+    /// <c>settings.json.&lt;key&gt;.unreadable-&lt;utc time&gt;.bak</c> first (once per section per run).
+    /// </summary>
+    private void KeepUnreadable(string key, JsonObject json)
+    {
+        lock (_gate)
+        {
+            if (!_kept.Add(key))
+            {
+                return;
+            }
+        }
+        var stamp = _clock.UtcNow.UtcDateTime.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        var copy = $"{FilePath}.{key}.unreadable-{stamp}.bak";
+        try
+        {
+            File.WriteAllText(copy, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            Trace.TraceWarning("Settings: kept a copy of the unreadable section '{0}' in '{1}'.", key, copy);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _onError(new SettingsException($"Couldn't keep a copy of the unreadable section '{key}'.", ex));
+        }
+    }
+
     // Callers hold _gate.
     private void Save()
     {
@@ -256,7 +284,8 @@ public sealed partial class SettingsStore : ISettingsStore
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
             {
-                // Leave the stored value alone; it is replaced on the next Set.
+                // Leave the stored value alone; it is replaced on the next Set, so keep a copy of it first.
+                store.KeepUnreadable(key, json);
                 store._onError(new SettingsException($"Settings section '{key}' can't be read as {typeof(T).Name}; using defaults.", ex));
                 return new T();
             }

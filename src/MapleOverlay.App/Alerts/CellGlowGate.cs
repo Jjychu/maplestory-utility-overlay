@@ -29,5 +29,13 @@ internal sealed class CellGlowGate(IFlashService inner, Func<bool> gameOnScreen)
         }
     }
 
+    public void FlashBorder(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
+    {
+        if (gameOnScreen())
+        {
+            inner.FlashBorder(color, intensity, length, look);
+        }
+    }
+
     public void CancelBorder() => inner.CancelBorder();
 }

@@ -245,7 +245,7 @@
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="Every summon and preset back to how it was when you opened this window" />
             <StackPanel>
-                <TextBlock Style="{DynamicResource PageTitle}" Text="Summon timers" Margin="0" />
+                <TextBlock Style="{DynamicResource PageTitle}" Text="Summon notifier" Margin="0" />
                 <TextBlock x:Name="CharacterText" Style="{StaticResource Muted}" Visibility="Collapsed" />
             </StackPanel>
         </DockPanel>

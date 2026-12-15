@@ -141,7 +141,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     // A skill's slot, icon or switch may have changed: the grid shows them.
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SkillNotifierSettings.Skills))
+        if (e.PropertyName is nameof(SkillNotifierSettings.Skills) or nameof(SkillNotifierSettings.BurstReady)
+            or nameof(SkillNotifierSettings.MiniBurstReady))
         {
             DrawBar();
         }
@@ -171,7 +172,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         _openedState = State();
         _openedLoad = Settings.LoadCount;
         _openedSkills.Clear();
-        foreach (var skill in Settings.Skills.Concat(Settings.Presets.SelectMany(p => p.Skills)))
+        foreach (var skill in Settings.Skills.Concat(Settings.Presets.SelectMany(p => p.Skills)).Concat(Settings.ReadyChecks))
         {
             _openedSkills.TryAdd(skill, skill.Clone());
         }
@@ -191,8 +192,14 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowOnSkipOnly,
         Settings.ScreenGlowIntensity,
         Settings.ScreenGlowMilliseconds,
+        Settings.ScreenGlowPattern,
+        Settings.ScreenGlowMotion,
+        Settings.ScreenGlowUntilUsed,
         Settings.Burst,
         Settings.MiniBurst,
+        Settings.BurstReady,
+        Settings.MiniBurstReady,
+        Settings.MiniBurstGapSeconds,
     });
 
     private void ShowUndo()
@@ -227,7 +234,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             return;
         }
         var from = was.Clone();
-        if (Settings.Skills.Any(other => other != skill && other.Slot is not null && other.Slot == from.Slot))
+        if (Settings.Skills.Concat(Settings.ReadyChecks).Any(other => other != skill && other.Slot is not null && other.Slot == from.Slot))
         {
             (from.Slot, from.Icon) = (skill.Slot, skill.Icon);
         }
@@ -286,7 +293,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         SkillsSection.Visibility = _showingDefaults ? Visibility.Collapsed : Visibility.Visible;
         SharedSection.Visibility = _showingDefaults ? Visibility.Visible : Visibility.Collapsed;
 
-        if (_selected is null || !Settings.Skills.Contains(_selected))
+        if (_selected is null || !(Settings.Skills.Contains(_selected) || Settings.ReadyChecks.Contains(_selected)))
         {
             _selected = Settings.Skills.FirstOrDefault();
         }
@@ -315,6 +322,21 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             tab.IsChecked = true;
         }
         ShowTab(detail);
+        if (_selected.IsReadyCheck)
+        {
+            // Fixed entries: no rename or remove, and nothing to skip or to limit to a burst.
+            foreach (var name in new[] { "RenameButton", "RemoveButton", "GlowWhenRow", "BorderWhenRow", "BorderDuringRow", "BorderBurstHosts" })
+            {
+                if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
+                {
+                    part.Visibility = Visibility.Collapsed;
+                }
+            }
+            if (LogicalTreeHelper.FindLogicalNode(detail, "EditBannerButton") is Button edit)
+            {
+                edit.ToolTip = "Move and resize the burst banner (burst and mini burst share it)";
+            }
+        }
     }
 
     private void ShowTab(DependencyObject detail)
@@ -348,7 +370,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             for (var column = 0; column < columns; column++)
             {
                 var slot = new QuickslotSlot(row, column);
-                SlotGrid.Children.Add(Cell(slot, Settings.Skills.FirstOrDefault(s => s.Slot == slot)));
+                SlotGrid.Children.Add(Cell(
+                    slot, Settings.Skills.FirstOrDefault(s => s.Slot == slot) ?? Settings.ReadyChecks.FirstOrDefault(s => s.Slot == slot)));
             }
         }
 
@@ -362,7 +385,71 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             OffBarList.Children.Add(button);
         }
         OffBarSection.Visibility = OffBarList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        DrawBurstStatus();
         NoSkillsText.Visibility = Settings.Skills.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // The burst and mini burst are blue and orange wherever they show: on the grid over their picture, and as chips under it.
+    private static readonly Color BurstColor = Color.FromRgb(0x37, 0x8A, 0xDD);
+    private static readonly Color MiniColor = Color.FromRgb(0xEF, 0x9F, 0x27);
+
+    private Color ColorOf(WatchedSkill check) => check == Settings.BurstReady ? BurstColor : MiniColor;
+
+    private static string LetterOf(bool burst) => burst ? "B" : "M";
+
+    // A small square with the entry's letter in its colour.
+    private Border Badge(WatchedSkill check, double size) => new()
+    {
+        Width = size,
+        Height = size,
+        CornerRadius = new CornerRadius(3),
+        Background = new SolidColorBrush(ColorOf(check)),
+        Child = new TextBlock
+        {
+            Text = LetterOf(check == Settings.BurstReady),
+            Foreground = Brushes.White,
+            FontSize = size * 0.65,
+            FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        },
+    };
+
+    // One chip per entry: its letter, its name and where it is. No slot yet: click to pick one. Else click to open its alerts.
+    private void DrawBurstStatus()
+    {
+        BurstChips.Children.Clear();
+        foreach (var check in Settings.ReadyChecks)
+        {
+            var picked = check.Slot is not null;
+            var on = picked && check.Enabled;
+            var text = new TextBlock
+            {
+                Text = picked ? check.Name : $"{check.Name} · pick slot",
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 0, 0, 0),
+            };
+            var badge = Badge(check, 18);
+            if (!on)
+            {
+                // Not on: all grey.
+                badge.Background = new SolidColorBrush(Color.FromRgb(0x6B, 0x70, 0x78));
+                text.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+            }
+            var chip = new Button
+            {
+                Tag = check,
+                Margin = new Thickness(8, 0, 0, 0),
+                Padding = new Thickness(6, 3, 10, 3),
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { badge, text } },
+                ToolTip = picked ? "Open its alerts" : "Pick the one button that runs its sequence. It alerts when its cooldown ends.",
+                BorderThickness = new Thickness(check == _selected ? 2 : 1),
+                BorderBrush = on ? new SolidColorBrush(ColorOf(check)) : new SolidColorBrush(Color.FromRgb(0x6B, 0x70, 0x78)),
+            };
+            chip.Click += picked ? (_, _) => Select(check) : OnPickSlotClick;
+            BurstChips.Children.Add(chip);
+        }
     }
 
     private Button Cell(QuickslotSlot slot, WatchedSkill? skill)
@@ -384,7 +471,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             button.Opacity = skill.Enabled ? 1 : 0.4;
             var picture = new SkillIconConverter().Convert(skill.Icon, typeof(ImageSource), null, CultureInfo.InvariantCulture);
-            button.Content = picture is ImageSource source
+            UIElement content = picture is ImageSource source
                 ? new Image { Source = source, Margin = new Thickness(2) }
                 : new TextBlock
                 {
@@ -392,6 +479,16 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
+            if (skill.IsReadyCheck)
+            {
+                // The burst and mini burst: their picture with their letter in the corner.
+                var badge = Badge(skill, 14);
+                badge.HorizontalAlignment = HorizontalAlignment.Right;
+                badge.VerticalAlignment = VerticalAlignment.Bottom;
+                badge.Margin = new Thickness(0, 0, 1, 1);
+                content = new Grid { Children = { content, badge } };
+            }
+            button.Content = content;
             button.Click += (_, _) => Select(skill);
         }
         else
@@ -560,6 +657,12 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 case ScreenGlowSetting.Color:
                     skill.BorderColor = Settings.ScreenGlowColor;
                     break;
+                case ScreenGlowSetting.Look:
+                    (skill.BorderPattern, skill.BorderMotion, skill.BorderFade) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowFade);
+                    break;
+                case ScreenGlowSetting.Lasts:
+                    skill.BorderUntilUsed = Settings.ScreenGlowUntilUsed;
+                    break;
                 case ScreenGlowSetting.When:
                     skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;
                     break;
@@ -570,6 +673,14 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     skill.BorderIntensity = Settings.ScreenGlowIntensity;
                     break;
             }
+        }
+    }
+
+    private void OnBorderPatternClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string name, DataContext: WatchedSkill skill } && Enum.TryParse<ScreenGlowPattern>(name, out var pattern))
+        {
+            skill.BorderPattern = pattern;
         }
     }
 
@@ -624,9 +735,12 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private Task<IReadOnlyList<PickedSlot>> PickAsync(string title, QuickslotSlot? current, bool adding, int room)
+    private Task<IReadOnlyList<PickedSlot>> PickAsync(
+        string title, QuickslotSlot? current, bool adding, int room, WatchedSkill? except = null)
     {
-        var watched = Settings.Skills.Where(s => s.Slot is not null).Select(s => s.Slot!.Value).ToHashSet();
+        // The skill's own slot isn't taken: it is shown as the current choice, so it can be seen and kept.
+        var watched = Settings.Skills.Concat(Settings.ReadyChecks)
+            .Where(s => s != except && s.Slot is not null).Select(s => s.Slot!.Value).ToHashSet();
         var hint = (adding ? "Click every skill you want to watch." : "Click the skill's slot.")
             + " The picture becomes the banner icon, so pick while the skill is ready.";
         return _quickslots.PickSlotsAsync(new SlotPickRequest(title, hint, watched, current, adding, room));
@@ -646,10 +760,16 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         button.IsEnabled = false;
         try
         {
-            if (await PickAsync($"Pick the slot of \"{skill.Name}\"", skill.Slot, adding: false, 1) is [var picked, ..])
+            if (await PickAsync($"Pick the slot of \"{skill.Name}\"", skill.Slot, adding: false, 1, except: skill) is [var picked, ..])
             {
                 skill.Icon = picked.Picture is { } picture ? SkillIcon.From(picture) : null;
                 skill.Slot = picked.Slot;
+                if (skill.IsReadyCheck)
+                {
+                    skill.Enabled = true; // picking the button is turning the alert on
+                }
+                _selected = skill;
+                Refresh();
             }
         }
         finally
@@ -779,4 +899,34 @@ internal sealed class NotConverter : IValueConverter
         parameter is "Visibility" ? (value is true ? Visibility.Collapsed : Visibility.Visible) : value is not true;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
+}
+
+/// <summary>The mini burst's wait as text: "Off" at 0, else the seconds.</summary>
+internal sealed class WaitLabelConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is int seconds and > 0 ? $"{seconds} s" : "Off";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>Is the bound enum value the one named by the parameter (for a radio button in a group).</summary>
+internal sealed class IsValueConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is not null && string.Equals(value.ToString(), parameter as string, StringComparison.Ordinal);
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>A length in milliseconds as seconds with one decimal ("1.5 s").</summary>
+internal sealed class SecondsLabelConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is int ms ? $"{ms / 1000.0:0.0} s" : "";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
 }
