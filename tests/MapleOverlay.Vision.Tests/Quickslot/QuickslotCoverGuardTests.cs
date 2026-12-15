@@ -91,6 +91,40 @@ public class QuickslotCoverGuardTests
         }
     }
 
+    // Cells one pixel left of the game's icons (a box drawn a pixel off, or a size the layout rules round badly), so
+    // their first column is the gap beside each icon: scenery, which a skill effect can turn bright.
+    [Fact]
+    public void Bright_scenery_beside_the_icons_is_not_a_cover()
+    {
+        QuickslotBox[] cells =
+            [.. Cells(new PixelSize(2560, 1440), "ideal").Select(c => new QuickslotBox(c.X - 1, c.Y, c.Width, c.Height))];
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(new QuickslotWatchConfig(
+            [.. cells.Select((box, i) => new WatchedQuickslotCell($"s{i}", box))], barCells: cells)));
+        var rest = WithBrightGaps(GoldenFrames.Load("14_1440p_quickslots-at-rest_favorites-no-fatal.png"), cells);
+        var flash = WithBrightGaps(GoldenFrames.Load("15_1440p_quickslot-white-flash-R-F_favorites-no-fatal.png"), cells);
+
+        detector.Process(GoldenFrames.Load("14_1440p_quickslots-at-rest_favorites-no-fatal.png"), _events);
+        detector.Process(rest, _events);
+        Assert.False(detector.Covered);
+        detector.Process(flash, _events);
+
+        Assert.False(detector.Covered);
+        Assert.Equal(2, _events.Events.OfType<SkillReady>().Count()); // R and F
+    }
+
+    private static CapturedFrame WithBrightGaps(CapturedFrame frame, QuickslotBox[] cells)
+    {
+        var pixels = frame.Pixels.ToArray();
+        foreach (var cell in cells)
+        {
+            for (var y = cell.Y; y < cell.Y + cell.Height; y++)
+            {
+                pixels.AsSpan(y * frame.Stride + cell.X * 4, 4).Fill(230);
+            }
+        }
+        return new CapturedFrame(frame.Width, frame.Height, frame.Stride, pixels, default);
+    }
+
     private void Feed(string file, int frames) => Feed(GoldenFrames.Load(file), frames);
 
     private void Feed(CapturedFrame frame, int frames)

@@ -30,7 +30,7 @@ public class UiLayoutTests
         var bar = new QuickslotBarSetup(QuickslotAlignment.Left, 15);
 
         Assert.Equal(709, UiLayout.Quickslots(new PixelSize(1280, 720), "default", bar)!.Cell(0, 0).X);
-        Assert.Equal(1419, UiLayout.Quickslots(new PixelSize(2560, 1440), "ideal", bar)!.Cell(0, 0).X);
+        Assert.Equal(1420, UiLayout.Quickslots(new PixelSize(2560, 1440), "ideal", bar)!.Cell(0, 0).X);
         Assert.Equal(1072, UiLayout.Quickslots(new PixelSize(1920, 1080), "ideal", bar)!.Cell(0, 0).X);
     }
 

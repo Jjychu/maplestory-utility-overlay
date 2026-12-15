@@ -34,7 +34,8 @@ internal sealed class QuickslotCoverGuard
         foreach (var box in cells)
         {
             if (box.FitsInside(frame.Width, frame.Height)
-                && IconOutline.IsAt(pixels, frame.Stride, box.X, box.Y, Math.Min(box.Width, box.Height)))
+                && IconOutline.IsNear(
+                    pixels, frame.Stride, frame.Width, frame.Height, box.X, box.Y, Math.Min(box.Width, box.Height)))
             {
                 shown.Add(box);
             }
