@@ -92,7 +92,7 @@ internal sealed class ColorOptionsView : DockPanel
     private readonly Border _current;
 
     public ColorOptionsView(
-        IGlowColorChoice choice, IRecentColors recent, double labelWidth = 90, IReadOnlyList<string>? presets = null)
+        IGlowColorChoice choice, IRecentColors recent, double labelWidth = 64, IReadOnlyList<string>? presets = null)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));

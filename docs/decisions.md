@@ -304,6 +304,7 @@
 | 2026-12-14 | The banner and glow defaults have their own button, sit side by side with no "More options", and Glow has "Undo glow" beside "Reset glow" | The maintainer wants them easy to reach, fully shown, and a way back to how they were | Leaving them in the ⋯ menu, stacked |
 | 2026-12-14 | The Summon timers page uses the same side list as a skill (When, Banner, Sound, Glow), with "Edit layout" under Banner and shorter wording | The maintainer wants the pages to work alike without scrolling | Keeping the stacked sections; the banner move in the ⋯ menu |
 | 2026-12-14 | The settings pages were reworded and condensed page by page with the maintainer (Home, Fatal, Skill notifier and its defaults, Summon timers, General); General is two columns; the boss fight display choice is hidden until boss fights are detected | The maintainer found some wording too long and some pages needing scrolling | Leaving the wording; stacked cards |
+| 2026-12-15 | A skill's settings box is always the same height (the burst and mini burst blocks keep their room whether chosen or not); section names no longer change width when selected; labels are narrower; the settings window's smallest width is 900 (was 800) and it opens at 960 | At the smallest window the glow choices wrapped onto several lines, "Banner" wrapped when selected, and a skill with both bursts chosen made a taller box | A scrolling settings area; smaller choice buttons; moving the burst setup elsewhere |
 
 ## Known issues
 

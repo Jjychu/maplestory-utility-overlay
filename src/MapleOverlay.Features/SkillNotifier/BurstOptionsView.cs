@@ -9,7 +9,7 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// <summary>One burst window: its buff icon and how long it lasts. Shared by all of the character's skills.</summary>
 internal sealed class BurstOptionsView : StackPanel
 {
-    private const double LabelWidth = 90;
+    private const double LabelWidth = 64;
 
     private readonly BurstSettings _burst;
     private readonly string _iconId;
@@ -107,7 +107,7 @@ internal sealed class BurstOptionsView : StackPanel
     {
         var timed = _burst.Lasts == BurstLength.Timer;
         (_shown.IsChecked, _timed.IsChecked) = (!timed, timed);
-        _timerRow.Visibility = timed ? Visibility.Visible : Visibility.Collapsed;
+        _timerRow.Visibility = timed ? Visibility.Visible : Visibility.Hidden; // keeps the block the same height
         _calibrate.Content = HasIcon ? "Recalibrate" : "Calibrate";
         _state.Text = HasIcon ? "" : "Not set";
     }
