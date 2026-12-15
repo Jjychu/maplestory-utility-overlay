@@ -45,7 +45,7 @@ internal static class HomeStatus
             return ("Ready", false, items);
         }
         var missing = items.Where(i => !i.Found && !i.Optional).Select(i => i.Name).ToList();
-        return (missing.Count == 0 ? "Needed" : $"Missing: {string.Join(", ", missing)}", true, items);
+        return (missing.Count == 0 ? "Needed" : $"{missing.Count} missing", true, items);
     }
 
     // The wizard's names carry advice in brackets.

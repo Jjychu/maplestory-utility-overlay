@@ -71,12 +71,12 @@ internal sealed class HomeView : StackPanel
         {
             Children.Add(SettingsUi.Box(Line(
                 "Quickslot bar", state.BarSummary ?? "Not set up", state.BarSummary is null,
-                SettingsUi.Button(state.BarSummary is null ? "Set up" : "Set up again", _actions.SetUpBar))));
+                SettingsUi.Button(state.BarSummary is null ? "Set up" : "Redo", _actions.SetUpBar))));
         }
         var detection = SettingsUi.Switch("", state.DetectionOn, _actions.SetDetection);
         Children.Add(SettingsUi.Box(Line("Detection", state.DetectionStatus, false, detection)));
         Children.Add(SettingsUi.Box(Line(
-            "Edit layout", "Move and resize what shows over the game.", false, SettingsUi.Button("Edit", _actions.EditLayout))));
+            "Edit layout", "Move and resize overlays", false, SettingsUi.Button("Edit", _actions.EditLayout))));
         Children.Add(SettingsUi.Box(Line(
             "Quick menu", state.Hotkey, false, SettingsUi.Button("Change key", _actions.ChangeHotkey))));
     }

@@ -44,11 +44,6 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
             + "Off: the Home page still shows it and calibration still works.";
         Children.Add(AskToCalibrate);
 
-        Suggestion = SettingsUi.Button(
-            $"Don't ask at {Suggested.Width}×{Suggested.Height}", () => Silence(Suggested),
-            "Character select and the cash shop use this size, and there is nothing to watch there.");
-        Children.Add(Suggestion);
-
         CalibratedList = new StackPanel();
         SilencedList = new StackPanel();
         if (profiles is not null)
@@ -58,7 +53,7 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
         }
         Children.Add(SettingsUi.Label("Don't ask at"));
         Children.Add(SilencedList);
-        NewSize = new ComboBox { Width = 130, ToolTip = "A game resolution to stop asking about" };
+        NewSize = new ComboBox { Width = 130, ToolTip = "A game resolution to stop asking about. 1366×768 is what character select and the cash shop use." };
         AddSize = SettingsUi.Button("+ Add", AddSelected);
         AddSize.Margin = new Thickness(8, 0, 0, 0);
         NewSize.SelectionChanged += (_, _) => AddSize.IsEnabled = NewSize.SelectedItem is PixelSize;
@@ -70,8 +65,6 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
     }
 
     internal CheckBox AskToCalibrate { get; }
-
-    internal Button Suggestion { get; }
 
     internal StackPanel CalibratedList { get; }
 
@@ -85,10 +78,6 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
     {
         var silenced = _settings.Get<RecalibrationPromptSettings>().SilencedSizes ?? [];
         var keys = _profiles?.ListKeys() ?? [];
-        Suggestion.Visibility = silenced.Contains(Suggested.ToString()) || keys.Any(k => k.ClientSize == Suggested)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-
         Fill(CalibratedList, keys.Select(key => (
             $"{key.ClientSize}, {key.UiScale} UI", (Action)(() => Delete(key)))), "Nothing yet.");
         Fill(SilencedList, silenced.Select(size => (
@@ -100,7 +89,9 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
 
         // Only the sizes not already on the list.
         NewSize.ItemsSource = GameSizes.Where(size => !silenced.Contains(size.ToString())).ToList();
-        NewSize.SelectedIndex = NewSize.Items.Count > 0 ? 0 : -1;
+        // Character select and the cash shop use this size, and there is nothing to watch there.
+        var suggested = NewSize.Items.IndexOf(Suggested);
+        NewSize.SelectedIndex = NewSize.Items.Count > 0 ? Math.Max(suggested, 0) : -1;
         NewSize.IsEnabled = AddSize.IsEnabled = NewSize.Items.Count > 0;
     }
 

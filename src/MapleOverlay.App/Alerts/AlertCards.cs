@@ -128,25 +128,13 @@ internal abstract class AlertCard : Expander
             Margin = new Thickness(0, 3, 0, 3),
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = new GridLength(105) },
+                new ColumnDefinition { Width = new GridLength(78) },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
             Children = { text, control },
         };
         Grid.SetColumn(control, 1);
         return row;
-    }
-
-    protected static Expander MoreOptions(params UIElement[] content)
-    {
-        var panel = new StackPanel();
-        foreach (var child in content)
-        {
-            panel.Children.Add(child);
-        }
-        var more = new Expander { Header = "More options", Content = panel };
-        more.SetResourceReference(StyleProperty, "SubExpander");
-        return more;
     }
 
     protected static Border PreviewBox(UIElement content) => new()
@@ -231,10 +219,9 @@ internal sealed class BannerSettingsCard : AlertCard
                 PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
                 LabelRow("Position", placementRow),
                 SliderRow("Time", BannerSeconds, Seconds, out var secondsValue),
-                MoreOptions(
-                    SettingsUi.Label("When several banners show"), CombineBox,
-                    SettingsUi.Label("When the same skill is ready again"), RepeatBox,
-                    SettingsUi.Buttons(TestSeveral, TestRepeat, Reset)),
+                SettingsUi.Label("When several banners show"), CombineBox,
+                SettingsUi.Label("When the same skill is ready again"), RepeatBox,
+                SettingsUi.Buttons(TestSeveral, TestRepeat, Reset),
             },
         };
         BannerSecondsValue = secondsValue;
@@ -314,6 +301,7 @@ internal sealed class GlowSettingsCard : AlertCard
     private readonly Canvas _preview = new() { Width = 120, Height = 90, HorizontalAlignment = HorizontalAlignment.Center };
 
     private readonly IGlowDefaultsChoice? _skillDefaults;
+    private GlowValues? _opened;
     private Action? _showSkillDefaults;
 
     /// <param name="testTarget">The box (client-area pixels) the test glow goes around.</param>
@@ -361,10 +349,12 @@ internal sealed class GlowSettingsCard : AlertCard
             },
             "Back to the starting glow settings. Skills you already have keep their own.");
 
+        Undo = SettingsUi.Button("Undo glow", UndoGlow, "Back to how these were when you opened them. Skills you already have keep their own.");
+
         var styleRow = LabelRow("Style", GlowStyleBox);
         var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
         var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
-        var fadeRow = SliderRow("Fade time when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
+        var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
         if (applyToAll is not null)
         {
             AddApplyButton(styleRow, GlowSetting.Style, applyToAll);
@@ -390,29 +380,77 @@ internal sealed class GlowSettingsCard : AlertCard
             {
                 new TextBlock
                 {
-                    Text = "New skills start with these. 'Apply to all' gives one to every skill.",
+                    Text = "'All' applies the setting to every skill.",
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 8),
                     Opacity = 0.7,
                 },
                 PreviewBox(_preview),
                 rows,
-                MoreOptions(strengthRow, fadeRow, SettingsUi.Buttons(Reset)),
+                strengthRow,
+                fadeRow,
+                SettingsUi.Buttons(Undo, Reset),
             },
         };
         GlowLengthValue = lengthValue;
         GlowStrengthValue = strengthValue;
         GlowStopFadeValue = stopFadeValue;
         Reload();
+
+        // What "Undo glow" goes back to: the values each time the card comes on screen.
+        _opened = Read();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                _opened = Read();
+                ShowUndo();
+            }
+        };
+        ShowUndo();
     }
 
-    // Colour, "Glow when", "Stops" and the slider that goes with it: as on a skill, in the same order.
+    private GlowValues Read()
+    {
+        var s = Current;
+        return new(
+            s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds,
+            _skillDefaults?.GlowColor, _skillDefaults?.GlowOnSkipOnly ?? false, _skillDefaults?.GlowUntilUsed ?? false,
+            _skillDefaults?.GlowUntilUsedLimitSeconds ?? 0);
+    }
+
+    private void ShowUndo() => Undo.IsEnabled = _opened is not null && Read() != _opened;
+
+    private void UndoGlow()
+    {
+        if (_opened is not { } then)
+        {
+            return;
+        }
+        if (_skillDefaults is { } own)
+        {
+            (own.GlowColor, own.GlowOnSkipOnly, own.GlowUntilUsed, own.GlowUntilUsedLimitSeconds) =
+                (then.Color!, then.SkipOnly, then.UntilUsed, then.Limit);
+        }
+        ResetTo(s =>
+        {
+            s.GlowStyle = then.Style;
+            s.FlashMilliseconds = then.Length;
+            s.FlashIntensity = then.Strength;
+            s.GlowStopFadeMilliseconds = then.Fade;
+        });
+    }
+
+    private sealed record GlowValues(
+        GlowStyle Style, int Length, double Strength, int Fade, string? Color, bool SkipOnly, bool UntilUsed, int Limit);
+
+    // Colour, "When", "Lasts" and the slider that goes with it: as on a skill, in the same order.
     private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
     {
         var colour = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-        colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 105) { VerticalAlignment = VerticalAlignment.Center });
-        var when = Choices("Glow when", "Off cooldown", "Only on a cooldown skip", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
-        var stops = Choices("Stops", "After a time", "When you use it", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
+        colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 78) { VerticalAlignment = VerticalAlignment.Center });
+        var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
+        var stops = Choices("Lasts", "Set time", "Until used", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
         var limit = Slider(5, 180, 5, "Stops at the latest after this long, in case the use wasn't seen.");
         limit.ValueChanged += (_, _) => own.GlowUntilUsedLimitSeconds = (int)limit.Value;
         var limitRow = SliderRow("At most", limit, v => $"{(int)v} s", out _);
@@ -423,7 +461,9 @@ internal sealed class GlowSettingsCard : AlertCard
             AddApplyButton(stops, GlowSetting.Stops, applyToAll);
             AddApplyButton(limitRow, GlowSetting.Limit, applyToAll);
         }
-        foreach (var row in new UIElement[] { colour, when, stops, lengthRow, limitRow })
+        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(78, 0, 0, 6) };
+        note.SetResourceReference(FrameworkElement.StyleProperty, "Muted");
+        foreach (var row in new UIElement[] { colour, when, stops, note, lengthRow, limitRow })
         {
             rows.Children.Add(row);
         }
@@ -437,6 +477,7 @@ internal sealed class GlowSettingsCard : AlertCard
             lengthRow.Visibility = own.GlowUntilUsed ? Visibility.Collapsed : Visibility.Visible;
             limitRow.Visibility = own.GlowUntilUsed ? Visibility.Visible : Visibility.Collapsed;
             DrawPreview(Current);
+            ShowUndo();
         };
         void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => _showSkillDefaults();
         Loaded += (_, _) =>
@@ -474,7 +515,7 @@ internal sealed class GlowSettingsCard : AlertCard
     /// <summary>"Apply to all" at the end of a row; it says "Applied" for a moment, as the skills' cards may be closed.</summary>
     private void AddApplyButton(Grid row, GlowSetting setting, Action<GlowSetting> applyToAll)
     {
-        const string label = "Apply to all";
+        const string label = "All";
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         Button button = null!;
         button = SettingsUi.Button(
@@ -482,11 +523,11 @@ internal sealed class GlowSettingsCard : AlertCard
             () =>
             {
                 applyToAll(setting);
-                button.Content = "Applied";
+                button.Content = "✓";
                 timer.Stop();
                 timer.Start();
             },
-            "Give every skill on this page this value.");
+            "Apply to all: give every skill on this page this value.");
         timer.Tick += (_, _) =>
         {
             timer.Stop();
@@ -495,7 +536,7 @@ internal sealed class GlowSettingsCard : AlertCard
         button.Margin = new Thickness(8, 0, 0, 0);
         button.Padding = new Thickness(8, 1, 8, 2);
         button.FontSize = 11;
-        button.MinWidth = 82;
+        button.MinWidth = 40;
         button.VerticalAlignment = VerticalAlignment.Center;
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(button, row.ColumnDefinitions.Count - 1);
@@ -521,6 +562,8 @@ internal sealed class GlowSettingsCard : AlertCard
 
     internal TextBlock GlowStopFadeValue { get; }
 
+    internal Button Undo { get; }
+
     internal Button Reset { get; }
 
     protected override void Load(AlertSettings value)
@@ -538,6 +581,7 @@ internal sealed class GlowSettingsCard : AlertCard
         var seconds = (value.FlashMilliseconds / 1000.0).ToString("0.##", CultureInfo.InvariantCulture);
         Summary.Text = $"{style}, {seconds} s, {Percent(value.FlashIntensity)}";
         DrawPreview(value);
+        ShowUndo();
     }
 
     private static string Percent(double value) => $"{(int)Math.Round(value * 100)}%";

@@ -20,6 +20,11 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 {
     public const string DefaultName = "Skill";
 
+    public const double DefaultBorderIntensity = 0.7;
+    public const int DefaultBorderMilliseconds = 1000;
+    public const int MinBorderMilliseconds = 200;
+    public const int MaxBorderMilliseconds = 3000;
+
     private string _id = "";
     private string _name = DefaultName;
     private bool _enabled = true;
@@ -38,6 +43,14 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private GlowStyle? _glowStyle;
     private bool _glowUntilUsed;
     private bool _glowOnSkipOnly;
+    private bool _borderGlow;
+    private bool _borderOnSkipOnly = true;
+    private string _borderColor = AlertColor.DefaultGlow.ToHex();
+    private double _borderIntensity = DefaultBorderIntensity;
+    private int _borderMilliseconds = DefaultBorderMilliseconds;
+    private BorderColorChoice? _borderColorChoice;
+    private bool _borderInBurst;
+    private bool _borderInMiniBurst;
     private QuickslotSlot? _slot;
     private SkillIcon? _icon;
     private string _status = "";
@@ -179,6 +192,88 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             value, SkillNotifierSettings.MinGlowUntilUsedLimitSeconds, SkillNotifierSettings.MaxGlowUntilUsedLimitSeconds));
     }
 
+    /// <summary>Flash the edges of the whole game screen, with or without the cell <see cref="Glow"/>.</summary>
+    public bool BorderGlow
+    {
+        get => _borderGlow;
+        set => Set(ref _borderGlow, value);
+    }
+
+    /// <summary>True (default): the screen border shows only on a cooldown skip. False: every time the skill is ready.</summary>
+    public bool BorderOnSkipOnly
+    {
+        get => _borderOnSkipOnly;
+        set => Set(ref _borderOnSkipOnly, value);
+    }
+
+    /// <summary>The screen border's colour as <c>#RRGGBB</c>; text that isn't a colour keeps the old one.</summary>
+    public string BorderColor
+    {
+        get => _borderColor;
+        set
+        {
+            if (AlertColor.TryParse(value, out var color))
+            {
+                Set(ref _borderColor, color.ToHex());
+            }
+        }
+    }
+
+    public double BorderIntensity
+    {
+        get => _borderIntensity;
+        set => Set(ref _borderIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _borderIntensity);
+    }
+
+    public int BorderMilliseconds
+    {
+        get => _borderMilliseconds;
+        set => Set(ref _borderMilliseconds, Math.Clamp(value, MinBorderMilliseconds, MaxBorderMilliseconds));
+    }
+
+    /// <summary>Limit the screen border to the burst. With neither this nor mini burst, it shows any time.</summary>
+    public bool BorderInBurst
+    {
+        get => _borderInBurst;
+        set => Set(ref _borderInBurst, value);
+    }
+
+    /// <summary>Limit the screen border to the mini burst (with <see cref="BorderInBurst"/>: either of the two).</summary>
+    public bool BorderInMiniBurst
+    {
+        get => _borderInMiniBurst;
+        set => Set(ref _borderInMiniBurst, value);
+    }
+
+    /// <summary><see cref="BorderColor"/> as the colour controls take it.</summary>
+    [JsonIgnore]
+    public IGlowColorChoice BorderColorOptions => _borderColorChoice ??= new BorderColorChoice(this);
+
+    private sealed class BorderColorChoice : IGlowColorChoice
+    {
+        private readonly WatchedSkill _skill;
+
+        public BorderColorChoice(WatchedSkill skill)
+        {
+            _skill = skill;
+            skill.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(BorderColor))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IGlowColorChoice.GlowColor)));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public string GlowColor
+        {
+            get => _skill.BorderColor;
+            set => _skill.BorderColor = value;
+        }
+    }
+
     /// <summary>A separate copy with the same saved values.</summary>
     internal WatchedSkill Clone()
     {
@@ -206,6 +301,13 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         GlowUntilUsedSeconds = from.GlowUntilUsedSeconds;
         GlowUntilUsed = from.GlowUntilUsed;
         GlowOnSkipOnly = from.GlowOnSkipOnly;
+        BorderGlow = from.BorderGlow;
+        BorderOnSkipOnly = from.BorderOnSkipOnly;
+        BorderColor = from.BorderColor;
+        BorderIntensity = from.BorderIntensity;
+        BorderMilliseconds = from.BorderMilliseconds;
+        BorderInBurst = from.BorderInBurst;
+        BorderInMiniBurst = from.BorderInMiniBurst;
         Slot = from.Slot;
         Icon = from.Icon;
     }
@@ -347,6 +449,11 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private string _defaultColor = AlertColor.DefaultGlow.ToHex();
     private bool _defaultOnSkipOnly;
     private bool _defaultUntilUsed;
+    private string _screenGlowColor = AlertColor.DefaultGlow.ToHex();
+    private bool _screenGlowOnSkipOnly = true;
+    private double _screenGlowIntensity = WatchedSkill.DefaultBorderIntensity;
+    private int _screenGlowMilliseconds = WatchedSkill.DefaultBorderMilliseconds;
+    private ScreenGlowColorChoice? _screenGlowColorChoice;
 
     /// <summary>How many colours picked on the wheel are offered again.</summary>
     public const int MaxRecentColors = 3;
@@ -370,6 +477,63 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         get => _defaultUntilUsed;
         set => SetDefault(ref _defaultUntilUsed, value, nameof(GlowUntilUsed));
+    }
+
+    /// <summary>The screen glow colour a new skill starts with.</summary>
+    public string ScreenGlowColor
+    {
+        get => _screenGlowColor;
+        set => SetDefault(ref _screenGlowColor, AlertColor.ParseOr(value, AlertColor.DefaultGlow).ToHex(), nameof(ScreenGlowColor));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderOnSkipOnly"/>.</summary>
+    public bool ScreenGlowOnSkipOnly
+    {
+        get => _screenGlowOnSkipOnly;
+        set => SetDefault(ref _screenGlowOnSkipOnly, value, nameof(ScreenGlowOnSkipOnly));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderIntensity"/>.</summary>
+    public double ScreenGlowIntensity
+    {
+        get => _screenGlowIntensity;
+        set => SetDefault(ref _screenGlowIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _screenGlowIntensity, nameof(ScreenGlowIntensity));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderMilliseconds"/>.</summary>
+    public int ScreenGlowMilliseconds
+    {
+        get => _screenGlowMilliseconds;
+        set => SetDefault(ref _screenGlowMilliseconds, Math.Clamp(value, WatchedSkill.MinBorderMilliseconds, WatchedSkill.MaxBorderMilliseconds), nameof(ScreenGlowMilliseconds));
+    }
+
+    /// <summary><see cref="ScreenGlowColor"/> as the colour controls take it.</summary>
+    [JsonIgnore]
+    public IGlowColorChoice ScreenGlowColorOptions => _screenGlowColorChoice ??= new ScreenGlowColorChoice(this);
+
+    private sealed class ScreenGlowColorChoice : IGlowColorChoice
+    {
+        private readonly SkillNotifierSettings _settings;
+
+        public ScreenGlowColorChoice(SkillNotifierSettings settings)
+        {
+            _settings = settings;
+            settings.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ScreenGlowColor))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IGlowColorChoice.GlowColor)));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public string GlowColor
+        {
+            get => _settings.ScreenGlowColor;
+            set => _settings.ScreenGlowColor = value;
+        }
     }
 
     private void SetDefault<T>(ref T field, T value, string property)
@@ -415,6 +579,25 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public SkillNotifierSettings()
     {
         _skills.CollectionChanged += OnSkillsChanged;
+        Burst.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Burst)));
+        MiniBurst.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MiniBurst)));
+    }
+
+    private readonly BurstSettings _burst = new();
+    private readonly BurstSettings _miniBurst = new() { Seconds = BurstSettings.DefaultMiniSeconds };
+
+    /// <summary>The character's burst. The instance stays the same; setting it takes the other's values.</summary>
+    public BurstSettings Burst
+    {
+        get => _burst;
+        set => _burst.CopyFrom(value);
+    }
+
+    /// <summary>The character's mini burst, as <see cref="Burst"/>.</summary>
+    public BurstSettings MiniBurst
+    {
+        get => _miniBurst;
+        set => _miniBurst.CopyFrom(value);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -581,6 +764,10 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             GlowColor = GlowColor,
             GlowOnSkipOnly = GlowOnSkipOnly,
             GlowUntilUsed = GlowUntilUsed,
+            BorderColor = ScreenGlowColor,
+            BorderOnSkipOnly = ScreenGlowOnSkipOnly,
+            BorderIntensity = ScreenGlowIntensity,
+            BorderMilliseconds = ScreenGlowMilliseconds,
         };
         NextSkillNumber = number + 1;
         _skills.Add(skill);
@@ -602,6 +789,12 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         GlowColor = other.GlowColor;
         GlowOnSkipOnly = other.GlowOnSkipOnly;
         GlowUntilUsed = other.GlowUntilUsed;
+        ScreenGlowColor = other.ScreenGlowColor;
+        ScreenGlowOnSkipOnly = other.ScreenGlowOnSkipOnly;
+        ScreenGlowIntensity = other.ScreenGlowIntensity;
+        ScreenGlowMilliseconds = other.ScreenGlowMilliseconds;
+        Burst = other.Burst;
+        MiniBurst = other.MiniBurst;
         Presets = other.Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills.Select(Copy).ToList() }).ToList();
         ActivePreset = other.ActivePreset;
         Replace(other.Skills.Select(Copy).ToList());
@@ -689,6 +882,14 @@ public sealed class SkillNotifierSharedSettings
     public bool GlowOnSkipOnly { get; set; }
 
     public bool GlowUntilUsed { get; set; }
+
+    public string ScreenGlowColor { get; set; } = AlertColor.DefaultGlow.ToHex();
+
+    public bool ScreenGlowOnSkipOnly { get; set; } = true;
+
+    public double ScreenGlowIntensity { get; set; } = WatchedSkill.DefaultBorderIntensity;
+
+    public int ScreenGlowMilliseconds { get; set; } = WatchedSkill.DefaultBorderMilliseconds;
 }
 
 /// <summary>One character's watched skills: the chosen preset's, and the other presets.</summary>
@@ -699,4 +900,8 @@ public sealed class SkillNotifierCharacterSettings
     public List<SkillPreset> Presets { get; set; } = [];
 
     public int ActivePreset { get; set; }
+
+    public BurstSettings Burst { get; set; } = new();
+
+    public BurstSettings MiniBurst { get; set; } = new() { Seconds = BurstSettings.DefaultMiniSeconds };
 }

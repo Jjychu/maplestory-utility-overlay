@@ -679,6 +679,24 @@ public class AlertWindowAndSettingsViewTests
     }
 
     [Fact]
+    public void Undo_glow_goes_back_to_how_the_card_was_opened()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var view = new GlowSettingsCard(settings, new FakeAlertServices(), () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
+            Assert.False(view.Undo.IsEnabled);
+
+            view.FlashMilliseconds.Value = 2500;
+            Assert.True(view.Undo.IsEnabled);
+            view.Undo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+            Assert.Equal((new AlertSettings().FlashMilliseconds, "3 s"), (settings.Get<AlertSettings>().FlashMilliseconds, view.GlowLengthValue.Text));
+            Assert.False(view.Undo.IsEnabled);
+        });
+    }
+
+    [Fact]
     public void Each_card_resets_only_its_own_settings()
     {
         StaThread.Run(() =>

@@ -24,10 +24,14 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly IAlertServices? _alerts;
     private readonly ICharacterData? _character;
     private readonly IAppActions _actions;
+    private readonly ITemplateImages? _icons;
     private bool _fillingPresets;
     private bool _realigning;
     private bool _showingDefaults;
     private WatchedSkill? _selected;
+
+    // Which alert's settings are open: kept when another skill is picked.
+    private string _tab = "Banner";
 
     // What "Undo changes" goes back to: the settings as they were when this page was made (or the character switched).
     private SkillNotifierSettings _opened = new();
@@ -39,7 +43,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly Dictionary<WatchedSkill, WatchedSkill> _openedSkills = [];
 
     public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test, IQuickslots? quickslots = null,
-        ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null)
+        ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null,
+        ITemplateImages? icons = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _test = test ?? throw new ArgumentNullException(nameof(test));
@@ -47,6 +52,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         _alerts = alerts;
         _character = character;
         _actions = actions ?? NoAppActions.Instance;
+        _icons = icons;
         InitializeComponent();
         DataContext = settings;
         RememberForUndo();
@@ -58,6 +64,19 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             SharedSection.AddHandler(used, DefaultsUsed(used), handledEventsToo: true);
         }
+        // Side by side when there's room, one under the other when the window is small.
+        DefaultsColumns.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged)
+            {
+                return;
+            }
+            var narrow = e.NewSize.Width < 700;
+            DefaultsGap.Width = new GridLength(narrow ? 0 : 8);
+            DefaultsRight.Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            Grid.SetColumn(GlowHost, narrow ? 0 : 2);
+            Grid.SetRow(GlowHost, narrow ? 1 : 0);
+        };
         DefaultsButton.Visibility = BannerHost.Content is null && GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
 
         // Subscribed only while shown: the module and the App outlive every copy of this page.
@@ -133,6 +152,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         BannerHost.Content = _alerts?.CreateBannerSettingsView();
         GlowHost.Content = _alerts?.CreateGlowSettingsView(Settings, ApplyToAll);
+        ScreenGlowHost.Content = new ScreenGlowDefaultsCard(Settings, _alerts, ApplyScreenGlowToAll);
     }
 
     private Delegate DefaultsUsed(RoutedEvent used)
@@ -167,6 +187,12 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.GlowColor,
         Settings.GlowOnSkipOnly,
         Settings.GlowUntilUsed,
+        Settings.ScreenGlowColor,
+        Settings.ScreenGlowOnSkipOnly,
+        Settings.ScreenGlowIntensity,
+        Settings.ScreenGlowMilliseconds,
+        Settings.Burst,
+        Settings.MiniBurst,
     });
 
     private void ShowUndo()
@@ -284,6 +310,32 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         detail.DataContext = _selected;
         DetailHost.Content = detail;
+        if (LogicalTreeHelper.FindLogicalNode(detail, _tab + "Tab") is RadioButton tab)
+        {
+            tab.IsChecked = true;
+        }
+        ShowTab(detail);
+    }
+
+    private void ShowTab(DependencyObject detail)
+    {
+        foreach (var name in new[] { "Banner", "Sound", "Glow", "Border" })
+        {
+            if (LogicalTreeHelper.FindLogicalNode(detail, name + "Panel") is UIElement panel)
+            {
+                // Hidden, not collapsed: the box stays as tall as the tallest of the four, so switching doesn't move things.
+                panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
+            }
+        }
+    }
+
+    private void OnAlertTabChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string tab } && DetailHost.Content is DependencyObject detail)
+        {
+            _tab = tab;
+            ShowTab(detail);
+        }
     }
 
     private void DrawBar()
@@ -406,7 +458,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnDefaultsClick(object sender, RoutedEventArgs e)
     {
-        MoreMenu.IsOpen = false;
         _showingDefaults = true;
         Refresh();
     }
@@ -498,6 +549,29 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
+
+    /// <summary>Copies one of the screen glow defaults to every skill on the page.</summary>
+    internal void ApplyScreenGlowToAll(ScreenGlowSetting setting)
+    {
+        foreach (var skill in Settings.Skills.ToList())
+        {
+            switch (setting)
+            {
+                case ScreenGlowSetting.Color:
+                    skill.BorderColor = Settings.ScreenGlowColor;
+                    break;
+                case ScreenGlowSetting.When:
+                    skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;
+                    break;
+                case ScreenGlowSetting.Length:
+                    skill.BorderMilliseconds = Settings.ScreenGlowMilliseconds;
+                    break;
+                case ScreenGlowSetting.Strength:
+                    skill.BorderIntensity = Settings.ScreenGlowIntensity;
+                    break;
+            }
+        }
+    }
 
     private async void OnAddClick(object sender, RoutedEventArgs e)
     {
@@ -662,6 +736,30 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
             host.Content = _alerts?.CreateSoundOptions(skill);
+        }
+    }
+
+    private void OnBorderColorHostLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        {
+            host.Content = _alerts?.CreateColorOptions(skill.BorderColorOptions, Settings);
+        }
+    }
+
+    private void OnEditBannerClick(object sender, RoutedEventArgs e) => _actions.EditLayout();
+
+    private void OnBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: false);
+
+    private void OnMiniBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: true);
+
+    private void FillBurstHost(object sender, bool mini)
+    {
+        if (sender is ContentControl { Content: null } host)
+        {
+            host.Content = new BurstOptionsView(
+                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
+                BurstSettings.IconId(_character, mini), _icons, _actions);
         }
     }
 

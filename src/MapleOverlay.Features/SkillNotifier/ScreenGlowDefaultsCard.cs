@@ -1,0 +1,213 @@
+﻿using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+
+namespace MapleOverlay.Features.SkillNotifier;
+
+/// <summary>One of the screen glow defaults a skill can be given all at once.</summary>
+internal enum ScreenGlowSetting
+{
+    Color,
+    When,
+    Length,
+    Strength,
+}
+
+/// <summary>
+/// The screen glow's defaults, in the "Defaults" section beside the banner and glow cards: closed a one-line summary and
+/// Test; open the colour, when, length and strength a new skill starts with, each with "All" to give it to every skill.
+/// </summary>
+internal sealed class ScreenGlowDefaultsCard : Expander
+{
+    private const double LabelWidth = 64;
+
+    private readonly SkillNotifierSettings _settings;
+    private readonly TextBlock _summary = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) };
+    private readonly RadioButton _everyTime = Segment("Every time");
+    private readonly RadioButton _skipsOnly = Segment("Skips only");
+    private readonly Slider _length = new()
+    {
+        Minimum = WatchedSkill.MinBorderMilliseconds, Maximum = WatchedSkill.MaxBorderMilliseconds,
+        TickFrequency = 100, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly Slider _strength = new()
+    {
+        Minimum = 0.1, Maximum = 1, TickFrequency = 0.05, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly TextBlock _lengthText = Value();
+    private readonly TextBlock _strengthText = Value();
+    private readonly Button _undo = new() { Content = "Undo screen glow", Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _reset = new() { Content = "Reset screen glow" };
+    private Values? _opened;
+    private bool _filling;
+
+    private sealed record Values(string Color, bool SkipOnly, double Strength, int Length);
+
+    public ScreenGlowDefaultsCard(SkillNotifierSettings settings, IAlertServices? alerts, Action<ScreenGlowSetting> applyToAll)
+    {
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        ArgumentNullException.ThrowIfNull(applyToAll);
+        SetResourceReference(StyleProperty, "CardExpander");
+
+        _summary.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        var test = new Button { Content = "Test", Margin = new Thickness(0) };
+        test.Click += (_, _) => alerts?.Flash.FlashBorder(
+            AlertColor.ParseOr(_settings.ScreenGlowColor, AlertColor.DefaultGlow), _settings.ScreenGlowIntensity,
+            TimeSpan.FromMilliseconds(_settings.ScreenGlowMilliseconds));
+        DockPanel.SetDock(test, Dock.Right);
+        Header = new DockPanel
+        {
+            Children = { test, new TextBlock { Text = "Screen glow", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _summary },
+        };
+
+        var rows = new StackPanel();
+        if (alerts?.CreateColorOptions(_settings.ScreenGlowColorOptions, _settings) is FrameworkElement colour)
+        {
+            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(colour);
+            AddApply(row, 1, ScreenGlowSetting.Color, applyToAll);
+            rows.Children.Add(row);
+        }
+
+        _everyTime.Click += (_, _) => _settings.ScreenGlowOnSkipOnly = false;
+        _skipsOnly.Click += (_, _) => _settings.ScreenGlowOnSkipOnly = true;
+        rows.Children.Add(Row("When", new WrapPanel { Children = { _everyTime, _skipsOnly } }, null, ScreenGlowSetting.When, applyToAll));
+
+        _length.ValueChanged += (_, _) =>
+        {
+            if (!_filling)
+            {
+                _settings.ScreenGlowMilliseconds = (int)_length.Value;
+            }
+        };
+        _strength.ValueChanged += (_, _) =>
+        {
+            if (!_filling)
+            {
+                _settings.ScreenGlowIntensity = _strength.Value;
+            }
+        };
+        rows.Children.Add(Row("Length", _length, _lengthText, ScreenGlowSetting.Length, applyToAll));
+        rows.Children.Add(Row("Strength", _strength, _strengthText, ScreenGlowSetting.Strength, applyToAll));
+
+        _undo.ToolTip = "Back to how these were when you opened them. Skills you already have keep their own.";
+        _undo.Click += (_, _) => Undo();
+        _reset.ToolTip = "Back to the starting screen glow settings. Skills you already have keep their own.";
+        _reset.Click += (_, _) => Reset();
+        rows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { _undo, _reset } });
+        Content = rows;
+
+        _opened = Read();
+        Refresh();
+        // The settings change from elsewhere too (undo all, another character).
+        Loaded += (_, _) =>
+        {
+            _settings.PropertyChanged -= OnChanged;
+            _settings.PropertyChanged += OnChanged;
+            Refresh();
+        };
+        Unloaded += (_, _) => _settings.PropertyChanged -= OnChanged;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                _opened = Read();
+                Refresh();
+            }
+        };
+    }
+
+    private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Refresh();
+
+    private Values Read() => new(
+        _settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds);
+
+    private void Refresh()
+    {
+        _filling = true;
+        (_everyTime.IsChecked, _skipsOnly.IsChecked) = (!_settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowOnSkipOnly);
+        _length.Value = _settings.ScreenGlowMilliseconds;
+        _strength.Value = _settings.ScreenGlowIntensity;
+        _filling = false;
+        _lengthText.Text = $"{_settings.ScreenGlowMilliseconds} ms";
+        _strengthText.Text = $"{(int)Math.Round(_settings.ScreenGlowIntensity * 100)}%";
+        _summary.Text = $"{_settings.ScreenGlowMilliseconds / 1000.0:0.##} s, {_strengthText.Text}";
+        _undo.IsEnabled = _opened is not null && Read() != _opened;
+    }
+
+    private void Undo()
+    {
+        if (_opened is { } then)
+        {
+            (_settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds) =
+                (then.Color, then.SkipOnly, then.Strength, then.Length);
+            Refresh();
+        }
+    }
+
+    private void Reset()
+    {
+        (_settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds) =
+            (AlertColor.DefaultGlow.ToHex(), true, WatchedSkill.DefaultBorderIntensity, WatchedSkill.DefaultBorderMilliseconds);
+        Refresh();
+    }
+
+    // "Label  control  [value]  [All]"
+    private static Grid Row(string label, FrameworkElement control, TextBlock? value, ScreenGlowSetting setting, Action<ScreenGlowSetting> applyToAll)
+    {
+        var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(control, 1);
+        control.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(control);
+        if (value is not null)
+        {
+            Grid.SetColumn(value, 2);
+            row.Children.Add(value);
+        }
+        AddApply(row, 3, setting, applyToAll);
+        return row;
+    }
+
+    private static void AddApply(Grid row, int column, ScreenGlowSetting setting, Action<ScreenGlowSetting> applyToAll)
+    {
+        const string label = "All";
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        var button = new Button
+        {
+            Content = label, FontSize = 11, MinWidth = 40, Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(8, 1, 8, 2),
+            VerticalAlignment = VerticalAlignment.Center, ToolTip = "Apply to all: give every skill this value.",
+        };
+        button.Click += (_, _) =>
+        {
+            applyToAll(setting);
+            button.Content = "\u2713";
+            timer.Stop();
+            timer.Start();
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            button.Content = label;
+        };
+        Grid.SetColumn(button, column);
+        row.Children.Add(button);
+    }
+
+    private static TextBlock Value() => new() { MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+
+    private static RadioButton Segment(string text)
+    {
+        var button = new RadioButton { Content = text };
+        button.SetResourceReference(StyleProperty, "Segment");
+        return button;
+    }
+}

@@ -29,7 +29,6 @@ internal sealed class AppearanceSettingsView : StackPanel
         ArgumentNullException.ThrowIfNull(settings);
         Choice = new AccentChoice(settings);
         Children.Add(new ColorOptionsView(Choice, Choice, presets: Presets));
-        Children.Add(SettingsUi.Note("The colour of switches, selected buttons and highlights in MapleOverlay's windows."));
     }
 
     internal AccentChoice Choice { get; }

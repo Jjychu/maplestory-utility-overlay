@@ -20,4 +20,14 @@ internal sealed class CellGlowGate(IFlashService inner, Func<bool> gameOnScreen)
     }
 
     public void Cancel(string skillId) => inner.Cancel(skillId);
+
+    public void FlashBorder(AlertColor color, double intensity, TimeSpan length)
+    {
+        if (gameOnScreen())
+        {
+            inner.FlashBorder(color, intensity, length);
+        }
+    }
+
+    public void CancelBorder() => inner.CancelBorder();
 }

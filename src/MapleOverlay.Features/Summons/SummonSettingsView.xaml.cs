@@ -26,6 +26,9 @@ public partial class SummonSettingsView : UserControl
     private bool _fillingPresets;
     private Summon? _selected;
 
+    // Which section is open: kept when another summon is picked.
+    private string _tab = "When";
+
     // The warning whose tag is open in the slider: -1 none, 0 the first one, n the nth extra one.
     private int _editing = -1;
     private bool _fillingWarning;
@@ -138,8 +141,8 @@ public partial class SummonSettingsView : UserControl
     {
         FillPresets();
         AddButton.IsEnabled = Settings.ClassSummons < SummonSettings.MaxClassSummons;
-        CalibrateButton.Visibility = Settings.Summons.Any(s => s.Enabled) ? Visibility.Visible : Visibility.Collapsed;
-        CalibrateButton.Content = Settings.Summons.Any(s => s.IsMissing) ? "Calibrate the icons" : "Recalibrate icons";
+        // Once every icon is taken, each summon's own "Recalibrate icon" is enough.
+        CalibrateButton.Visibility = Settings.Summons.Any(s => s.IsMissing) ? Visibility.Visible : Visibility.Collapsed;
         if (_character is not null)
         {
             CharacterText.Text = $"Summons of {_character.Name}";
@@ -168,13 +171,34 @@ public partial class SummonSettingsView : UserControl
             var built = (FrameworkElement)((DataTemplate)Resources["SummonDetail"]).LoadContent();
             built.DataContext = _selected;
             DetailHost.Content = built;
+            Part<RadioButton>(_tab + "Tab").IsChecked = true;
+            ShowTab();
         }
         if (_selected is not null)
         {
             var hasSlot = _selected.Slot is not null;
             Part<FrameworkElement>("GlowOptions").Visibility = hasSlot ? Visibility.Visible : Visibility.Collapsed;
             Part<FrameworkElement>("ClearSlotButton").Visibility = hasSlot ? Visibility.Visible : Visibility.Collapsed;
+            Part<Button>("PickSlotButton").Content = hasSlot ? "Change" : "Pick";
             ShowWarnings();
+        }
+    }
+
+    // Hidden, not collapsed: the box stays as tall as the tallest section, so switching doesn't move things.
+    private void ShowTab()
+    {
+        foreach (var name in new[] { "When", "Banner", "Sound", "Glow" })
+        {
+            Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
+        }
+    }
+
+    private void OnAlertTabChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string tab } && DetailHost.Content is not null)
+        {
+            _tab = tab;
+            ShowTab();
         }
     }
 

@@ -68,9 +68,37 @@ public class SettingsLayoutTests
         {
             var settings = new SkillNotifierSettings();
             settings.AddSkill("A skill with a rather long name that the player typed in");
+            settings.Skills[0].BorderGlow = true;
+            settings.Skills[0].BorderInBurst = true;
+            settings.Skills[0].BorderInMiniBurst = true;
             var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: new CardAlerts());
-            Assert.True(AssertFits(view) > 30);
+            view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+            view.Arrange(new Rect(view.DesiredSize));
+            view.UpdateLayout();
+            foreach (var tab in new[] { "Banner", "Sound", "Glow", "Border" })
+            {
+                ((RadioButton)Find(view, tab + "Tab")).IsChecked = true;
+                Assert.True(AssertFits(view) > 20);
+            }
         });
+    }
+
+    private static FrameworkElement Find(DependencyObject root, string name)
+    {
+        var pending = new Stack<DependencyObject>([root]);
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            if (next is FrameworkElement element && element.Name == name)
+            {
+                return element;
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(next); i++)
+            {
+                pending.Push(VisualTreeHelper.GetChild(next, i));
+            }
+        }
+        throw new InvalidOperationException($"No element called {name}.");
     }
 
     [Fact]
@@ -80,9 +108,93 @@ public class SettingsLayoutTests
         {
             var settings = new SummonSettings();
             settings.AddClassSummon("A summon with a rather long name as typed");
+            settings.Summons[0].Slot = new MapleOverlay.Core.QuickslotSlot(0, 3);
+            settings.Summons[0].Glow = true;
+            settings.Summons[0].PlaySound = true;
             var view = new SummonSettingsView(settings, _ => { }, alerts: new CardAlerts());
-            Assert.True(AssertFits(view) > 30);
+            foreach (var tab in new[] { "When", "Banner", "Sound", "Glow" })
+            {
+                view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+                view.Arrange(new Rect(view.DesiredSize));
+                view.UpdateLayout();
+                ((RadioButton)Find(view, tab + "Tab")).IsChecked = true;
+                Assert.True(AssertFits(view) > 20);
+            }
         });
+    }
+
+    [Fact]
+    public void Glow_choices_stay_on_one_line_at_the_smallest_window()
+    {
+        StaThread.Run(() =>
+        {
+            const double smallest = 620; // the page area at the window's MinWidth of 880
+            var settings = new SummonSettings();
+            settings.Summons[0].Slot = new MapleOverlay.Core.QuickslotSlot(0, 3);
+            settings.Summons[0].Glow = true;
+            var view = new SummonSettingsView(settings, _ => { }, alerts: new CardAlerts());
+            view.Measure(new Size(smallest, double.PositiveInfinity));
+            view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
+            view.UpdateLayout();
+            ((RadioButton)Find(view, "GlowTab")).IsChecked = true;
+            view.Measure(new Size(smallest, double.PositiveInfinity));
+            view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
+            view.UpdateLayout();
+
+            foreach (var pair in new[] { ("Each warning", "Off CD"), ("Until recast", "Set time") })
+            {
+                var first = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item1));
+                var second = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item2));
+                var (y1, y2) = (first.TranslatePoint(new Point(), view).Y, second.TranslatePoint(new Point(), view).Y);
+                Assert.True(Math.Abs(y1 - y2) < 1, $"{pair.Item1} and {pair.Item2} are on different lines");
+            }
+        });
+    }
+
+    [Fact]
+    public void Defaults_cards_keep_their_choices_on_one_line_at_the_smallest_window()
+    {
+        StaThread.Run(() =>
+        {
+            const double smallest = 620; // the page area at the window's MinWidth of 880
+            var settings = new SkillNotifierSettings();
+            settings.AddSkill("W");
+            var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: new CardAlerts());
+            view.Measure(new Size(smallest, double.PositiveInfinity));
+            view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
+            view.UpdateLayout();
+            ((Button)Find(view, "DefaultsButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            for (var i = 0; i < 2; i++)
+            {
+                Expand(view);
+                view.Measure(new Size(smallest, double.PositiveInfinity));
+                view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
+                view.UpdateLayout();
+            }
+
+            var every = Descendants(view).OfType<RadioButton>().Where(b => Equals(b.Content, "Every time")).ToList();
+            Assert.True(every.Count >= 1);
+            foreach (var first in every)
+            {
+                var second = Descendants(view).OfType<RadioButton>()
+                    .First(b => Equals(b.Content, "Skips only") && ReferenceEquals(VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(b)), VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(first))));
+                Assert.True(Math.Abs(first.TranslatePoint(new Point(), view).Y - second.TranslatePoint(new Point(), view).Y) < 1);
+            }
+        });
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        var pending = new Stack<DependencyObject>([root]);
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            yield return next;
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(next); i++)
+            {
+                pending.Push(VisualTreeHelper.GetChild(next, i));
+            }
+        }
     }
 
     /// <summary>The fake alerts with the App's real sound and colour controls, so those are measured too.</summary>
@@ -124,7 +236,7 @@ public class SettingsLayoutTests
                 Assert.True(bounds.Right <= NarrowestPage + 0.5, $"{Describe(element)} ends at {bounds.Right:0} of {NarrowestPage}");
                 checkedCount++;
             }
-            if (next is TextBoxBase or ComboBox or Slider)
+            if (next is TextBoxBase or ComboBox or Slider or Border { ClipToBounds: true }) // a clipped preview draws past its box
             {
                 continue; // their insides scroll or overlap by design
             }

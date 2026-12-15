@@ -59,7 +59,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
     public static IReadOnlyList<FatalDisplayModeOption> DisplayModeOptions { get; } =
     [
         new(FatalDisplayMode.AlwaysOn, "Always"),
-        new(FatalDisplayMode.HideWhenStopped, "Until Fatal stops"),
+        new(FatalDisplayMode.HideWhenStopped, "While active"),
         new(FatalDisplayMode.BossFightsOnly, "Boss fights (later)"),
     ];
 

@@ -25,26 +25,38 @@ internal sealed class GeneralSettingsView : StackPanel
         ArgumentNullException.ThrowIfNull(updates);
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(Title));
-        if (appearance is not null)
-        {
-            Children.Add(SettingsUi.Card("Appearance", appearance));
-        }
-        Children.Add(SettingsUi.Card("Overlay", overlay));
+
+        // Collected in two lists only to keep the order below readable.
+        var left = new StackPanel();
+        var right = new StackPanel();
         if (quickMenu is not null)
         {
-            Children.Add(SettingsUi.Card("Quick menu", quickMenu));
+            left.Children.Add(SettingsUi.Card("Quick menu", quickMenu));
         }
-        Children.Add(SettingsUi.Card("Calibration prompt", calibrationPrompt));
-        Children.Add(SettingsUi.Card("Updates", updates));
+        left.Children.Add(SettingsUi.Card("Updates", updates));
+        if (appearance is not null)
+        {
+            right.Children.Add(SettingsUi.Card("Appearance", appearance));
+        }
+        right.Children.Add(SettingsUi.Card("Overlay", overlay));
+        right.Children.Add(SettingsUi.Card("Calibration prompt", calibrationPrompt));
         if (troubleshooting is not null)
         {
-            Children.Add(Card(troubleshooting));
+            right.Children.Add(Card(troubleshooting));
+        }
+
+        // One column, in this order.
+        foreach (var card in left.Children.Cast<UIElement>().Concat(right.Children.Cast<UIElement>()).ToList())
+        {
+            (card is FrameworkElement { Parent: Panel parent } ? parent : null)?.Children.Remove(card);
+            Children.Add(card);
         }
     }
 
     private static Expander Card(Troubleshooting actions)
     {
-        var debug = SettingsUi.Switch("Debug view (boxes and scores over the game)", actions.DebugViewOn(), actions.SetDebugView);
+        var debug = SettingsUi.Switch("Debug view", actions.DebugViewOn(), actions.SetDebugView);
+        debug.ToolTip = "Boxes and scores over the game";
         var panel = new StackPanel
         {
             Children =

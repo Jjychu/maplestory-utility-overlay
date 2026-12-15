@@ -175,7 +175,7 @@ public sealed class HomeStatusTests : IDisposable
     {
         var (text, warning, items) = HomeStatus.Calibration(new CalibrationProfileStore(_root), Visible, "default", Needs);
 
-        Assert.Equal(("Missing: Buff bar, Fatal icon", true), (text, warning));
+        Assert.Equal(("2 missing", true), (text, warning));
         Assert.Equal(
             [("Buff bar", false, false), ("Buff favorites", false, true), ("Fatal icon", false, false)],
             items.Select(i => (i.Name, i.Found, i.Optional)));
@@ -236,7 +236,7 @@ public class RedesignedQuickMenuTests
         var entries = Build();
 
         Assert.Equal(
-            ["Main", "Detection", "Fatal tracker", "Skill notifier", "Summon timers", "Edit layout", "Skills of Main", "Open MapleOverlay"],
+            ["Main", "Detection", "Fatal tracker", "Skill notifier", "Summon timers", "Edit layout", "Calibrate", "Open MapleOverlay"],
             entries.Select(e => e.Text));
         Assert.Equal([true, true, true, true], entries.Where(e => e.Group == QuickMenuContents.Toggles).Select(e => e.IsSwitch));
         Assert.False(entries.Single(e => e.Text == "Edit layout").IsSwitch);
@@ -253,6 +253,7 @@ public class RedesignedQuickMenuTests
         Assert.Equal("Calibrate (needed)", entries[0].Text);
         Assert.Equal("Save debug screenshot", entries[^1].Text);
         Assert.True(entries.Single(e => e.Text == "Main").KeepsOpen);
+        Assert.DoesNotContain(entries, e => e.Text == "Calibrate");
         Assert.DoesNotContain(Build(), e => e.IsWarning || e.Text == "Save debug screenshot");
     }
 }
