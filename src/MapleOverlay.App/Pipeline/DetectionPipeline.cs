@@ -61,7 +61,7 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
                 detector.Process(frame, _events);
                 if (log is not null && detector is QuickslotReadyFlashDetector quickslot)
                 {
-                    log.Record(frame.Timestamp, quickslot.LastCells);
+                    log.Record(frame.Timestamp, quickslot.LastCells, quickslot.Covered);
                 }
                 lock (_failing)
                 {

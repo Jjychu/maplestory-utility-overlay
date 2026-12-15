@@ -39,6 +39,29 @@ internal static class IconOutline
         return count > 0 && dark >= count * DarkShare && border - outline >= (long)Contrast * count;
     }
 
+    /// <summary>
+    /// True if an icon's frame shows at (x, y) or one pixel from it. A computed or boxed cell can be a pixel off the
+    /// game's own, and then one side of an exact check reads the scene beside the icon: black enough against a dark
+    /// map, not against a bright effect. Positions that leave the picture are skipped.
+    /// </summary>
+    public static bool IsNear(ReadOnlySpan<byte> bgra, int stride, int width, int height, int x, int y, int size)
+    {
+        for (var step = 0; step < Nearby.Length; step++)
+        {
+            var (dx, dy) = Nearby[step];
+            if (x + dx >= 0 && y + dy >= 0 && x + dx + size <= width && y + dy + size <= height
+                && IsAt(bgra, stride, x + dx, y + dy, size))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The given position first: it is right far more often than not.
+    private static readonly (int X, int Y)[] Nearby =
+        [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)];
+
     /// <summary>How many icon frames of this size show in the area. Frames that overlap count once.</summary>
     public static int Count(ReadOnlySpan<byte> bgra, int stride, int left, int top, int width, int height, int size)
     {

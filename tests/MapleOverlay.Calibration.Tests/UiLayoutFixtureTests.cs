@@ -37,12 +37,15 @@ public class UiLayoutFixtureTests
         var grid = UiLayout.Quickslots(new PixelSize(image.Width, image.Height), uiScale, new(alignment, columns));
         Assert.NotNull(grid);
 
+        // Exact, except where the scale puts icons across half pixels (1080p Default, 1920x1200).
+        var slack = file.Contains("1080p-default") || file.Contains("1920x1200") ? 1 : 0;
+
         // Both halves on their own, so a wrong pitch or scale can't hide behind a good start.
         foreach (var (from, to) in new[] { (0, columns / 2), (columns / 2, columns) })
         {
             var (dx, dy, score) = BestOffset(image, grid, from, to);
             Assert.True(score >= MinScore, $"columns {from}-{to - 1}: no cells found (score {score:F1})");
-            Assert.True(Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1, $"columns {from}-{to - 1} are off by ({dx}, {dy}) px");
+            Assert.True(Math.Abs(dx) <= slack && Math.Abs(dy) <= slack, $"columns {from}-{to - 1} are off by ({dx}, {dy}) px");
         }
     }
 

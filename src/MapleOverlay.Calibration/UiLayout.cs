@@ -86,8 +86,11 @@ public static class UiLayout
     // 1x distances.
     private const double TopRowAboveBottom = 80;        // top edge of the upper row, from the client's bottom
     private const double RightGap = 3;                  // right-aligned: last cell to the client's right edge
-    private const double LeftStartFromCentre = 111.5;   // left-aligned: first cell, from the horizontal centre
-    private const double LeftStartFromCentre720 = 69.25; // the same on a 1280x720 canvas, where the HUD sits further left
+    private const double LeftStartFromCentre = 112;     // left-aligned: first cell, from the horizontal centre
+    // The same on a 1280x720 canvas, where the HUD sits further left. Drawn 1:1 it lands a 1x pixel short of where
+    // the enlarged one does (709 px at 1280x720, 1420 at 2560x1440 Ideal).
+    private const double LeftStartFromCentre720 = 69;
+    private const double LeftStartFromCentre720Enlarged = 70;
 
     /// <summary>The UI scale for a client size and UI size label, or null for an unknown label.</summary>
     public static double? Scale(PixelSize client, string uiScale) => uiScale switch
@@ -117,10 +120,15 @@ public static class UiLayout
 
         var x = bar.Alignment == QuickslotAlignment.Right
             ? client.Width - (RightGap + CellSize + (bar.Columns - 1) * CellPitch) * s
-            : client.Width / 2.0 + (Is720Canvas(client, s) ? LeftStartFromCentre720 : LeftStartFromCentre) * s;
+            : client.Width / 2.0 + LeftStart(client, s) * s;
         var grid = new QuickslotGrid(s, x, client.Height - TopRowAboveBottom * s, bar.Columns);
         return grid.Bounds.FitsInside(client) ? grid : null;
     }
+
+    private static double LeftStart(PixelSize client, double scale) =>
+        !Is720Canvas(client, scale) ? LeftStartFromCentre
+        : scale > 1 ? LeftStartFromCentre720Enlarged
+        : LeftStartFromCentre720;
 
     // 1280x720 at any UI size, and whole-number enlargements of it (2560x1440 Ideal).
     private static bool Is720Canvas(PixelSize client, double scale) =>
