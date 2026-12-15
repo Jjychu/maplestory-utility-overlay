@@ -120,7 +120,7 @@ public interface IBannerService
 
 /// <summary>
 /// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot
-/// cell (like the Kanna skip effect). Not a full-screen flash. Length and strength come from the alert settings
+/// cell (like the Kanna skip effect). Separate from it, <see cref="FlashBorder"/> flashes the screen's edges. Length and strength come from the alert settings
 /// unless the caller brings its own (<see cref="GlowTuning"/>).
 /// </summary>
 public interface IFlashService
@@ -142,6 +142,16 @@ public interface IFlashService
     /// skill was used. Other glows are untouched; nothing happens if that glow already ended.
     /// </summary>
     void Cancel(string skillId);
+
+    /// <summary>
+    /// Flashes <paramref name="color"/> in from the edges of the whole game screen, leaving the middle clear: in almost
+    /// at once, then fading out over <paramref name="length"/>. A new one replaces the one showing.
+    /// </summary>
+    /// <param name="intensity">Peak opacity, 0.1-1.</param>
+    void FlashBorder(AlertColor color, double intensity, TimeSpan length);
+
+    /// <summary>Ends the screen border flash early with a short fade; nothing happens if none is showing.</summary>
+    void CancelBorder();
 }
 
 /// <summary>Alert sounds. Each thing that makes a sound keeps its own file and volume.</summary>

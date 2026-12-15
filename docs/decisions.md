@@ -12,6 +12,7 @@
 - **Fixed (checked in game by the maintainer):** left-aligned computed quickslot cells were 1 px left at 2560x1440 Ideal (2026-12-14 row).
 - **Fixed (unit-tested, not checked in game):** the bugs from the 2026-12-14 code review and the doubled slot picker (rows dated 2026-12-14).
 - **Built (not checked in game):** S in the quick menu opens a feature's settings.
+- **Built (not checked in game):** the screen border flash for skills ([briefs/screen-border.md](briefs/screen-border.md)).
 - **Next:** check the redesign in game (the checklist's "Redesigned screens" section).
 
 - **Built:** T1 solution skeleton: `MapleOverlay.sln` with App, Core, Capture, Vision, Calibration, Features and one test project each (plus `tests/MapleOverlay.TestSupport`); Core contracts (`IFeatureModule`, `IModuleContext`, `IDetector`, `CapturedFrame`, detector events, UI-thread `EventBus`, `IClock`, calibration requirements); App `ModuleRegistry` with a no-op `Sample` module and an empty window; architecture tests; Windows CI; single-file publish profile. No capture, overlay or detection yet. Golden screenshots for detector tests are in `tests/fixtures/screenshots/` (15 frames at 720p and 1440p, plus 13 layout frames at other sizes added 2026-12-13; see its README).
@@ -294,6 +295,7 @@
 | 2026-12-14 | Once detection pauses, Fatal finishes its countdown and waits to see the buff again | It kept assuming a retrigger and played its sound every 30 s with the game closed | Stopping the countdown at once (the player still wants the running one) |
 | 2026-12-14 | Smaller fixes: one slot picker at a time; a custom sound that fails to decode plays the built-in one; edit layout ends when the game closes; the calibration prompt no longer takes Enter; a doubled key in `settings.json` is treated as a bad file; the game's own window replaces one matched by process name; frames are copied for the ratio check only with a bar set up; the detection log is closed on quit; an open wizard picks up new steps; the Fatal page listens only while shown | From the code review and in-game reports | — |
 | 2026-12-14 | In the quick menu, S on a feature's switch opens that feature's settings | Asked for by the maintainer: a quicker way from the toggle to the page | Space (already picks the row); a settings button on each row |
+| 2026-12-14 | Screen border flash: per skill inside the glow settings, with its own shows-when (skips only by default), colour, strength and length; four edge washes in one click-through window, drawn at 30 fps | Asked for by the maintainer; modelled on a class's skip effect recorded in game (edges flash red, green or purple for under a second) | Sharing the cell glow's colour and timing; a border that stays until the skill is used; four separate edge windows |
 
 ## Known issues
 

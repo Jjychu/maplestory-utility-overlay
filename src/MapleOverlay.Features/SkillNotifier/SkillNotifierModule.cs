@@ -27,6 +27,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>Skills whose glow this module started and hasn't stopped (a glow may also have ended on its own).</summary>
     private readonly HashSet<string> _glowing = new(StringComparer.Ordinal);
     private IModuleContext? _context;
+
+    /// <summary>The skill whose screen border was shown last (it may have ended on its own).</summary>
+    private string? _borderSkill;
     private TimeSpan? _lastSoundAt;
     private bool _loading;
     private bool _seeding;
@@ -196,6 +199,16 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             StopGlow(id);
         }
+        StopBorder();
+    }
+
+    private void StopBorder()
+    {
+        if (_borderSkill is not null)
+        {
+            _borderSkill = null;
+            _context?.Alerts.Flash.CancelBorder();
+        }
     }
 
     private void Alert(WatchedSkill skill, TimeSpan? timestamp, bool skipped = false)
@@ -221,6 +234,14 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             alerts.Flash.Flash(
                 cell, skill.Color, skill.GlowStyle, skill.Id, timestamp is null ? null : GlowLengthFor(skill), tuning);
             _glowing.Add(skill.Id);
+        }
+        var borderDue = timestamp is null || skipped || !skill.BorderOnSkipOnly;
+        if (skill.Glow && skill.BorderGlow && borderDue)
+        {
+            alerts.Flash.FlashBorder(
+                AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity,
+                TimeSpan.FromMilliseconds(skill.BorderMilliseconds));
+            _borderSkill = skill.Id;
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
         if (skill.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
@@ -421,6 +442,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 {
                     StopGlow(id);
                 }
+            }
+            if (_borderSkill is { } border && Settings.Find(border) is not { Enabled: true, Glow: true, BorderGlow: true })
+            {
+                StopBorder();
             }
             RefreshCells();
             QuickslotWatchesChanged?.Invoke(this, EventArgs.Empty);

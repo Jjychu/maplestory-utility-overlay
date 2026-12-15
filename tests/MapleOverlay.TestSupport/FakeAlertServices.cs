@@ -64,6 +64,15 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     void IFlashService.Cancel(string skillId) => CancelledGlows.Add(skillId);
 
+    /// <summary>Every screen border asked for.</summary>
+    public List<(AlertColor Color, double Intensity, TimeSpan Length)> Borders { get; } = [];
+
+    public int CancelledBorders { get; private set; }
+
+    void IFlashService.FlashBorder(AlertColor color, double intensity, TimeSpan length) => Borders.Add((color, intensity, length));
+
+    void IFlashService.CancelBorder() => CancelledBorders++;
+
     /// <summary>The file and volume of every sound, in order.</summary>
     public List<(string? File, double Volume)> PlayedSounds { get; } = [];
 

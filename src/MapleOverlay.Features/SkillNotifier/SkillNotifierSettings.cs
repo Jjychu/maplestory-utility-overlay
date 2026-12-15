@@ -20,6 +20,11 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 {
     public const string DefaultName = "Skill";
 
+    public const double DefaultBorderIntensity = 0.7;
+    public const int DefaultBorderMilliseconds = 1000;
+    public const int MinBorderMilliseconds = 200;
+    public const int MaxBorderMilliseconds = 3000;
+
     private string _id = "";
     private string _name = DefaultName;
     private bool _enabled = true;
@@ -38,6 +43,12 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private GlowStyle? _glowStyle;
     private bool _glowUntilUsed;
     private bool _glowOnSkipOnly;
+    private bool _borderGlow;
+    private bool _borderOnSkipOnly = true;
+    private string _borderColor = AlertColor.DefaultGlow.ToHex();
+    private double _borderIntensity = DefaultBorderIntensity;
+    private int _borderMilliseconds = DefaultBorderMilliseconds;
+    private BorderColorChoice? _borderColorChoice;
     private QuickslotSlot? _slot;
     private SkillIcon? _icon;
     private string _status = "";
@@ -179,6 +190,74 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             value, SkillNotifierSettings.MinGlowUntilUsedLimitSeconds, SkillNotifierSettings.MaxGlowUntilUsedLimitSeconds));
     }
 
+    /// <summary>Flash the edges of the whole game screen too, while <see cref="Glow"/> is on.</summary>
+    public bool BorderGlow
+    {
+        get => _borderGlow;
+        set => Set(ref _borderGlow, value);
+    }
+
+    /// <summary>True (default): the screen border shows only on a cooldown skip. False: every time the skill is ready.</summary>
+    public bool BorderOnSkipOnly
+    {
+        get => _borderOnSkipOnly;
+        set => Set(ref _borderOnSkipOnly, value);
+    }
+
+    /// <summary>The screen border's colour as <c>#RRGGBB</c>; text that isn't a colour keeps the old one.</summary>
+    public string BorderColor
+    {
+        get => _borderColor;
+        set
+        {
+            if (AlertColor.TryParse(value, out var color))
+            {
+                Set(ref _borderColor, color.ToHex());
+            }
+        }
+    }
+
+    public double BorderIntensity
+    {
+        get => _borderIntensity;
+        set => Set(ref _borderIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _borderIntensity);
+    }
+
+    public int BorderMilliseconds
+    {
+        get => _borderMilliseconds;
+        set => Set(ref _borderMilliseconds, Math.Clamp(value, MinBorderMilliseconds, MaxBorderMilliseconds));
+    }
+
+    /// <summary><see cref="BorderColor"/> as the colour controls take it.</summary>
+    [JsonIgnore]
+    public IGlowColorChoice BorderColorOptions => _borderColorChoice ??= new BorderColorChoice(this);
+
+    private sealed class BorderColorChoice : IGlowColorChoice
+    {
+        private readonly WatchedSkill _skill;
+
+        public BorderColorChoice(WatchedSkill skill)
+        {
+            _skill = skill;
+            skill.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(BorderColor))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IGlowColorChoice.GlowColor)));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public string GlowColor
+        {
+            get => _skill.BorderColor;
+            set => _skill.BorderColor = value;
+        }
+    }
+
     /// <summary>A separate copy with the same saved values.</summary>
     internal WatchedSkill Clone()
     {
@@ -206,6 +285,11 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         GlowUntilUsedSeconds = from.GlowUntilUsedSeconds;
         GlowUntilUsed = from.GlowUntilUsed;
         GlowOnSkipOnly = from.GlowOnSkipOnly;
+        BorderGlow = from.BorderGlow;
+        BorderOnSkipOnly = from.BorderOnSkipOnly;
+        BorderColor = from.BorderColor;
+        BorderIntensity = from.BorderIntensity;
+        BorderMilliseconds = from.BorderMilliseconds;
         Slot = from.Slot;
         Icon = from.Icon;
     }

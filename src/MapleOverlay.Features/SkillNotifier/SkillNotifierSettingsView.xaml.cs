@@ -665,6 +665,14 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
+    private void OnBorderColorHostLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        {
+            host.Content = _alerts?.CreateColorOptions(skill.BorderColorOptions, Settings);
+        }
+    }
+
     private void OnColorHostLoaded(object sender, RoutedEventArgs e)
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)

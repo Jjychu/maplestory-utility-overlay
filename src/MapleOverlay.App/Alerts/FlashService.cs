@@ -100,6 +100,7 @@ internal sealed class FlashService : IFlashService
     public static readonly TimeSpan CancelFade = TimeSpan.FromMilliseconds(150);
 
     private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
+    private AlertWindow? _border;
     private readonly Dictionary<string, (ClientRect Target, AlertWindow Window)> _tagged = new(StringComparer.Ordinal);
     private readonly ISettingsSection settings;
     private readonly Func<PixelRect> area;
@@ -162,6 +163,73 @@ internal sealed class FlashService : IFlashService
         });
     }
 
+    public void FlashBorder(AlertColor color, double intensity, TimeSpan length)
+    {
+        dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                FlashBorderCore(color, intensity, length);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Screen border flash failed: {ex.Message}");
+            }
+        });
+    }
+
+    public void CancelBorder()
+    {
+        dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                CancelBorderCore();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Stopping the screen border failed: {ex.Message}");
+            }
+        });
+    }
+
+    private void FlashBorderCore(AlertColor color, double intensity, TimeSpan length)
+    {
+        _border?.Close();
+        _border = null;
+        var bounds = area();
+        if (bounds.IsEmpty)
+        {
+            return;
+        }
+        var root = ScreenBorder.Build(color);
+        root.Opacity = 0;
+        var window = new AlertWindow { Content = root };
+        window.PlaceInPixels(bounds);
+        window.Show();
+        window.PlaceInPixels(bounds); // again after Show, in case the DPI change resized it
+        _border = window;
+        var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()));
+        animation.Completed += (_, _) =>
+        {
+            if (ReferenceEquals(_border, window))
+            {
+                _border = null;
+                window.Close();
+            }
+        };
+        root.BeginAnimation(UIElement.OpacityProperty, animation);
+    }
+
+    private void CancelBorderCore()
+    {
+        if (_border is { } border)
+        {
+            _border = null;
+            FadeAndClose(border);
+        }
+    }
+
     /// <summary>
     /// Fades the glow tagged <paramref name="skillId"/> out over <see cref="GlowCancelFade"/> from wherever it is, then
     /// closes it. It leaves the box's slot at once, so a new glow there isn't affected.
@@ -187,6 +255,7 @@ internal sealed class FlashService : IFlashService
         {
             FadeAndClose(window);
         }
+        CancelBorderCore();
     }
 
     private void FadeAndClose(AlertWindow window)
