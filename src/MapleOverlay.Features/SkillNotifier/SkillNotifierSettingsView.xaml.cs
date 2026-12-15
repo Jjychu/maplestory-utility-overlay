@@ -171,6 +171,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void ShowUndo()
     {
+        if (Settings.IsLoading)
+        {
+            return;
+        }
         // Another character's settings were loaded: undo must never put these into them.
         if (Settings.LoadCount != _openedLoad)
         {

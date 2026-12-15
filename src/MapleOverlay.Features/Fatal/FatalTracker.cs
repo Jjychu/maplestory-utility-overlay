@@ -70,6 +70,12 @@ public sealed class FatalTracker
     }
 
     /// <summary>
+    /// Detection stopped, so it is no longer known whether the buff shows: the running countdown finishes, and
+    /// only seeing the buff again starts another.
+    /// </summary>
+    public void OnSightLost() => IsBuffShowing = false;
+
+    /// <summary>
     /// Moves the tracker to <paramref name="now"/>. Returns true once per cycle, on the update where the
     /// countdown reaches zero.
     /// </summary>

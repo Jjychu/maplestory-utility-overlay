@@ -57,7 +57,7 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
         : CurrentUiScale() == ProfileResolver.UiScales[0] ? "Default ratio, " : "Ideal ratio, ";
 
     // The UI size at the game's current (or last seen) resolution.
-    private string CurrentUiScale()
+    internal string CurrentUiScale()
     {
         var calibration = _calibration.Get<CalibrationSettings>();
         return (ClientSize(_gameWindow.State) ?? _lastSize) is { } size

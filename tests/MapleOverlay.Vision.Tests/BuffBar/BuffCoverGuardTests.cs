@@ -40,6 +40,22 @@ public class BuffCoverGuardTests
         Assert.IsType<BuffDisappeared>(events.Events[^1]);
     }
 
+    [Fact]
+    public void A_cover_long_after_an_earlier_one_is_held_too()
+    {
+        var (detector, clear, covered, events) = Setup();
+
+        detector.Process(Golden.Frame(clear, 0), events);
+        detector.Process(Golden.Frame(covered, 1), events);
+        detector.Process(Golden.Frame(clear, 2), events);
+        foreach (var second in new[] { 40, 41, 42, 43 })
+        {
+            detector.Process(Golden.Frame(covered, second), events);
+        }
+
+        Assert.IsType<BuffAppeared>(Assert.Single(events.Events));
+    }
+
     private static (MapleOverlay.Vision.BuffBar.BuffBarDetector, TemplateImage, TemplateImage, RecordingPublisher) Setup()
     {
         var profile = Golden.Profile(Golden.Profile720);

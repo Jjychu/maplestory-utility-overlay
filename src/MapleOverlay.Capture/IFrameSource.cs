@@ -19,3 +19,10 @@ public interface IFrameSource : IDisposable
     /// </remarks>
     CapturedFrame? TryGetFrame();
 }
+
+/// <summary>A source that holds something open between frames and can let go of it until the next one is asked for.</summary>
+public interface ISuspendableFrameSource : IFrameSource
+{
+    /// <summary>Called on the capture thread when capture stops.</summary>
+    void Suspend();
+}

@@ -521,6 +521,25 @@ public sealed class SummonSettings : IRecentColors
     [JsonIgnore]
     public int LoadCount { get; private set; }
 
+    /// <summary>True while other settings are part way through loading; undo must not look then. Not saved.</summary>
+    [JsonIgnore]
+    public bool IsLoading { get; private set; }
+
+    /// <summary>Loads other settings in through <paramref name="fill"/>, then announces them once all are in place.</summary>
+    internal void Load(Action fill)
+    {
+        IsLoading = true;
+        try
+        {
+            fill();
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+        Raise(nameof(Summons));
+    }
+
     /// <summary>A separate copy of the presets and summons as they are now.</summary>
     internal (List<SummonPreset> Presets, int Active, List<Summon> Summons) Snapshot() =>
         (Copy(_presets), ActivePreset, Summons.Select(s => s.Copy()).ToList());

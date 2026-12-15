@@ -223,6 +223,7 @@ public partial class App : Application
     {
         string Signature() =>
             $"{barSettings.Get<QuickslotBarSettings>().Setup()}|"
+            + $"{_quickslots!.CurrentUiScale()}|{_quickslots.Cell(new QuickslotSlot(0, 0))}|"
             + string.Join(";", watches().Select(w => $"{w.SkillId}:{w.Slot}:{w.Icon?.Width}"))
             + $"|{string.Join(";", countdowns().Watched.Order(StringComparer.Ordinal))}";
         var last = Signature();
