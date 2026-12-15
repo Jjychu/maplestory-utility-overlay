@@ -68,9 +68,37 @@ public class SettingsLayoutTests
         {
             var settings = new SkillNotifierSettings();
             settings.AddSkill("A skill with a rather long name that the player typed in");
+            settings.Skills[0].BorderGlow = true;
+            settings.Skills[0].BorderInBurst = true;
+            settings.Skills[0].BorderInMiniBurst = true;
             var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: new CardAlerts());
-            Assert.True(AssertFits(view) > 30);
+            view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+            view.Arrange(new Rect(view.DesiredSize));
+            view.UpdateLayout();
+            foreach (var tab in new[] { "Banner", "Sound", "Glow", "Border" })
+            {
+                ((RadioButton)Find(view, tab + "Tab")).IsChecked = true;
+                Assert.True(AssertFits(view) > 20);
+            }
         });
+    }
+
+    private static FrameworkElement Find(DependencyObject root, string name)
+    {
+        var pending = new Stack<DependencyObject>([root]);
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            if (next is FrameworkElement element && element.Name == name)
+            {
+                return element;
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(next); i++)
+            {
+                pending.Push(VisualTreeHelper.GetChild(next, i));
+            }
+        }
+        throw new InvalidOperationException($"No element called {name}.");
     }
 
     [Fact]

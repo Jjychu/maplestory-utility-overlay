@@ -30,6 +30,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private bool _showingDefaults;
     private WatchedSkill? _selected;
 
+    // Which alert's settings are open: kept when another skill is picked.
+    private string _tab = "Banner";
+
     // What "Undo changes" goes back to: the settings as they were when this page was made (or the character switched).
     private SkillNotifierSettings _opened = new();
     private string _openedState = "";
@@ -289,6 +292,31 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         detail.DataContext = _selected;
         DetailHost.Content = detail;
+        if (LogicalTreeHelper.FindLogicalNode(detail, _tab + "Tab") is RadioButton tab)
+        {
+            tab.IsChecked = true;
+        }
+        ShowTab(detail);
+    }
+
+    private void ShowTab(DependencyObject detail)
+    {
+        foreach (var name in new[] { "Banner", "Sound", "Glow", "Border" })
+        {
+            if (LogicalTreeHelper.FindLogicalNode(detail, name + "Panel") is UIElement panel)
+            {
+                panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+    }
+
+    private void OnAlertTabChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string tab } && DetailHost.Content is DependencyObject detail)
+        {
+            _tab = tab;
+            ShowTab(detail);
+        }
     }
 
     private void DrawBar()

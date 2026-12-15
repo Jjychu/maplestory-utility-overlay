@@ -38,6 +38,33 @@
             </Setter>
         </Style>
 
+        <!-- One alert in the skill's side list. -->
+        <Style x:Key="AlertTab" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Back" Background="Transparent" CornerRadius="6" Padding="8,6">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Theme.Line}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Theme.Line}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Theme.Line}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- The selected skill. Built fresh for each selection. -->
         <DataTemplate x:Key="SkillDetail">
             <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1"
@@ -81,151 +108,180 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <!-- Banner -->
-                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,8">
-                        <DockPanel>
-                            <CheckBox x:Name="BannerSwitch" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
-                                      IsChecked="{Binding ShowBanner}" ToolTip="Show a banner when this skill is ready" />
-                            <Button x:Name="EditBannerButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,12,0"
-                                    Click="OnEditBannerClick" ToolTip="Move and resize the banner (all skills share it)" />
-                            <TextBlock Text="Banner" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </DockPanel>
-                    </Border>
+                    <!-- The four alerts: a list on the left, the open one's settings on the right. -->
+                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,1,0" Padding="0,0,8,0">
+                                <StackPanel>
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox x:Name="BannerSwitch" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
+                                              Margin="0,0,6,0" ToolTip="Show a banner when this skill is ready" />
+                                    <RadioButton x:Name="BannerTab" Grid.Column="1" GroupName="skill-alert" Tag="Banner" Content="Banner"
+                                                 Style="{StaticResource AlertTab}" Checked="OnAlertTabChecked" />
+                                </Grid>
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox x:Name="SoundSwitch" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
+                                              Margin="0,0,6,0" ToolTip="Play a sound when this skill is ready" />
+                                    <RadioButton x:Name="SoundTab" Grid.Column="1" GroupName="skill-alert" Tag="Sound" Content="Sound"
+                                                 Style="{StaticResource AlertTab}" Checked="OnAlertTabChecked" />
+                                </Grid>
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox x:Name="GlowSwitch" IsChecked="{Binding Glow}" VerticalAlignment="Center"
+                                              Margin="0,0,6,0" ToolTip="Glow around this skill's quickslot when it is ready" />
+                                    <RadioButton x:Name="GlowTab" Grid.Column="1" GroupName="skill-alert" Tag="Glow" Content="Glow"
+                                                 Style="{StaticResource AlertTab}" Checked="OnAlertTabChecked" />
+                                </Grid>
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox x:Name="BorderSwitch" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
+                                              Margin="0,0,6,0" ToolTip="Flash the edges of the whole game screen" />
+                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen border"
+                                                 Style="{StaticResource AlertTab}" Checked="OnAlertTabChecked" />
+                                </Grid>
+                                </StackPanel>
+                            </Border>
+                            <Grid Grid.Column="1" Margin="12,0,0,0">
+                                <StackPanel x:Name="BannerPanel">
+                                    <Button x:Name="EditBannerButton" Content="Edit layout" HorizontalAlignment="Left"
+                                            Click="OnEditBannerClick" ToolTip="Move and resize the banner (all skills share it)" />
+                                    <TextBlock Margin="0,8,0,0" Text="Off. Tick the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                               Visibility="{Binding ShowBanner, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
+                                </StackPanel>
+                                <StackPanel x:Name="SoundPanel">
+                                    <ContentControl Focusable="False" Loaded="OnSoundHostLoaded"
+                                                    Visibility="{Binding PlaySound, Converter={StaticResource Visible}}" />
+                                    <TextBlock Text="Off. Tick the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                               Visibility="{Binding PlaySound, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
+                                </StackPanel>
+                                <StackPanel x:Name="GlowPanel">
+                                    <TextBlock Text="Off. Tick the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                               Visibility="{Binding Glow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
+                                <StackPanel x:Name="GlowOptions" Margin="0"
+                                            Visibility="{Binding Glow, Converter={StaticResource Visible}}">
+                                    <DockPanel>
+                                        <ContentControl DockPanel.Dock="Right" Focusable="False" Loaded="OnPreviewHostLoaded" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <WrapPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Style" Width="90" VerticalAlignment="Center" />
+                                                <ComboBox Width="140" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
+                                                          DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                          SelectedValue="{Binding GlowStyleChoice}" />
+                                            </WrapPanel>
+                                            <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
+                                        </StackPanel>
+                                    </DockPanel>
 
-                    <!-- Sound -->
-                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,8">
-                        <StackPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="SoundSwitch" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
-                                          IsChecked="{Binding PlaySound}" ToolTip="Play a sound when this skill is ready" />
-                                <TextBlock Text="Sound" FontWeight="SemiBold" />
-                            </DockPanel>
-                            <ContentControl Margin="0,6,0,0" Focusable="False" Loaded="OnSoundHostLoaded"
-                                            Visibility="{Binding PlaySound, Converter={StaticResource Visible}}" />
-                        </StackPanel>
-                    </Border>
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <TextBlock Text="Glow when" Width="90" VerticalAlignment="Center" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
+                                                     IsChecked="{Binding GlowOnSkipOnly, Converter={StaticResource Not}}" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Only on a cooldown skip"
+                                                     IsChecked="{Binding GlowOnSkipOnly}"
+                                                     ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." />
+                                    </WrapPanel>
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <TextBlock Text="Stops" Width="90" VerticalAlignment="Center" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="After a time"
+                                                     IsChecked="{Binding GlowUntilUsed, Converter={StaticResource Not}}" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="When you use it"
+                                                     IsChecked="{Binding GlowUntilUsed}" />
+                                    </WrapPanel>
 
-                    <!-- Glow -->
-                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
-                        <StackPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="GlowSwitch" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
-                                          IsChecked="{Binding Glow}" ToolTip="Glow around this skill's quickslot when it is ready" />
-                                <TextBlock Text="Glow" FontWeight="SemiBold" />
-                            </DockPanel>
-                            <StackPanel x:Name="GlowOptions" Margin="0,4,0,0"
-                                        Visibility="{Binding Glow, Converter={StaticResource Visible}}">
-                                <DockPanel>
-                                    <ContentControl DockPanel.Dock="Right" Focusable="False" Loaded="OnPreviewHostLoaded" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <WrapPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Style" Width="90" VerticalAlignment="Center" />
-                                            <ComboBox Width="230" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
-                                                      DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                      SelectedValue="{Binding GlowStyleChoice}" />
-                                        </WrapPanel>
-                                        <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
-                                    </StackPanel>
-                                </DockPanel>
+                                    <DockPanel x:Name="LengthRow" Margin="0,0,0,4"
+                                               Visibility="{Binding GlowUntilUsed, Converter={StaticResource Not}, ConverterParameter=Visibility}">
+                                        <TextBlock Text="Length" Width="90" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding GlowMilliseconds, StringFormat='{}{0} ms'}" />
+                                        <Slider Minimum="100" Maximum="10000" TickFrequency="50" IsSnapToTickEnabled="True"
+                                                Value="{Binding GlowMilliseconds}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel x:Name="LimitRow" Margin="0,0,0,4"
+                                               Visibility="{Binding GlowUntilUsed, Converter={StaticResource Visible}}"
+                                               ToolTip="Stops at the latest after this long, in case the use wasn't seen">
+                                        <TextBlock Text="At most" Width="90" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding GlowUntilUsedSeconds, StringFormat='{}{0} s'}" />
+                                        <Slider Minimum="5" Maximum="180" TickFrequency="5" IsSnapToTickEnabled="True"
+                                                Value="{Binding GlowUntilUsedSeconds}" VerticalAlignment="Center" />
+                                    </DockPanel>
 
-                                <WrapPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Glow when" Width="90" VerticalAlignment="Center" />
-                                    <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
-                                                 IsChecked="{Binding GlowOnSkipOnly, Converter={StaticResource Not}}" />
-                                    <RadioButton Style="{DynamicResource Segment}" Content="Only on a cooldown skip"
-                                                 IsChecked="{Binding GlowOnSkipOnly}"
-                                                 ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." />
-                                </WrapPanel>
-                                <WrapPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Stops" Width="90" VerticalAlignment="Center" />
-                                    <RadioButton Style="{DynamicResource Segment}" Content="After a time"
-                                                 IsChecked="{Binding GlowUntilUsed, Converter={StaticResource Not}}" />
-                                    <RadioButton Style="{DynamicResource Segment}" Content="When you use it"
-                                                 IsChecked="{Binding GlowUntilUsed}" />
-                                </WrapPanel>
-
-                                <DockPanel x:Name="LengthRow" Margin="0,0,0,4"
-                                           Visibility="{Binding GlowUntilUsed, Converter={StaticResource Not}, ConverterParameter=Visibility}">
-                                    <TextBlock Text="Length" Width="90" VerticalAlignment="Center" />
-                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                               Text="{Binding GlowMilliseconds, StringFormat='{}{0} ms'}" />
-                                    <Slider Minimum="100" Maximum="10000" TickFrequency="50" IsSnapToTickEnabled="True"
-                                            Value="{Binding GlowMilliseconds}" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <DockPanel x:Name="LimitRow" Margin="0,0,0,4"
-                                           Visibility="{Binding GlowUntilUsed, Converter={StaticResource Visible}}"
-                                           ToolTip="Stops at the latest after this long, in case the use wasn't seen">
-                                    <TextBlock Text="At most" Width="90" VerticalAlignment="Center" />
-                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                               Text="{Binding GlowUntilUsedSeconds, StringFormat='{}{0} s'}" />
-                                    <Slider Minimum="5" Maximum="180" TickFrequency="5" IsSnapToTickEnabled="True"
-                                            Value="{Binding GlowUntilUsedSeconds}" VerticalAlignment="Center" />
-                                </DockPanel>
-
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="Strength" Width="90" VerticalAlignment="Center" />
-                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                               Text="{Binding GlowIntensity, StringFormat=P0}" />
-                                    <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                            Value="{Binding GlowIntensity}" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <DockPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Fade when used" Width="90" VerticalAlignment="Center" />
-                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                               Text="{Binding GlowStopFadeMilliseconds, StringFormat='{}{0} ms'}" />
-                                    <Slider Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                            Value="{Binding GlowStopFadeMilliseconds}" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <Button Content="Reset glow" Tag="{Binding}" Click="OnResetGlowClick" HorizontalAlignment="Left"
-                                        ToolTip="Copy the glow defaults again" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Screen border -->
-                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
-                        <StackPanel>
-                            <DockPanel>
-                                <CheckBox x:Name="BorderSwitch" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
-                                          IsChecked="{Binding BorderGlow}"
-                                          ToolTip="Flash the edges of the whole game screen too" />
-                                <TextBlock Text="Screen border" FontWeight="SemiBold" />
-                            </DockPanel>
-                            <StackPanel x:Name="BorderOptions" Margin="0,8,0,0"
-                                        Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
-                                <WrapPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Shows when" Width="90" VerticalAlignment="Center" />
-                                    <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
-                                                 IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
-                                    <RadioButton Style="{DynamicResource Segment}" Content="Only on a cooldown skip"
-                                                 IsChecked="{Binding BorderOnSkipOnly}" />
-                                </WrapPanel>
-                                <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="Length" Width="90" VerticalAlignment="Center" />
-                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                               Text="{Binding BorderMilliseconds, StringFormat='{}{0} ms'}" />
-                                    <Slider Minimum="200" Maximum="3000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                            Value="{Binding BorderMilliseconds}" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="Strength" Width="90" VerticalAlignment="Center" />
-                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                               Text="{Binding BorderIntensity, StringFormat=P0}" />
-                                    <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                            Value="{Binding BorderIntensity}" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <WrapPanel Margin="0,4,0,4">
-                                    <TextBlock Text="Only during" Width="90" VerticalAlignment="Center" />
-                                    <CheckBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" />
-                                    <CheckBox Style="{DynamicResource Chip}" Content="Mini burst" IsChecked="{Binding BorderInMiniBurst}" />
-                                </WrapPanel>
-                                <ContentControl Focusable="False" Loaded="OnBurstHostLoaded"
-                                                Visibility="{Binding BorderInBurst, Converter={StaticResource Visible}}" />
-                                <ContentControl Focusable="False" Loaded="OnMiniBurstHostLoaded"
-                                                Visibility="{Binding BorderInMiniBurst, Converter={StaticResource Visible}}" />
-                            </StackPanel>
-                        </StackPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock Text="Strength" Width="90" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding GlowIntensity, StringFormat=P0}" />
+                                        <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                                Value="{Binding GlowIntensity}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <TextBlock Text="Fade when used" Width="90" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding GlowStopFadeMilliseconds, StringFormat='{}{0} ms'}" />
+                                        <Slider Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
+                                                Value="{Binding GlowStopFadeMilliseconds}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <Button Content="Reset glow" Tag="{Binding}" Click="OnResetGlowClick" HorizontalAlignment="Left"
+                                            ToolTip="Copy the glow defaults again" />
+                                </StackPanel>
+                                </StackPanel>
+                                <StackPanel x:Name="BorderPanel">
+                                    <TextBlock Text="Off. Tick the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                               Visibility="{Binding BorderGlow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
+                                <StackPanel x:Name="BorderOptions" Margin="0"
+                                            Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <TextBlock Text="Shows when" Width="90" VerticalAlignment="Center" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
+                                                     IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
+                                        <RadioButton Style="{DynamicResource Segment}" Content="Only on a cooldown skip"
+                                                     IsChecked="{Binding BorderOnSkipOnly}" />
+                                    </WrapPanel>
+                                    <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock Text="Length" Width="90" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding BorderMilliseconds, StringFormat='{}{0} ms'}" />
+                                        <Slider Minimum="200" Maximum="3000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                                Value="{Binding BorderMilliseconds}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock Text="Strength" Width="90" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding BorderIntensity, StringFormat=P0}" />
+                                        <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                                Value="{Binding BorderIntensity}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <WrapPanel Margin="0,4,0,4">
+                                        <TextBlock Text="Only during" Width="90" VerticalAlignment="Center" />
+                                        <CheckBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" />
+                                        <CheckBox Style="{DynamicResource Chip}" Content="Mini burst" IsChecked="{Binding BorderInMiniBurst}" />
+                                    </WrapPanel>
+                                    <ContentControl Focusable="False" Loaded="OnBurstHostLoaded"
+                                                    Visibility="{Binding BorderInBurst, Converter={StaticResource Visible}}" />
+                                    <ContentControl Focusable="False" Loaded="OnMiniBurstHostLoaded"
+                                                    Visibility="{Binding BorderInMiniBurst, Converter={StaticResource Visible}}" />
+                                </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
                     </Border>
 
                     <DockPanel Margin="0,10,0,0" LastChildFill="False">

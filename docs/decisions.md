@@ -297,6 +297,7 @@
 | 2026-12-14 | In the quick menu, S on a feature's switch opens that feature's settings | Asked for by the maintainer: a quicker way from the toggle to the page | Space (already picks the row); a settings button on each row |
 | 2026-12-14 | Screen border flash: per skill, its own section beside Glow (which now shows strength and fade without "More options"), with its own shows-when (skips only by default), colour, strength and length; four edge washes in one click-through window, drawn at 30 fps | Asked for by the maintainer; modelled on a class's skip effect recorded in game (edges flash red, green or purple for under a second) | Sharing the cell glow's colour and timing; a border that stays until the skill is used; four separate edge windows |
 | 2026-12-14 | The screen border can be limited to burst and mini burst, each told by a buff icon or by a watched skill and a length | The maintainer wants it only during burst, with both ways; the app can't know a burst otherwise | A hotkey; one of the two ways only |
+| 2026-12-14 | A skill's four alerts are a list on the left with on/off boxes, the open one's settings on the right; the same one stays open across skills; the quickslot bar stays for picking skills | The maintainer found the stacked page too long to scroll | Tabs with switches or chips; two columns; collapsible rows |
 
 ## Known issues
 
