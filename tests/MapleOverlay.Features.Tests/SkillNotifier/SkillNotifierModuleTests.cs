@@ -613,6 +613,25 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void Undo_after_a_character_switch_with_the_page_open_keeps_that_characters_skills()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            settings.AddSkill("First character's");
+            var view = new SkillNotifierSettingsView(settings, _ => { });
+            view.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent)); // the page is on screen
+
+            var other = new SkillNotifierSettings();
+            other.AddSkill("Second character's");
+            settings.CopyFrom(other);
+            view.UndoChanges();
+
+            Assert.Equal("Second character's", Assert.Single(settings.Skills).Name);
+        });
+    }
+
+    [Fact]
     public void Undoing_one_skill_leaves_the_others_as_they_are()
     {
         RunOnSta(() =>

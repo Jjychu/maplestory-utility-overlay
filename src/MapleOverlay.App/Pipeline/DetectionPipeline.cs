@@ -40,7 +40,8 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     /// Tells the modules that detection paused or started over (<see cref="DetectionPaused"/>, stamped with the last
     /// frame's time), so nothing keeps waiting for an event the old detectors can no longer send.
     /// </summary>
-    public void ReportPaused() => _events.Publish(new DetectionPaused(TimeSpan.FromTicks(Interlocked.Read(ref _lastFrameTicks))));
+    public void ReportPaused(bool resumes = false) =>
+        _events.Publish(new DetectionPaused(TimeSpan.FromTicks(Interlocked.Read(ref _lastFrameTicks)), resumes));
 
     /// <summary>Runs every detector on <paramref name="frame"/>. Called on the capture thread.</summary>
     public void OnFrame(CapturedFrame frame)

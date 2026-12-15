@@ -200,4 +200,17 @@ public class FatalTrackerTests
         Assert.False(tracker.IsActive);
         Assert.False(tracker.Update(S(100), [5]).AnyAlert);
     }
+
+    [Fact]
+    public void Losing_sight_of_the_buff_finishes_the_countdown_and_starts_no_more()
+    {
+        var tracker = new FatalTracker();
+        tracker.OnTrigger(TimeSpan.Zero);
+        tracker.OnSightLost();
+
+        Assert.True(tracker.Update(TimeSpan.FromSeconds(30)));
+        tracker.Update(TimeSpan.FromSeconds(36));
+
+        Assert.Null(tracker.Remaining(TimeSpan.FromSeconds(36)));
+    }
 }

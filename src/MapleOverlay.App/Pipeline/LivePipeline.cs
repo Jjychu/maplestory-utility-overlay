@@ -90,10 +90,10 @@ internal sealed class LivePipeline : IDisposable
 
         var capture = new GameCapture(new CaptureOptions(), clock);
         var gameWindow = new CaptureGameWindowTracker(capture.Tracker, ui);
-        var pipeline = new DetectionPipeline(
-            events,
-            log: QuickslotLog.FromEnvironment(
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MapleOverlay")));
+        var log = QuickslotLog.FromEnvironment(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MapleOverlay"));
+        var pipeline = new DetectionPipeline(events, log: log);
+        capture.Tracker.PollFailed += (_, e) => System.Diagnostics.Trace.TraceWarning($"Looking for the game window failed: {e.Message}");
         var controller = new PipelineController(
             gameWindow,
             new CaptureServiceRunner(capture.Service, pipeline),
@@ -103,7 +103,7 @@ internal sealed class LivePipeline : IDisposable
             pipeline,
             // An uncalibrated UI size still has to be watched, or switching to the calibrated one goes unnoticed.
             size => UiLayout.UiScalesDiffer(size) && quickslotBar?.Invoke() is not null);
-        return new LivePipeline(capture, gameWindow, controller);
+        return new LivePipeline(capture, gameWindow, controller) { _log = log };
     }
 
     /// <summary>Starts polling for the game window; capture starts once the game is visible and calibrated.</summary>
@@ -118,5 +118,8 @@ internal sealed class LivePipeline : IDisposable
         Controller.Dispose();
         GameWindow.Dispose();
         _capture.Dispose();
+        _log?.Dispose(); // after capture stops, so the last rows are written
     }
+
+    private IDisposable? _log;
 }

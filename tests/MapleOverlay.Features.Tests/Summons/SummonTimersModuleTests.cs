@@ -497,6 +497,21 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void Renaming_a_character_does_not_warn_the_same_cast_twice()
+    {
+        Start();
+        Enable(Janus);
+        _character.Switch("a");
+        Enable(Janus);
+        Read(Janus, 9);
+
+        _character.Touch();
+        Read(Janus, 8);
+
+        Assert.Single(_alerts.Banners);
+    }
+
+    [Fact]
     public void Settings_survive_a_restart()
     {
         Start();
@@ -758,12 +773,17 @@ public class SummonTimersModuleTests
         private readonly Dictionary<string, InMemorySettingsSection> _sections = [];
         private string _active = "a";
 
+        public string Id => _active;
+
         public string Name => _active;
 
         public ISettingsSection Settings =>
             _sections.TryGetValue(_active, out var section) ? section : _sections[_active] = new InMemorySettingsSection(_active);
 
         public event EventHandler? Changed;
+
+        /// <summary>What a rename, or a change to another character, looks like to a module.</summary>
+        public void Touch() => Changed?.Invoke(this, EventArgs.Empty);
 
         public void Switch(string name)
         {

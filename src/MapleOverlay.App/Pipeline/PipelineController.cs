@@ -186,7 +186,7 @@ internal sealed class PipelineController : IDisposable
         // Detection stopped, or started over with new detectors that know nothing of the old ones' state.
         if (wasRunning && (!run || reloaded))
         {
-            Pipeline.ReportPaused();
+            Pipeline.ReportPaused(resumes: run);
         }
     }
 }

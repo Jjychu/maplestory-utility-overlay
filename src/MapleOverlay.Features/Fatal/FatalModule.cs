@@ -88,6 +88,7 @@ public sealed class FatalModule : IFeatureModule
         _running.Add(new Unsubscriber(() => Settings.PropertyChanged -= OnSettingsChanged));
         _running.Add(context.Events.Subscribe<BuffAppeared>(OnBuffAppeared));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(OnBuffDisappeared));
+        _running.Add(context.Events.Subscribe<DetectionPaused>(_ => _tracker.OnSightLost()));
         _running.Add(context.Events.Subscribe<BossFightStarted>(_ => SetBossFight(true)));
         _running.Add(context.Events.Subscribe<BossFightEnded>(_ => SetBossFight(false)));
         _running.Add(_tickerFactory().Start(Refresh));

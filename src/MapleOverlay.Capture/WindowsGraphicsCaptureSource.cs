@@ -14,7 +14,7 @@ namespace MapleOverlay.Capture;
 /// Screen-reading only: it receives the image Windows composes for the window; it never reads game memory,
 /// injects anything or sends input. Use it from one thread (the <see cref="CaptureService"/> thread).
 /// </remarks>
-public sealed class WindowsGraphicsCaptureSource : IFrameSource
+public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
 
@@ -49,6 +49,8 @@ public sealed class WindowsGraphicsCaptureSource : IFrameSource
 
     /// <summary>The window currently being captured, or 0.</summary>
     public nint CapturedWindow => _session?.Handle ?? 0;
+
+    public void Suspend() => CloseSession();
 
     public CapturedFrame? TryGetFrame()
     {

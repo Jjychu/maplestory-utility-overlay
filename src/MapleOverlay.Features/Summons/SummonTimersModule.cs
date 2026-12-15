@@ -59,6 +59,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
 
     /// <summary>The preset whose summons are in use, to notice a switch.</summary>
     private SummonPreset? _preset;
+    private string? _characterId;
 
     private readonly Func<TimeSpan, Action, IDisposable> _startTimer;
 
@@ -243,6 +244,10 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     /// <summary>The game can't be seen, so a recast couldn't be either: nothing more until a number is read again.</summary>
     private void OnDetectionPaused(DetectionPaused evt)
     {
+        if (evt.Resumes)
+        {
+            return; // new detectors are already looking
+        }
         foreach (var cast in _casts.Values)
         {
             cast.Quiet = true;
@@ -330,6 +335,11 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
 
     private void OnCharacterChanged(object? sender, EventArgs e)
     {
+        // Renaming, or adding and deleting other characters, leaves the running timers alone.
+        if (_context?.Character?.Id is { } id && id == _characterId)
+        {
+            return;
+        }
         StopAllGlows();
         _casts.Clear();
         Load();
@@ -400,17 +410,21 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     private void Load()
     {
         var context = _context!;
+        _characterId = context.Character?.Id;
         _loading = true;
         try
         {
             var shared = context.Settings.Get<SummonSharedSettings>();
             var own = (context.Character?.Settings ?? context.Settings).Get<SummonCharacterSettings>();
-            Settings.NextSummonNumber = shared.NextSummonNumber;
-            Settings.RecentColors = shared.RecentColors;
-            Settings.Presets = own.Presets;
-            Settings.ActivePreset = own.ActivePreset;
-            _preset = Settings.Presets[Settings.ActivePreset];
-            Settings.Replace(own.Summons ?? []);
+            Settings.Load(() =>
+            {
+                Settings.NextSummonNumber = shared.NextSummonNumber;
+                Settings.RecentColors = shared.RecentColors;
+                Settings.Presets = own.Presets;
+                Settings.ActivePreset = own.ActivePreset;
+                _preset = Settings.Presets[Settings.ActivePreset];
+                Settings.Replace(own.Summons ?? []);
+            });
         }
         finally
         {

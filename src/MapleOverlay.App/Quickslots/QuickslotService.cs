@@ -57,7 +57,7 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
         : CurrentUiScale() == ProfileResolver.UiScales[0] ? "Default ratio, " : "Ideal ratio, ";
 
     // The UI size at the game's current (or last seen) resolution.
-    private string CurrentUiScale()
+    internal string CurrentUiScale()
     {
         var calibration = _calibration.Get<CalibrationSettings>();
         return (ClientSize(_gameWindow.State) ?? _lastSize) is { } size
@@ -91,6 +91,8 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
         return null;
     }
 
+    private bool _picking;
+
     public async Task<IReadOnlyDictionary<QuickslotSlot, TemplateImageData>?> CaptureCellsAsync()
     {
         TemplateImage screenshot;
@@ -119,12 +121,25 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
     public async Task<IReadOnlyList<PickedSlot>> PickSlotsAsync(SlotPickRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var picker = new SlotPickerWindow(request, Columns, await CaptureCellsAsync().ConfigureAwait(true), CaptureCellsAsync)
+        // The picker opens only once the game has been captured, which waits while it is minimized.
+        if (_picking)
         {
-            Owner = System.Windows.Application.Current?.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive),
-        };
-        picker.ShowDialog();
-        return picker.Picked;
+            return [];
+        }
+        _picking = true;
+        try
+        {
+            var picker = new SlotPickerWindow(request, Columns, await CaptureCellsAsync().ConfigureAwait(true), CaptureCellsAsync)
+            {
+                Owner = System.Windows.Application.Current?.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive),
+            };
+            picker.ShowDialog();
+            return picker.Picked;
+        }
+        finally
+        {
+            _picking = false;
+        }
     }
 
     public void ShowSetup() => SetupRequested?.Invoke();

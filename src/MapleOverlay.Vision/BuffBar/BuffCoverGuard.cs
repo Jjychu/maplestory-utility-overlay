@@ -19,15 +19,24 @@ internal sealed class BuffCoverGuard
     private TimeSpan? _sampled;
     private TimeSpan? _coveredSince;
 
-    /// <summary>Counts the icons now, at most every half second. Not while covered.</summary>
+    /// <summary>Counts the icons now, at most every half second. Keeps the old count while covered.</summary>
     public void Sample(ReadOnlySpan<byte> bgra, int stride, BuffSearchRegion area, int iconSize, TimeSpan now)
     {
-        if (_coveredSince is not null || now - _sampled < SampleEvery)
+        if (now - _sampled < SampleEvery)
         {
             return;
         }
         _sampled = now;
-        _count = Count(bgra, stride, area, iconSize);
+        var shown = Count(bgra, stride, area, iconSize);
+        if (_coveredSince is not null)
+        {
+            if (IsCovered(shown))
+            {
+                return; // keep the count from before the cover
+            }
+            _coveredSince = null;
+        }
+        _count = shown;
     }
 
     /// <summary>Call when a watched buff is missing from the area: true if the area is covered.</summary>
@@ -38,7 +47,7 @@ internal sealed class BuffCoverGuard
             return false;
         }
         var shown = Count(bgra, stride, area, iconSize);
-        if (shown > _count / 2 || _count - shown < MinGone)
+        if (!IsCovered(shown))
         {
             _coveredSince = null;
             return false;
@@ -52,6 +61,8 @@ internal sealed class BuffCoverGuard
         _count = shown;
         return false;
     }
+
+    private bool IsCovered(int shown) => shown <= _count / 2 && _count - shown >= MinGone;
 
     private static int Count(ReadOnlySpan<byte> bgra, int stride, BuffSearchRegion area, int iconSize) =>
         IconOutline.Count(bgra, stride, area.X, area.Y, area.Width, area.Height, iconSize);

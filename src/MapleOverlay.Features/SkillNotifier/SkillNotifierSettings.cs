@@ -594,6 +594,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public void CopyFrom(SkillNotifierSettings other)
     {
         ArgumentNullException.ThrowIfNull(other);
+        IsLoading = true;
         LoadCount++;
         NextSkillNumber = other.NextSkillNumber;
         GlowUntilUsedLimitSeconds = other.GlowUntilUsedLimitSeconds;
@@ -604,7 +605,13 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         Presets = other.Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills.Select(Copy).ToList() }).ToList();
         ActivePreset = other.ActivePreset;
         Replace(other.Skills.Select(Copy).ToList());
+        IsLoading = false;
+        RaiseSkillsChanged(); // again, now that everything is in place
     }
+
+    /// <summary>True while <see cref="CopyFrom"/> is part way through; undo must not look then. Not saved.</summary>
+    [JsonIgnore]
+    public bool IsLoading { get; private set; }
 
     private static WatchedSkill Copy(WatchedSkill s) => s.Clone();
 

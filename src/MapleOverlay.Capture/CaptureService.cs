@@ -184,5 +184,14 @@ public sealed class CaptureService : IDisposable
                 Debug.WriteLine($"Capture loop error: {ex}");
             }
         }
+
+        try
+        {
+            (_source as ISuspendableFrameSource)?.Suspend(); // so the next frame isn't one from before the stop
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Capture suspend error: {ex}");
+        }
     }
 }

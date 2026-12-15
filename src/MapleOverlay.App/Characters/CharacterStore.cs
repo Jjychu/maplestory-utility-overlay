@@ -162,6 +162,8 @@ internal sealed class CharacterStore
 
     private sealed class Data(CharacterStore store, string moduleId) : ICharacterData
     {
+        public string Id => store.Active.Id;
+
         public string Name => store.Active.Name;
 
         public ISettingsSection Settings => store.SectionOf(store.Active.Id, moduleId);

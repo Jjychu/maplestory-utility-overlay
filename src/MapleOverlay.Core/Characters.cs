@@ -7,6 +7,9 @@ namespace MapleOverlay.Core;
 /// </summary>
 public interface ICharacterData
 {
+    /// <summary>Stays the same when the character is renamed.</summary>
+    string Id { get; }
+
     /// <summary>The active character's name, as the player typed it.</summary>
     string Name { get; }
 

@@ -180,6 +180,31 @@ public class CaptureServiceTests
     private static CapturedFrame Frame(double seconds) =>
         new(1, 1, 4, new byte[4], TimeSpan.FromSeconds(seconds));
 
+    [Fact]
+    public void Stopping_lets_the_source_go_until_the_next_start()
+    {
+        var source = new SuspendableSource();
+        using var service = new CaptureService(source, 60);
+
+        service.Start();
+        service.Stop();
+
+        Assert.Equal(1, source.Suspended);
+    }
+
+    private sealed class SuspendableSource : ISuspendableFrameSource
+    {
+        public int Suspended { get; private set; }
+
+        public CapturedFrame? TryGetFrame() => null;
+
+        public void Suspend() => Suspended++;
+
+        public void Dispose()
+        {
+        }
+    }
+
     private sealed class QueueFrameSource(params CapturedFrame[] frames) : IFrameSource
     {
         private readonly Queue<CapturedFrame> _frames = new(frames);

@@ -318,6 +318,10 @@ internal sealed class OverlayController : IDisposable
     {
         FollowClientSize(state);
         _view.ShowGameWindow(state);
+        if (IsEditingLayout && state.Status == GameWindowStatus.NotFound)
+        {
+            SetEditLayout(false); // or the next launch would open over a game that takes no clicks
+        }
         if (IsEditingLayout)
         {
             ShowEditItems(); // the previews are sized from the game window

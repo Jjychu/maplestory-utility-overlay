@@ -31,7 +31,6 @@ internal sealed class CalibrationPromptDialog : Window
         DontAskAgain.SetResourceReference(StyleProperty, "Switch");
         DontAskAgain.HorizontalAlignment = HorizontalAlignment.Left;
         Yes = Theme.AppDialog.Button("Calibrate", "Primary");
-        Yes.IsDefault = true;
         Yes.Click += (_, _) =>
         {
             _calibrate = true;

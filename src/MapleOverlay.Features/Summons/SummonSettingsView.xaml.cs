@@ -34,7 +34,7 @@ public partial class SummonSettingsView : UserControl
     private (List<SummonPreset> Presets, int Active, List<Summon> Summons) _opened;
     private string _openedState = "";
     private int _openedLoad;
-    private readonly Dictionary<Summon, Summon> _openedSummons = [];
+    private readonly Dictionary<(SummonPreset, string), Summon> _openedSummons = [];
 
     public SummonSettingsView(SummonSettings settings, Action<Summon> test, IQuickslots? quickslots = null,
         ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null)
@@ -343,16 +343,26 @@ public partial class SummonSettingsView : UserControl
         _openedState = State();
         _openedLoad = Settings.LoadCount;
         _openedSummons.Clear();
-        foreach (var summon in Settings.Summons.Concat(Settings.Presets.SelectMany(p => p.Summons)))
+        for (var i = 0; i < Settings.Presets.Count; i++)
         {
-            _openedSummons.TryAdd(summon, summon.Copy());
+            var preset = Settings.Presets[i];
+            foreach (var summon in i == Settings.ActivePreset ? Settings.Summons : (IEnumerable<Summon>)preset.Summons)
+            {
+                _openedSummons.TryAdd((preset, summon.Id), summon.Copy());
+            }
         }
     }
+
+    private (SummonPreset, string) UndoKey(Summon summon) => (Settings.Presets[Settings.ActivePreset], summon.Id);
 
     private string State() => JsonSerializer.Serialize(new { Settings.Summons, Settings.Presets, Settings.ActivePreset });
 
     private void ShowUndo()
     {
+        if (Settings.IsLoading)
+        {
+            return;
+        }
         // Another character's settings were loaded: undo must never put these into them.
         if (Settings.LoadCount != _openedLoad)
         {
@@ -362,7 +372,7 @@ public partial class SummonSettingsView : UserControl
         if (DetailHost.Content is not null)
         {
             Part<Button>("UndoSummonButton").IsEnabled = _selected is not null
-                && _openedSummons.TryGetValue(_selected, out var was)
+                && _openedSummons.TryGetValue(UndoKey(_selected), out var was)
                 && JsonSerializer.Serialize(was) != JsonSerializer.Serialize(_selected);
         }
     }
@@ -387,7 +397,7 @@ public partial class SummonSettingsView : UserControl
     public void UndoSelectedSummon()
     {
         ShowUndo(); // forgets another character's summons first
-        if (_selected is { } summon && _openedSummons.TryGetValue(summon, out var was))
+        if (_selected is { } summon && _openedSummons.TryGetValue(UndoKey(summon), out var was))
         {
             summon.Restore(was.Copy());
             _editing = -1;
