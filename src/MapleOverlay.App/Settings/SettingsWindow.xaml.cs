@@ -94,16 +94,22 @@ public partial class SettingsWindow : Window
         {
             return;
         }
-        var context = new ContextMenu { PlacementTarget = CharacterMore };
+        // The app's own menu, like the preset one on the feature pages: not the default Windows one.
+        CharacterMenuItems.Children.Clear();
         void Add(string text, Action action, bool enabled = true)
         {
-            var item = new MenuItem { Header = text, IsEnabled = enabled };
-            item.Click += (_, _) => action();
-            context.Items.Add(item);
+            var item = new Button { Content = text, IsEnabled = enabled, Padding = new Thickness(8, 4, 8, 4), HorizontalContentAlignment = HorizontalAlignment.Left };
+            item.SetResourceReference(StyleProperty, "Plain");
+            item.Click += (_, _) =>
+            {
+                CharacterMenuPopup.IsOpen = false;
+                action();
+            };
+            CharacterMenuItems.Children.Add(item);
         }
         Add("New character...", menu.New);
         Add("Rename...", menu.Rename);
         Add("Delete...", menu.Delete, menu.Characters.Count > 1);
-        context.IsOpen = true;
+        CharacterMenuPopup.IsOpen = !CharacterMenuPopup.IsOpen;
     }
 }
