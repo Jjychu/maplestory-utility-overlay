@@ -69,7 +69,7 @@ internal sealed class QuickMenuSettingsView : StackPanel
             ItemsSource = new[] { "Start normally", "Ask whether to run as administrator", "Always as administrator" },
             SelectedIndex = saved.AlwaysRunAsAdmin ? 2 : saved.AskToRunAsAdmin ? 1 : 0,
             MaxWidth = 260,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
         AtStartup.SelectionChanged += (_, _) => Change(s =>
         {
