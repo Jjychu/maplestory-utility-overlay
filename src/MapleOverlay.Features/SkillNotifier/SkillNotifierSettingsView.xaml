@@ -213,6 +213,15 @@
                                     <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
                                             Value="{Binding BorderIntensity}" VerticalAlignment="Center" />
                                 </DockPanel>
+                                <WrapPanel Margin="0,4,0,4">
+                                    <TextBlock Text="Only during" Width="90" VerticalAlignment="Center" />
+                                    <CheckBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" />
+                                    <CheckBox Style="{DynamicResource Chip}" Content="Mini burst" IsChecked="{Binding BorderInMiniBurst}" />
+                                </WrapPanel>
+                                <ContentControl Focusable="False" Loaded="OnBurstHostLoaded"
+                                                Visibility="{Binding BorderInBurst, Converter={StaticResource Visible}}" />
+                                <ContentControl Focusable="False" Loaded="OnMiniBurstHostLoaded"
+                                                Visibility="{Binding BorderInMiniBurst, Converter={StaticResource Visible}}" />
                             </StackPanel>
                         </StackPanel>
                     </Border>

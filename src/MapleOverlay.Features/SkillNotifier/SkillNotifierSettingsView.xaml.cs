@@ -24,6 +24,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly IAlertServices? _alerts;
     private readonly ICharacterData? _character;
     private readonly IAppActions _actions;
+    private readonly ITemplateImages? _icons;
     private bool _fillingPresets;
     private bool _realigning;
     private bool _showingDefaults;
@@ -39,7 +40,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly Dictionary<WatchedSkill, WatchedSkill> _openedSkills = [];
 
     public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test, IQuickslots? quickslots = null,
-        ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null)
+        ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null,
+        ITemplateImages? icons = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _test = test ?? throw new ArgumentNullException(nameof(test));
@@ -47,6 +49,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         _alerts = alerts;
         _character = character;
         _actions = actions ?? NoAppActions.Instance;
+        _icons = icons;
         InitializeComponent();
         DataContext = settings;
         RememberForUndo();
@@ -167,6 +170,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.GlowColor,
         Settings.GlowOnSkipOnly,
         Settings.GlowUntilUsed,
+        Settings.Burst,
+        Settings.MiniBurst,
     });
 
     private void ShowUndo()
@@ -670,6 +675,20 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
             host.Content = _alerts?.CreateColorOptions(skill.BorderColorOptions, Settings);
+        }
+    }
+
+    private void OnBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: false);
+
+    private void OnMiniBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: true);
+
+    private void FillBurstHost(object sender, bool mini)
+    {
+        if (sender is ContentControl { Content: null } host)
+        {
+            host.Content = new BurstOptionsView(
+                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst, Settings.Skills,
+                BurstSettings.IconId(_character, mini), _icons, _actions);
         }
     }
 

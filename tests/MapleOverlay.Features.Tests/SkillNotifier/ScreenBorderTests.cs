@@ -74,6 +74,58 @@ public class ScreenBorderTests
     }
 
     [Fact]
+    public void Limited_to_a_skill_started_burst_it_shows_only_inside_it()
+    {
+        var burst = _module.Settings.AddSkill("Burst")!;
+        burst.Enabled = false; // only starts the burst
+        var skill = _module.Settings.AddSkill("W")!;
+        skill.BorderGlow = true;
+        skill.BorderOnSkipOnly = false;
+        skill.BorderInBurst = true;
+        _module.Settings.Burst.SkillId = burst.Id;
+        _module.Settings.Burst.Seconds = 30;
+        Assert.Contains(_module.QuickslotWatches, w => w.SkillId == burst.Id);
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+        Assert.Empty(_alerts.Borders);
+
+        Publish(new SkillUsed(burst.Id, _clock.Now));
+        Publish(new SkillReady(skill.Id, _clock.Now + TimeSpan.FromSeconds(29)));
+        Publish(new SkillReady(skill.Id, _clock.Now + TimeSpan.FromSeconds(31)));
+        Assert.Single(_alerts.Borders);
+    }
+
+    [Fact]
+    public void Limited_to_a_mini_burst_buff_it_shows_while_the_buff_does()
+    {
+        var skill = _module.Settings.AddSkill("W")!;
+        skill.BorderGlow = true;
+        skill.BorderOnSkipOnly = false;
+        skill.BorderInMiniBurst = true;
+        _module.Settings.MiniBurst.Source = BurstSource.Buff;
+        var icon = BurstSettings.IconId(null, mini: true);
+        Assert.Contains(_module.CalibrationRequirements.Icons, i => i.IconId == icon);
+
+        Publish(new BuffAppeared(icon, _clock.Now));
+        Publish(new SkillReady(skill.Id, _clock.Now));
+        Publish(new BuffDisappeared(icon, _clock.Now));
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Single(_alerts.Borders);
+    }
+
+    [Fact]
+    public void Burst_settings_are_saved()
+    {
+        _module.Settings.MiniBurst.Source = BurstSource.Buff;
+        _module.Settings.Burst.Seconds = 45;
+
+        var saved = _section.Get<SkillNotifierSettings>();
+
+        Assert.Equal((45, BurstSource.Buff), (saved.Burst.Seconds, saved.MiniBurst.Source));
+    }
+
+    [Fact]
     public void A_copy_keeps_the_border_settings()
     {
         var skill = _module.Settings.AddSkill("A")!;

@@ -30,6 +30,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     /// <summary>The skill whose screen border was shown last (it may have ended on its own).</summary>
     private string? _borderSkill;
+
+    // Burst and mini burst, in that order: whether the buff shows, and when a skill-started one ends.
+    private readonly bool[] _burstBuff = new bool[2];
+    private readonly TimeSpan?[] _burstUntil = new TimeSpan?[2];
     private TimeSpan? _lastSoundAt;
     private bool _loading;
     private bool _seeding;
@@ -50,7 +54,17 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     public event EventHandler? QuickslotWatchesChanged;
 
     public IReadOnlyList<QuickslotWatch> QuickslotWatches =>
-        Settings.Skills.Where(s => s.Enabled).Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage())).ToList();
+        Settings.Skills.Where(s => s.Enabled || StartsABurst(s.Id))
+            .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage())).ToList();
+
+    private BurstSettings BurstOf(int index) => index == 0 ? Settings.Burst : Settings.MiniBurst;
+
+    /// <summary>Whether any skill's screen border waits for this burst.</summary>
+    private bool IsUsed(int burst) =>
+        Settings.Skills.Any(s => s is { Enabled: true, BorderGlow: true } && (burst == 0 ? s.BorderInBurst : s.BorderInMiniBurst));
+
+    private bool StartsABurst(string skillId) => Enumerable.Range(0, 2)
+        .Any(i => IsUsed(i) && BurstOf(i).Source == BurstSource.Skill && BurstOf(i).SkillId == skillId);
 
     public string Id => ModuleId;
 
@@ -71,6 +85,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 return CalibrationRequirements.None;
             }
             var boxed = _context?.Quickslots.IsSetUp == true ? [] : skills.Where(s => s.Slot is null).ToList();
+            var buffs = Enumerable.Range(0, 2).Where(i => IsUsed(i) && BurstOf(i).Source == BurstSource.Buff).ToList();
             var regions = new List<RegionRequirement>
             {
                 new(KnownRegions.QuickslotGrid, "Quickslot bar", IsOptional: true),
@@ -79,11 +94,19 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             {
                 regions.Add(new RegionRequirement(KnownRegions.Quickslots, "Quickslots"));
             }
+            if (buffs.Count > 0)
+            {
+                regions.Add(new RegionRequirement(KnownRegions.BuffBar, "Buff bar"));
+                regions.Add(new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true));
+            }
+            var icons = boxed.Select(s => new IconRequirement(
+                s.Id, $"Quickslot cell of \"{s.Name}\" (box the skill's icon in the quickslots while it is ready)",
+                [KnownRegions.Quickslots]));
             return new CalibrationRequirements(
                 regions,
-                boxed.Select(s => new IconRequirement(
-                    s.Id, $"Quickslot cell of \"{s.Name}\" (box the skill's icon in the quickslots while it is ready)",
-                    [KnownRegions.Quickslots])));
+                icons.Concat(buffs.Select(i => new IconRequirement(
+                    BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst buff" : "Mini burst buff",
+                    [KnownRegions.BuffBar, KnownRegions.BuffFavorites]))));
         }
     }
 
@@ -126,6 +149,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _running.Add(context.Events.Subscribe<SkillReady>(OnSkillReady));
         _running.Add(context.Events.Subscribe<SkillUsed>(OnSkillUsed));
         _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
+        _running.Add(context.Events.Subscribe<BuffAppeared>(e => SetBurstBuff(e.BuffId, showing: true)));
+        _running.Add(context.Events.Subscribe<BuffDisappeared>(e => SetBurstBuff(e.BuffId, showing: false)));
         RefreshCells();
     }
 
@@ -138,12 +163,39 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _running.Clear();
         _lastSoundAt = null;
         StopAllGlows(); // a stopped module would never see the use that ends a glow
+        ForgetBursts();
     }
+
+    private void SetBurstBuff(string buffId, bool showing)
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            if (buffId == BurstSettings.IconId(_context?.Character, mini: i == 1))
+            {
+                _burstBuff[i] = showing;
+            }
+        }
+    }
+
+    private void ForgetBursts()
+    {
+        Array.Clear(_burstBuff);
+        Array.Clear(_burstUntil);
+    }
+
+    private bool IsOn(int burst, TimeSpan now) =>
+        BurstOf(burst).Source == BurstSource.Buff ? _burstBuff[burst] : now < _burstUntil[burst];
+
+    /// <summary>True when the skill's screen border isn't limited to a burst, or one it is limited to is on.</summary>
+    private bool InItsBurst(WatchedSkill skill, TimeSpan now) =>
+        !(skill.BorderInBurst || skill.BorderInMiniBurst)
+        || (skill.BorderInBurst && IsOn(0, now)) || (skill.BorderInMiniBurst && IsOn(1, now));
 
     public object? CreateWidget() => null;
 
     public object? CreateSettingsView() => new SkillNotifierSettingsView(
-        Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts, _context?.Actions);
+        Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts, _context?.Actions,
+        _context?.TemplateImages);
 
     /// <summary>Fires the skill's chosen alerts as if it had just come off cooldown (the settings page's Test button).</summary>
     public void Test(WatchedSkill skill)
@@ -166,6 +218,13 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>The skill was used (its cell went dark): its glow stops early with a short fade; banner and sound are left alone.</summary>
     private void OnSkillUsed(SkillUsed evt)
     {
+        for (var i = 0; i < 2; i++)
+        {
+            if (BurstOf(i) is { Source: BurstSource.Skill } burst && burst.SkillId == evt.SkillId)
+            {
+                _burstUntil[i] = evt.Timestamp + TimeSpan.FromSeconds(burst.Seconds);
+            }
+        }
         if (Settings.Find(evt.SkillId) is not null)
         {
             _glowing.Remove(evt.SkillId);
@@ -177,7 +236,15 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// Detection paused or started over: a use can no longer be seen, so no glow may wait for one. Every glow this
     /// module started stops (a skill may be used meanwhile, and a glow over a minimized game would hang in the air).
     /// </summary>
-    private void OnDetectionPaused(DetectionPaused evt) => StopAllGlows();
+    private void OnDetectionPaused(DetectionPaused evt)
+    {
+        StopAllGlows();
+        Array.Clear(_burstBuff); // rebuilt detectors report a showing buff again
+        if (!evt.Resumes)
+        {
+            Array.Clear(_burstUntil);
+        }
+    }
 
     /// <summary>The glow's length: the safety limit for a skill that glows until used, else its usual length (null).</summary>
     private TimeSpan? GlowLengthFor(WatchedSkill skill) =>
@@ -235,7 +302,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 cell, skill.Color, skill.GlowStyle, skill.Id, timestamp is null ? null : GlowLengthFor(skill), tuning);
             _glowing.Add(skill.Id);
         }
-        var borderDue = timestamp is null || skipped || !skill.BorderOnSkipOnly;
+        // The Test button shows the border whatever it is limited to.
+        var borderDue = timestamp is not { } at || ((skipped || !skill.BorderOnSkipOnly) && InItsBurst(skill, at));
         if (skill.BorderGlow && borderDue)
         {
             alerts.Flash.FlashBorder(
@@ -346,6 +414,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
             all.Presets = own.Presets;
             all.ActivePreset = own.ActivePreset;
+            all.Burst = own.Burst;
+            all.MiniBurst = own.MiniBurst;
             all.Skills = new(own.Skills);
             all.NextSkillNumber = Math.Max(all.NextSkillNumber, shared.NextSkillNumber);
             Settings.CopyFrom(all);
@@ -382,6 +452,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             Skills = [.. Settings.Skills],
             Presets = Settings.Presets,
             ActivePreset = Settings.ActivePreset,
+            Burst = Settings.Burst,
+            MiniBurst = Settings.MiniBurst,
         });
     }
 
@@ -416,6 +488,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private void OnCharacterChanged(object? sender, EventArgs e)
     {
         StopAllGlows(); // another character's skills must not keep glowing, even under the same id
+        ForgetBursts();
         Load();
         _preset = Settings.Presets[Settings.ActivePreset];
         SeedGlowSettings();
@@ -426,6 +499,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(SkillNotifierSettings.Burst) or nameof(SkillNotifierSettings.MiniBurst))
+        {
+            ForgetBursts(); // told another way from now on
+            QuickslotWatchesChanged?.Invoke(this, EventArgs.Empty);
+        }
         if (e.PropertyName == nameof(SkillNotifierSettings.Skills))
         {
             // Presets share skill ids, on other slots: nothing may stay glowing across a switch.

@@ -49,6 +49,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private double _borderIntensity = DefaultBorderIntensity;
     private int _borderMilliseconds = DefaultBorderMilliseconds;
     private BorderColorChoice? _borderColorChoice;
+    private bool _borderInBurst;
+    private bool _borderInMiniBurst;
     private QuickslotSlot? _slot;
     private SkillIcon? _icon;
     private string _status = "";
@@ -229,6 +231,20 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         set => Set(ref _borderMilliseconds, Math.Clamp(value, MinBorderMilliseconds, MaxBorderMilliseconds));
     }
 
+    /// <summary>Limit the screen border to the burst. With neither this nor mini burst, it shows any time.</summary>
+    public bool BorderInBurst
+    {
+        get => _borderInBurst;
+        set => Set(ref _borderInBurst, value);
+    }
+
+    /// <summary>Limit the screen border to the mini burst (with <see cref="BorderInBurst"/>: either of the two).</summary>
+    public bool BorderInMiniBurst
+    {
+        get => _borderInMiniBurst;
+        set => Set(ref _borderInMiniBurst, value);
+    }
+
     /// <summary><see cref="BorderColor"/> as the colour controls take it.</summary>
     [JsonIgnore]
     public IGlowColorChoice BorderColorOptions => _borderColorChoice ??= new BorderColorChoice(this);
@@ -290,6 +306,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderColor = from.BorderColor;
         BorderIntensity = from.BorderIntensity;
         BorderMilliseconds = from.BorderMilliseconds;
+        BorderInBurst = from.BorderInBurst;
+        BorderInMiniBurst = from.BorderInMiniBurst;
         Slot = from.Slot;
         Icon = from.Icon;
     }
@@ -499,6 +517,25 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public SkillNotifierSettings()
     {
         _skills.CollectionChanged += OnSkillsChanged;
+        Burst.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Burst)));
+        MiniBurst.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MiniBurst)));
+    }
+
+    private readonly BurstSettings _burst = new();
+    private readonly BurstSettings _miniBurst = new() { Seconds = BurstSettings.DefaultMiniSeconds };
+
+    /// <summary>The character's burst. The instance stays the same; setting it takes the other's values.</summary>
+    public BurstSettings Burst
+    {
+        get => _burst;
+        set => _burst.CopyFrom(value);
+    }
+
+    /// <summary>The character's mini burst, as <see cref="Burst"/>.</summary>
+    public BurstSettings MiniBurst
+    {
+        get => _miniBurst;
+        set => _miniBurst.CopyFrom(value);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -686,6 +723,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         GlowColor = other.GlowColor;
         GlowOnSkipOnly = other.GlowOnSkipOnly;
         GlowUntilUsed = other.GlowUntilUsed;
+        Burst = other.Burst;
+        MiniBurst = other.MiniBurst;
         Presets = other.Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills.Select(Copy).ToList() }).ToList();
         ActivePreset = other.ActivePreset;
         Replace(other.Skills.Select(Copy).ToList());
@@ -783,4 +822,8 @@ public sealed class SkillNotifierCharacterSettings
     public List<SkillPreset> Presets { get; set; } = [];
 
     public int ActivePreset { get; set; }
+
+    public BurstSettings Burst { get; set; } = new();
+
+    public BurstSettings MiniBurst { get; set; } = new() { Seconds = BurstSettings.DefaultMiniSeconds };
 }
