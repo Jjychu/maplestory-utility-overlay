@@ -137,18 +137,6 @@ internal abstract class AlertCard : Expander
         return row;
     }
 
-    protected static Expander MoreOptions(params UIElement[] content)
-    {
-        var panel = new StackPanel();
-        foreach (var child in content)
-        {
-            panel.Children.Add(child);
-        }
-        var more = new Expander { Header = "More options", Content = panel };
-        more.SetResourceReference(StyleProperty, "SubExpander");
-        return more;
-    }
-
     protected static Border PreviewBox(UIElement content) => new()
     {
         Height = 90,
@@ -231,10 +219,9 @@ internal sealed class BannerSettingsCard : AlertCard
                 PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
                 LabelRow("Position", placementRow),
                 SliderRow("Time", BannerSeconds, Seconds, out var secondsValue),
-                MoreOptions(
-                    SettingsUi.Label("When several banners show"), CombineBox,
-                    SettingsUi.Label("When the same skill is ready again"), RepeatBox,
-                    SettingsUi.Buttons(TestSeveral, TestRepeat, Reset)),
+                SettingsUi.Label("When several banners show"), CombineBox,
+                SettingsUi.Label("When the same skill is ready again"), RepeatBox,
+                SettingsUi.Buttons(TestSeveral, TestRepeat, Reset),
             },
         };
         BannerSecondsValue = secondsValue;
@@ -314,6 +301,7 @@ internal sealed class GlowSettingsCard : AlertCard
     private readonly Canvas _preview = new() { Width = 120, Height = 90, HorizontalAlignment = HorizontalAlignment.Center };
 
     private readonly IGlowDefaultsChoice? _skillDefaults;
+    private GlowValues? _opened;
     private Action? _showSkillDefaults;
 
     /// <param name="testTarget">The box (client-area pixels) the test glow goes around.</param>
@@ -361,6 +349,8 @@ internal sealed class GlowSettingsCard : AlertCard
             },
             "Back to the starting glow settings. Skills you already have keep their own.");
 
+        Undo = SettingsUi.Button("Undo glow", UndoGlow, "Back to how these were when you opened them. Skills you already have keep their own.");
+
         var styleRow = LabelRow("Style", GlowStyleBox);
         var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
         var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
@@ -390,21 +380,69 @@ internal sealed class GlowSettingsCard : AlertCard
             {
                 new TextBlock
                 {
-                    Text = "New skills start with these. 'All' gives one to every skill.",
+                    Text = "'All' applies the setting to every skill.",
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 8),
                     Opacity = 0.7,
                 },
                 PreviewBox(_preview),
                 rows,
-                MoreOptions(strengthRow, fadeRow, SettingsUi.Buttons(Reset)),
+                strengthRow,
+                fadeRow,
+                SettingsUi.Buttons(Undo, Reset),
             },
         };
         GlowLengthValue = lengthValue;
         GlowStrengthValue = strengthValue;
         GlowStopFadeValue = stopFadeValue;
         Reload();
+
+        // What "Undo glow" goes back to: the values each time the card comes on screen.
+        _opened = Read();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                _opened = Read();
+                ShowUndo();
+            }
+        };
+        ShowUndo();
     }
+
+    private GlowValues Read()
+    {
+        var s = Current;
+        return new(
+            s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds,
+            _skillDefaults?.GlowColor, _skillDefaults?.GlowOnSkipOnly ?? false, _skillDefaults?.GlowUntilUsed ?? false,
+            _skillDefaults?.GlowUntilUsedLimitSeconds ?? 0);
+    }
+
+    private void ShowUndo() => Undo.IsEnabled = _opened is not null && Read() != _opened;
+
+    private void UndoGlow()
+    {
+        if (_opened is not { } then)
+        {
+            return;
+        }
+        if (_skillDefaults is { } own)
+        {
+            (own.GlowColor, own.GlowOnSkipOnly, own.GlowUntilUsed, own.GlowUntilUsedLimitSeconds) =
+                (then.Color!, then.SkipOnly, then.UntilUsed, then.Limit);
+        }
+        ResetTo(s =>
+        {
+            s.GlowStyle = then.Style;
+            s.FlashMilliseconds = then.Length;
+            s.FlashIntensity = then.Strength;
+            s.GlowStopFadeMilliseconds = then.Fade;
+        });
+    }
+
+    private sealed record GlowValues(
+        GlowStyle Style, int Length, double Strength, int Fade, string? Color, bool SkipOnly, bool UntilUsed, int Limit);
 
     // Colour, "When", "Lasts" and the slider that goes with it: as on a skill, in the same order.
     private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
@@ -439,6 +477,7 @@ internal sealed class GlowSettingsCard : AlertCard
             lengthRow.Visibility = own.GlowUntilUsed ? Visibility.Collapsed : Visibility.Visible;
             limitRow.Visibility = own.GlowUntilUsed ? Visibility.Visible : Visibility.Collapsed;
             DrawPreview(Current);
+            ShowUndo();
         };
         void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => _showSkillDefaults();
         Loaded += (_, _) =>
@@ -523,6 +562,8 @@ internal sealed class GlowSettingsCard : AlertCard
 
     internal TextBlock GlowStopFadeValue { get; }
 
+    internal Button Undo { get; }
+
     internal Button Reset { get; }
 
     protected override void Load(AlertSettings value)
@@ -540,6 +581,7 @@ internal sealed class GlowSettingsCard : AlertCard
         var seconds = (value.FlashMilliseconds / 1000.0).ToString("0.##", CultureInfo.InvariantCulture);
         Summary.Text = $"{style}, {seconds} s, {Percent(value.FlashIntensity)}";
         DrawPreview(value);
+        ShowUndo();
     }
 
     private static string Percent(double value) => $"{(int)Math.Round(value * 100)}%";

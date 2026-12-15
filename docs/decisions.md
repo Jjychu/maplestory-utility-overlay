@@ -300,6 +300,7 @@
 | 2026-12-14 | A skill's four alerts are a list on the left with on/off boxes, the open one's settings on the right; the same one stays open across skills; the quickslot bar stays for picking skills | The maintainer found the stacked page too long to scroll | Tabs with switches or chips; two columns; collapsible rows |
 | 2026-12-14 | Burst and mini burst start from a buff icon only, lasting while it shows or a set time from when it is first seen (replaces the skill-started choice) | The maintainer found starting from a skill unnecessary | Keeping the watched-skill choice |
 | 2026-12-14 | The glow's "Ends: Timed / On use" is now "Lasts: Set time / Until used", with a line saying use always ends it | It read as if a timed glow stayed after the skill was used | Making a timed glow stay after use |
+| 2026-12-14 | The banner and glow defaults have their own button, sit side by side with no "More options", and Glow has "Undo glow" beside "Reset glow" | The maintainer wants them easy to reach, fully shown, and a way back to how they were | Leaving them in the ⋯ menu, stacked |
 
 ## Known issues
 
