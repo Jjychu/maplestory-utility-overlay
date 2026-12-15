@@ -163,17 +163,17 @@
                                 <StackPanel x:Name="BannerPanel">
                                     <Button x:Name="EditBannerButton" Content="Edit layout" HorizontalAlignment="Left"
                                             Click="OnEditBannerClick" ToolTip="Move and resize the banner (all skills share it)" />
-                                    <TextBlock Margin="0,8,0,0" Text="Off. Tick the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    <TextBlock Margin="0,8,0,0" Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
                                                Visibility="{Binding ShowBanner, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                 </StackPanel>
                                 <StackPanel x:Name="SoundPanel">
                                     <ContentControl Focusable="False" Loaded="OnSoundHostLoaded"
                                                     Visibility="{Binding PlaySound, Converter={StaticResource Visible}}" />
-                                    <TextBlock Text="Off. Tick the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
                                                Visibility="{Binding PlaySound, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                 </StackPanel>
                                 <StackPanel x:Name="GlowPanel">
-                                    <TextBlock Text="Off. Tick the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
                                                Visibility="{Binding Glow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                 <StackPanel x:Name="GlowOptions" Margin="0"
                                             Visibility="{Binding Glow, Converter={StaticResource Visible}}">
@@ -243,7 +243,7 @@
                                 </StackPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="BorderPanel">
-                                    <TextBlock Text="Off. Tick the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                    <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
                                                Visibility="{Binding BorderGlow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                 <StackPanel x:Name="BorderOptions" Margin="0"
                                             Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
