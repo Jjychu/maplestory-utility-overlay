@@ -175,7 +175,7 @@ public sealed class HomeStatusTests : IDisposable
     {
         var (text, warning, items) = HomeStatus.Calibration(new CalibrationProfileStore(_root), Visible, "default", Needs);
 
-        Assert.Equal(("Missing: Buff bar, Fatal icon", true), (text, warning));
+        Assert.Equal(("2 missing", true), (text, warning));
         Assert.Equal(
             [("Buff bar", false, false), ("Buff favorites", false, true), ("Fatal icon", false, false)],
             items.Select(i => (i.Name, i.Found, i.Optional)));
