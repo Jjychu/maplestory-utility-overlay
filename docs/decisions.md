@@ -63,6 +63,7 @@
 - **Built, checked in game by the maintainer (2026-12-13):** a held arrow key keeps moving in the quick menu.
 - **Built (not checked in game):** a separate summon banner, both banners starting near the middle; glow only on a cooldown skip (the flash-restart timing is untested against a recording); the app's own dark dialogs in place of Windows message boxes; fixes for the settings window staying over the game, or under the widgets.
 - **Built (not checked in game):** cleaner skill notifier and summon timer settings pages, glow defaults and undo ([briefs/settings-cleanup.md](briefs/settings-cleanup.md)). Status words on Home and the calibration checklist, and the calibration screens' checkboxes, are being done with the Fatal page and calibration window redesign.
+- **Next (agreed 2026-12-15, not started):** port Cube stop and Flame stop from the maintainer's private build ([briefs/cube-stop.md](briefs/cube-stop.md)); one PR.
 - **Dropped (2026-12-13):** the screen-transition guard and automatic character switching, both designed and never built ([briefs/transition-guard-and-auto-switch.md](briefs/transition-guard-and-auto-switch.md)).
 - **Next:** [roadmap.md](roadmap.md) waves 3 and 4: the in-game pass over the T9 checklist (Fatal working in game) and over T11 (skill notifier), then T14/T15/T16. Still open from T11: a wizard step that records the ready flash to calibrate per-cell thresholds.
 
@@ -324,6 +325,10 @@
 | 2026-12-15 | Saved choices that are enums (screen glow pattern and motion, burst source and length) are read leniently: an unknown name falls back to the default. A settings section that can't be read is first copied to `settings.json.<section>.unreadable-<time>.bak` before defaults replace it | Removing a pattern made one skill notifier section unreadable, and it was reset to defaults, losing the maintainer's skills | Only the lenient read |
 | 2026-12-15 | The "Summon timers" feature is named "Summon notifier" on its page, tray, README and docs going forward; older rows keep the old name | The maintainer's wording | Keeping the old name |
 | 2026-12-15 | The settings window is 10 px wider (910 default, 890 minimum) so the page's right margin matches the left (24 px) without the summon page wrapping a line; the margin narrows to 14 px only while a scroll bar shows | The right margin was visibly smaller than the left | Narrower content |
+| 2026-12-15 | Cube stop and Flame stop are brought into the public app from the maintainer's private build, as two modules listed under the current features, off by default ([briefs/cube-stop.md](briefs/cube-stop.md)) | The feature is finished and tested there; the public build is where players get it | Merging or cherry-picking the private branch (diverged histories, drags in the farming warner); building it again from scratch |
+| 2026-12-15 | The Cube stop cover may take the mouse over the game, so the player's own clicks are blocked; it never takes the keyboard focus and sends nothing to the game | The point of the cover is to stop an accidental next roll; it is not input to the game, so the screen-reading-only rule holds | An alert with no cover; a cover that lets clicks through |
+| 2026-12-15 | Only Cube/Flame-related code is brought over: the farming warner, `IStoppableAlarm` and the quick menu's "Stop alarm", `IconRequirement.IsOptional`, and the private build's name, data folder and disabled update check stay out | Cube/Flame doesn't use them, and the public app keeps its own name, folder and update check | Taking the shared Core edits whole |
+| 2026-12-15 | The cube and flame test fixture screenshots are committed as they are | The maintainer checked they are fine to publish | Cropping or blanking them first |
 
 ## Known issues
 

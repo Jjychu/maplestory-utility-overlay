@@ -45,6 +45,10 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
    - The page opens calibration at the summon icons, and each summon has "Recalibrate icon". The wizard asks for the icon while completely fresh, before a timer number shows on it.
    - Each warning time warns once per cast; times passed in one reading warn once together. The number going up is a recast, and so is a reading taken after the last cast must have ended.
    - All summon settings are per character. The icons are calibrated per resolution and ratio and shared by all characters (class summon icons are numbered from one shared counter).
+5. **Cube stop and Flame stop** *(agreed 2026-12-15, not yet built here; full design in [briefs/cube-stop.md](briefs/cube-stop.md))*
+   - Two modules, off by default, listed under the other features. While the player rolls potentials with a cube (Cube stop) or bonus stats with a flame (Flame stop), each result is read from the screen and checked against the player's goal lines.
+   - On a match the app alerts the player and puts a cover over the game so the next roll isn't clicked by accident. The cover takes the mouse (it blocks the player's own clicks over the game) but never the keyboard focus, and has a dismiss button at the top. The app sends nothing to the game.
+   - While the potential or bonus stat window is up, only its detector reads every frame and the others look once a second.
 
 ## Window, tray and popups
 
@@ -98,7 +102,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 
 ## Out of scope
 
-- Pressing keys, macros, or any automated input to the game.
+- Pressing keys, macros, or any automated input to the game. (A window over the game that blocks the player's own clicks, like the Cube stop cover, is not input sent to the game.)
 - Reading or writing game memory, injecting into the game process, or intercepting network traffic. The overlay only reads the screen.
 - Platforms other than Windows; versions other than GMS on PC (no MapleStory M, KMS, private servers).
 
