@@ -170,7 +170,7 @@ public partial class App : Application
             _calibrationWindow?.StartAt(stepId, redraw);
         });
         IEditLayoutItem[] bannerItems =
-            [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem }.OfType<IEditLayoutItem>()];
+            [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
             bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions));
         var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings);

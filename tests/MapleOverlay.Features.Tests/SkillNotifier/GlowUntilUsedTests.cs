@@ -182,6 +182,19 @@ public class GlowUntilUsedTests
         Assert.Equal(SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds, loaded.GlowUntilUsedLimitSeconds);
     }
 
+    [Fact]
+    public void A_pattern_name_this_version_no_longer_has_keeps_the_skills()
+    {
+        var loaded = JsonSerializer.Deserialize<SkillNotifierSettings>(
+            """{ "skills": [ { "id": "skill-notifier-1", "name": "A", "borderPattern": "frameAndCorners", "borderMotion": "gone" } ], "screenGlowPattern": "sweep", "nextSkillNumber": 2 }""",
+            SettingsJson.Options)!;
+
+        var skill = Assert.Single(loaded.Skills);
+        Assert.Equal("A", skill.Name);
+        Assert.Equal(ScreenGlowPattern.Edges, skill.BorderPattern);
+        Assert.Equal(ScreenGlowMotion.Steady, skill.BorderMotion);
+    }
+
     private WatchedSkill AddCalibrated(string name, ClientRect cell)
     {
         var skill = _module.Settings.AddSkill(name)!;

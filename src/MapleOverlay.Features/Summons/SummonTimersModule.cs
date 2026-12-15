@@ -81,7 +81,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
 
     public string Id => ModuleId;
 
-    public string DisplayName => "Summon timers";
+    public string DisplayName => "Summon notifier";
 
     public bool IsRunning => _running.Count > 0;
 

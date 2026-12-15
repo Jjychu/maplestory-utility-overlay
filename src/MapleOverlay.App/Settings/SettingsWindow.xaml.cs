@@ -32,6 +32,15 @@ public partial class SettingsWindow : Window
             PageList.SelectedIndex = 0;
         }
         PageList.SelectionChanged += (_, _) => PageScroller.ScrollToTop();
+        // The page's margin on the right matches the left whether or not the (10 px) scroll bar takes some of it.
+        PageScroller.ScrollChanged += (_, _) =>
+        {
+            var right = PageScroller.ComputedVerticalScrollBarVisibility == Visibility.Visible ? 14 : 24;
+            if (PageHost.Margin.Right != right)
+            {
+                PageHost.Margin = new Thickness(24, 12, right, 12);
+            }
+        };
         CharacterBox.SelectionChanged += (_, _) =>
         {
             if (!_filling && CharacterBox.SelectedItem is ComboBoxItem { Tag: string id })

@@ -1,0 +1,115 @@
+using System.Windows.Media.Animation;
+using MapleOverlay.App.Alerts;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.TestSupport;
+
+namespace MapleOverlay.App.Tests.Alerts;
+
+public class ScreenBorderLookTests
+{
+    private static List<(TimeSpan At, double Value)> Frames(DoubleAnimationUsingKeyFrames a) =>
+        a.KeyFrames.Cast<DoubleKeyFrame>().Select(k => (k.KeyTime.TimeSpan, k.Value)).ToList();
+
+    [Fact]
+    public void The_default_look_fades_in_holds_then_fades_out()
+    {
+        var frames = Frames(ScreenBorder.Animation(0.7, TimeSpan.FromSeconds(1)));
+
+        Assert.Equal([0, 0.7, 0.7, 0], frames.Select(f => f.Value));
+        Assert.Equal(TimeSpan.FromSeconds(1), frames[^1].At);
+    }
+
+    [Fact]
+    public void A_held_glow_stays_at_full_strength_until_its_last_moments()
+    {
+        var frames = Frames(ScreenBorder.Animation(0.7, TimeSpan.FromSeconds(60), new ScreenGlowLook(Hold: true)));
+
+        Assert.Equal(0.7, frames[^2].Value);
+        Assert.True(frames[^2].At >= TimeSpan.FromSeconds(59));
+        Assert.Equal(0, frames[^1].Value);
+    }
+
+    [Fact]
+    public void A_pulse_breathes_between_the_peak_and_a_low_level()
+    {
+        var frames = Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(60), new ScreenGlowLook(Motion: ScreenGlowMotion.Pulse, Hold: true)));
+
+        var inside = frames.Where(f => f.At < TimeSpan.FromSeconds(50)).Skip(1).ToList();
+        Assert.Contains(inside, f => f.Value == 1);
+        Assert.Contains(inside, f => Math.Abs(f.Value - ScreenBorder.PulseLow) < 1e-9);
+        Assert.Equal(frames.Select(f => f.At).Order(), frames.Select(f => f.At)); // frames in time order
+    }
+
+    [Theory]
+    [InlineData(ScreenGlowPattern.Edges, 4)]
+    [InlineData(ScreenGlowPattern.Vignette, 1)]
+    [InlineData(ScreenGlowPattern.Orbit, 1)]
+    [InlineData(ScreenGlowPattern.OrbitTwin, 1)]
+    [InlineData(ScreenGlowPattern.Rain, 2)]
+    public void Each_pattern_is_built(ScreenGlowPattern pattern, int washes)
+    {
+        StaThread.Run(() => Assert.Equal(washes, ScreenBorder.Build(new AlertColor(255, 0, 0), pattern).Children.Count));
+    }
+
+    [Fact]
+    public void Without_a_fade_it_stays_at_strength_then_is_gone_at_once()
+    {
+        var length = TimeSpan.FromSeconds(2);
+        var frames = Frames(ScreenBorder.Animation(0.8, length, new ScreenGlowLook(NoFade: true)));
+
+        Assert.All(frames.Where(f => f.At > TimeSpan.FromMilliseconds(100) && f.At < length - TimeSpan.FromMilliseconds(1)), f => Assert.Equal(0.8, f.Value, 3));
+        Assert.Equal(0, frames[^1].Value);
+    }
+
+    [Fact]
+    public void Fade_is_on_by_default_in_a_look_and_a_skill()
+    {
+        Assert.False(new ScreenGlowLook().NoFade);
+        Assert.True(new MapleOverlay.Features.SkillNotifier.WatchedSkill().BorderFade);
+    }
+
+    [Fact]
+    public void A_double_flash_flashes_twice_per_period()
+    {
+        var flash = Frames(ScreenBorder.Animation(1, TimeSpan.FromMilliseconds(1100), new ScreenGlowLook(Motion: ScreenGlowMotion.DoubleFlash, Hold: true)));
+        Assert.Equal(2, flash.Count(f => f.Value >= 0.99));
+    }
+
+    [Fact]
+    public void A_ramp_gets_stronger_until_the_end_of_its_hold()
+    {
+        var frames = Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(10), new ScreenGlowLook(Motion: ScreenGlowMotion.Ramp, Hold: true)));
+        var rising = frames.Where(f => f.At > TimeSpan.Zero && f.At < TimeSpan.FromSeconds(10)).Select(f => f.Value).ToList();
+
+        Assert.Equal(rising.Order(), rising);
+        Assert.True(rising[0] < 0.3 && rising[^1] > 0.9);
+    }
+
+    [Fact]
+    public void A_heartbeat_beats_twice_per_period_then_rests()
+    {
+        var frames = Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(1.3), new ScreenGlowLook(Motion: ScreenGlowMotion.Heartbeat, Hold: true)));
+
+        var peaks = frames.Where(f => f.Value >= 0.79).Select(f => f.At).ToList();
+        Assert.Equal(2, peaks.Count);
+        Assert.True(peaks[0] < peaks[1]);
+        Assert.True(frames.Where(f => f.At > TimeSpan.FromMilliseconds(700) && f.At < TimeSpan.FromSeconds(1.25)).All(f => f.Value <= 0.2));
+    }
+
+    [Fact]
+    public void Rain_and_the_sweep_lay_themselves_out_once_the_size_is_known()
+    {
+        StaThread.Run(() =>
+        {
+            var rain = ScreenBorder.Build(new AlertColor(255, 0, 0), ScreenGlowPattern.Rain);
+            var canvas = rain.Children.OfType<System.Windows.Controls.Canvas>().Single();
+            Assert.Empty(canvas.Children);
+
+            rain.Measure(new System.Windows.Size(800, 600));
+            rain.Arrange(new System.Windows.Rect(0, 0, 800, 600));
+            rain.UpdateLayout();
+
+            Assert.NotEmpty(canvas.Children);
+        });
+    }
+}

@@ -25,6 +25,65 @@ public class ScreenBorderTests
     }
 
     [Fact]
+    public void It_is_shown_in_the_chosen_pattern_and_pulse()
+    {
+        var skill = _module.Settings.AddSkill("A")!;
+        skill.BorderGlow = true;
+        skill.BorderOnSkipOnly = false;
+        skill.BorderPattern = ScreenGlowPattern.Vignette;
+        skill.BorderMotion = ScreenGlowMotion.Pulse;
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Equal(new ScreenGlowLook(ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse), Assert.Single(_alerts.BorderLooks));
+    }
+
+    [Fact]
+    public void Until_used_holds_to_the_safety_limit_and_ends_when_the_skill_is_used()
+    {
+        var skill = _module.Settings.AddSkill("A")!;
+        skill.BorderGlow = true;
+        skill.BorderOnSkipOnly = false;
+        skill.BorderUntilUsed = true;
+        _module.Settings.GlowUntilUsedLimitSeconds = 45;
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+        Assert.Equal(TimeSpan.FromSeconds(45), Assert.Single(_alerts.Borders).Length);
+        Assert.True(Assert.Single(_alerts.BorderLooks).Hold);
+        Assert.Equal(0, _alerts.CancelledBorders);
+        Publish(new SkillUsed(skill.Id, _clock.Now));
+
+        Assert.Equal(1, _alerts.CancelledBorders);
+    }
+
+    [Fact]
+    public void A_set_time_screen_glow_also_ends_when_the_skill_is_used()
+    {
+        var skill = _module.Settings.AddSkill("A")!;
+        skill.BorderGlow = true;
+        skill.BorderOnSkipOnly = false;
+        skill.BorderUntilUsed = false;
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+        Publish(new SkillUsed(skill.Id, _clock.Now));
+
+        Assert.Equal(1, _alerts.CancelledBorders);
+        Assert.False(Assert.Single(_alerts.BorderLooks).Hold);
+    }
+
+    [Fact]
+    public void Other_screen_glow_settings_are_given_to_new_skills_and_saved()
+    {
+        _module.Settings.ScreenGlowPattern = ScreenGlowPattern.Vignette;
+        _module.Settings.ScreenGlowMotion = ScreenGlowMotion.Heartbeat;
+        _module.Settings.ScreenGlowUntilUsed = true;
+
+        var skill = _module.Settings.AddSkill("A")!;
+
+        Assert.Equal((ScreenGlowPattern.Vignette, ScreenGlowMotion.Heartbeat, true), (skill.BorderPattern, skill.BorderMotion, skill.BorderUntilUsed));
+    }
+
+    [Fact]
     public void It_is_off_until_switched_on()
     {
         var skill = _module.Settings.AddSkill("A")!;

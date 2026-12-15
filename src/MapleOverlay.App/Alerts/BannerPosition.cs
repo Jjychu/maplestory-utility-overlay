@@ -27,6 +27,9 @@ internal sealed class BannerPosition(
     /// <summary>The summon banner's key in the overlay layout.</summary>
     public const string SummonLayoutKey = "alerts.banner.summons";
 
+    /// <summary>The burst and mini burst ready banner's key in the overlay layout.</summary>
+    public const string BurstLayoutKey = "alerts.banner.burst";
+
     public string Key => key;
 
     /// <summary>

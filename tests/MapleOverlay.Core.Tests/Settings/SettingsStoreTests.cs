@@ -202,7 +202,7 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.Equal(new TestSettings().Size, settings.Size);
         Assert.Single(_errors);
-        Assert.Empty(Backups());
+        Assert.Single(Backups()); // a copy of the section, kept in case the defaults are saved over it
     }
 
     [Fact]
@@ -263,6 +263,22 @@ public sealed class SettingsStoreTests : IDisposable
     {
         Quiet,
         Loud,
+    }
+
+    [Fact]
+    public void A_section_that_cannot_be_read_is_kept_in_a_copy_before_defaults_replace_it()
+    {
+        WriteFile("""{ "schemaVersion": 1, "modules": { "fatal": { "size": 40, "mode": "NoSuchMode" } } }""");
+        var store = NewStore();
+
+        var settings = store.Module("fatal").Get<TestSettings>();
+        store.Module("fatal").Get<TestSettings>(); // a second failed read doesn't write a second copy
+        store.Module("fatal").Set(settings); // the defaults now replace it in the file
+
+        var copy = Assert.Single(Backups());
+        Assert.StartsWith("settings.json.fatal.unreadable-", copy);
+        Assert.Contains("NoSuchMode", File.ReadAllText(Path.Combine(Path.GetDirectoryName(SettingsPath)!, copy)));
+        Assert.DoesNotContain("NoSuchMode", File.ReadAllText(SettingsPath));
     }
 
     public sealed class TestSettings

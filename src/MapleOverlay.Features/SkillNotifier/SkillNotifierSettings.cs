@@ -23,7 +23,10 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     public const double DefaultBorderIntensity = 0.7;
     public const int DefaultBorderMilliseconds = 1000;
     public const int MinBorderMilliseconds = 200;
-    public const int MaxBorderMilliseconds = 3000;
+    public const int MaxBorderMilliseconds = 10000;
+
+    /// <summary>The screen glow's length is set in steps of this, a tenth of a second.</summary>
+    public const int BorderStepMilliseconds = 100;
 
     private string _id = "";
     private string _name = DefaultName;
@@ -49,6 +52,10 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private double _borderIntensity = DefaultBorderIntensity;
     private int _borderMilliseconds = DefaultBorderMilliseconds;
     private BorderColorChoice? _borderColorChoice;
+    private ScreenGlowPattern _borderPattern;
+    private ScreenGlowMotion _borderMotion;
+    private bool _borderFade = true;
+    private bool _borderUntilUsed;
     private bool _borderInBurst;
     private bool _borderInMiniBurst;
     private QuickslotSlot? _slot;
@@ -231,6 +238,39 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         set => Set(ref _borderMilliseconds, Math.Clamp(value, MinBorderMilliseconds, MaxBorderMilliseconds));
     }
 
+    /// <summary>Where the screen glow's colour sits.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowPattern>))]
+    public ScreenGlowPattern BorderPattern
+    {
+        get => _borderPattern;
+        set => Set(ref _borderPattern, Enum.IsDefined(value) ? value : ScreenGlowPattern.Edges);
+    }
+
+    /// <summary>How the screen glow's strength moves: fading out once, pulsing or beating.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowMotion>))]
+    public ScreenGlowMotion BorderMotion
+    {
+        get => _borderMotion;
+        set => Set(ref _borderMotion, Enum.IsDefined(value) ? value : ScreenGlowMotion.Steady);
+    }
+
+    /// <summary>
+    /// The screen glow stays until the skill is used, at most <see cref="SkillNotifierSettings.GlowUntilUsedLimitSeconds"/>
+    /// (instead of lasting <see cref="BorderMilliseconds"/>).
+    /// </summary>
+    public bool BorderUntilUsed
+    {
+        get => _borderUntilUsed;
+        set => Set(ref _borderUntilUsed, value);
+    }
+
+    /// <summary>The screen glow fades away at the end; off, it is gone at once.</summary>
+    public bool BorderFade
+    {
+        get => _borderFade;
+        set => Set(ref _borderFade, value);
+    }
+
     /// <summary>Limit the screen border to the burst. With neither this nor mini burst, it shows any time.</summary>
     public bool BorderInBurst
     {
@@ -306,6 +346,10 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderColor = from.BorderColor;
         BorderIntensity = from.BorderIntensity;
         BorderMilliseconds = from.BorderMilliseconds;
+        BorderPattern = from.BorderPattern;
+        BorderMotion = from.BorderMotion;
+        BorderFade = from.BorderFade;
+        BorderUntilUsed = from.BorderUntilUsed;
         BorderInBurst = from.BorderInBurst;
         BorderInMiniBurst = from.BorderInMiniBurst;
         Slot = from.Slot;
@@ -357,6 +401,10 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         get => _icon;
         set => Set(ref _icon, value);
     }
+
+    /// <summary>One of the two fixed burst entries: alerts when its button's cooldown ends, with no white flash.</summary>
+    [JsonIgnore]
+    public bool IsReadyCheck => SkillNotifierSettings.IsReadyCheckId(Id);
 
     /// <summary>One line saying whether the skill can be watched. Set by the module; not saved.</summary>
     [JsonIgnore]
@@ -425,6 +473,24 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     /// <summary>At most this many watched skills (a quickslot bar has a few dozen cells; more would just be clutter).</summary>
     public const int MaxSkills = 24;
 
+    /// <summary>Id of the fixed "Burst" entry, which alerts when the burst button's cooldown ends.</summary>
+    public const string BurstReadyId = IdPrefix + "burst";
+
+    /// <summary>Id of the fixed "Mini burst" entry.</summary>
+    public const string MiniBurstReadyId = IdPrefix + "mini-burst";
+
+    public static bool IsReadyCheckId(string id) => id is BurstReadyId or MiniBurstReadyId;
+
+    /// <summary>A fixed entry as it starts: off, with its alerts at the defaults for a ready alert (no "skips only").</summary>
+    public static WatchedSkill NewReadyCheck(string id, string name) => new()
+    {
+        Id = id,
+        Name = name,
+        Enabled = false,
+        GlowOnSkipOnly = false,
+        BorderOnSkipOnly = false,
+    };
+
     /// <summary>Default safety limit of a "glow until used" glow, in seconds.</summary>
     public const int DefaultGlowUntilUsedLimitSeconds = 60;
 
@@ -454,6 +520,10 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private double _screenGlowIntensity = WatchedSkill.DefaultBorderIntensity;
     private int _screenGlowMilliseconds = WatchedSkill.DefaultBorderMilliseconds;
     private ScreenGlowColorChoice? _screenGlowColorChoice;
+    private ScreenGlowPattern _screenGlowPattern;
+    private ScreenGlowMotion _screenGlowMotion;
+    private bool _screenGlowFade = true;
+    private bool _screenGlowUntilUsed;
 
     /// <summary>How many colours picked on the wheel are offered again.</summary>
     public const int MaxRecentColors = 3;
@@ -505,6 +575,36 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         get => _screenGlowMilliseconds;
         set => SetDefault(ref _screenGlowMilliseconds, Math.Clamp(value, WatchedSkill.MinBorderMilliseconds, WatchedSkill.MaxBorderMilliseconds), nameof(ScreenGlowMilliseconds));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderPattern"/>.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowPattern>))]
+    public ScreenGlowPattern ScreenGlowPattern
+    {
+        get => _screenGlowPattern;
+        set => SetDefault(ref _screenGlowPattern, Enum.IsDefined(value) ? value : ScreenGlowPattern.Edges, nameof(ScreenGlowPattern));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderMotion"/>.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowMotion>))]
+    public ScreenGlowMotion ScreenGlowMotion
+    {
+        get => _screenGlowMotion;
+        set => SetDefault(ref _screenGlowMotion, Enum.IsDefined(value) ? value : ScreenGlowMotion.Steady, nameof(ScreenGlowMotion));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderUntilUsed"/>.</summary>
+    public bool ScreenGlowUntilUsed
+    {
+        get => _screenGlowUntilUsed;
+        set => SetDefault(ref _screenGlowUntilUsed, value, nameof(ScreenGlowUntilUsed));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderFade"/>.</summary>
+    public bool ScreenGlowFade
+    {
+        get => _screenGlowFade;
+        set => SetDefault(ref _screenGlowFade, value, nameof(ScreenGlowFade));
     }
 
     /// <summary><see cref="ScreenGlowColor"/> as the colour controls take it.</summary>
@@ -579,8 +679,68 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public SkillNotifierSettings()
     {
         _skills.CollectionChanged += OnSkillsChanged;
+        BurstReady.PropertyChanged += (_, e) => RaiseReadyCheckChanged(e, nameof(BurstReady));
+        MiniBurstReady.PropertyChanged += (_, e) => RaiseReadyCheckChanged(e, nameof(MiniBurstReady));
         Burst.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Burst)));
         MiniBurst.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MiniBurst)));
+    }
+
+    /// <summary>Largest gap, in seconds, the mini burst's alert can be set to ignore.</summary>
+    public const int MaxMiniBurstGapSeconds = 20;
+
+    public const int DefaultMiniBurstGapSeconds = 10;
+
+    private int _miniBurstGapSeconds = DefaultMiniBurstGapSeconds;
+
+    /// <summary>
+    /// The mini burst often comes off cooldown a little before the burst. When the burst's cooldown number then shows
+    /// this many seconds or fewer, the mini's alert is ignored and only the burst alerts. 0 never ignores it.
+    /// </summary>
+    public int MiniBurstGapSeconds
+    {
+        get => _miniBurstGapSeconds;
+        set => SetDefault(ref _miniBurstGapSeconds, Math.Clamp(value, 0, MaxMiniBurstGapSeconds), nameof(MiniBurstGapSeconds));
+    }
+
+    private readonly WatchedSkill _burstReady = NewReadyCheck(BurstReadyId, "Burst");
+    private readonly WatchedSkill _miniBurstReady = NewReadyCheck(MiniBurstReadyId, "Mini burst");
+
+    /// <summary>
+    /// The fixed "Burst" entry: alerts when the burst button's cooldown ends. Not one of <see cref="Skills"/> (it is always
+    /// there, can't be removed or renamed, and is the same in every preset). The instance stays the same; setting it takes
+    /// the other's values.
+    /// </summary>
+    public WatchedSkill BurstReady
+    {
+        get => _burstReady;
+        set => Take(_burstReady, value);
+    }
+
+    /// <summary>The fixed "Mini burst" entry, as <see cref="BurstReady"/>.</summary>
+    public WatchedSkill MiniBurstReady
+    {
+        get => _miniBurstReady;
+        set => Take(_miniBurstReady, value);
+    }
+
+    /// <summary>The two fixed entries, burst first.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<WatchedSkill> ReadyChecks => [_burstReady, _miniBurstReady];
+
+    private static void Take(WatchedSkill mine, WatchedSkill? other)
+    {
+        if (other is not null && !ReferenceEquals(other, mine))
+        {
+            mine.Restore(other);
+        }
+    }
+
+    private void RaiseReadyCheckChanged(PropertyChangedEventArgs e, string name)
+    {
+        if (e.PropertyName is not (nameof(WatchedSkill.IsCalibrated) or nameof(WatchedSkill.Status)))
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
     }
 
     private readonly BurstSettings _burst = new();
@@ -747,7 +907,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public int LoadCount { get; private set; }
 
     /// <summary>The watched skill with <paramref name="id"/>, or null.</summary>
-    public WatchedSkill? Find(string id) => _skills.FirstOrDefault(s => s.Id == id);
+    public WatchedSkill? Find(string id) =>
+        _skills.FirstOrDefault(s => s.Id == id) ?? ReadyChecks.FirstOrDefault(s => s.Id == id);
 
     /// <summary>Adds a skill called <paramref name="name"/> with the default alerts. Returns null when the list is full.</summary>
     public WatchedSkill? AddSkill(string? name)
@@ -768,6 +929,10 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             BorderOnSkipOnly = ScreenGlowOnSkipOnly,
             BorderIntensity = ScreenGlowIntensity,
             BorderMilliseconds = ScreenGlowMilliseconds,
+            BorderPattern = ScreenGlowPattern,
+            BorderMotion = ScreenGlowMotion,
+            BorderFade = ScreenGlowFade,
+            BorderUntilUsed = ScreenGlowUntilUsed,
         };
         NextSkillNumber = number + 1;
         _skills.Add(skill);
@@ -793,8 +958,15 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         ScreenGlowOnSkipOnly = other.ScreenGlowOnSkipOnly;
         ScreenGlowIntensity = other.ScreenGlowIntensity;
         ScreenGlowMilliseconds = other.ScreenGlowMilliseconds;
+        ScreenGlowPattern = other.ScreenGlowPattern;
+        ScreenGlowMotion = other.ScreenGlowMotion;
+        ScreenGlowFade = other.ScreenGlowFade;
+        ScreenGlowUntilUsed = other.ScreenGlowUntilUsed;
         Burst = other.Burst;
         MiniBurst = other.MiniBurst;
+        BurstReady = other.BurstReady;
+        MiniBurstReady = other.MiniBurstReady;
+        MiniBurstGapSeconds = other.MiniBurstGapSeconds;
         Presets = other.Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills.Select(Copy).ToList() }).ToList();
         ActivePreset = other.ActivePreset;
         Replace(other.Skills.Select(Copy).ToList());
@@ -890,6 +1062,16 @@ public sealed class SkillNotifierSharedSettings
     public double ScreenGlowIntensity { get; set; } = WatchedSkill.DefaultBorderIntensity;
 
     public int ScreenGlowMilliseconds { get; set; } = WatchedSkill.DefaultBorderMilliseconds;
+
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowPattern>))]
+    public ScreenGlowPattern ScreenGlowPattern { get; set; }
+
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowMotion>))]
+    public ScreenGlowMotion ScreenGlowMotion { get; set; }
+
+    public bool ScreenGlowUntilUsed { get; set; }
+
+    public bool ScreenGlowFade { get; set; } = true;
 }
 
 /// <summary>One character's watched skills: the chosen preset's, and the other presets.</summary>
@@ -904,4 +1086,11 @@ public sealed class SkillNotifierCharacterSettings
     public BurstSettings Burst { get; set; } = new();
 
     public BurstSettings MiniBurst { get; set; } = new() { Seconds = BurstSettings.DefaultMiniSeconds };
+
+    public int MiniBurstGapSeconds { get; set; } = SkillNotifierSettings.DefaultMiniBurstGapSeconds;
+
+    public WatchedSkill BurstReady { get; set; } = SkillNotifierSettings.NewReadyCheck(SkillNotifierSettings.BurstReadyId, "Burst");
+
+    public WatchedSkill MiniBurstReady { get; set; } =
+        SkillNotifierSettings.NewReadyCheck(SkillNotifierSettings.MiniBurstReadyId, "Mini burst");
 }

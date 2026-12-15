@@ -10,6 +10,9 @@ public sealed record BuffDisappeared(string BuffId, TimeSpan Timestamp) : IOverl
 /// <summary>The remaining-time countdown on a buff icon was read.</summary>
 public sealed record BuffTimerRead(string BuffId, TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
 
+/// <summary>The cooldown number on a watched burst or mini burst button was read (the time left until it is ready).</summary>
+public sealed record CooldownRead(string SkillId, TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
+
 /// <summary>A watched quickslot skill showed its bright white "ready" flash.</summary>
 /// <param name="SkillId">Icon template id of the quickslot skill.</param>
 /// <param name="Skipped">The flash came without the cell having gone dark since the last one: the cooldown was skipped.</param>

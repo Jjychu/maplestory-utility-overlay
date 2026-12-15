@@ -17,6 +17,6 @@
   - Burst and mini burst use one shared banner; each has its own sound, glow and screen glow.
   - Off by default; settings are saved per character; Undo and Defaults work.
   - The ready check is tested on cropped, lossless fixtures (the two slots only, no character name).
-- **Open questions:**
-  - Whether the slot's look differs by theme or UI size, so a ready check cannot rely on one fixed colour. Needs a second recording at another UI size.
-  - Whether the ready check should also ignore a slot that is dimmed for another reason (for example the skill is unusable).
+- **Open questions (answered, 2026-12-15):**
+  - The slot's look at another UI size: a second recording showed the same pattern, so the check uses relative measures (bright, no number, no dark strip) and no fixed colour.
+  - A slot dimmed for another reason: a white diagonal line means an unusable sequence; it never alerts and must be seen on cooldown again first.
