@@ -190,7 +190,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             value, SkillNotifierSettings.MinGlowUntilUsedLimitSeconds, SkillNotifierSettings.MaxGlowUntilUsedLimitSeconds));
     }
 
-    /// <summary>Flash the edges of the whole game screen too, while <see cref="Glow"/> is on.</summary>
+    /// <summary>Flash the edges of the whole game screen, with or without the cell <see cref="Glow"/>.</summary>
     public bool BorderGlow
     {
         get => _borderGlow;

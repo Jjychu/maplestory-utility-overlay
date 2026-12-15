@@ -160,59 +160,59 @@
                                             Value="{Binding GlowUntilUsedSeconds}" VerticalAlignment="Center" />
                                 </DockPanel>
 
-                                <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Margin="0,6,0,0" />
-                                <DockPanel Margin="0,8,0,6">
-                                    <CheckBox x:Name="BorderSwitch" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
-                                              IsChecked="{Binding BorderGlow}"
-                                              ToolTip="Flash the edges of the whole game screen too" />
-                                    <TextBlock Text="Screen border" />
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Strength" Width="90" VerticalAlignment="Center" />
+                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding GlowIntensity, StringFormat=P0}" />
+                                    <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                            Value="{Binding GlowIntensity}" VerticalAlignment="Center" />
                                 </DockPanel>
-                                <StackPanel x:Name="BorderOptions" Margin="0,0,0,4"
-                                            Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
-                                    <WrapPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Shows when" Width="90" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
-                                                     IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Only on a cooldown skip"
-                                                     IsChecked="{Binding BorderOnSkipOnly}" />
-                                    </WrapPanel>
-                                    <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
-                                    <DockPanel Margin="0,0,0,4">
-                                        <TextBlock Text="Length" Width="90" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding BorderMilliseconds, StringFormat='{}{0} ms'}" />
-                                        <Slider Minimum="200" Maximum="3000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                Value="{Binding BorderMilliseconds}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <DockPanel Margin="0,0,0,4">
-                                        <TextBlock Text="Strength" Width="90" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding BorderIntensity, StringFormat=P0}" />
-                                        <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                Value="{Binding BorderIntensity}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                </StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Fade when used" Width="90" VerticalAlignment="Center" />
+                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding GlowStopFadeMilliseconds, StringFormat='{}{0} ms'}" />
+                                    <Slider Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
+                                            Value="{Binding GlowStopFadeMilliseconds}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Button Content="Reset glow" Tag="{Binding}" Click="OnResetGlowClick" HorizontalAlignment="Left"
+                                        ToolTip="Copy the glow defaults again" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
 
-                                <Expander Header="More options" Style="{DynamicResource SubExpander}" Margin="0,2,0,0">
-                                    <StackPanel Margin="0,6,0,0">
-                                        <DockPanel Margin="0,0,0,4">
-                                            <TextBlock Text="Strength" Width="140" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding GlowIntensity, StringFormat=P0}" />
-                                            <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                    Value="{Binding GlowIntensity}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Fade time when used" Width="140" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding GlowStopFadeMilliseconds, StringFormat='{}{0} ms'}" />
-                                            <Slider Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                    Value="{Binding GlowStopFadeMilliseconds}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <Button Content="Reset glow" Tag="{Binding}" Click="OnResetGlowClick" HorizontalAlignment="Left"
-                                                ToolTip="Copy the glow defaults again" />
-                                    </StackPanel>
-                                </Expander>
+                    <!-- Screen border -->
+                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,0,0">
+                        <StackPanel>
+                            <DockPanel>
+                                <CheckBox x:Name="BorderSwitch" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
+                                          IsChecked="{Binding BorderGlow}"
+                                          ToolTip="Flash the edges of the whole game screen too" />
+                                <TextBlock Text="Screen border" FontWeight="SemiBold" />
+                            </DockPanel>
+                            <StackPanel x:Name="BorderOptions" Margin="0,8,0,0"
+                                        Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
+                                <WrapPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Shows when" Width="90" VerticalAlignment="Center" />
+                                    <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
+                                                 IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
+                                    <RadioButton Style="{DynamicResource Segment}" Content="Only on a cooldown skip"
+                                                 IsChecked="{Binding BorderOnSkipOnly}" />
+                                </WrapPanel>
+                                <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Length" Width="90" VerticalAlignment="Center" />
+                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding BorderMilliseconds, StringFormat='{}{0} ms'}" />
+                                    <Slider Minimum="200" Maximum="3000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                            Value="{Binding BorderMilliseconds}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Strength" Width="90" VerticalAlignment="Center" />
+                                    <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding BorderIntensity, StringFormat=P0}" />
+                                    <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                            Value="{Binding BorderIntensity}" VerticalAlignment="Center" />
+                                </DockPanel>
                             </StackPanel>
                         </StackPanel>
                     </Border>

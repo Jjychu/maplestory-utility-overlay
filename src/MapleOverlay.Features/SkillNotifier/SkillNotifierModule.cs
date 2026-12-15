@@ -236,7 +236,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             _glowing.Add(skill.Id);
         }
         var borderDue = timestamp is null || skipped || !skill.BorderOnSkipOnly;
-        if (skill.Glow && skill.BorderGlow && borderDue)
+        if (skill.BorderGlow && borderDue)
         {
             alerts.Flash.FlashBorder(
                 AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity,
@@ -443,7 +443,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                     StopGlow(id);
                 }
             }
-            if (_borderSkill is { } border && Settings.Find(border) is not { Enabled: true, Glow: true, BorderGlow: true })
+            if (_borderSkill is { } border && Settings.Find(border) is not { Enabled: true, BorderGlow: true })
             {
                 StopBorder();
             }

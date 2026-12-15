@@ -56,19 +56,21 @@ public class ScreenBorderTests
     }
 
     [Fact]
-    public void Switching_the_glow_off_hides_it_and_a_pause_cancels_it()
+    public void It_works_without_the_cell_glow_and_a_pause_or_switching_it_off_cancels_it()
     {
         var skill = _module.Settings.AddSkill("A")!;
+        skill.Glow = false;
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
         Publish(new SkillReady(skill.Id, _clock.Now));
+        Assert.Single(_alerts.Borders);
 
         Publish(new DetectionPaused(_clock.Now));
         Assert.Equal(1, _alerts.CancelledBorders);
 
-        skill.Glow = false;
         Publish(new SkillReady(skill.Id, _clock.Now));
-        Assert.Single(_alerts.Borders);
+        skill.BorderGlow = false;
+        Assert.Equal(2, _alerts.CancelledBorders);
     }
 
     [Fact]
