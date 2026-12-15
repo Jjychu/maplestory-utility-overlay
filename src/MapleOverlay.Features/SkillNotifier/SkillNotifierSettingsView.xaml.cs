@@ -305,7 +305,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             if (LogicalTreeHelper.FindLogicalNode(detail, name + "Panel") is UIElement panel)
             {
-                panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
+                // Hidden, not collapsed: the box stays as tall as the tallest of the four, so switching doesn't move things.
+                panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
             }
         }
     }
