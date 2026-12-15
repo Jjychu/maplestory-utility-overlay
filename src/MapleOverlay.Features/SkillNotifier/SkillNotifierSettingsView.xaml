@@ -248,8 +248,13 @@
                                         <CheckBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" />
                                         <CheckBox Style="{DynamicResource Chip}" Content="Mini burst" IsChecked="{Binding BorderInMiniBurst}" />
                                     </WrapPanel>
-                                    <!-- Hidden, not collapsed: the section keeps the same height whichever of the two are chosen. -->
-                                    <ContentControl Focusable="False" Loaded="OnBurstHostLoaded">
+                                    <!-- Side by side. Hidden, not collapsed: the section keeps the same height whichever of the two are chosen. -->
+                                    <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentControl Focusable="False" Loaded="OnBurstHostLoaded" Margin="0,0,8,0">
                                         <ContentControl.Style>
                                             <Style TargetType="ContentControl">
                                                 <Setter Property="Visibility" Value="Hidden" />
@@ -261,8 +266,7 @@
                                             </Style>
                                         </ContentControl.Style>
                                     </ContentControl>
-                                    <!-- Hidden, not collapsed: the section keeps the same height whichever of the two are chosen. -->
-                                    <ContentControl Focusable="False" Loaded="OnMiniBurstHostLoaded">
+                                    <ContentControl Grid.Column="1" Focusable="False" Loaded="OnMiniBurstHostLoaded" Margin="8,0,0,0">
                                         <ContentControl.Style>
                                             <Style TargetType="ContentControl">
                                                 <Setter Property="Visibility" Value="Hidden" />
@@ -274,6 +278,7 @@
                                             </Style>
                                         </ContentControl.Style>
                                     </ContentControl>
+                                    </Grid>
                                 </StackPanel>
                                 </StackPanel>
                             </Grid>

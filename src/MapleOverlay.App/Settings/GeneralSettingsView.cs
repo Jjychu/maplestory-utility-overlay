@@ -26,7 +26,7 @@ internal sealed class GeneralSettingsView : StackPanel
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(Title));
 
-        // Two columns, so nothing needs scrolling; one when the window is narrow.
+        // Collected in two lists only to keep the order below readable.
         var left = new StackPanel();
         var right = new StackPanel();
         if (quickMenu is not null)
@@ -45,33 +45,13 @@ internal sealed class GeneralSettingsView : StackPanel
             right.Children.Add(Card(troubleshooting));
         }
 
-        var columns = new Grid();
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
-        columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        columns.Children.Add(left);
-        columns.Children.Add(right);
-        Children.Add(columns);
-        void Place(bool narrow)
+        // One column, in this order.
+        foreach (var card in left.Children.Cast<UIElement>().Concat(right.Children.Cast<UIElement>()).ToList())
         {
-            columns.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-            Grid.SetColumn(right, narrow ? 0 : 1);
-            Grid.SetRow(right, narrow ? 1 : 0);
-            right.Margin = new Thickness(narrow ? 0 : 8, 0, 0, 0);
+            (card is FrameworkElement { Parent: Panel parent } ? parent : null)?.Children.Remove(card);
+            Children.Add(card);
         }
-        Place(false);
-        columns.SizeChanged += (_, e) =>
-        {
-            if (e.WidthChanged)
-            {
-                Place(e.NewSize.Width < NarrowWidth);
-            }
-        };
     }
-
-    /// <summary>Below this width the two columns are stacked.</summary>
-    private const double NarrowWidth = 540;
 
     private static Expander Card(Troubleshooting actions)
     {

@@ -176,7 +176,7 @@
                                                 <TextBlock Text="When" Width="64" VerticalAlignment="Center" />
                                                 <RadioButton Style="{DynamicResource Segment}" Content="Each warning"
                                                              IsChecked="{Binding GlowWhenReady, Converter={StaticResource Not}}" />
-                                                <RadioButton Style="{DynamicResource Segment}" Content="Off cooldown"
+                                                <RadioButton Style="{DynamicResource Segment}" Content="Off cd"
                                                              IsChecked="{Binding GlowWhenReady}"
                                                              ToolTip="Starts when the slot comes off cooldown and lasts until you use it" />
                                             </WrapPanel>
