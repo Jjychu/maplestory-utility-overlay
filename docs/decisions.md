@@ -312,6 +312,7 @@
 | 2026-12-15 | `v0.9.0-beta.4` was tagged and then pulled before it was published (the tag deleted; the README points at beta 3 again) so the Fatal timer fix could go in first | The maintainer saw the countdown skip numbers | Releasing as it was |
 | 2026-12-15 | The Fatal countdown timer ticks at Normal dispatcher priority instead of Background | Background ticks wait behind rendering, so while alerts animate the timer could stall and then jump, skipping numbers | A faster tick (the gap, not the rate, was the problem) |
 | 2026-12-15 | Planned burst and mini burst ready alerts: two fixed skill notifier entries, each watching one quickslot and counted ready when the button is no longer dimmed and its number is gone (these skills give no white flash); one shared banner; independent of the burst buff windows | The maintainer's burst is one button that triggers a whole sequence, and a recording showed the dimmed-then-bright change | Reusing the white-flash detector; treating them as ordinary watched skills |
+| 2026-12-15 | Burst and mini burst slots are picked the same way as other skills (on the quickslot grid) | The maintainer wants one familiar way to pick a slot | A separate calibration step |
 
 ## Known issues
 
