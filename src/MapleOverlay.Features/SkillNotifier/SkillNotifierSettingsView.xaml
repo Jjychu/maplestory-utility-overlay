@@ -206,7 +206,7 @@
                                                 Value="{Binding GlowIntensity}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Fade when used" Width="64" VerticalAlignment="Center" />
+                                        <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" ToolTip="How long the glow takes to fade out when you use the skill" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding GlowStopFadeMilliseconds, StringFormat='{}{0} ms'}" />
                                         <Slider Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
