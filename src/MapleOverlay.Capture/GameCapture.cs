@@ -12,15 +12,18 @@ public sealed class GameCapture : IDisposable
 {
     private readonly WindowsGraphicsCaptureSource _source;
 
-    public GameCapture(CaptureOptions options, IClock clock)
+    /// <param name="gameArea">
+    /// The saved game area (expanded UI), read on every poll and frame; null (the default) captures the whole client area.
+    /// </param>
+    public GameCapture(CaptureOptions options, IClock clock, Func<GameArea?>? gameArea = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clock);
         options.Validate();
 
         var windows = new Win32WindowSystem();
-        Tracker = new GameWindowTracker(new GameWindowFinder(windows, options), options.WindowPollInterval);
-        _source = new WindowsGraphicsCaptureSource(Tracker, windows, clock);
+        Tracker = new GameWindowTracker(new GameWindowFinder(windows, options), options.WindowPollInterval, gameArea);
+        _source = new WindowsGraphicsCaptureSource(Tracker, windows, clock, gameArea);
         Service = new CaptureService(_source, options.FramesPerSecond);
     }
 

@@ -1,3 +1,5 @@
+using MapleOverlay.Core;
+
 namespace MapleOverlay.Capture.Tests;
 
 public class GameWindowTrackerTests
@@ -180,5 +182,77 @@ public class GameWindowTrackerTests
         var finder = new GameWindowFinder(_windows, new CaptureOptions());
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new GameWindowTracker(finder, TimeSpan.Zero));
+    }
+}
+
+public class GameWindowTrackerGameAreaTests
+{
+    private readonly FakeWindowSystem _windows = new();
+    private GameArea? _area;
+
+    private GameWindowTracker NewTracker() =>
+        new(new GameWindowFinder(_windows, new CaptureOptions()), TimeSpan.FromMilliseconds(100), () => _area);
+
+    [Fact]
+    public void Reports_the_scene_as_the_client_area_when_the_window_is_bigger()
+    {
+        _windows.Add(1, "MapleStoryClass", 10, new PixelRect(100, 50, 1896, 1032));
+        _area = new GameArea(102, 1280, 720);
+        var tracker = NewTracker();
+
+        tracker.Poll();
+
+        Assert.Equal(new PixelRect(202, 50, 1280, 720), tracker.Current?.ClientBounds);
+    }
+
+    [Fact]
+    public void Without_a_saved_area_the_whole_client_area_is_reported()
+    {
+        var client = new PixelRect(100, 50, 1628, 720);
+        _windows.Add(1, "MapleStoryClass", 10, client);
+        var tracker = NewTracker();
+
+        tracker.Poll();
+
+        Assert.Equal(client, tracker.Current?.ClientBounds);
+    }
+
+    [Fact]
+    public void A_newly_saved_area_is_reported_as_a_resize_on_the_next_poll()
+    {
+        _windows.Add(1, "MapleStoryClass", 10, new PixelRect(0, 0, 1896, 1032));
+        var tracker = NewTracker();
+        var changes = new List<GameWindowChangedEventArgs>();
+        tracker.Poll();
+        tracker.Changed += (_, e) => changes.Add(e);
+
+        _area = new GameArea(102, 1280, 720);
+        tracker.Poll();
+
+        var change = Assert.Single(changes);
+        Assert.True(change.Change.HasFlag(GameWindowChange.Resized));
+        Assert.Equal(new PixelRect(102, 0, 1280, 720), change.Current?.ClientBounds);
+    }
+
+    [Fact]
+    public void A_window_that_shrinks_below_the_saved_area_falls_back_to_the_whole_client_area()
+    {
+        var window = _windows.Add(1, "MapleStoryClass", 10, new PixelRect(0, 0, 1896, 1032));
+        _area = new GameArea(102, 1280, 720);
+        var tracker = NewTracker();
+        tracker.Poll();
+
+        window.Client = new PixelRect(0, 0, 1280, 720);
+        tracker.Poll();
+
+        Assert.Equal(new PixelRect(0, 0, 1280, 720), tracker.Current?.ClientBounds);
+    }
+
+    [Fact]
+    public void Bounds_within_a_window_are_offset_by_the_window_position()
+    {
+        Assert.Equal(
+            new PixelRect(300, 40, 1920, 1080),
+            GameAreaBounds.Within(new PixelRect(200, 40, 2348, 1216), new GameArea(100, 1920, 1080)));
     }
 }
