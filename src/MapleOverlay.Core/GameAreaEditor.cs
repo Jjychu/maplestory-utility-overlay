@@ -86,6 +86,13 @@ public sealed class GameAreaEditor
         return changed;
     }
 
+    /// <summary>
+    /// The pixels the two magnifiers centre on: the box's bottom-left and bottom-right corner pixels (inside the box). Between them they
+    /// show the left, right and bottom edges against the window's dark extra space; the top edge is always the window's. Null with no box.
+    /// </summary>
+    public ((int X, int Y) BottomLeft, (int X, int Y) BottomRight)? Corners =>
+        Area is { } a ? ((a.Left, a.Height - 1), (a.Left + a.Width - 1, a.Height - 1)) : null;
+
     /// <summary>Drops the box: the whole window is the game again.</summary>
     public void Clear() => Area = null;
 }

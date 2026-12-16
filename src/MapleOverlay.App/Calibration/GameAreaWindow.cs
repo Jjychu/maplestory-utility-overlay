@@ -22,6 +22,11 @@ internal sealed class GameAreaWindow : Window
     private readonly TextBlock _label;
     private readonly TextBlock _status;
     private readonly double _labelOffset;
+    private readonly MagnifierView _bottomLeft;
+    private readonly MagnifierView _bottomRight;
+
+    /// <summary>Pixels across each corner magnifier: few enough that the pixel grid shows.</summary>
+    internal const int MagnifierSpan = 20;
     private Point? _dragStart;
     private bool _dragging;
 
@@ -33,8 +38,8 @@ internal sealed class GameAreaWindow : Window
         ArgumentNullException.ThrowIfNull(screenshot);
         _editor = new GameAreaEditor(screenshot.Width, screenshot.Height, saved);
         Title = "MapleOverlay: game area";
-        Width = 1000;
-        Height = 720;
+        Width = 1240;
+        Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Topmost = true;
         DarkTheme.Apply(this);
@@ -55,6 +60,7 @@ internal sealed class GameAreaWindow : Window
         _labelOffset = 8 * unit;
         _canvas = new Canvas { Width = screenshot.Width, Height = screenshot.Height, Background = Brushes.Black, Focusable = true };
         _canvas.Children.Add(new Image { Source = BitmapConversion.ToBitmapSource(screenshot), Width = screenshot.Width, Height = screenshot.Height });
+        RenderOptions.SetBitmapScalingMode(_canvas, BitmapScalingMode.HighQuality);
         _canvas.Children.Add(_box);
         _canvas.Children.Add(_label);
         _canvas.MouseLeftButtonDown += OnDown;
@@ -82,6 +88,29 @@ internal sealed class GameAreaWindow : Window
             Close();
         };
 
+        var image = BitmapConversion.ToBitmapSource(screenshot);
+        _bottomLeft = Magnifier(image);
+        _bottomRight = Magnifier(image);
+        var magnifiers = new StackPanel
+        {
+            Margin = new Thickness(12, 0, 0, 0),
+            Width = MagnifierView.ViewSize + 2,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "Check the edges pixel by pixel: the line should sit exactly on the edge of the game, with none of the "
+                        + "dark border inside it and none of the game outside it.",
+                    TextWrapping = TextWrapping.Wrap, Opacity = 0.8, Margin = new Thickness(0, 0, 0, 8),
+                },
+                Caption("Bottom-left corner"),
+                Framed(_bottomLeft),
+                Caption("Bottom-right corner"),
+                Framed(_bottomRight),
+            },
+        };
+        DockPanel.SetDock(magnifiers, Dock.Right);
+
         var buttons = AppDialog.Buttons(cancel, whole, save);
         buttons.Margin = new Thickness(0, 8, 0, 0);
         DockPanel.SetDock(buttons, Dock.Bottom);
@@ -90,7 +119,7 @@ internal sealed class GameAreaWindow : Window
         Content = new DockPanel
         {
             Margin = new Thickness(14),
-            Children = { top, buttons, new Viewbox { Stretch = Stretch.Uniform, Child = _canvas } },
+            Children = { top, buttons, magnifiers, new Viewbox { Stretch = Stretch.Uniform, Child = _canvas } },
         };
 
         PreviewKeyDown += OnKeyDown;
@@ -161,8 +190,28 @@ internal sealed class GameAreaWindow : Window
         Refresh();
     }
 
+    private static MagnifierView Magnifier(System.Windows.Media.Imaging.BitmapSource image) =>
+        new() { Image = image, FixedSpan = MagnifierSpan };
+
+    private static TextBlock Caption(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 4) };
+
+    private static Border Framed(MagnifierView view) =>
+        new() { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Child = view, HorizontalAlignment = HorizontalAlignment.Left };
+
     private void Refresh()
     {
+        var corners = _editor.Corners;
+        var box = _editor.Area is { } shown ? new PixelRect(shown.Left, 0, shown.Width, shown.Height) : (PixelRect?)null;
+        foreach (var (view, at) in new[] { (_bottomLeft, corners?.BottomLeft), (_bottomRight, corners?.BottomRight) })
+        {
+            view.Visibility = at is null ? Visibility.Hidden : Visibility.Visible;
+            view.Box = box;
+            if (at is { } center)
+            {
+                view.Center = center;
+            }
+        }
+
         if (_editor.Area is not { } area)
         {
             _box.Visibility = _label.Visibility = Visibility.Collapsed;

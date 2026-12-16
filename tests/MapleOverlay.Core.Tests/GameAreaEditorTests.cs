@@ -77,4 +77,17 @@ public class GameAreaEditorTests
         editor.Clear();
         Assert.Null(editor.Area);
     }
+
+    [Fact]
+    public void The_magnifiers_follow_the_bottom_corners_of_the_box()
+    {
+        var editor = new GameAreaEditor(1896, 1032);
+        Assert.Null(editor.Corners);
+
+        editor.Draw(102, 0, 1382, 720);
+        Assert.Equal(((102, 719), (1381, 719)), editor.Corners);
+
+        editor.Press(GameAreaKey.Right, ctrl: false, shift: false);
+        Assert.Equal(((103, 719), (1382, 719)), editor.Corners);
+    }
 }
