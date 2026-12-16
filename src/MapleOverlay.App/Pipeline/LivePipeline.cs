@@ -5,6 +5,7 @@ using MapleOverlay.Calibration;
 using CaptureOptions = MapleOverlay.Capture.CaptureOptions;
 using CaptureService = MapleOverlay.Capture.CaptureService;
 using GameCapture = MapleOverlay.Capture.GameCapture;
+using SlowFrame = MapleOverlay.Capture.SlowFrame;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Events;
@@ -18,14 +19,49 @@ internal sealed class CaptureServiceRunner : ICaptureRunner
 {
     private static readonly long ReportEvery = Stopwatch.Frequency * 5;
     private readonly CaptureService _service;
+    private readonly DetectionPipeline _pipeline;
     private long _lastReport;
+    private long _lastSlowReport;
+    private int _slowSkipped;
 
     public CaptureServiceRunner(CaptureService service, DetectionPipeline pipeline)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         ArgumentNullException.ThrowIfNull(pipeline);
+        _pipeline = pipeline;
         _service.FrameCaptured += (_, frame) => pipeline.OnFrame(frame);
         _service.CaptureFailed += OnCaptureFailed;
+        _service.SlowFrameDetected += OnSlowFrame;
+    }
+
+    /// <summary>
+    /// A frame took longer than <see cref="CaptureService.SlowFrameMilliseconds"/>: say where the time went, at most once a
+    /// second (the rest are counted into the next line), so a stall shows up in <c>log.txt</c> without filling it.
+    /// </summary>
+    private void OnSlowFrame(object? sender, SlowFrame frame)
+    {
+        var now = Stopwatch.GetTimestamp();
+        if (_lastSlowReport != 0 && now - _lastSlowReport < Stopwatch.Frequency)
+        {
+            _slowSkipped++;
+            return;
+        }
+        _lastSlowReport = now;
+        var skipped = _slowSkipped;
+        _slowSkipped = 0;
+        Trace.TraceInformation(DescribeSlowFrame(frame, _pipeline, skipped));
+    }
+
+    /// <summary>The log line for a slow frame; the pipeline's numbers are those of that same frame.</summary>
+    internal static string DescribeSlowFrame(SlowFrame frame, DetectionPipeline pipeline, int alsoSlow)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var detectors = pipeline.LastMilliseconds;
+        var others = Math.Max(0, frame.Deliver.TotalMilliseconds - detectors);
+        var slowest = pipeline.SlowestDetector is { Id: { } id } d ? string.Create(inv, $" (slowest {id} {d.Milliseconds:0.0} ms)") : "";
+        var more = alsoSlow > 0 ? string.Create(inv, $"; {alsoSlow} more slow frames since the last line") : "";
+        return string.Create(inv,
+            $"Slow frame: {(frame.Grab + frame.Deliver).TotalMilliseconds:0} ms = grab {frame.Grab.TotalMilliseconds:0.0}, detectors {detectors:0.0}{slowest}, other listeners {others:0.0}{more}");
     }
 
     public bool IsRunning => _service.IsRunning;
@@ -67,6 +103,9 @@ internal sealed class LivePipeline : IDisposable
     public IGameWindowTracker GameWindow { get; }
 
     public PipelineController Controller { get; }
+
+    /// <summary>The capture service, for its timings (the debug view).</summary>
+    public CaptureService Capture => _capture.Service;
 
     /// <summary>Every captured frame, on the capture thread; its pixels are only valid during the call.</summary>
     public event EventHandler<CapturedFrame> FrameCaptured

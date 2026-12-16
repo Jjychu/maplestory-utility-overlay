@@ -12,6 +12,7 @@ internal enum ScreenGlowSetting
     Color,
     Look,
     Lasts,
+    AtMost,
     When,
     Length,
     Strength,
@@ -31,7 +32,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private readonly RadioButton _everyTime = Segment("Every time");
     private readonly RadioButton _skipsOnly = Segment("Skips only");
     private readonly ComboBox _pattern = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly ComboBox _motion = new() { MinWidth = 120, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly ComboBox _motion = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly RadioButton _setTime = Segment("Set time");
     private readonly RadioButton _untilUsed = Segment("Until used");
     private readonly Slider _length = new()
@@ -44,6 +45,14 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         Minimum = 0.1, Maximum = 1, TickFrequency = 0.05, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock _lengthText = Value();
+    private readonly Slider _atMost = new()
+    {
+        Minimum = WatchedSkill.MinBorderUntilUsedSeconds, Maximum = WatchedSkill.MaxBorderUntilUsedSeconds, TickFrequency = 1,
+        IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly TextBlock _atMostText = Value();
+    private Grid? _lengthRow;
+    private Grid? _atMostRow;
 
     private readonly TextBlock _strengthText = Value();
     private readonly Slider _fade = new()
@@ -58,7 +67,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private bool _filling;
 
     private sealed record Values(
-        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, bool UntilUsed, int Fade);
+        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, bool UntilUsed, int Fade, int AtMost);
 
     public ScreenGlowDefaultsCard(SkillNotifierSettings settings, IAlertServices? alerts, Action<ScreenGlowSetting> applyToAll)
     {
@@ -79,15 +88,10 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         };
 
         var rows = new StackPanel();
-        if (alerts?.CreateColorOptions(_settings.ScreenGlowColorOptions, _settings) is FrameworkElement colour)
-        {
-            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(colour);
-            AddApply(row, 1, ScreenGlowSetting.Color, applyToAll);
-            rows.Children.Add(row);
-        }
+
+        // The same order as a skill's own screen glow options.
+        _everyTime.Click += (_, _) => _settings.ScreenGlowOnSkipOnly = false;
+        _skipsOnly.Click += (_, _) => _settings.ScreenGlowOnSkipOnly = true;
 
         foreach (var pattern in Enum.GetValues<ScreenGlowPattern>())
         {
@@ -112,16 +116,36 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             }
         };
         _motion.ToolTip = "How its strength moves: holding steady, breathing, beating, double flashing or building up.";
-        rows.Children.Add(Row("Pattern", new StackPanel { Orientation = Orientation.Horizontal, Children = { _pattern, _motion } }, null, ScreenGlowSetting.Look, applyToAll));
+        rows.Children.Add(Row("Pattern", _pattern, null, ScreenGlowSetting.Look, applyToAll));
+        rows.Children.Add(Row("Motion", _motion, null, ScreenGlowSetting.Look, applyToAll));
+
+        if (alerts?.CreateColorOptions(_settings.ScreenGlowColorOptions, _settings) is FrameworkElement colour)
+        {
+            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(colour);
+            AddApply(row, 1, ScreenGlowSetting.Color, applyToAll);
+            rows.Children.Add(row);
+        }
+
         _setTime.Click += (_, _) => _settings.ScreenGlowUntilUsed = false;
         _untilUsed.Click += (_, _) => _settings.ScreenGlowUntilUsed = true;
-        _untilUsed.ToolTip = "Stays until the skill is used, at most the safety limit.";
-        rows.Children.Add(Row("Lasts", new WrapPanel { Children = { _setTime, _untilUsed } }, null, ScreenGlowSetting.Lasts, applyToAll));
-
-        _everyTime.Click += (_, _) => _settings.ScreenGlowOnSkipOnly = false;
-        _skipsOnly.Click += (_, _) => _settings.ScreenGlowOnSkipOnly = true;
+        _untilUsed.ToolTip = "Stays until the skill is used, at most the time below.";
         rows.Children.Add(Row("When", new WrapPanel { Children = { _everyTime, _skipsOnly } }, null, ScreenGlowSetting.When, applyToAll));
+        rows.Children.Add(Row("Lasts", new WrapPanel { Children = { _setTime, _untilUsed } }, null, ScreenGlowSetting.Lasts, applyToAll));
+        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(LabelWidth, -4, 0, 6) };
+        note.SetResourceReference(StyleProperty, "Muted");
+        rows.Children.Add(note);
 
+        _atMost.ToolTip = "Stops at the latest after this long, in case the use wasn't seen.";
+        _atMost.ValueChanged += (_, _) =>
+        {
+            if (!_filling)
+            {
+                _settings.ScreenGlowUntilUsedSeconds = (int)_atMost.Value;
+            }
+        };
         _length.ValueChanged += (_, _) =>
         {
             if (!_filling)
@@ -136,7 +160,11 @@ internal sealed class ScreenGlowDefaultsCard : Expander
                 _settings.ScreenGlowIntensity = _strength.Value;
             }
         };
-        rows.Children.Add(Row("Length", _length, _lengthText, ScreenGlowSetting.Length, applyToAll));
+        // "At most" with "Until used", "Length" with "Set time", as on a skill.
+        _atMostRow = Row("At most", _atMost, _atMostText, ScreenGlowSetting.AtMost, applyToAll);
+        _lengthRow = Row("Length", _length, _lengthText, ScreenGlowSetting.Length, applyToAll);
+        rows.Children.Add(_atMostRow);
+        rows.Children.Add(_lengthRow);
         rows.Children.Add(Row("Strength", _strength, _strengthText, ScreenGlowSetting.Strength, applyToAll));
         _fade.ToolTip = "How long the screen glow takes to fade out at the end and when you use the skill. 0: gone at once.";
         _fade.ValueChanged += (_, _) =>
@@ -179,7 +207,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
 
     private Values Read() => new(
         _settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds,
-        _settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds);
+        _settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds,
+        _settings.ScreenGlowUntilUsedSeconds);
 
     internal static string MotionName(ScreenGlowMotion motion) => motion switch
     {
@@ -207,12 +236,18 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         _motion.SelectedIndex = (int)_settings.ScreenGlowMotion;
         _fade.Value = _settings.ScreenGlowFadeMilliseconds;
         (_setTime.IsChecked, _untilUsed.IsChecked) = (!_settings.ScreenGlowUntilUsed, _settings.ScreenGlowUntilUsed);
-        _length.IsEnabled = !_settings.ScreenGlowUntilUsed;
+        _atMost.Value = _settings.ScreenGlowUntilUsedSeconds;
+        if (_atMostRow is not null && _lengthRow is not null)
+        {
+            _atMostRow.Visibility = _settings.ScreenGlowUntilUsed ? Visibility.Visible : Visibility.Collapsed;
+            _lengthRow.Visibility = _settings.ScreenGlowUntilUsed ? Visibility.Collapsed : Visibility.Visible;
+        }
         _length.Value = _settings.ScreenGlowMilliseconds;
         _strength.Value = _settings.ScreenGlowIntensity;
         _filling = false;
         _lengthText.Text = $"{_settings.ScreenGlowMilliseconds / 1000.0:0.0} s";
         _strengthText.Text = $"{(int)Math.Round(_settings.ScreenGlowIntensity * 100)}%";
+        _atMostText.Text = $"{_settings.ScreenGlowUntilUsedSeconds} s";
         _fadeText.Text = $"{_settings.ScreenGlowFadeMilliseconds} ms";
         _summary.Text = $"{_settings.ScreenGlowMilliseconds / 1000.0:0.##} s, {_strengthText.Text}";
         _undo.IsEnabled = _opened is not null && Read() != _opened;
@@ -225,6 +260,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             (_settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds) =
                 (then.Color, then.SkipOnly, then.Strength, then.Length);
             (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds) = (then.Pattern, then.Motion, then.UntilUsed, then.Fade);
+            _settings.ScreenGlowUntilUsedSeconds = then.AtMost;
             Refresh();
         }
     }
@@ -234,6 +270,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         (_settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds) =
             (AlertColor.DefaultGlow.ToHex(), true, WatchedSkill.DefaultBorderIntensity, WatchedSkill.DefaultBorderMilliseconds);
         (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds) = (ScreenGlowPattern.Edges, ScreenGlowMotion.Steady, false, WatchedSkill.DefaultBorderFadeMilliseconds);
+        _settings.ScreenGlowUntilUsedSeconds = WatchedSkill.DefaultBorderUntilUsedSeconds;
         Refresh();
     }
 

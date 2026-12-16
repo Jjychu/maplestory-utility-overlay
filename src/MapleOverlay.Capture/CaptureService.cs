@@ -3,6 +3,10 @@ using MapleOverlay.Core.Detection;
 
 namespace MapleOverlay.Capture;
 
+/// <summary>One frame that took long: how long getting it took and how long everything that listens for frames took.</summary>
+/// <param name="Timestamp">The frame's capture time (the clock used for events).</param>
+public sealed record SlowFrame(TimeSpan Timestamp, TimeSpan Grab, TimeSpan Deliver);
+
 /// <summary>
 /// Pulls frames from an <see cref="IFrameSource"/> at a configurable rate on its own background thread and hands
 /// each one to <see cref="FrameCaptured"/> subscribers (detectors) on that same thread.
@@ -21,6 +25,8 @@ public sealed class CaptureService : IDisposable
     private Thread? _thread;
     private volatile bool _stopRequested;
     private long _framesDelivered;
+    private long _grabTicks;
+    private long _deliverTicks;
     private bool _disposed;
 
     public CaptureService(IFrameSource source, double framesPerSecond = CaptureOptions.DefaultFramesPerSecond)
@@ -36,6 +42,15 @@ public sealed class CaptureService : IDisposable
 
     /// <summary>The source or a subscriber threw. Raised on the capture thread; capturing carries on.</summary>
     public event EventHandler<Exception>? CaptureFailed;
+
+    /// <summary>
+    /// A frame took longer than <see cref="SlowFrameMilliseconds"/> to get and deliver. Raised on the capture thread,
+    /// right after the frame's subscribers have run, so they can still read what they measured for this frame.
+    /// </summary>
+    public event EventHandler<SlowFrame>? SlowFrameDetected;
+
+    /// <summary>How long a frame (grab and all subscribers) may take before <see cref="SlowFrameDetected"/> is raised.</summary>
+    public double SlowFrameMilliseconds { get; set; } = 40;
 
     /// <summary>Target capture rate; changes take effect immediately, also while running.</summary>
     public double FramesPerSecond
@@ -62,6 +77,18 @@ public sealed class CaptureService : IDisposable
 
     /// <summary>How many frames have been handed to subscribers so far.</summary>
     public long FramesDelivered => Interlocked.Read(ref _framesDelivered);
+
+    /// <summary>
+    /// Moving average of the time spent getting a frame from the source (with the readback from the GPU), in
+    /// milliseconds, over the frames that came through (for the debug view).
+    /// </summary>
+    public double AverageGrabMilliseconds => TimeSpan.FromTicks(Interlocked.Read(ref _grabTicks)).TotalMilliseconds;
+
+    /// <summary>
+    /// Moving average of the time every <see cref="FrameCaptured"/> subscriber together takes per frame, in
+    /// milliseconds (for the debug view).
+    /// </summary>
+    public double AverageDeliverMilliseconds => TimeSpan.FromTicks(Interlocked.Read(ref _deliverTicks)).TotalMilliseconds;
 
     /// <summary>Starts the capture thread. Does nothing if already running.</summary>
     public void Start()
@@ -112,6 +139,7 @@ public sealed class CaptureService : IDisposable
     public bool CaptureOnce()
     {
         CapturedFrame? frame;
+        var grabStart = Stopwatch.GetTimestamp();
         try
         {
             frame = _source.TryGetFrame();
@@ -126,6 +154,9 @@ public sealed class CaptureService : IDisposable
             return false;
         }
 
+        var deliverStart = Stopwatch.GetTimestamp();
+        var grab = Stopwatch.GetElapsedTime(grabStart, deliverStart);
+        Average(ref _grabTicks, grab.Ticks);
         if (FrameCaptured is { } handlers)
         {
             foreach (EventHandler<CapturedFrame> handler in handlers.GetInvocationList())
@@ -140,8 +171,28 @@ public sealed class CaptureService : IDisposable
                 }
             }
         }
+        var deliver = Stopwatch.GetElapsedTime(deliverStart);
+        Average(ref _deliverTicks, deliver.Ticks);
         Interlocked.Increment(ref _framesDelivered);
+        if ((grab + deliver).TotalMilliseconds >= SlowFrameMilliseconds && SlowFrameDetected is { } slow)
+        {
+            try
+            {
+                slow(this, new SlowFrame(frame.Timestamp, grab, deliver));
+            }
+            catch (Exception ex)
+            {
+                CaptureFailed?.Invoke(this, ex);
+            }
+        }
         return true;
+    }
+
+    // Only this (the capture) thread writes, so a plain read-then-exchange is enough.
+    private static void Average(ref long average, long ticks)
+    {
+        var previous = Interlocked.Read(ref average);
+        Interlocked.Exchange(ref average, previous == 0 ? ticks : previous + (ticks - previous) / 8);
     }
 
     public void Dispose()

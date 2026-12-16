@@ -24,8 +24,13 @@ public sealed record RegionRequirement(string RegionId, string DisplayName, bool
 /// <param name="SearchRegionIds">Regions the icon is searched in; each must be declared in the same requirements.</param>
 /// <param name="Hint">Extra words for the wizard's one-line instruction, or null.</param>
 /// <param name="Tips">Extra advice the wizard shows on request, or null.</param>
+/// <param name="Anywhere">
+/// A picture that is only shown, never searched for: it may be boxed anywhere on the screen, so it needs no search
+/// region (and recording keeps the whole screen).
+/// </param>
 public sealed record IconRequirement(
-    string IconId, string DisplayName, IReadOnlyList<string> SearchRegionIds, string? Hint = null, string? Tips = null);
+    string IconId, string DisplayName, IReadOnlyList<string> SearchRegionIds, string? Hint = null, string? Tips = null,
+    bool Anywhere = false);
 
 /// <summary>
 /// What a module or detector needs from calibration. The wizard (T12) builds its steps from the
@@ -64,7 +69,7 @@ public sealed class CalibrationRequirements
             {
                 throw new ArgumentException($"Icon '{icon.IconId}' is declared twice.", nameof(icons));
             }
-            if (icon.SearchRegionIds is null || icon.SearchRegionIds.Count == 0)
+            if (icon.SearchRegionIds is null || (icon.SearchRegionIds.Count == 0 && !icon.Anywhere))
             {
                 throw new ArgumentException($"Icon '{icon.IconId}' must name at least one search region.", nameof(icons));
             }

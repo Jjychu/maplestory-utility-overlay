@@ -58,6 +58,13 @@ internal class AlertWindow : Window
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        // Looping animations outlive their window unless removed (see AlertAnimations).
+        AlertAnimations.Stop(Content as DependencyObject);
+        base.OnClosed(e);
+    }
+
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         _hwnd = new WindowInteropHelper(this).Handle;

@@ -16,6 +16,7 @@ public enum CalibrationStepKind
 /// <param name="Instructions">One line saying what to do.</param>
 /// <param name="SearchRegionIds">For icon steps, the regions the icon is searched in.</param>
 /// <param name="Tips">The longer advice, shown on request.</param>
+/// <param name="Anywhere">An icon step for a picture that may be boxed anywhere on the screen (it has no search regions).</param>
 public sealed record CalibrationStep(
     CalibrationStepKind Kind,
     string Id,
@@ -23,7 +24,8 @@ public sealed record CalibrationStep(
     string Instructions,
     bool IsOptional,
     IReadOnlyList<string> SearchRegionIds,
-    string Tips = "");
+    string Tips = "",
+    bool Anywhere = false);
 
 /// <summary>Builds the wizard's steps from what enabled modules require.</summary>
 public static class CalibrationSteps
@@ -89,13 +91,15 @@ public static class CalibrationSteps
                 CalibrationStepKind.Icon,
                 icon.IconId,
                 icon.DisplayName,
-                $"Click the {icon.DisplayName}{(icon.DisplayName.EndsWith(" icon", StringComparison.Ordinal) ? "" : " icon")}, inside the {places}."
+                $"Click the {icon.DisplayName}{(icon.DisplayName.EndsWith(" icon", StringComparison.Ordinal) ? "" : " icon")}, "
+                    + (icon.Anywhere ? "anywhere on the screen." : $"inside the {places}.")
                     + (fatal ? " Too quick to screenshot? Use \"Record\"." : "")
                     + (icon.Hint is { } hint ? " " + hint : ""),
                 IsOptional: false,
                 icon.SearchRegionIds,
                 IconBoxAdvice + " " + FreshIconAdvice + (fatal ? " " + FatalCenterHint + " " + FatalRecordHint : "")
-                    + (icon.Tips is { } tips ? " " + tips : "")));
+                    + (icon.Tips is { } tips ? " " + tips : ""),
+                icon.Anywhere));
         }
         return steps;
     }

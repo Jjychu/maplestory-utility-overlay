@@ -21,6 +21,40 @@ public class CaptureServiceTests
     }
 
     [Fact]
+    public void A_frame_over_the_limit_is_reported_with_where_the_time_went()
+    {
+        using var service = new CaptureService(new QueueFrameSource(Frame(1), Frame(2)));
+        service.SlowFrameMilliseconds = 40;
+        var slow = new List<SlowFrame>();
+        service.SlowFrameDetected += (_, f) => slow.Add(f);
+        var delay = 5;
+        service.FrameCaptured += (_, _) => Thread.Sleep(delay);
+
+        service.CaptureOnce();
+        delay = 60;
+        service.CaptureOnce();
+
+        var one = Assert.Single(slow);
+        Assert.Equal(TimeSpan.FromSeconds(2), one.Timestamp);
+        Assert.InRange(one.Deliver.TotalMilliseconds, 55, 5000);
+        Assert.True(one.Grab < one.Deliver);
+    }
+
+    [Fact]
+    public void The_time_subscribers_take_is_measured_apart_from_the_grab()
+    {
+        using var service = new CaptureService(new QueueFrameSource(Frame(1), Frame(2)));
+        service.FrameCaptured += (_, _) => Thread.Sleep(30);
+        Assert.Equal(0, service.AverageDeliverMilliseconds);
+
+        service.CaptureOnce();
+        service.CaptureOnce();
+
+        Assert.InRange(service.AverageDeliverMilliseconds, 25, 1000);
+        Assert.InRange(service.AverageGrabMilliseconds, 0, service.AverageDeliverMilliseconds);
+    }
+
+    [Fact]
     public void No_frame_means_no_delivery()
     {
         using var service = new CaptureService(new QueueFrameSource());

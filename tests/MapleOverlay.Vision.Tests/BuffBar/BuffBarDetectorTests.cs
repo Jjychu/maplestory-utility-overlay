@@ -18,6 +18,49 @@ public class BuffBarDetectorTests
     private readonly byte[] _icon = Noise(IconSize, IconSize, seed: 1);
 
     [Fact]
+    public void An_absent_buff_is_searched_for_on_every_nth_frame_and_found_within_that_many_frames()
+    {
+        var detector = Detector(options: new BuffBarDetectorOptions { AbsentSearchEveryFrames = 3 });
+        var events = new RecordingPublisher();
+
+        for (var frame = 1; frame <= 3 && events.Events.Count == 0; frame++)
+        {
+            detector.Process(FrameWithIcon(173, 37, frame), events);
+            Assert.Single(detector.LastMatches); // also on the frames it isn't searched
+        }
+
+        var appeared = Assert.IsType<BuffAppeared>(Assert.Single(events.Events));
+        Assert.Equal("buff", appeared.BuffId);
+    }
+
+    [Fact]
+    public void A_buff_that_is_showing_is_followed_and_missed_on_every_frame_whatever_the_search_interval()
+    {
+        var detector = Detector(options: new BuffBarDetectorOptions { AbsentSearchEveryFrames = 5 });
+        var events = new RecordingPublisher();
+        for (var frame = 0; frame < 5; frame++)
+        {
+            detector.Process(FrameWithIcon(173, 37, frame), events);
+        }
+        Assert.IsType<BuffAppeared>(Assert.Single(events.Events));
+
+        detector.Process(FrameWithoutIcon(10), events);
+        detector.Process(FrameWithoutIcon(11), events);
+        Assert.Single(events.Events); // not yet: it takes FramesToDisappear missed frames, as always
+        detector.Process(FrameWithoutIcon(12), events);
+
+        Assert.IsType<BuffDisappeared>(events.Events[^1]);
+        Assert.Equal(2, events.Events.Count);
+    }
+
+    [Fact]
+    public void The_search_interval_must_be_positive()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Detector(options: new BuffBarDetectorOptions { AbsentSearchEveryFrames = 0 }));
+    }
+
+    [Fact]
     public void Declares_the_buff_bar_and_an_optional_favorites_region()
     {
         var requirements = Detector().CalibrationRequirements;

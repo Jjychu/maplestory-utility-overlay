@@ -143,6 +143,13 @@ public sealed class BuffBarDetector : IDetector
                     }
                 }
             }
+            if (!found && !tracked.Present && tracked.LastPosition.Count == 0
+                && (_frameNumber - 1 + i) % _options.AbsentSearchEveryFrames != 0)
+            {
+                // Not showing, and not this buff's turn to be looked for: nothing changes this frame.
+                matches[i] = _lastMatches.Count == _tracked.Length ? _lastMatches[i] : NoMatch(tracked);
+                continue;
+            }
             if (!found)
             {
                 foreach (var region in tracked.SearchIn)
@@ -170,8 +177,7 @@ public sealed class BuffBarDetector : IDetector
                 Update(tracked, found, frame.Timestamp, events);
             }
             ReadCountdown(tracked, found ? best : null, pixels, frame, events);
-            matches[i] = (best ?? new BuffMatch(tracked.Id, tracked.SearchIn[0].Id, -1, -1, 0, 0, float.NegativeInfinity, false))
-                with { Present = tracked.Present };
+            matches[i] = (best ?? NoMatch(tracked)) with { Present = tracked.Present };
         }
         Volatile.Write(ref _lastMatches, matches);
 
@@ -185,6 +191,9 @@ public sealed class BuffBarDetector : IDetector
             }
         }
     }
+
+    private static BuffMatch NoMatch(Tracked tracked) =>
+        new(tracked.Id, tracked.SearchIn[0].Id, -1, -1, 0, 0, float.NegativeInfinity, false);
 
     private static bool Covered(Region region, int iconSize, ReadOnlySpan<byte> pixels, CapturedFrame frame) =>
         region.Guard.Check(pixels, frame.Stride, region.Rect, iconSize, frame.Timestamp);

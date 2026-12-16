@@ -19,6 +19,22 @@ internal sealed class CellGlowGate(IFlashService inner, Func<bool> gameOnScreen)
         }
     }
 
+    public void FlashOrKeep(ClientRect target, AlertColor color, GlowStyle? style, string skillId, TimeSpan? length = null, GlowTuning? tuning = null)
+    {
+        if (gameOnScreen())
+        {
+            inner.FlashOrKeep(target, color, style, skillId, length, tuning);
+        }
+    }
+
+    public void FlashLayered(ClientRect target, AlertColor color, GlowStyle? style, string skillId, TimeSpan? length = null, GlowTuning? tuning = null)
+    {
+        if (gameOnScreen())
+        {
+            inner.FlashLayered(target, color, style, skillId, length, tuning);
+        }
+    }
+
     public void Cancel(string skillId) => inner.Cancel(skillId);
 
     public void FlashBorder(AlertColor color, double intensity, TimeSpan length)

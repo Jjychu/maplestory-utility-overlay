@@ -168,7 +168,10 @@ public enum ScreenGlowMotion
 /// <param name="NoFade">Gone at once when its time is up, instead of fading away (the default).</param>
 /// <param name="Hold">Stays at full strength until it is cancelled (a glow until used), the length being its safety limit.</param>
 /// <param name="FadeMilliseconds">How long it takes to fade out at the end or when cancelled; 0 is gone at once; unset (the default) the original fade.</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null);
+/// <param name="Layer">Show it over the screen glow already showing instead of replacing it, so both are on screen (cancelling ends both).</param>
+/// <param name="RampMilliseconds">For the ramp motion: how long it takes to climb to full strength; unset, it climbs over the whole glow.</param>
+/// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false);
 
 /// <summary>
 /// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot
@@ -188,6 +191,20 @@ public interface IFlashService
     /// strength and fade for this glow (null: the settings).
     /// </summary>
     void Flash(ClientRect target, AlertColor color, GlowStyle? style, string? skillId = null, TimeSpan? length = null, GlowTuning? tuning = null);
+
+    /// <summary>
+    /// Like <see cref="Flash"/>, but if a glow tagged <paramref name="skillId"/> is already showing it is left running
+    /// instead of starting over, so an early warning's glow goes on into the ready alert without a restart.
+    /// </summary>
+    void FlashOrKeep(ClientRect target, AlertColor color, GlowStyle? style, string skillId, TimeSpan? length = null, GlowTuning? tuning = null) =>
+        Flash(target, color, style, skillId, length, tuning);
+
+    /// <summary>
+    /// Like <see cref="Flash"/>, but over a glow already showing on the same box instead of replacing it, so both are
+    /// on screen. <see cref="Cancel"/> ends both.
+    /// </summary>
+    void FlashLayered(ClientRect target, AlertColor color, GlowStyle? style, string skillId, TimeSpan? length = null, GlowTuning? tuning = null) =>
+        Flash(target, color, style, skillId, length, tuning);
 
     /// <summary>
     /// Ends the glow tagged with <paramref name="skillId"/> early with a short fade (the user's fade-out time, 50 ms by default), e.g. because the

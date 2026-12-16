@@ -58,4 +58,28 @@ public class DetectionPipelineTests
         Assert.Equal(2, pipeline.FramesProcessed);
         Assert.True(pipeline.AverageMilliseconds >= 0);
     }
+
+    [Fact]
+    public void The_slowest_detector_of_the_last_frame_is_named_and_a_slow_frame_line_says_where_the_time_went()
+    {
+        var pipeline = new DetectionPipeline(new RecordingEvents());
+        pipeline.SetDetectors([
+            new FakeDetector("quick"),
+            new FakeDetector("slow", (_, _) => Thread.Sleep(30)),
+        ]);
+
+        pipeline.OnFrame(Frames.Blank());
+
+        Assert.Equal("slow", pipeline.SlowestDetector.Id);
+        Assert.InRange(pipeline.SlowestDetector.Milliseconds, 25, 5000);
+        Assert.InRange(pipeline.LastMilliseconds, pipeline.SlowestDetector.Milliseconds, 5000);
+
+        var line = CaptureServiceRunner.DescribeSlowFrame(
+            new MapleOverlay.Capture.SlowFrame(TimeSpan.Zero, TimeSpan.FromMilliseconds(4), TimeSpan.FromMilliseconds(50)), pipeline, alsoSlow: 3);
+        Assert.StartsWith("Slow frame: ", line);
+        Assert.Contains("grab 4.0", line);
+        Assert.Contains("(slowest slow ", line);
+        Assert.Contains("other listeners", line);
+        Assert.Contains("3 more slow frames", line);
+    }
 }

@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
@@ -20,6 +21,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private const int BarRows = 2;
 
     private readonly Action<WatchedSkill> _test;
+    private readonly Action<WatchedSkill, string, string>? _testPart;
+
+    /// <summary>The part open on each of the tabs that have parts: "Warn", "Tick" or "Ready".</summary>
+    private readonly Dictionary<string, string> _parts = new() { ["Sound"] = "Warn", ["Glow"] = "Warn", ["Border"] = "Warn" };
     private readonly IQuickslots _quickslots;
     private readonly IAlertServices? _alerts;
     private readonly ICharacterData? _character;
@@ -44,9 +49,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     public SkillNotifierSettingsView(SkillNotifierSettings settings, Action<WatchedSkill> test, IQuickslots? quickslots = null,
         ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null,
-        ITemplateImages? icons = null)
+        ITemplateImages? icons = null, Action<WatchedSkill, string, string>? testPart = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        _testPart = testPart;
         _test = test ?? throw new ArgumentNullException(nameof(test));
         _quickslots = quickslots ?? NoQuickslots.Instance;
         _alerts = alerts;
@@ -326,6 +332,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         // "Undo this skill's changes" goes back to the skill as it is now, as of this click on it.
         _openedSkills[_selected] = _selected.Clone();
         _tabBaselines.Clear();
+        foreach (var key in _parts.Keys.ToList())
+        {
+            _parts[key] = "Warn"; // a new detail opens on the early warning
+        }
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
         detail.DataContext = _selected;
@@ -346,11 +356,19 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
-            foreach (var name in new[] { "BannerLeadRow", "SoundSubTabs", "GlowLeadRow", "BorderLeadRow" })
+            foreach (var name in new[] { "BannerLeadRow", "SoundSubTabs", "GlowSubTabs", "BorderSubTabs" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
                     part.Visibility = Visibility.Visible;
+                }
+            }
+            // They open on the early warning, then the countdown tick, then the ready alert.
+            foreach (var (name, shown) in new[] { ("ReadySoundBlock", false), ("SoundLeadRow", true), ("GlowReady", false), ("BorderReady", false), ("GlowLeadRow", true), ("BorderLeadRow", true), ("GlowAtReadyRow", true), ("BorderAtReadyRow", true), ("GlowEarlyLook", true), ("BorderEarlyLook", true) })
+            {
+                if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
+                {
+                    block.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
                 }
             }
             _leadEditing["Banner"] = 0;
@@ -366,6 +384,48 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 edit.ToolTip = "Move and resize the burst banner (burst and mini burst share it)";
             }
         }
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepAlertBoxHeight(detail));
+    }
+
+    /// <summary>
+    /// Makes the box under the alert list as tall as the tallest of its tabs and their parts (early warning, countdown
+    /// tick, ready), so it stays one size however the tabs are switched. The tabs that are not shown still take their
+    /// room, so each part is tried in turn and the largest is kept as the box's least height.
+    /// </summary>
+    private void KeepAlertBoxHeight(DependencyObject detail)
+    {
+        if (DetailHost.Content != detail || LogicalTreeHelper.FindLogicalNode(detail, "AlertPages") is not Grid pages)
+        {
+            return;
+        }
+        var width = pages.ActualWidth > 0 ? pages.ActualWidth : 520;
+        double Measured()
+        {
+            pages.MinHeight = 0;
+            pages.InvalidateMeasure();
+            pages.Measure(new Size(width, double.PositiveInfinity));
+            return pages.DesiredSize.Height;
+        }
+        var tallest = Measured();
+        foreach (var name in new[] { "SoundSubTabs", "GlowSubTabs", "BorderSubTabs" })
+        {
+            if (LogicalTreeHelper.FindLogicalNode(detail, name) is not Panel { Visibility: Visibility.Visible } tabs)
+            {
+                continue;
+            }
+            var radios = tabs.Children.OfType<RadioButton>().ToList();
+            foreach (var radio in radios)
+            {
+                radio.IsChecked = true;
+                tallest = Math.Max(tallest, Measured());
+            }
+            if (radios.Count > 0)
+            {
+                radios[0].IsChecked = true; // back to the first part
+            }
+        }
+        pages.MinHeight = tallest;
+        pages.InvalidateMeasure();
     }
 
     private void ShowTab(DependencyObject detail)
@@ -788,6 +848,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 case ScreenGlowSetting.Lasts:
                     skill.BorderUntilUsed = Settings.ScreenGlowUntilUsed;
                     break;
+                case ScreenGlowSetting.AtMost:
+                    skill.BorderUntilUsedSeconds = Settings.ScreenGlowUntilUsedSeconds;
+                    break;
                 case ScreenGlowSetting.When:
                     skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;
                     break;
@@ -994,7 +1057,15 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is FrameworkElement { Tag: WatchedSkill skill })
         {
-            _test(skill);
+            // Only the tab that is open, and for Burst and Mini burst only the part of it that is open.
+            if (_testPart is not null)
+            {
+                _testPart(skill, _tab, skill.IsReadyCheck && _parts.TryGetValue(_tab, out var part) ? part : "Ready");
+            }
+            else
+            {
+                _test(skill);
+            }
         }
     }
 
@@ -1030,12 +1101,35 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is RadioButton { Tag: string part } && DetailHost.Content is DependencyObject detail)
         {
+            _parts["Sound"] = part;
             foreach (var (name, shows) in new[] { ("ReadySoundBlock", "Ready"), ("SoundLeadRow", "Warn"), ("TickRow", "Tick") })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
                 {
                     block.Visibility = part == shows ? Visibility.Visible : Visibility.Collapsed;
                 }
+            }
+        }
+    }
+
+    // Burst and Mini burst: the glow and screen glow tabs split into the early warning and the ready glow.
+    private void OnGlowSubChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string part, GroupName: string group } && DetailHost.Content is DependencyObject detail)
+        {
+            var prefix = group.StartsWith("glow-sub", StringComparison.Ordinal) ? "Glow" : "Border"; // the scoping renames the group
+            _parts[prefix] = part;
+            if (LogicalTreeHelper.FindLogicalNode(detail, prefix + "LeadRow") is UIElement lead)
+            {
+                lead.Visibility = part == "Warn" ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (LogicalTreeHelper.FindLogicalNode(detail, prefix + "EarlyLook") is UIElement look)
+            {
+                look.Visibility = part == "Warn" ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (LogicalTreeHelper.FindLogicalNode(detail, prefix + "Ready") is UIElement ready)
+            {
+                ready.Visibility = part == "Warn" ? Visibility.Collapsed : Visibility.Visible;
             }
         }
     }
@@ -1197,6 +1291,16 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             host.Content = _alerts?.CreateColorOptions(skill, Settings);
         }
     }
+}
+
+/// <summary>For choosing one of an enum's values with radio buttons: true when the value is the one named by the parameter.</summary>
+internal sealed class EnumIsConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is not null && parameter is string name && value.ToString() == name;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is true && parameter is string name && targetType.IsEnum ? Enum.Parse(targetType, name) : Binding.DoNothing;
 }
 
 /// <summary>The other side of a two-way choice; with the parameter "Visibility", visible while the value is false.</summary>

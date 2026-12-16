@@ -155,13 +155,17 @@ public sealed class LivePipelineFatalTests : IDisposable
         var pipeline = new DetectionPipeline(bus);
         pipeline.SetDetectors(load.Detectors);
 
-        pipeline.OnFrame(FrameOf(Golden720(), 1));
-        pipeline.OnFrame(FrameOf(Golden720(), 2));
+        // The live app looks for a buff that isn't showing on every third frame, each buff on its own turn, so the
+        // second icon is found a frame or two later than the first.
+        for (var second = 1; second <= 6; second++)
+        {
+            pipeline.OnFrame(FrameOf(Golden720(), second));
+        }
 
         Assert.Contains(bus.Events, e => e is BuffAppeared { BuffId: "fatal" });
         Assert.Equal(
-            watched ? [new BuffTimerRead(id, TimeSpan.FromSeconds(111), TimeSpan.FromSeconds(1))] : [],
-            bus.Events.OfType<BuffTimerRead>());
+            watched ? [(id, TimeSpan.FromSeconds(111))] : [],
+            bus.Events.OfType<BuffTimerRead>().Select(e => (e.BuffId, e.Remaining)));
         Assert.Equal(watched, bus.Events.Any(e => e is BuffAppeared { BuffId: id }));
     }
 

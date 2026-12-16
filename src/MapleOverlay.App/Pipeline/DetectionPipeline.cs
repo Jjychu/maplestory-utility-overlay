@@ -20,6 +20,9 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     private long _frames;
     private long _averageTicks;
     private long _lastFrameTicks;
+    private string? _slowestId;
+    private double _slowestMilliseconds;
+    private double _lastMilliseconds;
 
     /// <summary>The detectors that will see the next frame.</summary>
     public IReadOnlyList<IDetector> Detectors => Volatile.Read(ref _detectors);
@@ -29,6 +32,12 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
 
     /// <summary>Moving average of the time detectors take per frame, in milliseconds (for the debug view).</summary>
     public double AverageMilliseconds => TimeSpan.FromTicks(Interlocked.Read(ref _averageTicks)).TotalMilliseconds;
+
+    /// <summary>What the detectors took on the last frame they saw, in milliseconds. Read on the capture thread.</summary>
+    public double LastMilliseconds => _lastMilliseconds;
+
+    /// <summary>The detector that took longest on the last frame and how long (ms). Read on the capture thread.</summary>
+    public (string? Id, double Milliseconds) SlowestDetector => (_slowestId, _slowestMilliseconds);
 
     public void SetDetectors(IEnumerable<IDetector> detectors)
     {
@@ -55,8 +64,11 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
 
         Interlocked.Exchange(ref _lastFrameTicks, frame.Timestamp.Ticks);
         var start = Stopwatch.GetTimestamp();
+        string? slowestId = null;
+        var slowest = TimeSpan.Zero;
         foreach (var detector in detectors)
         {
+            var detectorStart = Stopwatch.GetTimestamp();
             try
             {
                 detector.Process(frame, _events);
@@ -81,9 +93,18 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
                     _onError(detector.Id, ex);
                 }
             }
+            var took = Stopwatch.GetElapsedTime(detectorStart);
+            if (took > slowest)
+            {
+                slowest = took;
+                slowestId = detector.Id;
+            }
         }
 
+        _slowestId = slowestId;
+        _slowestMilliseconds = slowest.TotalMilliseconds;
         var elapsed = Stopwatch.GetElapsedTime(start).Ticks;
+        _lastMilliseconds = TimeSpan.FromTicks(elapsed).TotalMilliseconds;
         var previous = Interlocked.Read(ref _averageTicks);
         Interlocked.Exchange(ref _averageTicks, previous == 0 ? elapsed : previous + (elapsed - previous) / 8);
         Interlocked.Increment(ref _frames);

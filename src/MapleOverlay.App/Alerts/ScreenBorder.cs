@@ -15,8 +15,15 @@ internal static class ScreenBorder
     public const double TopShare = 0.18;
     public const double SideShare = 0.13;
 
-    /// <summary>A wash over the whole edge is redrawn every frame of the fade, so it is drawn no more often than this.</summary>
-    public const int FrameRate = 30;
+    /// <summary>
+    /// A game-sized transparent window is redrawn on the CPU every frame, and what it costs follows the frame rate
+    /// (measured with the orbit: about 20% of a core at 60, 10% at 30, 6% at 20, 5% at 15), not the layers or the
+    /// window's size. 20 a second still moves the orbit smoothly (60 steps a lap).
+    /// </summary>
+    public const int FrameRate = 20;
+
+    /// <summary>The orbit is the one glow that visibly travels, so it may run faster than <see cref="FrameRate"/> (the maintainer's choice, about 4 points of a core dearer than 20).</summary>
+    public const int OrbitFrameRate = 30;
 
     public static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(60);
 
@@ -93,6 +100,7 @@ internal static class ScreenBorder
         var root = new Grid { Children = { holder } };
         root.SizeChanged += (_, _) =>
         {
+            AlertAnimations.Stop(holder); // the old outlines' loops would otherwise keep running
             holder.Children.Clear();
             var width = root.ActualWidth;
             var height = root.ActualHeight;
@@ -127,7 +135,7 @@ internal static class ScreenBorder
                     // The segment's end is the head: it starts `length` behind it and goes once round per lap.
                     var from = length - ahead;
                     var run = new DoubleAnimation { From = from, To = from - lap, Duration = OrbitLap, RepeatBehavior = RepeatBehavior.Forever };
-                    Timeline.SetDesiredFrameRate(run, FrameRate);
+                    Timeline.SetDesiredFrameRate(run, OrbitFrameRate);
                     outline.BeginAnimation(Shape.StrokeDashOffsetProperty, run);
                 }
             }
@@ -147,6 +155,7 @@ internal static class ScreenBorder
         var root = new Grid { Children = { tint, canvas } };
         root.SizeChanged += (_, _) =>
         {
+            AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var random = new Random(7);
             var width = root.ActualWidth;
@@ -220,6 +229,10 @@ internal static class ScreenBorder
         if (look.Motion == ScreenGlowMotion.Ramp)
         {
             At(fadeIn, intensity * 0.15);
+            if (look.RampMilliseconds is { } rampMs && fadeIn + TimeSpan.FromMilliseconds(rampMs) is var rampEnd && rampEnd < holdUntil)
+            {
+                At(rampEnd, intensity); // up to full in the time chosen, then held
+            }
             At(holdUntil, intensity);
             End(intensity);
             return animation;

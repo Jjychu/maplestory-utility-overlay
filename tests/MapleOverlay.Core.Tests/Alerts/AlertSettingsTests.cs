@@ -121,9 +121,9 @@ public class AlertSettingsTests
     [InlineData(450, 450)] // an older saved default keeps its value
     [InlineData(2000, 2000)]
     [InlineData(10000, 10000)]
-    [InlineData(50000, 10000)]
+    [InlineData(50000, 30000)]
     [InlineData(20, 100)]
-    public void Glow_length_is_kept_within_100_ms_and_10_s(int saved, int expected)
+    public void Glow_length_is_kept_within_100_ms_and_30_s(int saved, int expected)
     {
         var section = new InMemorySettingsSection(AlertSettings.SectionKey);
         section.Set(new { flashMilliseconds = saved });
