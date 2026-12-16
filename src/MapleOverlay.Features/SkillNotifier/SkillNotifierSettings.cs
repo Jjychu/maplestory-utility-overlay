@@ -22,8 +22,18 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
     public const double DefaultBorderIntensity = 0.7;
     public const int DefaultBorderMilliseconds = 1000;
+    public const int DefaultBorderFadeMilliseconds = 500;
+    public const int MaxBorderFadeMilliseconds = 1000;
     public const int MinBorderMilliseconds = 200;
     public const int MaxBorderMilliseconds = 10000;
+
+    /// <summary>The longest early warning that can be set, in seconds.</summary>
+    public const int MaxLeadSeconds = 40;
+
+    /// <summary>The screen glow that stays until the skill is used ends at the latest after this many seconds (own setting, 1 s steps).</summary>
+    public const int DefaultBorderUntilUsedSeconds = 60;
+    public const int MinBorderUntilUsedSeconds = 1;
+    public const int MaxBorderUntilUsedSeconds = 120;
 
     /// <summary>The screen glow's length is set in steps of this, a tenth of a second.</summary>
     public const int BorderStepMilliseconds = 100;
@@ -54,12 +64,27 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private BorderColorChoice? _borderColorChoice;
     private ScreenGlowPattern _borderPattern;
     private ScreenGlowMotion _borderMotion;
-    private bool _borderFade = true;
+    private int _borderFadeMilliseconds = DefaultBorderFadeMilliseconds;
     private bool _borderUntilUsed;
+    private int _borderUntilUsedSeconds = DefaultBorderUntilUsedSeconds;
+    private List<int> _bannerLeads = [];
+    private int _countdownSeconds;
+    private bool _tickSound;
+    private string? _tickSoundPath;
+    private double _tickSoundVolume = SoundDefaults.Volume;
+    private TickSoundChoice? _tickSoundChoice;
+    private List<int> _soundLeads = [];
+    private string? _warnSoundPath;
+    private double _warnSoundVolume = SoundDefaults.Volume;
+    private WarnSoundChoice? _warnSoundChoice;
+    private int _glowLeadSeconds;
+    private int _borderLeadSeconds;
     private bool _borderInBurst;
     private bool _borderInMiniBurst;
     private QuickslotSlot? _slot;
     private SkillIcon? _icon;
+    private SkillIcon? _displayIcon;
+    private bool _usesCalibratedPicture;
     private string _status = "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -90,6 +115,217 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     {
         get => _showBanner;
         set => Set(ref _showBanner, value);
+    }
+
+    /// <summary>The most times the banner of Burst or Mini burst can warn at before it is ready.</summary>
+    public const int MaxBannerLeads = 4;
+
+    /// <summary>
+    /// Burst and mini burst only: the banner also shows when this many seconds are left (1 to <see cref="MaxLeadSeconds"/>),
+    /// up to <see cref="MaxBannerLeads"/> times, biggest first; empty: only when it is ready. Each warns once per cooldown.
+    /// </summary>
+    public List<int> BannerLeads
+    {
+        get => [.. _bannerLeads];
+        set
+        {
+            var next = NormalizedLeads(value);
+            if (!next.SequenceEqual(_bannerLeads))
+            {
+                _bannerLeads = next;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BannerLeads)));
+            }
+        }
+    }
+
+    private static List<int> NormalizedLeads(IEnumerable<int>? times) =>
+        [.. (times ?? []).Select(t => Math.Clamp(t, 1, MaxLeadSeconds)).Distinct().OrderDescending().Take(MaxBannerLeads)];
+
+    /// <summary>Settings saved before there were several: one time, kept as the first.</summary>
+    [JsonPropertyName("BannerLeadSeconds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LegacyBannerLeadSeconds
+    {
+        get => 0;
+        set
+        {
+            if (value > 0)
+            {
+                BannerLeads = [.. _bannerLeads, value];
+            }
+        }
+    }
+
+    /// <summary>
+    /// Burst and mini burst only: for this many seconds before it is ready the banner counts down, a second at a time
+    /// ("Burst ready in 3s"), with the tick sound if that is on (0: no countdown).
+    /// </summary>
+    public int CountdownSeconds
+    {
+        get => _countdownSeconds;
+        set => Set(ref _countdownSeconds, Math.Clamp(value, 0, MaxLeadSeconds));
+    }
+
+    /// <summary>Burst and mini burst only: a sound at each second of the countdown.</summary>
+    public bool TickSound
+    {
+        get => _tickSound;
+        set => Set(ref _tickSound, value);
+    }
+
+    /// <summary>A .wav or .mp3 for the countdown's ticks; null plays the built-in sound.</summary>
+    public string? TickSoundPath
+    {
+        get => _tickSoundPath;
+        set => Set(ref _tickSoundPath, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    /// <summary>The countdown ticks' volume, 0 to 1.</summary>
+    public double TickSoundVolume
+    {
+        get => _tickSoundVolume;
+        set => Set(ref _tickSoundVolume, SoundDefaults.Clamp(value));
+    }
+
+    /// <summary>The tick sound as a choice the sound options can edit.</summary>
+    [JsonIgnore]
+    public ISoundChoice TickSoundOptions => _tickSoundChoice ??= new TickSoundChoice(this);
+
+    private sealed class TickSoundChoice : ISoundChoice
+    {
+        private readonly WatchedSkill _skill;
+
+        public TickSoundChoice(WatchedSkill skill)
+        {
+            _skill = skill;
+            skill.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(TickSoundPath))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundPath)));
+                }
+                else if (e.PropertyName == nameof(TickSoundVolume))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundVolume)));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public bool IsTick => true;
+
+        public string? SoundPath
+        {
+            get => _skill.TickSoundPath;
+            set => _skill.TickSoundPath = value;
+        }
+
+        public double SoundVolume
+        {
+            get => _skill.TickSoundVolume;
+            set => _skill.TickSoundVolume = value;
+        }
+    }
+
+    /// <summary>
+    /// Burst and mini burst only: the sound also plays when this many seconds are left (1 to <see cref="MaxLeadSeconds"/>),
+    /// up to <see cref="MaxBannerLeads"/> times, biggest first, with the early warning sound; empty: only when it is ready.
+    /// </summary>
+    public List<int> SoundLeads
+    {
+        get => [.. _soundLeads];
+        set
+        {
+            var next = NormalizedLeads(value);
+            if (!next.SequenceEqual(_soundLeads))
+            {
+                _soundLeads = next;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SoundLeads)));
+            }
+        }
+    }
+
+    /// <summary>Settings saved before there were several: one time, kept as the first.</summary>
+    [JsonPropertyName("SoundLeadSeconds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LegacySoundLeadSeconds
+    {
+        get => 0;
+        set
+        {
+            if (value > 0)
+            {
+                SoundLeads = [.. _soundLeads, value];
+            }
+        }
+    }
+
+    /// <summary>A .wav or .mp3 for the early warnings (not the ready sound); null plays the built-in sound.</summary>
+    public string? WarnSoundPath
+    {
+        get => _warnSoundPath;
+        set => Set(ref _warnSoundPath, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    /// <summary>The early warning sound's volume, 0 to 1.</summary>
+    public double WarnSoundVolume
+    {
+        get => _warnSoundVolume;
+        set => Set(ref _warnSoundVolume, SoundDefaults.Clamp(value));
+    }
+
+    /// <summary>The early warning sound as a choice the sound options can edit.</summary>
+    [JsonIgnore]
+    public ISoundChoice WarnSoundOptions => _warnSoundChoice ??= new WarnSoundChoice(this);
+
+    private sealed class WarnSoundChoice : ISoundChoice
+    {
+        private readonly WatchedSkill _skill;
+
+        public WarnSoundChoice(WatchedSkill skill)
+        {
+            _skill = skill;
+            skill.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(WarnSoundPath))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundPath)));
+                }
+                else if (e.PropertyName == nameof(WarnSoundVolume))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundVolume)));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public string? SoundPath
+        {
+            get => _skill.WarnSoundPath;
+            set => _skill.WarnSoundPath = value;
+        }
+
+        public double SoundVolume
+        {
+            get => _skill.WarnSoundVolume;
+            set => _skill.WarnSoundVolume = value;
+        }
+    }
+
+    /// <summary>Burst and mini burst only: also glow this many seconds before it is ready (0: not before).</summary>
+    public int GlowLeadSeconds
+    {
+        get => _glowLeadSeconds;
+        set => Set(ref _glowLeadSeconds, Math.Clamp(value, 0, MaxLeadSeconds));
+    }
+
+    /// <summary>Burst and mini burst only: also show the screen glow this many seconds before it is ready (0: not before).</summary>
+    public int BorderLeadSeconds
+    {
+        get => _borderLeadSeconds;
+        set => Set(ref _borderLeadSeconds, Math.Clamp(value, 0, MaxLeadSeconds));
     }
 
     /// <summary>Play this skill's sound when it is ready.</summary>
@@ -264,11 +500,38 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         set => Set(ref _borderUntilUsed, value);
     }
 
-    /// <summary>The screen glow fades away at the end; off, it is gone at once.</summary>
+    /// <summary>
+    /// How long the screen glow waits for the skill to be used at most when <see cref="BorderUntilUsed"/>, in case the
+    /// use is not seen. Its own setting: not the normal glow's.
+    /// </summary>
+    public int BorderUntilUsedSeconds
+    {
+        get => _borderUntilUsedSeconds;
+        set => Set(ref _borderUntilUsedSeconds, Math.Clamp(value, MinBorderUntilUsedSeconds, MaxBorderUntilUsedSeconds));
+    }
+
+    /// <summary>How long the screen glow takes to fade out when its time is up or the skill is used; 0: gone at once.</summary>
+    public int BorderFadeMilliseconds
+    {
+        get => _borderFadeMilliseconds;
+        set => Set(ref _borderFadeMilliseconds, Math.Clamp(value, 0, MaxBorderFadeMilliseconds));
+    }
+
+    /// <summary>The screen glow fades away at the end; off, it is gone at once. Derived from <see cref="BorderFadeMilliseconds"/> (older files have only this).</summary>
     public bool BorderFade
     {
-        get => _borderFade;
-        set => Set(ref _borderFade, value);
+        get => _borderFadeMilliseconds > 0;
+        set
+        {
+            if (!value)
+            {
+                BorderFadeMilliseconds = 0;
+            }
+            else if (_borderFadeMilliseconds == 0)
+            {
+                BorderFadeMilliseconds = DefaultBorderFadeMilliseconds;
+            }
+        }
     }
 
     /// <summary>Limit the screen border to the burst. With neither this nor mini burst, it shows any time.</summary>
@@ -328,6 +591,16 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         Name = from.Name;
         Enabled = from.Enabled;
         ShowBanner = from.ShowBanner;
+        BannerLeads = from.BannerLeads;
+        CountdownSeconds = from.CountdownSeconds;
+        TickSound = from.TickSound;
+        TickSoundPath = from.TickSoundPath;
+        TickSoundVolume = from.TickSoundVolume;
+        SoundLeads = from.SoundLeads;
+        WarnSoundPath = from.WarnSoundPath;
+        WarnSoundVolume = from.WarnSoundVolume;
+        GlowLeadSeconds = from.GlowLeadSeconds;
+        BorderLeadSeconds = from.BorderLeadSeconds;
         PlaySound = from.PlaySound;
         SoundPath = from.SoundPath;
         SoundVolume = from.SoundVolume;
@@ -348,12 +621,76 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderMilliseconds = from.BorderMilliseconds;
         BorderPattern = from.BorderPattern;
         BorderMotion = from.BorderMotion;
-        BorderFade = from.BorderFade;
+        BorderFadeMilliseconds = from.BorderFadeMilliseconds;
         BorderUntilUsed = from.BorderUntilUsed;
+        BorderUntilUsedSeconds = from.BorderUntilUsedSeconds;
         BorderInBurst = from.BorderInBurst;
         BorderInMiniBurst = from.BorderInMiniBurst;
         Slot = from.Slot;
         Icon = from.Icon;
+        DisplayIcon = from.DisplayIcon;
+        UsesCalibratedPicture = from.UsesCalibratedPicture;
+    }
+
+    /// <summary>The values of the options on one alert tab ("Banner", "Sound", "Glow" or "Border"), as one text to compare.</summary>
+    internal string TabSignature(string tab) => tab switch
+    {
+        "Banner" => string.Join("|", string.Join(",", BannerLeads), CountdownSeconds),
+        "Sound" => string.Join("|", SoundPath, SoundVolume, string.Join(",", SoundLeads), WarnSoundPath, WarnSoundVolume,
+            TickSound, TickSoundPath, TickSoundVolume),
+        "Glow" => string.Join("|", GlowColor, GlowStyle, HasOwnGlow, GlowMilliseconds, GlowIntensity,
+            GlowStopFadeMilliseconds, GlowUntilUsedSeconds, GlowUntilUsed, GlowOnSkipOnly, GlowLeadSeconds),
+        _ => string.Join("|", BorderOnSkipOnly, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
+            BorderMotion, BorderFadeMilliseconds, BorderUntilUsed, BorderUntilUsedSeconds, BorderInBurst, BorderInMiniBurst,
+            BorderLeadSeconds),
+    };
+
+    /// <summary>Takes the options of one alert tab from <paramref name="from"/> (the on/off box stays as it is).</summary>
+    internal void RestoreTab(string tab, WatchedSkill from)
+    {
+        switch (tab)
+        {
+            case "Banner":
+                BannerLeads = from.BannerLeads;
+                CountdownSeconds = from.CountdownSeconds;
+                break;
+            case "Sound":
+                SoundPath = from.SoundPath;
+                SoundVolume = from.SoundVolume;
+                SoundLeads = from.SoundLeads;
+                WarnSoundPath = from.WarnSoundPath;
+                WarnSoundVolume = from.WarnSoundVolume;
+                TickSound = from.TickSound;
+                TickSoundPath = from.TickSoundPath;
+                TickSoundVolume = from.TickSoundVolume;
+                break;
+            case "Glow":
+                GlowColor = from.GlowColor;
+                GlowStyle = from.GlowStyle;
+                HasOwnGlow = from.HasOwnGlow;
+                GlowMilliseconds = from.GlowMilliseconds;
+                GlowIntensity = from.GlowIntensity;
+                GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
+                GlowUntilUsedSeconds = from.GlowUntilUsedSeconds;
+                GlowUntilUsed = from.GlowUntilUsed;
+                GlowOnSkipOnly = from.GlowOnSkipOnly;
+                GlowLeadSeconds = from.GlowLeadSeconds;
+                break;
+            default:
+                BorderOnSkipOnly = from.BorderOnSkipOnly;
+                BorderColor = from.BorderColor;
+                BorderIntensity = from.BorderIntensity;
+                BorderMilliseconds = from.BorderMilliseconds;
+                BorderPattern = from.BorderPattern;
+                BorderMotion = from.BorderMotion;
+                BorderFadeMilliseconds = from.BorderFadeMilliseconds;
+                BorderUntilUsed = from.BorderUntilUsed;
+                BorderUntilUsedSeconds = from.BorderUntilUsedSeconds;
+                BorderInBurst = from.BorderInBurst;
+                BorderInMiniBurst = from.BorderInMiniBurst;
+                BorderLeadSeconds = from.BorderLeadSeconds;
+                break;
+        }
     }
 
     /// <summary>Copies the glow settings for all skills into this skill.</summary>
@@ -399,8 +736,46 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     public SkillIcon? Icon
     {
         get => _icon;
-        set => Set(ref _icon, value);
+        set
+        {
+            Set(ref _icon, value);
+            Changed(nameof(ShownIcon));
+        }
     }
+
+    /// <summary>
+    /// A picture the player chose to show instead of <see cref="Icon"/> beside the skill's settings and in its banner.
+    /// The icon from the slot stays what the watching and the quickslot grid use. Only the Burst and Mini burst set it.
+    /// </summary>
+    public SkillIcon? DisplayIcon
+    {
+        get => _displayIcon;
+        set
+        {
+            Set(ref _displayIcon, value);
+            Changed(nameof(ShownIcon));
+            Changed(nameof(HasDisplayIcon));
+        }
+    }
+
+    /// <summary>The picture to show: the chosen one, else the one from the slot.</summary>
+    [JsonIgnore]
+    public SkillIcon? ShownIcon => _displayIcon ?? _icon;
+
+    [JsonIgnore]
+    public bool HasDisplayIcon => _displayIcon is not null;
+
+    /// <summary>
+    /// The Burst or Mini burst shows a picture boxed in calibration (from a recording of the game) instead of the slot's
+    /// picture. The module copies it into <see cref="DisplayIcon"/> once calibration has it.
+    /// </summary>
+    public bool UsesCalibratedPicture
+    {
+        get => _usesCalibratedPicture;
+        set => Set(ref _usesCalibratedPicture, value);
+    }
+
+    private void Changed(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
     /// <summary>One of the two fixed burst entries: alerts when its button's cooldown ends, with no white flash.</summary>
     [JsonIgnore]
@@ -522,7 +897,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private ScreenGlowColorChoice? _screenGlowColorChoice;
     private ScreenGlowPattern _screenGlowPattern;
     private ScreenGlowMotion _screenGlowMotion;
-    private bool _screenGlowFade = true;
+    private int _screenGlowFadeMilliseconds = WatchedSkill.DefaultBorderFadeMilliseconds;
     private bool _screenGlowUntilUsed;
 
     /// <summary>How many colours picked on the wheel are offered again.</summary>
@@ -600,11 +975,28 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         set => SetDefault(ref _screenGlowUntilUsed, value, nameof(ScreenGlowUntilUsed));
     }
 
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderFade"/>.</summary>
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderFadeMilliseconds"/>.</summary>
+    public int ScreenGlowFadeMilliseconds
+    {
+        get => _screenGlowFadeMilliseconds;
+        set => SetDefault(ref _screenGlowFadeMilliseconds, Math.Clamp(value, 0, WatchedSkill.MaxBorderFadeMilliseconds), nameof(ScreenGlowFadeMilliseconds));
+    }
+
+    /// <summary>Whether a new skill's screen glow fades; derived from <see cref="ScreenGlowFadeMilliseconds"/> (older files have only this).</summary>
     public bool ScreenGlowFade
     {
-        get => _screenGlowFade;
-        set => SetDefault(ref _screenGlowFade, value, nameof(ScreenGlowFade));
+        get => _screenGlowFadeMilliseconds > 0;
+        set
+        {
+            if (!value)
+            {
+                ScreenGlowFadeMilliseconds = 0;
+            }
+            else if (_screenGlowFadeMilliseconds == 0)
+            {
+                ScreenGlowFadeMilliseconds = WatchedSkill.DefaultBorderFadeMilliseconds;
+            }
+        }
     }
 
     /// <summary><see cref="ScreenGlowColor"/> as the colour controls take it.</summary>
@@ -686,7 +1078,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     }
 
     /// <summary>Largest gap, in seconds, the mini burst's alert can be set to ignore.</summary>
-    public const int MaxMiniBurstGapSeconds = 20;
+    public const int MaxMiniBurstGapSeconds = 60;
 
     public const int DefaultMiniBurstGapSeconds = 10;
 
@@ -931,12 +1323,49 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             BorderMilliseconds = ScreenGlowMilliseconds,
             BorderPattern = ScreenGlowPattern,
             BorderMotion = ScreenGlowMotion,
-            BorderFade = ScreenGlowFade,
+            BorderFadeMilliseconds = ScreenGlowFadeMilliseconds,
             BorderUntilUsed = ScreenGlowUntilUsed,
         };
         NextSkillNumber = number + 1;
         _skills.Add(skill);
         return skill;
+    }
+
+    /// <summary>The sound options of <paramref name="skill"/> back to their starting values (the on/off switch stays).</summary>
+    public void ResetSound(WatchedSkill skill)
+    {
+        skill.SoundPath = null;
+        skill.SoundVolume = SoundDefaults.Volume;
+        skill.SoundLeads = [];
+        skill.WarnSoundPath = null;
+        skill.WarnSoundVolume = SoundDefaults.Volume;
+        skill.TickSound = false;
+        skill.TickSoundPath = null;
+        skill.TickSoundVolume = SoundDefaults.Volume;
+    }
+
+    /// <summary>The banner options of <paramref name="skill"/> (the early warning times and countdown) back to none.</summary>
+    public void ResetBanner(WatchedSkill skill)
+    {
+        skill.BannerLeads = [];
+        skill.CountdownSeconds = 0;
+    }
+
+    /// <summary>The screen glow options of <paramref name="skill"/> back to the defaults for all skills (the switch stays).</summary>
+    public void ResetScreenGlow(WatchedSkill skill)
+    {
+        // The Burst and Mini burst don't follow the skills' screen glow defaults: they go back to the built-in look.
+        var own = skill.IsReadyCheck ? new SkillNotifierSettings() : this;
+        skill.BorderColor = own.ScreenGlowColor;
+        skill.BorderOnSkipOnly = own.ScreenGlowOnSkipOnly;
+        skill.BorderIntensity = own.ScreenGlowIntensity;
+        skill.BorderMilliseconds = own.ScreenGlowMilliseconds;
+        skill.BorderPattern = own.ScreenGlowPattern;
+        skill.BorderMotion = own.ScreenGlowMotion;
+        skill.BorderFadeMilliseconds = own.ScreenGlowFadeMilliseconds;
+        skill.BorderUntilUsed = own.ScreenGlowUntilUsed;
+        skill.BorderUntilUsedSeconds = WatchedSkill.DefaultBorderUntilUsedSeconds;
+        skill.BorderLeadSeconds = 0;
     }
 
     /// <summary>Stops watching <paramref name="skill"/>. Returns false if it wasn't watched.</summary>
@@ -960,7 +1389,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         ScreenGlowMilliseconds = other.ScreenGlowMilliseconds;
         ScreenGlowPattern = other.ScreenGlowPattern;
         ScreenGlowMotion = other.ScreenGlowMotion;
-        ScreenGlowFade = other.ScreenGlowFade;
+        ScreenGlowFadeMilliseconds = other.ScreenGlowFadeMilliseconds;
         ScreenGlowUntilUsed = other.ScreenGlowUntilUsed;
         Burst = other.Burst;
         MiniBurst = other.MiniBurst;
@@ -1071,7 +1500,20 @@ public sealed class SkillNotifierSharedSettings
 
     public bool ScreenGlowUntilUsed { get; set; }
 
-    public bool ScreenGlowFade { get; set; } = true;
+    public int ScreenGlowFadeMilliseconds { get; set; } = WatchedSkill.DefaultBorderFadeMilliseconds;
+
+    /// <summary>Older files: fade on or off.</summary>
+    public bool ScreenGlowFade
+    {
+        get => ScreenGlowFadeMilliseconds > 0;
+        set
+        {
+            if (!value)
+            {
+                ScreenGlowFadeMilliseconds = 0;
+            }
+        }
+    }
 }
 
 /// <summary>One character's watched skills: the chosen preset's, and the other presets.</summary>

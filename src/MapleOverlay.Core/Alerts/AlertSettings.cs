@@ -37,14 +37,15 @@ public sealed class AlertSettings
 {
     public const string SectionKey = "alerts";
 
-    private double _bannerSeconds = 4;
+    private double _bannerSeconds = 1.5;
     private int _flashMilliseconds = DefaultFlashMilliseconds;
-    private double _flashIntensity = 0.6;
+    private double _flashIntensity = 0.7;
     private int _glowStopFadeMilliseconds = DefaultGlowStopFadeMilliseconds;
     private double _volume = SoundDefaults.Volume;
     private GlowStyle _glowStyle = GlowStyle.SoftGlow;
     private BannerCombine _bannerCombine = BannerCombine.Stacked;
-    private BannerRepeat _bannerRepeat = BannerRepeat.SidewaysOverlap;
+    private BannerRepeat _bannerRepeat = BannerRepeat.Counter;
+    private BannerCombine _burstBannerCombine = BannerCombine.Stacked;
 
     public BannerPlacement BannerPlacement { get; set; } = BannerPlacement.AboveCenter;
 
@@ -70,6 +71,17 @@ public sealed class AlertSettings
         set => _bannerRepeat = Enum.IsDefined(value) ? value : BannerRepeat.SidewaysOverlap;
     }
 
+    /// <summary>
+    /// The same as <see cref="BannerCombine"/> for the Burst and Mini burst banner, which behaves on its own: by default
+    /// each new one takes the spot (one banner at a time).
+    /// </summary>
+    [JsonConverter(typeof(LenientBannerCombineConverter))]
+    public BannerCombine BurstBannerCombine
+    {
+        get => _burstBannerCombine;
+        set => _burstBannerCombine = Enum.IsDefined(value) ? value : BannerCombine.OnTop;
+    }
+
     /// <summary>How long the banner stays, 1-15 s.</summary>
     public double BannerSeconds
     {
@@ -84,7 +96,7 @@ public sealed class AlertSettings
 
     public const int MinFlashMilliseconds = 100;
     public const int MaxFlashMilliseconds = 10000;
-    public const int DefaultFlashMilliseconds = 3000;
+    public const int DefaultFlashMilliseconds = 2000;
 
     /// <summary>
     /// Total length of the glow alert (<see cref="IFlashService"/>), 100-10000 ms, default 3000: it holds near full
@@ -97,7 +109,7 @@ public sealed class AlertSettings
     }
 
     public const int MaxGlowStopFadeMilliseconds = 1000;
-    public const int DefaultGlowStopFadeMilliseconds = 50;
+    public const int DefaultGlowStopFadeMilliseconds = 200;
 
     /// <summary>
     /// How long a glow takes to fade when it is stopped early (the skill was used, focus lost, detection paused...),

@@ -167,7 +167,8 @@ public enum ScreenGlowMotion
 /// <param name="Motion">How its strength moves while it lasts (the sweep and the rain move on their own as well).</param>
 /// <param name="NoFade">Gone at once when its time is up, instead of fading away (the default).</param>
 /// <param name="Hold">Stays at full strength until it is cancelled (a glow until used), the length being its safety limit.</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false);
+/// <param name="FadeMilliseconds">How long it takes to fade out at the end or when cancelled; 0 is gone at once; unset (the default) the original fade.</param>
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null);
 
 /// <summary>
 /// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot
@@ -214,6 +215,9 @@ public interface ISoundService
     /// <summary>Plays <paramref name="file"/> (.wav or .mp3), or the built-in sound when it is empty or missing.</summary>
     /// <param name="volume">0 (silent) to 1.</param>
     void Play(string? file = null, double volume = SoundDefaults.Volume);
+
+    /// <summary>Plays one tick of a countdown: <paramref name="file"/>, or the built-in tick (not the alert chime) when it is empty or missing.</summary>
+    void PlayTick(string? file = null, double volume = SoundDefaults.Volume) => Play(file, volume);
 }
 
 public static class SoundDefaults

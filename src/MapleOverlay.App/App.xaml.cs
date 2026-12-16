@@ -228,13 +228,22 @@ public partial class App : Application
             + string.Join(";", watches().Select(w => $"{w.SkillId}:{w.Slot}:{w.Icon?.Width}"))
             + $"|{string.Join(";", countdowns().Watched.Order(StringComparer.Ordinal))}";
         var last = Signature();
+        // Rebuilding the detectors reads the calibration from disk, so a run of quick changes (clicking through the
+        // quickslots) must cost one rebuild shortly after the last of them, not one for each.
+        var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        settle.Tick += (_, _) =>
+        {
+            settle.Stop();
+            _pipeline?.Controller.Reload();
+        };
         void Check()
         {
             var next = Signature();
             if (next != last)
             {
                 last = next;
-                _pipeline?.Controller.Reload();
+                settle.Stop();
+                settle.Start();
             }
         }
         foreach (var watcher in watchers)

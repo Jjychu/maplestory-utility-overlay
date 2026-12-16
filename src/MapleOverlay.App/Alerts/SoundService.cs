@@ -13,6 +13,9 @@ internal interface ISoundBackend
     /// <summary>Plays the bundled default at <paramref name="volume"/>, an amplitude (0-1).</summary>
     void PlayDefault(double volume);
 
+    /// <summary>Plays the bundled countdown tick at <paramref name="volume"/>, an amplitude (0-1).</summary>
+    void PlayTick(double volume) => PlayDefault(volume);
+
     /// <summary>Plays the file at <paramref name="volume"/>, an amplitude (0-1). Throws if it can't be played.</summary>
     void PlayFile(string path, double volume);
 }
@@ -26,7 +29,11 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
 {
     private readonly Func<string, bool> _fileExists = fileExists ?? File.Exists;
 
-    public void Play(string? file = null, double volume = SoundDefaults.Volume)
+    public void Play(string? file = null, double volume = SoundDefaults.Volume) => PlayCore(file, volume, tick: false);
+
+    public void PlayTick(string? file = null, double volume = SoundDefaults.Volume) => PlayCore(file, volume, tick: true);
+
+    private void PlayCore(string? file, double volume, bool tick)
     {
         volume = SoundDefaults.Clamp(volume);
         if (volume <= 0)
@@ -48,7 +55,14 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
                     Trace.TraceWarning($"Custom alert sound failed, using the default: {ex.Message}");
                 }
             }
-            backend.PlayDefault(amplitude);
+            if (tick)
+            {
+                backend.PlayTick(amplitude);
+            }
+            else
+            {
+                backend.PlayDefault(amplitude);
+            }
         }
         catch (Exception ex)
         {
@@ -70,6 +84,13 @@ internal sealed class SystemSoundBackend : ISoundBackend
     {
         _defaultPlayer?.Dispose();
         _defaultPlayer = new SoundPlayer(new MemoryStream(DefaultSound.CreateWav(volume)));
+        _defaultPlayer.Play();
+    }
+
+    public void PlayTick(double volume)
+    {
+        _defaultPlayer?.Dispose();
+        _defaultPlayer = new SoundPlayer(new MemoryStream(DefaultSound.CreateTickWav(volume)));
         _defaultPlayer.Play();
     }
 

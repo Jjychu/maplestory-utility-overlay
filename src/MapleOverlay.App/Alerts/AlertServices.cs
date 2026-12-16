@@ -75,6 +75,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public GlowStyle DefaultGlowStyle => _defaultGlowStyle?.Invoke() ?? GlowStyle.SoftGlow;
 
+
     public GlowTuning GlowDefaults => _glowDefaults?.Invoke() ?? GlowTuning.From(new AlertSettings());
 
     /// <summary>The banner's placeholder for edit-layout mode (set by <see cref="Create"/>), so the player can drag it.</summary>
@@ -119,8 +120,8 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             SummonBannerEditItem = new BannerEditItem(summonPosition, "Summon banner", "Summon ending"),
             BurstBannerEditItem = new BannerEditItem(burstPosition, "Burst banner", "Burst ready"),
         };
-        services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus);
-        services._summonBanner = new BannerService(settings, Area, dispatcher, summonPosition, gameFocus);
+        services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus, BannerKind.Burst);
+        services._summonBanner = new BannerService(settings, Area, dispatcher, summonPosition, gameFocus, BannerKind.Summon);
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
         services._bannerCard = () => new BannerSettingsCard(settings, services.Banner, () => services.EditLayoutRequested?.Invoke());

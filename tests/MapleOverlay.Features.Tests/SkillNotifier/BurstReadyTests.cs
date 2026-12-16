@@ -289,6 +289,280 @@ public class BurstReadyTests
         Assert.Single(_alerts.Borders);
     }
 
+    private WatchedSkill SlotBurstSkill()
+    {
+        var skill = _module.Settings.AddSkill("W")!;
+        skill.BorderGlow = true;
+        skill.BorderOnSkipOnly = false;
+        skill.BorderInBurst = true;
+        _module.Settings.Burst.Source = BurstSource.Slot;
+        _module.Settings.Burst.Seconds = 30;
+        Burst.Enabled = true;
+        Burst.Slot = new QuickslotSlot(0, 5);
+        return skill;
+    }
+
+    [Fact]
+    public void Using_the_mini_burst_puts_the_burst_on_a_short_cooldown_and_is_not_a_burst()
+    {
+        var skill = SlotBurstSkill();
+        var at = TimeSpan.FromMinutes(5);
+        Publish(new SkillUsed(Burst.Id, at)); // the burst's slot goes dark because the mini burst was used
+        Publish(new CooldownRead(Burst.Id, TimeSpan.FromSeconds(40), at + TimeSpan.FromMilliseconds(200)));
+        Publish(new SkillReady(skill.Id, at + TimeSpan.FromSeconds(10)));
+
+        Assert.Empty(_alerts.Borders);
+    }
+
+    [Fact]
+    public void The_burst_used_itself_shows_its_full_cooldown_and_is_a_burst()
+    {
+        var skill = SlotBurstSkill();
+        var at = TimeSpan.FromMinutes(5);
+        Publish(new SkillUsed(Burst.Id, at));
+        Publish(new CooldownRead(Burst.Id, TimeSpan.FromSeconds(119), at + TimeSpan.FromMilliseconds(200)));
+        Publish(new SkillReady(skill.Id, at + TimeSpan.FromSeconds(10)));
+
+        Assert.Single(_alerts.Borders);
+    }
+
+    private (WatchedSkill ForBurst, WatchedSkill ForMini) BothButtonsTold()
+    {
+        _module.Settings.Burst.Source = BurstSource.Slot;
+        _module.Settings.MiniBurst.Source = BurstSource.Slot;
+        _module.Settings.Burst.Seconds = 30;
+        _module.Settings.MiniBurst.Seconds = 20;
+        Burst.Enabled = true;
+        Burst.Slot = new QuickslotSlot(0, 5);
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        var forBurst = _module.Settings.AddSkill("B")!;
+        forBurst.BorderGlow = true;
+        forBurst.BorderOnSkipOnly = false;
+        forBurst.BorderInBurst = true;
+        var forMini = _module.Settings.AddSkill("M")!;
+        forMini.BorderGlow = true;
+        forMini.BorderOnSkipOnly = false;
+        forMini.BorderInMiniBurst = true;
+        return (forBurst, forMini);
+    }
+
+    [Fact]
+    public void Using_the_burst_darkens_the_mini_burst_too_and_is_only_a_burst()
+    {
+        var (forBurst, forMini) = BothButtonsTold();
+        var at = TimeSpan.FromMinutes(5);
+        Publish(new SkillUsed(Burst.Id, at));
+        Publish(new SkillUsed(Mini.Id, at));
+        Publish(new CooldownRead(Mini.Id, TimeSpan.FromSeconds(60), at + TimeSpan.FromMilliseconds(200))); // its full cooldown
+        Publish(new CooldownRead(Burst.Id, TimeSpan.FromSeconds(119), at + TimeSpan.FromMilliseconds(250)));
+        Publish(new SkillReady(forMini.Id, at + TimeSpan.FromSeconds(5)));
+        Assert.Empty(_alerts.Borders);
+        Publish(new SkillReady(forBurst.Id, at + TimeSpan.FromSeconds(5)));
+
+        Assert.Single(_alerts.Borders);
+    }
+
+    [Fact]
+    public void Using_the_mini_burst_darkens_the_burst_too_and_is_only_a_mini_burst()
+    {
+        var (forBurst, forMini) = BothButtonsTold();
+        var at = TimeSpan.FromMinutes(5);
+        Publish(new SkillUsed(Mini.Id, at));
+        Publish(new SkillUsed(Burst.Id, at));
+        Publish(new CooldownRead(Mini.Id, TimeSpan.FromSeconds(60), at + TimeSpan.FromMilliseconds(200)));
+        Publish(new CooldownRead(Burst.Id, TimeSpan.FromSeconds(40), at + TimeSpan.FromMilliseconds(250))); // short: the mini's doing
+        Publish(new SkillReady(forBurst.Id, at + TimeSpan.FromSeconds(5)));
+        Assert.Empty(_alerts.Borders);
+        Publish(new SkillReady(forMini.Id, at + TimeSpan.FromSeconds(5)));
+
+        Assert.Single(_alerts.Borders);
+    }
+
+    [Fact]
+    public void A_mini_burst_used_with_no_burst_slot_going_dark_is_a_mini_burst()
+    {
+        var (_, forMini) = BothButtonsTold();
+        var at = TimeSpan.FromMinutes(5);
+        Publish(new SkillUsed(Mini.Id, at));
+        Publish(new CooldownRead(Mini.Id, TimeSpan.FromSeconds(60), at + TimeSpan.FromMilliseconds(200)));
+        Publish(new SkillReady(forMini.Id, at + TimeSpan.FromSeconds(5)));
+
+        Assert.Single(_alerts.Borders);
+    }
+
+    private void Cooldown(WatchedSkill skill, int seconds) =>
+        Publish(new CooldownRead(skill.Id, TimeSpan.FromSeconds(seconds), _clock.Now));
+
+    [Fact]
+    public void The_banner_comes_early_once_per_cooldown_and_again_for_the_next()
+    {
+        Burst.Enabled = true;
+        Burst.Slot = new QuickslotSlot(0, 5);
+        Burst.BannerLeads = [10];
+
+        Cooldown(Burst, 108);
+        Cooldown(Burst, 12);
+        Assert.Empty(_alerts.BurstBanner.Banners);
+        Cooldown(Burst, 10);
+        Assert.Equal(["Burst ready in 10s"], _alerts.BurstBanner.Banners);
+        Cooldown(Burst, 9);
+        Cooldown(Burst, 8);
+        Assert.Single(_alerts.BurstBanner.Banners);
+
+        Ready(Burst);
+        Assert.Equal(["Burst ready in 10s", "Burst ready"], _alerts.BurstBanner.Banners);
+        Cooldown(Burst, 108); // used again
+        Cooldown(Burst, 10);
+
+        Assert.Equal(["Burst ready in 10s", "Burst ready", "Burst ready in 10s"], _alerts.BurstBanner.Banners);
+    }
+
+    [Fact]
+    public void The_banner_can_warn_at_several_times_each_once()
+    {
+        Burst.Enabled = true;
+        Burst.Slot = new QuickslotSlot(0, 5);
+        Burst.BannerLeads = [10, 30, 5, 30]; // kept biggest first, no repeats
+
+        Assert.Equal([30, 10, 5], Burst.BannerLeads);
+        Cooldown(Burst, 31);
+        Cooldown(Burst, 30);
+        Cooldown(Burst, 29);
+        Cooldown(Burst, 10);
+        Cooldown(Burst, 5);
+        Cooldown(Burst, 5);
+
+        Assert.Equal(["Burst ready in 30s", "Burst ready in 10s", "Burst ready in 5s"], _alerts.BurstBanner.Banners);
+    }
+
+    [Fact]
+    public void The_sound_can_warn_at_several_times_with_its_own_sound_not_the_ready_one()
+    {
+        Burst.Enabled = true;
+        Burst.Slot = new QuickslotSlot(0, 5);
+        Burst.PlaySound = true;
+        Burst.SoundPath = "ready.wav";
+        Burst.WarnSoundPath = "warn.wav";
+        Burst.SoundLeads = [20, 5];
+
+        Cooldown(Burst, 21);
+        Cooldown(Burst, 20);
+        Cooldown(Burst, 19);
+        Cooldown(Burst, 5);
+        Cooldown(Burst, 4);
+
+        Assert.Equal(["warn.wav", "warn.wav"], _alerts.PlayedSounds.Select(p => p.File));
+    }
+
+    [Fact]
+    public void With_only_the_burst_on_the_mini_burst_gives_no_warnings_when_the_burst_is_close()
+    {
+        _module.Settings.MiniBurstGapSeconds = 10;
+        Burst.Enabled = true;
+        Burst.Slot = new QuickslotSlot(0, 5);
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Burst.PlaySound = Mini.PlaySound = true;
+        Burst.SoundLeads = Mini.SoundLeads = [10];
+        Burst.CountdownSeconds = Mini.CountdownSeconds = 3;
+
+        Cooldown(Burst, 14);
+        Cooldown(Mini, 11);  // 3 s from the burst: close
+        Cooldown(Mini, 10);
+        Cooldown(Mini, 5);
+        Assert.Empty(_alerts.PlayedSounds);
+        Assert.Empty(_alerts.BurstBanner.Banners);
+
+        Cooldown(Burst, 10); // the burst still warns
+        Assert.Single(_alerts.PlayedSounds);
+    }
+
+    [Fact]
+    public void The_countdown_shows_each_second_once_with_the_tick_sound_when_on()
+    {
+        Burst.Enabled = true;
+        Burst.Slot = new QuickslotSlot(0, 5);
+        Burst.CountdownSeconds = 3;
+        Burst.TickSound = true;
+        Burst.TickSoundPath = "tick.wav";
+        Burst.PlaySound = false;
+
+        Cooldown(Burst, 4);
+        Assert.Empty(_alerts.BurstBanner.Banners);
+        Cooldown(Burst, 3);
+        Cooldown(Burst, 3); // read again in the same second
+        Cooldown(Burst, 2);
+        Cooldown(Burst, 1);
+
+        Assert.Equal(["Burst ready in 3s", "Burst ready in 2s", "Burst ready in 1s"], _alerts.BurstBanner.Banners);
+        Assert.Equal(3, _alerts.PlayedSounds.Count(p => p.File == "tick.wav"));
+
+        Cooldown(Burst, 100); // a new cooldown: it counts down again
+        Cooldown(Burst, 3);
+        Assert.Equal(4, _alerts.BurstBanner.Banners.Count);
+    }
+
+    [Fact]
+    public void The_countdown_is_silent_without_the_tick_sound_and_off_by_default()
+    {
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Cooldown(Mini, 2);
+        Assert.Empty(_alerts.BurstBanner.Banners);
+
+        Mini.CountdownSeconds = 5;
+        Cooldown(Mini, 2);
+        Assert.Equal(["Mini burst ready in 2s"], _alerts.BurstBanner.Banners);
+        Assert.Empty(_alerts.PlayedSounds);
+    }
+
+    [Fact]
+    public void An_older_single_early_time_is_kept_as_the_first_banner_time()
+    {
+        var skill = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{\"BannerLeadSeconds\":15}")!;
+        Assert.Equal([15], skill.BannerLeads);
+    }
+
+    [Fact]
+    public void Each_alert_has_its_own_early_time_and_one_that_is_off_stays_quiet()
+    {
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Mini.ShowBanner = true;
+        Mini.BannerLeads = []; // no early banner
+        Mini.PlaySound = true;
+        Mini.SoundLeads = [20];
+        Mini.BorderGlow = true;
+        Mini.BorderLeadSeconds = 5;
+        Mini.Glow = false;
+        Mini.GlowLeadSeconds = 15; // set, but the glow is off
+
+        Cooldown(Mini, 21);
+        Assert.Empty(_alerts.PlayedSounds);
+        Cooldown(Mini, 20);
+        Assert.Single(_alerts.PlayedSounds);
+        Cooldown(Mini, 15);
+        Assert.Empty(_alerts.Borders);
+        Cooldown(Mini, 5);
+
+        Assert.Single(_alerts.PlayedSounds);
+        Assert.Single(_alerts.Borders);
+        Assert.Empty(_alerts.BurstBanner.Banners);
+        Assert.Equal(0, _alerts.Flashes);
+    }
+
+    [Fact]
+    public void An_entry_that_is_off_gives_no_early_warning()
+    {
+        Burst.Enabled = false;
+        Burst.BannerLeads = [10];
+
+        Cooldown(Burst, 10);
+
+        Assert.Empty(_alerts.BurstBanner.Banners);
+    }
+
     private sealed class TestContext(IEventSubscriber events, IClock clock, ISettingsSection settings, ITemplateImages images, IAlertServices alerts) : IModuleContext
     {
         public IEventSubscriber Events { get; } = events;

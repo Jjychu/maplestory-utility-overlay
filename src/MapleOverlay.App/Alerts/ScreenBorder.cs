@@ -201,12 +201,15 @@ internal static class ScreenBorder
 
         // How strong the peaks are at a moment: all the way, or falling away to nothing by the end.
         // Without a fade it stays at strength to the very end, then is gone at once.
-        var holdUntil = look.NoFade ? length
+        var noFade = look.NoFade || look.FadeMilliseconds is 0;
+        var holdUntil = noFade ? length
+            : look.FadeMilliseconds is { } fadeMs
+                ? length - TimeSpan.FromTicks(Math.Min(TimeSpan.FromMilliseconds(fadeMs).Ticks, length.Ticks * 3 / 4))
             : look.Hold ? TimeSpan.FromTicks(Math.Max(length.Ticks - HoldFadeOut.Ticks, length.Ticks / 2)) : length * 0.3;
         double Envelope(TimeSpan t) => t <= holdUntil ? 1 : Math.Max(0, 1 - (t - holdUntil).TotalSeconds / (length - holdUntil).TotalSeconds);
         void End(double lastValue)
         {
-            if (look.NoFade)
+            if (noFade)
             {
                 At(length - TimeSpan.FromTicks(1), lastValue);
             }

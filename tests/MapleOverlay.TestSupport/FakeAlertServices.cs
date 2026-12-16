@@ -27,6 +27,7 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     public int Flashes => Glows.Count;
 
+
     public int Sounds { get; private set; }
 
     /// <summary>The icon of every banner shown, in the same order as <see cref="Banners"/> (null = text only).</summary>

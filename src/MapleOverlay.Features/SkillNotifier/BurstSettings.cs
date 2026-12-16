@@ -72,6 +72,9 @@ public sealed class BurstSettings : INotifyPropertyChanged
         }
     }
 
+    /// <summary>The calibration icon id of the picture shown for the Burst or Mini burst entry: each character has its own.</summary>
+    public static string PictureId(ICharacterData? character, bool mini) => IconId(character, mini) + "-picture";
+
     /// <summary>The calibration icon id of the burst buff: each character has its own.</summary>
     public static string IconId(ICharacterData? character, bool mini)
     {

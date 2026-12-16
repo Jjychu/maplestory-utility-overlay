@@ -10,6 +10,9 @@ public interface ISoundChoice : INotifyPropertyChanged
 
     /// <summary>0 (silent) to 1.</summary>
     double SoundVolume { get; set; }
+
+    /// <summary>The sound is a countdown tick: its play button plays the built-in tick, not the built-in alert sound.</summary>
+    bool IsTick => false;
 }
 
 /// <summary>Something that keeps its own glow colour; raises a change for it.</summary>

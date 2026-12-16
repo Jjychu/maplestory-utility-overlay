@@ -83,6 +83,65 @@ public class SettingsLayoutTests
         });
     }
 
+    [Fact]
+    public void Burst_and_mini_burst_can_be_removed_like_a_skill_which_lets_go_of_their_slot()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var entry = settings.BurstReady;
+            entry.Slot = new MapleOverlay.Core.QuickslotSlot(0, 5);
+            entry.Enabled = true;
+            var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: new CardAlerts());
+            view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+            view.Arrange(new Rect(view.DesiredSize));
+            view.Select(entry);
+            view.UpdateLayout();
+
+            var remove = (Button)Find(view, "RemoveButton");
+            Assert.Equal(Visibility.Visible, remove.Visibility);
+            remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Null(entry.Slot);
+            Assert.False(entry.Enabled);
+            Assert.Contains(settings.ReadyChecks, c => c == entry); // still there, to pick again
+        });
+    }
+
+    [Fact]
+    public void Early_warning_rows_show_for_burst_and_mini_burst_only_and_fit()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            settings.AddSkill("W");
+            var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: new CardAlerts());
+            view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+            view.Arrange(new Rect(view.DesiredSize));
+            view.UpdateLayout();
+            var rows = new[] { "BannerLeadRow", "SoundSubTabs", "GlowLeadRow", "BorderLeadRow" };
+            var tabs = new[] { "Banner", "Sound", "Glow", "Border" };
+
+            view.Select(settings.Skills[0]);
+            view.UpdateLayout();
+            Assert.All(rows, name => Assert.Equal(Visibility.Collapsed, Find(view, name).Visibility));
+
+            foreach (var entry in settings.ReadyChecks)
+            {
+                view.Select(entry);
+                view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+                view.Arrange(new Rect(0, 0, NarrowestPage, view.DesiredSize.Height));
+                view.UpdateLayout();
+                Assert.All(rows, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
+                foreach (var tab in tabs)
+                {
+                    ((RadioButton)Find(view, tab + "Tab")).IsChecked = true;
+                    Assert.True(AssertFits(view) > 20);
+                }
+            }
+        });
+    }
+
     private static FrameworkElement Find(DependencyObject root, string name)
     {
         var pending = new Stack<DependencyObject>([root]);
@@ -111,8 +170,9 @@ public class SettingsLayoutTests
             settings.Summons[0].Slot = new MapleOverlay.Core.QuickslotSlot(0, 3);
             settings.Summons[0].Glow = true;
             settings.Summons[0].PlaySound = true;
+            settings.Summons[0].BorderGlow = true;
             var view = new SummonSettingsView(settings, _ => { }, alerts: new CardAlerts());
-            foreach (var tab in new[] { "When", "Banner", "Sound", "Glow" })
+            foreach (var tab in new[] { "When", "Banner", "Sound", "Glow", "Border" })
             {
                 view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
                 view.Arrange(new Rect(view.DesiredSize));
@@ -121,6 +181,18 @@ public class SettingsLayoutTests
                 Assert.True(AssertFits(view) > 20);
             }
         });
+    }
+
+    private static bool NotCollapsed(DependencyObject element)
+    {
+        for (var e = element; e is not null; e = System.Windows.Media.VisualTreeHelper.GetParent(e))
+        {
+            if (e is UIElement { Visibility: Visibility.Collapsed })
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     [Fact]
@@ -143,8 +215,8 @@ public class SettingsLayoutTests
 
             foreach (var pair in new[] { ("Each warning", "Off CD"), ("Until recast", "Set time") })
             {
-                var first = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item1));
-                var second = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item2));
+                var first = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item1) && NotCollapsed(b));
+                var second = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item2) && NotCollapsed(b));
                 var (y1, y2) = (first.TranslatePoint(new Point(), view).Y, second.TranslatePoint(new Point(), view).Y);
                 Assert.True(Math.Abs(y1 - y2) < 1, $"{pair.Item1} and {pair.Item2} are on different lines");
             }

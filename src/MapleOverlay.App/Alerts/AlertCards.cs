@@ -195,8 +195,12 @@ internal sealed class BannerSettingsCard : AlertCard
             + "Sideways overlap and Counter are experimental: very quick skill resets can't be detected.");
         RepeatBox.SelectionChanged += (_, _) => Save(s => s.BannerRepeat = RepeatBox.SelectedValue is BannerRepeat r ? r : s.BannerRepeat);
 
-        TestSeveral = SettingsUi.Button("Test 3 banners", () => ShowSeveral(banner, sameSkill: false));
-        TestRepeat = SettingsUi.Button("Test repeat", () => ShowSeveral(banner, sameSkill: true));
+        BurstCombineBox = Choice(CombineChoices, "What happens when Burst and Mini burst banners show together.");
+        BurstCombineBox.SelectionChanged += (_, _) =>
+            Save(s => s.BurstBannerCombine = BurstCombineBox.SelectedValue is BannerCombine c ? c : s.BurstBannerCombine);
+
+        TestSeveral = SettingsUi.Button("Test 3 skill banners", () => ShowSeveral(banner, sameSkill: false), "Skill banners only; there is no test for the Burst and Mini burst banner.");
+        TestRepeat = SettingsUi.Button("Test skill repeat", () => ShowSeveral(banner, sameSkill: true), "Skill banners only; there is no test for the Burst and Mini burst banner.");
         var defaults = new AlertSettings();
         Reset = SettingsUi.Button(
             "Reset banner",
@@ -205,6 +209,7 @@ internal sealed class BannerSettingsCard : AlertCard
                 s.BannerPlacement = defaults.BannerPlacement;
                 s.BannerCombine = defaults.BannerCombine;
                 s.BannerRepeat = defaults.BannerRepeat;
+                s.BurstBannerCombine = defaults.BurstBannerCombine;
                 s.BannerSeconds = defaults.BannerSeconds;
             }),
             "The choices here go back to their defaults. The spot you dragged the banner to (Custom) and its size stay saved.");
@@ -217,10 +222,11 @@ internal sealed class BannerSettingsCard : AlertCard
             Children =
             {
                 PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
-                LabelRow("Position", placementRow),
-                SliderRow("Time", BannerSeconds, Seconds, out var secondsValue),
-                SettingsUi.Label("When several banners show"), CombineBox,
-                SettingsUi.Label("When the same skill is ready again"), RepeatBox,
+                LabelRow("Skill banner position", placementRow),
+                SliderRow("Time (all banners)", BannerSeconds, Seconds, out var secondsValue),
+                SettingsUi.Label("Skills: when several banners show"), CombineBox,
+                SettingsUi.Label("Skills: when the same skill is ready again"), RepeatBox,
+                SettingsUi.Label("Burst and Mini burst: when both show"), BurstCombineBox,
                 SettingsUi.Buttons(TestSeveral, TestRepeat, Reset),
             },
         };
@@ -242,6 +248,9 @@ internal sealed class BannerSettingsCard : AlertCard
 
     internal ComboBox RepeatBox { get; }
 
+    internal ComboBox BurstCombineBox { get; }
+
+
     internal Button TestSeveral { get; }
 
     internal Button TestRepeat { get; }
@@ -253,6 +262,7 @@ internal sealed class BannerSettingsCard : AlertCard
         Placement.SelectedItem = value.BannerPlacement;
         CombineBox.SelectedValue = value.BannerCombine;
         RepeatBox.SelectedValue = value.BannerRepeat;
+        BurstCombineBox.SelectedValue = value.BurstBannerCombine;
         BannerSeconds.Value = value.BannerSeconds;
     }
 

@@ -238,6 +238,10 @@ internal sealed class FlashService : IFlashService
         window.Show();
         window.PlaceInPixels(bounds); // again after Show, in case the DPI change resized it
         _border = window;
+        if (look.FadeMilliseconds is { } ownFade)
+        {
+            window.Tag = ownFade; // how fast it fades if the skill is used
+        }
         _followers[window] = b => b;
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);
         animation.Completed += (_, _) =>

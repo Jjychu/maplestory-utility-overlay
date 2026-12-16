@@ -158,6 +158,8 @@ public partial class SummonSettingsView : UserControl
     }
 
     // Built afresh only when the selection changes, so editing a summon doesn't rebuild the controls being used.
+    private int _detailBuilt;
+
     private void ShowDetail()
     {
         if ((DetailHost.Content as FrameworkElement)?.DataContext != _selected)
@@ -169,6 +171,7 @@ public partial class SummonSettingsView : UserControl
                 return;
             }
             var built = (FrameworkElement)((DataTemplate)Resources["SummonDetail"]).LoadContent();
+            RadioGroups.Scope(built, ++_detailBuilt);
             built.DataContext = _selected;
             DetailHost.Content = built;
             Part<RadioButton>(_tab + "Tab").IsChecked = true;
@@ -187,7 +190,7 @@ public partial class SummonSettingsView : UserControl
     // Hidden, not collapsed: the box stays as tall as the tallest section, so switching doesn't move things.
     private void ShowTab()
     {
-        foreach (var name in new[] { "When", "Banner", "Sound", "Glow" })
+        foreach (var name in new[] { "When", "Banner", "Sound", "Glow", "Border" })
         {
             Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
         }
@@ -620,6 +623,31 @@ public partial class SummonSettingsView : UserControl
         if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
         {
             host.Content = _alerts?.CreateSoundOptions(summon);
+        }
+    }
+
+    private void OnTickHostLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
+        {
+            host.Content = _alerts?.CreateSoundOptions(summon.TickSoundOptions);
+        }
+    }
+
+    private void OnGoToBannerClick(object sender, RoutedEventArgs e)
+    {
+        if (DetailHost.Content is DependencyObject detail
+            && LogicalTreeHelper.FindLogicalNode(detail, "BannerTab") is RadioButton tab)
+        {
+            tab.IsChecked = true;
+        }
+    }
+
+    private void OnBorderColorHostLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
+        {
+            host.Content = _alerts?.CreateColorOptions(summon.BorderColorOptions, Settings);
         }
     }
 

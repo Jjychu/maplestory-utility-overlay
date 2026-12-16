@@ -99,6 +99,76 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void The_countdown_shows_each_second_once_with_the_tick_and_covers_the_warning_banner()
+    {
+        Start();
+        Enable(Janus);
+        var janus = Find(Janus);
+        janus.PlaySound = false;
+        janus.CountdownSeconds = 3;
+        janus.TickSound = true;
+        janus.TickSoundPath = "tick.wav";
+
+        Read(Janus, 12, 10, 4); // 10 is the warning time but is outside the countdown
+        Assert.Equal(["Janus ending in 10s"], _alerts.Banners);
+        Read(Janus, 3, 3, 2, 1);
+
+        Assert.Equal(
+            ["Janus ending in 10s", "Janus ending in 3s", "Janus ending in 2s", "Janus ending in 1s"], _alerts.Banners);
+        Assert.Equal(3, _alerts.PlayedSounds.Count(p => p.File == "tick.wav"));
+
+        Read(Janus, 100, 3); // recast: counts down again
+        Assert.Equal(5, _alerts.Banners.Count);
+    }
+
+    [Fact]
+    public void A_warning_inside_the_countdown_gives_its_sound_but_not_a_second_banner()
+    {
+        Start();
+        Enable(Janus);
+        var janus = Find(Janus);
+        janus.CountdownSeconds = 10;
+        janus.PlaySound = true;
+
+        Read(Janus, 11, 10, 9);
+
+        Assert.Equal(["Janus ending in 10s", "Janus ending in 9s"], _alerts.Banners);
+        Assert.Equal(1, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void The_screen_glow_flashes_at_each_warning_with_its_own_look()
+    {
+        Start();
+        Enable(Janus);
+        var janus = Find(Janus);
+        janus.BorderGlow = true;
+        janus.BorderColor = "#33B5FF";
+        janus.BorderPattern = ScreenGlowPattern.Vignette;
+        janus.BorderMotion = ScreenGlowMotion.Pulse;
+        janus.BorderFadeMilliseconds = 0;
+        janus.BorderMilliseconds = 1500;
+
+        Read(Janus, 11, 10, 9);
+
+        var border = Assert.Single(_alerts.Borders);
+        Assert.Equal(TimeSpan.FromMilliseconds(1500), border.Length);
+        var look = Assert.Single(_alerts.BorderLooks);
+        Assert.Equal((ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse, true), (look.Pattern, look.Motion, look.NoFade));
+    }
+
+    [Fact]
+    public void The_screen_glow_stays_quiet_when_it_is_off()
+    {
+        Start();
+        Enable(Janus);
+
+        Read(Janus, 11, 10, 9);
+
+        Assert.Empty(_alerts.Borders);
+    }
+
+    [Fact]
     public void Every_warning_time_warns_once_per_cast()
     {
         Start();
@@ -313,6 +383,7 @@ public class SummonTimersModuleTests
         Start();
         Enable(Janus);
         Find(Janus).RepeatUntilRecast = true;
+        Find(Janus).RepeatSeconds = 10;
 
         Read(Janus, 11, 10);
         for (var i = 0; i < 20; i++)

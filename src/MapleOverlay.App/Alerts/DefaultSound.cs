@@ -13,17 +13,22 @@ internal static class DefaultSound
 
     private static readonly (double Frequency, double Seconds)[] Notes = [(880.0, 0.14), (1318.5, 0.26)];
 
-    public static byte[] CreateWav(double volume)
+    /// <summary>One short, dry click for a countdown: a single high note that dies away fast, unlike the chime.</summary>
+    public static byte[] CreateTickWav(double volume) => Render(volume, [(1760.0, 0.05)], decay: 3.0);
+
+    public static byte[] CreateWav(double volume) => Render(volume, Notes, decay: 1.5);
+
+    private static byte[] Render(double volume, (double Frequency, double Seconds)[] notes, double decay)
     {
         var gain = double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) * 0.6 : 0;
         var samples = new List<short>();
-        foreach (var (frequency, seconds) in Notes)
+        foreach (var (frequency, seconds) in notes)
         {
             var count = (int)(SampleRate * seconds);
             for (var i = 0; i < count; i++)
             {
                 var t = (double)i / SampleRate;
-                var envelope = Math.Min(1.0, i / 200.0) * Math.Pow(1.0 - (double)i / count, 1.5); // click-free, decaying
+                var envelope = Math.Min(1.0, i / 200.0) * Math.Pow(1.0 - (double)i / count, decay); // click-free, decaying
                 samples.Add((short)Math.Round(Math.Sin(2 * Math.PI * frequency * t) * envelope * gain * short.MaxValue));
             }
         }

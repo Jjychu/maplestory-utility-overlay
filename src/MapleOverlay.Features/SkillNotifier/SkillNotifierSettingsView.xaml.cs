@@ -74,16 +74,18 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             var narrow = e.NewSize.Width < 700;
             DefaultsGap.Width = new GridLength(narrow ? 0 : 8);
             DefaultsRight.Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-            Grid.SetColumn(GlowHost, narrow ? 0 : 2);
-            Grid.SetRow(GlowHost, narrow ? 1 : 0);
+            Grid.SetColumn(GlowColumn, narrow ? 0 : 2);
+            Grid.SetRow(GlowColumn, narrow ? 1 : 0);
         };
         DefaultsButton.Visibility = BannerHost.Content is null && GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
 
         // Subscribed only while shown: the module and the App outlive every copy of this page.
+        // Each time the page is shown counts as opening it: "undo all" goes back to how things were then.
         Loaded += (_, _) =>
         {
             Subscribe(false);
             Subscribe(true);
+            RememberForUndo();
             Refresh();
         };
         Unloaded += (_, _) => Subscribe(false);
@@ -220,6 +222,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             one.IsEnabled = _selected is not null && _openedSkills.TryGetValue(_selected, out var was)
                 && JsonSerializer.Serialize(was) != JsonSerializer.Serialize(_selected);
         }
+        if (DetailHost.Content is DependencyObject open && LogicalTreeHelper.FindLogicalNode(open, "UndoTabButton") is Button tab)
+        {
+            tab.IsEnabled = _selected is not null && _tabBaselines.TryGetValue(_tab, out var first)
+                && first.TabSignature(_tab) != _selected.TabSignature(_tab);
+        }
     }
 
     /// <summary>
@@ -267,7 +274,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private void OnUndoClick(object sender, RoutedEventArgs e)
     {
         if (_actions.Confirm("Undo all changes",
-            "Put every skill, preset and default back as they were when you opened this window?", "Undo all changes"))
+            "Put every skill, preset and default back as they were when you opened the Skill notifier window?", "Undo all changes"))
         {
             UndoChanges();
         }
@@ -302,6 +309,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         ShowUndo();
     }
 
+    private int _detailBuilt;
+
     // Built afresh only when the selection changes, so editing a skill doesn't rebuild the controls being used.
     private void ShowDetail()
     {
@@ -314,7 +323,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             DetailHost.Content = null;
             return;
         }
+        // "Undo this skill's changes" goes back to the skill as it is now, as of this click on it.
+        _openedSkills[_selected] = _selected.Clone();
+        _tabBaselines.Clear();
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
+        RadioGroups.Scope(detail, ++_detailBuilt);
         detail.DataContext = _selected;
         DetailHost.Content = detail;
         if (LogicalTreeHelper.FindLogicalNode(detail, _tab + "Tab") is RadioButton tab)
@@ -325,12 +338,28 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (_selected.IsReadyCheck)
         {
             // Fixed entries: no rename or remove, and nothing to skip or to limit to a burst.
-            foreach (var name in new[] { "RenameButton", "RemoveButton", "GlowWhenRow", "BorderWhenRow", "BorderDuringRow", "BorderBurstHosts" })
+            foreach (var name in new[] { "RenameButton", "GlowWhenRow", "BorderWhenRow", "BorderDuringRow", "BorderBurstHosts" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
                     part.Visibility = Visibility.Collapsed;
                 }
+            }
+            // Only these have a cooldown to count down: each alert can also come ahead of it.
+            foreach (var name in new[] { "BannerLeadRow", "SoundSubTabs", "GlowLeadRow", "BorderLeadRow" })
+            {
+                if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
+                {
+                    part.Visibility = Visibility.Visible;
+                }
+            }
+            _leadEditing["Banner"] = 0;
+            _leadEditing["Sound"] = 0;
+            ShowLeads(detail, "Banner");
+            ShowLeads(detail, "Sound");
+            if (LogicalTreeHelper.FindLogicalNode(detail, "RemoveButton") is Button remove)
+            {
+                remove.ToolTip = "Lets go of its slot and turns it off. Its other settings stay for when you pick it again.";
             }
             if (LogicalTreeHelper.FindLogicalNode(detail, "EditBannerButton") is Button edit)
             {
@@ -348,6 +377,102 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 // Hidden, not collapsed: the box stays as tall as the tallest of the four, so switching doesn't move things.
                 panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
             }
+        }
+        // What "Undo <tab>" goes back to: this tab as it was the first time it was opened for this skill.
+        if (_selected is { } open && !_tabBaselines.ContainsKey(_tab))
+        {
+            _tabBaselines[_tab] = open.Clone();
+        }
+        var tabName = _tab switch { "Banner" => "banner", "Sound" => "sound", "Glow" => "glow", _ => "screen glow" };
+        // An ordinary skill's banner has nothing of its own to undo or reset.
+        var hasOptions = !(_tab == "Banner" && _selected is { IsReadyCheck: false });
+        if (LogicalTreeHelper.FindLogicalNode(detail, "ResetTabButton") is Button reset)
+        {
+            reset.Content = $"Reset {tabName}";
+            reset.ToolTip = _tab switch
+            {
+                "Banner" => "This skill's early warning times and countdown back to none",
+                "Sound" => "This skill's sound settings back to their starting values (the on/off box stays)",
+                "Glow" => "This skill's glow settings back to the glow defaults on the defaults page (the on/off box stays)",
+                _ => "This skill's screen glow settings back to the screen glow defaults on the defaults page (the on/off box stays)",
+            };
+            reset.Visibility = hasOptions ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (LogicalTreeHelper.FindLogicalNode(detail, "UndoTabButton") is Button undo)
+        {
+            undo.Content = $"Undo {tabName}";
+            undo.ToolTip = $"Puts this skill's {tabName} settings back as they were when you first opened the {tabName} tab for it";
+            undo.Visibility = hasOptions ? Visibility.Visible : Visibility.Collapsed;
+        }
+        ShowUndo();
+    }
+
+    // One baseline per alert tab of the selected skill, made the first time the tab is shown after the skill is clicked.
+    private readonly Dictionary<string, WatchedSkill> _tabBaselines = [];
+
+    private void OnUndoTabClick(object sender, RoutedEventArgs e)
+    {
+        if (_selected is { } skill && _tabBaselines.TryGetValue(_tab, out var was))
+        {
+            skill.RestoreTab(_tab, was);
+            if (DetailHost.Content is DependencyObject detail)
+            {
+                ShowLeads(detail, "Banner");
+                ShowLeads(detail, "Sound");
+            }
+            ShowUndo();
+        }
+    }
+
+    // The number is taken when the box is left or Enter is pressed; one that is not a number goes back to what it was.
+    private void OnMiniGapKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Return && sender is TextBox box)
+        {
+            var binding = box.GetBindingExpression(TextBox.TextProperty);
+            binding?.UpdateSource();
+            binding?.UpdateTarget();
+            e.Handled = true;
+        }
+    }
+
+    private void OnResetTabClick(object sender, RoutedEventArgs e)
+    {
+        if (_selected is not { } skill)
+        {
+            return;
+        }
+        switch (_tab)
+        {
+            case "Banner":
+                Settings.ResetBanner(skill);
+                break;
+            case "Sound":
+                Settings.ResetSound(skill);
+                break;
+            case "Glow":
+                ResetGlow(skill);
+                break;
+            default:
+                Settings.ResetScreenGlow(skill);
+                break;
+        }
+        if (DetailHost.Content is DependencyObject detail)
+        {
+            ShowLeads(detail, "Banner");
+            ShowLeads(detail, "Sound");
+        }
+        ShowUndo();
+    }
+
+    /// <summary>Opens the defaults page with the banner's card open, which is the one that was asked for.</summary>
+    private void OnBannerDefaultsClick(object sender, RoutedEventArgs e)
+    {
+        OnDefaultsClick(sender, e);
+        if (BannerHost.Content is Expander banner)
+        {
+            banner.IsExpanded = true;
+            banner.BringIntoView();
         }
     }
 
@@ -658,7 +783,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     skill.BorderColor = Settings.ScreenGlowColor;
                     break;
                 case ScreenGlowSetting.Look:
-                    (skill.BorderPattern, skill.BorderMotion, skill.BorderFade) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowFade);
+                    (skill.BorderPattern, skill.BorderMotion) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion);
                     break;
                 case ScreenGlowSetting.Lasts:
                     skill.BorderUntilUsed = Settings.ScreenGlowUntilUsed;
@@ -671,6 +796,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     break;
                 case ScreenGlowSetting.Strength:
                     skill.BorderIntensity = Settings.ScreenGlowIntensity;
+                    break;
+                case ScreenGlowSetting.Fade:
+                    skill.BorderFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds;
                     break;
             }
         }
@@ -744,6 +872,26 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         var hint = (adding ? "Click every skill you want to watch." : "Click the skill's slot.")
             + " The picture becomes the banner icon, so pick while the skill is ready.";
         return _quickslots.PickSlotsAsync(new SlotPickRequest(title, hint, watched, current, adding, room));
+    }
+
+    private void OnChangeImageClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WatchedSkill skill })
+        {
+            skill.UsesCalibratedPicture = true;
+            // Opens calibration on this picture: record the game, then box it. It shows here once it is saved.
+            _actions.Calibrate(
+                BurstSettings.PictureId(_character, skill.Id == SkillNotifierSettings.MiniBurstReadyId), redraw: skill.HasDisplayIcon);
+        }
+    }
+
+    private void OnUseSlotImageClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WatchedSkill skill })
+        {
+            skill.UsesCalibratedPicture = false;
+            skill.DisplayIcon = null;
+        }
     }
 
     private async void OnPickSlotClick(object sender, RoutedEventArgs e)
@@ -823,10 +971,23 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnRemoveClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: WatchedSkill skill })
+        if (sender is not FrameworkElement { Tag: WatchedSkill skill })
         {
-            Settings.RemoveSkill(skill);
+            return;
         }
+        if (skill.IsReadyCheck)
+        {
+            // Burst and Mini burst can't be taken out of the list: removing one lets go of its slot and turns it off.
+            // Its other settings stay for when it is picked again.
+            skill.Enabled = false;
+            skill.Slot = null;
+            skill.Icon = null;
+            skill.DisplayIcon = null;
+            skill.UsesCalibratedPicture = false;
+            Select(null);
+            return;
+        }
+        Settings.RemoveSkill(skill);
     }
 
     private void OnTestClick(object sender, RoutedEventArgs e)
@@ -838,17 +999,14 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     }
 
     /// <summary>Copies the glow defaults again, colour included.</summary>
-    private void OnResetGlowClick(object sender, RoutedEventArgs e)
+    private void ResetGlow(WatchedSkill skill)
     {
-        if (sender is FrameworkElement { Tag: WatchedSkill skill })
-        {
-            skill.UseGlowDefaults(
-                _alerts?.GlowDefaults ?? GlowTuning.From(new AlertSettings()),
-                _alerts?.DefaultGlowStyle ?? GlowStyle.SoftGlow,
-                Settings.GlowUntilUsedLimitSeconds);
-            (skill.GlowColor, skill.GlowOnSkipOnly, skill.GlowUntilUsed) =
-                (Settings.GlowColor, Settings.GlowOnSkipOnly, Settings.GlowUntilUsed);
-        }
+        skill.UseGlowDefaults(
+            _alerts?.GlowDefaults ?? GlowTuning.From(new AlertSettings()),
+            _alerts?.DefaultGlowStyle ?? GlowStyle.SoftGlow,
+            Settings.GlowUntilUsedLimitSeconds);
+        (skill.GlowColor, skill.GlowOnSkipOnly, skill.GlowUntilUsed) =
+            (Settings.GlowColor, Settings.GlowOnSkipOnly, Settings.GlowUntilUsed);
     }
 
     private void OnSoundHostLoaded(object sender, RoutedEventArgs e)
@@ -857,6 +1015,155 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             host.Content = _alerts?.CreateSoundOptions(skill);
         }
+    }
+
+    private void OnTickHostLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        {
+            host.Content = _alerts?.CreateSoundOptions(skill.TickSoundOptions);
+        }
+    }
+
+    // Burst and Mini burst only: the sound tab is long, so its three parts take turns.
+    private void OnSoundSubChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string part } && DetailHost.Content is DependencyObject detail)
+        {
+            foreach (var (name, shows) in new[] { ("ReadySoundBlock", "Ready"), ("SoundLeadRow", "Warn"), ("TickRow", "Tick") })
+            {
+                if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
+                {
+                    block.Visibility = part == shows ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
+        }
+    }
+
+    private void OnGoToBannerClick(object sender, RoutedEventArgs e)
+    {
+        if (DetailHost.Content is DependencyObject detail
+            && LogicalTreeHelper.FindLogicalNode(detail, "BannerTab") is RadioButton tab)
+        {
+            tab.IsChecked = true;
+        }
+    }
+
+    private void OnWarnHostLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        {
+            host.Content = _alerts?.CreateSoundOptions(skill.WarnSoundOptions);
+        }
+    }
+
+    // ---- early warning times of the banner and the sound, as tags with one slider for the open one ----
+
+    private readonly Dictionary<string, int> _leadEditing = new() { ["Banner"] = 0, ["Sound"] = 0 }; // the open tag's seconds, 0: none
+    private bool _fillingLead;
+
+    private static List<int> LeadsOf(WatchedSkill skill, string kind) => kind == "Banner" ? skill.BannerLeads : skill.SoundLeads;
+
+    private static void SetLeads(WatchedSkill skill, string kind, List<int> leads)
+    {
+        if (kind == "Banner")
+        {
+            skill.BannerLeads = leads;
+        }
+        else
+        {
+            skill.SoundLeads = leads;
+        }
+    }
+
+    private void ShowLeads(DependencyObject detail, string kind)
+    {
+        if (_selected is not { } skill
+            || LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadTags") is not WrapPanel tags)
+        {
+            return;
+        }
+        tags.Children.Clear();
+        var leads = LeadsOf(skill, kind);
+        if (!leads.Contains(_leadEditing[kind]))
+        {
+            _leadEditing[kind] = 0;
+        }
+        foreach (var seconds in leads)
+        {
+            var tag = new Button { Content = $"{seconds} s before", Padding = new Thickness(10, 2, 10, 3), ToolTip = "Change this time" };
+            if (seconds == _leadEditing[kind])
+            {
+                tag.SetResourceReference(StyleProperty, "Primary");
+                tag.Padding = new Thickness(10, 2, 10, 3);
+            }
+            var at = seconds;
+            tag.Click += (_, _) =>
+            {
+                _leadEditing[kind] = _leadEditing[kind] == at ? 0 : at;
+                ShowLeads(detail, kind);
+            };
+            var remove = new Button { Content = "×", ToolTip = "Remove this time", Margin = new Thickness(2, 0, 0, 0) };
+            remove.SetResourceReference(StyleProperty, "Plain");
+            remove.Click += (_, _) =>
+            {
+                SetLeads(skill, kind, [.. LeadsOf(skill, kind).Where(t => t != at)]);
+                _leadEditing[kind] = 0;
+                ShowLeads(detail, kind);
+            };
+            tags.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { tag, remove },
+            });
+        }
+        var add = new Button
+        {
+            Content = "+ Time", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
+            IsEnabled = leads.Count < WatchedSkill.MaxBannerLeads,
+        };
+        add.Click += (_, _) =>
+        {
+            var current = LeadsOf(skill, kind);
+            var next = new[] { 30, 20, 10, 5, 3, 2, 1 }.FirstOrDefault(t => !current.Contains(t));
+            next = next == 0 ? 1 : next;
+            SetLeads(skill, kind, [.. current, next]);
+            _leadEditing[kind] = next;
+            ShowLeads(detail, kind);
+        };
+        tags.Children.Add(add);
+
+        if (LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadEditor") is UIElement editor)
+        {
+            editor.Visibility = _leadEditing[kind] == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+        if (_leadEditing[kind] != 0
+            && LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadSlider") is Slider slider
+            && LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadText") is TextBlock text)
+        {
+            _fillingLead = true;
+            slider.Value = _leadEditing[kind];
+            _fillingLead = false;
+            text.Text = $"{_leadEditing[kind]} s";
+        }
+    }
+
+    private void OnLeadSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (sender is not Slider { Tag: string kind } || _fillingLead || _selected is not { } skill
+            || _leadEditing[kind] == 0 || DetailHost.Content is not FrameworkElement detail)
+        {
+            return;
+        }
+        var seconds = (int)e.NewValue;
+        var leads = LeadsOf(skill, kind);
+        if (seconds == _leadEditing[kind] || leads.Contains(seconds))
+        {
+            return; // another tag already has that time
+        }
+        var old = _leadEditing[kind];
+        SetLeads(skill, kind, [.. leads.Select(t => t == old ? seconds : t)]);
+        _leadEditing[kind] = seconds;
+        ShowLeads(detail, kind);
     }
 
     private void OnBorderColorHostLoaded(object sender, RoutedEventArgs e)
