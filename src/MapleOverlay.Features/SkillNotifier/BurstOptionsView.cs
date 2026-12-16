@@ -18,10 +18,12 @@ internal sealed class BurstOptionsView : StackPanel
     private readonly ITemplateImages? _icons;
     private readonly IAppActions _actions;
     private readonly ComboBox _source = new() { MinWidth = 120, ToolTip = "How the app tells this burst has started" };
-    private readonly ComboBox _lasts = new() { MinWidth = 110, ToolTip = "As long as the buff icon shows, or a set time from when it is first seen" };
-    private readonly DockPanel _iconRow = new() { Margin = new Thickness(0, 4, 0, 0) };
+    private readonly ComboBox _lasts = new() { MinWidth = 0, ToolTip = "As long as the buff icon shows, or a set time from when it is first seen" };
+    // One row that shares its width, so nothing is cut off at the narrowest window and the row stays one line tall.
+    private readonly Grid _iconRow = new() { Margin = new Thickness(0, 4, 0, 0) };
+    private readonly TextBlock _calibrateText = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly DockPanel _timeRow = new() { Margin = new Thickness(0, 4, 0, 0) };
-    private readonly Button _calibrate = new() { Padding = new Thickness(8, 2, 8, 3) };
+    private readonly Button _calibrate = new() { Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 6, 0) };
     private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private bool _filling;
 
@@ -52,7 +54,10 @@ internal sealed class BurstOptionsView : StackPanel
         Children.Add(head);
 
         _calibrate.Click += (_, _) => _actions.Calibrate(_iconId, redraw: HasIcon);
-        DockPanel.SetDock(_calibrate, Dock.Left);
+        _calibrate.Content = _calibrateText;
+        _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 40 });
+        _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 40 });
         _iconRow.Children.Add(_calibrate);
         _lasts.Items.Add(new ComboBoxItem { Content = "While shown", Tag = BurstLength.WhileShown });
         _lasts.Items.Add(new ComboBoxItem { Content = "Timer", Tag = BurstLength.Timer });
@@ -63,9 +68,10 @@ internal sealed class BurstOptionsView : StackPanel
                 _burst.Lasts = length;
             }
         };
-        DockPanel.SetDock(_lasts, Dock.Right);
-        _iconRow.Children.Add(_lasts);
+        Grid.SetColumn(_state, 1);
+        Grid.SetColumn(_lasts, 2);
         _iconRow.Children.Add(_state);
+        _iconRow.Children.Add(_lasts);
         Children.Add(_iconRow);
 
         var seconds = new TextBlock { Width = 46, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
@@ -125,7 +131,7 @@ internal sealed class BurstOptionsView : StackPanel
         _filling = false;
         _iconRow.Visibility = fromSlot ? Visibility.Collapsed : Visibility.Visible;
         _timeRow.Visibility = fromSlot || _burst.Lasts == BurstLength.Timer ? Visibility.Visible : Visibility.Collapsed;
-        _calibrate.Content = HasIcon ? "Recalibrate icon" : "Calibrate icon";
+        _calibrateText.Text = HasIcon ? "Recalibrate icon" : "Calibrate icon";
         _state.Text = HasIcon ? "" : "Not set";
     }
 }

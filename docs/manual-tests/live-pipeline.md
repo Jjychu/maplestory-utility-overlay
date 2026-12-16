@@ -177,7 +177,7 @@ Needs a watched skill with its slot picked (Skill notifier page) and its glow on
 ## Glow style "Radiate (square pulses, from the centre)"
 
 - [ ] Choose it for a calibrated skill and press Test, then let the skill come off cooldown: square pulses start at the middle of the icon, fill it to all four corners and fade just past its edge. Corners look barely rounded, not circular.
-- [ ] Set it as the Skill notifier page's style, change the glow colour and press "Test glow". "Radiate (pulses only, from the centre)" still shows round pulses.
+- [ ] Set it as the Skill notifier page's style, change the glow colour and press "Test glow". "Radiate (square pulses, from the centre)" still shows square pulses.
 - [ ] With "Glow until used", using the skill fades the square pulses out.
 
 - [ ] Record at 1440p while casting a summon: the Stop bar says it keeps about 10 s, scrubbing shows many more frames than before, and there is a frame of the buff with no number on it. Note any drop in the game's frame rate while recording.

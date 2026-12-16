@@ -339,14 +339,14 @@ public class GlowStyleTests
     [Fact]
     public void Radiate_pulses_only_uses_the_same_tight_margin_as_radiate()
     {
-        Assert.Equal(GlowLayout.For(Area, Cell, GlowStyle.Radiate), GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse));
-        Assert.Equal(GlowStyle.RadiatePulse, FlashService.ResolveStyle(GlowStyle.RadiatePulse, new AlertSettings()));
+        Assert.Equal(GlowLayout.For(Area, Cell, GlowStyle.Radiate), GlowLayout.For(Area, Cell, GlowStyle.RadiateSquarePulse));
+        Assert.Equal(GlowStyle.RadiateSquarePulse, FlashService.ResolveStyle(GlowStyle.RadiateSquarePulse, new AlertSettings()));
     }
 
     [Fact]
     public void Radiate_pulses_only_every_pulse_restarts_from_the_centre()
     {
-        var glow = GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse)!.Value;
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.RadiateSquarePulse)!.Value;
         var starts = GlowMotion.PulseOnlyStarts(TimeSpan.FromSeconds(3)).ToList();
         Assert.Equal(TimeSpan.Zero, starts[0]);
         Assert.Equal(GlowMotion.PulseOnlyInterval, starts[1] - starts[0]);
@@ -373,7 +373,7 @@ public class GlowStyleTests
     public void Radiate_pulses_only_never_pass_the_margin_and_fade_as_they_reach_it(int side)
     {
         var cell = new MapleOverlay.Core.ClientRect(0, 0, side, side + 4);
-        var glow = GlowLayout.For(Area, cell, GlowStyle.RadiatePulse)!.Value;
+        var glow = GlowLayout.For(Area, cell, GlowStyle.RadiateSquarePulse)!.Value;
         var blur = GlowVisuals.RadiateHaloBlur(glow);
         for (var ms = 0; ms < 5000; ms += 13)
         {
@@ -396,7 +396,7 @@ public class GlowStyleTests
         Assert.Equal((0.0, 0.0), GlowMotion.PulseOnlyWave(TimeSpan.FromMilliseconds(-1)));
         Assert.Equal((0.0, 0.0), GlowMotion.PulseOnlyWave(GlowMotion.RadiatePulse));
         // Only the pulses themselves show, never more than two at a time, and none lingers bright at the margin.
-        var glow = GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse)!.Value;
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.RadiateSquarePulse)!.Value;
         var full = Cell.Width / 2.0 + GlowVisuals.PulseOnlyRoom(glow);
         for (var ms = 0; ms < 3000; ms += 7)
         {
@@ -407,7 +407,7 @@ public class GlowStyleTests
 
         StaThread.Run(() =>
         {
-            var canvas = Assert.IsType<Canvas>(GlowVisuals.BuildRadiatePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25));
+            var canvas = Assert.IsType<Canvas>(GlowVisuals.BuildRadiateSquarePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25));
             Assert.Equal(2, canvas.Children.Count);
             foreach (var child in canvas.Children.OfType<Canvas>())
             {
@@ -425,7 +425,7 @@ public class GlowStyleTests
     [Fact]
     public void Square_pulses_keep_the_size_and_margin_of_the_round_ones()
     {
-        Assert.Equal(GlowLayout.For(Area, Cell, GlowStyle.RadiatePulse), GlowLayout.For(Area, Cell, GlowStyle.RadiateSquarePulse));
+        Assert.Equal(GlowLayout.For(Area, Cell, GlowStyle.Radiate), GlowLayout.For(Area, Cell, GlowStyle.RadiateSquarePulse));
         Assert.Equal(GlowStyle.RadiateSquarePulse, FlashService.ResolveStyle(GlowStyle.RadiateSquarePulse, new AlertSettings()));
     }
 
@@ -445,7 +445,6 @@ public class GlowStyleTests
     }
 
     [Theory]
-    [InlineData(GlowStyle.RadiatePulse, false)]
     [InlineData(GlowStyle.RadiateSquarePulse, true)]
     public void Only_square_pulses_paint_the_corners_of_the_icon(GlowStyle style, bool covered)
     {
@@ -453,9 +452,7 @@ public class GlowStyleTests
         {
             var glow = GlowLayout.For(Area, Cell, style)!.Value;
             var color = new AlertColor(0xA0, 0x60, 0xFF);
-            var canvas = Assert.IsType<Canvas>(style == GlowStyle.RadiatePulse
-                ? GlowVisuals.BuildRadiatePulse(color, glow, Cell, 1)
-                : GlowVisuals.BuildRadiateSquarePulse(color, glow, Cell, 1));
+            var canvas = Assert.IsType<Canvas>(GlowVisuals.BuildRadiateSquarePulse(color, glow, Cell, 1));
             Assert.Equal(2, canvas.Children.Count);
             var shape = Assert.IsType<Border>(Assert.Single(Assert.IsType<Canvas>(canvas.Children[0]).Children));
 
@@ -478,7 +475,6 @@ public class GlowStyleTests
 
     [Theory]
     [InlineData(GlowStyle.Radiate)]
-    [InlineData(GlowStyle.RadiatePulse)]
     [InlineData(GlowStyle.RadiateSquarePulse)]
     [InlineData(GlowStyle.Orbit)]
     public void Styled_glows_build_animated_shapes(GlowStyle style)
@@ -489,7 +485,6 @@ public class GlowStyleTests
             var visual = style switch
             {
                 GlowStyle.Radiate => GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
-                GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
                 GlowStyle.RadiateSquarePulse => GlowVisuals.BuildRadiateSquarePulse(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25),
                 _ => GlowVisuals.BuildOrbit(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25, style == GlowStyle.OrbitTwin ? 2 : 1),
             };
@@ -777,7 +772,6 @@ public class GlowAnimationLifetimeTests
 
     [Theory]
     [InlineData(GlowStyle.Radiate)]
-    [InlineData(GlowStyle.RadiatePulse)]
     [InlineData(GlowStyle.RadiateSquarePulse)]
     [InlineData(GlowStyle.Orbit)]
     [InlineData(GlowStyle.OrbitTwin)]
@@ -799,7 +793,6 @@ public class GlowAnimationLifetimeTests
     }
 
     [Theory]
-    [InlineData(GlowStyle.RadiatePulse)]
     [InlineData(GlowStyle.Orbit)]
     public void Looping_glow_animations_are_capped_at_30_a_second(GlowStyle style)
     {

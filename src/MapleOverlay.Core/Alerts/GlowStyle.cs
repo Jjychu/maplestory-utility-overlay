@@ -24,18 +24,40 @@ public enum GlowStyle
     /// <summary>Like <see cref="Orbit"/> with two spots on opposite sides of the border (half a lap apart), going round together.</summary>
     OrbitTwin,
 
-    /// <summary>
-    /// Like <see cref="Radiate"/> without the steady border: every pulse starts small and bright at the centre of the
-    /// cell and radiates outward to the same tight margin, fading as it reaches the margin's edge, pulse after pulse.
-    /// Added last so saved numbers keep their meaning.
-    /// </summary>
-    RadiatePulse,
+    // Number 4 was "Radiate (pulses only, from the centre)", since removed; it stays unused so saved numbers keep their meaning
+    // (a saved 4 loads as the soft glow). Number 8 was the Embers icon style, removed again; same for 15 (Glitch split).
 
     /// <summary>
-    /// Like <see cref="RadiatePulse"/> with square pulses that follow the cell's box (corners barely rounded, like the
+    /// Radiate with square pulses starting at the centre of the cell, which follow the cell's box (corners barely rounded, like the
     /// game's icon), so they cover the whole icon, corners included. Added last so saved numbers keep their meaning.
     /// </summary>
-    RadiateSquarePulse,
+    RadiateSquarePulse = 5,
+
+    /// <summary>Four corner brackets snap in onto the cell with a flash, again and again. Added last so saved numbers keep their meaning.</summary>
+    LockOn = 6,
+
+    /// <summary>A diagonal highlight slides across the icon over a bright ring. Added last so saved numbers keep their meaning.</summary>
+    ShineSweep = 7,
+
+    /// <summary>Crisp thin rings expand outward from the cell's edge. Added last so saved numbers keep their meaning.</summary>
+    ThinRipples = 9,
+
+    /// <summary>Stars twinkle round the cell's edge over a ring. Added last so saved numbers keep their meaning.</summary>
+    Sparkle = 10,
+
+
+    /// <summary>A wedge of light turns clockwise round the cell, clipped to it, over a faint ring. Added last so saved numbers keep their meaning.</summary>
+    RadarSweep = 11,
+
+    /// <summary>A bright line with a fading trail scans down the icon, clipped to it, over a faint ring. Added last so saved numbers keep their meaning.</summary>
+    ScanLine = 12,
+
+    /// <summary>A bright ring with a strong halo that drops out now and then like a faulty neon sign. Added last so saved numbers keep their meaning.</summary>
+    NeonFlicker = 13,
+
+    /// <summary>A ring that eases down while small squares burst outward from the cell, burst after burst. Added last so saved numbers keep their meaning.</summary>
+    ConfettiBurst = 14,
+
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -46,10 +68,17 @@ public static class GlowStyles
     [
         (GlowStyle.SoftGlow, "Soft glow"),
         (GlowStyle.Radiate, "Radiate (steady border + pulses)"),
-        (GlowStyle.RadiatePulse, "Radiate (pulses only, from the centre)"),
         (GlowStyle.RadiateSquarePulse, "Radiate (square pulses, from the centre)"),
         (GlowStyle.Orbit, "Orbit (one spot)"),
         (GlowStyle.OrbitTwin, "Orbit (two spots)"),
+        (GlowStyle.LockOn, "Lock-on brackets"),
+        (GlowStyle.ShineSweep, "Shine sweep"),
+        (GlowStyle.ThinRipples, "Thin ripples"),
+        (GlowStyle.Sparkle, "Sparkle"),
+        (GlowStyle.RadarSweep, "Radar sweep"),
+        (GlowStyle.ScanLine, "Scan line"),
+        (GlowStyle.NeonFlicker, "Neon flicker"),
+        (GlowStyle.ConfettiBurst, "Confetti burst"),
     ];
 
     /// <summary>The label for <paramref name="style"/>.</summary>

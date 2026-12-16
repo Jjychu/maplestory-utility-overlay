@@ -364,7 +364,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         if (CellOf(skill) is { } cell)
         {
             alerts.Flash.Flash(cell, early.Color, early.GlowStyle, skill.Id, null,
-                new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds));
+                new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds, early.GlowSpeedPercent));
         }
     }
 
@@ -375,7 +375,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity,
             TimeSpan.FromMilliseconds(look.BorderMilliseconds),
             new ScreenGlowLook(look.BorderPattern, look.BorderMotion, false, !look.BorderFade, look.BorderFadeMilliseconds, false,
-                look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null));
+                look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
         _borderSkill = skill.Id;
     }
 
@@ -483,7 +483,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                     // The warning has its own look. With "keep going", its glow is one glow with the ready one: it lasts
                     // the time left plus the ready glow's length, and the ready alert leaves it running (see Alert).
                     var early = skill.EarlyLook ?? skill;
-                    var tuning = new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds);
+                    var tuning = new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds, early.GlowSpeedPercent);
                     var glowLength = TimeSpan.FromMilliseconds(early.GlowMilliseconds);
                     if (skill.GlowWithEarly != ReadyWithEarly.Replace)
                     {
@@ -509,7 +509,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                         : TimeSpan.FromMilliseconds(look.BorderMilliseconds);
                     alerts.Flash.FlashBorder(
                         AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
-                        new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null));
+                        new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
                     if (carry)
                     {
                         _borderSkill = skill.Id;
@@ -738,7 +738,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             // The Test button always uses the normal length: no use will come to end a test glow.
             var tuning = skill.HasOwnGlow
-                ? new GlowTuning(skill.GlowMilliseconds, skill.GlowIntensity, skill.GlowStopFadeMilliseconds)
+                ? new GlowTuning(skill.GlowMilliseconds, skill.GlowIntensity, skill.GlowStopFadeMilliseconds, skill.GlowSpeedPercent)
                 : null;
             var glowFor = timestamp is null ? null : GlowLengthFor(skill);
             if (keepGlow)
@@ -764,7 +764,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             alerts.Flash.FlashBorder(
                 AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity,
                 hold ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds),
-                new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, skill.BorderMotion == ScreenGlowMotion.Ramp ? skill.BorderRampMilliseconds : null, layerBorder));
+                new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, skill.BorderMotion == ScreenGlowMotion.Ramp ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0));
             _borderSkill = skill.Id;
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
@@ -891,6 +891,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowMilliseconds = shared.ScreenGlowMilliseconds,
                 ScreenGlowPattern = shared.ScreenGlowPattern,
                 ScreenGlowMotion = shared.ScreenGlowMotion,
+                ScreenGlowMotionSpeed = shared.ScreenGlowMotionSpeed,
+                ScreenGlowRampMilliseconds = shared.ScreenGlowRampMilliseconds,
                 ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
                 ScreenGlowUntilUsed = shared.ScreenGlowUntilUsed,
                 ScreenGlowUntilUsedSeconds = shared.ScreenGlowUntilUsedSeconds,
@@ -939,6 +941,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowMilliseconds = Settings.ScreenGlowMilliseconds,
             ScreenGlowPattern = Settings.ScreenGlowPattern,
             ScreenGlowMotion = Settings.ScreenGlowMotion,
+            ScreenGlowMotionSpeed = Settings.ScreenGlowMotionSpeed,
+            ScreenGlowRampMilliseconds = Settings.ScreenGlowRampMilliseconds,
             ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
             ScreenGlowUntilUsed = Settings.ScreenGlowUntilUsed,
             ScreenGlowUntilUsedSeconds = Settings.ScreenGlowUntilUsedSeconds,

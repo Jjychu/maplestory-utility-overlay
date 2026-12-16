@@ -69,10 +69,67 @@ public class ScreenBorderLookTests
     }
 
     [Fact]
-    public void A_double_flash_flashes_twice_per_period()
+    public void A_swell_peaks_once_per_period_and_speed_changes_how_often()
     {
-        var flash = Frames(ScreenBorder.Animation(1, TimeSpan.FromMilliseconds(1100), new ScreenGlowLook(Motion: ScreenGlowMotion.DoubleFlash, Hold: true)));
-        Assert.Equal(2, flash.Count(f => f.Value >= 0.99));
+        var length = TimeSpan.FromMilliseconds(3200);
+        int Peaks(double speed) => Frames(ScreenBorder.Animation(1, length, new ScreenGlowLook(Motion: ScreenGlowMotion.Swell, NoFade: true, Speed: speed)))
+            .Count(f => f.Value >= 0.99 && f.At < length);
+
+        Assert.Equal(2, Peaks(1));
+        Assert.Equal(4, Peaks(2));
+        Assert.Equal(1, Peaks(0.5));
+    }
+
+    [Fact]
+    public void A_swell_rises_slowly_then_drops_fast()
+    {
+        Assert.True(ScreenBorder.SwellLevel(0.4) < 0.5);
+        Assert.Equal(1, ScreenBorder.SwellLevel(ScreenBorder.SwellPeak), 6);
+        Assert.True(ScreenBorder.SwellLevel(0.97) < ScreenBorder.SwellLevel(0.9));
+        Assert.True(ScreenBorder.SwellLevel(0.99) < 0.25);
+        Assert.Equal(ScreenBorder.SwellLevel(0.25), ScreenBorder.SwellLevel(1.25), 9);
+    }
+
+    [Fact]
+    public void A_speed_that_is_not_set_means_normal_speed_and_is_kept_in_range()
+    {
+        Assert.Equal(1, ScreenBorder.MotionSpeed(default(ScreenGlowLook).Speed));
+        Assert.Equal(1, ScreenBorder.MotionSpeed(new ScreenGlowLook().Speed));
+        Assert.Equal(3, ScreenBorder.MotionSpeed(10));
+        Assert.Equal(0.25, ScreenBorder.MotionSpeed(0.01));
+    }
+
+    [Fact]
+    public void A_faster_pulse_breathes_more_often()
+    {
+        int Peaks(double speed) => Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(4), new ScreenGlowLook(Motion: ScreenGlowMotion.Pulse, NoFade: true, Speed: speed)))
+            .Count(f => f.Value >= 0.99);
+
+        Assert.True(Peaks(2) > Peaks(1));
+    }
+
+    [Fact]
+    public void A_wander_differs_with_its_seed_and_stays_between_its_limits()
+    {
+        var length = TimeSpan.FromSeconds(10);
+        List<(TimeSpan At, double Value)> Run(int seed) => Frames(ScreenBorder.Animation(1, length,
+            new ScreenGlowLook(Motion: ScreenGlowMotion.Wander, NoFade: true), new Random(seed)));
+
+        var a = Run(1);
+        Assert.Equal(a, Run(1));
+        Assert.NotEqual(a.Select(f => f.Value), Run(2).Select(f => f.Value));
+        Assert.All(a.Where(f => f.At > TimeSpan.Zero && f.At < length), f => Assert.InRange(f.Value, 0.1, 1));
+    }
+
+    [Fact]
+    public void A_faster_wander_changes_more_quickly()
+    {
+        double Travel(double speed) => Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(10),
+            new ScreenGlowLook(Motion: ScreenGlowMotion.Wander, NoFade: true, Speed: speed), new Random(4)))
+            .Zip(Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(10),
+            new ScreenGlowLook(Motion: ScreenGlowMotion.Wander, NoFade: true, Speed: speed), new Random(4))).Skip(1), (x, y) => Math.Abs(x.Value - y.Value)).Sum();
+
+        Assert.True(Travel(2) > Travel(1));
     }
 
     [Fact]

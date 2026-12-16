@@ -366,6 +366,26 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void A_skills_glow_speed_comes_from_the_defaults_stays_in_range_and_goes_to_the_glow()
+    {
+        _alerts.GlowDefaults = new GlowTuning(1500, 0.5, 200, 150);
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        Assert.Equal(150, skill.GlowSpeedPercent);
+
+        skill.GlowSpeedPercent = 5000;
+        Assert.Equal(AlertSettings.MaxGlowSpeedPercent, skill.GlowSpeedPercent);
+        skill.GlowSpeedPercent = 1;
+        Assert.Equal(AlertSettings.MinGlowSpeedPercent, skill.GlowSpeedPercent);
+
+        skill.GlowSpeedPercent = 80;
+        _images.Set(skill.Id, Cell(CellR));
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.Equal(80, Assert.Single(_alerts.GlowTunings)!.SpeedPercent);
+    }
+
+    [Fact]
     public void A_new_skill_copies_the_glow_settings_for_all_skills_and_keeps_them()
     {
         _alerts.DefaultGlowStyle = GlowStyle.Orbit;
@@ -901,7 +921,7 @@ public class SkillNotifierSettingsTests
                 new { id = "skill-notifier-4", name = "Repeat" },
                 new { id = "fatal", name = "Foreign" },
                 new { id = "", name = "Empty" },
-                new { id = "skill-notifier-2", name = "Also", glowColor = "nope", glowStyle = "sparkle" },
+                new { id = "skill-notifier-2", name = "Also", glowColor = "nope", glowStyle = "confetti" },
                 new { id = "skill-notifier-3", name = "Styled", glowColor = "#FFFFFF", glowStyle = "radiate" },
             },
         });
@@ -926,12 +946,10 @@ public class SkillNotifierSettingsTests
         Assert.Equal(GlowStyle.Orbit, skill.GlowStyle);
         skill.GlowStyleChoice = "OrbitTwin";
         Assert.Equal(GlowStyle.OrbitTwin, skill.GlowStyle);
-        skill.GlowStyleChoice = "RadiatePulse";
-        Assert.Equal(GlowStyle.RadiatePulse, skill.GlowStyle);
         skill.GlowStyleChoice = "RadiateSquarePulse";
         Assert.Equal(GlowStyle.RadiateSquarePulse, skill.GlowStyle);
         Assert.Equal(
-            new[] { "SoftGlow", "Radiate", "RadiatePulse", "RadiateSquarePulse", "Orbit", "OrbitTwin" },
+            new[] { "SoftGlow", "Radiate", "RadiateSquarePulse", "Orbit", "OrbitTwin", "LockOn", "ShineSweep", "ThinRipples", "Sparkle", "RadarSweep", "ScanLine", "NeonFlicker", "ConfettiBurst" },
             WatchedSkill.GlowStyleOptions.Select(o => o.Value));
     }
 

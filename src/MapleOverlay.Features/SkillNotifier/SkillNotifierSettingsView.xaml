@@ -271,12 +271,21 @@
                                                 <ContentControl Width="120" Height="90" Margin="-28,-13" Focusable="False" Loaded="OnPreviewHostLoaded" />
                                             </Border>
                                             <StackPanel VerticalAlignment="Center">
-                                                <WrapPanel Margin="0,0,0,6">
-                                                    <TextBlock Text="Style" Width="64" VerticalAlignment="Center" />
-                                                    <ComboBox Width="140" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
+                                                <Grid Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="64" />
+                                                        <ColumnDefinition Width="Auto" MinWidth="70" />
+                                                        <ColumnDefinition Width="*" MinWidth="60" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Style" VerticalAlignment="Center" />
+                                                    <ComboBox Grid.Column="1" MaxWidth="140" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
                                                               DisplayMemberPath="Label" SelectedValuePath="Value"
                                                               SelectedValue="{Binding GlowStyleChoice}" />
-                                                </WrapPanel>
+                                                    <DockPanel Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
+                                                        <TextBlock DockPanel.Dock="Right" Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding GlowSpeedPercent, StringFormat='{}{0}%'}" />
+                                                        <Slider Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding GlowSpeedPercent}" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                </Grid>
                                                 <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
                                             </StackPanel>
                                         </DockPanel>
@@ -307,12 +316,21 @@
                                 <StackPanel x:Name="GlowReady"><StackPanel x:Name="GlowOptions" Margin="0"
                                             Visibility="{Binding Glow, Converter={StaticResource Visible}}">
                                     <StackPanel>
-                                            <WrapPanel Margin="0,0,0,6">
-                                                <TextBlock Text="Style" Width="64" VerticalAlignment="Center" />
-                                                <ComboBox Width="140" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="64" />
+                                                    <ColumnDefinition Width="Auto" MinWidth="70" />
+                                                    <ColumnDefinition Width="*" MinWidth="60" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Style" VerticalAlignment="Center" />
+                                                <ComboBox Grid.Column="1" MaxWidth="140" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
                                                           DisplayMemberPath="Label" SelectedValuePath="Value"
                                                           SelectedValue="{Binding GlowStyleChoice}" />
-                                            </WrapPanel>
+                                                <DockPanel Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
+                                                    <TextBlock DockPanel.Dock="Right" Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding GlowSpeedPercent, StringFormat='{}{0}%'}" />
+                                                    <Slider Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding GlowSpeedPercent}" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Grid>
                                             <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
                                         </StackPanel>
                                     
@@ -412,6 +430,10 @@
                                                 <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
                                                 <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
                                                 <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
+                                                <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
+                                                <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
+                                                <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
+                                                <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
                                             </ComboBox>
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,6">
@@ -420,8 +442,9 @@
                                                 <ComboBoxItem Content="Steady" Tag="{x:Static ca:ScreenGlowMotion.Steady}" />
                                                 <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
                                                 <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
-                                                <ComboBoxItem Content="Double flash" Tag="{x:Static ca:ScreenGlowMotion.DoubleFlash}" />
                                                 <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
+                                                <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
+                                                <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
                                             </ComboBox>
                                             <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long it takes to reach full strength">
                                                 <StackPanel.Style>
@@ -438,6 +461,20 @@
                                                         Value="{Binding BorderRampMilliseconds}" VerticalAlignment="Center" />
                                                 <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center"
                                                            Text="{Binding BorderRampMilliseconds, Converter={StaticResource SecondsLabel}}" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the motion repeats">
+                                                <StackPanel.Style>
+                                                    <Style TargetType="StackPanel">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding BorderMotionRepeats}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
+                                                <Slider Width="90" Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding BorderMotionSpeed}" VerticalAlignment="Center" />
+                                                <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding BorderMotionSpeed, StringFormat='{}{0}%'}" />
                                             </StackPanel>
                                         </DockPanel>
                                         <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
@@ -475,16 +512,21 @@
                                             <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
                                             <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
                                             <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
+                                            <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
+                                            <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
+                                            <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
+                                            <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
                                         </ComboBox>
                                     </DockPanel>
                                     <DockPanel Margin="0,0,0,6">
                                         <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />
-                                        <ComboBox Width="140" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderMotion}" ToolTip="How its strength moves: holding steady, breathing, beating, double flashing or building up.">
+                                        <ComboBox Width="140" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderMotion}" ToolTip="How its strength moves: holding steady, breathing, beating, swelling and snapping, wandering or building up.">
                                             <ComboBoxItem Content="Steady" Tag="{x:Static ca:ScreenGlowMotion.Steady}" />
                                             <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
                                             <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
-                                            <ComboBoxItem Content="Double flash" Tag="{x:Static ca:ScreenGlowMotion.DoubleFlash}" />
                                             <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
+                                            <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
+                                            <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
                                         </ComboBox>
                                             <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long it takes to reach full strength">
                                                 <StackPanel.Style>
@@ -501,6 +543,20 @@
                                                         Value="{Binding BorderRampMilliseconds}" VerticalAlignment="Center" />
                                                 <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center"
                                                            Text="{Binding BorderRampMilliseconds, Converter={StaticResource SecondsLabel}}" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the motion repeats">
+                                                <StackPanel.Style>
+                                                    <Style TargetType="StackPanel">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding BorderMotionRepeats}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
+                                                <Slider Width="90" Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding BorderMotionSpeed}" VerticalAlignment="Center" />
+                                                <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding BorderMotionSpeed, StringFormat='{}{0}%'}" />
                                             </StackPanel>
                                     </DockPanel>
                                     <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />

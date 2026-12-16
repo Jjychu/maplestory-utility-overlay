@@ -101,10 +101,11 @@ public interface IGlowDefaultsChoice : IGlowColorChoice, IRecentColors
 /// <param name="Milliseconds">Length, as <see cref="AlertSettings.FlashMilliseconds"/>.</param>
 /// <param name="Intensity">Peak opacity, as <see cref="AlertSettings.FlashIntensity"/>.</param>
 /// <param name="StopFadeMilliseconds">Fade when stopped early, as <see cref="AlertSettings.GlowStopFadeMilliseconds"/>.</param>
-public sealed record GlowTuning(int Milliseconds, double Intensity, int StopFadeMilliseconds)
+/// <param name="SpeedPercent">How fast the moving styles go, as <see cref="AlertSettings.GlowSpeedPercent"/>.</param>
+public sealed record GlowTuning(int Milliseconds, double Intensity, int StopFadeMilliseconds, int SpeedPercent = AlertSettings.DefaultGlowSpeedPercent)
 {
     public static GlowTuning From(AlertSettings settings) =>
-        new(settings.FlashMilliseconds, settings.FlashIntensity, settings.GlowStopFadeMilliseconds);
+        new(settings.FlashMilliseconds, settings.FlashIntensity, settings.GlowStopFadeMilliseconds, settings.GlowSpeedPercent);
 }
 
 /// <summary>
@@ -141,6 +142,19 @@ public enum ScreenGlowPattern
 
     /// <summary>Streaks falling down the whole screen, which takes a faint tint.</summary>
     Rain,
+
+    /// <summary>A warm glow along the bottom edge with sparks drifting up the screen. Added last so saved numbers keep their meaning.</summary>
+    Embers,
+
+    /// <summary>Slow colour bands drifting along the top and bottom edges, the hue shifting either side of the chosen colour. Added last so saved numbers keep their meaning.</summary>
+    Aurora,
+
+    /// <summary>Stars twinkling in the border band over a faint edge wash. Added last so saved numbers keep their meaning.</summary>
+    SparkleEdge,
+
+    /// <summary>A bright band sweeping down the whole screen, over a faint edge wash. Added last so saved numbers keep their meaning.</summary>
+    Scanline,
+
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>
@@ -155,11 +169,24 @@ public enum ScreenGlowMotion
     /// <summary>Beats twice, then rests.</summary>
     Heartbeat,
 
-    /// <summary>Two sharp flashes, a pause, again.</summary>
-    DoubleFlash,
+    // Number 3 was Double flash, since removed; it stays unused so saved numbers keep their meaning (a saved 3 loads as Steady).
 
     /// <summary>Starts faint and gets stronger the longer it lasts.</summary>
-    Ramp,
+    Ramp = 4,
+
+    /// <summary>Rises slowly, then drops fast; again and again. Added last so saved numbers keep their meaning.</summary>
+    Swell = 5,
+
+    /// <summary>Drifts in strength slowly and irregularly, differently each time it starts. Added last so saved numbers keep their meaning.</summary>
+    Wander = 6,
+}
+
+/// <summary>What the motions do, for the settings pages.</summary>
+public static class ScreenGlowMotions
+{
+    /// <summary>The motion repeats (pulse, heartbeat, swell and snap, wander), so it has a speed; steady and ramp up do not.</summary>
+    public static bool Repeats(ScreenGlowMotion motion) =>
+        motion is ScreenGlowMotion.Pulse or ScreenGlowMotion.Heartbeat or ScreenGlowMotion.Swell or ScreenGlowMotion.Wander;
 }
 
 /// <summary>How the screen glow looks and moves. The default is the original look: edges, fading out.</summary>
@@ -170,8 +197,9 @@ public enum ScreenGlowMotion
 /// <param name="FadeMilliseconds">How long it takes to fade out at the end or when cancelled; 0 is gone at once; unset (the default) the original fade.</param>
 /// <param name="Layer">Show it over the screen glow already showing instead of replacing it, so both are on screen (cancelling ends both).</param>
 /// <param name="RampMilliseconds">For the ramp motion: how long it takes to climb to full strength; unset, it climbs over the whole glow.</param>
+/// <param name="Speed">How fast the repeating motions go, as a multiple of their normal speed (1 is normal); the glow's length and fade are unaffected.</param>
 /// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false);
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1);
 
 /// <summary>
 /// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot

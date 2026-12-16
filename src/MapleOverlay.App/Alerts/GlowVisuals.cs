@@ -185,7 +185,7 @@ internal static class GlowVisuals
     /// Radiate: a white flash over the cell, a colour tint that clears from the middle outward, a crisp bright border
     /// with a small glow, and two blurred halos that pulse outward from the cell, half a pulse apart.
     /// </summary>
-    public static UIElement BuildRadiate(AlertColor color, GlowGeometry glow, ClientRect target, double scale)
+    public static UIElement BuildRadiate(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
     {
         var c = ToColor(color);
         var m = glow.Spread / scale;
@@ -213,11 +213,11 @@ internal static class GlowVisuals
             halo.RenderTransform = transform;
             Place(canvas, halo, m, m);
             var begin = TimeSpan.FromTicks(GlowMotion.RadiatePulse.Ticks / 2 * i);
-            var scaleAnimation = Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.RadiateHalo(t, maxScale).Scale, begin);
+            var scaleAnimation = Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.RadiateHalo(t, maxScale).Scale, begin, speed: speed);
             transform.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnimation);
             transform.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnimation);
             halo.BeginAnimation(UIElement.OpacityProperty,
-                Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.RadiateHalo(t, maxScale).Opacity, begin));
+                Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.RadiateHalo(t, maxScale).Opacity, begin, speed: speed));
         }
 
         // The tint: full colour at first, clearing from the middle outward.
@@ -283,26 +283,14 @@ internal static class GlowVisuals
     }
 
     /// <summary>
-    /// Radiate (pulses only): no steady border, flash or tint; a new pulse every <see cref="GlowMotion.PulseOnlyInterval"/>,
-    /// each a soft-edged rounded shape that starts as a bright point at the cell's centre and grows to the margin
-    /// (<see cref="PulseOnlyRoom"/> past the cell edge, plus its blur) while fading out (<see cref="GlowMotion.PulseOnlyWave"/>).
-    /// The blur sits on an unscaled container so it keeps the same size while the pulse grows.
+    /// Radiate (square pulses): no steady border, flash or tint; a new pulse every <see cref="GlowMotion.PulseOnlyInterval"/>, each starting
+    /// as a bright point at the cell's centre and growing to the margin while fading out. The colour bands of a pulse are
+    /// barely rounded squares following the cell's box (<see cref="SquarePulseLevel"/>), so a pulse covers the corners of the
+    /// icon too. The blur sits on an unscaled container so it keeps the same size while the pulse grows.
     /// </summary>
-    public static UIElement BuildRadiatePulse(AlertColor color, GlowGeometry glow, ClientRect target, double scale)
-    {
-        var fill = new RadialGradientBrush(new GradientStopCollection(
-            PulseProfile(ToColor(color)).Select(s => new GradientStop(s.Color, s.Offset))));
-        return BuildPulses(fill, new CornerRadius(glow.Ring / scale * 2), glow, target, scale);
-    }
-
-    /// <summary>
-    /// Radiate (square pulses): <see cref="BuildRadiatePulse"/> with the same timing, size, blur and colours, but each
-    /// pulse's colour bands are barely rounded squares following the cell's box (<see cref="SquarePulseLevel"/>)
-    /// instead of an ellipse, so the pulse covers the corners of the icon too.
-    /// </summary>
-    public static UIElement BuildRadiateSquarePulse(AlertColor color, GlowGeometry glow, ClientRect target, double scale) =>
+    public static UIElement BuildRadiateSquarePulse(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1) =>
         // No corner radius on the shape itself: the rounding is in the painted bands.
-        BuildPulses(SquarePulseBrush(ToColor(color)), new CornerRadius(0), glow, target, scale);
+        BuildPulses(SquarePulseBrush(ToColor(color)), new CornerRadius(0), glow, target, scale, speed);
 
     /// <summary>A pulse's colour from its centre (offset 0) to its outer edge (offset 1): brightest in a band near the edge (the wavefront), a light fill inside, a soft outer edge.</summary>
     private static (double Offset, Color Color)[] PulseProfile(Color c)
@@ -376,7 +364,7 @@ internal static class GlowVisuals
     }
 
     /// <summary>The pulses of both pulses-only styles, each painted with <paramref name="fill"/>.</summary>
-    private static UIElement BuildPulses(Brush fill, CornerRadius corners, GlowGeometry glow, ClientRect target, double scale)
+    private static UIElement BuildPulses(Brush fill, CornerRadius corners, GlowGeometry glow, ClientRect target, double scale, double speed)
     {
         var m = glow.Spread / scale;
         var room = PulseOnlyRoom(glow) / scale;
@@ -410,11 +398,11 @@ internal static class GlowVisuals
             Place(canvas, container, 0, 0);
 
             var begin = TimeSpan.FromTicks(GlowMotion.PulseOnlyInterval.Ticks * i);
-            var growth = Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.PulseOnlyWave(t).Growth, begin);
+            var growth = Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.PulseOnlyWave(t).Growth, begin, speed: speed);
             transform.BeginAnimation(ScaleTransform.ScaleXProperty, growth);
             transform.BeginAnimation(ScaleTransform.ScaleYProperty, growth);
             container.BeginAnimation(UIElement.OpacityProperty,
-                Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.PulseOnlyWave(t).Opacity, begin));
+                Sampled(GlowMotion.RadiatePulse, HaloSamples, t => GlowMotion.PulseOnlyWave(t).Opacity, begin, speed: speed));
         }
         return canvas;
     }
@@ -423,7 +411,7 @@ internal static class GlowVisuals
     /// Orbit: a faint ring round the cell and <paramref name="spots"/> bright comets (a head with a fading tail, a
     /// quarter of the border long), evenly spaced, travelling round it together, one lap a second.
     /// </summary>
-    public static UIElement BuildOrbit(AlertColor color, GlowGeometry glow, ClientRect target, double scale, int spots = 1)
+    public static UIElement BuildOrbit(AlertColor color, GlowGeometry glow, ClientRect target, double scale, int spots = 1, double speed = 1)
     {
         var c = ToColor(color);
         var m = glow.Spread / scale;
@@ -471,9 +459,9 @@ internal static class GlowVisuals
             var behind = i * spacing;
             var which = spot;
             dot.BeginAnimation(Canvas.LeftProperty, Sampled(GlowMotion.OrbitLap, OrbitSamples,
-                t => path.PointAt(GlowMotion.OrbitDistance(t, path.Perimeter, which, spots) - behind).X - size / 2));
+                t => path.PointAt(GlowMotion.OrbitDistance(t, path.Perimeter, which, spots) - behind).X - size / 2, speed: speed));
             dot.BeginAnimation(Canvas.TopProperty, Sampled(GlowMotion.OrbitLap, OrbitSamples,
-                t => path.PointAt(GlowMotion.OrbitDistance(t, path.Perimeter, which, spots) - behind).Y - size / 2));
+                t => path.PointAt(GlowMotion.OrbitDistance(t, path.Perimeter, which, spots) - behind).Y - size / 2, speed: speed));
         }
         return canvas;
     }
@@ -487,14 +475,467 @@ internal static class GlowVisuals
             m - ring / 2, m - ring / 2, target.Width / scale + ring, target.Height / scale + ring, ring * 1.5);
     }
 
+    /// <summary>How long one lock-on takes: the brackets snap in, flash, hold and fade.</summary>
+    public static readonly TimeSpan LockOnPeriod = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>How far out the Lock-on brackets sit <paramref name="p"/> of the way through a period, as a share of their starting distance: they snap in over the first 45 % (fast at first), then stay on the cell.</summary>
+    public static double LockOnOffset(double p) => p < 0.45 ? Math.Pow(1 - p / 0.45, 2) : 0;
+
+    /// <summary>The brackets' opacity: full until 80 % of the period, then fading.</summary>
+    public static double LockOnOpacity(double p) => p < 0.8 ? 1 : Math.Max(0, 1 - (p - 0.8) / 0.2);
+
+    /// <summary>The flash over the cell when the brackets land (45-65 % of the period): at most 0.28, fading.</summary>
+    public static double LockOnFlash(double p) => p is >= 0.45 and < 0.65 ? 0.28 * (1 - (p - 0.45) / 0.2) : 0;
+
+    /// <summary>How long one shine sweep takes, with its rest.</summary>
+    public static readonly TimeSpan ShineLap = TimeSpan.FromMilliseconds(1700);
+
+    /// <summary>How far the shine band has crossed the cell (0 just off the left, 1 off the right) <paramref name="p"/> of the way through a lap: it crosses in the first 70 % and rests off to the right.</summary>
+    public static double ShineProgress(double p) => Math.Min(1, p / 0.7);
+
+    /// <summary>How long one ripple takes to grow from the cell's edge to the margin.</summary>
+    public static readonly TimeSpan RippleLife = TimeSpan.FromMilliseconds(1400);
+
+    /// <summary>A ripple's opacity <paramref name="p"/> of the way through its life: 0.9 falling to 0.</summary>
+    public static double RippleOpacity(double p) => 0.9 * Math.Pow(1 - p, 1.2);
+
+    private static Border CellBorder(Color c, double w, double h, double ring, double blur, double thickness, double opacity, double grow = 0)
+    {
+        var border = new Border
+        {
+            Width = w + 2 * grow,
+            Height = h + 2 * grow,
+            BorderThickness = new Thickness(thickness),
+            CornerRadius = new CornerRadius(ring * 2 + grow),
+            BorderBrush = new SolidColorBrush(Lighten(c, 0.25)),
+            Opacity = opacity,
+        };
+        if (blur > 0)
+        {
+            border.Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = blur, Opacity = 1 };
+        }
+        return border;
+    }
+
+    /// <summary>
+    /// Lock-on: four corner brackets start out at the margin's edge, snap in onto the cell with a flash over it, hold, and
+    /// fade; again every <see cref="LockOnPeriod"/>.
+    /// </summary>
+    public static UIElement BuildLockOn(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+
+        var flash = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(ring * 1.5), Background = new SolidColorBrush(Lighten(c, 0.5)), Opacity = 0 };
+        Place(canvas, flash, m, m);
+        flash.BeginAnimation(UIElement.OpacityProperty, Sampled(LockOnPeriod, 30, t => LockOnFlash(GlowMotion.Phase(t, LockOnPeriod)), speed: speed));
+
+        var brackets = new Canvas { IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = Math.Max(3, ring * 2), Opacity = 1 } };
+        canvas.Children.Add(brackets);
+        brackets.BeginAnimation(UIElement.OpacityProperty, Sampled(LockOnPeriod, 30, t => LockOnOpacity(GlowMotion.Phase(t, LockOnPeriod)), speed: speed));
+        var length = Math.Clamp(Math.Min(w, h) * 0.3, ring * 2, Math.Max(ring * 2, Math.Min(w, h) / 2));
+        var travel = m * 0.7; // the brackets start this far past their resting place
+        var stroke = Math.Max(1.5, ring * 0.9);
+        var rest = -stroke * 0.4; // the brackets overlap the icon's edge a little (the centre line sits inside it)
+        foreach (var (sx, sy) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
+        {
+            var cx = m + (sx < 0 ? -rest : w + rest);
+            var cy = m + (sy < 0 ? -rest : h + rest);
+            var figure = new PathFigure { StartPoint = new Point(cx, cy - sy * length) };
+            figure.Segments.Add(new LineSegment(new Point(cx, cy), true));
+            figure.Segments.Add(new LineSegment(new Point(cx - sx * length, cy), true));
+            var geometry = new PathGeometry();
+            geometry.Figures.Add(figure);
+            var move = new TranslateTransform();
+            brackets.Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = geometry, Stroke = new SolidColorBrush(Lighten(c, 0.3)), StrokeThickness = stroke,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, RenderTransform = move,
+            });
+            // Outward is negative on the left and top, positive on the right and bottom.
+            var x = Sampled(LockOnPeriod, 30, t => sx * LockOnOffset(GlowMotion.Phase(t, LockOnPeriod)) * travel, speed: speed);
+            var y = Sampled(LockOnPeriod, 30, t => sy * LockOnOffset(GlowMotion.Phase(t, LockOnPeriod)) * travel, speed: speed);
+            move.BeginAnimation(TranslateTransform.XProperty, x);
+            move.BeginAnimation(TranslateTransform.YProperty, y);
+        }
+        return canvas;
+    }
+
+    /// <summary>Shine sweep: a bright ring round the cell and a slanted band of light crossing the icon, then a rest.</summary>
+    public static UIElement BuildShineSweep(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 3), ring * 0.8, 0.85), m, m);
+
+        var clip = new Canvas { Width = w, Height = h, ClipToBounds = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), ring * 1.5, ring * 1.5), IsHitTestVisible = false };
+        Place(canvas, clip, m, m);
+        var band = w * 0.22;
+        var slant = h * 0.3;
+        var light = new Polygon
+        {
+            Points = [new Point(0, h), new Point(band, h), new Point(band + slant, 0), new Point(slant, 0)],
+            Fill = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)),
+            Effect = new BlurEffect { Radius = Math.Max(1, ring) },
+        };
+        var move = new TranslateTransform(-band - slant, 0);
+        light.RenderTransform = move;
+        clip.Children.Add(light);
+        move.BeginAnimation(TranslateTransform.XProperty,
+            Sampled(ShineLap, 40, t => -band - slant + ShineProgress(GlowMotion.Phase(t, ShineLap)) * (w + band + slant), speed: speed));
+        return canvas;
+    }
+
+    /// <summary>Thin ripples: a crisp ring on the cell and two thin rings growing out from its edge to the margin, half a life apart.</summary>
+    public static UIElement BuildThinRipples(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        var reach = m * 0.9;
+        for (var i = 0; i < 2; i++)
+        {
+            var wave = new Border
+            {
+                Width = w, Height = h, BorderThickness = new Thickness(Math.Max(1, ring * 0.6)), CornerRadius = new CornerRadius(ring * 2),
+                BorderBrush = new SolidColorBrush(Lighten(c, 0.2)), RenderTransformOrigin = new Point(0.5, 0.5), Opacity = 0,
+            };
+            var grow = new ScaleTransform(1, 1);
+            wave.RenderTransform = grow;
+            Place(canvas, wave, m, m);
+            var begin = TimeSpan.FromTicks(RippleLife.Ticks / 2 * i);
+            grow.BeginAnimation(ScaleTransform.ScaleXProperty, Sampled(RippleLife, 14, t => 1 + 2 * reach * GlowMotion.Phase(t, RippleLife) / Math.Max(1, w), begin, speed: speed));
+            grow.BeginAnimation(ScaleTransform.ScaleYProperty, Sampled(RippleLife, 14, t => 1 + 2 * reach * GlowMotion.Phase(t, RippleLife) / Math.Max(1, h), begin, speed: speed));
+            wave.BeginAnimation(UIElement.OpacityProperty, Sampled(RippleLife, 14, t => RippleOpacity(GlowMotion.Phase(t, RippleLife)), begin, speed: speed));
+        }
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.8, 0.95), m, m);
+        return canvas;
+    }
+
+    /// <summary>Sparkle: a ring on the cell and stars twinkling round its edge.</summary>
+    public static UIElement BuildSparkle(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.7), m, m);
+        var stars = new Canvas { IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = Math.Max(2, ring * 1.5), Opacity = 1 } };
+        canvas.Children.Add(stars);
+        var random = new Random(3);
+        var fill = new SolidColorBrush(Lighten(c, 0.6));
+        for (var i = 0; i < SparkleStars; i++)
+        {
+            var angle = (i + random.NextDouble() * 0.6) / SparkleStars * 2 * Math.PI;
+            var radius = Math.Max(3, ring * (1.1 + random.NextDouble() * 1.1));
+            var reach = Math.Max(2, m * 0.45);
+            var star = new Path
+            {
+                Data = ScreenBorder.StarGeometry(radius), Fill = fill, Opacity = 0, RenderTransformOrigin = new Point(0, 0),
+            };
+            var grow = new ScaleTransform(1, 1);
+            star.RenderTransform = grow;
+            Canvas.SetLeft(star, m + w / 2 + Math.Cos(angle) * (w / 2 + reach));
+            Canvas.SetTop(star, m + h / 2 + Math.Sin(angle) * (h / 2 + reach));
+            stars.Children.Add(star);
+            var period = TimeSpan.FromSeconds(0.8 + random.NextDouble() * 0.8);
+            var begin = TimeSpan.FromSeconds(-random.NextDouble() * period.TotalSeconds);
+            var twinkle = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin / speed, SpeedRatio = speed };
+            twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
+            twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.3)));
+            twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0.6)));
+            twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
+            Timeline.SetDesiredFrameRate(twinkle, AlertAnimations.FrameRate);
+            star.BeginAnimation(UIElement.OpacityProperty, twinkle);
+            var swell = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin / speed, SpeedRatio = speed };
+            swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(0)));
+            swell.KeyFrames.Add(new LinearDoubleKeyFrame(1.1, KeyTime.FromPercent(0.3)));
+            swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(0.6)));
+            swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(1)));
+            Timeline.SetDesiredFrameRate(swell, AlertAnimations.FrameRate);
+            grow.BeginAnimation(ScaleTransform.ScaleXProperty, swell);
+            grow.BeginAnimation(ScaleTransform.ScaleYProperty, swell);
+        }
+        return canvas;
+    }
+
+    /// <summary>How many stars the Sparkle style has.</summary>
+    internal const int SparkleStars = 7;
+
+    // ----- Radar sweep -----
+
+    /// <summary>How many turns a second the radar wedge makes (clockwise).</summary>
+    internal const double RadarTurnsPerSecond = 0.8;
+
+    /// <summary>The radar wedge's size in degrees: the tail brightens over this much of the circle to the leading edge.</summary>
+    internal const double RadarWedgeDegrees = 120;
+
+    /// <summary>How far round the leading edge has turned <paramref name="seconds"/> in, in degrees (0 to just under 360), at normal speed.</summary>
+    internal static double RadarAngle(double seconds) => RadarTurnsPerSecond * 360 * seconds % 360;
+
+    /// <summary>The opacity of radar slice <paramref name="index"/> of <paramref name="count"/> (the last is the leading edge): up to 0.8, rising along the tail.</summary>
+    internal static double RadarSliceOpacity(int index, int count) => 0.8 * Math.Pow((index + 1.0) / count, 1.5);
+
+    /// <summary>Radar sweep: a faint ring and a wedge of light turning clockwise round the cell, clipped to it.</summary>
+    public static UIElement BuildRadarSweep(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.35), m, m);
+
+        var clip = new Canvas { Width = w, Height = h, IsHitTestVisible = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), ring * 1.5, ring * 1.5) };
+        Place(canvas, clip, m, m);
+        var spin = new RotateTransform(0, w / 2, h / 2);
+        var wedge = new Canvas { Width = w, Height = h, IsHitTestVisible = false, RenderTransform = spin };
+        clip.Children.Add(wedge);
+        var radius = Math.Sqrt(w * w + h * h) / 2 * 1.1;
+        const int slices = 20;
+        var step = RadarWedgeDegrees / slices;
+        var tail = Lighten(c, 0.35);
+        for (var i = 0; i < slices; i++)
+        {
+            // The leading edge is the last slice's far side, at 0 degrees (to the right); the tail trails behind it.
+            var from = (-RadarWedgeDegrees + i * step) * Math.PI / 180;
+            var to = (-RadarWedgeDegrees + (i + 1) * step + (i == slices - 1 ? 0 : 0.8)) * Math.PI / 180;
+            wedge.Children.Add(new Polygon
+            {
+                Points = [new Point(w / 2, h / 2),
+                    new Point(w / 2 + Math.Cos(from) * radius, h / 2 + Math.Sin(from) * radius),
+                    new Point(w / 2 + Math.Cos(to) * radius, h / 2 + Math.Sin(to) * radius)],
+                Fill = new SolidColorBrush(tail), Opacity = RadarSliceOpacity(i, slices),
+            });
+        }
+        wedge.Children.Add(new Line
+        {
+            X1 = w / 2, Y1 = h / 2, X2 = w / 2 + radius, Y2 = h / 2,
+            Stroke = new SolidColorBrush(Lighten(c, 0.7)), StrokeThickness = Math.Max(1, ring * 0.5), Opacity = 0.9,
+        });
+        var turn = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1 / RadarTurnsPerSecond)) { RepeatBehavior = RepeatBehavior.Forever, SpeedRatio = speed };
+        Timeline.SetDesiredFrameRate(turn, AlertAnimations.FrameRate);
+        spin.BeginAnimation(RotateTransform.AngleProperty, turn);
+        return canvas;
+    }
+
+    // ----- Scan line -----
+
+    /// <summary>How many cell heights a second the scan line moves.</summary>
+    internal const double ScanLineCellsPerSecond = 0.9;
+
+    /// <summary>How far one pass goes, in cell heights: the line leaves the cell and the pass ends with a short gap before it restarts.</summary>
+    internal const double ScanLinePassCells = 1.3;
+
+    /// <summary>How long one scan pass takes at normal speed.</summary>
+    public static readonly TimeSpan ScanLinePass = TimeSpan.FromSeconds(ScanLinePassCells / ScanLineCellsPerSecond);
+
+    /// <summary>How far down the cell (in pixels of a cell <paramref name="height"/> tall) the line is <paramref name="phase"/> (0 to 1) of the way through a pass; past <paramref name="height"/> it is off the cell.</summary>
+    internal static double ScanLineY(double phase, double height) => (phase - Math.Floor(phase)) * ScanLinePassCells * height;
+
+    /// <summary>Scan line: a faint ring and a bright thin line moving down the icon, with a trail that fades upward.</summary>
+    public static UIElement BuildScanLine(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.4), m, m);
+
+        var clip = new Canvas { Width = w, Height = h, IsHitTestVisible = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), ring * 1.5, ring * 1.5) };
+        Place(canvas, clip, m, m);
+        var move = new TranslateTransform();
+        var trailHeight = h * 0.4;
+        var line = Math.Max(1.5, ring * 0.6);
+        var group = new Canvas { Width = w, Height = trailHeight + line, IsHitTestVisible = false, RenderTransform = move };
+        group.Children.Add(new Rectangle
+        {
+            Width = w, Height = trailHeight,
+            Fill = new LinearGradientBrush(Color.FromArgb(0, c.R, c.G, c.B), Color.FromArgb(150, c.R, c.G, c.B), 90),
+        });
+        var bright = new Rectangle { Width = w, Height = line, Fill = new SolidColorBrush(Lighten(c, 0.75)) };
+        Canvas.SetTop(bright, trailHeight);
+        group.Children.Add(bright);
+        // The line (not the trail) starts at the cell's top: the group is lifted by its trail.
+        Canvas.SetTop(group, -trailHeight);
+        clip.Children.Add(group);
+        var run = new DoubleAnimation(ScanLineY(0, h), ScanLineY(1 - 1e-9, h), ScanLinePass) { RepeatBehavior = RepeatBehavior.Forever, SpeedRatio = speed };
+        Timeline.SetDesiredFrameRate(run, AlertAnimations.FrameRate);
+        move.BeginAnimation(TranslateTransform.YProperty, run);
+        return canvas;
+    }
+
+    // ----- Neon flicker -----
+
+    /// <summary>How long the Neon flicker pattern is laid out for before it loops: the rare long drop-out comes round every 7.3 s.</summary>
+    public static readonly TimeSpan NeonLoop = TimeSpan.FromSeconds(7.3);
+
+    /// <summary>The share of full strength the neon sign drops to.</summary>
+    internal const double NeonLow = 0.15;
+
+    /// <summary>
+    /// The neon sign's strength <paramref name="seconds"/> in, at normal speed (1, or <see cref="NeonLow"/> in a
+    /// drop-out): a fast flicker (43 rad/s) gated by a slow one (5 rad/s), and a rare long drop-out (3 % of every 7.3 s).
+    /// It depends on the time alone, so it is the same every time.
+    /// </summary>
+    internal static double NeonLevel(double seconds)
+    {
+        var flicker = Math.Sin(43 * seconds) > 0.55 && Math.Sin(5 * seconds) > 0.4;
+        var rare = seconds % NeonLoop.TotalSeconds / NeonLoop.TotalSeconds < 0.03;
+        return flicker || rare ? NeonLow : 1;
+    }
+
+    /// <summary>A looping step animation of <paramref name="level"/> over <paramref name="window"/>, with a key frame only where the value changes.</summary>
+    internal static DoubleAnimationUsingKeyFrames Steps(TimeSpan window, TimeSpan resolution, Func<double, double> level, double speed)
+    {
+        var animation = new DoubleAnimationUsingKeyFrames { Duration = window, RepeatBehavior = RepeatBehavior.Forever, SpeedRatio = speed };
+        Timeline.SetDesiredFrameRate(animation, AlertAnimations.FrameRate);
+        double? last = null;
+        for (var t = TimeSpan.Zero; t < window; t += resolution)
+        {
+            var value = level(t.TotalSeconds);
+            if (last != value)
+            {
+                animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(value, KeyTime.FromTimeSpan(t)));
+                last = value;
+            }
+        }
+        return animation;
+    }
+
+    /// <summary>Neon flicker: a bright ring with a strong halo and a thin white inner line that drop out together now and then.</summary>
+    public static UIElement BuildNeonFlicker(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        // The halo may be 45 % of the cell, but never more than the margin.
+        var halo = Math.Min(Math.Min(w, h) * 0.45, m * 0.9);
+        var sign = new Canvas { Width = w + 2 * m, Height = h + 2 * m, IsHitTestVisible = false };
+        Place(sign, CellBorder(c, w, h, ring, Math.Max(3, halo), ring * 0.9, 1), m, m);
+        var inner = new Border
+        {
+            Width = w - 2 * ring, Height = h - 2 * ring, CornerRadius = new CornerRadius(ring), Opacity = 0.6,
+            BorderThickness = new Thickness(Math.Max(1, ring * 0.35)), BorderBrush = Brushes.White,
+        };
+        Place(sign, inner, m + ring, m + ring);
+        canvas.Children.Add(sign);
+        sign.BeginAnimation(UIElement.OpacityProperty, Steps(NeonLoop, TimeSpan.FromMilliseconds(8), NeonLevel, speed));
+        return canvas;
+    }
+
+    // ----- Confetti burst -----
+
+    /// <summary>How many particles a burst has.</summary>
+    internal const int ConfettiCount = 16;
+
+    /// <summary>How many bursts a second at normal speed.</summary>
+    internal const double ConfettiBurstsPerSecond = 0.85;
+
+    /// <summary>How long one burst takes at normal speed.</summary>
+    public static readonly TimeSpan ConfettiBurstLength = TimeSpan.FromSeconds(1 / ConfettiBurstsPerSecond);
+
+    /// <summary>
+    /// Particle <paramref name="index"/>: its angle (evenly spread plus a small jitter), how far it goes as a share (0-1)
+    /// of the way to the margin, its size as a share (0.05-0.1) of the cell, and whether it is white. Fixed per index.
+    /// </summary>
+    internal static (double Angle, double Reach, double Size, bool White) ConfettiParticle(int index)
+    {
+        var random = new Random(index * 7919 + 13);
+        var angle = (index + (random.NextDouble() - 0.5) * 0.6) / ConfettiCount * 2 * Math.PI;
+        return (angle, 0.8 + random.NextDouble() * 0.2, 0.05 + random.NextDouble() * 0.05, random.Next(3) == 0);
+    }
+
+    /// <summary>
+    /// How far from the cell's centre a particle flying at <paramref name="angle"/> may get: the edge of the glow window
+    /// (the cell grown by 90 % of the margin <paramref name="margin"/> on every side), so it never spreads onto the neighbours.
+    /// </summary>
+    internal static double ConfettiMaxRadius(double angle, double width, double height, double margin)
+    {
+        double half(double side) => side / 2 + margin * 0.9;
+        var cos = Math.Abs(Math.Cos(angle));
+        var sin = Math.Abs(Math.Sin(angle));
+        var rx = cos < 1e-9 ? double.PositiveInfinity : half(width) / cos;
+        var ry = sin < 1e-9 ? double.PositiveInfinity : half(height) / sin;
+        return Math.Min(rx, ry);
+    }
+
+    /// <summary>Confetti burst: a bright ring that eases down each burst, with squares flying out from the cell's centre.</summary>
+    public static UIElement BuildConfettiBurst(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        var border = CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.9, 1);
+        Place(canvas, border, m, m);
+        var ease = new DoubleAnimation(1, 0.35, ConfettiBurstLength) { RepeatBehavior = RepeatBehavior.Forever, SpeedRatio = speed };
+        Timeline.SetDesiredFrameRate(ease, AlertAnimations.FrameRate);
+        border.BeginAnimation(UIElement.OpacityProperty, ease);
+
+        var bits = new Canvas { IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = Math.Max(2, ring), Opacity = 0.8 } };
+        canvas.Children.Add(bits);
+        var cell = Math.Min(w, h);
+        for (var i = 0; i < ConfettiCount; i++)
+        {
+            var (angle, reach, sizeShare, white) = ConfettiParticle(i);
+            var size = Math.Max(2, cell * sizeShare);
+            var start = cell * 0.4;
+            var end = Math.Max(start, ConfettiMaxRadius(angle, w, h, m) * reach - size);
+            var fly = new TranslateTransform(Math.Cos(angle) * start, Math.Sin(angle) * start);
+            var bit = new Rectangle
+            {
+                Width = size, Height = size, Fill = new SolidColorBrush(white ? Colors.White : Lighten(c, 0.2)),
+                RenderTransform = fly, Opacity = 0,
+            };
+            Canvas.SetLeft(bit, m + w / 2 - size / 2);
+            Canvas.SetTop(bit, m + h / 2 - size / 2);
+            bits.Children.Add(bit);
+            var outward = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            var x = new DoubleAnimation(Math.Cos(angle) * start, Math.Cos(angle) * end, ConfettiBurstLength) { RepeatBehavior = RepeatBehavior.Forever, SpeedRatio = speed, EasingFunction = outward };
+            var y = new DoubleAnimation(Math.Sin(angle) * start, Math.Sin(angle) * end, ConfettiBurstLength) { RepeatBehavior = RepeatBehavior.Forever, SpeedRatio = speed, EasingFunction = outward };
+            var fade = new DoubleAnimation(1, 0, ConfettiBurstLength) { RepeatBehavior = RepeatBehavior.Forever, SpeedRatio = speed };
+            foreach (var a in new Timeline[] { x, y, fade })
+            {
+                Timeline.SetDesiredFrameRate(a, AlertAnimations.FrameRate);
+            }
+            fly.BeginAnimation(TranslateTransform.XProperty, x);
+            fly.BeginAnimation(TranslateTransform.YProperty, y);
+            bit.BeginAnimation(UIElement.OpacityProperty, fade);
+        }
+        return canvas;
+    }
+
     /// <summary>A repeating key-frame animation sampled from <paramref name="value"/> over one <paramref name="period"/>.</summary>
-    internal static DoubleAnimationUsingKeyFrames Sampled(TimeSpan period, int samples, Func<TimeSpan, double> value, TimeSpan? begin = null)
+    internal static DoubleAnimationUsingKeyFrames Sampled(TimeSpan period, int samples, Func<TimeSpan, double> value, TimeSpan? begin = null, double speed = 1)
     {
         var animation = new DoubleAnimationUsingKeyFrames
         {
             Duration = period,
             RepeatBehavior = RepeatBehavior.Forever,
-            BeginTime = begin ?? TimeSpan.Zero,
+            BeginTime = (begin ?? TimeSpan.Zero) / speed,
+            SpeedRatio = speed,
         };
         Timeline.SetDesiredFrameRate(animation, AlertAnimations.FrameRate);
         for (var k = 0; k <= samples; k++)

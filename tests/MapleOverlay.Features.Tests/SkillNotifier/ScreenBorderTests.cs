@@ -39,6 +39,86 @@ public class ScreenBorderTests
     }
 
     [Fact]
+    public void The_motion_speed_goes_into_the_look_as_a_multiple()
+    {
+        var skill = _module.Settings.AddSkill("A")!;
+        skill.BorderGlow = true;
+        skill.BorderOnSkipOnly = false;
+        skill.BorderMotion = ScreenGlowMotion.Swell;
+        skill.BorderMotionSpeed = 150;
+
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        var look = Assert.Single(_alerts.BorderLooks);
+        Assert.Equal(ScreenGlowMotion.Swell, look.Motion);
+        Assert.Equal(1.5, look.Speed);
+    }
+
+    [Fact]
+    public void The_motion_speed_starts_at_100_percent_stays_in_range_and_new_skills_and_resets_follow_the_defaults()
+    {
+        var settings = _module.Settings;
+        Assert.Equal(100, settings.ScreenGlowMotionSpeed);
+        Assert.Equal(100, settings.AddSkill("A")!.BorderMotionSpeed);
+
+        settings.ScreenGlowMotionSpeed = 200;
+        var skill = settings.AddSkill("B")!;
+        Assert.Equal(200, skill.BorderMotionSpeed);
+
+        skill.BorderMotionSpeed = 5000;
+        Assert.Equal(WatchedSkill.MaxBorderMotionSpeed, skill.BorderMotionSpeed);
+        skill.BorderMotionSpeed = 1;
+        Assert.Equal(WatchedSkill.MinBorderMotionSpeed, skill.BorderMotionSpeed);
+        settings.ResetScreenGlow(skill);
+        Assert.Equal(200, skill.BorderMotionSpeed);
+
+        settings.ScreenGlowMotionSpeed = 0;
+        Assert.Equal(WatchedSkill.MinBorderMotionSpeed, settings.ScreenGlowMotionSpeed);
+    }
+
+    [Fact]
+    public void Only_the_repeating_motions_have_a_speed_to_set()
+    {
+        var skill = _module.Settings.AddSkill("A")!;
+        var shown = new List<string?>();
+        skill.PropertyChanged += (_, e) => shown.Add(e.PropertyName);
+
+        foreach (var (motion, repeats) in new[]
+        {
+            (ScreenGlowMotion.Steady, false), (ScreenGlowMotion.Ramp, false), (ScreenGlowMotion.Pulse, true),
+            (ScreenGlowMotion.Heartbeat, true), (ScreenGlowMotion.Swell, true), (ScreenGlowMotion.Wander, true),
+        })
+        {
+            skill.BorderMotion = motion;
+            Assert.Equal(repeats, skill.BorderMotionRepeats);
+        }
+        Assert.Contains(nameof(WatchedSkill.BorderMotionRepeats), shown);
+    }
+
+    [Theory]
+    [InlineData("{\"BorderMotion\":3}")]
+    [InlineData("{\"BorderMotion\":\"DoubleFlash\"}")]
+    public void A_saved_double_flash_loads_as_steady_and_the_other_motions_keep_their_numbers(string json)
+    {
+        var skill = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(json)!;
+        Assert.Equal(ScreenGlowMotion.Steady, skill.BorderMotion);
+
+        Assert.Equal(4, (int)ScreenGlowMotion.Ramp);
+        Assert.Equal(2, (int)ScreenGlowMotion.Heartbeat);
+        Assert.False(Enum.IsDefined((ScreenGlowMotion)3));
+    }
+
+    [Fact]
+    public void The_motion_speed_is_saved_and_an_old_file_without_it_loads_at_100_percent()
+    {
+        var skill = new WatchedSkill { BorderMotionSpeed = 175 };
+        var back = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(System.Text.Json.JsonSerializer.Serialize(skill))!;
+        Assert.Equal(175, back.BorderMotionSpeed);
+
+        Assert.Equal(100, System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{}")!.BorderMotionSpeed);
+    }
+
+    [Fact]
     public void The_screen_glow_until_used_limit_defaults_to_10_seconds_and_new_skills_and_resets_follow_it()
     {
         var settings = _module.Settings;
