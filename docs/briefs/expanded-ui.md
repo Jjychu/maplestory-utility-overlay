@@ -1,6 +1,6 @@
 # Expanded UI support
 
-_Agreed 2026-12-15. In progress: the game area type and the capture side are built (see the Decisions table, 2026-12-16)._
+_Agreed 2026-12-15. Built and checked in game by the maintainer on 2026-12-16 (see the Decisions table, 2026-12-16 rows)._
 
 - **Goal:** the app works when the game window is dragged bigger than the game scene ("expanded UI"). Detection, calibration, alerts and layout treat the scene as the game, not the whole client area.
 - **Approach:**
