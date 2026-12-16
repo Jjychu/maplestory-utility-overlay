@@ -726,6 +726,8 @@ internal sealed class SummonPreview : IGlowPreviewChoice
 
     public double GlowIntensity => _alerts.GlowDefaults.Intensity;
 
+    public int GlowSpeedPercent => _alerts.GlowDefaults.SpeedPercent;
+
     public void Attach()
     {
         if (!_attached)

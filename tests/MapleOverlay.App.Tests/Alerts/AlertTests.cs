@@ -668,9 +668,24 @@ public class AlertWindowAndSettingsViewTests
             view.GlowStopFade.Value = 0;
 
             Assert.Equal(("2.5 s", "0 ms"), (view.GlowLengthValue.Text, view.GlowStopFadeValue.Text));
+            PumpUntilSlidersRest();
             var saved = settings.Get<AlertSettings>();
             Assert.Equal((2500, 0), (saved.FlashMilliseconds, saved.GlowStopFadeMilliseconds));
         });
+    }
+
+    /// <summary>Lets the dispatcher run for a moment, so the sliders' delayed saves (250 ms after the last step) happen.</summary>
+    private static void PumpUntilSlidersRest()
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
     }
 
     [Fact]
@@ -683,6 +698,7 @@ public class AlertWindowAndSettingsViewTests
             Assert.False(view.Undo.IsEnabled);
 
             view.FlashMilliseconds.Value = 2500;
+            PumpUntilSlidersRest(); // a slider saves once it has rested
             Assert.True(view.Undo.IsEnabled);
             view.Undo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 

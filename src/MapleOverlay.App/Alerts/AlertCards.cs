@@ -9,6 +9,7 @@ using MapleOverlay.App.Settings;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.SkillNotifier;
 
 namespace MapleOverlay.App.Alerts;
 
@@ -185,7 +186,7 @@ internal sealed class BannerSettingsCard : AlertCard
         var placementRow = new DockPanel { Children = { Edit, Placement } };
 
         BannerSeconds = Slider(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
-        BannerSeconds.ValueChanged += (_, _) => Save(s => s.BannerSeconds = BannerSeconds.Value);
+        BannerSeconds.Rested(() => Save(s => s.BannerSeconds = BannerSeconds.Value), () => Loading);
 
         CombineBox = Choice(CombineChoices, "What happens when a banner for another skill appears while one is showing.");
         CombineBox.SelectionChanged += (_, _) => Save(s => s.BannerCombine = CombineBox.SelectedValue is BannerCombine c ? c : s.BannerCombine);
@@ -308,6 +309,8 @@ internal sealed class BannerSettingsCard : AlertCard
 
 internal sealed class GlowSettingsCard : AlertCard
 {
+    private int? _drawnSpeed;
+    private DelayedRedraw? _speedRedraw;
     private readonly Canvas _preview = new() { Width = 120, Height = 90, HorizontalAlignment = HorizontalAlignment.Center };
 
     private readonly IGlowDefaultsChoice? _skillDefaults;
@@ -329,18 +332,19 @@ internal sealed class GlowSettingsCard : AlertCard
         GlowStyleBox.SelectionChanged += (_, _) => Save(s => s.GlowStyle = GlowStyleBox.SelectedValue is GlowStyle g ? g : s.GlowStyle);
 
         FlashMilliseconds = Slider(AlertSettings.MinFlashMilliseconds, AlertSettings.MaxFlashMilliseconds, 50, "How long a glow lasts.");
-        FlashMilliseconds.ValueChanged += (_, _) => Save(s => s.FlashMilliseconds = (int)FlashMilliseconds.Value);
+        FlashMilliseconds.Rested(() => Save(s => s.FlashMilliseconds = (int)FlashMilliseconds.Value), () => Loading);
         FlashIntensity = Slider(0.1, 1, 0.05, "How solid the glow is at its brightest.");
-        FlashIntensity.ValueChanged += (_, _) => Save(s => s.FlashIntensity = FlashIntensity.Value);
+        FlashIntensity.Rested(() => Save(s => s.FlashIntensity = FlashIntensity.Value), () => Loading);
 
         const string stopFadeToolTip =
             "How fast a glow disappears when it is stopped early, above all when you use the skill. 0 is instant. "
             + "Noticing that you used the skill takes a couple of captured frames (about 0.13 s) on top of this.";
         GlowStopFade = Slider(0, AlertSettings.MaxGlowStopFadeMilliseconds, 10, stopFadeToolTip);
-        GlowStopFade.ValueChanged += (_, _) => Save(s => s.GlowStopFadeMilliseconds = (int)GlowStopFade.Value);
+        GlowStopFade.Rested(() => Save(s => s.GlowStopFadeMilliseconds = (int)GlowStopFade.Value), () => Loading);
 
         GlowSpeed = Slider(AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent, 5, "How fast the moving glow styles go. The soft glow does not move.");
-        GlowSpeed.ValueChanged += (_, _) => Save(s => s.GlowSpeedPercent = (int)GlowSpeed.Value);
+        // Saved once the slider rests: every step would rewrite the settings file and redraw the page.
+        GlowSpeed.Rested(() => Save(s => s.GlowSpeedPercent = (int)GlowSpeed.Value), () => Loading);
 
         var defaults = new AlertSettings();
         Reset = SettingsUi.Button(
@@ -367,9 +371,10 @@ internal sealed class GlowSettingsCard : AlertCard
 
         var speedValue = new TextBlock { Text = $"{(int)GlowSpeed.Value}%", MinWidth = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         GlowSpeed.ValueChanged += (_, _) => speedValue.Text = $"{(int)GlowSpeed.Value}%";
-        GlowSpeed.Width = 90;
-        GlowSpeed.Margin = new Thickness(8, 0, 4, 0);
-        var styleRow = LabelRow("Style", new StackPanel { Orientation = Orientation.Horizontal, Children = { GlowStyleBox, GlowSpeed, speedValue } });
+        GlowSpeed.Width = 60;
+        GlowSpeed.Margin = new Thickness(4, 0, 4, 0);
+        var speedLabel = new TextBlock { Text = "Speed", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var styleRow = LabelRow("Style", new StackPanel { Orientation = Orientation.Horizontal, Children = { GlowStyleBox, speedLabel, GlowSpeed, speedValue } });
         var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
         var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
         var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
@@ -429,6 +434,7 @@ internal sealed class GlowSettingsCard : AlertCard
             else
             {
                 // The preview's loops run for ever: stop them while the page is away.
+                _speedRedraw?.Cancel();
                 GlowPreview.Clear(_preview);
             }
         };
@@ -478,7 +484,7 @@ internal sealed class GlowSettingsCard : AlertCard
         var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
         var stops = Choices("Lasts", "Set time", "Until used", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
         var limit = Slider(1, 60, 1, "Stops at the latest after this long, in case the use wasn't seen.");
-        limit.ValueChanged += (_, _) => own.GlowUntilUsedLimitSeconds = (int)limit.Value;
+        limit.Rested(() => own.GlowUntilUsedLimitSeconds = (int)limit.Value);
         var limitRow = SliderRow("At most", limit, v => $"{(int)v} s", out _);
         if (applyToAll is not null)
         {
@@ -620,7 +626,21 @@ internal sealed class GlowSettingsCard : AlertCard
     /// <summary>A sample cell with the chosen glow around it, at the chosen strength.</summary>
     private void DrawPreview(AlertSettings value)
     {
-        GlowPreview.Draw(_preview, value.GlowStyle, ColorOf(_skillDefaults), value.FlashIntensity);
+        // A speed change is drawn once the slider rests (or after a second of dragging): redrawing on every step costs CPU.
+        if (_drawnSpeed is { } drawn && drawn != value.GlowSpeedPercent)
+        {
+            _speedRedraw ??= new DelayedRedraw(() => DrawPreview(Current, now: true));
+            _speedRedraw.Request();
+            return;
+        }
+        DrawPreview(value, now: true);
+    }
+
+    private void DrawPreview(AlertSettings value, bool now)
+    {
+        _speedRedraw?.Cancel();
+        _drawnSpeed = value.GlowSpeedPercent;
+        GlowPreview.Draw(_preview, value.GlowStyle, ColorOf(_skillDefaults), value.FlashIntensity, value.GlowSpeedPercent / 100.0);
     }
 }
 
@@ -628,6 +648,7 @@ internal sealed class GlowSettingsCard : AlertCard
 internal sealed class GlowPreview : Canvas
 {
     private readonly IGlowPreviewChoice _choice;
+    private readonly DelayedRedraw _speedRedraw;
 
     public GlowPreview(IGlowPreviewChoice choice)
     {
@@ -635,6 +656,13 @@ internal sealed class GlowPreview : Canvas
         Width = 120;
         Height = 90;
         ClipToBounds = true;
+        _speedRedraw = new DelayedRedraw(() =>
+        {
+            if (IsVisible)
+            {
+                Redraw();
+            }
+        });
 
         // Subscribed only while shown: what is edited outlives every copy of the preview.
         Loaded += (_, _) =>
@@ -646,6 +674,7 @@ internal sealed class GlowPreview : Canvas
         Unloaded += (_, _) =>
         {
             _choice.PropertyChanged -= OnChanged;
+            _speedRedraw.Cancel();
             Clear(this);
         };
         // The animations loop for ever, so draw only while the preview can be seen (a collapsed tab or page is not).
@@ -676,14 +705,23 @@ internal sealed class GlowPreview : Canvas
         {
             Redraw();
         }
+        else if (e.PropertyName is nameof(IGlowPreviewChoice.GlowSpeedPercent))
+        {
+            _speedRedraw.Request();
+        }
     }
 
-    private void Redraw() => Draw(
-        this, _choice.GlowStyle ?? Core.Alerts.GlowStyle.SoftGlow,
-        AlertColor.ParseOr(_choice.GlowColor, AlertColor.DefaultGlow), _choice.GlowIntensity);
-
-    internal static void Draw(Canvas canvas, GlowStyle style, AlertColor color, double intensity)
+    private void Redraw()
     {
+        _speedRedraw.Cancel();
+        Draw(
+        this, _choice.GlowStyle ?? Core.Alerts.GlowStyle.SoftGlow,
+        AlertColor.ParseOr(_choice.GlowColor, AlertColor.DefaultGlow), _choice.GlowIntensity, _choice.GlowSpeedPercent / 100.0);
+    }
+
+    internal static void Draw(Canvas canvas, GlowStyle style, AlertColor color, double intensity, double speed = 1)
+    {
+        AlertAnimations.Stop(canvas);
         canvas.Children.Clear();
         var cell = new ClientRect(40, 25, 40, 40);
         var square = new Border
@@ -705,7 +743,7 @@ internal sealed class GlowPreview : Canvas
             Width = glow.Bounds.Width,
             Height = glow.Bounds.Height,
             Opacity = intensity,
-            Children = { FlashService.BuildVisual(style, color, glow, cell, 1) },
+            Children = { FlashService.BuildVisual(style, color, glow, cell, 1, speed) },
         };
         Canvas.SetLeft(visual, glow.Bounds.X);
         Canvas.SetTop(visual, glow.Bounds.Y);
