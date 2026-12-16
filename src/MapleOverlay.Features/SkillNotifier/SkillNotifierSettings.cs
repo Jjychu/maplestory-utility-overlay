@@ -1003,10 +1003,10 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public const int DefaultGlowUntilUsedLimitSeconds = 60;
 
     /// <summary>Range of the safety limit, in seconds.</summary>
-    public const int MinGlowUntilUsedLimitSeconds = 5;
+    public const int MinGlowUntilUsedLimitSeconds = 1;
 
     /// <inheritdoc cref="MinGlowUntilUsedLimitSeconds"/>
-    public const int MaxGlowUntilUsedLimitSeconds = 180;
+    public const int MaxGlowUntilUsedLimitSeconds = 60;
 
     /// <summary>At most this many presets.</summary>
     public const int MaxPresets = 8;

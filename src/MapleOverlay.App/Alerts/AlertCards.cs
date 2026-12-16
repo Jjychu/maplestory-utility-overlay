@@ -477,7 +477,7 @@ internal sealed class GlowSettingsCard : AlertCard
         colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 78) { VerticalAlignment = VerticalAlignment.Center });
         var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
         var stops = Choices("Lasts", "Set time", "Until used", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
-        var limit = Slider(5, 180, 5, "Stops at the latest after this long, in case the use wasn't seen.");
+        var limit = Slider(1, 60, 1, "Stops at the latest after this long, in case the use wasn't seen.");
         limit.ValueChanged += (_, _) => own.GlowUntilUsedLimitSeconds = (int)limit.Value;
         var limitRow = SliderRow("At most", limit, v => $"{(int)v} s", out _);
         if (applyToAll is not null)

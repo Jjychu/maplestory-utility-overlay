@@ -396,7 +396,7 @@ public class SkillNotifierModuleTests
 
         _alerts.DefaultGlowStyle = GlowStyle.Radiate;
         _alerts.GlowDefaults = new GlowTuning(4000, 1, 0);
-        _module.Settings.GlowUntilUsedLimitSeconds = 90;
+        _module.Settings.GlowUntilUsedLimitSeconds = 55;
         var second = _module.Settings.AddSkill("Second")!;
         second.GlowUntilUsed = true;
         _images.Set(first.Id, Cell(CellR));
@@ -407,7 +407,7 @@ public class SkillNotifierModuleTests
 
         Assert.Equal(new GlowStyle?[] { GlowStyle.Orbit, GlowStyle.Radiate }, _alerts.GlowStyles);
         Assert.Equal(new GlowTuning?[] { new(1500, 0.5, 200), new(4000, 1, 0) }, _alerts.GlowTunings);
-        Assert.Equal(new TimeSpan?[] { null, TimeSpan.FromSeconds(90) }, _alerts.GlowLengths);
+        Assert.Equal(new TimeSpan?[] { null, TimeSpan.FromSeconds(55) }, _alerts.GlowLengths);
         var saved = _section.Get<SkillNotifierSettings>().Skills; // stored in the skill's own entry
         Assert.Equal((1500, 30, true), (saved[0].GlowMilliseconds, saved[0].GlowUntilUsedSeconds, saved[0].HasOwnGlow));
     }
