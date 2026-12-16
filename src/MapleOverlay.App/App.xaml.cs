@@ -31,6 +31,7 @@ public partial class App : Application
 {
     private ModuleRegistry? _modules;
     private IGameWindowTracker? _gameWindow;
+    private GameAreaStore? _gameArea;
     private FocusGatedGameWindowTracker? _overlayGate;
     private OverlayController? _overlay;
     private TrayIcon? _tray;
@@ -125,11 +126,12 @@ public partial class App : Application
         // Capture -> detectors -> event bus -> modules. The pipeline's tracker follows the real game window
         // (polled every 250 ms) and reports on the UI thread; capture starts once the game is visible and calibrated.
         _profiles = new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory);
+        _gameArea = new GameAreaStore(Settings.Global(GameAreaSettings.SectionKey));
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
-            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns);
+            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current);
         _gameWindow = _pipeline.GameWindow;
-        _screenshots = new GameScreenshotSource(clock);
+        _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
         _quickslots = new QuickslotService(barSettings, calibrationSettings, _profiles, _gameWindow, _screenshots);
         _quickslots.SetupRequested = ShowBarSetup;
@@ -167,9 +169,18 @@ public partial class App : Application
             ]);
         var actions = new AppActions(StartEditLayout, ShowCalibration, (stepId, redraw) =>
         {
-            ShowCalibration();
-            _returnToSkillsAfterCalibration = true; // a picture changed from the settings goes back there when done
-            _calibrationWindow?.StartAt(stepId, redraw);
+            OpenAtStep();
+
+            // The game-area step may come first, so the wizard only exists once that is done.
+            async void OpenAtStep()
+            {
+                await ShowCalibrationAsync();
+                if (_calibrationWindow is not null)
+                {
+                    _returnToSkillsAfterCalibration = true; // a picture changed from the settings goes back there when done
+                    _calibrationWindow.StartAt(stepId, redraw);
+                }
+            }
         });
         IEditLayoutItem[] bannerItems =
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem }.OfType<IEditLayoutItem>()];
@@ -510,19 +521,13 @@ public partial class App : Application
             ShowCalibration);
 
         // Only when the client size changes (or the game comes back): the check reads the profile from disk, and
-        // the tracker also reports every move of the game window.
+        // the tracker also reports every move of the game window. A size only counts once it has stopped changing,
+        // so the question doesn't come up while the player is still dragging the window.
         PixelSize? lastSize = null;
-        async void Check(GameWindowState state)
+        var settle = new SettleDebouncer<PixelSize>(_clock ?? new SystemClock(), SizeSettleTime);
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        async void CheckSettled(PixelSize size)
         {
-            if (state.Status == GameWindowStatus.NotFound)
-            {
-                lastSize = null;
-            }
-            if (!state.CanOverlay)
-            {
-                return;
-            }
-            var size = new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height);
             if (size != lastSize)
             {
                 lastSize = size;
@@ -531,9 +536,44 @@ public partial class App : Application
             }
         }
 
-        gameWindow.Changed += (_, state) => Dispatcher.BeginInvoke(() => Check(state));
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => Check(gameWindow.State));
+        timer.Tick += (_, _) =>
+        {
+            if (settle.TryTakeSettled() is { } size)
+            {
+                CheckSettled(size);
+            }
+            if (!settle.IsPending)
+            {
+                timer.Stop();
+            }
+        };
+
+        void Observe(GameWindowState state)
+        {
+            if (state.Status == GameWindowStatus.NotFound)
+            {
+                lastSize = null;
+                settle.Reset();
+                timer.Stop();
+                return;
+            }
+            if (!state.CanOverlay)
+            {
+                return;
+            }
+            settle.Observe(new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height));
+            if (settle.IsPending && !timer.IsEnabled)
+            {
+                timer.Start();
+            }
+        }
+
+        gameWindow.Changed += (_, state) => Dispatcher.BeginInvoke(() => Observe(state));
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => Observe(gameWindow.State));
     }
+
+    /// <summary>How long the game's size must stay the same before the calibration question may come up.</summary>
+    internal static readonly TimeSpan SizeSettleTime = TimeSpan.FromSeconds(1.5);
 
     /// <summary>At a resolution with no known UI size, reads it off the quickslot bar.</summary>
     private async Task ReadUiScale(PixelSize size)
@@ -612,9 +652,35 @@ public partial class App : Application
         CalibrationRequirementsCollector.Collect(
             (_modules?.Modules ?? []).Where(m => _overlay?.IsEnabled(m.Id) ?? true));
 
-    /// <summary>Opens the calibration wizard, or brings it to the front if it is already open.</summary>
-    internal void ShowCalibration()
+    private bool _askingGameArea;
+
+    /// <summary>
+    /// Opens the calibration wizard, or brings it to the front if it is already open. When the game window is bigger than
+    /// the game (expanded UI), the game-area step comes first (<see cref="AskGameAreaAsync"/>).
+    /// </summary>
+    internal async void ShowCalibration() => await ShowCalibrationAsync();
+
+    /// <summary><see cref="ShowCalibration"/>, finished once the wizard is open.</summary>
+    private async Task ShowCalibrationAsync()
     {
+        if (_calibrationWindow is not null)
+        {
+            WindowOrder.BringToFront(_calibrationWindow);
+            return;
+        }
+        if (_askingGameArea)
+        {
+            return;
+        }
+        _askingGameArea = true;
+        try
+        {
+            await AskGameAreaAsync();
+        }
+        finally
+        {
+            _askingGameArea = false;
+        }
         if (_calibrationWindow is not null)
         {
             WindowOrder.BringToFront(_calibrationWindow);
@@ -624,7 +690,7 @@ public partial class App : Application
             _profiles ??= new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory),
             Settings!.Global(CalibrationSettings.SectionKey),
             EnabledRequirements,
-            new GameScreenshotSource(_clock ?? new SystemClock()));
+            new GameScreenshotSource(_clock ?? new SystemClock(), () => _gameArea?.Current));
         _calibrationWindow.Topmost = true; // stays over the game while the player works with both
         _calibrationWindow.Closed += (_, _) =>
         {
@@ -638,6 +704,44 @@ public partial class App : Application
         _calibrationWindow.Saved += (_, _) => OnProfilesChanged();
         _calibrationWindow.Show();
         WindowOrder.BringToFront(_calibrationWindow);
+    }
+
+    /// <summary>
+    /// Shows the game-area step when the running game's window is bigger than any game size. Does nothing when the game can't be
+    /// captured (the wizard can still load a PNG) or the window already is a game size, where a leftover area is dropped.
+    /// Cancelling leaves the saved area as it was.
+    /// </summary>
+    private async Task AskGameAreaAsync()
+    {
+        // Without a visible game the grab would only time out (seconds), and the wizard can still load a PNG.
+        if (_gameArea is null || _screenshots is not GameScreenshotSource source || _gameWindow?.State.CanOverlay != true)
+        {
+            return;
+        }
+        TemplateImage whole;
+        try
+        {
+            whole = await source.GrabWholeWindowAsync(CancellationToken.None);
+        }
+        catch (ScreenshotException)
+        {
+            return;
+        }
+        if (!GameAreaEditor.IsNeeded(whole.Width, whole.Height))
+        {
+            if (_gameArea.Current is not null)
+            {
+                _gameArea.Set(null);
+            }
+            return;
+        }
+        var window = new GameAreaWindow(whole, _gameArea.Current);
+        window.ShowDialog();
+        if (!window.Cancelled)
+        {
+            _gameArea.Set(window.Result);
+            OnProfilesChanged(); // the game's size, and with it the profile, may have changed
+        }
     }
 
     private OverlayController StartOverlay(

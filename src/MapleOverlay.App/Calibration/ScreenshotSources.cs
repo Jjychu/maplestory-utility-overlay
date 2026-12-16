@@ -34,7 +34,7 @@ internal interface IFrameStreamSource
 /// Grabs one frame with the capture service (T2): finds the game window, waits for a frame, stops again.
 /// The overlay is not in the frame (the game window alone is captured), and nothing is sent to the game.
 /// </summary>
-internal sealed class GameScreenshotSource(IClock clock) : IScreenshotSource, IFrameStreamSource
+internal sealed class GameScreenshotSource(IClock clock, Func<GameArea?>? gameArea = null) : IScreenshotSource, IFrameStreamSource
 {
     /// <summary>Recording takes every frame it can: the moment an icon has no number yet can be very short.</summary>
     internal const double RecordingFramesPerSecond = CaptureOptions.MaxFramesPerSecond;
@@ -45,7 +45,7 @@ internal sealed class GameScreenshotSource(IClock clock) : IScreenshotSource, IF
     /// </summary>
     public IDisposable Start(Action<CapturedFrame> onFrame)
     {
-        var capture = new GameCapture(new CaptureOptions { FramesPerSecond = RecordingFramesPerSecond }, clock);
+        var capture = new GameCapture(new CaptureOptions { FramesPerSecond = RecordingFramesPerSecond }, clock, gameArea);
         capture.Service.FrameCaptured += (_, frame) => onFrame(frame);
         // Windows' default timer wakes about every 15.6 ms, which holds a 60 fps loop to roughly 35.
         var fineTimer = TimeBeginPeriod(TimerMilliseconds) == 0;
@@ -106,9 +106,15 @@ internal sealed class GameScreenshotSource(IClock clock) : IScreenshotSource, IF
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(6);
 
-    public async Task<TemplateImage> GrabGameAsync(CancellationToken cancellationToken)
+    /// <summary>The game: the scene alone when a game area is saved (expanded UI), else the whole client area.</summary>
+    public Task<TemplateImage> GrabGameAsync(CancellationToken cancellationToken) => GrabAsync(gameArea, cancellationToken);
+
+    /// <summary>The whole client area, extra space included: what the player draws the game area on.</summary>
+    public Task<TemplateImage> GrabWholeWindowAsync(CancellationToken cancellationToken) => GrabAsync(null, cancellationToken);
+
+    private async Task<TemplateImage> GrabAsync(Func<GameArea?>? area, CancellationToken cancellationToken)
     {
-        using var capture = new GameCapture(new CaptureOptions { FramesPerSecond = 5 }, clock);
+        using var capture = new GameCapture(new CaptureOptions { FramesPerSecond = 5 }, clock, area);
         var first = new TaskCompletionSource<TemplateImage>(TaskCreationOptions.RunContinuationsAsynchronously);
         capture.Service.FrameCaptured += (_, frame) =>
             first.TrySetResult(TemplateImage.FromFrame(frame, new PixelRect(0, 0, frame.Width, frame.Height)));

@@ -56,6 +56,18 @@ internal sealed class MagnifierView : FrameworkElement
         set { _box = value; InvalidateVisual(); }
     }
 
+    /// <summary>
+    /// Pixels to show across, instead of fitting the box. For a box much bigger than the view (the game area), where fitting it
+    /// would zoom out too far to see single pixels. Null fits the box.
+    /// </summary>
+    public int? FixedSpan
+    {
+        get => _fixedSpan;
+        set { _fixedSpan = value; InvalidateVisual(); }
+    }
+
+    private int? _fixedSpan;
+
     protected override void OnRender(DrawingContext dc)
     {
         var size = Width;
@@ -65,7 +77,7 @@ internal sealed class MagnifierView : FrameworkElement
             return;
         }
         // Show the whole box and a margin when there is one, but never fewer than 24 pixels across.
-        var span = MagnifierMath.PixelSpan(_box);
+        var span = _fixedSpan ?? MagnifierMath.PixelSpan(_box);
         var cell = MagnifierMath.CellSize(span, size);
         var n = (int)Math.Floor(size / cell); // pixels across the view
         var left = _center.X - n / 2;
