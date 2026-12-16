@@ -31,7 +31,7 @@ public class SettingsLayoutTests
                 "Found, 1920×1080", false, "Missing: Buff bar, Fatal icon", true,
                 [new CalibrationItem("Buff bar", false, false), new CalibrationItem("Buff favorites", false, true)],
                 "Default ratio, right aligned, 15 columns", true, true, "Paused: the game is not calibrated", "Ctrl + /"),
-            new HomeActions(() => { }, () => { }, _ => { }, () => { }, () => { }))));
+            new HomeActions(() => { }, () => { }, () => { }, () => { }))));
     }
 
     [Fact]

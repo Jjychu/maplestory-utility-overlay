@@ -392,7 +392,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             summon.Icon = icon;
             summon.IsMissing = summon.Enabled && icon is null;
             summon.Status = !summon.Enabled ? "Off"
-                : icon is null ? "Not calibrated yet"
+                : icon is null ? "Not calibrated yet (or the game was minimized when the app started)"
                 : $"Warns at {string.Join(", ", summon.WarnTimes)} s";
         }
     }

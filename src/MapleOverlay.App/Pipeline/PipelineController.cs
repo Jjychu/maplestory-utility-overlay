@@ -88,6 +88,9 @@ internal sealed class PipelineController : IDisposable
         Apply();
     }
 
+    /// <summary>The start/stop switch was flipped (tray, quick menu or the Home page).</summary>
+    public event EventHandler? EnabledChanged;
+
     /// <summary>Tray start/stop.</summary>
     public void SetEnabled(bool enabled)
     {
@@ -97,6 +100,7 @@ internal sealed class PipelineController : IDisposable
         }
         IsEnabled = enabled;
         Apply();
+        EnabledChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Builds the detectors again from the saved profile (call after the wizard saves one).</summary>
