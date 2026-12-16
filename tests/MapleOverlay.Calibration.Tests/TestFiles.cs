@@ -28,7 +28,7 @@ internal sealed class TempDirectory : IDisposable
 /// <summary>Paths to files checked into the repo (golden screenshots, dev profile definitions).</summary>
 internal static class RepoFiles
 {
-    private static readonly Lazy<string> Root = new(() =>
+    private static readonly Lazy<string> RootPath = new(() =>
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
@@ -40,9 +40,11 @@ internal static class RepoFiles
         throw new InvalidOperationException("Can't find the repo root (MapleOverlay.sln) above the test output folder.");
     });
 
-    public static string Screenshot(string fileName) => Path.Combine(Root.Value, "tests", "fixtures", "screenshots", fileName);
+    public static string Root => RootPath.Value;
 
-    public static string DevProfile(string fileName) => Path.Combine(Root.Value, "dev", "calibration-profiles", fileName);
+    public static string Screenshot(string fileName) => Path.Combine(RootPath.Value, "tests", "fixtures", "screenshots", fileName);
+
+    public static string DevProfile(string fileName) => Path.Combine(RootPath.Value, "dev", "calibration-profiles", fileName);
 }
 
 /// <summary>Small synthetic images for tests.</summary>
