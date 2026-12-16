@@ -512,19 +512,13 @@ public partial class App : Application
             ShowCalibration);
 
         // Only when the client size changes (or the game comes back): the check reads the profile from disk, and
-        // the tracker also reports every move of the game window.
+        // the tracker also reports every move of the game window. A size only counts once it has stopped changing,
+        // so the question doesn't come up while the player is still dragging the window.
         PixelSize? lastSize = null;
-        async void Check(GameWindowState state)
+        var settle = new SettleDebouncer<PixelSize>(_clock ?? new SystemClock(), SizeSettleTime);
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        async void CheckSettled(PixelSize size)
         {
-            if (state.Status == GameWindowStatus.NotFound)
-            {
-                lastSize = null;
-            }
-            if (!state.CanOverlay)
-            {
-                return;
-            }
-            var size = new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height);
             if (size != lastSize)
             {
                 lastSize = size;
@@ -533,9 +527,44 @@ public partial class App : Application
             }
         }
 
-        gameWindow.Changed += (_, state) => Dispatcher.BeginInvoke(() => Check(state));
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => Check(gameWindow.State));
+        timer.Tick += (_, _) =>
+        {
+            if (settle.TryTakeSettled() is { } size)
+            {
+                CheckSettled(size);
+            }
+            if (!settle.IsPending)
+            {
+                timer.Stop();
+            }
+        };
+
+        void Observe(GameWindowState state)
+        {
+            if (state.Status == GameWindowStatus.NotFound)
+            {
+                lastSize = null;
+                settle.Reset();
+                timer.Stop();
+                return;
+            }
+            if (!state.CanOverlay)
+            {
+                return;
+            }
+            settle.Observe(new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height));
+            if (settle.IsPending && !timer.IsEnabled)
+            {
+                timer.Start();
+            }
+        }
+
+        gameWindow.Changed += (_, state) => Dispatcher.BeginInvoke(() => Observe(state));
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => Observe(gameWindow.State));
     }
+
+    /// <summary>How long the game's size must stay the same before the calibration question may come up.</summary>
+    internal static readonly TimeSpan SizeSettleTime = TimeSpan.FromSeconds(1.5);
 
     /// <summary>At a resolution with no known UI size, reads it off the quickslot bar.</summary>
     private async Task ReadUiScale(PixelSize size)
