@@ -15,7 +15,7 @@
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Calibrate" Style="{DynamicResource Primary}" VerticalAlignment="Center"
                         Margin="10,0,0,0" Click="OnCalibrateClick" />
-                <TextBlock Text="The Fatal icon isn't calibrated for this game size, so it can't be seen." TextWrapping="Wrap"
+                <TextBlock Text="The Fatal icon isn't calibrated for this game size, so it can't be seen. If the game was minimized when MapleOverlay started, restore it and this may go away." TextWrapping="Wrap"
                            Foreground="{DynamicResource Theme.Warn}" VerticalAlignment="Center" />
             </DockPanel>
         </Border>

@@ -649,7 +649,7 @@ public class AlertWindowAndSettingsViewTests
 
             view.Placement.SelectedItem = BannerPlacement.BottomLeft;
             Assert.Equal(BannerPlacement.BottomLeft, settings.Get<AlertSettings>().BannerPlacement);
-            Assert.Equal("Bottom left, 4.0 s", view.Summary.Text);
+            Assert.Equal("Bottom left, 1.5 s", view.Summary.Text);
 
             view.Test.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
             view.Edit.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
@@ -666,7 +666,7 @@ public class AlertWindowAndSettingsViewTests
             var fake = new FakeAlertServices();
             var banner = new BannerSettingsCard(settings, fake, () => { });
             var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
-            Assert.Equal(("4.0 s", "3 s", "60%", "50 ms"),
+            Assert.Equal(("1.5 s", "2 s", "70%", "200 ms"),
                 (banner.BannerSecondsValue.Text, view.GlowLengthValue.Text, view.GlowStrengthValue.Text, view.GlowStopFadeValue.Text));
 
             view.FlashMilliseconds.Value = 2500;
@@ -691,7 +691,7 @@ public class AlertWindowAndSettingsViewTests
             Assert.True(view.Undo.IsEnabled);
             view.Undo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
-            Assert.Equal((new AlertSettings().FlashMilliseconds, "3 s"), (settings.Get<AlertSettings>().FlashMilliseconds, view.GlowLengthValue.Text));
+            Assert.Equal((new AlertSettings().FlashMilliseconds, "2 s"), (settings.Get<AlertSettings>().FlashMilliseconds, view.GlowLengthValue.Text));
             Assert.False(view.Undo.IsEnabled);
         });
     }
@@ -726,7 +726,7 @@ public class AlertWindowAndSettingsViewTests
                 (defaults.FlashMilliseconds, defaults.FlashIntensity, defaults.GlowStyle, defaults.GlowStopFadeMilliseconds),
                 (saved.FlashMilliseconds, saved.FlashIntensity, saved.GlowStyle, saved.GlowStopFadeMilliseconds));
             Assert.Equal(2.5, saved.BannerSeconds);
-            Assert.Equal("50 ms", view.GlowStopFadeValue.Text);
+            Assert.Equal("200 ms", view.GlowStopFadeValue.Text);
 
             banner.Reset.RaiseEvent(click);
             saved = settings.Get<AlertSettings>();
@@ -737,7 +737,7 @@ public class AlertWindowAndSettingsViewTests
     }
 
     [Theory]
-    [InlineData(null, 50)]
+    [InlineData(null, 200)]
     [InlineData(0, 0)]
     [InlineData(-10, 0)]
     [InlineData(400, 400)]

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows.Threading;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
 
@@ -181,6 +182,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         else if (evt.Remaining > cast.Remaining || evt.Timestamp - cast.At > cast.Remaining + EndedSlack)
         {
             cast.WarnedAt = null;
+            cast.Counted = null;
             StopGlow(summon.Id);
         }
         cast.Remaining = evt.Remaining;
@@ -188,6 +190,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         cast.Quiet = false;
 
         WarnIfDue(summon, cast, evt.Remaining, evt.Timestamp);
+        CountDown(summon, cast, evt.Remaining);
     }
 
     /// <summary>The warnings under 5 s, after the end and the repeats, which no reading comes for.</summary>
@@ -204,7 +207,31 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             if (!cast.Quiet && left >= -AfterEndLimit && Settings.Find(id) is { Enabled: true } summon)
             {
                 WarnIfDue(summon, cast, left, now);
+                CountDown(summon, cast, left);
             }
+        }
+    }
+
+    /// <summary>
+    /// For the last <see cref="Summon.CountdownSeconds"/> the banner counts down a second at a time, each with the tick
+    /// sound if it is on. Each second shows once, however often it is looked at.
+    /// </summary>
+    private void CountDown(Summon summon, Cast cast, TimeSpan left)
+    {
+        var seconds = (int)Math.Ceiling(left.TotalSeconds);
+        if (summon.CountdownSeconds <= 0 || seconds > summon.CountdownSeconds || seconds < 1
+            || (cast.Counted is { } last && seconds >= last) || _context?.Alerts is not { } alerts)
+        {
+            return;
+        }
+        cast.Counted = seconds;
+        if (summon.ShowBanner)
+        {
+            alerts.SummonBanner.Show($"{summon.Name} ending in {seconds}s", IconOf(summon.Id), summon.Id);
+        }
+        if (summon.TickSound)
+        {
+            alerts.Sound.PlayTick(summon.TickSoundPath, summon.TickSoundVolume);
         }
     }
 
@@ -268,7 +295,8 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     {
         if (Settings.Find(evt.SkillId) is { Enabled: true, Glow: true, GlowWhenReady: true } summon)
         {
-            Glow(summon, GlowLimit);
+            // Until the skill is used, unless a time was set.
+            Glow(summon, summon.GlowTimed ? TimeSpan.FromSeconds(summon.GlowSeconds) : GlowLimit);
         }
     }
 
@@ -287,7 +315,9 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         {
             return;
         }
-        if (summon.ShowBanner)
+        // Inside the countdown the banner shows each second itself, so a warning's banner would be shown twice.
+        var counted = timestamp is not null && summon.CountdownSeconds > 0 && secondsLeft >= 1 && secondsLeft <= summon.CountdownSeconds;
+        if (summon.ShowBanner && !counted)
         {
             var when = secondsLeft > 0 ? $"ending in {secondsLeft}s"
                 : secondsLeft == 0 ? "has ended"
@@ -300,6 +330,13 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             // Timed: its own length, on a test too.
             Glow(summon, summon.UsesGlowSeconds ? TimeSpan.FromSeconds(summon.GlowSeconds)
                 : timestamp is null ? null : GlowLimit);
+        }
+        if (summon.BorderGlow)
+        {
+            alerts.Flash.FlashBorder(
+                AlertColor.ParseOr(summon.BorderColor, AlertColor.DefaultGlow), summon.BorderIntensity,
+                TimeSpan.FromMilliseconds(summon.BorderMilliseconds),
+                new ScreenGlowLook(summon.BorderPattern, summon.BorderMotion, false, !summon.BorderFade, summon.BorderFadeMilliseconds));
         }
         // Several warnings in the same frame play one sound.
         if (summon.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
@@ -392,7 +429,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             summon.Icon = icon;
             summon.IsMissing = summon.Enabled && icon is null;
             summon.Status = !summon.Enabled ? "Off"
-                : icon is null ? "Not calibrated yet"
+                : icon is null ? "Not calibrated yet (or the game was minimized when the app started)"
                 : $"Warns at {string.Join(", ", summon.WarnTimes)} s";
         }
     }
@@ -491,6 +528,9 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
 
         /// <summary>The time left at the last warning; null before the first.</summary>
         public TimeSpan? WarnedAt { get; set; }
+
+        /// <summary>The seconds left last shown by the countdown; null before it starts.</summary>
+        public int? Counted { get; set; }
 
         /// <summary>No counting on: dismissed, or detection paused since the last reading.</summary>
         public bool Quiet { get; set; }

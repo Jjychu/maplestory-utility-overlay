@@ -27,6 +27,14 @@ namespace MapleOverlay.App.Alerts;
 /// The window only redraws while something fades or slides. Must be created on, and is used from, the UI thread;
 /// calls from other threads are marshalled.
 /// </summary>
+/// <summary>Which banner a <see cref="BannerService"/> is.</summary>
+internal enum BannerKind
+{
+    Skill,
+    Burst,
+    Summon,
+}
+
 internal sealed class BannerService : IBannerService, IDisposable
 {
     public static readonly TimeSpan FadeInTime = TimeSpan.FromMilliseconds(150);
@@ -41,10 +49,23 @@ internal sealed class BannerService : IBannerService, IDisposable
     private readonly Dispatcher dispatcher;
     private readonly BannerPosition position;
     private readonly FocusLossTrigger _focusLoss;
+    private readonly BannerKind _kind;
+
+    private BannerCombine CombineOf(AlertSettings s) => _kind switch
+    {
+        BannerKind.Burst => s.BurstBannerCombine,
+        BannerKind.Summon => BannerCombine.Stacked,
+        _ => s.BannerCombine,
+    };
+
+    /// <summary>The Burst and Mini burst banner and the summon banner always replace themselves: one banner each.</summary>
+    private BannerRepeat RepeatOf(AlertSettings s) => _kind == BannerKind.Skill ? s.BannerRepeat : BannerRepeat.Replace;
 
     /// <param name="focus">Whether the game is focused (null: banners ignore focus).</param>
-    public BannerService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher, BannerPosition position, IGameFocus? focus = null)
+    /// <param name="kind">Which banner this is: the Burst and Mini burst banner has its own choice of how banners combine and the summon banner is always stacked; both always replace a repeat (one banner).</param>
+    public BannerService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher, BannerPosition position, IGameFocus? focus = null, BannerKind kind = BannerKind.Skill)
     {
+        _kind = kind;
         this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
         this.area = area ?? throw new ArgumentNullException(nameof(area));
         this.dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
@@ -131,7 +152,7 @@ internal sealed class BannerService : IBannerService, IDisposable
         var metrics = position.MetricsFor(bounds);
 
         // The same skill again while its banner shows: untagged banners (text-only callers) always replace.
-        var repeat = key is null ? BannerRepeat.Replace : current.BannerRepeat;
+        var repeat = key is null ? BannerRepeat.Replace : RepeatOf(current);
         var previous = _stack.Find(key);
         var count = 1;
         List<Shown> earlier = [];
@@ -162,7 +183,7 @@ internal sealed class BannerService : IBannerService, IDisposable
         {
             FadeAwayGroup(previous); // replaced or counted: the old banner fades out where the new one fades in
         }
-        if (current.BannerCombine == BannerCombine.OnTop)
+        if (CombineOf(current) == BannerCombine.OnTop)
         {
             foreach (var other in _stack.RemoveAllExcept(shown))
             {
@@ -301,7 +322,7 @@ internal sealed class BannerService : IBannerService, IDisposable
             element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             sizes[i] = ((int)Math.Ceiling(element.DesiredSize.Width * scale), (int)Math.Ceiling(element.DesiredSize.Height * scale));
         }
-        var places = BannerLayout.Arrange(sizes, anchor, current.BannerCombine, metrics.Gap,
+        var places = BannerLayout.Arrange(sizes, anchor, CombineOf(current), metrics.Gap,
             (int)Math.Round(metrics.Height * BannerLayout.OverlapShare), bounds.Width, bounds.Height);
 
         var step = (int)Math.Round(metrics.Height * BannerLayout.RepeatShare);

@@ -12,6 +12,7 @@ namespace MapleOverlay.App.Settings;
 public partial class SettingsWindow : Window
 {
     private Func<CharacterMenu>? _characters;
+    private Func<bool>? _detectionOn;
     private bool _filling;
 
     internal SettingsWindow(IReadOnlyList<SettingsPage> pages)
@@ -31,7 +32,12 @@ public partial class SettingsWindow : Window
         {
             PageList.SelectedIndex = 0;
         }
-        PageList.SelectionChanged += (_, _) => PageScroller.ScrollToTop();
+        PageList.SelectionChanged += (_, _) =>
+        {
+            PageScroller.ScrollToTop();
+            RefreshDetection();
+        };
+        PageList.Loaded += (_, _) => RefreshDetection();
         // The page's margin on the right matches the left whether or not the (10 px) scroll bar takes some of it.
         PageScroller.ScrollChanged += (_, _) =>
         {
@@ -86,6 +92,28 @@ public partial class SettingsWindow : Window
             CharacterBox.Items.Add(new ComboBoxItem { Content = name, Tag = id, IsSelected = id == menu.ActiveId });
         }
         _filling = false;
+    }
+
+    /// <summary>Tells the window how to ask whether detection is on, so the features look greyed out while it is off.</summary>
+    internal void SetDetectionSource(Func<bool> detectionOn)
+    {
+        _detectionOn = detectionOn ?? throw new ArgumentNullException(nameof(detectionOn));
+        RefreshDetection();
+    }
+
+    /// <summary>Detection was switched on or off: the features are greyed out (still editable) while it is off.</summary>
+    internal void RefreshDetection()
+    {
+        var off = _detectionOn is not null && !_detectionOn();
+        foreach (var page in PageList.Items.OfType<SettingsPage>())
+        {
+            if (page.ModuleId is not null && PageList.ItemContainerGenerator.ContainerFromItem(page) is UIElement row)
+            {
+                row.Opacity = off ? 0.45 : 1;
+            }
+        }
+        PageHost.Opacity = off && PageList.SelectedItem is SettingsPage { ModuleId: not null } ? 0.45 : 1;
+        PageHost.ToolTip = PageHost.Opacity < 1 ? "Detection is off, so nothing here will alert. Turn it on from Home." : null;
     }
 
     /// <summary>A feature was switched on or off somewhere else.</summary>

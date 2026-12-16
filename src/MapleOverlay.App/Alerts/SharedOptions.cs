@@ -43,7 +43,17 @@ internal sealed class SoundOptionsView : StackPanel
         var builtIn = new Button { Content = "Built-in", Margin = new Thickness(0, 0, 6, 0) };
         builtIn.Click += (_, _) => choice.SoundPath = null;
         var play = new Button { Content = "▶", ToolTip = "Play it" };
-        play.Click += (_, _) => sound.Play(choice.SoundPath, choice.SoundVolume);
+        play.Click += (_, _) =>
+        {
+            if (choice.IsTick)
+            {
+                sound.PlayTick(choice.SoundPath, choice.SoundVolume);
+            }
+            else
+            {
+                sound.Play(choice.SoundPath, choice.SoundVolume);
+            }
+        };
 
         name.SetBinding(ToolTipProperty, new Binding(nameof(ISoundChoice.SoundPath)));
         // The buttons stay on one line; the file name takes what is left and is cut short.
@@ -88,7 +98,9 @@ internal sealed class ColorOptionsView : DockPanel
 {
     private readonly IGlowColorChoice _choice;
     private readonly IRecentColors _recent;
-    private readonly WrapPanel _recentPanel = new() { Margin = new Thickness(8, 0, 0, 0) };
+    private readonly WrapPanel _swatches = new();
+    private readonly List<Button> _recentSwatches = [];
+    private int _presetCount;
     private readonly Border _current;
 
     public ColorOptionsView(
@@ -102,13 +114,13 @@ internal sealed class ColorOptionsView : DockPanel
         var caption = new TextBlock { Text = "Colour", Width = labelWidth, VerticalAlignment = VerticalAlignment.Center };
         SetDock(caption, Dock.Left);
         Children.Add(caption);
-        var swatches = new WrapPanel();
+        var swatches = _swatches;
         Children.Add(swatches);
         foreach (var color in presets ?? PresetColors)
         {
             swatches.Children.Add(Swatch(color, color));
+            _presetCount++;
         }
-        swatches.Children.Add(_recentPanel);
         var wheel = new Button { Content = "+", ToolTip = "Pick any colour", Margin = new Thickness(4, 0, 8, 0) };
         wheel.Click += (_, _) => OpenWheel(wheel);
         var picked = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { wheel } };
@@ -162,10 +174,17 @@ internal sealed class ColorOptionsView : DockPanel
 
     private void Refresh()
     {
-        _recentPanel.Children.Clear();
+        // In the same row of swatches as the others, so they wrap one by one where the room ends.
+        foreach (var old in _recentSwatches)
+        {
+            _swatches.Children.Remove(old);
+        }
+        _recentSwatches.Clear();
         foreach (var color in _recent.RecentColors)
         {
-            _recentPanel.Children.Add(Swatch(color, $"Recent: {color}"));
+            var swatch = Swatch(color, $"Recent: {color}");
+            _swatches.Children.Insert(_presetCount + _recentSwatches.Count, swatch);
+            _recentSwatches.Add(swatch);
         }
         _current.Background = BrushOf(_choice.GlowColor);
         _current.ToolTip = _choice.GlowColor;

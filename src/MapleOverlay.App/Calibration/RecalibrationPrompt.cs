@@ -106,6 +106,10 @@ internal sealed class RecalibrationPrompt(
                 $"The modules you enabled need more calibration at {size}.",
             _ => $"MapleOverlay hasn't been calibrated for {size} yet.",
         };
-        return why + "\n\nCalibrate now? You can also do it later from the Home page.";
+        // A game that was minimized when the app started reads as a tiny size, which has no calibration either.
+        var minimized = check.Reason == CalibrationReason.Corrupt || check.Reason == CalibrationReason.MissingItems
+            ? ""
+            : "\n\nIf the game was minimized when MapleOverlay started, this may just be that: restore the game window and it will look again.";
+        return why + minimized + "\n\nCalibrate now? You can also do it later from the Home page.";
     }
 }

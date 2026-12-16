@@ -35,17 +35,18 @@ public class ScreenBorderTests
 
         Publish(new SkillReady(skill.Id, _clock.Now));
 
-        Assert.Equal(new ScreenGlowLook(ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse), Assert.Single(_alerts.BorderLooks));
+        Assert.Equal(new ScreenGlowLook(ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse, FadeMilliseconds: WatchedSkill.DefaultBorderFadeMilliseconds), Assert.Single(_alerts.BorderLooks));
     }
 
     [Fact]
-    public void Until_used_holds_to_the_safety_limit_and_ends_when_the_skill_is_used()
+    public void Until_used_holds_to_its_own_limit_and_ends_when_the_skill_is_used()
     {
         var skill = _module.Settings.AddSkill("A")!;
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
         skill.BorderUntilUsed = true;
-        _module.Settings.GlowUntilUsedLimitSeconds = 45;
+        skill.BorderUntilUsedSeconds = 45;
+        _module.Settings.GlowUntilUsedLimitSeconds = 90; // the normal glow's limit is separate
 
         Publish(new SkillReady(skill.Id, _clock.Now));
         Assert.Equal(TimeSpan.FromSeconds(45), Assert.Single(_alerts.Borders).Length);

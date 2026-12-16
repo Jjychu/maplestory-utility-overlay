@@ -21,10 +21,10 @@ internal sealed record HomeState(
 
 /// <summary>What the Home page's buttons do.</summary>
 internal sealed record HomeActions(
-    Action Calibrate, Action SetUpBar, Action<bool> SetDetection, Action EditLayout, Action ChangeHotkey);
+    Action Calibrate, Action SetUpBar, Action EditLayout, Action ChangeHotkey);
 
 /// <summary>
-/// The first page: the game, calibration, the quickslot bar and detection at a glance, with amber on whatever needs
+/// The first page: the game, calibration, the quickslot bar at a glance, with amber on whatever needs
 /// the player and its button on the same row.
 /// </summary>
 internal sealed class HomeView : StackPanel
@@ -73,8 +73,6 @@ internal sealed class HomeView : StackPanel
                 "Quickslot bar", state.BarSummary ?? "Not set up", state.BarSummary is null,
                 SettingsUi.Button(state.BarSummary is null ? "Set up" : "Redo", _actions.SetUpBar))));
         }
-        var detection = SettingsUi.Switch("", state.DetectionOn, _actions.SetDetection);
-        Children.Add(SettingsUi.Box(Line("Detection", state.DetectionStatus, false, detection)));
         Children.Add(SettingsUi.Box(Line(
             "Edit layout", "Move and resize overlays", false, SettingsUi.Button("Edit", _actions.EditLayout))));
         Children.Add(SettingsUi.Box(Line(

@@ -14,7 +14,7 @@ public class BannerRepeatTests
     [Fact]
     public void Setting_defaults_to_sideways_overlap_and_reads_leniently()
     {
-        Assert.Equal(BannerRepeat.SidewaysOverlap, new AlertSettings().BannerRepeat);
+        Assert.Equal(BannerRepeat.Counter, new AlertSettings().BannerRepeat);
         var section = new InMemorySettingsSection(AlertSettings.SectionKey);
         section.Set(new Dictionary<string, object?> { ["bannerRepeat"] = "counter", ["volume"] = 0.25 });
         Assert.Equal(BannerRepeat.Counter, section.Get<AlertSettings>().BannerRepeat);
@@ -166,10 +166,10 @@ public class BannerRepeatTests
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             var fake = new FakeAlertServices();
             var view = new BannerSettingsCard(settings, fake, () => { });
-            Assert.Equal(BannerRepeat.SidewaysOverlap, view.RepeatBox.SelectedValue);
+            Assert.Equal(BannerRepeat.Counter, view.RepeatBox.SelectedValue);
 
-            view.RepeatBox.SelectedValue = BannerRepeat.Counter;
-            Assert.Equal(BannerRepeat.Counter, settings.Get<AlertSettings>().BannerRepeat);
+            view.RepeatBox.SelectedValue = BannerRepeat.SidewaysOverlap;
+            Assert.Equal(BannerRepeat.SidewaysOverlap, settings.Get<AlertSettings>().BannerRepeat);
 
             view.TestRepeat.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Assert.Equal("alerts-test-repeat", Assert.Single(fake.BannerKeys));

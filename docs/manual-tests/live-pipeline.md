@@ -239,6 +239,12 @@ Calibrate with the summons out. Turn on the debug view to see the icon scores.
 - [ ] Skill notifier page after this change: per-skill sound, volume, colours (presets, recent, wheel) and the slot picker ("+ Add skill", "Change") work as before.
 - [ ] Cost: with several summons on and none out, note the debug view's milliseconds per frame.
 
+## Burst and mini burst early warning
+
+- [ ] On the Burst entry, set "Early" on the banner (say 10 s), the sound and the glow separately, with the screen glow off. After using the burst, each alert comes once at its own time before it is ready (the banner reads "Burst ready in 10s"), then the ready alert comes as usual.
+- [ ] A time left at 0 gives no early alert; an alert that is switched off gives none even with a time set.
+- [ ] Use the burst again: the early alerts come again. Using the mini burst does not set off the burst's early alerts (and the other way round).
+
 ## Window order
 
 - [ ] With the game full screen or borderless and a widget showing, open MapleOverlay from the tray: the settings window is drawn above the overlay and the game, widgets and tint don't cover it. Do the same for tray > Calibrate... Open Settings again while it is already open (or minimized): it comes to the front.
@@ -263,3 +269,5 @@ Calibrate with the summons out. Turn on the debug view to see the icon scores.
 - [ ] "Restart as administrator now" and "Always start as administrator" still end with one running copy; then start it normally again: "already running", with no Windows prompt.
 - [ ] `log.txt` in the settings folder has a "starting" line for this run.
 - [ ] The published `MapleOverlay.exe` and the settings window show the orange "M" icon.
+
+- Burst/Mini burst banner: add two early warning times and a countdown of 5 s with the tick sound on; check each time warns once, the banner counts 5, 4, 3, 2, 1 with a tick each second, and nothing repeats until the next cooldown.

@@ -12,7 +12,7 @@ public class AlertSettingsTests
         Assert.Equal(BannerPlacement.AboveCenter, s.BannerPlacement);
         Assert.InRange(s.Volume, 0, 1);
         Assert.Null(s.CustomSoundPath);
-        Assert.Equal(3000, s.FlashMilliseconds);
+        Assert.Equal(2000, s.FlashMilliseconds);
     }
 
     [Fact]

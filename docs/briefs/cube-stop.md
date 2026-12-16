@@ -1,3 +1,5 @@
+> **Dropped 2026-12-15:** no longer needed; nothing of this was merged. Kept for reference.
+
 # Cube stop and Flame stop
 
 - **Goal:** while the player rolls potentials with a cube, or bonus stats with a flame, read each result from the screen. When it matches one of the player's goals, alert them and cover the game so the next roll isn't clicked by accident. Cube stop and Flame stop are two modules.

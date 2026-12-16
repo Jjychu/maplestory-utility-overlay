@@ -510,7 +510,10 @@ public class SkillNotifierModuleTests
                 more.IsExpanded = true; // a closed section builds nothing
             }
             view.UpdateLayout();
-            var reset = Descendants(view).OfType<Button>().Single(b => Equals(b.Content, "Reset glow"));
+            var glowTab = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Glow"));
+            glowTab.IsChecked = true;
+            var reset = Descendants(view).OfType<Button>().Single(b => b.Name == "ResetTabButton");
+            Assert.Equal("Reset glow", reset.Content);
             var options = Descendants(view).OfType<StackPanel>().Single(p => p.Name == "GlowOptions");
 
             skill.Glow = false;
@@ -537,13 +540,13 @@ public class SkillNotifierModuleTests
             var limit = Descendants(view).OfType<DockPanel>().Single(p => p.Name == "LimitRow");
             Assert.Equal((Visibility.Visible, Visibility.Collapsed), (length.Visibility, limit.Visibility));
 
-            var use = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Until used") && b.GroupName != "border-lasts");
+            var use = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Until used") && !b.GroupName.StartsWith("border-lasts"));
             use.IsChecked = true;
 
             Assert.True(skill.GlowUntilUsed);
             Assert.Equal((Visibility.Collapsed, Visibility.Visible), (length.Visibility, limit.Visibility));
 
-            Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Set time") && b.GroupName != "border-lasts").IsChecked = true;
+            Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Set time") && !b.GroupName.StartsWith("border-lasts")).IsChecked = true;
             Assert.False(skill.GlowUntilUsed);
         });
     }

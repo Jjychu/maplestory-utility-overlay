@@ -54,11 +54,11 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     public const int MaxWarnSeconds = 30;
     public const int MinRepeatSeconds = 3;
     public const int MaxRepeatSeconds = 30;
-    public const int DefaultRepeatSeconds = 10;
+    public const int DefaultRepeatSeconds = 3;
     public const int DefaultWarnSeconds = 10;
     public const int DefaultExtraWarnSeconds = 20;
     public const int MaxExtraWarnings = 3;
-    public const int DefaultGlowSeconds = 5;
+    public const int DefaultGlowSeconds = 15;
 
     /// <summary>No glow outlasts this, whatever ends it.</summary>
     public const int MaxGlowSeconds = 60;
@@ -84,6 +84,19 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     private int _glowSeconds = DefaultGlowSeconds;
     private bool _repeatUntilRecast;
     private int _repeatSeconds = DefaultRepeatSeconds;
+    private int _countdownSeconds;
+    private bool _borderGlow;
+    private string _borderColor = AlertColor.DefaultGlow.ToHex();
+    private ScreenGlowPattern _borderPattern;
+    private ScreenGlowMotion _borderMotion;
+    private int _borderFadeMilliseconds = DefaultBorderFadeMilliseconds;
+    private double _borderIntensity = 0.7;
+    private int _borderMilliseconds = 5000;
+    private BorderColorChoice? _borderColorChoice;
+    private bool _tickSound;
+    private string? _tickSoundPath;
+    private double _tickSoundVolume = SoundDefaults.Volume;
+    private TickSoundChoice? _tickSoundChoice;
     private SlotPicture? _picture;
 
     public Summon() => ExtraWarnings.CollectionChanged += OnWarningsChanged;
@@ -203,6 +216,186 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         set => Set(ref _soundVolume, SoundDefaults.Clamp(value));
     }
 
+    public const int DefaultBorderFadeMilliseconds = 500;
+    public const int MaxBorderFadeMilliseconds = 1000;
+    public const int MinBorderMilliseconds = 200;
+    public const int MaxBorderMilliseconds = 10000;
+
+    /// <summary>Flash the edges of the whole game screen at each warning.</summary>
+    public bool BorderGlow
+    {
+        get => _borderGlow;
+        set => Set(ref _borderGlow, value);
+    }
+
+    /// <summary>The screen glow's colour as <c>#RRGGBB</c>; text that isn't a colour keeps the old one.</summary>
+    public string BorderColor
+    {
+        get => _borderColor;
+        set
+        {
+            if (AlertColor.TryParse(value, out var color))
+            {
+                Set(ref _borderColor, color.ToHex());
+            }
+        }
+    }
+
+    /// <summary>Where the screen glow's colour sits.</summary>
+    public ScreenGlowPattern BorderPattern
+    {
+        get => _borderPattern;
+        set => Set(ref _borderPattern, Enum.IsDefined(value) ? value : ScreenGlowPattern.Edges);
+    }
+
+    /// <summary>How the screen glow's strength moves.</summary>
+    public ScreenGlowMotion BorderMotion
+    {
+        get => _borderMotion;
+        set => Set(ref _borderMotion, Enum.IsDefined(value) ? value : ScreenGlowMotion.Steady);
+    }
+
+    /// <summary>How long the screen glow takes to fade out when its time is up or the skill is used; 0: gone at once.</summary>
+    public int BorderFadeMilliseconds
+    {
+        get => _borderFadeMilliseconds;
+        set => Set(ref _borderFadeMilliseconds, Math.Clamp(value, 0, MaxBorderFadeMilliseconds));
+    }
+
+    /// <summary>The screen glow fades away at the end; off, it is gone at once. Derived from <see cref="BorderFadeMilliseconds"/> (older files have only this).</summary>
+    public bool BorderFade
+    {
+        get => _borderFadeMilliseconds > 0;
+        set
+        {
+            if (!value)
+            {
+                BorderFadeMilliseconds = 0;
+            }
+            else if (_borderFadeMilliseconds == 0)
+            {
+                BorderFadeMilliseconds = DefaultBorderFadeMilliseconds;
+            }
+        }
+    }
+
+    public double BorderIntensity
+    {
+        get => _borderIntensity;
+        set => Set(ref _borderIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _borderIntensity);
+    }
+
+    /// <summary>How long the screen glow lasts at each warning.</summary>
+    public int BorderMilliseconds
+    {
+        get => _borderMilliseconds;
+        set => Set(ref _borderMilliseconds, Math.Clamp(value, MinBorderMilliseconds, MaxBorderMilliseconds));
+    }
+
+    /// <summary>The screen glow colour as a choice the colour options can edit.</summary>
+    [JsonIgnore]
+    public IGlowColorChoice BorderColorOptions => _borderColorChoice ??= new BorderColorChoice(this);
+
+    private sealed class BorderColorChoice : IGlowColorChoice
+    {
+        private readonly Summon _summon;
+
+        public BorderColorChoice(Summon summon)
+        {
+            _summon = summon;
+            summon.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(BorderColor))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IGlowColorChoice.GlowColor)));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public string GlowColor
+        {
+            get => _summon.BorderColor;
+            set => _summon.BorderColor = value;
+        }
+    }
+
+    /// <summary>The longest countdown that can be set, in seconds.</summary>
+    public const int MaxCountdownSeconds = 40;
+
+    /// <summary>
+    /// For this many seconds before it runs out the banner counts down a second at a time ("ending in 3s"), with the
+    /// tick sound if that is on (0: no countdown).
+    /// </summary>
+    public int CountdownSeconds
+    {
+        get => _countdownSeconds;
+        set => Set(ref _countdownSeconds, Math.Clamp(value, 0, MaxCountdownSeconds));
+    }
+
+    /// <summary>A sound at each second of the countdown.</summary>
+    public bool TickSound
+    {
+        get => _tickSound;
+        set => Set(ref _tickSound, value);
+    }
+
+    /// <summary>A .wav or .mp3 for the countdown's ticks; null plays the built-in tick.</summary>
+    public string? TickSoundPath
+    {
+        get => _tickSoundPath;
+        set => Set(ref _tickSoundPath, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    /// <summary>The countdown ticks' volume, 0 to 1.</summary>
+    public double TickSoundVolume
+    {
+        get => _tickSoundVolume;
+        set => Set(ref _tickSoundVolume, SoundDefaults.Clamp(value));
+    }
+
+    /// <summary>The tick sound as a choice the sound options can edit.</summary>
+    [JsonIgnore]
+    public ISoundChoice TickSoundOptions => _tickSoundChoice ??= new TickSoundChoice(this);
+
+    private sealed class TickSoundChoice : ISoundChoice
+    {
+        private readonly Summon _summon;
+
+        public TickSoundChoice(Summon summon)
+        {
+            _summon = summon;
+            summon.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(TickSoundPath))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundPath)));
+                }
+                else if (e.PropertyName == nameof(TickSoundVolume))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundVolume)));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public bool IsTick => true;
+
+        public string? SoundPath
+        {
+            get => _summon.TickSoundPath;
+            set => _summon.TickSoundPath = value;
+        }
+
+        public double SoundVolume
+        {
+            get => _summon.TickSoundVolume;
+            set => _summon.TickSoundVolume = value;
+        }
+    }
+
     /// <summary>Glow on <see cref="Slot"/>, when <see cref="GlowWhenReady"/> says; does nothing without a slot.</summary>
     public bool Glow
     {
@@ -241,8 +434,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     }
 
     /// <summary>
-    /// The glow of a warning also ends after <see cref="GlowSeconds"/> without a recast. No effect with
-    /// <see cref="GlowWhenReady"/>.
+    /// The glow also ends after <see cref="GlowSeconds"/>: without a recast for a warning's glow, or without the skill
+    /// being used for the glow that starts when it comes off cooldown (<see cref="GlowWhenReady"/>).
     /// </summary>
     public bool GlowTimed
     {
@@ -389,6 +582,17 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         GlowSeconds = from.GlowSeconds;
         RepeatUntilRecast = from.RepeatUntilRecast;
         RepeatSeconds = from.RepeatSeconds;
+        CountdownSeconds = from.CountdownSeconds;
+        BorderGlow = from.BorderGlow;
+        BorderColor = from.BorderColor;
+        BorderPattern = from.BorderPattern;
+        BorderMotion = from.BorderMotion;
+        BorderFadeMilliseconds = from.BorderFadeMilliseconds;
+        BorderIntensity = from.BorderIntensity;
+        BorderMilliseconds = from.BorderMilliseconds;
+        TickSound = from.TickSound;
+        TickSoundPath = from.TickSoundPath;
+        TickSoundVolume = from.TickSoundVolume;
         if (!MoreWarnings.SequenceEqual(from.MoreWarnings))
         {
             ExtraWarnings.Clear();
@@ -418,6 +622,17 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         GlowSeconds = GlowSeconds,
         RepeatUntilRecast = RepeatUntilRecast,
         RepeatSeconds = RepeatSeconds,
+        CountdownSeconds = CountdownSeconds,
+        BorderGlow = BorderGlow,
+        BorderColor = BorderColor,
+        BorderPattern = BorderPattern,
+        BorderMotion = BorderMotion,
+        BorderFadeMilliseconds = BorderFadeMilliseconds,
+        BorderIntensity = BorderIntensity,
+        BorderMilliseconds = BorderMilliseconds,
+        TickSound = TickSound,
+        TickSoundPath = TickSoundPath,
+        TickSoundVolume = TickSoundVolume,
         Picture = Picture,
     };
 

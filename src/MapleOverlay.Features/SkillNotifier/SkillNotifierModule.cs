@@ -80,7 +80,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         get
         {
             var skills = Settings.Skills.ToList();
-            if (skills.Count == 0)
+            var pictures = Settings.ReadyChecks.Where(r => r.UsesCalibratedPicture).ToList();
+            if (skills.Count == 0 && pictures.Count == 0)
             {
                 return CalibrationRequirements.None;
             }
@@ -106,7 +107,12 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 regions,
                 icons.Concat(buffs.Select(i => new IconRequirement(
                     BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst buff" : "Mini burst buff",
-                    [KnownRegions.BuffBar, KnownRegions.BuffFavorites]))));
+                    [KnownRegions.BuffBar, KnownRegions.BuffFavorites])))
+                    .Concat(pictures.Select(r => new IconRequirement(
+                        BurstSettings.PictureId(_context?.Character, r.Id == SkillNotifierSettings.MiniBurstReadyId),
+                        r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini burst picture" : "Burst picture",
+                        [KnownRegions.QuickslotGrid],
+                        "Box the picture to show for it in the settings and the banner"))));
         }
     }
 
@@ -136,6 +142,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         context.TemplateImages.Changed += OnCellsMoved;
         context.Quickslots.Changed += OnCellsMoved;
         AdoptSlots();
+        SyncPictures();
         RefreshCells();
     }
 
@@ -189,12 +196,103 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     {
         Array.Clear(_burstBuff);
         Array.Clear(_burstUntil);
+        ForgetUses();
     }
 
-    private bool IsOn(int burst, TimeSpan now) =>
-        BurstOf(burst).Source == BurstSource.BuffIcon && BurstOf(burst).Lasts == BurstLength.WhileShown
+    private void ForgetUses()
+    {
+        Array.Clear(_usedAt);
+        Array.Clear(_numberOk);
+        Array.Clear(_acceptedAt);
+    }
+
+    /// <summary>
+    /// When each burst button's slot last went dark, until it is known whether the button was used. Using one button
+    /// darkens the other's slot too: the burst's slot goes on a short cooldown when the mini burst is used, and the
+    /// mini burst's goes on its full one when the burst is used. So the burst is judged by its cooldown number (near the
+    /// longest seen on that slot is its own use), and the mini burst by the burst: if both went dark together and the
+    /// burst was used, the mini burst was not.
+    /// </summary>
+    private readonly TimeSpan?[] _usedAt = new TimeSpan?[2];
+
+    /// <summary>Whether the first cooldown number read after the slot went dark was the button's own, once read.</summary>
+    private readonly bool?[] _numberOk = new bool?[2];
+
+    /// <summary>When each button's last use was accepted.</summary>
+    private readonly TimeSpan?[] _acceptedAt = new TimeSpan?[2];
+
+    /// <summary>With no number read this soon after the slot went dark, it counts as used.</summary>
+    private static readonly TimeSpan UseVerdictWait = TimeSpan.FromSeconds(2);
+
+    /// <summary>The mini burst waits this long for the burst's slot to go dark too before it counts as used.</summary>
+    private static readonly TimeSpan PairGrace = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Two slots that go dark within this of each other went dark from one use.</summary>
+    private static readonly TimeSpan PairWithin = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>
+    /// The cooldown numbers that are a button's own use: the burst's is 2 min and the mini burst's 1 min, less what
+    /// cooldown reduction takes off (about 25%), so any number in these is its own. A number outside is the other
+    /// button's cooldown on this slot. Nothing is learned, so the very first use is judged too.
+    /// </summary>
+    private static readonly (TimeSpan From, TimeSpan To)[] OwnCooldowns =
+    [
+        (TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(120)),
+        (TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(60)),
+    ];
+
+    private bool IsOn(int burst, TimeSpan now)
+    {
+        SettleUses(now);
+        return BurstOf(burst).Source == BurstSource.BuffIcon && BurstOf(burst).Lasts == BurstLength.WhileShown
             ? _burstBuff[burst]
             : now < _burstUntil[burst];
+    }
+
+    /// <summary>Settles what can be settled; the burst first, as the mini burst's verdict depends on it.</summary>
+    private void SettleUses(TimeSpan now)
+    {
+        if (_usedAt[0] is { } burst)
+        {
+            if (_numberOk[0] == true || (_numberOk[0] is null && now - burst > UseVerdictWait))
+            {
+                Accept(0, burst);
+            }
+            else if (_numberOk[0] == false)
+            {
+                _usedAt[0] = null;
+            }
+        }
+        if (_usedAt[1] is not { } mini)
+        {
+            return;
+        }
+        if (_numberOk[1] == false)
+        {
+            _usedAt[1] = null;
+        }
+        else if (now - mini >= PairGrace || now - mini > UseVerdictWait)
+        {
+            // The burst's own verdict, when its slot went dark with this one, comes first.
+            if (_usedAt[0] is { } waiting && Math.Abs((waiting - mini).TotalMilliseconds) <= PairWithin.TotalMilliseconds
+                && now - mini <= UseVerdictWait)
+            {
+                return;
+            }
+            _usedAt[1] = null;
+            if (!(_acceptedAt[0] is { } done && Math.Abs((done - mini).TotalMilliseconds) <= PairWithin.TotalMilliseconds))
+            {
+                Accept(1, mini);
+            }
+        }
+    }
+
+    private void Accept(int burst, TimeSpan at)
+    {
+        _usedAt[burst] = null;
+        _acceptedAt[burst] = at;
+        _burstUntil[burst] = at + TimeSpan.FromSeconds(BurstOf(burst).Seconds);
+    }
 
     /// <summary>True when the skill's screen border isn't limited to a burst, or one it is limited to is on.</summary>
     private bool InItsBurst(WatchedSkill skill, TimeSpan now) =>
@@ -254,6 +352,159 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             _burstLeft = (evt.Remaining, evt.Timestamp);
         }
+        for (var i = 0; i < 2; i++)
+        {
+            if (evt.SkillId != (i == 0 ? SkillNotifierSettings.BurstReadyId : SkillNotifierSettings.MiniBurstReadyId))
+            {
+                continue;
+            }
+            // The first number after the slot went dark tells whose cooldown it is.
+            if (_usedAt[i] is { } at && _numberOk[i] is null && evt.Timestamp >= at && evt.Timestamp - at <= UseVerdictWait)
+            {
+                _numberOk[i] = evt.Remaining >= OwnCooldowns[i].From && evt.Remaining <= OwnCooldowns[i].To;
+            }
+        }
+        SettleUses(evt.Timestamp);
+        WarnBeforeReady(evt);
+    }
+
+    /// <summary>Which early warnings of a burst or mini burst have been given in its cooldown (key: id and alert).</summary>
+    private readonly HashSet<string> _warned = [];
+
+    /// <summary>
+    /// The burst or mini burst's cooldown number reached an alert's early-warning time: that alert goes off once, ahead
+    /// of the ready alert. Each alert has its own time (0: none), so the sound can come before the glow.
+    /// </summary>
+    private void WarnBeforeReady(CooldownRead evt)
+    {
+        if (!SkillNotifierSettings.IsReadyCheckId(evt.SkillId) || Settings.Find(evt.SkillId) is not { Enabled: true } skill
+            || _context?.Alerts is not { } alerts)
+        {
+            return;
+        }
+        if (evt.SkillId == SkillNotifierSettings.MiniBurstReadyId && Settings.MiniBurstGapSeconds > 0 && BurstCloseTo(evt, Settings.MiniBurstGapSeconds))
+        {
+            return; // the burst warns for both
+        }
+        var left = (int)Math.Ceiling(evt.Remaining.TotalSeconds);
+        WarnBanner(skill, left, alerts);
+        WarnSound(skill, left, alerts);
+        CountDown(skill, left, alerts);
+        var leads = new (string Kind, bool On, int Lead)[]
+        {
+            ("glow", skill.Glow, skill.GlowLeadSeconds),
+            ("border", skill.BorderGlow, skill.BorderLeadSeconds),
+        };
+        foreach (var (kind, on, lead) in leads)
+        {
+            var key = skill.Id + "|" + kind;
+            if (left > lead)
+            {
+                _warned.Remove(key); // a new cooldown started
+                continue;
+            }
+            if (!on || lead <= 0 || left < 1 || !_warned.Add(key))
+            {
+                continue;
+            }
+            switch (kind)
+            {
+                case "glow" when CellOf(skill) is { } cell:
+                    var tuning = skill.HasOwnGlow
+                        ? new GlowTuning(skill.GlowMilliseconds, skill.GlowIntensity, skill.GlowStopFadeMilliseconds)
+                        : null;
+                    alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id, null, tuning);
+                    _glowing.Add(skill.Id);
+                    break;
+                case "border":
+                    alerts.Flash.FlashBorder(
+                        AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity,
+                        TimeSpan.FromMilliseconds(skill.BorderMilliseconds),
+                        new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, false, !skill.BorderFade, skill.BorderFadeMilliseconds));
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The banner warns once at each of its times; the countdown shows it each second itself, so it covers those.</summary>
+    private void WarnBanner(WatchedSkill skill, int left, IAlertServices alerts)
+    {
+        foreach (var lead in skill.BannerLeads)
+        {
+            var key = skill.Id + "|banner" + lead;
+            if (left > lead)
+            {
+                _warned.Remove(key); // a new cooldown started
+            }
+            else if (skill.ShowBanner && left >= 1 && _warned.Add(key) && !(skill.CountdownSeconds >= lead && skill.CountdownSeconds > 0))
+            {
+                alerts.BurstBanner.Show($"{skill.Name} ready in {left}s", skill.ShownIcon?.ToImage(), skill.Id);
+            }
+        }
+    }
+
+    /// <summary>The sound warns once at each of its times, with its own early warning sound.</summary>
+    private void WarnSound(WatchedSkill skill, int left, IAlertServices alerts)
+    {
+        foreach (var lead in skill.SoundLeads)
+        {
+            var key = skill.Id + "|sound" + lead;
+            if (left > lead)
+            {
+                _warned.Remove(key);
+            }
+            else if (skill.PlaySound && left >= 1 && _warned.Add(key))
+            {
+                alerts.Sound.Play(skill.WarnSoundPath, skill.WarnSoundVolume);
+            }
+        }
+    }
+
+    /// <summary>The seconds left last shown by the countdown of each burst or mini burst.</summary>
+    private readonly Dictionary<string, int> _counted = [];
+
+    /// <summary>
+    /// For the last <see cref="WatchedSkill.CountdownSeconds"/> the banner counts down a second at a time, each with
+    /// the tick sound if it is on. Each second shows once, however often the number is read.
+    /// </summary>
+    private void CountDown(WatchedSkill skill, int left, IAlertServices alerts)
+    {
+        if (skill.CountdownSeconds <= 0 || left > skill.CountdownSeconds)
+        {
+            _counted.Remove(skill.Id); // not in it, or a new cooldown started
+            return;
+        }
+        if (left < 1 || (_counted.TryGetValue(skill.Id, out var last) && left >= last))
+        {
+            return;
+        }
+        _counted[skill.Id] = left;
+        if (skill.ShowBanner)
+        {
+            alerts.BurstBanner.Show($"{skill.Name} ready in {left}s", skill.ShownIcon?.ToImage(), skill.Id);
+        }
+        if (skill.TickSound)
+        {
+            alerts.Sound.PlayTick(skill.TickSoundPath, skill.TickSoundVolume);
+        }
+    }
+
+    /// <summary>The burst's cooldown number is within <paramref name="closeSeconds"/> of the mini burst's (it was read a moment ago).</summary>
+    private bool BurstCloseTo(CooldownRead mini, int closeSeconds)
+    {
+        if (_burstLeft is not { } read || Settings.BurstReady is not { Enabled: true }
+            || mini.Timestamp - read.At > BurstReadingLife)
+        {
+            return false;
+        }
+        var burst = read.Remaining - (mini.Timestamp - read.At);
+        return Math.Abs((burst - mini.Remaining).TotalSeconds) <= closeSeconds;
+    }
+
+    private void ForgetWarnings(string skillId)
+    {
+        _warned.RemoveWhere(k => k.StartsWith(skillId + "|", StringComparison.Ordinal));
+        _counted.Remove(skillId);
     }
 
     /// <summary>The burst's cooldown number, counted down to <paramref name="now"/>, is within <see cref="SkillNotifierSettings.MiniBurstGapSeconds"/>.</summary>
@@ -274,13 +525,18 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             _burstIsReady = false;
             _burstLeft = null;
         }
+        if (SkillNotifierSettings.IsReadyCheckId(evt.SkillId))
+        {
+            ForgetWarnings(evt.SkillId); // used: a new cooldown starts
+        }
         // A burst told by its own button runs from the use.
         for (var i = 0; i < 2; i++)
         {
             var id = i == 0 ? SkillNotifierSettings.BurstReadyId : SkillNotifierSettings.MiniBurstReadyId;
             if (evt.SkillId == id && BurstOf(i).Source == BurstSource.Slot)
             {
-                _burstUntil[i] = evt.Timestamp + TimeSpan.FromSeconds(BurstOf(i).Seconds);
+                _usedAt[i] = evt.Timestamp; // settled by the next cooldown number, or after a moment without one
+                _numberOk[i] = null;
             }
         }
         if (_borderSkill == evt.SkillId)
@@ -304,6 +560,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _burstIsReady = false; // what the detectors knew is gone
         _burstLeft = null;
         Array.Clear(_burstBuff); // rebuilt detectors report a showing buff again
+        ForgetUses();
+        _warned.Clear();
         if (!evt.Resumes)
         {
             Array.Clear(_burstUntil);
@@ -349,17 +607,21 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             return;
         }
+        if (skill.IsReadyCheck)
+        {
+            ForgetWarnings(skill.Id); // it is ready: the next cooldown warns afresh
+        }
         if (skill.ShowBanner)
         {
             // The player's own captured icon of the skill (none: text only); one banner per skill. The burst and mini
             // burst share a banner of their own, and say which of the two is up.
             if (skill.IsReadyCheck)
             {
-                alerts.BurstBanner.Show($"{skill.Name} ready", skill.Icon?.ToImage(), skill.Id);
+                alerts.BurstBanner.Show($"{skill.Name} ready", skill.ShownIcon?.ToImage(), skill.Id);
             }
             else
             {
-                alerts.Banner.Show(BannerText, skill.Icon?.ToImage() ?? _context?.TemplateImages.Get(skill.Id), skill.Id);
+                alerts.Banner.Show(BannerText, skill.ShownIcon?.ToImage() ?? _context?.TemplateImages.Get(skill.Id), skill.Id);
             }
         }
         // The burst and mini burst have no cooldown to skip: their glow and screen glow show every time.
@@ -384,8 +646,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var hold = skill.BorderUntilUsed && timestamp is not null;
             alerts.Flash.FlashBorder(
                 AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity,
-                hold ? TimeSpan.FromSeconds(Settings.GlowUntilUsedLimitSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds),
-                new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade));
+                hold ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds),
+                new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds));
             _borderSkill = skill.Id;
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
@@ -461,8 +723,26 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     };
 
     /// <summary>The cells may be elsewhere now (a profile or the bar was saved, or the client size changed): running glows stop too.</summary>
+    /// <summary>Copies the pictures boxed in calibration into the Burst and Mini burst entries that use one.</summary>
+    private void SyncPictures()
+    {
+        if (_context is null)
+        {
+            return;
+        }
+        foreach (var check in Settings.ReadyChecks.Where(r => r.UsesCalibratedPicture))
+        {
+            var mini = check.Id == SkillNotifierSettings.MiniBurstReadyId;
+            if (_context.TemplateImages.Get(BurstSettings.PictureId(_context.Character, mini)) is { } template)
+            {
+                check.DisplayIcon = SkillIcon.From(template);
+            }
+        }
+    }
+
     private void OnCellsMoved(object? sender, EventArgs e)
     {
+        SyncPictures();
         StopAllGlows();
         AdoptSlots();
         RefreshCells();
@@ -494,7 +774,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowMilliseconds = shared.ScreenGlowMilliseconds,
                 ScreenGlowPattern = shared.ScreenGlowPattern,
                 ScreenGlowMotion = shared.ScreenGlowMotion,
-                ScreenGlowFade = shared.ScreenGlowFade,
+                ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
                 ScreenGlowUntilUsed = shared.ScreenGlowUntilUsed,
             };
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
@@ -541,7 +821,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowMilliseconds = Settings.ScreenGlowMilliseconds,
             ScreenGlowPattern = Settings.ScreenGlowPattern,
             ScreenGlowMotion = Settings.ScreenGlowMotion,
-            ScreenGlowFade = Settings.ScreenGlowFade,
+            ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
             ScreenGlowUntilUsed = Settings.ScreenGlowUntilUsed,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings
