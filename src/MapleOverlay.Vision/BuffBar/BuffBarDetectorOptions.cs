@@ -32,6 +32,14 @@ public sealed record BuffBarDetectorOptions
     /// </summary>
     public int FramesToConfirmCountdown { get; init; } = 2;
 
+    /// <summary>
+    /// A buff that isn't showing is searched for in the whole region only on every this-many-th frame (each
+    /// buff on its own turn, so the work is spread). Looking for something that isn't there is by far the
+    /// costliest part of a frame; once it is found it is followed at its place on every frame. 1 searches on
+    /// every frame; a buff then appears up to this many frames later minus one.
+    /// </summary>
+    public int AbsentSearchEveryFrames { get; init; } = 1;
+
     internal void Validate()
     {
         if (!(AppearThreshold is > 0 and <= 1))
@@ -45,5 +53,6 @@ public sealed record BuffBarDetectorOptions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToAppear, nameof(FramesToAppear));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToDisappear, nameof(FramesToDisappear));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToConfirmCountdown, nameof(FramesToConfirmCountdown));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(AbsentSearchEveryFrames, nameof(AbsentSearchEveryFrames));
     }
 }

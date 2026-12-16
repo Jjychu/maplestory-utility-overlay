@@ -39,6 +39,25 @@ public class ScreenBorderTests
     }
 
     [Fact]
+    public void The_screen_glow_until_used_limit_defaults_to_10_seconds_and_new_skills_and_resets_follow_it()
+    {
+        var settings = _module.Settings;
+        Assert.Equal(10, settings.ScreenGlowUntilUsedSeconds);
+        Assert.Equal(10, settings.AddSkill("A")!.BorderUntilUsedSeconds);
+
+        settings.ScreenGlowUntilUsedSeconds = 25;
+        var skill = settings.AddSkill("B")!;
+        Assert.Equal(25, skill.BorderUntilUsedSeconds);
+
+        skill.BorderUntilUsedSeconds = 90;
+        settings.ResetScreenGlow(skill);
+        Assert.Equal(25, skill.BorderUntilUsedSeconds);
+
+        settings.ScreenGlowUntilUsedSeconds = 500; // clamped to the slider's range
+        Assert.Equal(WatchedSkill.MaxBorderUntilUsedSeconds, settings.ScreenGlowUntilUsedSeconds);
+    }
+
+    [Fact]
     public void Until_used_holds_to_its_own_limit_and_ends_when_the_skill_is_used()
     {
         var skill = _module.Settings.AddSkill("A")!;

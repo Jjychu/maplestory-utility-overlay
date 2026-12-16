@@ -347,7 +347,7 @@ internal sealed class GlowSettingsCard : AlertCard
                 if (_skillDefaults is { } own)
                 {
                     (own.GlowColor, own.GlowOnSkipOnly, own.GlowUntilUsed, own.GlowUntilUsedLimitSeconds) =
-                        (AlertColor.DefaultGlow.ToHex(), false, false, 60);
+                        (AlertColor.DefaultGlow.ToHex(), false, false, MapleOverlay.Features.SkillNotifier.SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds);
                 }
                 ResetTo(s =>
                 {

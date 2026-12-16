@@ -87,10 +87,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             }
             var boxed = _context?.Quickslots.IsSetUp == true ? [] : skills.Where(s => s.Slot is null).ToList();
             var buffs = Enumerable.Range(0, 2).Where(i => IsUsed(i) && BurstOf(i).Source == BurstSource.BuffIcon).ToList();
-            var regions = new List<RegionRequirement>
+            var regions = new List<RegionRequirement>();
+            if (skills.Count > 0)
             {
-                new(KnownRegions.QuickslotGrid, "Quickslot bar", IsOptional: true),
-            };
+                regions.Add(new RegionRequirement(KnownRegions.QuickslotGrid, "Quickslot bar", IsOptional: true));
+            }
             if (boxed.Count > 0)
             {
                 regions.Add(new RegionRequirement(KnownRegions.Quickslots, "Quickslots"));
@@ -111,8 +112,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                     .Concat(pictures.Select(r => new IconRequirement(
                         BurstSettings.PictureId(_context?.Character, r.Id == SkillNotifierSettings.MiniBurstReadyId),
                         r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini burst picture" : "Burst picture",
-                        [KnownRegions.QuickslotGrid],
-                        "Box the picture to show for it in the settings and the banner"))));
+                        [],
+                        "Box the picture to show for it in the settings and the banner",
+                        Anywhere: true))));
         }
     }
 
@@ -303,13 +305,78 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     public object? CreateSettingsView() => new SkillNotifierSettingsView(
         Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts, _context?.Actions,
-        _context?.TemplateImages);
+        _context?.TemplateImages, TestPart);
 
     /// <summary>Fires the skill's chosen alerts as if it had just come off cooldown (the settings page's Test button).</summary>
     public void Test(WatchedSkill skill)
     {
         ArgumentNullException.ThrowIfNull(skill);
         Alert(skill, timestamp: null);
+    }
+
+    /// <summary>
+    /// The Test button on one tab: only that tab's alert, and on Burst and Mini burst only the part open (the early
+    /// warning, the countdown tick or the ready alert; <paramref name="part"/> is "Warn", "Tick" or "Ready").
+    /// </summary>
+    public void TestPart(WatchedSkill skill, string tab, string part)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        if (_context?.Alerts is not { } alerts)
+        {
+            return;
+        }
+        if (skill.IsReadyCheck && part == "Tick" && tab == "Sound")
+        {
+            alerts.Sound.Play(skill.TickSoundPath, skill.TickSoundVolume);
+        }
+        else if (skill.IsReadyCheck && part == "Warn" && tab == "Sound")
+        {
+            alerts.Sound.Play(skill.WarnSoundPath, skill.WarnSoundVolume);
+        }
+        else if (skill.IsReadyCheck && part == "Warn" && tab == "Glow")
+        {
+            TestEarlyGlow(skill, alerts);
+        }
+        else if (skill.IsReadyCheck && part == "Warn" && tab == "Border")
+        {
+            TestEarlyBorder(skill, alerts);
+        }
+        else if (skill.IsReadyCheck && tab == "Glow" && skill.GlowWithEarly == ReadyWithEarly.Overlap)
+        {
+            // Overlap: the test shows the early glow with the ready one over it, as it will happen.
+            TestEarlyGlow(skill, alerts);
+            Alert(skill, timestamp: null, only: tab, overlap: true);
+        }
+        else if (skill.IsReadyCheck && tab == "Border" && skill.BorderWithEarly == ReadyWithEarly.Overlap)
+        {
+            TestEarlyBorder(skill, alerts);
+            Alert(skill, timestamp: null, only: tab, overlap: true);
+        }
+        else
+        {
+            Alert(skill, timestamp: null, only: tab);
+        }
+    }
+
+    private void TestEarlyGlow(WatchedSkill skill, IAlertServices alerts)
+    {
+        var early = skill.EarlyLook ?? skill;
+        if (CellOf(skill) is { } cell)
+        {
+            alerts.Flash.Flash(cell, early.Color, early.GlowStyle, skill.Id, null,
+                new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds));
+        }
+    }
+
+    private void TestEarlyBorder(WatchedSkill skill, IAlertServices alerts)
+    {
+        var look = skill.EarlyLook ?? skill;
+        alerts.Flash.FlashBorder(
+            AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity,
+            TimeSpan.FromMilliseconds(look.BorderMilliseconds),
+            new ScreenGlowLook(look.BorderPattern, look.BorderMotion, false, !look.BorderFade, look.BorderFadeMilliseconds, false,
+                look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null));
+        _borderSkill = skill.Id;
     }
 
     /// <summary>The banner text, like the game's own notifier; the skill is shown by its icon next to it.</summary>
@@ -371,6 +438,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>Which early warnings of a burst or mini burst have been given in its cooldown (key: id and alert).</summary>
     private readonly HashSet<string> _warned = [];
 
+    /// <summary>The burst and mini burst whose early-warning glow or screen glow was started and goes on into the ready alert.</summary>
+    private readonly HashSet<string> _earlyGlow = [], _earlyBorder = [];
+
     /// <summary>
     /// The burst or mini burst's cooldown number reached an alert's early-warning time: that alert goes off once, ahead
     /// of the ready alert. Each alert has its own time (0: none), so the sound can come before the glow.
@@ -410,17 +480,41 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             switch (kind)
             {
                 case "glow" when CellOf(skill) is { } cell:
-                    var tuning = skill.HasOwnGlow
-                        ? new GlowTuning(skill.GlowMilliseconds, skill.GlowIntensity, skill.GlowStopFadeMilliseconds)
-                        : null;
-                    alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id, null, tuning);
+                    // The warning has its own look. With "keep going", its glow is one glow with the ready one: it lasts
+                    // the time left plus the ready glow's length, and the ready alert leaves it running (see Alert).
+                    var early = skill.EarlyLook ?? skill;
+                    var tuning = new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds);
+                    var glowLength = TimeSpan.FromMilliseconds(early.GlowMilliseconds);
+                    if (skill.GlowWithEarly != ReadyWithEarly.Replace)
+                    {
+                        glowLength = TimeSpan.FromSeconds(left)
+                            + (skill.GlowUntilUsed
+                                ? TimeSpan.FromSeconds(skill.HasOwnGlow ? skill.GlowUntilUsedSeconds : Settings.GlowUntilUsedLimitSeconds)
+                                : TimeSpan.FromMilliseconds(skill.HasOwnGlow ? skill.GlowMilliseconds : alerts.GlowDefaults.Milliseconds));
+                    }
+                    alerts.Flash.Flash(cell, early.Color, early.GlowStyle, skill.Id, glowLength, tuning);
                     _glowing.Add(skill.Id);
+                    if (skill.GlowWithEarly != ReadyWithEarly.Replace)
+                    {
+                        _earlyGlow.Add(skill.Id);
+                    }
                     break;
                 case "border":
+                    // With "keep going" held at strength until near its end, which is the ready screen glow's end.
+                    var look = skill.EarlyLook ?? skill;
+                    var carry = skill.BorderWithEarly != ReadyWithEarly.Replace;
+                    var borderLength = carry
+                        ? TimeSpan.FromSeconds(left)
+                            + (skill.BorderUntilUsed ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds))
+                        : TimeSpan.FromMilliseconds(look.BorderMilliseconds);
                     alerts.Flash.FlashBorder(
-                        AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity,
-                        TimeSpan.FromMilliseconds(skill.BorderMilliseconds),
-                        new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, false, !skill.BorderFade, skill.BorderFadeMilliseconds));
+                        AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
+                        new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null));
+                    if (carry)
+                    {
+                        _borderSkill = skill.Id;
+                        _earlyBorder.Add(skill.Id);
+                    }
                     break;
             }
         }
@@ -543,6 +637,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             StopBorder(); // a screen glow that waits for the use ends with it
         }
+        _earlyGlow.Remove(evt.SkillId);
+        _earlyBorder.Remove(evt.SkillId);
         if (Settings.Find(evt.SkillId) is not null)
         {
             _glowing.Remove(evt.SkillId);
@@ -562,6 +658,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         Array.Clear(_burstBuff); // rebuilt detectors report a showing buff again
         ForgetUses();
         _warned.Clear();
+        _earlyGlow.Clear();
+        _earlyBorder.Clear();
         if (!evt.Resumes)
         {
             Array.Clear(_burstUntil);
@@ -576,6 +674,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     private void StopGlow(string skillId)
     {
+        _earlyGlow.Remove(skillId);
         if (_glowing.Remove(skillId))
         {
             _context?.Alerts.Flash.Cancel(skillId);
@@ -600,18 +699,25 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         }
     }
 
-    private void Alert(WatchedSkill skill, TimeSpan? timestamp, bool skipped = false)
+    private void Alert(WatchedSkill skill, TimeSpan? timestamp, bool skipped = false, string? only = null, bool overlap = false)
     {
         var alerts = _context?.Alerts;
         if (alerts is null)
         {
             return;
         }
+        // A warning's glow that is still up goes on as the ready glow (not for the Test button).
+        var earlyGlow = timestamp is not null && _earlyGlow.Remove(skill.Id);
+        var earlyBorder = timestamp is not null && _earlyBorder.Remove(skill.Id);
+        var keepGlow = earlyGlow && skill.GlowWithEarly == ReadyWithEarly.Skip;
+        var layerGlow = overlap || (earlyGlow && skill.GlowWithEarly == ReadyWithEarly.Overlap);
+        var keepBorder = earlyBorder && skill.BorderWithEarly == ReadyWithEarly.Skip;
+        var layerBorder = overlap || (earlyBorder && skill.BorderWithEarly == ReadyWithEarly.Overlap);
         if (skill.IsReadyCheck)
         {
             ForgetWarnings(skill.Id); // it is ready: the next cooldown warns afresh
         }
-        if (skill.ShowBanner)
+        if (skill.ShowBanner && only is null or "Banner")
         {
             // The player's own captured icon of the skill (none: text only); one banner per skill. The burst and mini
             // burst share a banner of their own, and say which of the two is up.
@@ -628,30 +734,41 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         skipped |= skill.IsReadyCheck;
         // The Test button (no timestamp) shows the glow whatever it is set to show for.
         var glowDue = timestamp is null || skipped || !skill.GlowOnSkipOnly;
-        if (skill.Glow && glowDue && CellOf(skill) is { } cell)
+        if (skill.Glow && glowDue && only is null or "Glow" && CellOf(skill) is { } cell)
         {
             // The Test button always uses the normal length: no use will come to end a test glow.
             var tuning = skill.HasOwnGlow
                 ? new GlowTuning(skill.GlowMilliseconds, skill.GlowIntensity, skill.GlowStopFadeMilliseconds)
                 : null;
-            alerts.Flash.Flash(
-                cell, skill.Color, skill.GlowStyle, skill.Id, timestamp is null ? null : GlowLengthFor(skill), tuning);
+            var glowFor = timestamp is null ? null : GlowLengthFor(skill);
+            if (keepGlow)
+            {
+                alerts.Flash.FlashOrKeep(cell, skill.Color, skill.GlowStyle, skill.Id, glowFor, tuning);
+            }
+            else if (layerGlow)
+            {
+                alerts.Flash.FlashLayered(cell, skill.Color, skill.GlowStyle, skill.Id, glowFor, tuning);
+            }
+            else
+            {
+                alerts.Flash.Flash(cell, skill.Color, skill.GlowStyle, skill.Id, glowFor, tuning);
+            }
             _glowing.Add(skill.Id);
         }
         // The Test button shows the border whatever it is limited to.
         var borderDue = timestamp is not { } at || ((skipped || !skill.BorderOnSkipOnly) && (skill.IsReadyCheck || InItsBurst(skill, at)));
-        if (skill.BorderGlow && borderDue)
+        if (skill.BorderGlow && borderDue && only is null or "Border")
         {
             // Until used: held to the safety limit and ended when the skill is used. The Test button has no use to wait for.
             var hold = skill.BorderUntilUsed && timestamp is not null;
             alerts.Flash.FlashBorder(
                 AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity,
                 hold ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds),
-                new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds));
+                new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, skill.BorderMotion == ScreenGlowMotion.Ramp ? skill.BorderRampMilliseconds : null, layerBorder));
             _borderSkill = skill.Id;
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
-        if (skill.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
+        if (skill.PlaySound && only is null or "Sound" && (timestamp is null || timestamp != _lastSoundAt))
         {
             _lastSoundAt = timestamp;
             alerts.Sound.Play(skill.SoundPath, skill.SoundVolume);
@@ -776,6 +893,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowMotion = shared.ScreenGlowMotion,
                 ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
                 ScreenGlowUntilUsed = shared.ScreenGlowUntilUsed,
+                ScreenGlowUntilUsedSeconds = shared.ScreenGlowUntilUsedSeconds,
             };
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
             all.Presets = own.Presets;
@@ -823,6 +941,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowMotion = Settings.ScreenGlowMotion,
             ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
             ScreenGlowUntilUsed = Settings.ScreenGlowUntilUsed,
+            ScreenGlowUntilUsedSeconds = Settings.ScreenGlowUntilUsedSeconds,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings
         {

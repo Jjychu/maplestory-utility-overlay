@@ -11,6 +11,19 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// <summary>A choice in the per-skill glow style box.</summary>
 public sealed record GlowStyleOption(string Value, string Label);
 
+/// <summary>What the ready glow does when the early warning's glow is still showing: nothing (the early one goes on), replace it, or show over it.</summary>
+public enum ReadyWithEarly
+{
+    /// <summary>The early glow goes on through the ready alert and the ready glow is not shown.</summary>
+    Skip,
+
+    /// <summary>The ready glow replaces the early one.</summary>
+    Replace,
+
+    /// <summary>The ready glow shows over the early one, which goes on: both are on screen.</summary>
+    Overlap,
+}
+
 /// <summary>
 /// One quickslot skill the player watches, and how to alert when it comes off cooldown. It is found by its
 /// <see cref="Slot"/> on the quickslot bar (skills added before slots existed have a cell boxed in the calibration
@@ -24,14 +37,17 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     public const int DefaultBorderMilliseconds = 1000;
     public const int DefaultBorderFadeMilliseconds = 500;
     public const int MaxBorderFadeMilliseconds = 1000;
+    public const int DefaultBorderRampMilliseconds = 3000;
+    public const int MinBorderRampMilliseconds = 200;
+    public const int MaxBorderRampMilliseconds = 10000;
     public const int MinBorderMilliseconds = 200;
-    public const int MaxBorderMilliseconds = 10000;
+    public const int MaxBorderMilliseconds = 30000;
 
     /// <summary>The longest early warning that can be set, in seconds.</summary>
     public const int MaxLeadSeconds = 40;
 
     /// <summary>The screen glow that stays until the skill is used ends at the latest after this many seconds (own setting, 1 s steps).</summary>
-    public const int DefaultBorderUntilUsedSeconds = 60;
+    public const int DefaultBorderUntilUsedSeconds = 10;
     public const int MinBorderUntilUsedSeconds = 1;
     public const int MaxBorderUntilUsedSeconds = 120;
 
@@ -65,6 +81,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private ScreenGlowPattern _borderPattern;
     private ScreenGlowMotion _borderMotion;
     private int _borderFadeMilliseconds = DefaultBorderFadeMilliseconds;
+    private int _borderRampMilliseconds = DefaultBorderRampMilliseconds;
     private bool _borderUntilUsed;
     private int _borderUntilUsedSeconds = DefaultBorderUntilUsedSeconds;
     private List<int> _bannerLeads = [];
@@ -79,6 +96,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private WarnSoundChoice? _warnSoundChoice;
     private int _glowLeadSeconds;
     private int _borderLeadSeconds;
+    private ReadyWithEarly _glowWithEarly, _borderWithEarly;
     private bool _borderInBurst;
     private bool _borderInMiniBurst;
     private QuickslotSlot? _slot;
@@ -328,6 +346,20 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         set => Set(ref _borderLeadSeconds, Math.Clamp(value, 0, MaxLeadSeconds));
     }
 
+    /// <summary>What the ready glow does if the early warning's glow is still showing when the skill becomes ready.</summary>
+    public ReadyWithEarly GlowWithEarly
+    {
+        get => _glowWithEarly;
+        set => Set(ref _glowWithEarly, Enum.IsDefined(value) ? value : ReadyWithEarly.Skip);
+    }
+
+    /// <summary>What the ready screen glow does if the early warning's screen glow is still showing.</summary>
+    public ReadyWithEarly BorderWithEarly
+    {
+        get => _borderWithEarly;
+        set => Set(ref _borderWithEarly, Enum.IsDefined(value) ? value : ReadyWithEarly.Skip);
+    }
+
     /// <summary>Play this skill's sound when it is ready.</summary>
     public bool PlaySound
     {
@@ -511,6 +543,13 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     }
 
     /// <summary>How long the screen glow takes to fade out when its time is up or the skill is used; 0: gone at once.</summary>
+    /// <summary>How long the "Ramp up" motion takes to reach full strength, then it holds.</summary>
+    public int BorderRampMilliseconds
+    {
+        get => _borderRampMilliseconds;
+        set => Set(ref _borderRampMilliseconds, Math.Clamp(value, MinBorderRampMilliseconds, MaxBorderRampMilliseconds));
+    }
+
     public int BorderFadeMilliseconds
     {
         get => _borderFadeMilliseconds;
@@ -578,6 +617,47 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     }
 
     /// <summary>A separate copy with the same saved values.</summary>
+    private WatchedSkill? _earlyLook;
+    private bool _isEarlyLook;
+
+    /// <summary>
+    /// Burst and Mini burst only: the look of the early warning's glow and screen glow (its own style, colour, strength,
+    /// length and fade), apart from the ready alert's. It starts as a copy of the ready look. Null for other skills and
+    /// for the look itself.
+    /// </summary>
+    public WatchedSkill? EarlyLook
+    {
+        get
+        {
+            if (_isEarlyLook || !IsReadyCheck)
+            {
+                return null;
+            }
+            if (_earlyLook is null)
+            {
+                var look = new WatchedSkill { Id = Id };
+                look._isEarlyLook = true;
+                look.Restore(this);
+                Adopt(look);
+            }
+            return _earlyLook;
+        }
+        set
+        {
+            if (!_isEarlyLook && value is not null)
+            {
+                value._isEarlyLook = true;
+                Adopt(value);
+            }
+        }
+    }
+
+    private void Adopt(WatchedSkill look)
+    {
+        _earlyLook = look;
+        look.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(EarlyLook)));
+    }
+
     internal WatchedSkill Clone()
     {
         var copy = new WatchedSkill { Id = Id };
@@ -622,6 +702,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderPattern = from.BorderPattern;
         BorderMotion = from.BorderMotion;
         BorderFadeMilliseconds = from.BorderFadeMilliseconds;
+        BorderRampMilliseconds = from.BorderRampMilliseconds;
         BorderUntilUsed = from.BorderUntilUsed;
         BorderUntilUsedSeconds = from.BorderUntilUsedSeconds;
         BorderInBurst = from.BorderInBurst;
@@ -630,6 +711,12 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         Icon = from.Icon;
         DisplayIcon = from.DisplayIcon;
         UsesCalibratedPicture = from.UsesCalibratedPicture;
+        GlowWithEarly = from.GlowWithEarly;
+        BorderWithEarly = from.BorderWithEarly;
+        if (!_isEarlyLook && from._earlyLook is { } early)
+        {
+            EarlyLook?.Restore(early);
+        }
     }
 
     /// <summary>The values of the options on one alert tab ("Banner", "Sound", "Glow" or "Border"), as one text to compare.</summary>
@@ -639,10 +726,11 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         "Sound" => string.Join("|", SoundPath, SoundVolume, string.Join(",", SoundLeads), WarnSoundPath, WarnSoundVolume,
             TickSound, TickSoundPath, TickSoundVolume),
         "Glow" => string.Join("|", GlowColor, GlowStyle, HasOwnGlow, GlowMilliseconds, GlowIntensity,
-            GlowStopFadeMilliseconds, GlowUntilUsedSeconds, GlowUntilUsed, GlowOnSkipOnly, GlowLeadSeconds),
+            GlowStopFadeMilliseconds, GlowUntilUsedSeconds, GlowUntilUsed, GlowOnSkipOnly, GlowLeadSeconds, GlowWithEarly,
+            _earlyLook?.TabSignature("Glow")),
         _ => string.Join("|", BorderOnSkipOnly, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
-            BorderMotion, BorderFadeMilliseconds, BorderUntilUsed, BorderUntilUsedSeconds, BorderInBurst, BorderInMiniBurst,
-            BorderLeadSeconds),
+            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderUntilUsed, BorderUntilUsedSeconds, BorderInBurst, BorderInMiniBurst,
+            BorderLeadSeconds, BorderWithEarly, _earlyLook?.TabSignature("Border")),
     };
 
     /// <summary>Takes the options of one alert tab from <paramref name="from"/> (the on/off box stays as it is).</summary>
@@ -675,6 +763,11 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 GlowUntilUsed = from.GlowUntilUsed;
                 GlowOnSkipOnly = from.GlowOnSkipOnly;
                 GlowLeadSeconds = from.GlowLeadSeconds;
+                GlowWithEarly = from.GlowWithEarly;
+                if (!_isEarlyLook && from._earlyLook is { } earlyGlow)
+                {
+                    EarlyLook?.RestoreTab("Glow", earlyGlow);
+                }
                 break;
             default:
                 BorderOnSkipOnly = from.BorderOnSkipOnly;
@@ -684,11 +777,17 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 BorderPattern = from.BorderPattern;
                 BorderMotion = from.BorderMotion;
                 BorderFadeMilliseconds = from.BorderFadeMilliseconds;
+                BorderRampMilliseconds = from.BorderRampMilliseconds;
                 BorderUntilUsed = from.BorderUntilUsed;
                 BorderUntilUsedSeconds = from.BorderUntilUsedSeconds;
                 BorderInBurst = from.BorderInBurst;
                 BorderInMiniBurst = from.BorderInMiniBurst;
                 BorderLeadSeconds = from.BorderLeadSeconds;
+                BorderWithEarly = from.BorderWithEarly;
+                if (!_isEarlyLook && from._earlyLook is { } earlyBorder)
+                {
+                    EarlyLook?.RestoreTab("Border", earlyBorder);
+                }
                 break;
         }
     }
@@ -899,6 +998,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private ScreenGlowMotion _screenGlowMotion;
     private int _screenGlowFadeMilliseconds = WatchedSkill.DefaultBorderFadeMilliseconds;
     private bool _screenGlowUntilUsed;
+    private int _screenGlowUntilUsedSeconds = WatchedSkill.DefaultBorderUntilUsedSeconds;
 
     /// <summary>How many colours picked on the wheel are offered again.</summary>
     public const int MaxRecentColors = 3;
@@ -973,6 +1073,16 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         get => _screenGlowUntilUsed;
         set => SetDefault(ref _screenGlowUntilUsed, value, nameof(ScreenGlowUntilUsed));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderUntilUsedSeconds"/>: how long an "until used" screen glow lasts at most.</summary>
+    public int ScreenGlowUntilUsedSeconds
+    {
+        get => _screenGlowUntilUsedSeconds;
+        set => SetDefault(
+            ref _screenGlowUntilUsedSeconds,
+            Math.Clamp(value, WatchedSkill.MinBorderUntilUsedSeconds, WatchedSkill.MaxBorderUntilUsedSeconds),
+            nameof(ScreenGlowUntilUsedSeconds));
     }
 
     /// <summary>A new skill's <see cref="WatchedSkill.BorderFadeMilliseconds"/>.</summary>
@@ -1325,6 +1435,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             BorderMotion = ScreenGlowMotion,
             BorderFadeMilliseconds = ScreenGlowFadeMilliseconds,
             BorderUntilUsed = ScreenGlowUntilUsed,
+            BorderUntilUsedSeconds = ScreenGlowUntilUsedSeconds,
         };
         NextSkillNumber = number + 1;
         _skills.Add(skill);
@@ -1364,7 +1475,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         skill.BorderMotion = own.ScreenGlowMotion;
         skill.BorderFadeMilliseconds = own.ScreenGlowFadeMilliseconds;
         skill.BorderUntilUsed = own.ScreenGlowUntilUsed;
-        skill.BorderUntilUsedSeconds = WatchedSkill.DefaultBorderUntilUsedSeconds;
+        skill.BorderUntilUsedSeconds = own.ScreenGlowUntilUsedSeconds;
         skill.BorderLeadSeconds = 0;
     }
 
@@ -1391,6 +1502,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         ScreenGlowMotion = other.ScreenGlowMotion;
         ScreenGlowFadeMilliseconds = other.ScreenGlowFadeMilliseconds;
         ScreenGlowUntilUsed = other.ScreenGlowUntilUsed;
+        ScreenGlowUntilUsedSeconds = other.ScreenGlowUntilUsedSeconds;
         Burst = other.Burst;
         MiniBurst = other.MiniBurst;
         BurstReady = other.BurstReady;
@@ -1499,6 +1611,8 @@ public sealed class SkillNotifierSharedSettings
     public ScreenGlowMotion ScreenGlowMotion { get; set; }
 
     public bool ScreenGlowUntilUsed { get; set; }
+
+    public int ScreenGlowUntilUsedSeconds { get; set; } = WatchedSkill.DefaultBorderUntilUsedSeconds;
 
     public int ScreenGlowFadeMilliseconds { get; set; } = WatchedSkill.DefaultBorderFadeMilliseconds;
 

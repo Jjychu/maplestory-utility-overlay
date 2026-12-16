@@ -17,11 +17,12 @@ public class BurstReadyTests
     private readonly FakeAlertServices _alerts = new();
     private readonly InMemorySettingsSection _section = new(SkillNotifierModule.ModuleId);
     private readonly SkillNotifierModule _module = new();
+    private readonly FakeTemplateImages _images = new();
 
     public BurstReadyTests()
     {
         _bus = new EventBus(_dispatcher);
-        _module.Initialize(new TestContext(_bus, _clock, _section, new FakeTemplateImages(), _alerts));
+        _module.Initialize(new TestContext(_bus, _clock, _section, _images, _alerts));
         _module.Start();
     }
 
@@ -550,6 +551,162 @@ public class BurstReadyTests
         Assert.Single(_alerts.Borders);
         Assert.Empty(_alerts.BurstBanner.Banners);
         Assert.Equal(0, _alerts.Flashes);
+    }
+
+    [Fact]
+    public void An_early_screen_glow_goes_on_into_the_ready_one_without_starting_over()
+    {
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Mini.BorderGlow = true;
+        Mini.BorderLeadSeconds = 5;
+        Mini.BorderUntilUsed = false;
+        Mini.BorderMilliseconds = 2000;
+
+        Cooldown(Mini, 5);
+        Ready(Mini);
+
+        Assert.Equal(2, _alerts.Borders.Count);
+        Assert.False(_alerts.BorderLooks[0].KeepIfShowing);
+        Assert.True(_alerts.BorderLooks[0].Hold);
+        Assert.Equal(TimeSpan.FromSeconds(7), _alerts.Borders[0].Length); // the time left plus the ready glow
+        Assert.True(_alerts.BorderLooks[1].KeepIfShowing);
+    }
+
+    [Fact]
+    public void An_early_screen_glow_that_does_not_carry_over_ends_on_its_own_and_the_ready_one_starts_afresh()
+    {
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Mini.BorderGlow = true;
+        Mini.BorderLeadSeconds = 5;
+        Mini.BorderUntilUsed = false;
+        Mini.BorderMilliseconds = 2000;
+        Mini.BorderWithEarly = ReadyWithEarly.Replace;
+        Mini.EarlyLook!.BorderMilliseconds = 2000;
+
+        Cooldown(Mini, 5);
+        Ready(Mini);
+
+        Assert.Equal(TimeSpan.FromSeconds(2), _alerts.Borders[0].Length);
+        Assert.False(_alerts.BorderLooks[0].Hold);
+        Assert.False(_alerts.BorderLooks[1].KeepIfShowing);
+    }
+
+    [Fact]
+    public void The_early_warning_uses_its_own_look_and_the_ready_alert_its_own()
+    {
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Mini.BorderGlow = true;
+        Mini.BorderLeadSeconds = 5;
+        Mini.BorderWithEarly = ReadyWithEarly.Replace;
+        Mini.BorderIntensity = 0.5;
+        Mini.EarlyLook!.BorderIntensity = 0.9;
+        Mini.EarlyLook.BorderPattern = ScreenGlowPattern.Rain;
+
+        Cooldown(Mini, 5);
+        Ready(Mini);
+
+        Assert.Equal([0.9, 0.5], _alerts.Borders.Select(b => b.Intensity));
+        Assert.Equal(ScreenGlowPattern.Rain, _alerts.BorderLooks[0].Pattern);
+        Assert.NotEqual(ScreenGlowPattern.Rain, _alerts.BorderLooks[1].Pattern);
+    }
+
+    [Fact]
+    public void The_early_look_is_saved_with_the_burst_and_restored_with_it()
+    {
+        Mini.EarlyLook!.BorderIntensity = 0.9;
+        var json = System.Text.Json.JsonSerializer.Serialize(Mini);
+        var back = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(json)!;
+        Assert.Equal(0.9, back.EarlyLook!.BorderIntensity);
+        Assert.Null(back.EarlyLook.EarlyLook);
+    }
+
+    [Fact]
+    public void The_test_button_tries_only_the_open_tab_and_part()
+    {
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Mini.ShowBanner = true;
+        Mini.PlaySound = true;
+        Mini.BorderGlow = true;
+        Mini.EarlyLook!.BorderIntensity = 0.9;
+        Mini.BorderIntensity = 0.4;
+
+        _module.TestPart(Mini, "Border", "Warn");
+        Assert.Equal([0.9], _alerts.Borders.Select(b => b.Intensity));
+
+        _module.TestPart(Mini, "Border", "Ready");
+        Assert.Equal([0.9, 0.4], _alerts.Borders.Select(b => b.Intensity));
+        Assert.Empty(_alerts.BurstBanner.Banners);
+        Assert.Empty(_alerts.PlayedSounds);
+        Assert.Equal(0, _alerts.Flashes);
+
+        _module.TestPart(Mini, "Sound", "Tick");
+        Assert.Single(_alerts.PlayedSounds);
+    }
+
+    [Fact]
+    public void The_ready_glow_can_show_over_the_early_one_and_the_ready_screen_glow_can_layer_too()
+    {
+        _images.Set(Mini.Id, FakeTemplateImages.Solid(10, 10, 1, 2, 3) with { Source = new ClientRect(100, 100, 10, 10) });
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Mini.Glow = true;
+        Mini.GlowLeadSeconds = 5;
+        Mini.GlowWithEarly = ReadyWithEarly.Overlap;
+        Mini.BorderGlow = true;
+        Mini.BorderLeadSeconds = 5;
+        Mini.BorderWithEarly = ReadyWithEarly.Overlap;
+
+        Cooldown(Mini, 5);
+        Ready(Mini);
+
+        Assert.Equal([Mini.Id], _alerts.LayeredGlows);
+        Assert.Equal(2, _alerts.Borders.Count);
+        Assert.False(_alerts.BorderLooks[0].Layer);
+        Assert.True(_alerts.BorderLooks[0].Hold); // the early one goes on through ready
+        Assert.True(_alerts.BorderLooks[1].Layer);
+        Assert.False(_alerts.BorderLooks[1].KeepIfShowing);
+    }
+
+    [Fact]
+    public void Testing_the_ready_side_with_overlap_shows_the_early_glow_and_the_ready_one_over_it()
+    {
+        Mini.Enabled = true;
+        Mini.BorderGlow = true;
+        Mini.BorderWithEarly = ReadyWithEarly.Overlap;
+        Mini.EarlyLook!.BorderIntensity = 0.9;
+        Mini.BorderIntensity = 0.4;
+
+        _module.TestPart(Mini, "Border", "Ready");
+
+        Assert.Equal([0.9, 0.4], _alerts.Borders.Select(b => b.Intensity));
+        Assert.Equal([false, true], _alerts.BorderLooks.Select(l => l.Layer));
+
+        _alerts.Borders.Clear();
+        _alerts.BorderLooks.Clear();
+        Mini.BorderWithEarly = ReadyWithEarly.Replace;
+        _module.TestPart(Mini, "Border", "Ready");
+        Assert.Equal([0.4], _alerts.Borders.Select(b => b.Intensity));
+    }
+
+    [Fact]
+    public void The_ready_glow_can_skip_when_the_early_one_is_showing()
+    {
+        _images.Set(Mini.Id, FakeTemplateImages.Solid(10, 10, 1, 2, 3) with { Source = new ClientRect(100, 100, 10, 10) });
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Mini.Glow = true;
+        Mini.GlowLeadSeconds = 5;
+        Mini.GlowWithEarly = ReadyWithEarly.Skip;
+
+        Cooldown(Mini, 5);
+        Ready(Mini);
+
+        Assert.Equal([Mini.Id], _alerts.KeptGlows);
+        Assert.Empty(_alerts.LayeredGlows);
     }
 
     [Fact]

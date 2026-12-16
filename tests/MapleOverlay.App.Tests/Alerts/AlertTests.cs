@@ -769,3 +769,43 @@ public class AlertWindowAndSettingsViewTests
         });
     }
 }
+
+public class GlowAnimationLifetimeTests
+{
+    private static readonly PixelRect Area = new(0, 0, 1280, 720);
+    private static readonly MapleOverlay.Core.ClientRect Cell = new(814, 640, 32, 32);
+
+    [Theory]
+    [InlineData(GlowStyle.Radiate)]
+    [InlineData(GlowStyle.RadiatePulse)]
+    [InlineData(GlowStyle.RadiateSquarePulse)]
+    [InlineData(GlowStyle.Orbit)]
+    [InlineData(GlowStyle.OrbitTwin)]
+    public void A_closed_glow_leaves_no_animation_running(GlowStyle style)
+    {
+        StaThread.Run(() =>
+        {
+            var glow = GlowLayout.For(Area, Cell, style)!.Value;
+            var visual = FlashService.BuildVisual(style, new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25);
+            var window = new AlertWindow { Content = new System.Windows.Controls.Grid { Children = { visual } } };
+            Assert.True(AlertAnimations.AnyAnimated(window.Content as System.Windows.DependencyObject) || style == GlowStyle.Radiate,
+                "the style should animate while it shows");
+
+            window.EnsureHandle();
+            window.Close();
+
+            Assert.False(AlertAnimations.AnyAnimated(window.Content as System.Windows.DependencyObject));
+        });
+    }
+
+    [Theory]
+    [InlineData(GlowStyle.RadiatePulse)]
+    [InlineData(GlowStyle.Orbit)]
+    public void Looping_glow_animations_are_capped_at_30_a_second(GlowStyle style)
+    {
+        var rate = GlowVisuals.Sampled(TimeSpan.FromSeconds(1), 8, t => t.TotalSeconds);
+        Assert.Equal(AlertAnimations.FrameRate, System.Windows.Media.Animation.Timeline.GetDesiredFrameRate(rate));
+        Assert.Equal(30, AlertAnimations.FrameRate);
+        _ = style;
+    }
+}

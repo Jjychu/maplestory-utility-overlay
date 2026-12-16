@@ -36,6 +36,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private SettingsWindow? _settingsWindow;
     private CalibrationWizardWindow? _calibrationWindow;
+    private bool _returnToSkillsAfterCalibration;
     private CalibrationProfileStore? _profiles;
     private RecalibrationPrompt? _recalibration;
     private IClock? _clock;
@@ -167,6 +168,7 @@ public partial class App : Application
         var actions = new AppActions(StartEditLayout, ShowCalibration, (stepId, redraw) =>
         {
             ShowCalibration();
+            _returnToSkillsAfterCalibration = true; // a picture changed from the settings goes back there when done
             _calibrationWindow?.StartAt(stepId, redraw);
         });
         IEditLayoutItem[] bannerItems =
@@ -198,6 +200,7 @@ public partial class App : Application
         WatchUiScale(Settings);
         _pipeline.Start();
         crashes.Started = true;
+        ShowSettings(HomeTitle); // so it is plain that the app started
     }
 
     private const string HomeTitle = "Home";
@@ -379,7 +382,7 @@ public partial class App : Application
     /// <summary>The frame and boxes as they are now, for a screenshot saved a moment later.</summary>
     private async Task<(TemplateImage Frame, DebugSnapshot Boxes)> GrabAsync()
     {
-        var boxes = DebugSnapshot.Create(_pipeline!.Controller);
+        var boxes = DebugSnapshot.Create(_pipeline!.Controller, _pipeline.Capture);
         var frame = await _screenshots!.GrabGameAsync(CancellationToken.None);
         return (frame, boxes);
     }
@@ -488,7 +491,7 @@ public partial class App : Application
     /// <summary>Shows or hides the debug view (region boxes and detector hits over the game).</summary>
     private void ToggleDebugView()
     {
-        _debugWindow ??= new DebugWindow(_overlayGate!, () => DebugSnapshot.Create(_pipeline!.Controller));
+        _debugWindow ??= new DebugWindow(_overlayGate!, () => DebugSnapshot.Create(_pipeline!.Controller, _pipeline.Capture));
         _debugWindow.SetActive(!_debugWindow.IsShown);
     }
 
@@ -623,7 +626,15 @@ public partial class App : Application
             EnabledRequirements,
             new GameScreenshotSource(_clock ?? new SystemClock()));
         _calibrationWindow.Topmost = true; // stays over the game while the player works with both
-        _calibrationWindow.Closed += (_, _) => _calibrationWindow = null;
+        _calibrationWindow.Closed += (_, _) =>
+        {
+            _calibrationWindow = null;
+            if (_returnToSkillsAfterCalibration)
+            {
+                _returnToSkillsAfterCalibration = false;
+                ShowSettings(SkillsTitle);
+            }
+        };
         _calibrationWindow.Saved += (_, _) => OnProfilesChanged();
         _calibrationWindow.Show();
         WindowOrder.BringToFront(_calibrationWindow);

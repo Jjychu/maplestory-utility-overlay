@@ -86,6 +86,17 @@ public class ScreenBorderLookTests
     }
 
     [Fact]
+    public void A_ramp_reaches_full_strength_in_the_time_chosen_and_then_holds()
+    {
+        var frames = Frames(ScreenBorder.Animation(
+            1, TimeSpan.FromSeconds(20), new ScreenGlowLook(Motion: ScreenGlowMotion.Ramp, Hold: true, RampMilliseconds: 3000)));
+
+        var full = frames.First(f => f.Value >= 0.99).At;
+        Assert.InRange(full.TotalSeconds, 3, 3.5);
+        Assert.All(frames.Where(f => f.At >= full && f.At < TimeSpan.FromSeconds(19)), f => Assert.True(f.Value >= 0.99));
+    }
+
+    [Fact]
     public void A_heartbeat_beats_twice_per_period_then_rests()
     {
         var frames = Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(1.3), new ScreenGlowLook(Motion: ScreenGlowMotion.Heartbeat, Hold: true)));

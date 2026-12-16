@@ -68,6 +68,24 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
         GlowTunings.Add(tuning);
     }
 
+    /// <summary>The skills whose glow was asked for with "keep it if it is showing".</summary>
+    public List<string> KeptGlows { get; } = [];
+
+    void IFlashService.FlashOrKeep(ClientRect target, AlertColor color, GlowStyle? style, string skillId, TimeSpan? length, GlowTuning? tuning)
+    {
+        KeptGlows.Add(skillId);
+        ((IFlashService)this).Flash(target, color, style, skillId, length, tuning);
+    }
+
+    /// <summary>The skills whose glow was asked for over the one showing.</summary>
+    public List<string> LayeredGlows { get; } = [];
+
+    void IFlashService.FlashLayered(ClientRect target, AlertColor color, GlowStyle? style, string skillId, TimeSpan? length, GlowTuning? tuning)
+    {
+        LayeredGlows.Add(skillId);
+        ((IFlashService)this).Flash(target, color, style, skillId, length, tuning);
+    }
+
     void IFlashService.Cancel(string skillId) => CancelledGlows.Add(skillId);
 
     /// <summary>Every screen border asked for.</summary>

@@ -100,7 +100,11 @@ internal sealed class FlashService : IFlashService
     public static readonly TimeSpan CancelFade = TimeSpan.FromMilliseconds(150);
 
     private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
-    private AlertWindow? _border;
+    /// <summary>Every screen glow showing: one, or more when a glow is layered over another.</summary>
+    private readonly List<AlertWindow> _borders = [];
+
+    /// <summary>Glows layered over a skill's glow, by skill: ended with it.</summary>
+    private readonly Dictionary<string, List<AlertWindow>> _layered = new(StringComparer.Ordinal);
     /// <summary>How to place each showing glow window against the game's current area, so they follow it when it moves.</summary>
     private readonly Dictionary<AlertWindow, Func<PixelRect, PixelRect?>> _followers = [];
     private readonly Dictionary<string, (ClientRect Target, AlertWindow Window)> _tagged = new(StringComparer.Ordinal);
@@ -141,6 +145,47 @@ internal sealed class FlashService : IFlashService
             try
             {
                 FlashCore(target, color, style, skillId, length, tuning);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Glow failed: {ex.Message}");
+            }
+        });
+    }
+
+    /// <inheritdoc />
+    public void FlashOrKeep(ClientRect target, AlertColor color, GlowStyle? style, string skillId, TimeSpan? length = null, GlowTuning? tuning = null)
+    {
+        dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                if (IsShowing(skillId))
+                {
+                    return;
+                }
+                FlashCore(target, color, style, skillId, length, tuning);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Glow failed: {ex.Message}");
+            }
+        });
+    }
+
+    /// <summary>A glow tagged <paramref name="skillId"/> is up on screen.</summary>
+    private bool IsShowing(string skillId) =>
+        _tagged.TryGetValue(skillId, out var tagged)
+        && _windows.TryGetValue(tagged.Target, out var shown) && ReferenceEquals(shown, tagged.Window) && shown.IsVisible;
+
+    /// <inheritdoc />
+    public void FlashLayered(ClientRect target, AlertColor color, GlowStyle? style, string skillId, TimeSpan? length = null, GlowTuning? tuning = null)
+    {
+        dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                FlashCore(target, color, style, skillId, length, tuning, layered: true);
             }
             catch (Exception ex)
             {
@@ -224,8 +269,18 @@ internal sealed class FlashService : IFlashService
 
     private void FlashBorderCore(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
     {
-        _border?.Close();
-        _border = null;
+        if (look.KeepIfShowing && _borders.Any(b => b.IsVisible))
+        {
+            return; // the early warning's screen glow goes on into the ready alert
+        }
+        if (!look.Layer)
+        {
+            foreach (var old in _borders)
+            {
+                old.Close();
+            }
+            _borders.Clear();
+        }
         var bounds = area();
         if (bounds.IsEmpty)
         {
@@ -237,7 +292,7 @@ internal sealed class FlashService : IFlashService
         window.PlaceInPixels(bounds);
         window.Show();
         window.PlaceInPixels(bounds); // again after Show, in case the DPI change resized it
-        _border = window;
+        _borders.Add(window);
         if (look.FadeMilliseconds is { } ownFade)
         {
             window.Tag = ownFade; // how fast it fades if the skill is used
@@ -246,9 +301,8 @@ internal sealed class FlashService : IFlashService
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);
         animation.Completed += (_, _) =>
         {
-            if (ReferenceEquals(_border, window))
+            if (_borders.Remove(window))
             {
-                _border = null;
                 window.Close();
             }
         };
@@ -257,9 +311,10 @@ internal sealed class FlashService : IFlashService
 
     private void CancelBorderCore()
     {
-        if (_border is { } border)
+        var borders = _borders.ToList();
+        _borders.Clear();
+        foreach (var border in borders)
         {
-            _border = null;
             FadeAndClose(border);
         }
     }
@@ -277,6 +332,19 @@ internal sealed class FlashService : IFlashService
         }
         _windows.Remove(tagged.Target);
         FadeAndClose(tagged.Window);
+        EndLayered(skillId);
+    }
+
+    /// <summary>Fades out the glows layered over <paramref name="skillId"/>'s.</summary>
+    private void EndLayered(string skillId)
+    {
+        if (_layered.Remove(skillId, out var extra))
+        {
+            foreach (var window in extra)
+            {
+                FadeAndClose(window);
+            }
+        }
     }
 
     /// <summary>The game lost focus: every glow, tagged or not, fades out over <see cref="GlowCancelFade"/>.</summary>
@@ -288,6 +356,10 @@ internal sealed class FlashService : IFlashService
         foreach (var window in windows)
         {
             FadeAndClose(window);
+        }
+        foreach (var skill in _layered.Keys.ToList())
+        {
+            EndLayered(skill);
         }
         CancelBorderCore();
     }
@@ -312,14 +384,14 @@ internal sealed class FlashService : IFlashService
             ? TimeSpan.FromTicks(Math.Clamp(length.Ticks, MinLength.Ticks, MaxLength.Ticks))
             : TimeSpan.FromMilliseconds(settings.FlashMilliseconds);
 
-    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested, string? skillId, TimeSpan? length, GlowTuning? tuning)
+    private void FlashCore(ClientRect target, AlertColor color, GlowStyle? requested, string? skillId, TimeSpan? length, GlowTuning? tuning, bool layered = false)
     {
-        if (_windows.Remove(target, out var previous))
+        if (!layered && _windows.Remove(target, out var previous))
         {
             previous.Close();
         }
         // The same skill glowing somewhere else (its cell was boxed again) loses its old glow: one glow per skill.
-        if (skillId is not null && _tagged.Remove(skillId, out var old)
+        if (!layered && skillId is not null && _tagged.Remove(skillId, out var old)
             && _windows.TryGetValue(old.Target, out var shown) && ReferenceEquals(shown, old.Window))
         {
             _windows.Remove(old.Target);
@@ -338,11 +410,22 @@ internal sealed class FlashService : IFlashService
         window.PlaceInPixels(glow.Bounds);
         window.Show();
         window.PlaceInPixels(glow.Bounds); // again after Show, in case the DPI change resized it
-        _windows[target] = window;
         _followers[window] = b => GlowLayout.For(b, target, style)?.Bounds;
-        if (skillId is not null)
+        if (layered && skillId is not null)
         {
-            _tagged[skillId] = (target, window);
+            if (!_layered.TryGetValue(skillId, out var extra))
+            {
+                _layered[skillId] = extra = [];
+            }
+            extra.Add(window); // over the one showing, which keeps its place
+        }
+        else
+        {
+            _windows[target] = window;
+            if (skillId is not null)
+            {
+                _tagged[skillId] = (target, window);
+            }
         }
 
         var scale = window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
@@ -353,12 +436,18 @@ internal sealed class FlashService : IFlashService
         TimeSpan? ownLength = tuning is null ? null : TimeSpan.FromMilliseconds(tuning.Milliseconds);
         var timeline = GlowTimeline.For(ResolveLength(_focusGuard.LengthFor(length) ?? ownLength, current));
         var animation = new DoubleAnimationUsingKeyFrames { Duration = timeline.Total };
+        Timeline.SetDesiredFrameRate(animation, AlertAnimations.FrameRate);
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromTimeSpan(timeline.FadeInEnd)));
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(intensity, KeyTime.FromTimeSpan(timeline.FadeOutStart)));
         animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(timeline.Total)));
         animation.Completed += (_, _) =>
         {
+            if (layered && skillId is not null && _layered.TryGetValue(skillId, out var extraWindows) && extraWindows.Remove(window))
+            {
+                window.Close();
+                return;
+            }
             // A glow replaced by a newer one on the same box was already closed; leave the newer one alone.
             if (_windows.TryGetValue(target, out var shown) && ReferenceEquals(shown, window))
             {

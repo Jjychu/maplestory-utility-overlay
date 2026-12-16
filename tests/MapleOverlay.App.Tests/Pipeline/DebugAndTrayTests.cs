@@ -29,6 +29,28 @@ public class DebugAndTrayTests
     }
 
     [Fact]
+    public void The_snapshot_shows_where_a_frames_time_goes_once_frames_arrive()
+    {
+        var controller = Controller(new StubGameWindowTracker(GameStates.Visible()));
+        using var capture = new MapleOverlay.Capture.CaptureService(new OneFrameSource());
+        Assert.DoesNotContain(DebugSnapshot.Create(controller, capture).Lines, l => l.StartsWith("Per frame"));
+
+        capture.CaptureOnce();
+
+        Assert.Contains(DebugSnapshot.Create(controller, capture).Lines, l => l.StartsWith("Per frame: grab ") && l.Contains("detectors") && l.Contains("other"));
+    }
+
+    private sealed class OneFrameSource : MapleOverlay.Capture.IFrameSource
+    {
+        public MapleOverlay.Core.Detection.CapturedFrame? TryGetFrame() =>
+            new(1, 1, 4, new byte[4], TimeSpan.Zero);
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [Fact]
     public void The_snapshot_explains_a_missing_calibration()
     {
         var loader = new FakeDetectorLoader { Detectors = _ => null };

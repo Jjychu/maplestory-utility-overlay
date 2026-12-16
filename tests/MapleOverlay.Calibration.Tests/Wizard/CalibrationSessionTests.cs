@@ -53,6 +53,46 @@ public class CalibrationSessionTests
         Assert.False(steps[0].IsOptional);
     }
 
+    private static readonly CalibrationRequirements PictureOnly = new(
+        [], [new IconRequirement("burst-picture", "Burst picture", [], "Box the picture", Anywhere: true)]);
+
+    [Fact]
+    public void A_picture_can_be_boxed_anywhere_without_boxing_any_region_first()
+    {
+        var s = new CalibrationSession(Images.Gradient(200, 100), "default", PictureOnly);
+
+        Assert.True(CalibrationSteps.Build(PictureOnly).Single().Anywhere);
+        Assert.Null(s.SetBox(new PixelRect(150, 70, 12, 12)));
+        Assert.True(s.Next());
+
+        var profile = s.BuildProfile();
+        var template = Assert.Single(profile.Templates);
+        Assert.Equal(("burst-picture", 0), (template.Id, template.SearchRegionIds.Count));
+        Assert.Empty(s.FindMissing());
+    }
+
+    [Fact]
+    public void A_picture_step_can_record_the_whole_screen()
+    {
+        var s = new CalibrationSession(Images.Gradient(200, 100), "default", PictureOnly);
+
+        Assert.Null(s.RecordingBlockedReason);
+        Assert.Equal([new PixelRect(0, 0, 200, 100)], s.RecordingRegions);
+    }
+
+    [Fact]
+    public void A_saved_picture_is_kept_when_another_run_does_not_redo_it()
+    {
+        var first = new CalibrationSession(Images.Gradient(200, 100), "default", PictureOnly);
+        first.SetBox(new PixelRect(150, 70, 12, 12));
+        first.Next();
+        var saved = first.BuildProfile();
+
+        var again = new CalibrationSession(Images.Gradient(200, 100), "default", PictureOnly, saved);
+
+        Assert.Equal(["burst-picture"], again.BuildProfile().Templates.Select(t => t.Id));
+    }
+
     [Fact]
     public void Nothing_required_means_no_steps()
     {

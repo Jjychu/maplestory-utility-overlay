@@ -496,6 +496,7 @@ internal static class GlowVisuals
             RepeatBehavior = RepeatBehavior.Forever,
             BeginTime = begin ?? TimeSpan.Zero,
         };
+        Timeline.SetDesiredFrameRate(animation, AlertAnimations.FrameRate);
         for (var k = 0; k <= samples; k++)
         {
             // The last key frame sits just before the period ends, so the value at the end is the end of the cycle.

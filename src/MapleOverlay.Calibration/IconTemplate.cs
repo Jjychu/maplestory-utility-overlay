@@ -28,10 +28,6 @@ public sealed class IconTemplate
         Id = id;
         Name = string.IsNullOrWhiteSpace(name) ? id : name;
         SearchRegionIds = [.. searchRegionIds.Distinct(StringComparer.Ordinal)];
-        if (SearchRegionIds.Count == 0)
-        {
-            throw new ArgumentException($"Template '{id}' must name at least one search region.", nameof(searchRegionIds));
-        }
         SourceRect = sourceRect;
         Image = image;
     }

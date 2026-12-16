@@ -42,6 +42,12 @@ internal sealed record CountdownIcons(IReadOnlySet<string> Watched, Func<string,
 internal static class DetectorFactory
 {
     /// <summary>
+    /// How the live app searches: a buff that isn't showing is looked for every third frame (5 times a second at
+    /// the default 15 fps), because a full search per absent buff on every frame was most of the app's CPU use.
+    /// </summary>
+    internal static readonly BuffBarDetectorOptions LiveBuffBarOptions = new() { AbsentSearchEveryFrames = 3 };
+
+    /// <summary>
     /// The buff bar detector for <paramref name="profile"/>: the buff bar and optional favorites regions plus every
     /// template searched in them. Returns null if the profile has no buff bar region. Templates that list neither
     /// buff region (quickslot skills) are ignored by the detector itself.
@@ -50,6 +56,7 @@ internal static class DetectorFactory
         CalibrationProfile profile, BuffBarDetectorOptions? options = null, CountdownIcons? countdowns = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        options ??= LiveBuffBarOptions;
         if (!profile.TryGetRegion(KnownRegions.BuffBar, out var bar))
         {
             return null;

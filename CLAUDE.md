@@ -36,6 +36,7 @@
 - **Test:** `dotnet test MapleOverlay.sln`
 - **Live capture tests (Windows desktop, opt-in, skipped in CI):** set `MAPLEOVERLAY_LIVE_CAPTURE=1` to capture test windows, or `MAPLEOVERLAY_LIVE_GAME=1` with the game running to save a captured frame as a PNG, then run `dotnet test tests/MapleOverlay.Capture.Tests`.
 - **Run:** `dotnet run --project src/MapleOverlay.App`
+- **Run for real CPU numbers:** `dotnet run --project src/MapleOverlay.App -c Release`. The default Debug build is about 14 times slower in the buff bar's template matcher (measured: 65 ms against 4.6 ms a frame for 8 absent templates), so its CPU use says little about the published app.
 - **Detection log (for missed ready flashes):** set `MAPLEOVERLAY_DETECTION_LOG=1` before running to write what the quickslot detector sees in each watched cell to `%APPDATA%\MapleOverlay\detection-log.csv` (started over at each launch).
 - **Publish (single-file .exe):** `dotnet publish src/MapleOverlay.App/MapleOverlay.App.csproj -p:PublishProfile=win-x64` → `artifacts/publish/win-x64/MapleOverlay.exe`
 - **Dev calibration profile (dev-only):** `dotnet run --project tools/MapleOverlay.DevProfileTool -- build dev/calibration-profiles/720p-default.json tests/fixtures/screenshots/03_720p_boss-bar_buff-timers.png [--out <root> | --install]` crops the templates and writes the profile to `artifacts/dev-profiles/` (or AppData with `--install`); `... -- crop <screenshot.png> <x> <y> <w> <h> <out.png>` crops one box. See `dev/calibration-profiles/README.md`.

@@ -125,6 +125,10 @@ public sealed class CalibrationSession
             {
                 return [];
             }
+            if (Steps[CurrentIndex].Anywhere)
+            {
+                return [new PixelRect(0, 0, Screenshot.Width, Screenshot.Height)]; // a picture from anywhere: keep the whole screen
+            }
             var known = KnownRegions;
             return [.. Steps[CurrentIndex].SearchRegionIds.Where(known.ContainsKey).Select(id => known[id])];
         }
@@ -527,9 +531,10 @@ public sealed class CalibrationSession
             // Kept pictures, searched wherever their icon can be now that the regions may have changed.
             foreach (var kept in _existing.Templates.Where(t => !redone.Contains(t.Id)))
             {
-                var declared = Steps.FirstOrDefault(step => step.Id == kept.Id)?.SearchRegionIds ?? kept.SearchRegionIds;
+                var keptStep = Steps.FirstOrDefault(step => step.Id == kept.Id);
+                var declared = keptStep?.SearchRegionIds ?? kept.SearchRegionIds;
                 var searchIn = declared.Where(regions.ContainsKey).ToArray();
-                if (searchIn.Length > 0)
+                if (searchIn.Length > 0 || keptStep?.Anywhere == true)
                 {
                     templates.Add(new IconTemplate(kept.Id, kept.Name, searchIn, kept.SourceRect, kept.Image));
                 }
@@ -549,7 +554,7 @@ public sealed class CalibrationSession
             return "The box must lie inside the screenshot.";
         }
         var step = Steps[index];
-        if (step.Kind != CalibrationStepKind.Icon)
+        if (step.Kind != CalibrationStepKind.Icon || step.Anywhere)
         {
             return null;
         }

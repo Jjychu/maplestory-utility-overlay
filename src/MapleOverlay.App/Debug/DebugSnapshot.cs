@@ -1,5 +1,6 @@
 using System.Globalization;
 using MapleOverlay.App.Pipeline;
+using MapleOverlay.Capture;
 using MapleOverlay.Vision.BuffBar;
 using MapleOverlay.Vision.Quickslot;
 
@@ -26,7 +27,7 @@ internal sealed record DebugBox(DebugBoxKind Kind, string Label, int X, int Y, i
 /// </summary>
 internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyList<string> Lines)
 {
-    public static DebugSnapshot Create(PipelineController controller)
+    public static DebugSnapshot Create(PipelineController controller, CaptureService? capture = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         var inv = CultureInfo.InvariantCulture;
@@ -88,6 +89,14 @@ internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyLis
         {
             lines.Add(string.Create(inv,
                 $"{controller.Pipeline.FramesProcessed} frames, {controller.Pipeline.AverageMilliseconds:0.0} ms per frame"));
+        }
+        if (capture is { FramesDelivered: > 0 })
+        {
+            // Per frame on the capture thread: getting it, the detectors, and whatever else listens for frames.
+            var detectors = controller.Pipeline.AverageMilliseconds;
+            var others = Math.Max(0, capture.AverageDeliverMilliseconds - detectors);
+            lines.Add(string.Create(inv,
+                $"Per frame: grab {capture.AverageGrabMilliseconds:0.0} ms, detectors {detectors:0.0} ms, other {others:0.0} ms (at {capture.FramesPerSecond:0} fps)"));
         }
         lines.Add("Blue: region   Green: seen / ready   Red: not");
         return new DebugSnapshot(boxes, lines);
