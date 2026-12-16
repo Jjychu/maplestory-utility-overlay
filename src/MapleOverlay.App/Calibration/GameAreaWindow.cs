@@ -21,7 +21,12 @@ internal sealed class GameAreaWindow : Window
     private readonly Rectangle _box;
     private readonly TextBlock _label;
     private readonly TextBlock _status;
+    private readonly double _labelOffset;
     private Point? _dragStart;
+    private bool _dragging;
+
+    /// <summary>How far (in screenshot pixels) the mouse must move before a press counts as drawing; a plain click keeps the box.</summary>
+    internal const double DragThreshold = 8;
 
     public GameAreaWindow(TemplateImage screenshot, GameArea? saved)
     {
@@ -34,15 +39,20 @@ internal sealed class GameAreaWindow : Window
         Topmost = true;
         DarkTheme.Apply(this);
 
+        // The picture is shown shrunk to fit (a 2348-wide window at about 0.4), so the box's line and label are sized in
+        // screenshot pixels to still read at that scale.
+        var unit = Math.Max(1.0, screenshot.Width / 1000.0);
         _box = new Rectangle
         {
-            Stroke = Brushes.Gold, StrokeThickness = 3, Fill = new SolidColorBrush(Color.FromArgb(40, 255, 215, 0)), IsHitTestVisible = false,
+            Stroke = Brushes.Gold, StrokeThickness = 3 * unit, Fill = new SolidColorBrush(Color.FromArgb(40, 255, 215, 0)),
+            IsHitTestVisible = false,
         };
         _label = new TextBlock
         {
-            Foreground = Brushes.Black, Background = Brushes.Gold, FontWeight = FontWeights.Bold, Padding = new Thickness(6, 2, 6, 2),
-            IsHitTestVisible = false,
+            Foreground = Brushes.Black, Background = Brushes.Gold, FontWeight = FontWeights.Bold, FontSize = 14 * unit,
+            Padding = new Thickness(6 * unit, 2 * unit, 6 * unit, 2 * unit), IsHitTestVisible = false,
         };
+        _labelOffset = 8 * unit;
         _canvas = new Canvas { Width = screenshot.Width, Height = screenshot.Height, Background = Brushes.Black, Focusable = true };
         _canvas.Children.Add(new Image { Source = BitmapConversion.ToBitmapSource(screenshot), Width = screenshot.Width, Height = screenshot.Height });
         _canvas.Children.Add(_box);
@@ -107,6 +117,8 @@ internal sealed class GameAreaWindow : Window
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
         _dragStart = e.GetPosition(_canvas);
+        _dragging = false;
+        _canvas.Focus();
         _canvas.CaptureMouse();
     }
 
@@ -115,7 +127,8 @@ internal sealed class GameAreaWindow : Window
         if (_dragStart is { } start && e.LeftButton == MouseButtonState.Pressed)
         {
             var now = e.GetPosition(_canvas);
-            if (_editor.Draw((int)start.X, (int)start.Y, (int)now.X, (int)now.Y))
+            _dragging |= Math.Abs(now.X - start.X) >= DragThreshold || Math.Abs(now.Y - start.Y) >= DragThreshold;
+            if (_dragging && _editor.Draw((int)start.X, (int)start.Y, (int)now.X, (int)now.Y))
             {
                 Refresh();
             }
@@ -125,6 +138,7 @@ internal sealed class GameAreaWindow : Window
     private void OnUp(object sender, MouseButtonEventArgs e)
     {
         _dragStart = null;
+        _dragging = false;
         _canvas.ReleaseMouseCapture();
     }
 
@@ -161,8 +175,8 @@ internal sealed class GameAreaWindow : Window
         Canvas.SetLeft(_box, area.Left);
         Canvas.SetTop(_box, 0);
         _label.Text = $"{_editor.Label}  (left edge {area.Left})";
-        Canvas.SetLeft(_label, area.Left + 8);
-        Canvas.SetTop(_label, 8);
+        Canvas.SetLeft(_label, area.Left + _labelOffset);
+        Canvas.SetTop(_label, _labelOffset);
         _status.Text = $"Window: {_editor.WindowWidth}x{_editor.WindowHeight}. Game: {_editor.Label}, starting {area.Left} px from the left.";
     }
 }

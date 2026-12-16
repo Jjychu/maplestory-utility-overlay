@@ -169,9 +169,18 @@ public partial class App : Application
             ]);
         var actions = new AppActions(StartEditLayout, ShowCalibration, (stepId, redraw) =>
         {
-            ShowCalibration();
-            _returnToSkillsAfterCalibration = true; // a picture changed from the settings goes back there when done
-            _calibrationWindow?.StartAt(stepId, redraw);
+            OpenAtStep();
+
+            // The game-area step may come first, so the wizard only exists once that is done.
+            async void OpenAtStep()
+            {
+                await ShowCalibrationAsync();
+                if (_calibrationWindow is not null)
+                {
+                    _returnToSkillsAfterCalibration = true; // a picture changed from the settings goes back there when done
+                    _calibrationWindow.StartAt(stepId, redraw);
+                }
+            }
         });
         IEditLayoutItem[] bannerItems =
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem }.OfType<IEditLayoutItem>()];
@@ -649,7 +658,10 @@ public partial class App : Application
     /// Opens the calibration wizard, or brings it to the front if it is already open. When the game window is bigger than
     /// the game (expanded UI), the game-area step comes first (<see cref="AskGameAreaAsync"/>).
     /// </summary>
-    internal async void ShowCalibration()
+    internal async void ShowCalibration() => await ShowCalibrationAsync();
+
+    /// <summary><see cref="ShowCalibration"/>, finished once the wizard is open.</summary>
+    private async Task ShowCalibrationAsync()
     {
         if (_calibrationWindow is not null)
         {
@@ -701,7 +713,8 @@ public partial class App : Application
     /// </summary>
     private async Task AskGameAreaAsync()
     {
-        if (_gameArea is null || _screenshots is not GameScreenshotSource source)
+        // Without a visible game the grab would only time out (seconds), and the wizard can still load a PNG.
+        if (_gameArea is null || _screenshots is not GameScreenshotSource source || _gameWindow?.State.CanOverlay != true)
         {
             return;
         }
