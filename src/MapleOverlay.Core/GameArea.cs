@@ -12,6 +12,9 @@ public readonly record struct GameArea(int Left, int Width, int Height)
     public static IReadOnlyList<(int Width, int Height)> Resolutions { get; } =
         [(1024, 768), (1280, 720), (1366, 768), (1920, 1080), (1920, 1200), (2560, 1440)];
 
+    /// <summary>True when the window is exactly one of the game's sizes: the whole window is the game, whatever was saved.</summary>
+    public static bool IsGameSize(int width, int height) => Resolutions.Any(r => r.Width == width && r.Height == height);
+
     /// <summary>The area as a rectangle in client pixels (top edge 0).</summary>
     public ClientRect Bounds => new(Left, 0, Width, Height);
 
@@ -24,7 +27,7 @@ public readonly record struct GameArea(int Left, int Width, int Height)
     /// client area (no game area saved, or the window shrank back below the scene).
     /// </summary>
     public static ClientRect Effective(GameArea? saved, int windowWidth, int windowHeight) =>
-        saved is { } area && area.FitsIn(windowWidth, windowHeight)
+        saved is { } area && area.FitsIn(windowWidth, windowHeight) && !IsGameSize(windowWidth, windowHeight)
             ? area.Bounds
             : new ClientRect(0, 0, windowWidth, windowHeight);
 

@@ -25,6 +25,12 @@ public class GameAreaTests
     }
 
     [Fact]
+    public void A_window_that_is_exactly_a_game_size_ignores_a_saved_area()
+    {
+        Assert.Equal(new ClientRect(0, 0, 1920, 1080), GameArea.Effective(new GameArea(0, 1280, 720), 1920, 1080));
+    }
+
+    [Fact]
     public void Snap_picks_the_closest_listed_resolution_and_keeps_the_left_edge()
     {
         var snapped = GameArea.Snap(96, 1900, 1070, 2348, 1216);

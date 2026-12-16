@@ -131,7 +131,7 @@ public partial class App : Application
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
             () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current);
         _gameWindow = _pipeline.GameWindow;
-        _screenshots = new GameScreenshotSource(clock);
+        _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
         _quickslots = new QuickslotService(barSettings, calibrationSettings, _profiles, _gameWindow, _screenshots);
         _quickslots.SetupRequested = ShowBarSetup;
@@ -614,9 +614,32 @@ public partial class App : Application
         CalibrationRequirementsCollector.Collect(
             (_modules?.Modules ?? []).Where(m => _overlay?.IsEnabled(m.Id) ?? true));
 
-    /// <summary>Opens the calibration wizard, or brings it to the front if it is already open.</summary>
-    internal void ShowCalibration()
+    private bool _askingGameArea;
+
+    /// <summary>
+    /// Opens the calibration wizard, or brings it to the front if it is already open. When the game window is bigger than
+    /// the game (expanded UI), the game-area step comes first (<see cref="AskGameAreaAsync"/>).
+    /// </summary>
+    internal async void ShowCalibration()
     {
+        if (_calibrationWindow is not null)
+        {
+            WindowOrder.BringToFront(_calibrationWindow);
+            return;
+        }
+        if (_askingGameArea)
+        {
+            return;
+        }
+        _askingGameArea = true;
+        try
+        {
+            await AskGameAreaAsync();
+        }
+        finally
+        {
+            _askingGameArea = false;
+        }
         if (_calibrationWindow is not null)
         {
             WindowOrder.BringToFront(_calibrationWindow);
@@ -626,7 +649,7 @@ public partial class App : Application
             _profiles ??= new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory),
             Settings!.Global(CalibrationSettings.SectionKey),
             EnabledRequirements,
-            new GameScreenshotSource(_clock ?? new SystemClock()));
+            new GameScreenshotSource(_clock ?? new SystemClock(), () => _gameArea?.Current));
         _calibrationWindow.Topmost = true; // stays over the game while the player works with both
         _calibrationWindow.Closed += (_, _) =>
         {
@@ -640,6 +663,43 @@ public partial class App : Application
         _calibrationWindow.Saved += (_, _) => OnProfilesChanged();
         _calibrationWindow.Show();
         WindowOrder.BringToFront(_calibrationWindow);
+    }
+
+    /// <summary>
+    /// Shows the game-area step when the running game's window is bigger than any game size. Does nothing when the game can't be
+    /// captured (the wizard can still load a PNG) or the window already is a game size, where a leftover area is dropped.
+    /// Cancelling leaves the saved area as it was.
+    /// </summary>
+    private async Task AskGameAreaAsync()
+    {
+        if (_gameArea is null || _screenshots is not GameScreenshotSource source)
+        {
+            return;
+        }
+        TemplateImage whole;
+        try
+        {
+            whole = await source.GrabWholeWindowAsync(CancellationToken.None);
+        }
+        catch (ScreenshotException)
+        {
+            return;
+        }
+        if (!GameAreaEditor.IsNeeded(whole.Width, whole.Height))
+        {
+            if (_gameArea.Current is not null)
+            {
+                _gameArea.Set(null);
+            }
+            return;
+        }
+        var window = new GameAreaWindow(whole, _gameArea.Current);
+        window.ShowDialog();
+        if (!window.Cancelled)
+        {
+            _gameArea.Set(window.Result);
+            OnProfilesChanged(); // the game's size, and with it the profile, may have changed
+        }
     }
 
     private OverlayController StartOverlay(
