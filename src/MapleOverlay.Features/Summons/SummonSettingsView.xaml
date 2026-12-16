@@ -215,6 +215,10 @@
                                                 <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
                                                 <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
                                                 <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
+                                                <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
+                                                <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
+                                                <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
+                                                <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
                                             </ComboBox>
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,6">
@@ -223,8 +227,9 @@
                                                 <ComboBoxItem Content="Steady" Tag="{x:Static ca:ScreenGlowMotion.Steady}" />
                                                 <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
                                                 <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
-                                                <ComboBoxItem Content="Double flash" Tag="{x:Static ca:ScreenGlowMotion.DoubleFlash}" />
                                                 <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
+                                                <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
+                                                <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
                                             </ComboBox>
                                         </DockPanel>
                                         <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />

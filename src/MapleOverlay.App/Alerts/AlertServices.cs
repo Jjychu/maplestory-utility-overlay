@@ -19,18 +19,18 @@ internal sealed class AlertSnapshot(ISettingsSection settings) : IDefaultsSnapsh
         var now = settings.Get<AlertSettings>();
         (now.BannerPlacement, now.BannerCombine, now.BannerRepeat, now.BannerSeconds) =
             (_then.Placement, _then.Combine, _then.Repeat, _then.Seconds);
-        (now.GlowStyle, now.FlashMilliseconds, now.FlashIntensity, now.GlowStopFadeMilliseconds) =
-            (_then.Style, _then.Length, _then.Strength, _then.Fade);
+        (now.GlowStyle, now.FlashMilliseconds, now.FlashIntensity, now.GlowStopFadeMilliseconds, now.GlowSpeedPercent) =
+            (_then.Style, _then.Length, _then.Strength, _then.Fade, _then.Speed);
         settings.Set(now);
     }
 
     private static Values Read(AlertSettings s) => new(
         s.BannerPlacement, s.BannerCombine, s.BannerRepeat, s.BannerSeconds,
-        s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds);
+        s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds, s.GlowSpeedPercent);
 
     private sealed record Values(
         BannerPlacement Placement, BannerCombine Combine, BannerRepeat Repeat, double Seconds,
-        GlowStyle Style, int Length, double Strength, int Fade);
+        GlowStyle Style, int Length, double Strength, int Fade, int Speed);
 }
 
 /// <summary>The App's <see cref="IAlertServices"/>, shared by every module.</summary>

@@ -202,6 +202,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowMilliseconds,
         Settings.ScreenGlowPattern,
         Settings.ScreenGlowMotion,
+        Settings.ScreenGlowMotionSpeed,
+        Settings.ScreenGlowRampMilliseconds,
         Settings.ScreenGlowUntilUsed,
         Settings.Burst,
         Settings.MiniBurst,
@@ -804,7 +806,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             switch (setting)
             {
                 case GlowSetting.Style:
-                    skill.GlowStyle = style;
+                    (skill.GlowStyle, skill.GlowSpeedPercent) = (style, shared.SpeedPercent);
                     break;
                 case GlowSetting.Length:
                     skill.GlowMilliseconds = shared.Milliseconds;
@@ -843,7 +845,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     skill.BorderColor = Settings.ScreenGlowColor;
                     break;
                 case ScreenGlowSetting.Look:
-                    (skill.BorderPattern, skill.BorderMotion) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion);
+                    (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds);
                     break;
                 case ScreenGlowSetting.Lasts:
                     skill.BorderUntilUsed = Settings.ScreenGlowUntilUsed;

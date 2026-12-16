@@ -30,10 +30,15 @@ internal static class GlowLayout
     public const int MinRadiateSpread = 6;
     public const int MaxRadiateSpread = 48;
 
+    /// <summary>The styles kept tight round the cell (the margin is <see cref="RadiateMarginShare"/> of it): everything that is drawn as a halo, brackets, rings or sparks close to the icon.</summary>
+    public static bool IsCompact(GlowStyle style) => style is GlowStyle.Radiate or GlowStyle.RadiateSquarePulse
+        or GlowStyle.LockOn or GlowStyle.ShineSweep or GlowStyle.ThinRipples or GlowStyle.Sparkle
+        or GlowStyle.RadarSweep or GlowStyle.ScanLine or GlowStyle.NeonFlicker or GlowStyle.ConfettiBurst;
+
     /// <summary>
     /// The glow for <paramref name="target"/> (client-area pixels) inside <paramref name="area"/> (the client area on
     /// screen). The glow reaches half the box's shorter side outside it (8-64 px), or for the Radiate styles
-    /// (<see cref="GlowStyle.Radiate"/>, <see cref="GlowStyle.RadiatePulse"/>, <see cref="GlowStyle.RadiateSquarePulse"/>),
+    /// (<see cref="GlowStyle.Radiate"/>, <see cref="GlowStyle.RadiateSquarePulse"/>),
     /// which are kept tight round the cell, <see cref="RadiateMarginShare"/> of it (6-48 px); the ring is a tenth of the
     /// side (2-8 px). Null for an empty box.
     /// </summary>
@@ -44,7 +49,7 @@ internal static class GlowLayout
             return null;
         }
         var side = Math.Min(target.Width, target.Height);
-        var spread = style is GlowStyle.Radiate or GlowStyle.RadiatePulse or GlowStyle.RadiateSquarePulse
+        var spread = IsCompact(style)
             ? Math.Clamp((int)Math.Round(side * RadiateMarginShare), MinRadiateSpread, MaxRadiateSpread)
             : Math.Clamp((int)Math.Round(side * 0.5), MinSpread, MaxSpread);
         var ring = Math.Clamp((int)Math.Round(side / 10.0), MinRing, MaxRing);
@@ -429,7 +434,7 @@ internal sealed class FlashService : IFlashService
         }
 
         var scale = window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
-        root.Children.Add(BuildVisual(style, color, glow, target, scale));
+        root.Children.Add(BuildVisual(style, color, glow, target, scale, (tuning?.SpeedPercent ?? current.GlowSpeedPercent) / 100.0));
 
         var intensity = tuning?.Intensity ?? current.FlashIntensity;
         // Unfocused (another app in front): the normal fixed length, so an "until used" glow can't linger over it.
@@ -463,13 +468,20 @@ internal sealed class FlashService : IFlashService
     }
 
     /// <summary>One glow's look in <paramref name="style"/>, without its fade; also the settings card's preview.</summary>
-    internal static UIElement BuildVisual(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double scale) => style switch
+    internal static UIElement BuildVisual(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1) => style switch
     {
-        GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale),
-        GlowStyle.RadiatePulse => GlowVisuals.BuildRadiatePulse(color, glow, target, scale),
-        GlowStyle.RadiateSquarePulse => GlowVisuals.BuildRadiateSquarePulse(color, glow, target, scale),
-        GlowStyle.Orbit => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 1),
-        GlowStyle.OrbitTwin => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 2),
+        GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale, speed),
+        GlowStyle.RadiateSquarePulse => GlowVisuals.BuildRadiateSquarePulse(color, glow, target, scale, speed),
+        GlowStyle.Orbit => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 1, speed: speed),
+        GlowStyle.OrbitTwin => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 2, speed: speed),
+        GlowStyle.LockOn => GlowVisuals.BuildLockOn(color, glow, target, scale, speed),
+        GlowStyle.ShineSweep => GlowVisuals.BuildShineSweep(color, glow, target, scale, speed),
+        GlowStyle.ThinRipples => GlowVisuals.BuildThinRipples(color, glow, target, scale, speed),
+        GlowStyle.Sparkle => GlowVisuals.BuildSparkle(color, glow, target, scale, speed),
+        GlowStyle.RadarSweep => GlowVisuals.BuildRadarSweep(color, glow, target, scale, speed),
+        GlowStyle.ScanLine => GlowVisuals.BuildScanLine(color, glow, target, scale, speed),
+        GlowStyle.NeonFlicker => GlowVisuals.BuildNeonFlicker(color, glow, target, scale, speed),
+        GlowStyle.ConfettiBurst => GlowVisuals.BuildConfettiBurst(color, glow, target, scale, speed),
         _ => BuildGlow(color, glow, scale),
     };
 

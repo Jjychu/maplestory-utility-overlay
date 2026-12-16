@@ -339,6 +339,9 @@ internal sealed class GlowSettingsCard : AlertCard
         GlowStopFade = Slider(0, AlertSettings.MaxGlowStopFadeMilliseconds, 10, stopFadeToolTip);
         GlowStopFade.ValueChanged += (_, _) => Save(s => s.GlowStopFadeMilliseconds = (int)GlowStopFade.Value);
 
+        GlowSpeed = Slider(AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent, 5, "How fast the moving glow styles go. The soft glow does not move.");
+        GlowSpeed.ValueChanged += (_, _) => Save(s => s.GlowSpeedPercent = (int)GlowSpeed.Value);
+
         var defaults = new AlertSettings();
         Reset = SettingsUi.Button(
             "Reset glow",
@@ -355,13 +358,18 @@ internal sealed class GlowSettingsCard : AlertCard
                     s.FlashIntensity = defaults.FlashIntensity;
                     s.GlowStyle = defaults.GlowStyle;
                     s.GlowStopFadeMilliseconds = defaults.GlowStopFadeMilliseconds;
+                    s.GlowSpeedPercent = defaults.GlowSpeedPercent;
                 });
             },
             "Back to the starting glow settings. Skills you already have keep their own.");
 
         Undo = SettingsUi.Button("Undo glow", UndoGlow, "Back to how these were when you opened them. Skills you already have keep their own.");
 
-        var styleRow = LabelRow("Style", GlowStyleBox);
+        var speedValue = new TextBlock { Text = $"{(int)GlowSpeed.Value}%", MinWidth = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        GlowSpeed.ValueChanged += (_, _) => speedValue.Text = $"{(int)GlowSpeed.Value}%";
+        GlowSpeed.Width = 90;
+        GlowSpeed.Margin = new Thickness(8, 0, 4, 0);
+        var styleRow = LabelRow("Style", new StackPanel { Orientation = Orientation.Horizontal, Children = { GlowStyleBox, GlowSpeed, speedValue } });
         var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
         var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
         var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
@@ -405,6 +413,7 @@ internal sealed class GlowSettingsCard : AlertCard
         GlowLengthValue = lengthValue;
         GlowStrengthValue = strengthValue;
         GlowStopFadeValue = stopFadeValue;
+        GlowSpeedValue = speedValue;
         Reload();
 
         // What "Undo glow" goes back to: the values each time the card comes on screen.
@@ -415,6 +424,12 @@ internal sealed class GlowSettingsCard : AlertCard
             {
                 _opened = Read();
                 ShowUndo();
+                DrawPreview(Current);
+            }
+            else
+            {
+                // The preview's loops run for ever: stop them while the page is away.
+                GlowPreview.Clear(_preview);
             }
         };
         ShowUndo();
@@ -424,7 +439,7 @@ internal sealed class GlowSettingsCard : AlertCard
     {
         var s = Current;
         return new(
-            s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds,
+            s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds, s.GlowSpeedPercent,
             _skillDefaults?.GlowColor, _skillDefaults?.GlowOnSkipOnly ?? false, _skillDefaults?.GlowUntilUsed ?? false,
             _skillDefaults?.GlowUntilUsedLimitSeconds ?? 0);
     }
@@ -448,11 +463,12 @@ internal sealed class GlowSettingsCard : AlertCard
             s.FlashMilliseconds = then.Length;
             s.FlashIntensity = then.Strength;
             s.GlowStopFadeMilliseconds = then.Fade;
+            s.GlowSpeedPercent = then.Speed;
         });
     }
 
     private sealed record GlowValues(
-        GlowStyle Style, int Length, double Strength, int Fade, string? Color, bool SkipOnly, bool UntilUsed, int Limit);
+        GlowStyle Style, int Length, double Strength, int Fade, int Speed, string? Color, bool SkipOnly, bool UntilUsed, int Limit);
 
     // Colour, "When", "Lasts" and the slider that goes with it: as on a skill, in the same order.
     private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
@@ -566,11 +582,15 @@ internal sealed class GlowSettingsCard : AlertCard
 
     internal Slider GlowStopFade { get; }
 
+    internal Slider GlowSpeed { get; }
+
     internal TextBlock GlowLengthValue { get; }
 
     internal TextBlock GlowStrengthValue { get; }
 
     internal TextBlock GlowStopFadeValue { get; }
+
+    internal TextBlock GlowSpeedValue { get; }
 
     internal Button Undo { get; }
 
@@ -582,6 +602,7 @@ internal sealed class GlowSettingsCard : AlertCard
         FlashMilliseconds.Value = value.FlashMilliseconds;
         FlashIntensity.Value = value.FlashIntensity;
         GlowStopFade.Value = value.GlowStopFadeMilliseconds;
+        GlowSpeed.Value = value.GlowSpeedPercent;
         _showSkillDefaults?.Invoke();
     }
 
@@ -622,8 +643,30 @@ internal sealed class GlowPreview : Canvas
             _choice.PropertyChanged += OnChanged;
             Redraw();
         };
-        Unloaded += (_, _) => _choice.PropertyChanged -= OnChanged;
-        Redraw();
+        Unloaded += (_, _) =>
+        {
+            _choice.PropertyChanged -= OnChanged;
+            Clear(this);
+        };
+        // The animations loop for ever, so draw only while the preview can be seen (a collapsed tab or page is not).
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                Redraw();
+            }
+            else
+            {
+                Clear(this);
+            }
+        };
+    }
+
+    /// <summary>Stops the preview's animations and removes what it drew.</summary>
+    internal static void Clear(Canvas canvas)
+    {
+        AlertAnimations.Stop(canvas);
+        canvas.Children.Clear();
     }
 
     private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

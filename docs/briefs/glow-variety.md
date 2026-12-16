@@ -1,12 +1,13 @@
 # More glow looks
 
-- **Goal:** more variety in how a ready skill shows itself: three new screen glow patterns, two new screen glow motions, and five new quickslot glow styles, one motion (Double flash) removed, and a speed slider for the motions. Picked from a live preview of the options; nothing else existing changes.
+- **Goal:** more variety in how a ready skill shows itself: three new screen glow patterns, two new screen glow motions, and four new quickslot glow styles (Embers was dropped after trying it, and the "Radiate (pulses only, from the centre)" style is removed), one motion (Double flash) removed, and a speed slider for the motions. Picked from a live preview of the options; nothing else existing changes.
 - **Approach:** add enum values (at the end, so saved numbers keep their meaning) and one builder each next to the existing ones: `ScreenBorder.cs` for screen patterns and motions, `GlowVisuals.cs` for quickslot glow styles. Pure timing maths goes in testable helpers like `GlowMotion`. The settings pickers list the new values after the existing ones.
 - **Scope:**
   - **Screen glow patterns:** Embers (warm glow along the bottom with sparks drifting up), Aurora (slow colour bands drifting along the top and bottom, hue shifting either side of the chosen colour), Sparkle edge (stars twinkling in the border band over a faint edge wash).
   - **Screen glow motions:** Swell and snap (rises slowly, then drops fast; repeats), Wander (slow irregular drift in strength).
-  - **Quickslot glow styles:** Lock-on brackets (four corner brackets snap in onto the cell with a flash), Shine sweep (a diagonal highlight slides across the icon over a ring), Embers (sparks rise off the cell's top edge), Thin ripples (crisp rings expand outward from the cell's edge), Sparkle (twinkling stars round the cell's edge).
+  - **Quickslot glow styles:** Lock-on brackets (four corner brackets snap in onto the cell with a flash, resting tight on the icon, overlapping its edge a little), Shine sweep (a diagonal highlight slides across the icon over a ring), Thin ripples (crisp rings expand outward from the cell's edge), Sparkle (twinkling stars round the cell's edge).
   - **Motion speed:** every motion that repeats (Pulse, Heartbeat, Swell and snap, Wander) gets a speed slider beside the Motion box, shown whenever the picked motion repeats (not for Steady). It is a share of the normal speed, 25-300 % in whole percents, 100 % to start (new setting `BorderMotionSpeed`, on a skill's screen glow, the defaults card and the early warning's, with the defaults card's "All" button). Ramp up keeps its existing time slider (`BorderRampMilliseconds`) as its speed. The speed changes how often the motion repeats, not its shape, and not how long the glow lasts or how it fades.
+  - **Quickslot glow speed:** every moving quickslot glow style gets a "Speed" slider (25-300 %, 100 % to start) on the Alerts glow card and on each skill, with "All"; it only changes how fast the animation repeats. Added after the first build, at the maintainer's request.
   - **Removed:** the Double flash motion leaves the Motion picker and its animation code goes. Anything saved as Double flash loads as Steady, the same as the old "Fade" motion did; the enum number stays reserved so other saved numbers keep their meaning.
   - **Unchanged:** every other existing look, the Fade and Hold ("glow until used") options and their timing, strength, colour, length, banner and sound. Not included: other looks from the preview (Ripple, Marquee, Closing iris, Flicker, Triple blink, Breathing ring, Marching dashes).
 - **Likely files:** `Core/Alerts/IAlertServices.cs` (`ScreenGlowPattern`, `ScreenGlowMotion`; remove `DoubleFlash`; a speed on `ScreenGlowLook`), `Features/SkillNotifier/SkillNotifierSettings.cs` and `SkillNotifierModule.cs` (the speed setting passed into the look), `Core/Alerts/GlowStyle.cs`, `App/Alerts/ScreenBorder.cs`, `App/Alerts/GlowVisuals.cs`, `App/Alerts/AlertWindow.cs` and `FlashService.cs` (style dispatch, margin sizing), `Features/SkillNotifier/SkillNotifierSettingsView.xaml(.cs)` and `ScreenGlowDefaultsCard.cs` (pickers and previews), matching tests under `tests/`, and `docs/spec.md` / `docs/decisions.md`.
@@ -19,9 +20,9 @@
   - Click-through and no focus stealing, as before; detection is unaffected.
   - CPU: each new screen pattern is measured in a Release build against the existing orbit (about 6% of a core at 20 frames a second). Embers, Aurora and Sparkle edge stay within the existing frame-rate budget; one that cannot is simplified (fewer particles or layers) before it ships.
   - Pure timing helpers (swell curve, wander curve, bracket travel, ripple growth) have unit tests, including the speed scaling.
-- **Open questions:**
-  - Aurora with a nearly grey or white colour (hue is undefined): not decided. Suggested: when the colour has almost no saturation the bands keep the colour and drift in brightness instead of hue, so it still moves and never turns into a colour the player didn't pick.
+- **Open questions:** none.
 - **Settled:**
   - Wander is random per glow (a new random drift each time it starts). The curve takes its seed as a parameter so tests and the settings preview can fix it.
-  - Embers keeps the one name under both screen glow and quickslot glow; they sit in different pickers.
+  - Embers is a screen glow pattern only; the quickslot Embers style was dropped.
   - Ramp up keeps its time slider (seconds to full strength) as it is, beside the new percent sliders.
+  - Aurora with a nearly grey colour (saturation under 12 %): the bands keep the colour and differ in brightness instead of hue (built that way; change it if it looks wrong in game).

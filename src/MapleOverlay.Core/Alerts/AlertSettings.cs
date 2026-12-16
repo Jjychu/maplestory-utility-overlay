@@ -41,6 +41,7 @@ public sealed class AlertSettings
     private int _flashMilliseconds = DefaultFlashMilliseconds;
     private double _flashIntensity = 0.7;
     private int _glowStopFadeMilliseconds = DefaultGlowStopFadeMilliseconds;
+    private int _glowSpeedPercent = DefaultGlowSpeedPercent;
     private double _volume = SoundDefaults.Volume;
     private GlowStyle _glowStyle = GlowStyle.SoftGlow;
     private BannerCombine _bannerCombine = BannerCombine.Stacked;
@@ -106,6 +107,17 @@ public sealed class AlertSettings
     {
         get => _flashMilliseconds;
         set => _flashMilliseconds = Math.Clamp(value, MinFlashMilliseconds, MaxFlashMilliseconds);
+    }
+
+    public const int MinGlowSpeedPercent = 25;
+    public const int MaxGlowSpeedPercent = 300;
+    public const int DefaultGlowSpeedPercent = 100;
+
+    /// <summary>How fast the moving glow styles go (the brackets, rings, sparks, shine, orbit and pulses), in percent of normal, 25-300; the soft glow does not move.</summary>
+    public int GlowSpeedPercent
+    {
+        get => _glowSpeedPercent;
+        set => _glowSpeedPercent = Math.Clamp(value, MinGlowSpeedPercent, MaxGlowSpeedPercent);
     }
 
     public const int MaxGlowStopFadeMilliseconds = 1000;
