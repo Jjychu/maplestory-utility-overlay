@@ -385,7 +385,7 @@
                                         <TextBlock Text="At most" Width="64" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding GlowUntilUsedSeconds, StringFormat='{}{0} s'}" />
-                                        <Slider Minimum="5" Maximum="180" TickFrequency="5" IsSnapToTickEnabled="True"
+                                        <Slider Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True"
                                                 Value="{Binding GlowUntilUsedSeconds}" VerticalAlignment="Center" />
                                     </DockPanel>
 

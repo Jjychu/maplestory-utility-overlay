@@ -51,12 +51,12 @@ public class GlowUntilUsedTests
     public void A_glow_until_used_skill_glows_for_the_safety_limit_and_its_use_ends_it()
     {
         StartModule();
-        _module.Settings.GlowUntilUsedLimitSeconds = 90; // the new skill copies it
+        _module.Settings.GlowUntilUsedLimitSeconds = 45; // the new skill copies it
         var skill = AddCalibrated("A", CellR);
         skill.GlowUntilUsed = true;
 
         Publish(new SkillReady(skill.Id, _clock.Now));
-        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(90)], _alerts.GlowLengths);
+        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(45)], _alerts.GlowLengths);
         Assert.Equal([skill.Id], _alerts.GlowSkillIds);
 
         Publish(new SkillUsed(skill.Id, _clock.Now + TimeSpan.FromSeconds(20)));
@@ -142,12 +142,13 @@ public class GlowUntilUsedTests
     }
 
     [Theory]
-    [InlineData(1, 5)]
-    [InlineData(5, 5)]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    [InlineData(7, 7)]
     [InlineData(45, 45)]
-    [InlineData(180, 180)]
-    [InlineData(600, 180)]
-    public void The_safety_limit_is_clamped_to_5_to_180_seconds(int value, int expected)
+    [InlineData(60, 60)]
+    [InlineData(600, 60)]
+    public void The_safety_limit_is_clamped_to_1_to_60_seconds(int value, int expected)
     {
         var settings = new SkillNotifierSettings { GlowUntilUsedLimitSeconds = value };
 
@@ -160,16 +161,16 @@ public class GlowUntilUsedTests
         StartModule();
         var skill = _module.Settings.AddSkill("A")!;
         skill.GlowUntilUsed = true;
-        _module.Settings.GlowUntilUsedLimitSeconds = 120;
+        _module.Settings.GlowUntilUsedLimitSeconds = 50;
 
         var saved = _section.Get<SkillNotifierSettings>();
         Assert.True(Assert.Single(saved.Skills).GlowUntilUsed);
-        Assert.Equal(120, saved.GlowUntilUsedLimitSeconds);
+        Assert.Equal(50, saved.GlowUntilUsedLimitSeconds);
 
         var copy = new SkillNotifierSettings();
         copy.CopyFrom(saved);
         Assert.True(Assert.Single(copy.Skills).GlowUntilUsed);
-        Assert.Equal(120, copy.GlowUntilUsedLimitSeconds);
+        Assert.Equal(50, copy.GlowUntilUsedLimitSeconds);
     }
 
     [Fact]
