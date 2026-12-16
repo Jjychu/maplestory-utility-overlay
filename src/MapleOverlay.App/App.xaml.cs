@@ -31,6 +31,7 @@ public partial class App : Application
 {
     private ModuleRegistry? _modules;
     private IGameWindowTracker? _gameWindow;
+    private GameAreaStore? _gameArea;
     private FocusGatedGameWindowTracker? _overlayGate;
     private OverlayController? _overlay;
     private TrayIcon? _tray;
@@ -125,9 +126,10 @@ public partial class App : Application
         // Capture -> detectors -> event bus -> modules. The pipeline's tracker follows the real game window
         // (polled every 250 ms) and reports on the UI thread; capture starts once the game is visible and calibrated.
         _profiles = new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory);
+        _gameArea = new GameAreaStore(Settings.Global(GameAreaSettings.SectionKey));
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
-            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns);
+            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current);
         _gameWindow = _pipeline.GameWindow;
         _screenshots = new GameScreenshotSource(clock);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
