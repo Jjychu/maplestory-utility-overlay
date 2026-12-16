@@ -181,6 +181,11 @@ public partial class App : Application
             _settingsWindow?.RefreshSwitches();
         };
         _characters.Changed += (_, _) => _settingsWindow?.RefreshCharacters();
+        _pipeline.Controller.EnabledChanged += (_, _) =>
+        {
+            _settingsWindow?.RefreshSwitches();
+            _settingsWindow?.RefreshDetection();
+        };
         _tray = new TrayIcon(
             () => TrayMenu.Build(
                 () => ShowSettings(HomeTitle), TrayStatus(), CharacterMenu(), PipelineMenu(), StartEditLayout, Shutdown),
@@ -310,7 +315,7 @@ public partial class App : Application
     private IReadOnlyList<SettingsPage> Pages()
     {
         var home = new HomeView(HomeState, new HomeActions(
-            ShowCalibration, ShowBarSetup, on => _pipeline!.Controller.SetEnabled(on), StartEditLayout,
+            ShowCalibration, ShowBarSetup, StartEditLayout,
             () => ShowSettings(GeneralSettingsView.Title)));
         var features = SettingsPage.FromModules(_modules!.Modules).Select((page, i) => page with
         {
@@ -318,7 +323,11 @@ public partial class App : Application
             Switch = new PageSwitch(
                 () => _overlay!.IsEnabled(page.ModuleId!), on => _overlay!.SetModuleEnabled(page.ModuleId!, on)),
         });
-        return [new SettingsPage(HomeTitle, home), .. features, new SettingsPage(GeneralSettingsView.Title, GeneralPage()) { Group = "App" }];
+        var detection = new SettingsPage("Detection", new DetectionView(() => _pipeline!.Controller.StatusText))
+        {
+            Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
+        };
+        return [new SettingsPage(HomeTitle, home), detection, .. features, new SettingsPage(GeneralSettingsView.Title, GeneralPage()) { Group = "App" }];
     }
 
     private GeneralSettingsView GeneralPage()
@@ -641,6 +650,7 @@ public partial class App : Application
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow(Pages());
+            _settingsWindow.SetDetectionSource(() => _pipeline?.Controller.IsEnabled ?? true);
             _settingsWindow.SetCharacters(CharacterMenu);
             WindowOrder.Track(_settingsWindow);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
