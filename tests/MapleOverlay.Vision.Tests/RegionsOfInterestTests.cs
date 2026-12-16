@@ -221,14 +221,21 @@ public class RegionsOfInterestTests
             GoldenFrames.Sequence(files).ToArray());
     }
 
-    [Fact]
-    public void The_cooldown_detector_declares_its_cells()
+    // The cooldown number is read past the cell's sides: 2 px at 1x, 4 px at 2x, more than the capture margin of 2.
+    [Theory]
+    [InlineData(32, 2)]
+    [InlineData(48, 3)]
+    [InlineData(64, 4)]
+    public void The_cooldown_detector_declares_its_cells_with_room_for_the_number(int size, int side)
     {
-        var cell = new QuickslotBox(100, 200, 32, 32);
+        var cell = new QuickslotBox(100, 200, size, size);
+        var bar = new QuickslotBox(300, 200, size, size);
         var detector = new CooldownReadyDetector(new QuickslotWatchSource(
-            new QuickslotWatchConfig([new WatchedQuickslotCell("burst", cell)])));
+            new QuickslotWatchConfig([new WatchedQuickslotCell("burst", cell)], barCells: [bar])));
 
-        Assert.Equal([new ClientRect(100, 200, 32, 32)], detector.RegionsOfInterest);
+        Assert.Equal(
+            [new ClientRect(100 - side, 200, size + 2 * side, size), new ClientRect(300, 200, size, size)],
+            detector.RegionsOfInterest);
     }
 
     [Fact]

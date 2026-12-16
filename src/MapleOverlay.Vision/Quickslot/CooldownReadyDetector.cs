@@ -49,8 +49,13 @@ public sealed class CooldownReadyDetector : IDetector
         [new RegionRequirement(KnownRegions.Quickslots, "Quickslots", IsOptional: true)],
         []);
 
-    /// <summary>The watched cells and, for the cover guard, the cells of the whole bar. Read from the current config.</summary>
-    public IReadOnlyList<ClientRect>? RegionsOfInterest => QuickslotRegions.Of(_source.Current);
+    /// <summary>
+    /// The watched cells and, for the cover guard, the cells of the whole bar. Read from the current config. The
+    /// cooldown number is read up to <see cref="BuffBar.CountdownReader.SideReach"/> pixels either side of its cell
+    /// (more than the capture margin at larger UI sizes), so the watched cells grow sideways by that much.
+    /// </summary>
+    public IReadOnlyList<ClientRect>? RegionsOfInterest =>
+        QuickslotRegions.Of(_source.Current, cell => BuffBar.CountdownReader.SideReach(cell.Width));
 
     public void Process(CapturedFrame frame, IEventPublisher events)
     {
