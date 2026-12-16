@@ -125,6 +125,44 @@ public static class UiLayout
         return grid.Bounds.FitsInside(client) ? grid : null;
     }
 
+    /// <summary>
+    /// The part of the client area in which any quickslot bar the rules allow can lie: the longest bar that fits, at each UI
+    /// size and each alignment. What <see cref="QuickslotDetection"/> looks at, with a few pixels around it. Null if none fits.
+    /// </summary>
+    public static PixelRect? QuickslotSearchArea(PixelSize client)
+    {
+        const int margin = 3;
+        PixelRect? area = null;
+        foreach (var uiScale in new[] { DefaultUi, IdealUi })
+        {
+            foreach (var alignment in new[] { QuickslotAlignment.Right, QuickslotAlignment.Left })
+            {
+                for (var columns = MaxQuickslotColumns; columns >= 1; columns--)
+                {
+                    if (Quickslots(client, uiScale, new QuickslotBarSetup(alignment, columns)) is { } grid)
+                    {
+                        var b = grid.Bounds;
+                        var left = Math.Min(area?.X ?? b.X, b.X);
+                        var top = Math.Min(area?.Y ?? b.Y, b.Y);
+                        var right = Math.Max(area?.Right ?? b.Right, b.Right);
+                        var bottom = Math.Max(area?.Bottom ?? b.Bottom, b.Bottom);
+                        area = new PixelRect(left, top, right - left, bottom - top);
+                        break;
+                    }
+                }
+            }
+        }
+        if (area is not { } found)
+        {
+            return null;
+        }
+        var x0 = Math.Max(0, found.X - margin);
+        var y0 = Math.Max(0, found.Y - margin);
+        var x1 = Math.Min(client.Width, found.Right + margin);
+        var y1 = Math.Min(client.Height, found.Bottom + margin);
+        return new PixelRect(x0, y0, x1 - x0, y1 - y0);
+    }
+
     private static double LeftStart(PixelSize client, double scale) =>
         !Is720Canvas(client, scale) ? LeftStartFromCentre
         : scale > 1 ? LeftStartFromCentre720Enlarged

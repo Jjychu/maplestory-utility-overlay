@@ -131,7 +131,7 @@ internal sealed class LivePipeline : IDisposable
         var gameWindow = new CaptureGameWindowTracker(capture.Tracker, ui);
         var log = QuickslotLog.FromEnvironment(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MapleOverlay"));
-        var pipeline = new DetectionPipeline(events, log: log);
+        var pipeline = new DetectionPipeline(events, log: log) { RegionsChanged = capture.SetRegions };
         capture.Tracker.PollFailed += (_, e) => System.Diagnostics.Trace.TraceWarning($"Looking for the game window failed: {e.Message}");
         var controller = new PipelineController(
             gameWindow,

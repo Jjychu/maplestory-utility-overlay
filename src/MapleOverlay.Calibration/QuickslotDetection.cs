@@ -15,7 +15,20 @@ public static class QuickslotDetection
     public static (string UiScale, QuickslotBarSetup Bar)? Detect(TemplateImage screenshot, string preferredUiScale)
     {
         ArgumentNullException.ThrowIfNull(screenshot);
-        var size = screenshot.Size;
+        return Detect(screenshot, new PixelRect(0, 0, screenshot.Width, screenshot.Height), screenshot.Size, preferredUiScale);
+    }
+
+    /// <summary>
+    /// The same guess from a part of the screenshot: <paramref name="area"/> is where <paramref name="crop"/> sits in the
+    /// client area of <paramref name="client"/>. The crop must hold every pixel the cells of any bar the layout rules allow
+    /// can need (<see cref="UiLayout.QuickslotSearchArea"/>); what lies outside it reads as it does beyond the screen's edge.
+    /// </summary>
+    public static (string UiScale, QuickslotBarSetup Bar)? Detect(
+        TemplateImage crop, PixelRect area, PixelSize client, string preferredUiScale)
+    {
+        ArgumentNullException.ThrowIfNull(crop);
+        var screenshot = new View(crop, area.X, area.Y);
+        var size = client;
         (double Quality, string UiScale, QuickslotBarSetup Bar)? best = null;
         var tried = new HashSet<double>();
         foreach (var uiScale in new[] { preferredUiScale, UiLayout.DefaultUi, UiLayout.IdealUi })
@@ -27,7 +40,7 @@ public static class QuickslotDetection
             }
             foreach (var alignment in new[] { QuickslotAlignment.Right, QuickslotAlignment.Left })
             {
-                var (columns, quality) = Measure(screenshot, uiScale, alignment);
+                var (columns, quality) = Measure(screenshot, size, uiScale, alignment);
                 if (columns > 0 && (best is null || quality > best.Value.Quality))
                 {
                     best = (quality, uiScale, new QuickslotBarSetup(alignment, columns));
@@ -38,7 +51,7 @@ public static class QuickslotDetection
     }
 
     // Walks the columns away from the edge the bar is anchored to.
-    private static (int Columns, double Quality) Measure(TemplateImage image, string uiScale, QuickslotAlignment alignment)
+    private static (int Columns, double Quality) Measure(View image, PixelSize size, string uiScale, QuickslotAlignment alignment)
     {
         var columns = 0;
         var quality = 0.0;
@@ -46,7 +59,7 @@ public static class QuickslotDetection
         for (var i = 0; i < UiLayout.MaxQuickslotColumns && gap <= MaxGap; i++)
         {
             // The i-th column from the anchored edge is the last or first column of a bar i + 1 wide.
-            var grid = UiLayout.Quickslots(image.Size, uiScale, new(alignment, i + 1));
+            var grid = UiLayout.Quickslots(size, uiScale, new(alignment, i + 1));
             if (grid is null)
             {
                 break;
@@ -68,7 +81,7 @@ public static class QuickslotDetection
     }
 
     /// <summary>How much darker the outermost ring of a cell is than the pixels just inside it.</summary>
-    private static double Score(TemplateImage image, PixelRect cell, double scale)
+    private static double Score(View image, PixelRect cell, double scale)
     {
         var total = 0.0;
         var count = 0;
@@ -92,8 +105,11 @@ public static class QuickslotDetection
     }
 
     // Grey level at a fractional position (bilinear); 128 outside the image.
-    private static double Grey(TemplateImage image, double x, double y)
+    private static double Grey(View view, double x, double y)
     {
+        var image = view.Image;
+        x -= view.X;
+        y -= view.Y;
         int ix = (int)Math.Floor(x), iy = (int)Math.Floor(y);
         if (ix < 0 || iy < 0 || ix + 1 >= image.Width || iy + 1 >= image.Height)
         {
@@ -104,6 +120,9 @@ public static class QuickslotDetection
         return (At(pixels, image.Width, ix, iy) * (1 - fx) + At(pixels, image.Width, ix + 1, iy) * fx) * (1 - fy)
             + (At(pixels, image.Width, ix, iy + 1) * (1 - fx) + At(pixels, image.Width, ix + 1, iy + 1) * fx) * fy;
     }
+
+    /// <summary>An image and where its top-left pixel is in the client area (0, 0 for a whole screenshot).</summary>
+    private readonly record struct View(TemplateImage Image, int X, int Y);
 
     private static double At(ReadOnlySpan<byte> bgra, int width, int x, int y)
     {

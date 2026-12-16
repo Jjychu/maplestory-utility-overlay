@@ -50,7 +50,6 @@ From a read-only review of the whole code base. Nothing was fixed, built or run,
 | Reported | Skill notifier | A detector reload with unlucky timing can leave a "Glow until used" glow on until its limit | `App/Pipeline/PipelineController.cs` |
 | Reported | Game window | A splash or launcher window matched by process name can be kept instead of the game window | `Capture/GameWindow/GameWindowTracker.cs` |
 | Reported | Settings file | A duplicated key in a hand-edited `settings.json` could stop the app starting | `Core/Settings/SettingsStore.cs` |
-| Reported | Performance | The UI-size watcher copies the whole frame every 3 s even with no quickslot bar set up | `App/Pipeline/UiScaleWatcher.cs` |
 | Reported | Logging | The detection log isn't closed on quit (last rows can be lost); window polling errors aren't logged | `App/Pipeline/LivePipeline.cs`, `Capture/GameWindow/GameWindowTracker.cs` |
 
 ### Project health

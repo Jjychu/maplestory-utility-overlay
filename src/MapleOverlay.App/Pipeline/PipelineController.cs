@@ -148,7 +148,7 @@ internal sealed class PipelineController : IDisposable
             if (_loadedSize != size)
             {
                 Loaded = _loader.Load(size);
-                Pipeline.SetDetectors(Loaded.Detectors);
+                Pipeline.SetDetectors(Loaded.Detectors, size);
                 _loadedSize = size;
                 reloaded = true;
             }

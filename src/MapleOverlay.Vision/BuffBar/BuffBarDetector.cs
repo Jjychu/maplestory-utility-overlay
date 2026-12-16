@@ -1,3 +1,4 @@
+using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
@@ -102,6 +103,27 @@ public sealed class BuffBarDetector : IDetector
 
     /// <summary>The buff bar (required) and buff favorites (optional) regions. Icons are declared by the modules that watch them.</summary>
     public CalibrationRequirements CalibrationRequirements => Requirements;
+
+    /// <summary>
+    /// The buff bar and favorites regions. A countdown is read from rows of the icon but up to two (1x) pixels to either
+    /// side of it (<see cref="CountdownReader"/>), so the regions grow sideways by that much for the largest countdown
+    /// icon; the template search and the cover guard stay inside the regions.
+    /// </summary>
+    public IReadOnlyList<ClientRect>? RegionsOfInterest
+    {
+        get
+        {
+            var side = 0;
+            foreach (var tracked in _tracked)
+            {
+                if (tracked.Countdown is not null)
+                {
+                    side = Math.Max(side, CountdownReader.SideReach(tracked.Template.Width));
+                }
+            }
+            return [.. _regions.Select(r => new ClientRect(r.Rect.X - side, r.Rect.Y, r.Rect.Width + 2 * side, r.Rect.Height))];
+        }
+    }
 
     /// <summary>Ids of the templates the detector searches for.</summary>
     public IReadOnlyList<string> BuffIds => [.. _tracked.Select(t => t.Id)];
