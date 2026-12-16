@@ -24,7 +24,7 @@ public sealed class GameAreaSettings
 public sealed class GameAreaStore
 {
     private readonly ISettingsSection _section;
-    private GameArea? _current;
+    private volatile object? _current; // a boxed GameArea: a reference, so one read or write is atomic across threads
 
     public GameAreaStore(ISettingsSection section)
     {
@@ -35,7 +35,7 @@ public sealed class GameAreaStore
     }
 
     /// <summary>Readable from any thread.</summary>
-    public GameArea? Current => Volatile.Read(ref _current);
+    public GameArea? Current => _current is GameArea area ? area : null;
 
     /// <summary>Saves a new area, or null to use the whole window again. The tracker picks it up on its next poll.</summary>
     public void Set(GameArea? area)
@@ -43,6 +43,6 @@ public sealed class GameAreaStore
         _section.Set(area is { } a
             ? new GameAreaSettings { Enabled = true, Left = a.Left, Width = a.Width, Height = a.Height }
             : new GameAreaSettings());
-        Volatile.Write(ref _current, area);
+        _current = area is { } a2 ? a2 : null;
     }
 }
