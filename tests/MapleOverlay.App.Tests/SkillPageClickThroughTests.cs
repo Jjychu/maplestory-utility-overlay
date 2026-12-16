@@ -75,4 +75,43 @@ public class SkillPageClickThroughTests
             window.Close();
         });
     }
+
+    /// <summary>Switching a skill's alert tabs (and a burst's early warning / ready parts) must not move the page below.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Switching_alert_tabs_keeps_the_skill_page_one_height(bool burst)
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            var skill = burst ? settings.BurstReady : settings.AddSkill("Skill")!;
+            skill.Slot = new QuickslotSlot(0, 0);
+            var bar = new FakeQuickslots();
+            bar.SetUp(15);
+            var view = new SkillNotifierSettingsView(settings, _ => { }, bar, alerts: new Alerts());
+            var window = new Window { Content = new ScrollViewer { Content = view }, Width = 810, Height = 700, Left = -3000, Top = 0, ShowInTaskbar = false };
+            window.Show();
+            var d = window.Dispatcher;
+            d.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            All<Button>(view).First(b => b.Tag == skill).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            d.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+            var heights = new List<string>();
+            foreach (var tab in All<RadioButton>(view).Where(r => r.GroupName.StartsWith("skill-alert")).ToList())
+            {
+                tab.IsChecked = true;
+                d.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                heights.Add($"{tab.Tag}={((FrameworkElement)view.FindName("DetailHost")).ActualHeight:0}");
+                foreach (var part in All<RadioButton>(view).Where(r => r.IsVisible && r.GroupName.Contains("-sub")).ToList())
+                {
+                    part.IsChecked = true;
+                    d.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    heights.Add($"{tab.Tag}/{part.Tag}={((FrameworkElement)view.FindName("DetailHost")).ActualHeight:0}");
+                }
+            }
+            Assert.True(heights.Select(h => h.Split('=')[1]).Distinct().Count() == 1, string.Join(", ", heights));
+            window.Close();
+        });
+    }
 }

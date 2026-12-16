@@ -131,28 +131,26 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         };
         _motion.ToolTip = "How its strength moves: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
         _speed.ToolTip = "How fast the motion repeats.";
+        // Applied once the slider rests: every step would rewrite the settings file and redraw the skill bar.
+        var applySpeed = new DelayedRedraw(() => _settings.ScreenGlowMotionSpeed = (int)_speed.Value);
         _speed.ValueChanged += (_, _) =>
         {
             if (!_filling)
             {
-                _settings.ScreenGlowMotionSpeed = (int)_speed.Value;
+                _speedText.Text = $"{(int)_speed.Value}%";
+                applySpeed.Request();
             }
         };
         rows.Children.Add(Row("Pattern", _pattern, null, ScreenGlowSetting.Look, applyToAll));
         _ramp.ToolTip = "How long it takes to reach full strength.";
-        _ramp.ValueChanged += (_, _) =>
-        {
-            if (!_filling)
-            {
-                _settings.ScreenGlowRampMilliseconds = (int)_ramp.Value;
-            }
-        };
+        _ramp.Rested(() => _settings.ScreenGlowRampMilliseconds = (int)_ramp.Value, () => _filling, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
         // The slider for the chosen motion sits to the right of the motion box: its speed, or for Ramp up the time it takes.
-        _motion.Width = 140;
-        (_speed.Width, _ramp.Width) = (90, 90);
-        (_speedText.Width, _rampText.Width) = (44, 44);
-        _speedBox = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), Children = { _speed, _speedText } };
-        _rampBox = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), Children = { _ramp, _rampText } };
+        _motion.Width = 120;
+        (_speed.Width, _ramp.Width) = (60, 60);
+        (_speedText.Width, _rampText.Width) = (40, 40);
+        var speedLabel = new TextBlock { Text = "Speed", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        _speedBox = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), Children = { speedLabel, _speed, _speedText } };
+        _rampBox = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), Children = { new TextBlock { Text = "Time", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _ramp, _rampText } };
         rows.Children.Add(Row("Motion", new StackPanel { Orientation = Orientation.Horizontal, Children = { _motion, _speedBox, _rampBox } }, null, ScreenGlowSetting.Look, applyToAll));
 
         if (alerts?.CreateColorOptions(_settings.ScreenGlowColorOptions, _settings) is FrameworkElement colour)
@@ -175,27 +173,9 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         rows.Children.Add(note);
 
         _atMost.ToolTip = "Stops at the latest after this long, in case the use wasn't seen.";
-        _atMost.ValueChanged += (_, _) =>
-        {
-            if (!_filling)
-            {
-                _settings.ScreenGlowUntilUsedSeconds = (int)_atMost.Value;
-            }
-        };
-        _length.ValueChanged += (_, _) =>
-        {
-            if (!_filling)
-            {
-                _settings.ScreenGlowMilliseconds = (int)_length.Value;
-            }
-        };
-        _strength.ValueChanged += (_, _) =>
-        {
-            if (!_filling)
-            {
-                _settings.ScreenGlowIntensity = _strength.Value;
-            }
-        };
+        _atMost.Rested(() => _settings.ScreenGlowUntilUsedSeconds = (int)_atMost.Value, () => _filling, () => _atMostText.Text = $"{(int)_atMost.Value} s");
+        _length.Rested(() => _settings.ScreenGlowMilliseconds = (int)_length.Value, () => _filling, () => _lengthText.Text = $"{_length.Value / 1000.0:0.0} s");
+        _strength.Rested(() => _settings.ScreenGlowIntensity = _strength.Value, () => _filling, () => _strengthText.Text = $"{(int)Math.Round(_strength.Value * 100)}%");
         // "At most" with "Until used", "Length" with "Set time", as on a skill.
         _atMostRow = Row("At most", _atMost, _atMostText, ScreenGlowSetting.AtMost, applyToAll);
         _lengthRow = Row("Length", _length, _lengthText, ScreenGlowSetting.Length, applyToAll);
@@ -203,13 +183,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         rows.Children.Add(_lengthRow);
         rows.Children.Add(Row("Strength", _strength, _strengthText, ScreenGlowSetting.Strength, applyToAll));
         _fade.ToolTip = "How long the screen glow takes to fade out at the end and when you use the skill. 0: gone at once.";
-        _fade.ValueChanged += (_, _) =>
-        {
-            if (!_filling)
-            {
-                _settings.ScreenGlowFadeMilliseconds = (int)_fade.Value;
-            }
-        };
+        _fade.Rested(() => _settings.ScreenGlowFadeMilliseconds = (int)_fade.Value, () => _filling, () => _fadeText.Text = $"{(int)_fade.Value} ms");
         rows.Children.Add(Row("Fade", _fade, _fadeText, ScreenGlowSetting.Fade, applyToAll));
 
         _undo.ToolTip = "Back to how these were when you opened them. Skills you already have keep their own.";
