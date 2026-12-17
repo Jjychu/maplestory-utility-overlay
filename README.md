@@ -34,6 +34,12 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 
 The app runs without them. MapleStory blocks most keys from apps without administrator rights, so the quick menu hotkey you choose may do nothing in game; Ctrl + `/` still works. To use other keys, such as F6, choose **Always start as administrator**, or **Ask me whether to run as administrator**, under **General > Quick menu**. Windows asks for permission each time the app starts that way. It does nothing extra with those rights: it still only reads the screen and listens for your hotkey.
 
+## Planned
+
+- **Character switch button:** a button that reads the character's name from the game and switches to that character in the app when you click it.
+- **Reorderable character list:** drag characters into the order you want.
+- **No false alerts off the game screen:** skill alerts (banner, sound, glow) stay quiet on the login screen, character select, the cash shop and other places where the quickslot bar isn't showing.
+
 ## Requirements
 
 - Windows (developed and tested on Windows 11).
