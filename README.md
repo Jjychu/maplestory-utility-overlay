@@ -38,7 +38,9 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 - **Character switch button:** a button that reads the character's name from the game and switches to that character in the app when you click it.
 - **Reorderable character list:** drag characters into the order you want.
-- **No false alerts off the game screen:** skill alerts (banner, sound, glow) stay quiet on the login screen, character select, the cash shop and other places where the quickslot bar isn't showing.
+- **No false alerts off the game screen:** skill alerts (banner, sound, glow) stay quiet on the login screen, character select, the cash shop and any other screen where the quickslot bar isn't showing.
+- **Ready tab opens first:** a burst or mini burst glow's settings open on the Ready tab instead of the Early warning tab.
+- **Early warning replaces by default:** a burst or mini burst glow's "Early" choice starts as "Replace" (the ready glow takes over from the early one) instead of "Skip" (the early glow stays and the ready glow isn't shown).
 
 ## Requirements
 
