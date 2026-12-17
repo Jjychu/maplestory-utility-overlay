@@ -11,7 +11,7 @@ public enum FatalDisplayMode
     /// <summary>Always, until the module is turned off. Before the first trigger and after the countdown ran out it shows the dark icon without digits.</summary>
     AlwaysOn,
 
-    /// <summary>Only while a boss fight is in progress (needs the boss HP bar detector, T14).</summary>
+    /// <summary>Only while a boss fight is in progress (told by the boss HP bar detector).</summary>
     BossFightsOnly,
 
     /// <summary>Hide once Fatal stops triggering (the countdown ran out and no new trigger came within the grace period).</summary>
@@ -19,7 +19,7 @@ public enum FatalDisplayMode
 }
 
 /// <summary>A choice for the settings view.</summary>
-public sealed record FatalDisplayModeOption(FatalDisplayMode Mode, string Label);
+public sealed record FatalDisplayModeOption(FatalDisplayMode Mode, string Label, string? ToolTip = null);
 
 /// <summary>
 /// The Fatal tracker's settings. The settings view binds to it, the module reacts to changes and saves them
@@ -60,7 +60,8 @@ public sealed class FatalSettings : INotifyPropertyChanged
     [
         new(FatalDisplayMode.AlwaysOn, "Always"),
         new(FatalDisplayMode.HideWhenStopped, "While active"),
-        new(FatalDisplayMode.BossFightsOnly, "Boss fights (later)"),
+        new(FatalDisplayMode.BossFightsOnly, "Boss fights",
+            "Only while a boss HP bar is on screen. How long after the bar goes the fight ends: General > Boss fights."),
     ];
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -7,7 +7,8 @@ namespace MapleOverlay.Vision.Quickslot;
 /// which cells have shown an icon frame (<see cref="IconOutline"/>), so empty slots don't count, and calls the bar
 /// covered while <see cref="CoveredShare"/> of them have lost it.
 /// </summary>
-internal sealed class QuickslotCoverGuard
+/// <param name="giveUpAfter">How long a cover lasts at most; <see cref="GiveUpAfter"/> if null.</param>
+internal sealed class QuickslotCoverGuard(TimeSpan? giveUpAfter = null)
 {
     /// <summary>Share of the icons that must be gone. Skills flashing ready together lose their frames too, so not low.</summary>
     public const double CoveredShare = 0.4;
@@ -21,6 +22,7 @@ internal sealed class QuickslotCoverGuard
     /// <summary>A bar covered this long is taken as it now is (e.g. its skills were moved).</summary>
     public static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(30);
 
+    private readonly TimeSpan _giveUpAfter = giveUpAfter ?? GiveUpAfter;
     private readonly HashSet<QuickslotBox> _icons = [];
     private TimeSpan? _coveredSince;
     private int _settle;
@@ -48,7 +50,7 @@ internal sealed class QuickslotCoverGuard
         if (_icons.Count >= MinIcons && missing >= _icons.Count * CoveredShare)
         {
             _coveredSince ??= frame.Timestamp;
-            if (frame.Timestamp - _coveredSince < GiveUpAfter)
+            if (frame.Timestamp - _coveredSince < _giveUpAfter)
             {
                 _settle = SettleFrames;
                 return true;

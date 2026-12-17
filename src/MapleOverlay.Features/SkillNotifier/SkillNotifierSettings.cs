@@ -980,6 +980,15 @@ public sealed class SkillPreset
     public string Name { get; set; } = "";
 
     public List<WatchedSkill> Skills { get; set; } = [];
+
+    /// <summary>The watched skills alert only during boss fights.</summary>
+    public bool SkillsOnlyInBossFights { get; set; }
+
+    /// <summary>Burst and mini burst alert only during boss fights.</summary>
+    public bool BurstOnlyInBossFights { get; set; }
+
+    /// <summary>The watched skills' screen glows show only during boss fights; their other alerts don't wait.</summary>
+    public bool ScreenGlowOnlyInBossFights { get; set; }
 }
 
 /// <summary>
@@ -1388,6 +1397,96 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         Show(index, _presets[index].Skills);
     }
 
+    /// <summary>The chosen preset's watched skills alert only during boss fights (saved with the preset).</summary>
+    [JsonIgnore]
+    public bool SkillsOnlyInBossFights
+    {
+        get => _presets[ActivePreset].SkillsOnlyInBossFights;
+        set
+        {
+            if (value != SkillsOnlyInBossFights)
+            {
+                _presets[ActivePreset].SkillsOnlyInBossFights = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SkillsOnlyInBossFights)));
+                RaiseScreenGlowSwitch();
+            }
+        }
+    }
+
+    /// <summary>The chosen preset's burst and mini burst alert only during boss fights (saved with the preset).</summary>
+    [JsonIgnore]
+    public bool BurstOnlyInBossFights
+    {
+        get => _presets[ActivePreset].BurstOnlyInBossFights;
+        set
+        {
+            if (value != BurstOnlyInBossFights)
+            {
+                _presets[ActivePreset].BurstOnlyInBossFights = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BurstOnlyInBossFights)));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The chosen preset's watched skills' screen glows show only during boss fights (saved with the preset); their
+    /// banner, sound and icon glow still go off anywhere. <see cref="SkillsOnlyInBossFights"/> covers this too.
+    /// </summary>
+    [JsonIgnore]
+    public bool ScreenGlowOnlyInBossFights
+    {
+        get => _presets[ActivePreset].ScreenGlowOnlyInBossFights;
+        set
+        {
+            if (value != ScreenGlowOnlyInBossFights)
+            {
+                _presets[ActivePreset].ScreenGlowOnlyInBossFights = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ScreenGlowOnlyInBossFights)));
+                RaiseScreenGlowSwitch();
+            }
+        }
+    }
+
+    /// <summary>The watched skills' screen glows wait for a boss fight: by their own switch or by the skills' one.</summary>
+    [JsonIgnore]
+    public bool ScreenGlowWaitsForBossFights => SkillsOnlyInBossFights || ScreenGlowOnlyInBossFights;
+
+    /// <summary>
+    /// The page's "Screen glow" box: shown ticked while the skills' switch is on (which covers screen glows too) and
+    /// then not changeable; otherwise it is <see cref="ScreenGlowOnlyInBossFights"/>.
+    /// </summary>
+    [JsonIgnore]
+    public bool ScreenGlowSwitch
+    {
+        get => ScreenGlowWaitsForBossFights;
+        set
+        {
+            if (!SkillsOnlyInBossFights)
+            {
+                ScreenGlowOnlyInBossFights = value;
+            }
+        }
+    }
+
+    /// <summary>The "Screen glow" box can be changed: the skills' switch, which covers it, is off.</summary>
+    [JsonIgnore]
+    public bool ScreenGlowSwitchFree => !SkillsOnlyInBossFights;
+
+    private void RaiseScreenGlowSwitch()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ScreenGlowWaitsForBossFights)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ScreenGlowSwitch)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ScreenGlowSwitchFree)));
+    }
+
+    private void RaiseBossFightChoices()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SkillsOnlyInBossFights)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BurstOnlyInBossFights)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ScreenGlowOnlyInBossFights)));
+        RaiseScreenGlowSwitch();
+    }
+
     /// <summary>
     /// Adds a preset that starts as a copy of the chosen one, and chooses it: usually only the slots differ.
     /// False when there is no room.
@@ -1405,7 +1504,13 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         {
             number++;
         }
-        _presets.Add(new SkillPreset { Name = $"Preset {number}" });
+        _presets.Add(new SkillPreset
+        {
+            Name = $"Preset {number}",
+            SkillsOnlyInBossFights = SkillsOnlyInBossFights,
+            BurstOnlyInBossFights = BurstOnlyInBossFights,
+            ScreenGlowOnlyInBossFights = ScreenGlowOnlyInBossFights,
+        });
         Show(_presets.Count - 1, copies);
         return true;
     }
@@ -1433,6 +1538,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         _activePreset = index;
         _presets[index].Skills = [];
         Replace(skills);
+        RaiseBossFightChoices();
     }
 
     /// <summary>The number the next added skill's id gets; never reused, so a removed skill's calibration can't be mistaken for a new one.</summary>
@@ -1578,11 +1684,19 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         BurstReady = other.BurstReady;
         MiniBurstReady = other.MiniBurstReady;
         MiniBurstGapSeconds = other.MiniBurstGapSeconds;
-        Presets = other.Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills.Select(Copy).ToList() }).ToList();
+        Presets = other.Presets.Select(p => new SkillPreset
+        {
+            Name = p.Name,
+            Skills = p.Skills.Select(Copy).ToList(),
+            SkillsOnlyInBossFights = p.SkillsOnlyInBossFights,
+            BurstOnlyInBossFights = p.BurstOnlyInBossFights,
+            ScreenGlowOnlyInBossFights = p.ScreenGlowOnlyInBossFights,
+        }).ToList();
         ActivePreset = other.ActivePreset;
         Replace(other.Skills.Select(Copy).ToList());
         IsLoading = false;
         RaiseSkillsChanged(); // again, now that everything is in place
+        RaiseBossFightChoices();
     }
 
     /// <summary>True while <see cref="CopyFrom"/> is part way through; undo must not look then. Not saved.</summary>
