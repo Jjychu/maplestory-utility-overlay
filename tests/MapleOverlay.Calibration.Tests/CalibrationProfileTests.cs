@@ -111,4 +111,14 @@ public class CalibrationProfileTests
         Assert.Equal(["other"], gaps.MissingIcons.Select(i => i.IconId));
         Assert.True(profile.FindGaps(CalibrationRequirements.None).IsComplete);
     }
+
+    [Fact]
+    public void A_missing_optional_icon_is_not_a_gap()
+    {
+        var profile = new CalibrationProfile(Key720, new PixelSize(32, 32), new Dictionary<string, PixelRect>(), []);
+        var requirements = new CalibrationRequirements(
+            [], [new IconRequirement("burst-picture", "Burst banner icon", [], Anywhere: true, IsOptional: true)]);
+
+        Assert.True(profile.FindGaps(requirements).IsComplete);
+    }
 }

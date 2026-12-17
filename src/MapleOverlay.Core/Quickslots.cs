@@ -13,7 +13,11 @@ public readonly record struct QuickslotSlot(int Row, int Column);
 /// The skill gives no white ready flash (the burst and mini burst buttons): it is ready when its cooldown number and
 /// strip are gone, not when it flashes.
 /// </param>
-public sealed record QuickslotWatch(string SkillId, QuickslotSlot? Slot, TemplateImageData? Icon, bool NoFlash = false);
+/// <param name="ReadsCooldown">
+/// The skill's cooldown can reset partway through: its cooldown number is read so that such a reset counts as a skip.
+/// </param>
+public sealed record QuickslotWatch(
+    string SkillId, QuickslotSlot? Slot, TemplateImageData? Icon, bool NoFlash = false, bool ReadsCooldown = false);
 
 /// <summary>Implemented by a module that needs quickslot cells watched; the App builds the detector from it.</summary>
 public interface IQuickslotWatcher

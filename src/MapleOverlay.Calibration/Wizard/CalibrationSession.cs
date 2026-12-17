@@ -531,7 +531,12 @@ public sealed class CalibrationSession
             // Kept pictures, searched wherever their icon can be now that the regions may have changed.
             foreach (var kept in _existing.Templates.Where(t => !redone.Contains(t.Id)))
             {
-                var keptStep = Steps.FirstOrDefault(step => step.Id == kept.Id);
+                var keptIndex = Steps.ToList().FindIndex(step => step.Id == kept.Id);
+                if (keptIndex >= 0 && _skipped[keptIndex])
+                {
+                    continue; // an optional picture cleared and skipped is left out
+                }
+                var keptStep = keptIndex >= 0 ? Steps[keptIndex] : null;
                 var declared = keptStep?.SearchRegionIds ?? kept.SearchRegionIds;
                 var searchIn = declared.Where(regions.ContainsKey).ToArray();
                 if (searchIn.Length > 0 || keptStep?.Anywhere == true)

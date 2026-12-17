@@ -268,6 +268,15 @@ public class BurstReadyTests
     }
 
     [Fact]
+    public void A_chosen_banner_icon_is_asked_for_but_optional()
+    {
+        Burst.UsesCalibratedPicture = true;
+
+        var icon = Assert.Single(_module.CalibrationRequirements.Icons, i => i.IconId == BurstSettings.PictureId(null, mini: false));
+        Assert.True(icon.IsOptional);
+    }
+
+    [Fact]
     public void A_burst_told_by_its_button_lasts_from_the_use()
     {
         var skill = _module.Settings.AddSkill("W")!;

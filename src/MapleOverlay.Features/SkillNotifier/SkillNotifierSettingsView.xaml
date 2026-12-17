@@ -55,7 +55,8 @@
                         <Button DockPanel.Dock="Right" Content="Change slot" Tag="{Binding}" Click="OnPickSlotClick" Margin="6,0,0,0" VerticalAlignment="Center" />
                         <Button DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center"
                                 ToolTip="Try the open tab's alert now (on Burst and Mini burst, the open part of it)" />
-                        <!-- Burst and Mini burst: their picture can be your own; the quickslot grid keeps the slot's. -->
+                        <!-- Burst and Mini burst: their picture can be your own; the quickslot grid keeps the slot's. "Use slot picture"
+                             shows only once a picture was actually boxed, so calibration left without one keeps "Change icon". -->
                         <Button DockPanel.Dock="Right" Content="Change icon" Tag="{Binding}" Click="OnChangeImageClick" Margin="0,0,6,0"
                                 VerticalAlignment="Center"
                                 ToolTip="Opens calibration: record the game, then box the picture to show here and in the banner instead of the slot's picture. The quickslot grid keeps the slot's picture.">
@@ -66,7 +67,7 @@
                                         <MultiDataTrigger>
                                             <MultiDataTrigger.Conditions>
                                                 <Condition Binding="{Binding IsReadyCheck}" Value="True" />
-                                                <Condition Binding="{Binding UsesCalibratedPicture}" Value="False" />
+                                                <Condition Binding="{Binding HasDisplayIcon}" Value="False" />
                                             </MultiDataTrigger.Conditions>
                                             <Setter Property="Visibility" Value="Visible" />
                                         </MultiDataTrigger>
@@ -83,7 +84,7 @@
                                         <MultiDataTrigger>
                                             <MultiDataTrigger.Conditions>
                                                 <Condition Binding="{Binding IsReadyCheck}" Value="True" />
-                                                <Condition Binding="{Binding UsesCalibratedPicture}" Value="True" />
+                                                <Condition Binding="{Binding HasDisplayIcon}" Value="True" />
                                             </MultiDataTrigger.Conditions>
                                             <Setter Property="Visibility" Value="Visible" />
                                         </MultiDataTrigger>
@@ -352,6 +353,10 @@
                                                      IsChecked="{Binding GlowOnSkipOnly}"
                                                      ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." />
                                     </WrapPanel>
+                                    <CheckBox x:Name="GlowResetRow" Content="Can reset mid-cooldown" Margin="64,-2,0,8"
+                                              IsChecked="{Binding ResetsMidCooldown}"
+                                              Visibility="{Binding GlowOnSkipOnly, Converter={StaticResource Visible}}"
+                                              ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it." />
                                     <WrapPanel x:Name="GlowAtReadyRow" Margin="0,0,0,6" Visibility="Collapsed"
                                                ToolTip="What the ready glow does if the early warning's glow is still showing when the skill is ready. Using the skill ends them either way.">
                                         <TextBlock Text="Early" Width="64" VerticalAlignment="Center" />
@@ -573,6 +578,10 @@
                                         <RadioButton Style="{DynamicResource Segment}" Content="Skips only"
                                                      IsChecked="{Binding BorderOnSkipOnly}" />
                                     </WrapPanel>
+                                    <CheckBox x:Name="BorderResetRow" Content="Can reset mid-cooldown" Margin="64,-2,0,8"
+                                              IsChecked="{Binding ResetsMidCooldown}"
+                                              Visibility="{Binding BorderOnSkipOnly, Converter={StaticResource Visible}}"
+                                              ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it." />
                                     <WrapPanel x:Name="BorderAtReadyRow" Margin="0,0,0,6" Visibility="Collapsed"
                                                ToolTip="What the ready screen glow does if the early warning's screen glow is still showing when the skill is ready. Using the skill ends them either way.">
                                         <TextBlock Text="Early" Width="64" VerticalAlignment="Center" />

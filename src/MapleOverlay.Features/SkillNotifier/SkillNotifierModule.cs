@@ -55,7 +55,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     public IReadOnlyList<QuickslotWatch> QuickslotWatches =>
         Settings.Skills.Where(s => s.Enabled)
-            .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage()))
+            .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage(), ReadsCooldown: s.ResetsMidCooldown))
             .Concat(Settings.ReadyChecks.Where(s => s.Enabled && s.Slot is not null)
                 .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage(), NoFlash: true)))
             .ToList();
@@ -114,7 +114,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                         r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini burst banner icon" : "Burst banner icon",
                         [],
                         "Box the picture to show for it in the settings and the banner",
-                        Anywhere: true))));
+                        Anywhere: true,
+                        IsOptional: true))));
         }
     }
 
