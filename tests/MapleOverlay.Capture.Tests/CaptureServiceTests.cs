@@ -24,19 +24,26 @@ public class CaptureServiceTests
     public void A_frame_over_the_limit_is_reported_with_where_the_time_went()
     {
         using var service = new CaptureService(new QueueFrameSource(Frame(1), Frame(2)));
-        service.SlowFrameMilliseconds = 40;
+        // A wide gap between the fast frame (no work) and the limit, so a busy machine can't push the fast one over.
+        service.SlowFrameMilliseconds = 100;
         var slow = new List<SlowFrame>();
         service.SlowFrameDetected += (_, f) => slow.Add(f);
-        var delay = 5;
-        service.FrameCaptured += (_, _) => Thread.Sleep(delay);
+        var delay = 0;
+        service.FrameCaptured += (_, _) =>
+        {
+            if (delay > 0)
+            {
+                Thread.Sleep(delay);
+            }
+        };
 
         service.CaptureOnce();
-        delay = 60;
+        delay = 150;
         service.CaptureOnce();
 
         var one = Assert.Single(slow);
         Assert.Equal(TimeSpan.FromSeconds(2), one.Timestamp);
-        Assert.InRange(one.Deliver.TotalMilliseconds, 55, 5000);
+        Assert.InRange(one.Deliver.TotalMilliseconds, 145, 5000);
         Assert.True(one.Grab < one.Deliver);
     }
 
@@ -155,17 +162,21 @@ public class CaptureServiceTests
         var source = new EndlessFrameSource();
         using var service = new CaptureService(source, framesPerSecond: CaptureOptions.MinFramesPerSecond);
         service.Start();
-        // First frame is immediate; at the minimum rate the next one is due 2 s after it.
+        // First frame is immediate; at the minimum rate (0.5 fps) the next one is due 2 s after it.
         Assert.True(WaitUntil(() => source.Calls >= 1, TimeSpan.FromSeconds(10)), "no first frame");
 
         service.FramesPerSecond = CaptureOptions.MaxFramesPerSecond;
 
-        // At 60 fps five more frames take about 80 ms. The old schedule would not deliver the second one
-        // until 2 s after the first, so reaching 6 frames within 1.5 s proves the new rate was applied.
-        var reached = WaitUntil(() => source.Calls >= 6, TimeSpan.FromSeconds(1.5));
+        // The capture thread runs below normal priority, so on a machine busy with other test projects it can be
+        // starved for a while; the checks below count frames and the gap between them, not frames in a short window.
+        var reached = WaitUntil(() => source.Calls >= 6, TimeSpan.FromSeconds(5));
         service.Stop();
 
-        Assert.True(reached, $"only {source.Calls} frames 1.5 s after raising the rate to 60 fps");
+        // Applied at once: the frame already being waited for came well before the old rate's 2 s.
+        var gap = source.GapBetweenFirstTwoCalls;
+        Assert.True(gap < TimeSpan.FromSeconds(1.9), $"the second frame came {gap.TotalSeconds:F3} s after the first");
+        // And it stays applied: at the old rate, 5 s holds only 3 frames.
+        Assert.True(reached, $"only {source.Calls} frames 5 s after raising the rate to 60 fps");
     }
 
     /// <summary>Polls until the condition holds or the timeout passes. Returns whether it held.</summary>
@@ -253,10 +264,28 @@ public class CaptureServiceTests
     private sealed class EndlessFrameSource : IFrameSource
     {
         private int _calls;
+        private long _first;
+        private long _second;
 
         public int Calls => Volatile.Read(ref _calls);
 
-        public CapturedFrame? TryGetFrame() => Frame(Interlocked.Increment(ref _calls));
+        /// <summary>Time between the first and second call (zero until there is a second).</summary>
+        public TimeSpan GapBetweenFirstTwoCalls =>
+            Volatile.Read(ref _second) == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(Volatile.Read(ref _first), Volatile.Read(ref _second));
+
+        public CapturedFrame? TryGetFrame()
+        {
+            var call = Interlocked.Increment(ref _calls);
+            if (call == 1)
+            {
+                Volatile.Write(ref _first, Stopwatch.GetTimestamp());
+            }
+            else if (call == 2)
+            {
+                Volatile.Write(ref _second, Stopwatch.GetTimestamp());
+            }
+            return Frame(call);
+        }
 
         public void Dispose()
         {
