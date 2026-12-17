@@ -66,4 +66,20 @@ public class ScaledIconSessionTests
 
         Assert.Contains(s.FindMissing(), step => step.Id == "fatal");
     }
+
+    [Fact]
+    public void An_icon_of_a_feature_that_is_off_is_optional_and_is_saved_without_the_label()
+    {
+        var needs = new CalibrationRequirements(
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff bar")],
+            [new IconRequirement(
+                "summon-1", "Janus icon" + CalibrationSession.FeatureOffLabel, [KnownRegions.BuffBar], IsOptional: true)]);
+        var s = new CalibrationSession(Images.Gradient(200, 100), "default", needs, null);
+        s.SetBox(new PixelRect(10, 10, 100, 50));
+        Assert.True(s.Next());
+        s.SetBox(new PixelRect(20, 20, s.IconSize.Width, s.IconSize.Height));
+
+        Assert.DoesNotContain(s.FindMissing(), step => step.Id == "summon-1");
+        Assert.Equal("Janus icon", s.BuildProfile().FindTemplate("summon-1")!.Name);
+    }
 }

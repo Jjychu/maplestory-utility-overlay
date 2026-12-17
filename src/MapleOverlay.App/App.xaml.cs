@@ -707,6 +707,24 @@ public partial class App : Application
         CalibrationRequirementsCollector.Collect(
             (_modules?.Modules ?? []).Where(m => _overlay?.IsEnabled(m.Id) ?? true));
 
+    /// <summary>
+    /// What the wizard offers: the enabled features' needs, plus the icons and areas of the features that are off, labelled
+    /// as such and optional, so a feature can be calibrated before it is switched on.
+    /// </summary>
+    private CalibrationRequirements WizardRequirements()
+    {
+        var all = (_modules?.Modules ?? []).ToList();
+        var enabled = EnabledRequirements();
+        var everything = CalibrationRequirementsCollector.Collect(all);
+        var enabledRegions = enabled.Regions.Select(r => r.RegionId).ToHashSet(StringComparer.Ordinal);
+        var enabledIcons = enabled.Icons.Select(i => i.IconId).ToHashSet(StringComparer.Ordinal);
+        return new CalibrationRequirements(
+            everything.Regions.Select(r => enabledRegions.Contains(r.RegionId) ? r : r with { IsOptional = true }),
+            everything.Icons.Select(i => enabledIcons.Contains(i.IconId)
+                ? i
+                : i with { DisplayName = i.DisplayName + MapleOverlay.Calibration.Wizard.CalibrationSession.FeatureOffLabel, IsOptional = true }));
+    }
+
     private bool _askingGameArea;
 
     /// <summary>
@@ -744,7 +762,7 @@ public partial class App : Application
         _calibrationWindow = new CalibrationWizardWindow(
             _profiles ??= new CalibrationProfileStore(CalibrationProfileStore.DefaultRootDirectory),
             Settings!.Global(CalibrationSettings.SectionKey),
-            EnabledRequirements,
+            WizardRequirements,
             new GameScreenshotSource(_clock ?? new SystemClock(), () => _gameArea?.Current));
         _calibrationWindow.Topmost = true; // stays over the game while the player works with both
         _calibrationWindow.Closed += (_, _) =>

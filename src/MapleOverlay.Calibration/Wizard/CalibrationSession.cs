@@ -378,6 +378,9 @@ public sealed class CalibrationSession
     }
 
     /// <summary>True if any step differs from how it started.</summary>
+    /// <summary>Added to the name of an icon whose feature is off, so the wizard can say so.</summary>
+    public const string FeatureOffLabel = " (feature off)";
+
     public bool HasChanges => Enumerable.Range(0, Steps.Count).Any(Changed);
 
     private PixelRect? SavedBox(int index)
@@ -502,7 +505,8 @@ public sealed class CalibrationSession
             {
                 continue;
             }
-            var name = _requirements.Icons.First(icon => icon.IconId == step.Id).DisplayName;
+            var name = _requirements.Icons.First(icon => icon.IconId == step.Id).DisplayName
+                .Replace(FeatureOffLabel, "", StringComparison.Ordinal); // the label is for the wizard, not the saved name
             var searchIn = step.SearchRegionIds.Where(regions.ContainsKey).ToArray();
             var crop = ImageAt(i).Crop(box);
             if (crop.Size != iconSize)
