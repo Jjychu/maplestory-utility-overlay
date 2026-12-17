@@ -5,14 +5,14 @@
         Title="MapleOverlay" Width="830" Height="530" MinWidth="810" MinHeight="420"
         WindowStartupLocation="CenterScreen">
     <!-- The app's window: a sidebar (character, Home, the features, General) and the selected page. -->
-    <Grid>
+    <Grid Background="{DynamicResource Theme.Frame}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="200" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <Border Grid.Column="0" Background="{DynamicResource Theme.Panel}" BorderBrush="{DynamicResource Theme.Line}"
-                BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Style="{DynamicResource Sidebar}">
             <DockPanel Margin="8,10">
+                <TextBlock DockPanel.Dock="Top" Text="MapleOverlay" Style="{DynamicResource WindowTitle}" />
                 <DockPanel x:Name="CharacterRow" DockPanel.Dock="Top" Margin="0,0,0,10" Visibility="Collapsed">
                     <Button x:Name="CharacterMore" DockPanel.Dock="Right" Content="⋯" Margin="6,0,0,0" ToolTip="New, rename or delete"
                             Click="OnCharacterMoreClick" />
@@ -25,48 +25,13 @@
                     </Popup>
                     <ComboBox x:Name="CharacterBox" ToolTip="Character: each has its own watched skills" />
                 </DockPanel>
-                <ListBox x:Name="PageList" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                <ListBox x:Name="PageList" ItemContainerStyle="{DynamicResource SidebarItem}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <StackPanel>
-                                            <TextBlock x:Name="Group" Text="{Binding Group}" FontSize="11" Margin="8,10,0,3"
-                                                       Foreground="{DynamicResource Theme.Muted}" />
-                                            <Border x:Name="Row" Padding="10,6" CornerRadius="8" Background="Transparent">
-                                                <DockPanel>
-                                                    <CheckBox x:Name="Toggle" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
-                                                              IsChecked="{Binding Switch.IsOn}" ToolTip="Turn this feature on or off" />
-                                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                                                </DockPanel>
-                                            </Border>
-                                        </StackPanel>
-                                        <ControlTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Group}" Value="{x:Null}">
-                                                <Setter TargetName="Group" Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Switch}" Value="{x:Null}">
-                                                <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
-                                            </Trigger>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.AccentSoft}" />
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
                 </ListBox>
             </DockPanel>
         </Border>
-        <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Border Grid.Column="1" Style="{DynamicResource PagePanel}">
+        <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ContentControl x:Name="PageHost" Margin="24,12" Focusable="False"
                             Content="{Binding SelectedItem.Content, ElementName=PageList}">
                 <ContentControl.Resources>
@@ -76,5 +41,6 @@
                 </ContentControl.Resources>
             </ContentControl>
         </ScrollViewer>
+        </Border>
     </Grid>
 </Window>

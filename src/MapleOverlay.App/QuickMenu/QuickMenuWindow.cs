@@ -32,14 +32,25 @@ internal sealed class QuickMenuWindow : Window
     // Keys pressed this soon after opening were meant for the game (the player was still mashing a skill).
     private const int ShortcutDelayMs = 250;
 
-    private static readonly Brush Back = Frozen(0x17, 0x19, 0x1E);
+    // Drawn over the game, so dark on every look; the MapleStory looks use their frame colours and the teal of a selected tab.
+    private static bool Maple => Theme.AppTheme.Kind != Theme.ThemeKind.Dark;
+    private static Brush Back => Maple ? MapleBack : DarkBack;
+    private static readonly Brush DarkBack = Frozen(0x17, 0x19, 0x1E);
+    private static readonly Brush MapleBack = Frozen(0x2E, 0x30, 0x33);
     private static readonly Brush Fore = Frozen(0xE8, 0xE9, 0xEC);
     private static readonly Brush Muted = Frozen(0xA2, 0xA8, 0xB5);
-    private static readonly Brush Line = Frozen(0x34, 0x38, 0x42);
+    private static Brush Line => Maple ? MapleLine : DarkLine;
+    private static readonly Brush DarkLine = Frozen(0x34, 0x38, 0x42);
+    private static readonly Brush MapleLine = Frozen(0x5E, 0x61, 0x66);
     private static Brush Accent => Theme.AccentColor.Brush;
-    private static Brush Soft => Theme.AccentColor.SoftBrush;
+    private static Brush Soft => Maple ? MapleSelected : Theme.AccentColor.SoftBrush;
+    private static Brush SelectedLine => Maple ? MapleSelectedLine : Accent;
+    private static readonly Brush MapleSelected = Frozen(0x1D, 0x73, 0x87);
+    private static readonly Brush MapleSelectedLine = Frozen(0x6C, 0xCA, 0xDC);
     private static readonly Brush Warn = Frozen(0xF2, 0xB5, 0x3C);
-    private static readonly Brush Off = Frozen(0x4A, 0x4F, 0x5B);
+    private static Brush Off => Maple ? MapleOff : DarkOff;
+    private static readonly Brush DarkOff = Frozen(0x4A, 0x4F, 0x5B);
+    private static readonly Brush MapleOff = Frozen(0x5C, 0x60, 0x67);
 
     private static SolidColorBrush Frozen(byte r, byte g, byte b)
     {
@@ -367,7 +378,7 @@ internal sealed class QuickMenuWindow : Window
         {
             _last[column] = index;
             button.Background = Soft;
-            button.BorderBrush = Accent;
+            button.BorderBrush = SelectedLine;
         };
         button.LostKeyboardFocus += (_, _) =>
         {

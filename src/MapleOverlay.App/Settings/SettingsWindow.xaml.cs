@@ -56,6 +56,9 @@ public partial class SettingsWindow : Window
         };
     }
 
+    /// <summary>The title of the page that is showing, if any.</summary>
+    internal string? SelectedPageTitle => (PageList.SelectedItem as SettingsPage)?.Title;
+
     /// <summary>Selects the page with this title, if there is one, and opens <paramref name="section"/> on it.</summary>
     internal void SelectPage(string title, string? section = null)
     {

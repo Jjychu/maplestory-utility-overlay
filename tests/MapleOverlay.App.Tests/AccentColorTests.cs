@@ -5,6 +5,7 @@ using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
 
+[Collection(AppThemeCollection.Name)]
 public sealed class AccentColorTests
 {
     [Fact]

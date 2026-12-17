@@ -647,7 +647,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             {
                 // Not on: all grey.
                 badge.Background = new SolidColorBrush(Color.FromRgb(0x6B, 0x70, 0x78));
-                text.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+                text.SetResourceReference(TextBlock.ForegroundProperty, "Theme.ButtonMuted");
             }
             var chip = new Button
             {
