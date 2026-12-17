@@ -1,6 +1,6 @@
 # Capture crop (read back only the screen regions the detectors use)
 
-_Proposed 2026-12-16; built the same day (unit-tested on Linux, not yet measured or checked in game). Written from a code review of the capture path and the maintainer's recorded measurements. The open questions at the end record what the build chose._
+_Proposed 2026-12-16; built the same day, then measured and checked in game (results in the 2026-12-16 row of decisions.md). Written from a code review of the capture path and the maintainer's recorded measurements. The open questions at the end record what the build chose._
 
 - **Goal:** cut the fixed per-frame cost of capture. Today every captured frame copies the whole client area from the GPU to the CPU, though the detectors read only the buff bar, the buff favorites area and the quickslot cells. The same full-frame copy is made again every 3 s for the UI-size watcher, plus a second large allocation for it. Reading back only the needed pixels should make the grab a fraction of what it is, most of all at 1080p and 1440p, and remove a periodic spike seen while standing still.
 - **Approach:**
