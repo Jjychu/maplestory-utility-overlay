@@ -390,28 +390,39 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     }
 
     /// <summary>
-    /// Makes the box under the alert list as tall as the tallest of its tabs and their parts (early warning, countdown
-    /// tick, ready), so it stays one size however the tabs are switched. The tabs that are not shown still take their
-    /// room, so each part is tried in turn and the largest is kept as the box's least height.
+    /// Keeps the whole skill page as tall as it is with the tallest of its tabs and their parts (early warning, countdown
+    /// tick, ready), so switching tabs never moves what is below it. The alert box itself fits the open tab; the spare
+    /// room is left empty at the bottom of the page. Each part is tried in turn and the largest height is kept.
     /// </summary>
     private void KeepAlertBoxHeight(DependencyObject detail)
     {
-        if (DetailHost.Content != detail || LogicalTreeHelper.FindLogicalNode(detail, "AlertPages") is not Grid pages)
+        if (DetailHost.Content != detail || detail is not FrameworkElement page)
         {
             return;
         }
-        var width = pages.ActualWidth > 0 ? pages.ActualWidth : 520;
+        // A layout pass from the window down: measuring the page alone reuses its parts' old sizes after they change.
         double Measured()
         {
-            pages.MinHeight = 0;
-            pages.InvalidateMeasure();
-            pages.Measure(new Size(width, double.PositiveInfinity));
-            return pages.DesiredSize.Height;
+            page.MinHeight = 0;
+            page.UpdateLayout();
+            return page.DesiredSize.Height;
         }
-        var tallest = Measured();
-        foreach (var name in new[] { "SoundSubTabs", "GlowSubTabs", "BorderSubTabs" })
+        var tallest = 0.0;
+        void Show(string tab)
         {
-            if (LogicalTreeHelper.FindLogicalNode(detail, name) is not Panel { Visibility: Visibility.Visible } tabs)
+            foreach (var name in new[] { "Banner", "Sound", "Glow", "Border" })
+            {
+                if (LogicalTreeHelper.FindLogicalNode(detail, name + "Panel") is UIElement panel)
+                {
+                    panel.Visibility = name == tab ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
+        }
+        foreach (var tab in new[] { "Banner", "Sound", "Glow", "Border" })
+        {
+            Show(tab);
+            tallest = Math.Max(tallest, Measured());
+            if (LogicalTreeHelper.FindLogicalNode(detail, tab + "SubTabs") is not Panel { Visibility: Visibility.Visible } tabs)
             {
                 continue;
             }
@@ -426,8 +437,22 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 radios[0].IsChecked = true; // back to the first part
             }
         }
-        pages.MinHeight = tallest;
-        pages.InvalidateMeasure();
+        Show(_tab);
+        page.MinHeight = tallest;
+        page.InvalidateMeasure();
+        // The measured tallest can't cover what changes with the settings (an extra row for "Until used", a collapsed
+        // burst source), so the page also never gets shorter than it has been: it only grows, and only once per height.
+        if (page.Tag is not "grow-only")
+        {
+            page.Tag = "grow-only";
+            page.SizeChanged += (_, e) =>
+            {
+                if (e.NewSize.Height > page.MinHeight)
+                {
+                    page.MinHeight = e.NewSize.Height;
+                }
+            };
+        }
     }
 
     private void ShowTab(DependencyObject detail)
@@ -436,8 +461,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             if (LogicalTreeHelper.FindLogicalNode(detail, name + "Panel") is UIElement panel)
             {
-                // Hidden, not collapsed: the box stays as tall as the tallest of the four, so switching doesn't move things.
-                panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
+                // Collapsed: the box fits the open tab; the page keeps its height (KeepAlertBoxHeight), so nothing below moves.
+                panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
             }
         }
         // What "Undo <tab>" goes back to: this tab as it was the first time it was opened for this skill.
@@ -646,7 +671,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             Style = (Style)Resources["SlotCell"],
             Tag = skill,
             BorderThickness = new Thickness(skill is not null && skill == _selected ? 2 : 1),
-            ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}: " + (skill?.Name ?? "click to add a skill"),
+            ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}: " + (skill?.Name ?? "empty"),
         };
         button.SetResourceReference(Control.BackgroundProperty, "Theme.Bg");
         button.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
@@ -680,7 +705,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
         else
         {
-            button.Click += OnAddClick;
+            // Empty slots only show where the bar is: skills are added with "+ Add skill".
+            button.IsHitTestVisible = false;
+            button.Focusable = false;
         }
         return button;
     }

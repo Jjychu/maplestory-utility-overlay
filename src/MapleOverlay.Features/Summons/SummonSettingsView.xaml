@@ -153,9 +153,9 @@
                                                Visibility="{Binding RepeatUntilRecast, Converter={StaticResource Visible}}">
                                         <TextBlock Text="Every" Width="64" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding RepeatSeconds, StringFormat='{}{0} s'}" />
-                                        <Slider Minimum="3" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
-                                                LargeChange="5" Value="{Binding RepeatSeconds}" VerticalAlignment="Center" />
+                                                   Text="{Binding Value, ElementName=MRepeatSeconds1, StringFormat='{}{0} s'}" />
+                                        <Slider x:Name="MRepeatSeconds1" Minimum="3" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
+                                                LargeChange="5" Value="{Binding RepeatSeconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="BannerPanel">
@@ -176,8 +176,8 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                        <Slider Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Value="{Binding CountdownSeconds}" VerticalAlignment="Center" />
+                                        <Slider x:Name="MCountdownSeconds1" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Value="{Binding CountdownSeconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}"
                                                Visibility="{Binding ShowBanner, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
@@ -236,23 +236,23 @@
                                         <DockPanel Margin="0,0,0,6">
                                             <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
                                             <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding BorderIntensity, StringFormat=P0}" />
-                                            <Slider Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderIntensity}" VerticalAlignment="Center" />
+                                                       Text="{Binding Value, ElementName=MBorderIntensity1, StringFormat=P0}" />
+                                            <Slider x:Name="MBorderIntensity1" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                                    Value="{Binding BorderIntensity, Delay=250}" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,6">
                                             <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
                                             <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding BorderMilliseconds, StringFormat='{}{0} ms'}" />
-                                            <Slider Minimum="200" Maximum="10000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderMilliseconds}" VerticalAlignment="Center" />
+                                                       Text="{Binding Value, ElementName=MBorderMilliseconds1, StringFormat='{}{0} ms'}" />
+                                            <Slider x:Name="MBorderMilliseconds1" Minimum="200" Maximum="10000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                                    Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,4" ToolTip="How long the screen glow takes to fade out at the end and when you use the skill">
                                             <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
                                             <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding BorderFadeMilliseconds, StringFormat='{}{0} ms'}" />
-                                            <Slider Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderFadeMilliseconds}" VerticalAlignment="Center" />
+                                                       Text="{Binding Value, ElementName=MBorderFadeMilliseconds1, StringFormat='{}{0} ms'}" />
+                                            <Slider x:Name="MBorderFadeMilliseconds1" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
+                                                    Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                         </DockPanel>
                                     </StackPanel>
                                 </StackPanel>
@@ -291,9 +291,9 @@
                                                            Visibility="{Binding GlowTimed, Converter={StaticResource Visible}}">
                                                     <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
                                                     <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Text="{Binding GlowSeconds, StringFormat='{}{0} s'}" />
-                                                    <Slider Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
-                                                            LargeChange="5" Value="{Binding GlowSeconds}" VerticalAlignment="Center" />
+                                                               Text="{Binding Value, ElementName=MGlowSeconds1, StringFormat='{}{0} s'}" />
+                                                    <Slider x:Name="MGlowSeconds1" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
+                                                            LargeChange="5" Value="{Binding GlowSeconds, Delay=250}" VerticalAlignment="Center" />
                                                 </DockPanel>
                                             </StackPanel>
                                             <StackPanel x:Name="ReadyStopsRows"
@@ -309,9 +309,9 @@
                                                 <DockPanel Margin="0,0,0,6" Visibility="{Binding GlowTimed, Converter={StaticResource Visible}}">
                                                     <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
                                                     <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Text="{Binding GlowSeconds, StringFormat='{}{0} s'}" />
-                                                    <Slider Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
-                                                            LargeChange="5" Value="{Binding GlowSeconds}" VerticalAlignment="Center" />
+                                                               Text="{Binding Value, ElementName=MGlowSeconds2, StringFormat='{}{0} s'}" />
+                                                    <Slider x:Name="MGlowSeconds2" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
+                                                            LargeChange="5" Value="{Binding GlowSeconds, Delay=250}" VerticalAlignment="Center" />
                                                 </DockPanel>
                                             </StackPanel>
                                             <DockPanel>

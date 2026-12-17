@@ -24,6 +24,7 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
     private readonly IGameWindowTracker _tracker;
     private readonly IWindowSystem _windows;
     private readonly IClock _clock;
+    private readonly Func<GameArea?> _gameArea;
     private D3D11Device? _device;
     private GraphicsCaptureSession? _session;
     private byte[] _buffer = [];
@@ -34,7 +35,7 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
     private long _retryAfter;
     private bool _disposed;
 
-    public WindowsGraphicsCaptureSource(IGameWindowTracker tracker, IWindowSystem windows, IClock clock)
+    public WindowsGraphicsCaptureSource(IGameWindowTracker tracker, IWindowSystem windows, IClock clock, Func<GameArea?>? gameArea = null)
     {
         ArgumentNullException.ThrowIfNull(tracker);
         ArgumentNullException.ThrowIfNull(windows);
@@ -42,6 +43,7 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
         _tracker = tracker;
         _windows = windows;
         _clock = clock;
+        _gameArea = gameArea ?? (() => null);
     }
 
     /// <summary>True if this version of Windows supports Windows Graphics Capture (Windows 10 1903 or later).</summary>
@@ -137,7 +139,9 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
             {
                 return null;
             }
-            var region = CaptureGeometry.ClientAreaInCapture(visible.Value, client.Value, size.Width, size.Height);
+            // The scene alone when the window is bigger than it (expanded UI), else the whole client area.
+            var scene = GameAreaBounds.Within(client.Value, _gameArea());
+            var region = CaptureGeometry.ClientAreaInCapture(visible.Value, scene, size.Width, size.Height);
             if (region.IsEmpty)
             {
                 return null;

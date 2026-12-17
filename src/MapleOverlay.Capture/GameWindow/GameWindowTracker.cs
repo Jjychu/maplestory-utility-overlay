@@ -1,3 +1,5 @@
+using MapleOverlay.Core;
+
 namespace MapleOverlay.Capture;
 
 /// <summary>What changed about the game window.</summary>
@@ -55,13 +57,18 @@ public sealed class GameWindowTracker : IGameWindowTracker, IDisposable
 {
     private readonly GameWindowFinder _finder;
     private readonly TimeSpan _pollInterval;
+    private readonly Func<GameArea?> _gameArea;
     private readonly object _pollGate = new();
     private readonly object _stateGate = new();
     private GameWindowInfo? _current;
     private Timer? _timer;
     private bool _disposed;
 
-    public GameWindowTracker(GameWindowFinder finder, TimeSpan pollInterval)
+    /// <param name="gameArea">
+    /// The saved game area (expanded UI), read on every poll; null or no area means the whole client area. When one
+    /// fits, <see cref="GameWindowInfo.ClientBounds"/> is the scene, so everything downstream sees the scene as the window.
+    /// </param>
+    public GameWindowTracker(GameWindowFinder finder, TimeSpan pollInterval, Func<GameArea?>? gameArea = null)
     {
         ArgumentNullException.ThrowIfNull(finder);
         if (pollInterval <= TimeSpan.Zero)
@@ -70,6 +77,7 @@ public sealed class GameWindowTracker : IGameWindowTracker, IDisposable
         }
         _finder = finder;
         _pollInterval = pollInterval;
+        _gameArea = gameArea ?? (() => null);
     }
 
     /// <summary>Tracks the real game window using <see cref="Win32WindowSystem"/>.</summary>
@@ -121,6 +129,10 @@ public sealed class GameWindowTracker : IGameWindowTracker, IDisposable
                 && _finder.Find() is { MatchedBy: GameWindowMatch.Class } better)
             {
                 next = better;
+            }
+            if (next is { IsMinimized: false } window)
+            {
+                next = window with { ClientBounds = GameAreaBounds.Within(window.ClientBounds, _gameArea()) };
             }
 
             if (previous is { } prev && next is { } cur && prev.Handle != cur.Handle)

@@ -17,14 +17,15 @@ internal sealed class BurstOptionsView : StackPanel
     private readonly string _iconId;
     private readonly ITemplateImages? _icons;
     private readonly IAppActions _actions;
-    private readonly ComboBox _source = new() { MinWidth = 120, ToolTip = "How the app tells this burst has started" };
+    private readonly ComboBox _source = new() { MinWidth = 0, ToolTip = "How the app tells this burst has started" };
     private readonly ComboBox _lasts = new() { MinWidth = 0, ToolTip = "As long as the buff icon shows, or a set time from when it is first seen" };
-    // One row that shares its width, so nothing is cut off at the narrowest window and the row stays one line tall.
+    // Two lines (the calibrate button and its state, then how long it lasts) so nothing is cut off or wraps at the narrowest window.
     private readonly Grid _iconRow = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly TextBlock _calibrateText = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly DockPanel _timeRow = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly Button _calibrate = new() { Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 6, 0) };
-    private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0) };
+    private const double NameWidth = 62;
     private bool _filling;
 
     public BurstOptionsView(
@@ -37,7 +38,7 @@ internal sealed class BurstOptionsView : StackPanel
         var name = new TextBlock
         {
             Text = title, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0), ToolTip = "Used by every skill of this character",
+            Width = NameWidth, Margin = new Thickness(0, 0, 8, 0), ToolTip = "Used by every skill of this character",
         };
         DockPanel.SetDock(name, Dock.Left);
         head.Children.Add(name);
@@ -55,9 +56,15 @@ internal sealed class BurstOptionsView : StackPanel
 
         _calibrate.Click += (_, _) => _actions.Calibrate(_iconId, redraw: HasIcon);
         _calibrate.Content = _calibrateText;
-        _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 40 });
-        _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 40 });
+        // Under the name: "Not set" where the name is; the calibrate button and "While shown / Timer" lined up under the box above.
+        _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(NameWidth + 8) });
+        _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _iconRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _iconRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetColumn(_calibrate, 1);
+        _calibrate.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _lasts.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _lasts.Margin = new Thickness(0, 4, 0, 0);
         _iconRow.Children.Add(_calibrate);
         _lasts.Items.Add(new ComboBoxItem { Content = "While shown", Tag = BurstLength.WhileShown });
         _lasts.Items.Add(new ComboBoxItem { Content = "Timer", Tag = BurstLength.Timer });
@@ -68,8 +75,10 @@ internal sealed class BurstOptionsView : StackPanel
                 _burst.Lasts = length;
             }
         };
-        Grid.SetColumn(_state, 1);
-        Grid.SetColumn(_lasts, 2);
+        Grid.SetRow(_lasts, 1);
+        Grid.SetColumn(_lasts, 1);
+        _state.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn"); // as the other calibration warnings
+        _state.ToolTip = "No picture of this buff icon yet, so the app can't tell when this burst starts";
         _iconRow.Children.Add(_state);
         _iconRow.Children.Add(_lasts);
         Children.Add(_iconRow);

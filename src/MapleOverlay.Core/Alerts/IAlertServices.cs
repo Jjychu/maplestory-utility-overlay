@@ -296,4 +296,7 @@ public interface IGlowPreviewChoice : INotifyPropertyChanged
     string GlowColor { get; }
 
     double GlowIntensity { get; }
+
+    /// <summary>How fast the moving styles go, as <see cref="AlertSettings.GlowSpeedPercent"/>.</summary>
+    int GlowSpeedPercent { get; }
 }

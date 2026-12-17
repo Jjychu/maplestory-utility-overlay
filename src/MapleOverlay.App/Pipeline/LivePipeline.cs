@@ -119,7 +119,7 @@ internal sealed class LivePipeline : IDisposable
     public static LivePipeline Create(
         IClock clock, IEventPublisher events, IUiDispatcher ui, CalibrationProfileStore profiles, ISettingsSection calibrationSettings,
         Func<QuickslotBarSetup?>? quickslotBar = null, Func<IReadOnlyList<QuickslotWatch>>? quickslotWatches = null,
-        Func<CountdownIcons>? countdowns = null)
+        Func<CountdownIcons>? countdowns = null, Func<GameArea?>? gameArea = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(events);
@@ -127,7 +127,7 @@ internal sealed class LivePipeline : IDisposable
         ArgumentNullException.ThrowIfNull(profiles);
         ArgumentNullException.ThrowIfNull(calibrationSettings);
 
-        var capture = new GameCapture(new CaptureOptions(), clock);
+        var capture = new GameCapture(new CaptureOptions(), clock, gameArea);
         var gameWindow = new CaptureGameWindowTracker(capture.Tracker, ui);
         var log = QuickslotLog.FromEnvironment(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MapleOverlay"));
