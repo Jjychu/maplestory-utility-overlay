@@ -62,6 +62,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
 
     /// <summary>No glow outlasts this, whatever ends it.</summary>
     public const int MaxGlowSeconds = 60;
+    public const int DefaultGlowLimitSeconds = 10;
     public const int MaxNameLength = 40;
 
     private string _id = "";
@@ -82,6 +83,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     private bool _glowWhenReady;
     private bool _glowTimed;
     private int _glowSeconds = DefaultGlowSeconds;
+    private int _glowLimitSeconds = DefaultGlowLimitSeconds;
     private bool _repeatUntilRecast;
     private int _repeatSeconds = DefaultRepeatSeconds;
     private int _countdownSeconds;
@@ -455,6 +457,16 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         set => Set(ref _glowSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
     }
 
+    /// <summary>
+    /// "At most": a glow that waits for a recast or for the skill to be used (not a set time) ends after this long
+    /// if that was not seen.
+    /// </summary>
+    public int GlowLimitSeconds
+    {
+        get => _glowLimitSeconds;
+        set => Set(ref _glowLimitSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
+    }
+
     /// <summary>What the "Glow when" box binds to: <c>recast</c>, <c>timed</c> or <c>ready</c>.</summary>
     [JsonIgnore]
     public string GlowMode
@@ -580,6 +592,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         GlowWhenReady = from.GlowWhenReady;
         GlowTimed = from.GlowTimed;
         GlowSeconds = from.GlowSeconds;
+        GlowLimitSeconds = from.GlowLimitSeconds;
         RepeatUntilRecast = from.RepeatUntilRecast;
         RepeatSeconds = from.RepeatSeconds;
         CountdownSeconds = from.CountdownSeconds;
@@ -620,6 +633,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         GlowWhenReady = GlowWhenReady,
         GlowTimed = GlowTimed,
         GlowSeconds = GlowSeconds,
+        GlowLimitSeconds = GlowLimitSeconds,
         RepeatUntilRecast = RepeatUntilRecast,
         RepeatSeconds = RepeatSeconds,
         CountdownSeconds = CountdownSeconds,

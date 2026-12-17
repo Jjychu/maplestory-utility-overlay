@@ -40,7 +40,7 @@ public class FixedIconBoxTests
 
         var step = CalibrationSteps.Build(requirements)[^1];
 
-        Assert.Equal("Click the Janus icon, inside the Buff bar. Cast it first.", step.Instructions);
+        Assert.Equal("Click the Janus icon, inside the Buff bar, or in the skill menu. Cast it first.", step.Instructions);
         Assert.EndsWith(" Box it early.", step.Tips);
     }
 
@@ -53,13 +53,13 @@ public class FixedIconBoxTests
     }
 
     [Fact]
-    public void Placing_NearTheEdgeOfTheSearchRegion_IsPushedInsideIt()
+    public void Placing_OutsideTheSearchRegion_IsAllowed_AndOnlyHeldInsideTheScreenshot()
     {
         var s = AtIconStep();
-        Assert.Null(s.PlaceIconBox(11, 11)); // region starts at (10,10)
-        Assert.Equal(new PixelRect(10, 10, 32, 32), s.CurrentBox);
-        Assert.Null(s.PlaceIconBox(190, 90)); // region ends at (110,50)
-        Assert.Equal(new PixelRect(78, 18, 32, 32), s.CurrentBox);
+        Assert.Null(s.PlaceIconBox(11, 11)); // the skill menu's picture is not in the buff bar
+        Assert.Equal(new PixelRect(0, 0, 32, 32), s.CurrentBox);
+        Assert.Null(s.PlaceIconBox(190, 90));
+        Assert.Equal(new PixelRect(168, 68, 32, 32), s.CurrentBox);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class FixedIconBoxTests
     }
 
     [Fact]
-    public void Moving_StopsAtTheSearchRegion_AndWithoutABoxDoesNothing()
+    public void Moving_StopsAtTheScreenshotEdge_AndWithoutABoxDoesNothing()
     {
         var s = AtIconStep();
         Assert.Null(s.MoveBox(1, 1));
@@ -82,7 +82,7 @@ public class FixedIconBoxTests
         Assert.Null(s.MoveBox(1, -1));
         Assert.Equal(new PixelRect(35, 13, 32, 32), s.CurrentBox);
         s.MoveBox(-500, -500);
-        Assert.Equal(new PixelRect(10, 10, 32, 32), s.CurrentBox);
+        Assert.Equal(new PixelRect(0, 0, 32, 32), s.CurrentBox);
     }
 
     [Fact]

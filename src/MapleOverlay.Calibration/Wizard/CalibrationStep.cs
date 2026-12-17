@@ -92,7 +92,7 @@ public static class CalibrationSteps
                 icon.IconId,
                 icon.DisplayName,
                 $"Click the {icon.DisplayName}{(icon.DisplayName.EndsWith(" icon", StringComparison.Ordinal) ? "" : " icon")}, "
-                    + (icon.Anywhere ? "anywhere on the screen." : $"inside the {places}.")
+                    + (icon.Anywhere ? "anywhere on the screen." : $"inside the {places}, or in the skill menu.")
                     + (fatal ? " Too quick to screenshot? Use \"Record\"." : "")
                     + (icon.Hint is { } hint ? " " + hint : "")
                     + (icon.IsOptional ? " Optional: press Skip to leave it out." : ""),

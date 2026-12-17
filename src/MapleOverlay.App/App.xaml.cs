@@ -37,7 +37,8 @@ public partial class App : Application
     private TrayIcon? _tray;
     private SettingsWindow? _settingsWindow;
     private CalibrationWizardWindow? _calibrationWindow;
-    private bool _returnToSkillsAfterCalibration;
+    // The settings page a picture was changed from: it opens again when the wizard closes.
+    private string? _returnAfterCalibration;
     private CalibrationProfileStore? _profiles;
     private RecalibrationPrompt? _recalibration;
     private IClock? _clock;
@@ -179,7 +180,7 @@ public partial class App : Application
                 await ShowCalibrationAsync();
                 if (_calibrationWindow is not null)
                 {
-                    _returnToSkillsAfterCalibration = true; // a picture changed from the settings goes back there when done
+                    _returnAfterCalibration = _settingsWindow?.SelectedPageTitle ?? SkillsTitle; // back to the page it was started from
                     _calibrationWindow.StartAt(stepId, redraw);
                 }
             }
@@ -730,10 +731,10 @@ public partial class App : Application
         _calibrationWindow.Closed += (_, _) =>
         {
             _calibrationWindow = null;
-            if (_returnToSkillsAfterCalibration)
+            if (_returnAfterCalibration is { } page)
             {
-                _returnToSkillsAfterCalibration = false;
-                ShowSettings(SkillsTitle);
+                _returnAfterCalibration = null;
+                ShowSettings(page);
             }
         };
         _calibrationWindow.Saved += (_, _) => OnProfilesChanged();

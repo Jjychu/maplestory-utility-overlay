@@ -275,8 +275,8 @@ public sealed class CalibrationSession
 
     /// <summary>
     /// Places the current icon step's box centered on pixel (<paramref name="x"/>, <paramref name="y"/>) (a click), at the
-    /// size it already has (else <see cref="IconSize"/>), pushed back inside the search region that holds that pixel
-    /// (else the first boxed one), and always inside the screenshot.
+    /// size it already has (else <see cref="IconSize"/>), pushed back inside the screenshot. An icon may be boxed
+    /// anywhere (the skill menu's picture of a buff works as well as the buff bar's).
     /// </summary>
     /// <returns>An error message, or null if the box was placed. Returns an error if the step is not an icon step.</returns>
     public string? PlaceIconBox(int x, int y)
@@ -286,10 +286,10 @@ public sealed class CalibrationSession
             return "This step isn't an icon.";
         }
         var box = BoxPlacement.PlaceCentered(CurrentBox?.Size ?? IconSize, x, y, Screenshot.Size);
-        return SetBox(ClampToSearchRegion(box, x, y));
+        return SetBox(box);
     }
 
-    /// <summary>Moves the current box as a whole, stopping at the screenshot edge (and an icon at its search region).</summary>
+    /// <summary>Moves the current box as a whole, stopping at the screenshot edge.</summary>
     public string? MoveBox(int dx, int dy)
     {
         if (IsReview || _boxes[CurrentIndex] is not { } box)
@@ -297,10 +297,6 @@ public sealed class CalibrationSession
             return null;
         }
         var next = BoxPlacement.Move(box, dx, dy, Screenshot.Size);
-        if (IsIconStep)
-        {
-            next = ClampToSearchRegion(next, box.X + box.Width / 2, box.Y + box.Height / 2);
-        }
         return next == box ? null : SetBox(next);
     }
 
@@ -333,30 +329,6 @@ public sealed class CalibrationSession
             return $"That size doesn't fit (at least {MinBoxSide}x{MinBoxSide} and inside the {Screenshot.Size} screenshot).";
         }
         return SetBox(next);
-    }
-
-    private PixelRect ClampToSearchRegion(PixelRect box, int x, int y)
-    {
-        var regions = KnownRegions;
-        var searched = Steps[CurrentIndex].SearchRegionIds.Where(regions.ContainsKey).Select(id => regions[id]).ToArray();
-        if (searched.Length == 0)
-        {
-            return box;
-        }
-        var area = searched.FirstOrDefault(r => x >= r.X && x < r.Right && y >= r.Y && y < r.Bottom);
-        if (!area.IsPositive)
-        {
-            area = searched[0];
-        }
-        if (area.Width < box.Width || area.Height < box.Height)
-        {
-            return box; // doesn't fit: validation says so
-        }
-        return box with
-        {
-            X = Math.Clamp(box.X, area.X, area.Right - box.Width),
-            Y = Math.Clamp(box.Y, area.Y, area.Bottom - box.Height),
-        };
     }
 
     /// <summary>Removes the current box. An optional one is then left out of the profile.</summary>
@@ -558,22 +530,8 @@ public sealed class CalibrationSession
         {
             return "The box must lie inside the screenshot.";
         }
-        var step = Steps[index];
-        if (step.Kind != CalibrationStepKind.Icon || step.Anywhere)
-        {
-            return null;
-        }
-
-        var regions = KnownRegions;
-        var searched = step.SearchRegionIds.Where(regions.ContainsKey).ToArray();
-        if (searched.Length == 0)
-        {
-            return "Box the region this icon is in first (go back to the earlier steps).";
-        }
-        if (!searched.Any(id => regions[id].Contains(box)))
-        {
-            return "The icon must lie inside " + string.Join(" or ", searched.Select(DisplayNameOf)) + ".";
-        }
+        // An icon box may lie anywhere: the picture is searched for in its regions, but it can be taken from the
+        // skill menu or any other place that shows the same icon.
         return null;
     }
 
