@@ -16,7 +16,8 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound, a glow around its quickslot and/or a glow around the edges of the screen, in many looks, colours and speeds. Each can be limited to cooldown skips.
 - **Burst and mini burst ready:** pick the quickslot that runs your burst or mini burst and get the same alerts when it is ready. A skill's screen glow can also be limited to while your burst or mini burst buff is showing.
 - **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, sound and optional glow on its quickslot.
-- **Keybind presets:** the skill notifier and summon notifier keep their own set for each keybind preset you use.
+- **Keybind presets:** the skill notifier and summon notifier keep their own set for each keybind preset you use. Switch between them from the quick menu.
+- **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can show only during them.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu.
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution.
@@ -40,9 +41,9 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 ## Install
 
-The current version is a **beta**: some features may not work perfectly.
+The current version is a **beta**: some features may not work perfectly. Boss fight detection and the redesigned settings window are the least tested in game so far.
 
-1. From [MapleOverlay 0.9.0-beta.4](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.4), download `MapleOverlay-0.9.0-beta.4-win-x64.zip`.
+1. From [MapleOverlay 0.9.0-beta.5](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.5), download `MapleOverlay-0.9.0-beta.5-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
