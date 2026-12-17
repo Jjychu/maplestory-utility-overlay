@@ -28,12 +28,12 @@ public class GlowUntilUsedTests
     }
 
     [Fact]
-    public void New_skills_use_the_fixed_glow_length_and_the_limit_defaults_to_60_seconds()
+    public void New_skills_use_the_fixed_glow_length_and_the_limit_defaults_to_10_seconds()
     {
         var skill = _module.Settings.AddSkill("A")!;
 
         Assert.False(skill.GlowUntilUsed);
-        Assert.Equal(60, _module.Settings.GlowUntilUsedLimitSeconds);
+        Assert.Equal(10, _module.Settings.GlowUntilUsedLimitSeconds);
     }
 
     [Fact]

@@ -1000,7 +1000,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     };
 
     /// <summary>Default safety limit of a "glow until used" glow, in seconds.</summary>
-    public const int DefaultGlowUntilUsedLimitSeconds = 60;
+    public const int DefaultGlowUntilUsedLimitSeconds = 10;
 
     /// <summary>Range of the safety limit, in seconds.</summary>
     public const int MinGlowUntilUsedLimitSeconds = 1;
