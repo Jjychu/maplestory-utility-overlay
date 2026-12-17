@@ -56,14 +56,15 @@ internal sealed class SoundOptionsView : StackPanel
         };
 
         name.SetBinding(ToolTipProperty, new Binding(nameof(ISoundChoice.SoundPath)));
-        // The buttons stay on one line; the file name takes what is left and is cut short.
-        builtIn.Margin = new Thickness(0, 0, 6, 0);
-        play.Margin = new Thickness(0);
-        var buttons = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { choose, builtIn, play } };
+        // The file name has its own line, so it keeps room at the smallest window; the buttons wrap under it.
+        builtIn.Margin = new Thickness(0, 0, 6, 4);
+        choose.Margin = new Thickness(0, 0, 6, 4);
+        play.Margin = new Thickness(0, 0, 0, 4);
+        var buttons = new WrapPanel { Children = { choose, builtIn, play } };
         var caption = new TextBlock { Text = "Sound", Width = 90, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(caption, Dock.Left);
-        DockPanel.SetDock(buttons, Dock.Right);
-        Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 4), Children = { caption, buttons, name } });
+        Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 4), Children = { caption, name } });
+        Children.Add(buttons);
 
         var percent = new TextBlock { Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         percent.SetBinding(TextBlock.TextProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { StringFormat = "P0" });

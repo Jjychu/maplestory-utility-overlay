@@ -195,31 +195,29 @@ public class CalibrationSessionTests
     }
 
     [Fact]
-    public void An_icon_must_lie_inside_a_boxed_search_region()
+    public void An_icon_may_be_boxed_outside_its_search_region_such_as_in_the_skill_menu()
     {
         var s = NewSession();
         s.SetBox(new PixelRect(10, 10, 100, 20));
         s.Next();
         s.Next();
 
-        var error = s.SetBox(new PixelRect(150, 60, 10, 10)); // outside the buff bar
-
-        Assert.Contains("inside Buff bar", error);
+        Assert.Null(s.SetBox(new PixelRect(150, 60, 10, 10))); // outside the buff bar
     }
 
     [Fact]
-    public void An_icon_needs_its_region_boxed_first()
+    public void An_icon_can_be_boxed_before_its_region_is()
     {
         var s = NewSession(new CalibrationRequirements(
             [new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true)],
             [new IconRequirement("x", "X", [KnownRegions.BuffFavorites])]));
         s.Next(); // skip favorites
 
-        Assert.Contains("Box the region", s.SetBox(new PixelRect(20, 12, 10, 10)));
+        Assert.Null(s.SetBox(new PixelRect(20, 12, 10, 10)));
     }
 
     [Fact]
-    public void Redrawing_a_region_so_it_no_longer_holds_the_icon_is_a_problem_and_blocks_saving()
+    public void Redrawing_a_region_so_it_no_longer_holds_the_icon_is_no_problem()
     {
         var s = NewSession();
         Complete(s);
@@ -227,10 +225,9 @@ public class CalibrationSessionTests
         s.SetBox(new PixelRect(100, 50, 50, 20));
         s.Next();
 
-        Assert.True(s.IsReview); // everything else was done already
-        Assert.Contains(s.FindProblems(), p => p.StartsWith("Fatal icon"));
-        Assert.False(s.CanSave); // a wrong box still blocks, unlike a missing one
-        Assert.Throws<InvalidOperationException>(s.BuildProfile);
+        Assert.True(s.IsReview);
+        Assert.Empty(s.FindProblems());
+        Assert.True(s.CanSave);
     }
 
     [Fact]

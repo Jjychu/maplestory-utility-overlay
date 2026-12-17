@@ -230,7 +230,7 @@ public class SummonTimersModuleTests
         Assert.Empty(_alerts.Glows);
 
         Publish(new SkillReady(Janus, Now));
-        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(60)], _alerts.GlowLengths);
+        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(10)], _alerts.GlowLengths);
         Publish(new SkillUsed(Janus, Now));
         Assert.Equal([Janus], _alerts.CancelledGlows);
     }
@@ -346,7 +346,7 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
-    public void The_glow_is_on_the_picked_quickslot_for_at_most_60_seconds()
+    public void The_glow_is_on_the_picked_quickslot_for_at_most_10_seconds_by_default()
     {
         Start();
         Enable(Janus);
@@ -356,7 +356,7 @@ public class SummonTimersModuleTests
 
         Assert.Equal(FakeQuickslots.Box(Slot), Assert.Single(_alerts.Glows).Target);
         Assert.Equal([Janus], _alerts.GlowSkillIds);
-        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(60)], _alerts.GlowLengths);
+        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(10)], _alerts.GlowLengths);
     }
 
     [Fact]
@@ -456,6 +456,19 @@ public class SummonTimersModuleTests
 
         Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(8)], _alerts.GlowLengths);
         Assert.Equal([Janus], _alerts.CancelledGlows);
+    }
+
+    [Fact]
+    public void An_untimed_glow_ends_at_the_most_time_set()
+    {
+        Start();
+        Enable(Janus);
+        Pick(Janus);
+        Find(Janus).GlowLimitSeconds = 12;
+
+        Read(Janus, 10, 116);
+
+        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(12)], _alerts.GlowLengths);
     }
 
     [Fact]

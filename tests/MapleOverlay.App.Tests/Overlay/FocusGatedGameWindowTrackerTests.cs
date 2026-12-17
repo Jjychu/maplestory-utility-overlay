@@ -153,4 +153,8 @@ public class FocusGatedGameWindowTrackerTests
     [Fact]
     public void Settings_default_to_hiding_when_unfocused() =>
         Assert.True(new OverlaySettings().HideWhenGameNotFocused);
+
+    [Fact]
+    public void Settings_default_to_opening_the_window_at_launch() =>
+        Assert.True(new OverlaySettings().OpenSettingsAtLaunch);
 }

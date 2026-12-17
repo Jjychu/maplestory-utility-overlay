@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.Summons;
 /// countdown read on the summon's buff icon (<see cref="BuffTimerRead"/>). Each warning time warns once per cast:
 /// banner and sound and, with a quickslot picked, a glow. The glow either starts at a warning and lasts until the
 /// summon is recast, or (<see cref="Summon.GlowWhenReady"/>) starts at the slot's <see cref="SkillReady"/> and lasts
-/// until <see cref="SkillUsed"/>; at most <see cref="GlowLimit"/> either way. The number going up means a recast, and so
+/// until <see cref="SkillUsed"/>; at most the summon's "At most" time (<see cref="Summon.GlowLimitSeconds"/>) either way. The number going up means a recast, and so
 /// does the icon showing again once the time is out. Under 5 seconds and after the end the icon has no number, so the
 /// time is counted on from the last one read; an icon that goes away well before that was dismissed and warns no more.
 /// No overlay widget.
@@ -26,7 +26,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     /// <summary>Keys the saved settings: never change it.</summary>
     public const string ModuleId = "summon-timers";
 
-    public static readonly TimeSpan GlowLimit = TimeSpan.FromSeconds(60);
+    
 
     /// <summary>No more warnings this long after a summon ran out, however long it isn't recast.</summary>
     public static readonly TimeSpan AfterEndLimit = TimeSpan.FromMinutes(5);
@@ -40,7 +40,8 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     private static readonly TimeSpan EndedSlack = TimeSpan.FromSeconds(2);
 
     private const string FreshHint =
-        "Cast the summon and take its icon while it is completely fresh, before any timer number shows on it. "
+        "The easiest way is the summon's icon in the skill menu: open it and box the icon there. Or cast the summon and "
+        + "take its icon while it is completely fresh, before any timer number shows on it. "
         + "Too quick to screenshot? Use \"Record\".";
 
     private const string BoxTips = "Don't take the icon once a countdown number has appeared on it or it has darkened.";
@@ -296,7 +297,8 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         if (Settings.Find(evt.SkillId) is { Enabled: true, Glow: true, GlowWhenReady: true } summon)
         {
             // Until the skill is used, unless a time was set.
-            Glow(summon, summon.GlowTimed ? TimeSpan.FromSeconds(summon.GlowSeconds) : GlowLimit);
+            Glow(summon, summon.GlowTimed ? TimeSpan.FromSeconds(summon.GlowSeconds)
+                : TimeSpan.FromSeconds(summon.GlowLimitSeconds));
         }
     }
 
@@ -329,7 +331,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         {
             // Timed: its own length, on a test too.
             Glow(summon, summon.UsesGlowSeconds ? TimeSpan.FromSeconds(summon.GlowSeconds)
-                : timestamp is null ? null : GlowLimit);
+                : timestamp is null ? null : TimeSpan.FromSeconds(summon.GlowLimitSeconds));
         }
         if (summon.BorderGlow)
         {
