@@ -64,6 +64,21 @@ public class ProfileTemplateImagesTests : IDisposable
     }
 
     [Fact]
+    public void A_size_with_no_calibration_yet_still_gets_the_icon_scaled_from_another_size()
+    {
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        _uiScale = "ideal";
+        using var images = Create();
+        _window.Update(Visible(2560, 1440)); // nothing saved here: the regions still need drawing
+
+        var image = images.Get("fatal");
+
+        Assert.NotNull(image);
+        Assert.Equal((8, 8), (image.Width, image.Height));
+        Assert.Null(images.Get("summon-janus")); // nothing provides it
+    }
+
+    [Fact]
     public void Returns_null_without_a_profile_or_template()
     {
         using var images = Create();

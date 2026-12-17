@@ -182,6 +182,47 @@ public sealed class HomeStatusTests : IDisposable
             items.Select(i => (i.Name, i.Found, i.Optional)));
     }
 
+    private static CalibrationProfile Profile(int width, int height, string uiScale, bool withFatal)
+    {
+        var size = new MapleOverlay.Calibration.PixelRect(0, 0, 4, 4);
+        return new CalibrationProfile(
+            new ProfileKey(new PixelSize(width, height), uiScale), new PixelSize(4, 4),
+            new Dictionary<string, MapleOverlay.Calibration.PixelRect> { [KnownRegions.BuffBar] = new(1, 1, 10, 10) },
+            withFatal
+                ? [new IconTemplate("fatal", "Fatal", [KnownRegions.BuffBar], size, new TemplateImage(4, 4, new byte[64]))]
+                : []);
+    }
+
+    [Fact]
+    public void An_icon_other_calibrations_provide_is_listed_as_scaled_and_is_not_missing()
+    {
+        var store = new CalibrationProfileStore(_root);
+        store.Save(Profile(1280, 720, "default", withFatal: true));
+        store.Save(Profile(2560, 1440, "ideal", withFatal: false)); // its regions, no icon
+        var large = Visible with { ClientBounds = Visible.ClientBounds with { Width = 2560, Height = 1440 } };
+
+        var (text, warning, items) = HomeStatus.Calibration(store, large, "ideal", Needs);
+
+        Assert.Equal(("Ready", false), (text, warning));
+        var fatal = Assert.Single(items, i => i.Name == "Fatal icon");
+        Assert.True(fatal.Scaled);
+    }
+
+    [Fact]
+    public void A_size_without_regions_still_needs_calibration_but_counts_only_them_as_missing()
+    {
+        var store = new CalibrationProfileStore(_root);
+        store.Save(Profile(1280, 720, "default", withFatal: true));
+        var large = Visible with { ClientBounds = Visible.ClientBounds with { Width = 2560, Height = 1440 } };
+
+        var (text, warning, items) = HomeStatus.Calibration(store, large, "ideal", Needs);
+
+        Assert.Equal(("1 missing", true), (text, warning)); // the buff bar; Fatal will be scaled once it exists
+        Assert.Equal(
+            [("Buff bar", false, false), ("Buff favorites", false, false), ("Fatal icon", false, true)],
+            items.Select(i => (i.Name, i.Found, i.Scaled)));
+    }
+
     [Fact]
     public void Calibration_is_not_needed_with_nothing_on_and_unknown_without_the_game()
     {

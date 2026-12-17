@@ -125,8 +125,37 @@ public static class ProfileResolver
             }
         }
 
+        var others = LoadOthers(store, profile.Key.FileName);
+        var completed = TemplateScaling.Complete(profile, others);
+        lock (cache)
+        {
+            if (cache.Stamp == stamp)
+            {
+                cache.Completed[profile.Key.FileName] = completed;
+            }
+        }
+        return completed;
+    }
+
+    /// <summary>
+    /// The buff icons the player's other calibrations could provide at <paramref name="key"/>, scaled
+    /// (<see cref="TemplateScaling.Available"/>), whether or not that size has a profile yet. For the wizard.
+    /// </summary>
+    public static IReadOnlyList<ScaledIcon> ScalableIcons(CalibrationProfileStore store, ProfileKey key) =>
+        TemplateScaling.Available(key, LoadOthers(store, key.FileName));
+
+    /// <summary>
+    /// The icon <paramref name="iconId"/> scaled to <paramref name="key"/> from the player's other calibrations
+    /// (<see cref="TemplateScaling.ScaleTo"/>), also where that size has no profile yet; null if none has it. For showing the
+    /// icon (the Fatal page and widget); detection still needs the size's regions.
+    /// </summary>
+    public static IconTemplate? ScaledIcon(CalibrationProfileStore store, ProfileKey key, string iconId) =>
+        TemplateScaling.ScaleTo(key, iconId, LoadOthers(store, key.FileName));
+
+    private static List<CalibrationProfile> LoadOthers(CalibrationProfileStore store, string exceptFileName)
+    {
         var others = new List<CalibrationProfile>();
-        foreach (var other in store.ListKeys().Where(k => k.FileName != profile.Key.FileName))
+        foreach (var other in store.ListKeys().Where(k => k.FileName != exceptFileName))
         {
             try
             {
@@ -140,15 +169,7 @@ public static class ProfileResolver
                 // An unreadable calibration just isn't a source.
             }
         }
-        var completed = TemplateScaling.Complete(profile, others);
-        lock (cache)
-        {
-            if (cache.Stamp == stamp)
-            {
-                cache.Completed[profile.Key.FileName] = completed;
-            }
-        }
-        return completed;
+        return others;
     }
 
     /// <summary>Changes whenever a saved profile is added, replaced or deleted.</summary>

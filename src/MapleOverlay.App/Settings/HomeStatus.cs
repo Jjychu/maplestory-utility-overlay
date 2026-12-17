@@ -34,17 +34,25 @@ internal static class HomeStatus
         var check = ProfileResolver.Resolve(
             store, new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height), uiScale, requirements);
         var profile = check.Profile;
+        // Icons the player's other calibrations provide here, scaled: with a profile at this size they are already in it;
+        // without one they will be once its regions are saved.
+        var scaled = (check.Scaled ?? []).Select(i => i.IconId).ToHashSet(StringComparer.Ordinal);
+        if (profile is null)
+        {
+            scaled.UnionWith(ProfileResolver.ScalableIcons(store, check.Key).Select(i => i.IconId));
+        }
         var items = requirements.Regions
             // Only ever drawn where the computed quickslot grid doesn't line up: not worth listing.
             .Where(r => r.RegionId != KnownRegions.QuickslotGrid)
             .Select(r => new CalibrationItem(Short(r.DisplayName), profile?.Regions.ContainsKey(r.RegionId) == true, r.IsOptional))
-            .Concat(requirements.Icons.Select(i => new CalibrationItem(Short(i.DisplayName), profile?.FindTemplate(i.IconId) is not null, i.IsOptional)))
+            .Concat(requirements.Icons.Select(i => new CalibrationItem(Short(i.DisplayName), profile?.FindTemplate(i.IconId) is not null, i.IsOptional,
+                scaled.Contains(i.IconId))))
             .ToList();
         if (!check.NeedsCalibration)
         {
             return ("Ready", false, items);
         }
-        var missing = items.Where(i => !i.Found && !i.Optional).Select(i => i.Name).ToList();
+        var missing = items.Where(i => !i.Found && !i.Optional && !i.Scaled).Select(i => i.Name).ToList();
         return (missing.Count == 0 ? "Needed" : $"{missing.Count} missing", true, items);
     }
 

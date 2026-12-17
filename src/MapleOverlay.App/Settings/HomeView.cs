@@ -6,7 +6,8 @@ namespace MapleOverlay.App.Settings;
 
 /// <summary>One thing calibration looks for, and whether it has it.</summary>
 /// <param name="Optional">Missing is fine, so it is never drawn as a warning.</param>
-internal sealed record CalibrationItem(string Name, bool Found, bool Optional);
+/// <param name="Scaled">An icon other calibrations provide here, scaled: not missing, and drawn as "Scaled", as the wizard does.</param>
+internal sealed record CalibrationItem(string Name, bool Found, bool Optional, bool Scaled = false);
 
 /// <summary>How things stand, for the Home page.</summary>
 /// <param name="BarSummary">The quickslot bar in words; null while it isn't set up.</param>
@@ -97,10 +98,10 @@ internal sealed class HomeView : StackPanel
         {
             var mark = new TextBlock
             {
-                Text = item.Found ? "Ready" : item.Optional ? "Optional" : "Missing",
+                Text = item.Scaled ? "Scaled" : item.Found ? "Ready" : item.Optional ? "Optional" : "Missing",
             };
             mark.SetResourceReference(TextBlock.ForegroundProperty,
-                item.Found ? "Theme.Ok" : item.Optional ? "Theme.Muted" : "Theme.Warn");
+                item.Scaled ? "Theme.Accent" : item.Found ? "Theme.Ok" : item.Optional ? "Theme.Muted" : "Theme.Warn");
             items.Children.Add(SettingsUi.Row(new TextBlock { Text = item.Name }, mark));
         }
         var details = new Expander { Header = "Details", Content = items, IsExpanded = _expanded };

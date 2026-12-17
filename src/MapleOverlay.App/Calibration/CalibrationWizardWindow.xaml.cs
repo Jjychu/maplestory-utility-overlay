@@ -26,6 +26,7 @@ internal sealed partial class CalibrationWizardWindow : Window
     private CancellationTokenSource? _grab;
     private TemplateImage? _screenshot;
     private CalibrationSession? _session;
+    private Dictionary<string, ScaledIcon> _scaledFrom = [];
     private double? _manualZoom; // null = fit to the window
     private bool _loading;
     private bool _pickedUiScale;
@@ -106,6 +107,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             }
         };
         _canvas.ZoomRequested += (_, delta) => ZoomBy(delta > 0 ? 1.25 : 0.8);
+        Closing += OnClosing;
         Closed += (_, _) =>
         {
             _grab?.Cancel();
@@ -114,6 +116,37 @@ internal sealed partial class CalibrationWizardWindow : Window
             StopStream();
             ReleaseRecording();
         };
+    }
+
+    private bool _saved;
+    private bool _discarding;
+
+    /// <summary>What the player picks when closing with unsaved changes: 1 save, 0 discard, -1 keep working. Replaced in tests.</summary>
+    internal Func<int>? AskUnsaved { get; set; }
+
+    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_saved || _discarding || _session is not { } session || !(session.HasChanges || HasProgress))
+        {
+            return;
+        }
+        var choice = AskUnsaved?.Invoke() ?? AppDialog.Choose(
+            "Calibrate", "You have changes that aren't saved. Close without saving them?",
+            "Save", "Discard", "Keep working", owner: this);
+        if (choice == 0)
+        {
+            _discarding = true;
+            return;
+        }
+        if (choice == 1)
+        {
+            Save(close: false); // already closing: if it saved, let the close go on
+            e.Cancel = !_saved;
+        }
+        else
+        {
+            e.Cancel = true; // keep working
+        }
     }
 
     /// <summary>Tells the player something after saving; replaced in tests so no dialog blocks.</summary>
@@ -413,7 +446,9 @@ internal sealed partial class CalibrationWizardWindow : Window
             // A corrupt profile is simply replaced.
         }
 
-        _session = new CalibrationSession(_screenshot, SelectedUiScale, _requirements(), existing);
+        // Icons from the calibrations at other sizes count here, scaled; they stay out of the wizard's way.
+        _scaledFrom = ProfileResolver.ScalableIcons(_store, key).ToDictionary(i => i.IconId, StringComparer.Ordinal);
+        _session = new CalibrationSession(_screenshot, SelectedUiScale, _requirements(), existing, _scaledFrom.Keys);
         StepPanel.Visibility = NavPanel.Visibility = Visibility.Visible;
         if (_session.Steps.Count == 0)
         {
@@ -673,7 +708,8 @@ internal sealed partial class CalibrationWizardWindow : Window
     private void UpdateMagnifier()
     {
         Magnifier.Center = _magCenter;
-        Magnifier.Box = _session?.CurrentBox;
+        // The box still being dragged out is not in the session until the mouse is released.
+        Magnifier.Box = _canvas.DraftBox ?? _session?.CurrentBox;
     }
 
     private void OnClear(object sender, RoutedEventArgs e)
@@ -752,7 +788,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
     }
 
-    private void Save()
+    private void Save(bool close = true)
     {
         if (_session is null)
         {
@@ -766,11 +802,15 @@ internal sealed partial class CalibrationWizardWindow : Window
             var calibration = _settings.Get<CalibrationSettings>();
             calibration.Remember(profile.Key.ClientSize, profile.Key.UiScale);
             _settings.Set(calibration);
+            _saved = true;
             Saved?.Invoke(this, profile);
             Notify($"Saved the calibration for {profile.Key.ClientSize} ({profile.Key.UiScale})."
                 + (missing.Count == 0 ? ""
                     : $"\n\nStill to do: {Names(missing)}. Features that need them stay off until you open calibration again and add them."));
-            Close();
+            if (close)
+            {
+                Close();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CalibrationProfileException or InvalidOperationException)
         {
@@ -809,16 +849,20 @@ internal sealed partial class CalibrationWizardWindow : Window
 
         if (session.CurrentStep is { } step)
         {
-            StepTitle.Text = step.Title + (!step.IsOptional ? ""
+            var scaledHere = session.IsScaled(session.CurrentIndex) && _scaledFrom.TryGetValue(step.Id, out var from) ? from : null;
+            StepTitle.Text = step.Title + (scaledHere is not null ? " (scaled)"
+                : !step.IsOptional ? ""
                 : step.Id == KnownRegions.QuickslotGrid ? " (optional, only if preview didn't line up)"
                 : " (optional)");
-            StepText.Text = step.Instructions;
+            StepText.Text = (scaledHere is not null
+                ? $"SCALED: this icon is scaled from your {Describe(scaledHere.From)} calibration, so you can skip it. Box it here for an exact match. "
+                : "") + step.Instructions;
             TipsText.Text = step.Tips;
             TipsBox.Visibility = Visibility.Visible;
             RefreshBoxTools(session);
             ClearButton.IsEnabled = session.CurrentBox is not null;
             NextButton.IsEnabled = session.CanAdvance && !IsRecording;
-            NextButton.Content = session.CurrentBox is null && step.IsOptional ? "Skip" : "Next";
+            NextButton.Content = session.CurrentBox is null && (step.IsOptional || session.IsScaled(session.CurrentIndex)) ? "Skip" : "Next";
             return;
         }
 
@@ -840,11 +884,23 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             StepText.Text += " Boxes you cleared and didn't redraw keep their saved version.";
         }
+        var scaledNames = Enumerable.Range(0, session.Steps.Count).Where(session.IsScaled).Select(i => session.Steps[i].Title).ToList();
+        if (scaledNames.Count > 0)
+        {
+            StepText.Text += $" Scaled from your calibrations at other sizes (not saved here): {string.Join(", ", scaledNames)}. "
+                + "Click one in the list to box it at this size for an exact match.";
+        }
         ErrorText.Text = string.Join(Environment.NewLine, problems);
         ClearButton.IsEnabled = false;
         NextButton.Content = "Save";
         NextButton.IsEnabled = session.CanSave && !IsRecording;
     }
+
+    /// <summary>A calibration as the player knows it: the size, with the ratio where Default and Ideal differ.</summary>
+    private static string Describe(ProfileKey key) =>
+        UiLayout.UiScalesDiffer(key.ClientSize)
+            ? $"{key.ClientSize} ({(key.UiScale == ProfileResolver.UiScales[1] ? "Ideal" : "Default")} ratio)"
+            : key.ClientSize.ToString();
 
     private static string Names(IEnumerable<CalibrationStep> steps) => string.Join(", ", steps.Select(s => s.Title));
 
@@ -868,6 +924,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             }
             var (word, colour) = session.BoxAt(i) is not null ? ("Ready", "Theme.Ok")
                 : session.KeepsSaved(i) ? ("Saved", "Theme.Muted")
+                : session.IsScaled(i) ? ("Scaled", "Theme.Accent")
                 : session.IsSkipped(i) ? ("Skipped", "Theme.Muted")
                 : step.IsOptional ? ("Optional", "Theme.Muted")
                 : ("Missing", "Theme.Warn");
@@ -885,7 +942,9 @@ internal sealed partial class CalibrationWizardWindow : Window
             var item = ChecklistButton(session, i, row, "Plain");
             item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
             item.Padding = new Thickness(7, 2, 7, 2);
-            item.ToolTip = step.Title;
+            item.ToolTip = session.IsScaled(i) && _scaledFrom.TryGetValue(step.Id, out var scaledFrom)
+                ? $"{step.Title}: scaled from your {Describe(scaledFrom.From)} calibration. Click to box it here for an exact match."
+                : step.Title;
             if (i == session.CurrentIndex)
             {
                 item.SetResourceReference(BackgroundProperty, "Theme.AccentSoft");
@@ -893,9 +952,14 @@ internal sealed partial class CalibrationWizardWindow : Window
             }
             Checklist.Children.Add(item);
         }
-        var review = ChecklistButton(session, session.Steps.Count, "Review and save", session.IsReview ? "Primary" : null);
-        review.Margin = new Thickness(0, 8, 0, 0);
-        Checklist.Children.Add(review);
+        // Not in the scrolling list: with many items it would be scrolled out of view.
+        // One click opens the review; on the review the same button saves, so the corner button isn't needed.
+        var review = ChecklistButton(session, session.Steps.Count, session.IsReview ? "Save" : "Review and save", session.IsReview ? "Primary" : null);
+        if (session.IsReview)
+        {
+            review.IsEnabled = session.CanSave && !IsRecording;
+        }
+        ReviewHost.Content = review;
     }
 
     private System.Windows.Controls.Button ChecklistButton(CalibrationSession session, int index, object content, string? style)
@@ -907,6 +971,11 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
         button.Click += (_, _) =>
         {
+            if (session.IsReview && index == session.Steps.Count)
+            {
+                Save();
+                return;
+            }
             session.GoTo(index);
             ErrorText.Text = "";
             Refresh();

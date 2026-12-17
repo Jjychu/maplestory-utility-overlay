@@ -181,4 +181,31 @@ public class TemplateScalingTests
         Assert.Empty(ProfileResolver.FindCompleted(store, target)!.Scaled);
         Assert.Null(ProfileResolver.FindCompleted(store, new ProfileKey(P1080, "default")));
     }
+
+    [Fact]
+    public void Available_lists_the_icons_a_size_without_a_profile_could_be_given()
+    {
+        var doubled = Profile(P1440, "ideal", 64, Icon("fatal", 64), Icon("skill-notifier-1", 64, regions: KnownRegions.Quickslots));
+        var one = Profile(P720, "default", 32, Icon("fatal", 32), Icon("summon-janus", 32));
+
+        var available = TemplateScaling.Available(new ProfileKey(P1080, "default"), [doubled, one]);
+
+        Assert.Equal(["fatal", "summon-janus"], available.Select(a => a.IconId).Order());
+        Assert.DoesNotContain(available, a => a.IconId == "skill-notifier-1");
+        Assert.Empty(TemplateScaling.Available(new ProfileKey(P720, "default"), [one])); // never from itself
+    }
+
+    [Fact]
+    public void ScaleTo_gives_one_icon_for_a_size_without_a_profile()
+    {
+        var source = Profile(P720, "default", 32, Icon("fatal", 32, blue: 33));
+
+        var icon = TemplateScaling.ScaleTo(new ProfileKey(P1440, "ideal"), "fatal", [source]);
+
+        Assert.NotNull(icon);
+        Assert.Equal((64, 64), (icon.Image.Width, icon.Image.Height));
+        Assert.Equal(33, icon.Image.Pixels.Span[0]);
+        Assert.Null(TemplateScaling.ScaleTo(new ProfileKey(P1440, "ideal"), "summon-janus", [source]));
+        Assert.Null(TemplateScaling.ScaleTo(new ProfileKey(P720, "default"), "fatal", [source])); // never from itself
+    }
 }

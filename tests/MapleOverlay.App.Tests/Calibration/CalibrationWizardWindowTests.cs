@@ -123,7 +123,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             session.SetBox(new PixelRect(10, 10, 200, 60));
             session.Next();
             window.Refresh();
-            Assert.Equal(["Buff bar: Ready", "Fatal: Missing", "Review and save"], Rows(checklist));
+            Assert.Equal(["Buff bar: Ready", "Fatal: Missing"], Rows(checklist));
 
             checklist.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
@@ -160,6 +160,61 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             Assert.Null(session.BoxAt(0));
             Assert.True(sizes.IsEnabled);
             Assert.False(all.IsEnabled);
+        });
+    }
+
+    [Fact]
+    public void Review_and_save_stays_outside_the_scrolling_list_and_opens_the_review()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var checklist = (StackPanel)window.FindName("Checklist");
+
+            var review = Assert.IsType<Button>(((ContentControl)window.FindName("ReviewHost")).Content);
+
+            Assert.Equal("Review and save", review.Content);
+            Assert.DoesNotContain(review, checklist.Children.OfType<Button>()); // not scrolled away with the items
+            Assert.False(session.IsReview);
+            review.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.True(session.IsReview);
+        });
+    }
+
+    [Fact]
+    public void An_icon_scaled_from_another_size_is_labelled_scaled_everywhere()
+    {
+        // 640x360 and 320x180 have the same UI scale (1), so the icon is copied across.
+        var store = new CalibrationProfileStore(_root);
+        store.Save(new CalibrationProfile(
+            new ProfileKey(new PixelSize(640, 360), "default"), new PixelSize(4, 4),
+            new Dictionary<string, PixelRect> { [KnownRegions.BuffBar] = new(300, 0, 300, 100) },
+            [new IconTemplate("fatal", "Fatal", [KnownRegions.BuffBar], new PixelRect(310, 10, 4, 4), new TemplateImage(4, 4, new byte[64]))]));
+
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(store, new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var checklist = (StackPanel)window.FindName("Checklist");
+            session.SetBox(new PixelRect(10, 10, 200, 60));
+            session.Next(); // passes over the scaled icon to the review
+            window.Refresh();
+
+            Assert.Equal(["Buff bar: Ready", "Fatal: Scaled"], Rows(checklist));
+            var item = checklist.Children.OfType<Button>().ElementAt(1);
+            Assert.Contains("scaled from your 640x360", (string)item.ToolTip);
+
+            item.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); // go to the icon's own step
+            Assert.EndsWith("(scaled)", ((TextBlock)window.FindName("StepTitle")).Text);
+            Assert.Contains("SCALED: this icon is scaled from your 640x360", ((TextBlock)window.FindName("StepText")).Text);
+
+            session.GoTo(session.Steps.Count);
+            window.Refresh();
+            Assert.Contains("Scaled from your calibrations at other sizes", ((TextBlock)window.FindName("StepText")).Text);
         });
     }
 
@@ -208,6 +263,103 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             Assert.Equal(new PixelSize(20, 20), loaded.IconSize);
             Assert.NotNull(loaded.FindTemplate("fatal"));
             Assert.Equal("default", settings.Get<CalibrationSettings>().UiScale);
+        });
+    }
+
+    private static (CalibrationWizardWindow Window, CalibrationProfileStore Store, List<string> Asked, Func<int> Answer) UnsavedSetup(
+        CalibrationProfileStore store, Func<int> answer)
+    {
+        var window = new CalibrationWizardWindow(store, new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+        window.UseScreenshot(Screenshot(), "Test");
+        window.Notify = _ => { };
+        window.Session!.SetBox(new PixelRect(10, 10, 200, 30));
+        window.Session.Next();
+        window.Session.SetBox(new PixelRect(14, 14, 20, 20));
+        var asked = new List<string>();
+        window.AskUnsaved = () =>
+        {
+            asked.Add("asked");
+            return answer();
+        };
+        return (window, store, asked, answer);
+    }
+
+    [Fact]
+    public void Closing_with_unsaved_changes_asks_and_keep_working_leaves_it_open()
+    {
+        StaThread.Run(() =>
+        {
+            var (window, store, asked, _) = UnsavedSetup(new CalibrationProfileStore(_root), () => -1);
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+
+            window.Close();
+
+            Assert.Single(asked);
+            Assert.False(closed);
+            Assert.Empty(store.ListKeys());
+            window.AskUnsaved = () => 0;
+            window.Close();
+            Assert.True(closed);
+            Assert.Empty(store.ListKeys()); // discarded
+        });
+    }
+
+    [Fact]
+    public void Closing_with_unsaved_changes_can_save_them_first()
+    {
+        StaThread.Run(() =>
+        {
+            var (window, store, asked, _) = UnsavedSetup(new CalibrationProfileStore(_root), () => 1);
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+
+            window.Close();
+
+            Assert.Single(asked);
+            Assert.True(closed);
+            Assert.NotNull(store.Load(new ProfileKey(new PixelSize(320, 180), "default")));
+        });
+    }
+
+    [Fact]
+    public void Closing_without_changes_does_not_ask()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var asked = false;
+            window.AskUnsaved = () =>
+            {
+                asked = true;
+                return 0;
+            };
+
+            window.Close();
+
+            Assert.False(asked);
+        });
+    }
+
+    [Fact]
+    public void The_review_button_opens_the_review_and_a_second_click_on_it_saves()
+    {
+        StaThread.Run(() =>
+        {
+            var (window, store, _, _) = UnsavedSetup(new CalibrationProfileStore(_root), () => 0);
+            var review = (Button)((ContentControl)window.FindName("ReviewHost")).Content;
+            Assert.Equal("Review and save", review.Content);
+
+            review.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Assert.True(window.Session!.IsReview);
+            Assert.Empty(store.ListKeys());
+            var again = (Button)((ContentControl)window.FindName("ReviewHost")).Content;
+            Assert.Equal("Save", again.Content);
+            again.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.NotNull(store.Load(new ProfileKey(new PixelSize(320, 180), "default")));
         });
     }
 

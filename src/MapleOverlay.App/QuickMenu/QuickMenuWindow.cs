@@ -122,6 +122,7 @@ internal sealed class QuickMenuWindow : Window
         // Hidden until it is in place: shown first, it would flash where Windows put it, away from the game.
         Cloak(new WindowInteropHelper(this).EnsureHandle(), true);
         _openedAt = Environment.TickCount64;
+        _pointer.Rest(PointerNow()); // wherever the pointer is when the menu appears is ignored until it moves
         Show();
         Activate();
     }
@@ -145,6 +146,7 @@ internal sealed class QuickMenuWindow : Window
         }
         _placed = true;
         CenterOverGame();
+        _pointer.Rest(PointerNow()); // the menu has moved under the pointer
         Cloak(new WindowInteropHelper(this).Handle, false);
         // Start on the current character, so a swap is one arrow press and Enter.
         Select(_rows.OrderByDescending(r => r.Entry.IsChecked && ColumnOf(r.Entry) == 0).First().Button);
@@ -249,6 +251,7 @@ internal sealed class QuickMenuWindow : Window
         _flyoutIndex = -1;
         Content = BuildContent();
         UpdateLayout();
+        _pointer.Rest(PointerNow()); // the rows are new under a pointer that didn't move
         Select(_rows[Math.Clamp(at, 0, _rows.Count - 1)].Button);
     }
 
@@ -340,7 +343,14 @@ internal sealed class QuickMenuWindow : Window
         _flyoutRows.Clear();
         _flyoutIndex = -1;
         var buttons = new List<(Button, PresetGroup, int)>();
-        _flyout.Child = Flyout(groups, PickPreset, HighlightPreset, buttons);
+        _flyout.Child = Flyout(groups, PickPreset, row =>
+        {
+            // A row redrawn under a still pointer raises MouseEnter too: only a pointer that moved since the last key counts.
+            if (_pointer.Moved(PointerNow()))
+            {
+                HighlightPreset(row);
+            }
+        }, buttons);
         _flyoutRows.AddRange(buttons);
         PlaceFlyout();
     }
@@ -455,9 +465,27 @@ internal sealed class QuickMenuWindow : Window
         CloseOnce();
     }
 
+    private readonly PointerRest _pointer = new();
+
+    // The system's cursor position, not WPF's: while a popup opens or is redrawn under the pointer, Mouse.GetPosition can
+    // report something else for a moment, which would read as the pointer having moved.
+    private static Point PointerNow() => GetCursorPos(out var p) ? new Point(p.X, p.Y) : default;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorPoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out CursorPoint point);
+
     private void OnKey(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        _pointer.Rest(PointerNow()); // wherever the pointer is now is ignored until it moves
         if (e.IsRepeat)
         {
             // Only a held arrow moves, at the menu's own pace; anything else held, such as an attack key held since
@@ -630,10 +658,15 @@ internal sealed class QuickMenuWindow : Window
         // The row's entry is looked up each time: a character row's is swapped in place when a preset switches character.
         QuickMenuEntry Current() => _rows.FirstOrDefault(r => r.Button == button).Entry ?? entry;
         button.Click += (_, _) => Pick(Current());
-        if (column == 0)
+        // The pointer picks a row like the arrow keys do (the row takes the highlight, and a character's presets open), but only
+        // once it has moved since the last key: a pointer resting over a row is ignored while the keyboard is in use.
+        button.MouseEnter += (_, _) =>
         {
-            button.MouseEnter += (_, _) => ShowFlyout(Current(), button);
-        }
+            if (_pointer.Moved(PointerNow()) && !button.IsKeyboardFocused)
+            {
+                button.Focus();
+            }
+        };
         button.GotKeyboardFocus += (_, _) =>
         {
             _last[column] = index;
@@ -809,4 +842,24 @@ internal sealed class QuickMenuWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+
+/// <summary>Tells a pointer that moved from one that was only left where it was while the keyboard was used.</summary>
+internal sealed class PointerRest
+{
+    private Point? _at;
+
+    /// <summary>The pointer is here now, and its being here is not a choice.</summary>
+    public void Rest(Point position) => _at = position;
+
+    /// <summary>True if the pointer is not where it was left; from then on it counts, wherever it is.</summary>
+    public bool Moved(Point position)
+    {
+        if (_at is { } at && at == position)
+        {
+            return false;
+        }
+        _at = null;
+        return true;
+    }
 }

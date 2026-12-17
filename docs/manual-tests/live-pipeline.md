@@ -276,9 +276,22 @@ Turn on the debug view (General) and watch its "Boss fight" line.
 Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the other draw only the regions and skip the icon.
 
 - [ ] At the second size the calibration checklist says nothing is missing and the icon is found in game (the Fatal icon appears, the summon warns), with no new icon boxed.
-- [ ] The wizard at the second size still lists that icon as missing; boxing it for real replaces the scaled one and detection keeps working.
+- [ ] The wizard at the second size labels that icon as scaled (the list says "Scaled", its step title says "(scaled)" and names the calibration it came from, the review screen lists it), doesn't stop at it while stepping through, and the finished save doesn't say it's still to do; boxing it for real replaces the scaled one and detection keeps working. At a size with no calibration yet, the wizard asks only for the regions.
+- [ ] At a size with no calibration at all, Home lists the icons as "Scaled" (not Missing) and only the regions as missing, and the Fatal page shows the scaled icon instead of asking for calibration; after the regions are saved, Fatal is detected.
 - [ ] If the scaled icon is recognised only barely (Debug view: its score stays under 0.85 while the buff shows), after about 2 s in view the app asks once whether to calibrate it at this size; "Not now" doesn't ask again this run; "Don't ask again for this resolution" silences the size.
 - [ ] At two sizes with the same UI scale (for example 1280x720 and 1366x768) the icon works with no scaling at all (the picture is copied).
+
+## Calibration wizard layout
+
+- [ ] With many items in the list (several summons and icons), "Review and save" stays in view under the list and works without scrolling.
+- [ ] While dragging out a box (an area), the magnifier shows its outline growing; on an icon step it follows the fixed box as it is dragged.
+
+- [ ] The pinned button opens the review on the first click and saves on the second.
+- [ ] Closing the wizard after drawing a box asks Save / Discard / Keep working; each does what it says.
+
+- [ ] With the Summon notifier off, the wizard still lists its summon icons as "(feature off)", optional; one can be boxed and saved, and Home doesn't count it as missing.
+
+- [ ] Quick menu: with the pointer resting over the presets, arrowing between characters doesn't highlight the preset under the pointer; moving the pointer does. The same goes for the menu's other rows: the pointer highlights them once it moves. Opening the menu with the pointer over it doesn't highlight the row under it either.
 
 ## Cost
 

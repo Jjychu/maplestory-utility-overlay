@@ -45,30 +45,51 @@ public static class TemplateScaling
 
         var added = new List<IconTemplate>();
         var scaled = new List<ScaledIcon>();
-        var candidates = sources
-            .Where(s => s.Key.FileName != target.Key.FileName && UiLayout.Scale(s.Key.ClientSize, s.Key.UiScale) is not null)
-            .Select(s => (Profile: s, Ratio: targetScale / UiLayout.Scale(s.Key.ClientSize, s.Key.UiScale)!.Value))
-            .OrderBy(c => Rank(c.Ratio))
-            .ThenBy(c => c.Profile.Key.FileName, StringComparer.Ordinal)
-            .ToList();
-
-        foreach (var (profile, ratio) in candidates)
+        foreach (var (profile, template, ratio) in Candidates(target.Key, targetScale, sources))
         {
-            foreach (var template in profile.Templates)
+            if (target.FindTemplate(template.Id) is not null || added.Any(a => a.Id == template.Id)
+                || Scale(template, profile.Key.ClientSize, target, ratio) is not { } made)
             {
-                if (target.FindTemplate(template.Id) is not null || added.Any(a => a.Id == template.Id)
-                    || !IsBuffIcon(template) || Scale(template, profile.Key.ClientSize, target, ratio) is not { } made)
-                {
-                    continue;
-                }
-                added.Add(made);
-                scaled.Add(new ScaledIcon(template.Id, profile.Key, ratio));
+                continue;
             }
+            added.Add(made);
+            scaled.Add(new ScaledIcon(template.Id, profile.Key, ratio));
         }
         return added.Count == 0
             ? new CompletedProfile(target, [])
             : new CompletedProfile(new CalibrationProfile(target.Key, target.IconSize, target.Regions, target.Templates.Concat(added)), scaled);
     }
+
+    /// <summary>
+    /// The buff icons that could be scaled to <paramref name="target"/> from <paramref name="sources"/>, one per icon id
+    /// from its best source, whether or not the size has a profile yet. The calibration wizard uses it to treat those
+    /// icons as provided: once the regions are saved, <see cref="Complete"/> fills them in.
+    /// </summary>
+    public static IReadOnlyList<ScaledIcon> Available(ProfileKey target, IEnumerable<CalibrationProfile> sources)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(sources);
+        if (UiLayout.Scale(target.ClientSize, target.UiScale) is not { } targetScale)
+        {
+            return [];
+        }
+        var found = new Dictionary<string, ScaledIcon>(StringComparer.Ordinal);
+        foreach (var (profile, template, ratio) in Candidates(target, targetScale, sources))
+        {
+            found.TryAdd(template.Id, new ScaledIcon(template.Id, profile.Key, ratio));
+        }
+        return [.. found.Values];
+    }
+
+    // Every buff icon of every other calibration, best source first (see Rank).
+    private static IEnumerable<(CalibrationProfile Profile, IconTemplate Template, double Ratio)> Candidates(
+        ProfileKey target, double targetScale, IEnumerable<CalibrationProfile> sources) =>
+        sources
+            .Where(s => s.Key.FileName != target.FileName && UiLayout.Scale(s.Key.ClientSize, s.Key.UiScale) is not null)
+            .Select(s => (Profile: s, Ratio: targetScale / UiLayout.Scale(s.Key.ClientSize, s.Key.UiScale)!.Value))
+            .OrderBy(c => Rank(c.Ratio))
+            .ThenBy(c => c.Profile.Key.FileName, StringComparer.Ordinal)
+            .SelectMany(c => c.Profile.Templates.Where(IsBuffIcon).Select(t => (c.Profile, t, c.Ratio)));
 
     /// <summary>
     /// <paramref name="image"/> scaled by <paramref name="ratio"/>, each side rounded to whole pixels. A whole-number
@@ -88,15 +109,41 @@ public static class TemplateScaling
         return whole >= 2 && Math.Abs(ratio - whole) < 1e-6 ? Repeat(image, whole) : image.Resize(width, height);
     }
 
-    private static IconTemplate? Scale(IconTemplate template, PixelSize sourceClient, CalibrationProfile target, double ratio)
+    /// <summary>
+    /// One icon scaled to <paramref name="target"/> from <paramref name="sources"/> (the best source, see <see cref="Complete"/>),
+    /// whether or not that size has a profile yet; null when no source has it. It keeps the regions the icon is searched in,
+    /// which a profile at this size may not have, so use it to show or read the picture, not to build detectors.
+    /// </summary>
+    public static IconTemplate? ScaleTo(ProfileKey target, string iconId, IEnumerable<CalibrationProfile> sources)
     {
-        var regions = template.SearchRegionIds.Where(r => target.Regions.ContainsKey(r)).ToArray();
-        if (regions.Length == 0)
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(iconId);
+        ArgumentNullException.ThrowIfNull(sources);
+        if (UiLayout.Scale(target.ClientSize, target.UiScale) is not { } targetScale)
+        {
+            return null;
+        }
+        foreach (var (profile, template, ratio) in Candidates(target, targetScale, sources).Where(c => c.Template.Id == iconId))
+        {
+            if (Scale(template, profile.Key.ClientSize, target.ClientSize, template.SearchRegionIds, ratio) is { } made)
+            {
+                return made;
+            }
+        }
+        return null;
+    }
+
+    private static IconTemplate? Scale(IconTemplate template, PixelSize sourceClient, CalibrationProfile target, double ratio) =>
+        Scale(template, sourceClient, target.Key.ClientSize, template.SearchRegionIds.Where(r => target.Regions.ContainsKey(r)).ToArray(), ratio);
+
+    private static IconTemplate? Scale(
+        IconTemplate template, PixelSize sourceClient, PixelSize clientSize, IReadOnlyList<string> regions, double ratio)
+    {
+        if (regions.Count == 0)
         {
             return null;
         }
         var image = Scale(template.Image, ratio);
-        var clientSize = target.Key.ClientSize;
         if (image.Width > clientSize.Width || image.Height > clientSize.Height)
         {
             return null;

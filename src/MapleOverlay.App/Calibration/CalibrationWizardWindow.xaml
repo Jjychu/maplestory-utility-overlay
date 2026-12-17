@@ -49,6 +49,9 @@
                 <StackPanel x:Name="Checklist" />
             </ScrollViewer>
 
+            <!-- Outside the scrolling list, so "Review and save" is always in view -->
+            <ContentControl x:Name="ReviewHost" DockPanel.Dock="Top" Margin="0,8,0,0" IsTabStop="False" />
+
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
                 <StackPanel x:Name="StepPanel" Visibility="Collapsed">
                     <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
