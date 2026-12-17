@@ -464,7 +464,20 @@ internal sealed class QuickMenuWindow : Window
 
     private readonly PointerRest _pointer = new();
 
-    private Point PointerNow() => PointToScreen(Mouse.GetPosition(this));
+    // The system's cursor position, not WPF's: while a popup opens or is redrawn under the pointer, Mouse.GetPosition can
+    // report something else for a moment, which would read as the pointer having moved.
+    private static Point PointerNow() => GetCursorPos(out var p) ? new Point(p.X, p.Y) : default;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorPoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out CursorPoint point);
 
     private void OnKey(object sender, KeyEventArgs e)
     {
