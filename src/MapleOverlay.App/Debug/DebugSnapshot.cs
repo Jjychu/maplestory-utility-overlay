@@ -1,6 +1,7 @@
 using System.Globalization;
 using MapleOverlay.App.Pipeline;
 using MapleOverlay.Capture;
+using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
 using MapleOverlay.Vision.Quickslot;
 
@@ -58,6 +59,20 @@ internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyLis
                     boxes.Add(new DebugBox(
                         cell.Ready ? DebugBoxKind.Hit : DebugBoxKind.Miss,
                         string.Create(inv, $"{cell.Brightness:0}{ready}"), cell.Box.X, cell.Box.Y, cell.Box.Width, cell.Box.Height));
+                }
+                continue;
+            }
+            if (detector is BossHpBarDetector boss)
+            {
+                var seen = boss.LastSighting;
+                var missing = boss.Tracker.InFight && seen is null
+                    ? string.Create(inv, $", bar gone {boss.Tracker.Missing.TotalSeconds:0} s of {BossFightTracker.EndAfter.TotalSeconds:0}")
+                    : "";
+                var bar = seen is { } s ? (s.Cue == BossBarCue.RightEnd ? "bar seen (right end)" : "bar seen (portrait)") : "no bar";
+                lines.Add($"Boss fight: {(boss.Tracker.InFight ? "yes" : "no")}, {bar}{missing}{(boss.UiHidden ? ", UI hidden" : "")}");
+                if (seen is { } hit)
+                {
+                    boxes.Add(new DebugBox(DebugBoxKind.Hit, "boss bar", hit.Box.X, hit.Box.Y, hit.Box.Width, hit.Box.Height));
                 }
                 continue;
             }
