@@ -19,7 +19,7 @@ public static class CalibrationRequirementsCollector
     /// <summary>
     /// Merges requirement sets, keeping first-seen order. A region shared by several sets is required if
     /// any of them requires it (optional only if all say optional); its display name comes from the first.
-    /// An icon shared by several sets is searched in the union of their regions.
+    /// An icon shared by several sets is searched in the union of their regions, and is optional only if all say so.
     /// </summary>
     public static CalibrationRequirements Merge(IEnumerable<CalibrationRequirements> requirements)
     {
@@ -55,6 +55,10 @@ public static class CalibrationRequirementsCollector
             {
                 if (iconIndex.TryGetValue(icon.IconId, out var i))
                 {
+                    if (icons[i].Icon.IsOptional && !icon.IsOptional)
+                    {
+                        icons[i] = (icons[i].Icon with { IsOptional = false }, icons[i].Regions);
+                    }
                     var merged = icons[i].Regions;
                     merged.AddRange(icon.SearchRegionIds.Where(r => !merged.Contains(r)));
                 }

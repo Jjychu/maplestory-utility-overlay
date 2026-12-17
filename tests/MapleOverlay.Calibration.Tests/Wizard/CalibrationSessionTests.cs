@@ -93,6 +93,34 @@ public class CalibrationSessionTests
         Assert.Equal(["burst-picture"], again.BuildProfile().Templates.Select(t => t.Id));
     }
 
+    private static readonly CalibrationRequirements OptionalPicture = new(
+        [], [new IconRequirement("burst-picture", "Burst banner icon", [], Anywhere: true, IsOptional: true)]);
+
+    [Fact]
+    public void An_optional_picture_can_be_skipped_and_is_not_missing()
+    {
+        var s = new CalibrationSession(Images.Gradient(200, 100), "default", OptionalPicture);
+
+        Assert.True(s.Steps.Single().IsOptional);
+        Assert.True(s.CanAdvance);
+        Assert.Empty(s.FindMissing());
+    }
+
+    [Fact]
+    public void A_saved_optional_picture_that_is_cleared_is_left_out()
+    {
+        var first = new CalibrationSession(Images.Gradient(200, 100), "default", OptionalPicture);
+        first.SetBox(new PixelRect(150, 70, 12, 12));
+        first.Next();
+        var saved = first.BuildProfile();
+
+        var again = new CalibrationSession(Images.Gradient(200, 100), "default", OptionalPicture, saved);
+        again.GoTo(0);
+        again.ClearBox();
+
+        Assert.Empty(again.BuildProfile().Templates);
+    }
+
     [Fact]
     public void Nothing_required_means_no_steps()
     {

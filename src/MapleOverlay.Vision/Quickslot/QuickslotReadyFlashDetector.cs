@@ -2,6 +2,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BuffBar;
 
 namespace MapleOverlay.Vision.Quickslot;
 
@@ -22,6 +23,12 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 
     /// <summary>This frame was taken as the ready flash.</summary>
     public bool Fired => Armed && Brightness >= Threshold;
+
+    /// <summary>The cooldown number believed on the cell since its last flash, in seconds; null if none.</summary>
+    public int? Cooldown { get; init; }
+
+    /// <summary>The cooldown number read on this frame, in seconds; null if the cell wasn't read or nothing read.</summary>
+    public int? CooldownRead { get; init; }
 }
 
 /// <summary>
@@ -33,7 +40,9 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 /// below the re-arm level, so an icon that is already bright when watching starts doesn't fire.
 /// A flash that restarts before it has faded (the skill used during it, skipping its cooldown again) also fires: the
 /// level falls by <see cref="RefreshRise"/> from its peak and then rises by as much. A flash is marked
-/// <see cref="SkillReady.Skipped"/> when the cell hasn't gone dark since the one before.
+/// <see cref="SkillReady.Skipped"/> when the cell hasn't gone dark since the one before, or when it comes while the
+/// cooldown number read on the cell (only on cells that ask for it, <see cref="WatchedQuickslotCell.ReadsCooldown"/>) says at least <see cref="LateSkipLeft"/> was still to go (a cooldown reset some
+/// time after the skill was used; see <see cref="ReadCooldown"/>).
 /// From the flash on a cell is ready; when it then goes markedly dark (the cooldown overlay) for a few frames in a row,
 /// even while the flash is still fading if the cell's ready level is known, it publishes <see cref="SkillUsed"/> once
 /// (see <see cref="TrackUse"/>).
@@ -46,6 +55,23 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
     /// <summary>How far a fading flash must fall, and then rise again, to count as a new one.</summary>
     public const double RefreshRise = 15;
+
+    /// <summary>
+    /// A flash is a skip when the cooldown read on the cell had at least this long still to go. The number shows whole
+    /// seconds rounded up, so at a cooldown's natural end what it last said, less the time since, is under a second.
+    /// </summary>
+    public static readonly TimeSpan LateSkipLeft = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>Reads in a row of the same number needed to believe it.</summary>
+    public const int ReadFrames = 2;
+
+    /// <summary>
+    /// How often a cell's cooldown number is read once one is believed (until then, every dark frame is read, so a reset
+    /// soon after the use is caught). A read whose pixels changed costs about 2.4 ms on a 64 px cell (0.24 ms at 32 px,
+    /// Release build), so it isn't done every frame. A number seen a while ago only makes a flash look less like a skip,
+    /// never more.
+    /// </summary>
+    public static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(0.2);
 
     private readonly IQuickslotWatchSource _source;
     private readonly Dictionary<string, CellState> _states = new(StringComparer.Ordinal);
@@ -77,8 +103,13 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         [new RegionRequirement(KnownRegions.Quickslots, "Quickslots")],
         []);
 
-    /// <summary>The watched cells and, for the cover guard, the cells of the whole bar. Read from the current config.</summary>
-    public IReadOnlyList<ClientRect>? RegionsOfInterest => QuickslotRegions.Of(_source.Current);
+    /// <summary>
+    /// The watched cells and, for the cover guard, the cells of the whole bar. Read from the current config. The cooldown
+    /// number is read a little past each side of its cell (<see cref="CountdownReader.SideReach"/>), so the watched cells
+    /// grow sideways by that much.
+    /// </summary>
+    public IReadOnlyList<ClientRect>? RegionsOfInterest =>
+        QuickslotRegions.Of(_source.Current, cell => CountdownReader.SideReach(cell.Width), c => c.ReadsCooldown);
 
     public void Process(CapturedFrame frame, IEventPublisher events)
     {
@@ -127,13 +158,23 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 continue;
             }
             TrackCooldown(frame, cell, state, config);
+            if (cell.ReadsCooldown && (state.HadCooldown || state.CooldownFrames > 0) && mean < threshold)
+            {
+                var read = ReadCooldown(frame, cell, state);
+                readings[^1] = readings[^1] with
+                {
+                    Cooldown = state.Cooldown is { } left ? (int)left.TotalSeconds : null,
+                    CooldownRead = read is { } now ? (int)now.TotalSeconds : null,
+                };
+            }
             var refreshed = !state.Armed && state.Refreshed(mean, threshold);
             if (mean >= threshold)
             {
                 if (state.Armed || refreshed)
                 {
                     // Never dark since the last flash (and dark could have been told): the cooldown was skipped.
-                    var skipped = !state.HadCooldown && (state.RestLevel ?? cell.ReadyLevel) is not null;
+                    var skipped = (!state.HadCooldown && (state.RestLevel ?? cell.ReadyLevel) is not null)
+                        || (cell.ReadsCooldown && state.CooldownLeft(frame.Timestamp) >= LateSkipLeft);
                     state.Armed = false;
                     state.MarkReady(mean);
                     events.Publish(new SkillReady(cell.SkillId, frame.Timestamp, skipped));
@@ -185,6 +226,40 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         {
             state.ReadyLevel = Math.Min(state.ReadyLevel ?? level, level);
         }
+    }
+
+    /// <summary>
+    /// Reads the yellow cooldown number on a cell that is dark, or has been since its flash: every frame until a number
+    /// is believed, then once every <see cref="ReadInterval"/>. A number read <see cref="ReadFrames"/> times in a row is
+    /// believed and kept, with the last time it was seen, until the next flash; frames where nothing reads leave it as it
+    /// was. Until one is believed, the last single read stands in for it (see <see cref="CellState.CooldownLeft"/>). Only
+    /// cells seen dark are read, so a yellow icon at rest costs nothing and can't be taken for a number. Returns what this
+    /// frame read, for the debug log.
+    /// </summary>
+    private static TimeSpan? ReadCooldown(CapturedFrame frame, WatchedQuickslotCell cell, CellState state)
+    {
+        if (state.Cooldown is not null
+            && frame.Timestamp < state.NextReadAt && frame.Timestamp >= state.NextReadAt - ReadInterval)
+        {
+            return null; // read recently (a timestamp from before the last read means the clock started over)
+        }
+        state.NextReadAt = frame.Timestamp + ReadInterval;
+        var box = cell.Box;
+        var read = state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width);
+        if (read is null)
+        {
+            state.CandidateFrames = 0;
+            return null;
+        }
+        state.CandidateFrames = state.Candidate == read ? state.CandidateFrames + 1 : 1;
+        state.Candidate = read;
+        state.CandidateAt = frame.Timestamp;
+        if (state.CandidateFrames >= ReadFrames)
+        {
+            state.Cooldown = read;
+            state.CooldownAt = frame.Timestamp;
+        }
+        return read;
     }
 
     // Whether the cooldown overlay has been on the cell since its last flash, watched whether or not it is ready.
@@ -257,6 +332,34 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         /// <summary>Dark frames in a row, ready or not.</summary>
         public int CooldownFrames { get; set; }
 
+        /// <summary>Reads the cell's cooldown number.</summary>
+        public CountdownReader Countdown { get; } = new();
+
+        /// <summary>The cooldown number last believed since the flash, and when it was last seen; null if none.</summary>
+        public TimeSpan? Cooldown { get; set; }
+
+        public TimeSpan CooldownAt { get; set; }
+
+        /// <summary>The number read last, believed or not, and when.</summary>
+        public TimeSpan? Candidate { get; set; }
+
+        public TimeSpan CandidateAt { get; set; }
+
+        /// <summary>
+        /// How long the cooldown had still to go at <paramref name="now"/> by the number on the cell: the number believed,
+        /// or before one is (a reset soon after the use), the one read last; less the time since it was seen. Null if
+        /// nothing was read since the flash.
+        /// </summary>
+        public TimeSpan? CooldownLeft(TimeSpan now) =>
+            Cooldown is { } believed ? believed - (now - CooldownAt)
+            : Candidate is { } read ? read - (now - CandidateAt)
+            : null;
+
+        public int CandidateFrames { get; set; }
+
+        /// <summary>When the number may be read again.</summary>
+        public TimeSpan NextReadAt { get; set; }
+
         // The flash now showing: its highest level and the lowest since; 0 while there is none.
         private double _peak;
         private double _trough;
@@ -269,6 +372,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             DarkFrames = 0;
             HadCooldown = false;
             CooldownFrames = 0;
+            ForgetCooldown();
             _peak = _trough = brightness;
         }
 
@@ -309,7 +413,16 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             RestLevel = null;
             HadCooldown = false;
             CooldownFrames = 0;
+            ForgetCooldown();
             _peak = 0;
+        }
+
+        private void ForgetCooldown()
+        {
+            Cooldown = null;
+            Candidate = null;
+            CandidateFrames = 0;
+            NextReadAt = TimeSpan.Zero;
         }
     }
 }

@@ -199,6 +199,16 @@ internal sealed class QuickMenuWindow : Window
         }
     }
 
+    // A feature's settings page, from S or the row's gear button.
+    private void OpenSettings(QuickMenuEntry entry)
+    {
+        if (!_closing && entry.OpenSettings is { } open)
+        {
+            open(); // while we are still in front, so the window can take focus
+            CloseOnce();
+        }
+    }
+
     private void ReturnToGame()
     {
         SetForegroundWindow(_game);
@@ -238,10 +248,9 @@ internal sealed class QuickMenuWindow : Window
         {
             e.Handled = true;
             var focused = _rows.FirstOrDefault(r => r.Button.IsKeyboardFocused);
-            if (Environment.TickCount64 - _openedAt >= ShortcutDelayMs && focused.Entry?.OpenSettings is { } open)
+            if (Environment.TickCount64 - _openedAt >= ShortcutDelayMs && focused.Entry is { } feature)
             {
-                open(); // while we are still in front, so the window can take focus
-                CloseOnce();
+                OpenSettings(feature);
             }
             return;
         }
@@ -305,7 +314,7 @@ internal sealed class QuickMenuWindow : Window
         panel.Children.Add(columns);
         panel.Children.Add(new TextBlock
         {
-            Text = $"← → column, ↑ ↓ move, Enter picks, S opens a feature's settings. Esc or {_hotkey.Describe()} closes.",
+            Text = $"← → column, ↑ ↓ move, Enter picks, S or the gear opens a feature's settings. Esc or {_hotkey.Describe()} closes.",
             Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 10, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), Child = panel };
@@ -370,7 +379,7 @@ internal sealed class QuickMenuWindow : Window
 
     private Button AddRow(QuickMenuEntry entry)
     {
-        var button = Row(entry);
+        var button = Row(entry, () => OpenSettings(entry));
         var column = ColumnOf(entry);
         var index = _rows.Count(r => ColumnOf(r.Entry) == column);
         button.Click += (_, _) => Pick(entry);
@@ -389,7 +398,7 @@ internal sealed class QuickMenuWindow : Window
         return button;
     }
 
-    private static Button Row(QuickMenuEntry entry)
+    private static Button Row(QuickMenuEntry entry, Action openSettings)
     {
         var row = new DockPanel();
         var shortcut = new TextBlock { Text = entry.Shortcut?.ToString() ?? "", Width = 18, Foreground = Muted };
@@ -405,6 +414,12 @@ internal sealed class QuickMenuWindow : Window
         };
         DockPanel.SetDock(state, Dock.Right);
         row.Children.Add(state);
+        if (entry.OpenSettings is not null)
+        {
+            var gear = SettingsButton(openSettings);
+            DockPanel.SetDock(gear, Dock.Right);
+            row.Children.Add(gear);
+        }
         row.Children.Add(new TextBlock
         {
             Text = entry.Text,
@@ -422,6 +437,49 @@ internal sealed class QuickMenuWindow : Window
             Foreground = Fore,
             Template = RowTemplate(),
         };
+    }
+
+    // The gear beside a feature's switch: opens its settings page, like S. Not focusable, so the arrows skip it; its click
+    // is handled here so the row under it doesn't toggle the feature too.
+    private static Button SettingsButton(Action open)
+    {
+        var glyph = new TextBlock
+        {
+            Text = "\u2699",
+            FontFamily = new FontFamily("Segoe UI Symbol"),
+            FontSize = 14,
+            Foreground = Muted,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var button = new Button
+        {
+            Content = glyph,
+            Focusable = false,
+            Padding = new Thickness(5, 0, 5, 0),
+            Margin = new Thickness(4, -2, 4, -2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = Brushes.Transparent,
+            BorderBrush = Brushes.Transparent,
+            Cursor = Cursors.Hand,
+            ToolTip = "Open settings (S)",
+            Template = RowTemplate(),
+        };
+        button.MouseEnter += (_, _) =>
+        {
+            glyph.Foreground = Fore;
+            button.BorderBrush = Line;
+        };
+        button.MouseLeave += (_, _) =>
+        {
+            glyph.Foreground = Muted;
+            button.BorderBrush = Brushes.Transparent;
+        };
+        button.Click += (_, e) =>
+        {
+            e.Handled = true;
+            open();
+        };
+        return button;
     }
 
     // A flat row: the default button chrome paints over the dark background on hover and focus.

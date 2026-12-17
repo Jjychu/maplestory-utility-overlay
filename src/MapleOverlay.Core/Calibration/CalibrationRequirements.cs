@@ -28,9 +28,13 @@ public sealed record RegionRequirement(string RegionId, string DisplayName, bool
 /// A picture that is only shown, never searched for: it may be boxed anywhere on the screen, so it needs no search
 /// region (and recording keeps the whole screen).
 /// </param>
+/// <param name="IsOptional">
+/// True if the player may skip it: a missing one is never a reason to ask for calibration (e.g. a picture only shown
+/// in a banner, which falls back to text without it).
+/// </param>
 public sealed record IconRequirement(
     string IconId, string DisplayName, IReadOnlyList<string> SearchRegionIds, string? Hint = null, string? Tips = null,
-    bool Anywhere = false);
+    bool Anywhere = false, bool IsOptional = false);
 
 /// <summary>
 /// What a module or detector needs from calibration. The wizard (T12) builds its steps from the

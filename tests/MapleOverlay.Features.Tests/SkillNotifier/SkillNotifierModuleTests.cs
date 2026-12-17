@@ -42,6 +42,22 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void Only_a_skill_marked_as_resetting_mid_cooldown_has_its_cooldown_read()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("Q")!;
+        skill.Slot = new QuickslotSlot(0, 1);
+        var changes = 0;
+        _module.QuickslotWatchesChanged += (_, _) => changes++;
+        Assert.False(_module.QuickslotWatches.Single().ReadsCooldown);
+
+        skill.ResetsMidCooldown = true;
+
+        Assert.True(_module.QuickslotWatches.Single().ReadsCooldown);
+        Assert.True(changes > 0);
+    }
+
+    [Fact]
     public void Each_watched_skill_is_a_quickslot_cell_to_calibrate()
     {
         var r = _module.Settings.AddSkill("Ultimate")!;

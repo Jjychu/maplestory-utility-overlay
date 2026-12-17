@@ -350,7 +350,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (_selected.IsReadyCheck)
         {
             // Fixed entries: no rename or remove, and nothing to skip or to limit to a burst.
-            foreach (var name in new[] { "RenameButton", "GlowWhenRow", "BorderWhenRow", "BorderDuringRow", "BorderBurstHosts" })
+            foreach (var name in new[] { "RenameButton", "GlowWhenRow", "BorderWhenRow", "GlowResetRow", "BorderResetRow", "BorderDuringRow", "BorderBurstHosts" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
