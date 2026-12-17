@@ -44,6 +44,8 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 - **Banner settings under App:** move the banner settings to the App section of the settings window.
 - **Boss fight settings under App:** move the boss fight settings to the App section too.
 - **Burst sequence glow order:** after you pop your burst sequence, the icons of its skills glow one after another in an order you set.
+- **Glow through boss cutscenes:** a glow that is showing when a boss cutscene starts stops for the cutscene and comes back when it ends.
+- **Ready skills alert at the boss bar:** skills that are off cooldown and have a skill notifier set alert when the boss bar is first detected.
 - **Boss bind detection:** detect when a boss comes off bind.
 
 ## Requirements
