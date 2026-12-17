@@ -20,7 +20,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can be set to show only during them.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu.
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
-- **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution.
+- **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution, and the icons you have already boxed at another resolution are scaled to the new one, so only the regions need drawing again.
 - **Expanded UI:** if you drag the game window bigger than the game's resolution, you draw the game area once and everything lines up with it.
 - **Edit layout:** drag and resize the widgets and the alert banners where you want them.
 - **Looks:** Dark, MapleStory light or MapleStory dark, under **General > Appearance**.
@@ -64,7 +64,7 @@ The app tells you about new stable releases when it starts, but not about new be
 5. With more than one character, add them with the **⋯** button above the sidebar.
 6. Use **Edit layout** (Home, tray or quick menu) to move and resize the widgets and the banners.
 
-Calibration is needed again if you change resolution or UI scale (watched skills keep working). If you change your quickslot bar's alignment or length, run the quickslot bar setup again.
+Calibration is needed again if you change resolution or UI scale (watched skills keep working), but only for the regions: a buff icon you boxed at another size is scaled to the new one. If the app only barely recognises a scaled icon, it asks whether to box that icon at your size. Boxing an icon yourself always replaces the scaled one. If you change your quickslot bar's alignment or length, run the quickslot bar setup again.
 
 ## If something goes wrong
 
