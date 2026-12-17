@@ -2,7 +2,7 @@
 
 A small Windows overlay for MapleStory (GMS, PC). It provides information on top of the game window, such as a Fatal timer and better notifiers for when a skill is off-cooldown.
 
-> This is an unofficial fan project. It is not made by, endorsed by or affiliated with Nexon. MapleStory is Nexon's game.
+> This is an unofficial fan project. It is not made by, endorsed by or affiliated with Nexon. MapleStory is Nexon's game. Use it at your own risk. The app only reads the screen, but no promises it won't affect your account.
 
 <p align="center">
   <img src="docs/images/hero.gif" width="600" alt="The overlay in game: the Fatal countdown runs out and resets to 30 while stacked &quot;Available&quot; banners, glowing quickslots and a glow along the screen's edges mark skills that are off cooldown.">
@@ -14,10 +14,10 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 
 - **Fatal tracker:** when the Fatal buff appears, shows a 30-second countdown to the next trigger, with optional sound alerts.
 - **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound, a glow around its quickslot and/or a glow around the edges of the screen, in many looks, colours and speeds. Each can be limited to cooldown skips.
-- **Burst and mini burst ready:** pick the quickslot that runs your burst or mini burst and get the same alerts when it is ready. A skill's screen glow can also be limited to while your burst or mini burst buff is showing.
-- **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, sound and optional glow on its quickslot.
-- **Keybind presets:** the skill notifier and summon notifier keep their own set for each keybind preset you use. Switch between them from the quick menu.
-- **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can show only during them.
+- **Burst and mini burst ready:** pick the quickslot with your burst or mini burst sequence and get the same alerts when it is ready. A skill's screen glow can also be limited to while your burst or mini burst buff is showing.
+- **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, and optional sound or glow on its quickslot.
+- **Presets:** the skill notifier and summon notifier keep their own presets. Switch between them from the quick menu.
+- **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can be set to show only during them.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu.
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution.
@@ -37,7 +37,7 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 ## Requirements
 
 - Windows (developed and tested on Windows 11).
-- MapleStory (GMS, PC) in **windowed or borderless** mode. Exclusive fullscreen doesn't work, because the game is minimized as soon as it loses focus.
+- MapleStory (GMS, PC) in **windowed or borderless** mode. Exclusive fullscreen doesn't work, because it isn't treated as a window.
 
 ## Install
 

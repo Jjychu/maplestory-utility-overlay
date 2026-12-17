@@ -1,6 +1,6 @@
 # Manual test checklist: live pipeline (T9)
 
-Run in the real game, windowed or borderless (exclusive fullscreen minimizes the game on focus loss and can't be used).
+Run in the real game, windowed or borderless (exclusive fullscreen isn't treated as a window and the overlay doesn't show over it).
 Start with a calibration saved for the game's current size and UI size (Home: Calibrate), with the Fatal icon boxed
 from a fresh, undarkened icon, a character that can trigger Fatal, and the Fatal module enabled. Turn on
 **Debug view** (General > Troubleshooting) for the checks that mention it: it draws the calibrated regions (blue), the best match for each icon with
