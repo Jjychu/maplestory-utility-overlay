@@ -733,7 +733,7 @@
                 <CheckBox x:Name="ScreenGlowBossOnly" Content="Screen glow" IsChecked="{Binding ScreenGlowSwitch}" IsEnabled="{Binding ScreenGlowSwitchFree}"
                           VerticalAlignment="Center" Margin="0,0,12,0" ToolTipService.ShowOnDisabled="True"
                           ToolTip="Only the watched skills' screen glows wait for a boss fight; their banner, sound and glow still go off anywhere. Always on while Skills is. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights." />
-                <CheckBox x:Name="BurstBossOnly" Content="Burst" IsChecked="{Binding BurstOnlyInBossFights}" VerticalAlignment="Center"
+                <CheckBox x:Name="BurstBossOnly" Content="Burst/Mini" IsChecked="{Binding BurstOnlyInBossFights}" VerticalAlignment="Center"
                           ToolTip="Burst and Mini burst alert only while a boss HP bar is on screen. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights." />
             </StackPanel>
             <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
