@@ -137,6 +137,35 @@ public class BossHpBarDetectorTests
     }
 
     [Fact]
+    public void The_end_wait_is_the_players_choice_within_its_limits()
+    {
+        var tracker = new BossFightTracker { EndAfter = TimeSpan.FromSeconds(8) };
+        Assert.Equal(TimeSpan.FromSeconds(8), tracker.EndAfter);
+        var t = 0.0;
+        for (; t <= 1.0; t += 0.1)
+        {
+            tracker.Update(TimeSpan.FromSeconds(t), barSeen: true, uiHidden: false);
+        }
+        Assert.True(tracker.InFight);
+        var gone = t;
+        var ended = -1.0;
+        for (; t < gone + 10 && ended < 0; t += 0.1)
+        {
+            if (tracker.Update(TimeSpan.FromSeconds(t), barSeen: false, uiHidden: false) == BossFightChange.Ended)
+            {
+                ended = t - gone;
+            }
+        }
+        Assert.InRange(ended, 7.8, 8.2); // the first frame without the bar already counts one step
+
+        tracker.EndAfter = TimeSpan.FromSeconds(1);
+        Assert.Equal(BossFightTracker.MinEndAfter, tracker.EndAfter);
+        tracker.EndAfter = TimeSpan.FromHours(1);
+        Assert.Equal(BossFightTracker.MaxEndAfter, tracker.EndAfter);
+        Assert.Equal(TimeSpan.FromSeconds(20), new BossFightTracker().EndAfter);
+    }
+
+    [Fact]
     public void The_next_phase_bar_continues_the_fight()
     {
         var detector = Detector1080();

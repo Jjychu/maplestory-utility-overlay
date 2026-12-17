@@ -160,6 +160,72 @@ public class BossFightOnlyTests
         Assert.Equal(["Burst ready in 8s"], _alerts.BurstBanner.Banners);
     }
 
+    private WatchedSkill ScreenGlowSkill(string name)
+    {
+        var skill = Skill(name);
+        skill.PlaySound = true;
+        skill.BorderGlow = true;
+        skill.BorderOnSkipOnly = false;
+        return skill;
+    }
+
+    [Fact]
+    public void With_only_the_screen_glow_switch_on_the_other_alerts_go_off_and_the_screen_glow_waits_for_the_fight()
+    {
+        var skill = ScreenGlowSkill("A");
+        Settings.ScreenGlowOnlyInBossFights = true;
+
+        Ready(skill);
+        Assert.Single(_alerts.Banners);
+        Assert.Equal(1, _alerts.Sounds);
+        Assert.Empty(_alerts.Borders);
+
+        FightStarts(1);
+        Assert.Single(_alerts.Borders); // the screen glow it held, and nothing else again
+        Assert.Single(_alerts.Banners);
+        Assert.Equal(1, _alerts.Sounds);
+
+        Ready(skill, 2);
+        Assert.Equal(2, _alerts.Borders.Count);
+    }
+
+    [Fact]
+    public void A_held_screen_glow_is_dropped_when_the_skill_is_used_before_the_fight()
+    {
+        var skill = ScreenGlowSkill("A");
+        Settings.ScreenGlowOnlyInBossFights = true;
+
+        Ready(skill);
+        Publish(new SkillUsed(skill.Id, _clock.Now + TimeSpan.FromSeconds(1)));
+        FightStarts(2);
+
+        Assert.Empty(_alerts.Borders);
+    }
+
+    [Fact]
+    public void The_skills_switch_covers_the_screen_glow_and_the_screen_glow_switch_leaves_burst_alone()
+    {
+        var skill = ScreenGlowSkill("A");
+        Settings.SkillsOnlyInBossFights = true;
+        Assert.True(Settings.ScreenGlowSwitch);
+        Assert.False(Settings.ScreenGlowSwitchFree);
+        Settings.ScreenGlowSwitch = false; // can't be unticked while Skills is on
+        Assert.True(Settings.ScreenGlowSwitch);
+        Assert.False(Settings.ScreenGlowOnlyInBossFights);
+
+        Settings.SkillsOnlyInBossFights = false;
+        Settings.ScreenGlowSwitch = true;
+        Assert.True(Settings.ScreenGlowOnlyInBossFights);
+        WatchBurst();
+        Burst.BorderGlow = true;
+
+        Ready(Burst);
+
+        Assert.Equal(["Burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Single(_alerts.Borders); // the burst's own screen glow follows the Burst switch
+        Assert.NotNull(skill);
+    }
+
     [Fact]
     public void The_test_button_ignores_the_switch()
     {
@@ -179,14 +245,17 @@ public class BossFightOnlyTests
         Assert.True(Settings.SkillsOnlyInBossFights);
         Settings.SkillsOnlyInBossFights = false;
         Settings.BurstOnlyInBossFights = true;
+        Settings.ScreenGlowOnlyInBossFights = true;
 
         Settings.SelectPreset(0);
         Assert.True(Settings.SkillsOnlyInBossFights);
         Assert.False(Settings.BurstOnlyInBossFights);
+        Assert.False(Settings.ScreenGlowOnlyInBossFights);
 
         Settings.SelectPreset(1);
         Assert.False(Settings.SkillsOnlyInBossFights);
         Assert.True(Settings.BurstOnlyInBossFights);
+        Assert.True(Settings.ScreenGlowOnlyInBossFights);
     }
 
     [Fact]
@@ -194,12 +263,14 @@ public class BossFightOnlyTests
     {
         Settings.SkillsOnlyInBossFights = true;
         Settings.BurstOnlyInBossFights = true;
+        Settings.ScreenGlowOnlyInBossFights = true;
 
         var loaded = new SkillNotifierSettings();
         loaded.CopyFrom(_section.Get<SkillNotifierSettings>());
 
         Assert.True(loaded.SkillsOnlyInBossFights);
         Assert.True(loaded.BurstOnlyInBossFights);
+        Assert.True(loaded.ScreenGlowOnlyInBossFights);
     }
 
     [Fact]

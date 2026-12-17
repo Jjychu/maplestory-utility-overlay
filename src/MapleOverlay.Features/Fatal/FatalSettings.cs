@@ -19,7 +19,7 @@ public enum FatalDisplayMode
 }
 
 /// <summary>A choice for the settings view.</summary>
-public sealed record FatalDisplayModeOption(FatalDisplayMode Mode, string Label);
+public sealed record FatalDisplayModeOption(FatalDisplayMode Mode, string Label, string? ToolTip = null);
 
 /// <summary>
 /// The Fatal tracker's settings. The settings view binds to it, the module reacts to changes and saves them
@@ -60,7 +60,8 @@ public sealed class FatalSettings : INotifyPropertyChanged
     [
         new(FatalDisplayMode.AlwaysOn, "Always"),
         new(FatalDisplayMode.HideWhenStopped, "While active"),
-        new(FatalDisplayMode.BossFightsOnly, "Boss fights"),
+        new(FatalDisplayMode.BossFightsOnly, "Boss fights",
+            "Only while a boss HP bar is on screen. How long after the bar goes the fight ends: General > Boss fights."),
     ];
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -10,7 +10,7 @@ public enum BossFightChange
 
 /// <summary>
 /// Turns "is the boss bar on this frame" into a fight that starts and ends. A fight starts once the bar has shown for
-/// <see cref="StartAfter"/> and ends once it has been gone for <see cref="EndAfter"/> of frames on which the game's own
+/// <see cref="StartAfter"/> and ends once it has been gone for <see cref="EndAfter"/> (20 s unless changed) of frames on which the game's own
 /// UI shows: a phase change is a black screen, a cutscene that hides the whole UI, then the next bar, and the UI comes
 /// back a few seconds before the bar does. Time between frames counts at most <see cref="MaxStep"/>, so a minimized
 /// game or a pause in capture doesn't end a fight. One instance lives as long as the app, so rebuilding the detectors
@@ -20,13 +20,26 @@ public enum BossFightChange
 public sealed class BossFightTracker
 {
     public static readonly TimeSpan StartAfter = TimeSpan.FromSeconds(0.5);
-    public static readonly TimeSpan EndAfter = TimeSpan.FromSeconds(20);
+    public static readonly TimeSpan DefaultEndAfter = TimeSpan.FromSeconds(20);
+    public static readonly TimeSpan MinEndAfter = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan MaxEndAfter = TimeSpan.FromSeconds(120);
     public static readonly TimeSpan MaxStep = TimeSpan.FromSeconds(1);
 
     private TimeSpan? _seenSince;
     private TimeSpan? _last;
     private TimeSpan _missing;
     private volatile bool _inFight;
+    private long _endAfterTicks = DefaultEndAfter.Ticks;
+
+    /// <summary>
+    /// How long the bar must be gone (UI showing) before the fight ends: the player's choice, kept between
+    /// <see cref="MinEndAfter"/> and <see cref="MaxEndAfter"/>. May be set from any thread; the next frame uses it.
+    /// </summary>
+    public TimeSpan EndAfter
+    {
+        get => TimeSpan.FromTicks(Interlocked.Read(ref _endAfterTicks));
+        set => Interlocked.Exchange(ref _endAfterTicks, Math.Clamp(value.Ticks, MinEndAfter.Ticks, MaxEndAfter.Ticks));
+    }
 
     /// <summary>True between a <see cref="BossFightChange.Started"/> and the next <see cref="BossFightChange.Ended"/>.</summary>
     public bool InFight => _inFight;

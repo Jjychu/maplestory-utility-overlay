@@ -34,6 +34,7 @@ public partial class FatalSettingsView : UserControl
             {
                 Content = option.Label,
                 Margin = new Thickness(0, 0, 0, 4),
+                ToolTip = option.ToolTip,
             };
             choice.SetResourceReference(StyleProperty, "Segment");
             choice.Checked += (_, _) =>

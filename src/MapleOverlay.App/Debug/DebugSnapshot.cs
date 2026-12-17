@@ -66,7 +66,7 @@ internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyLis
             {
                 var seen = boss.LastSighting;
                 var missing = boss.Tracker.InFight && seen is null
-                    ? string.Create(inv, $", bar gone {boss.Tracker.Missing.TotalSeconds:0} s of {BossFightTracker.EndAfter.TotalSeconds:0}")
+                    ? string.Create(inv, $", bar gone {boss.Tracker.Missing.TotalSeconds:0} s of {boss.Tracker.EndAfter.TotalSeconds:0}")
                     : "";
                 var bar = seen is { } s ? (s.Cue == BossBarCue.RightEnd ? "bar seen (right end)" : "bar seen (portrait)") : "no bar";
                 lines.Add($"Boss fight: {(boss.Tracker.InFight ? "yes" : "no")}, {bar}{missing}{(boss.UiHidden ? ", UI hidden" : "")}");

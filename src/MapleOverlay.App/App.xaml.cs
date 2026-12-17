@@ -132,6 +132,7 @@ public partial class App : Application
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
             () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current);
         _gameWindow = _pipeline.GameWindow;
+        _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
         _quickslots = new QuickslotService(barSettings, calibrationSettings, _profiles, _gameWindow, _screenshots);
@@ -374,7 +375,9 @@ public partial class App : Application
                 },
                 () => SaveDebugScreenshot(null),
                 OpenSettingsFolder),
-            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings));
+            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
+            new BossFightSettingsView(
+                Settings.Global(BossFightSettings.SectionKey), endAfter => _pipeline!.BossFight.EndAfter = endAfter));
     }
 
     private static void OpenSettingsFolder()

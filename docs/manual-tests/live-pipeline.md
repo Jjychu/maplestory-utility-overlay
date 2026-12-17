@@ -266,8 +266,9 @@ Turn on the debug view (General) and watch its "Boss fight" line.
 - [ ] Drag the map window over the portrait: the bar is still seen. Drag another window over the bar's right end only: "bar seen (portrait)".
 - [ ] A phase change: during the cutscene the line says "UI hidden" and the fight stays on; after the cutscene, the fight stays on until the next bar shows (watch "bar gone N s of 20").
 - [ ] Leave the boss (or kill it): the fight ends about 20 s later. A training dummy never starts one.
+- [ ] General > Boss fights: set "Fight ends after" to 8 s; the debug line now says "of 8" and the fight ends about 8 s after the bar goes. It is kept after a restart.
 - [ ] Fatal: set Show to "Boss fights": the icon shows only during the fight.
-- [ ] Skill notifier, "Only in boss fights: Skills" on: outside a boss no skill alerts; a skill that came ready before the fight alerts once when the fight starts; in the fight skills alert as usual. Same with "Burst" for Burst and Mini burst, including their early warnings. Switch keybind preset: each preset keeps its own two switches.
+- [ ] Skill notifier, "Only in boss fights: Skills" on: outside a boss no skill alerts; a skill that came ready before the fight alerts once when the fight starts; in the fight skills alert as usual. Same with "Burst" for Burst and Mini burst, including their early warnings. With only "Screen glow" on, outside a boss the banner, sound and icon glow still go off but the screen glow doesn't, and it shows once at the fight's start. Ticking "Skills" shows "Screen glow" ticked and greyed. Switch keybind preset: each preset keeps its own three boxes.
 - [ ] Cost: with a bar on screen, the debug view's "detectors" milliseconds go up by under 1 ms.
 
 ## Cost

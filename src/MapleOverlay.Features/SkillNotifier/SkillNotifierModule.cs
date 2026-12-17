@@ -188,9 +188,15 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     /// <summary>
     /// Skills that came ready outside a boss fight while set to alert only during one, and haven't been used since
-    /// (key: id; value: whether it was a cooldown skip). They alert once when the next fight starts.
+    /// (key: id). They alert once when the next fight starts: everything, or only the screen glow when that alone
+    /// waited (the rest went off when the skill came ready).
     /// </summary>
-    private readonly Dictionary<string, bool> _held = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Held> _held = new(StringComparer.Ordinal);
+
+    private readonly record struct Held(bool Skipped, bool ScreenGlowOnly);
+
+    /// <summary>A watched skill's screen glow waits for a boss fight (its other alerts don't).</summary>
+    private bool ScreenGlowWaits(WatchedSkill skill) => !_bossFight && !skill.IsReadyCheck && Settings.ScreenGlowWaitsForBossFights;
 
     /// <summary>The skill's alerts wait for a boss fight: its switch is on and no fight is on.</summary>
     private bool WaitsForBossFight(WatchedSkill skill) =>
@@ -201,11 +207,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _bossFight = true;
         var held = _held.ToList();
         _held.Clear();
-        foreach (var (id, skipped) in held)
+        foreach (var (id, wait) in held)
         {
             if (Settings.Find(id) is { Enabled: true } skill)
             {
-                Alert(skill, evt.Timestamp, skipped);
+                Alert(skill, evt.Timestamp, wait.Skipped, wait.ScreenGlowOnly ? "Border" : null);
             }
         }
     }
@@ -436,8 +442,12 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         }
         if (WaitsForBossFight(skill))
         {
-            _held[skill.Id] = evt.Skipped;
+            _held[skill.Id] = new Held(evt.Skipped, ScreenGlowOnly: false);
             return;
+        }
+        if (ScreenGlowWaits(skill) && skill.BorderGlow)
+        {
+            _held[skill.Id] = new Held(evt.Skipped, ScreenGlowOnly: true);
         }
         Alert(skill, evt.Timestamp, evt.Skipped);
     }
@@ -795,7 +805,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             _glowing.Add(skill.Id);
         }
         // The Test button shows the border whatever it is limited to.
-        var borderDue = timestamp is not { } at || ((skipped || !skill.BorderOnSkipOnly) && (skill.IsReadyCheck || InItsBurst(skill, at)));
+        var borderDue = timestamp is not { } at
+            || ((skipped || !skill.BorderOnSkipOnly) && (skill.IsReadyCheck || InItsBurst(skill, at)) && !ScreenGlowWaits(skill));
         if (skill.BorderGlow && borderDue && only is null or "Border")
         {
             // Until used: held to the safety limit and ended when the skill is used. The Test button has no use to wait for.
@@ -1042,7 +1053,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(SkillNotifierSettings.SkillsOnlyInBossFights) or nameof(SkillNotifierSettings.BurstOnlyInBossFights))
+        if (e.PropertyName is nameof(SkillNotifierSettings.SkillsOnlyInBossFights) or nameof(SkillNotifierSettings.BurstOnlyInBossFights)
+            or nameof(SkillNotifierSettings.ScreenGlowOnlyInBossFights))
         {
             _held.Clear(); // only what comes ready from now on waits for a fight
         }
