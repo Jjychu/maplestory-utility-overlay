@@ -13,13 +13,21 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 ## Features
 
 - **Fatal tracker:** when the Fatal buff appears, shows a 30-second countdown to the next trigger, with optional sound alerts.
-- **Keybind presets:** the skill notifier and summon timers keep their own set for each keybind preset you use.
-- **Summon notifier:** warns you a few seconds before Janus, Erda Shower or a class summon runs out, with a banner, sound and optional glow on its quickslot.
-- **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound and/or a glow around its quickslot.
-- **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For the Fatal tracker you draw a few boxes on a screenshot of your game once per resolution.
+- **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound, a glow around its quickslot and/or a glow around the edges of the screen, in many looks, colours and speeds. Each can be limited to cooldown skips.
+- **Burst and mini burst ready:** pick the quickslot that runs your burst or mini burst and get the same alerts when it is ready. A skill's screen glow can also be limited to while your burst or mini burst buff is showing.
+- **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, sound and optional glow on its quickslot.
+- **Keybind presets:** the skill notifier and summon notifier keep their own set for each keybind preset you use.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu.
-- **Quick menu:** press Ctrl + `/` in game to switch characters, turn things on and off or open the app without leaving the game. You can change the key.
-- **Edit layout:** drag and resize the widgets and the alert banner where you want them.
+- **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
+- **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution.
+- **Expanded UI:** if you drag the game window bigger than the game's resolution, you draw the game area once and everything lines up with it.
+- **Edit layout:** drag and resize the widgets and the alert banners where you want them.
+- **Looks:** Dark, MapleStory light or MapleStory dark, under **General > Appearance**.
+
+<p align="center">
+  <img src="docs/images/skill-notifier.png" width="49%" alt="The Skill notifier page in the MapleStory dark look: the quickslot bar with watched skills, burst and mini burst slots marked B and M.">
+  <img src="docs/images/screen-glow.png" width="49%" alt="A skill's Screen glow settings: pattern, motion, colour, when it shows, how long it lasts, strength, fade and only during burst or mini burst.">
+</p>
 
 ### Administrator rights (optional)
 
@@ -34,7 +42,7 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 The current version is a **beta**: some features may not work perfectly.
 
-1. From [MapleOverlay 0.9.0-beta.3](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.3), download `MapleOverlay-0.9.0-beta.3-win-x64.zip`.
+1. From [MapleOverlay 0.9.0-beta.4](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.4), download `MapleOverlay-0.9.0-beta.4-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
@@ -43,17 +51,17 @@ The app tells you about new stable releases when it starts, but not about new be
 ## First-time setup
 
 1. Start the game in windowed or borderless mode, then start `MapleOverlay.exe`. Its icon appears in the system tray.
-2. Click the tray icon to open MapleOverlay. **Home** shows what still needs doing; press **Calibrate** and follow the wizard, drawing boxes on the screenshot of your game. If you can't capture something right now, you can save with boxes missing and add them later.
+2. Click the tray icon to open MapleOverlay. **Home** shows what still needs doing; press **Calibrate** and follow the wizard, drawing boxes on the screenshot of your game. If you can't capture something right now, you can save with boxes missing and add them later. If your game window is bigger than the game's resolution (expanded UI), the app first asks you to draw the game area.
 
-   <img src="docs/images/home.png" width="600" alt="The Home page, showing the game found, calibration ready, the quickslot bar and detection running.">
+   <img src="docs/images/home.png" width="600" alt="The Home page in the MapleStory dark look, showing the game found, calibration ready, the quickslot bar, edit layout and the quick menu key.">
 
 3. Turn features on or off with the switches in the sidebar.
-4. For the skill notifier, open **Skill notifier**, set up the quickslot bar there (check that the boxes over the game sit on your quickslots), then **+ Add skill**.
+4. For the skill notifier, open **Skill notifier**, set up the quickslot bar there (check that the boxes over the game sit on your quickslots), then **+ Add skill**. Press **Burst** or **Mini burst** to pick those slots.
 
    <img src="docs/images/quickslot-setup.png" width="800" alt="Quickslot bar setup: green boxes drawn over the quickslots in game, next to the bar settings in the app.">
 
 5. With more than one character, add them with the **⋯** button above the sidebar.
-6. Use **Edit layout** (Home, tray or quick menu) to move and resize the widgets and the banner.
+6. Use **Edit layout** (Home, tray or quick menu) to move and resize the widgets and the banners.
 
 Calibration is needed again if you change resolution or UI scale (watched skills keep working). If you change your quickslot bar's alignment or length, run the quickslot bar setup again.
 
