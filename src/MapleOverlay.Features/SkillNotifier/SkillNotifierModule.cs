@@ -111,7 +111,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                     [KnownRegions.BuffBar, KnownRegions.BuffFavorites])))
                     .Concat(pictures.Select(r => new IconRequirement(
                         BurstSettings.PictureId(_context?.Character, r.Id == SkillNotifierSettings.MiniBurstReadyId),
-                        r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini burst picture" : "Burst picture",
+                        r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini burst banner icon" : "Burst banner icon",
                         [],
                         "Box the picture to show for it in the settings and the banner",
                         Anywhere: true))));
