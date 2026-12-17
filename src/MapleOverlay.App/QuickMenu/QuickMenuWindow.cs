@@ -642,10 +642,15 @@ internal sealed class QuickMenuWindow : Window
         // The row's entry is looked up each time: a character row's is swapped in place when a preset switches character.
         QuickMenuEntry Current() => _rows.FirstOrDefault(r => r.Button == button).Entry ?? entry;
         button.Click += (_, _) => Pick(Current());
-        if (column == 0)
+        // The pointer picks a row like the arrow keys do (the row takes the highlight, and a character's presets open), but only
+        // once it has moved since the last key: a pointer resting over a row is ignored while the keyboard is in use.
+        button.MouseEnter += (_, _) =>
         {
-            button.MouseEnter += (_, _) => ShowFlyout(Current(), button);
-        }
+            if (_pointer.Moved(PointerNow()) && !button.IsKeyboardFocused)
+            {
+                button.Focus();
+            }
+        };
         button.GotKeyboardFocus += (_, _) =>
         {
             _last[column] = index;
