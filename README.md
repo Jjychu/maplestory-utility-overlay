@@ -5,7 +5,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 > This is an unofficial fan project. It is not made by, endorsed by or affiliated with Nexon. MapleStory is Nexon's game.
 
 <p align="center">
-  <img src="docs/images/hero.gif" width="600" alt="The overlay in game: the Fatal countdown resets to 30 while &quot;Available&quot; banners and glowing quickslots mark skills that are off cooldown.">
+  <img src="docs/images/hero.gif" width="600" alt="The overlay in game: the Fatal countdown runs out and resets to 30 while stacked &quot;Available&quot; banners, glowing quickslots and a glow along the screen's edges mark skills that are off cooldown.">
 </p>
 
 **It only reads the screen.** The overlay takes pictures of the game window and looks for icons. It never reads game memory, never injects into the game, and never sends keys, clicks or macros to it. It is the equivalent of using window capture mode in OBS.
