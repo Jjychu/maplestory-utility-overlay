@@ -122,6 +122,7 @@ internal sealed class QuickMenuWindow : Window
         // Hidden until it is in place: shown first, it would flash where Windows put it, away from the game.
         Cloak(new WindowInteropHelper(this).EnsureHandle(), true);
         _openedAt = Environment.TickCount64;
+        _pointer.Rest(PointerNow()); // wherever the pointer is when the menu appears is ignored until it moves
         Show();
         Activate();
     }
@@ -145,6 +146,7 @@ internal sealed class QuickMenuWindow : Window
         }
         _placed = true;
         CenterOverGame();
+        _pointer.Rest(PointerNow()); // the menu has moved under the pointer
         Cloak(new WindowInteropHelper(this).Handle, false);
         // Start on the current character, so a swap is one arrow press and Enter.
         Select(_rows.OrderByDescending(r => r.Entry.IsChecked && ColumnOf(r.Entry) == 0).First().Button);
@@ -249,6 +251,7 @@ internal sealed class QuickMenuWindow : Window
         _flyoutIndex = -1;
         Content = BuildContent();
         UpdateLayout();
+        _pointer.Rest(PointerNow()); // the rows are new under a pointer that didn't move
         Select(_rows[Math.Clamp(at, 0, _rows.Count - 1)].Button);
     }
 

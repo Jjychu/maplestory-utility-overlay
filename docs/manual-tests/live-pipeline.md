@@ -291,7 +291,7 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 
 - [ ] With the Summon notifier off, the wizard still lists its summon icons as "(feature off)", optional; one can be boxed and saved, and Home doesn't count it as missing.
 
-- [ ] Quick menu: with the pointer resting over the presets, arrowing between characters doesn't highlight the preset under the pointer; moving the pointer does. The same goes for the menu's other rows: the pointer highlights them once it moves.
+- [ ] Quick menu: with the pointer resting over the presets, arrowing between characters doesn't highlight the preset under the pointer; moving the pointer does. The same goes for the menu's other rows: the pointer highlights them once it moves. Opening the menu with the pointer over it doesn't highlight the row under it either.
 
 ## Cost
 
