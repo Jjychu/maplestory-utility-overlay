@@ -29,6 +29,9 @@ public sealed class CountdownReader
 
     private static readonly ConcurrentDictionary<int, ScaledGlyphs> Cache = new();
 
+    /// <summary>How many pixels past each side of an icon of this size <see cref="Read"/> looks.</summary>
+    internal static int SideReach(int iconSize) => (int)Math.Ceiling(2 * (iconSize / (float)CountdownGlyphs.BaseIconSize));
+
     private float[] _map = [];
     private float[] _previous = [];
     private (int Size, int Width, int Height) _previousShape;
@@ -42,7 +45,7 @@ public sealed class CountdownReader
         var scale = glyphs.Scale;
 
         // The rows the text and its outline can be in (a calibrated box may be 2 px off at 1x), one icon wide.
-        var margin = (int)Math.Ceiling(2 * scale);
+        var margin = SideReach(iconSize);
         var left = Math.Max(0, iconX - margin);
         var top = Math.Max(0, iconY + (int)Math.Floor((CountdownGlyphs.Top - 3) * scale));
         var right = Math.Min(frameWidth, iconX + iconSize + margin);

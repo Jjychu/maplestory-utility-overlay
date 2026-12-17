@@ -606,20 +606,28 @@ public partial class App : Application
         var barSettings = settings.Global(QuickslotBarSettings.SectionKey);
         // Read on the capture thread for every frame.
         var hasBar = barSettings.Get<QuickslotBarSettings>().Setup() is not null;
-        _quickslots!.Changed += (_, _) => Volatile.Write(ref hasBar, barSettings.Get<QuickslotBarSettings>().Setup() is not null);
+        var detection = _pipeline!.Controller.Pipeline;
+        // The watcher needs the part of the screen a bar can be in, and capture reads back only what is asked for.
+        detection.ExtraRegions = size => Volatile.Read(ref hasBar) && UiScaleWatcher.Area(size) is { } area ? [area] : [];
+        _quickslots!.Changed += (_, _) =>
+        {
+            Volatile.Write(ref hasBar, barSettings.Get<QuickslotBarSettings>().Setup() is not null);
+            detection.RefreshRegions();
+        };
+        detection.RefreshRegions();
         _pipeline!.FrameCaptured += (_, captured) =>
         {
-            if (!Volatile.Read(ref hasBar) || watcher.Sample(captured) is not { } frame)
+            if (!Volatile.Read(ref hasBar) || watcher.Sample(captured) is not { } sample)
             {
                 return;
             }
             Dispatcher.BeginInvoke(() =>
             {
                 if (barSettings.Get<QuickslotBarSettings>().Setup() is { } bar
-                    && watcher.Look(frame, section.Get<CalibrationSettings>().UiScaleFor(frame.Size, _profiles), bar) is { } uiScale)
+                    && watcher.Look(sample, section.Get<CalibrationSettings>().UiScaleFor(sample.Client, _profiles), bar) is { } uiScale)
                 {
-                    UseUiScale(frame.Size, uiScale);
-                    _recalibration?.Check(frame.Size, askAgain: true);
+                    UseUiScale(sample.Client, uiScale);
+                    _recalibration?.Check(sample.Client, askAgain: true);
                 }
             });
         };

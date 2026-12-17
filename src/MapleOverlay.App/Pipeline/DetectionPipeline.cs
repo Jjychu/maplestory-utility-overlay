@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using MapleOverlay.Calibration;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Vision.Quickslot;
@@ -16,7 +18,10 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     private readonly IEventPublisher _events = events ?? throw new ArgumentNullException(nameof(events));
     private readonly Action<string, Exception> _onError = onError ?? DefaultOnError;
     private readonly HashSet<string> _failing = [];
-    private IDetector[] _detectors = [];
+    private readonly object _planGate = new();
+    private Plan _plan = new([], null);
+    private PixelSize? _client;
+    private Func<PixelSize, IReadOnlyList<ClientRect>>? _extraRegions;
     private long _frames;
     private long _averageTicks;
     private long _lastFrameTicks;
@@ -24,8 +29,33 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     private double _slowestMilliseconds;
     private double _lastMilliseconds;
 
+    /// <summary>The detectors and the client-area rectangles to read for them, swapped together.</summary>
+    private sealed record Plan(IDetector[] Detectors, IReadOnlyList<ClientRect>? Regions);
+
     /// <summary>The detectors that will see the next frame.</summary>
-    public IReadOnlyList<IDetector> Detectors => Volatile.Read(ref _detectors);
+    public IReadOnlyList<IDetector> Detectors => Volatile.Read(ref _plan).Detectors;
+
+    /// <summary>
+    /// What capture has to read back for the current detectors (and <see cref="ExtraRegions"/>), or null for the whole
+    /// client area. Set by <see cref="SetDetectors"/>; the source is told through <see cref="RegionsChanged"/>.
+    /// </summary>
+    public IReadOnlyList<ClientRect>? Regions => Volatile.Read(ref _plan).Regions;
+
+    /// <summary>
+    /// Called (on the thread that changed the detectors) with the rectangles capture should read from now on, null
+    /// for the whole client area. Frames read for an older list are skipped until the first one read for this list.
+    /// </summary>
+    public Action<IReadOnlyList<ClientRect>?>? RegionsChanged { get; set; }
+
+    /// <summary>
+    /// Areas that other frame consumers need besides the detectors (the UI-size watcher), for a client size. Call
+    /// <see cref="RefreshRegions"/> when the answer changes without the detectors changing.
+    /// </summary>
+    public Func<PixelSize, IReadOnlyList<ClientRect>>? ExtraRegions
+    {
+        get => _extraRegions;
+        set => _extraRegions = value;
+    }
 
     /// <summary>Frames processed since the app started (frames with no detectors are not counted).</summary>
     public long FramesProcessed => Interlocked.Read(ref _frames);
@@ -39,10 +69,67 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     /// <summary>The detector that took longest on the last frame and how long (ms). Read on the capture thread.</summary>
     public (string? Id, double Milliseconds) SlowestDetector => (_slowestId, _slowestMilliseconds);
 
-    public void SetDetectors(IEnumerable<IDetector> detectors)
+    /// <param name="detectors">The detectors for the next frames.</param>
+    /// <param name="client">
+    /// The client size they were built for. With it, capture reads back only the rectangles they declare
+    /// (<see cref="IDetector.RegionsOfInterest"/>); without it, the whole client area.
+    /// </param>
+    public void SetDetectors(IEnumerable<IDetector> detectors, PixelSize? client = null)
     {
         ArgumentNullException.ThrowIfNull(detectors);
-        Volatile.Write(ref _detectors, [.. detectors]);
+        lock (_planGate)
+        {
+            _client = client;
+            Apply([.. detectors]);
+        }
+    }
+
+    /// <summary>Works out the rectangles again (the extra areas changed) and tells capture if they differ.</summary>
+    public void RefreshRegions()
+    {
+        lock (_planGate)
+        {
+            Apply(Volatile.Read(ref _plan).Detectors);
+        }
+    }
+
+    // Called with _planGate held. The plan is published before the source hears of it: a frame read for the old
+    // rectangles that is still in flight is skipped by OnFrame instead of being read as if it held the new ones.
+    private void Apply(IDetector[] detectors)
+    {
+        var regions = _client is { } size ? Union(detectors, size) : null;
+        var current = Volatile.Read(ref _plan);
+        if (regions is not null && current.Regions is not null && regions.SequenceEqual(current.Regions))
+        {
+            regions = current.Regions; // the same rectangles: keep the list capture already holds
+        }
+        Volatile.Write(ref _plan, new Plan(detectors, regions));
+        if (!ReferenceEquals(regions, current.Regions))
+        {
+            RegionsChanged?.Invoke(regions);
+        }
+    }
+
+    private IReadOnlyList<ClientRect>? Union(IDetector[] detectors, PixelSize size)
+    {
+        var lists = new List<IReadOnlyList<ClientRect>?>(detectors.Length + 1);
+        foreach (var detector in detectors)
+        {
+            try
+            {
+                lists.Add(detector.RegionsOfInterest);
+            }
+            catch (Exception ex)
+            {
+                _onError(detector.Id, ex);
+                lists.Add(null); // can't say what it reads: capture everything
+            }
+        }
+        if (_extraRegions?.Invoke(size) is { Count: > 0 } extra)
+        {
+            lists.Add(extra);
+        }
+        return ReadRegions.Union(lists, size.Width, size.Height);
     }
 
     /// <summary>
@@ -56,10 +143,11 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     public void OnFrame(CapturedFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        var detectors = Volatile.Read(ref _detectors);
-        if (detectors.Length == 0)
+        var plan = Volatile.Read(ref _plan);
+        var detectors = plan.Detectors;
+        if (detectors.Length == 0 || !frame.IsReadFor(plan.Regions))
         {
-            return;
+            return; // nothing to run, or a frame read for the rectangles before these detectors
         }
 
         Interlocked.Exchange(ref _lastFrameTicks, frame.Timestamp.Ticks);

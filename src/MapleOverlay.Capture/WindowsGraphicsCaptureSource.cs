@@ -14,7 +14,7 @@ namespace MapleOverlay.Capture;
 /// Screen-reading only: it receives the image Windows composes for the window; it never reads game memory,
 /// injects anything or sends input. Use it from one thread (the <see cref="CaptureService"/> thread).
 /// </remarks>
-public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource
+public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IRegionFrameSource
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
 
@@ -28,6 +28,10 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource
     private D3D11Device? _device;
     private GraphicsCaptureSession? _session;
     private byte[] _buffer = [];
+    private IReadOnlyList<ClientRect>? _regions;
+    private IReadOnlyList<ClientRect>? _bufferRegions; // what _buffer holds valid pixels for; null: all of it
+    private ReadLayout? _layout;
+    private IReadOnlyList<ClientRect>? _layoutRegions;
     private long _retryAfter;
     private bool _disposed;
 
@@ -53,6 +57,9 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource
     public nint CapturedWindow => _session?.Handle ?? 0;
 
     public void Suspend() => CloseSession();
+
+    /// <inheritdoc />
+    public void SetRegions(IReadOnlyList<ClientRect>? regions) => Volatile.Write(ref _regions, regions);
 
     public CapturedFrame? TryGetFrame()
     {
@@ -141,9 +148,36 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource
             }
 
             texture = GraphicsCaptureSession.GetTexture(frame);
-            device.ReadRegion(texture, region, ref _buffer);
-            return new CapturedFrame(
-                region.Width, region.Height, region.Width * CapturedFrame.BytesPerPixel, _buffer, _clock.Now);
+            var regions = Volatile.Read(ref _regions);
+            var stride = region.Width * CapturedFrame.BytesPerPixel;
+            if (regions is null)
+            {
+                device.ReadRegion(texture, region, ref _buffer);
+                _bufferRegions = null;
+            }
+            else
+            {
+                // Only the asked-for rectangles: the buffer is the whole client area (so every coordinate stays the
+                // client's), but just those rows are copied over from the GPU. A new list starts from a clean buffer, so
+                // nothing from the old rectangles lingers outside the new ones.
+                var needed = stride * region.Height;
+                if (_buffer.Length != needed)
+                {
+                    _buffer = new byte[needed];
+                }
+                else if (!ReferenceEquals(_bufferRegions, regions))
+                {
+                    Array.Clear(_buffer);
+                }
+                _bufferRegions = regions;
+                if (!ReferenceEquals(_layoutRegions, regions))
+                {
+                    _layout = ReadRegions.Pack(regions);
+                    _layoutRegions = regions;
+                }
+                device.ReadRegions(texture, region, _layout!, _buffer, stride);
+            }
+            return new CapturedFrame(region.Width, region.Height, stride, _buffer, _clock.Now, regions);
         }
         finally
         {

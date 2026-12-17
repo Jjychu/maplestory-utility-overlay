@@ -1,3 +1,4 @@
+using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
@@ -47,6 +48,14 @@ public sealed class CooldownReadyDetector : IDetector
     public CalibrationRequirements CalibrationRequirements { get; } = new(
         [new RegionRequirement(KnownRegions.Quickslots, "Quickslots", IsOptional: true)],
         []);
+
+    /// <summary>
+    /// The watched cells and, for the cover guard, the cells of the whole bar. Read from the current config. The
+    /// cooldown number is read up to <see cref="BuffBar.CountdownReader.SideReach"/> pixels either side of its cell
+    /// (more than the capture margin at larger UI sizes), so the watched cells grow sideways by that much.
+    /// </summary>
+    public IReadOnlyList<ClientRect>? RegionsOfInterest =>
+        QuickslotRegions.Of(_source.Current, cell => BuffBar.CountdownReader.SideReach(cell.Width));
 
     public void Process(CapturedFrame frame, IEventPublisher events)
     {

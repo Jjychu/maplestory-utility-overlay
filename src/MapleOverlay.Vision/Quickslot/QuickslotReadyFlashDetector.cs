@@ -1,3 +1,4 @@
+using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
@@ -75,6 +76,9 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     public CalibrationRequirements CalibrationRequirements { get; } = new(
         [new RegionRequirement(KnownRegions.Quickslots, "Quickslots")],
         []);
+
+    /// <summary>The watched cells and, for the cover guard, the cells of the whole bar. Read from the current config.</summary>
+    public IReadOnlyList<ClientRect>? RegionsOfInterest => QuickslotRegions.Of(_source.Current);
 
     public void Process(CapturedFrame frame, IEventPublisher events)
     {

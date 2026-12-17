@@ -8,7 +8,9 @@ public sealed class CapturedFrame
 {
     public const int BytesPerPixel = 4;
 
-    public CapturedFrame(int width, int height, int stride, ReadOnlyMemory<byte> pixels, TimeSpan timestamp)
+    public CapturedFrame(
+        int width, int height, int stride, ReadOnlyMemory<byte> pixels, TimeSpan timestamp,
+        IReadOnlyList<ClientRect>? readRegions = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -26,6 +28,7 @@ public sealed class CapturedFrame
         Stride = stride;
         Pixels = pixels;
         Timestamp = timestamp;
+        ReadRegions = readRegions;
     }
 
     /// <summary>Width in pixels.</summary>
@@ -42,4 +45,17 @@ public sealed class CapturedFrame
 
     /// <summary>Capture time on the <see cref="IClock.Now"/> timeline.</summary>
     public TimeSpan Timestamp { get; }
+
+    /// <summary>
+    /// The only rectangles of this frame that were read from the screen, or null when the whole frame was. Pixels
+    /// outside them are not valid. The size, stride and coordinates are those of the whole client area either way.
+    /// </summary>
+    public IReadOnlyList<ClientRect>? ReadRegions { get; }
+
+    /// <summary>
+    /// True if the frame holds valid pixels for what was asked of the source: it was read whole, or read for exactly
+    /// the <paramref name="requested"/> list (the same instance). A frame read for an older list is not.
+    /// </summary>
+    public bool IsReadFor(IReadOnlyList<ClientRect>? requested) =>
+        ReadRegions is null || ReferenceEquals(ReadRegions, requested);
 }

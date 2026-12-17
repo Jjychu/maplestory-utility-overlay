@@ -51,9 +51,12 @@ internal sealed class FakeDetectorLoader : IDetectorLoader
     }
 }
 
-internal sealed class FakeDetector(string id, Action<CapturedFrame, IEventPublisher>? onProcess = null) : IDetector
+internal sealed class FakeDetector(
+    string id, Action<CapturedFrame, IEventPublisher>? onProcess = null, Func<IReadOnlyList<MapleOverlay.Core.ClientRect>?>? regions = null) : IDetector
 {
     public string Id { get; } = id;
+
+    public IReadOnlyList<MapleOverlay.Core.ClientRect>? RegionsOfInterest => regions?.Invoke();
 
     public MapleOverlay.Core.Calibration.CalibrationRequirements CalibrationRequirements { get; } = new([], []);
 

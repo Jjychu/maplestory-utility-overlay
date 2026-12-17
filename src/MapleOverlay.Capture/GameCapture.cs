@@ -29,6 +29,12 @@ public sealed class GameCapture : IDisposable
 
     public GameWindowTracker Tracker { get; }
 
+    /// <summary>
+    /// Reads only these client-area rectangles of every frame from now on (null: the whole client area). See
+    /// <see cref="IRegionFrameSource.SetRegions"/>.
+    /// </summary>
+    public void SetRegions(IReadOnlyList<MapleOverlay.Core.ClientRect>? regions) => _source.SetRegions(regions);
+
     public CaptureService Service { get; }
 
     public void Start()

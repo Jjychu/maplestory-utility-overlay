@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
 
+using MapleOverlay.Core;
+using MapleOverlay.Core.Detection;
+
 namespace MapleOverlay.Capture.Interop;
 
 [StructLayout(LayoutKind.Sequential)]
@@ -158,6 +161,84 @@ internal sealed unsafe partial class D3D11Device : IDisposable
         {
             ((delegate* unmanaged<nint, nint, uint, void>)vtbl[ContextUnmap])(_context, _staging, 0);
         }
+    }
+
+    /// <summary>
+    /// Copies several rectangles of a GPU texture (client-area coordinates, the client area starting at
+    /// <paramref name="client"/> in the texture) into one small staging texture, stacked as <paramref name="layout"/> says,
+    /// and then each into <paramref name="frame"/> at its own place (a whole client area, rows
+    /// <paramref name="frameStride"/> bytes apart). One Map, so one wait for the GPU however many rectangles. Pixels of
+    /// <paramref name="frame"/> outside the rectangles are left as they are.
+    /// </summary>
+    public void ReadRegions(nint texture, PixelRect client, ReadLayout layout, byte[] frame, int frameStride)
+    {
+        if (layout.Slices.Count == 0)
+        {
+            return;
+        }
+        EnsureStaging((uint)layout.Width, (uint)layout.Height);
+
+        var vtbl = Com.Vtbl(_context);
+        foreach (var slice in layout.Slices)
+        {
+            var source = ClampToClient(slice.Source, client);
+            if (source.IsEmpty)
+            {
+                continue;
+            }
+            var box = new D3D11Box
+            {
+                Left = (uint)(client.X + source.X),
+                Top = (uint)(client.Y + source.Y),
+                Front = 0,
+                Right = (uint)(client.X + source.Right),
+                Bottom = (uint)(client.Y + source.Bottom),
+                Back = 1,
+            };
+            ((delegate* unmanaged<nint, nint, uint, uint, uint, uint, nint, uint, D3D11Box*, void>)vtbl[ContextCopySubresourceRegion])(
+                _context, _staging, 0, 0, (uint)(slice.AtlasY + source.Y - slice.Source.Y), 0, texture, 0, &box);
+        }
+
+        D3D11MappedSubresource mapped;
+        Com.ThrowIfFailed(
+            ((delegate* unmanaged<nint, nint, uint, int, uint, D3D11MappedSubresource*, int>)vtbl[ContextMap])(
+                _context, _staging, 0, MapRead, 0, &mapped),
+            "ID3D11DeviceContext.Map");
+        try
+        {
+            fixed (byte* destination = frame)
+            {
+                foreach (var slice in layout.Slices)
+                {
+                    var source = ClampToClient(slice.Source, client);
+                    if (source.IsEmpty)
+                    {
+                        continue;
+                    }
+                    var rowBytes = source.Width * 4;
+                    for (var row = 0; row < source.Height; row++)
+                    {
+                        var from = (byte*)mapped.Data + (long)(slice.AtlasY + source.Y - slice.Source.Y + row) * mapped.RowPitch;
+                        var to = destination + (long)(source.Y + row) * frameStride + (long)source.X * 4;
+                        Buffer.MemoryCopy(from, to, rowBytes, rowBytes);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            ((delegate* unmanaged<nint, nint, uint, void>)vtbl[ContextUnmap])(_context, _staging, 0);
+        }
+    }
+
+    // A rectangle asked for at another client size must never reach outside the texture's client area.
+    private static ClientRect ClampToClient(ClientRect rect, PixelRect client)
+    {
+        var left = Math.Max(0, rect.X);
+        var top = Math.Max(0, rect.Y);
+        var right = Math.Min(client.Width, rect.Right);
+        var bottom = Math.Min(client.Height, rect.Bottom);
+        return right <= left || bottom <= top ? default : new ClientRect(left, top, right - left, bottom - top);
     }
 
     public void Dispose()
