@@ -107,6 +107,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             }
         };
         _canvas.ZoomRequested += (_, delta) => ZoomBy(delta > 0 ? 1.25 : 0.8);
+        Closing += OnClosing;
         Closed += (_, _) =>
         {
             _grab?.Cancel();
@@ -115,6 +116,37 @@ internal sealed partial class CalibrationWizardWindow : Window
             StopStream();
             ReleaseRecording();
         };
+    }
+
+    private bool _saved;
+    private bool _discarding;
+
+    /// <summary>What the player picks when closing with unsaved changes: 1 save, 0 discard, -1 keep working. Replaced in tests.</summary>
+    internal Func<int>? AskUnsaved { get; set; }
+
+    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_saved || _discarding || _session is not { } session || !(session.HasChanges || HasProgress))
+        {
+            return;
+        }
+        var choice = AskUnsaved?.Invoke() ?? AppDialog.Choose(
+            "Calibrate", "You have changes that aren't saved. Close without saving them?",
+            "Save", "Discard", "Keep working", owner: this);
+        if (choice == 0)
+        {
+            _discarding = true;
+            return;
+        }
+        if (choice == 1)
+        {
+            Save(close: false); // already closing: if it saved, let the close go on
+            e.Cancel = !_saved;
+        }
+        else
+        {
+            e.Cancel = true; // keep working
+        }
     }
 
     /// <summary>Tells the player something after saving; replaced in tests so no dialog blocks.</summary>
@@ -756,7 +788,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
     }
 
-    private void Save()
+    private void Save(bool close = true)
     {
         if (_session is null)
         {
@@ -770,11 +802,15 @@ internal sealed partial class CalibrationWizardWindow : Window
             var calibration = _settings.Get<CalibrationSettings>();
             calibration.Remember(profile.Key.ClientSize, profile.Key.UiScale);
             _settings.Set(calibration);
+            _saved = true;
             Saved?.Invoke(this, profile);
             Notify($"Saved the calibration for {profile.Key.ClientSize} ({profile.Key.UiScale})."
                 + (missing.Count == 0 ? ""
                     : $"\n\nStill to do: {Names(missing)}. Features that need them stay off until you open calibration again and add them."));
-            Close();
+            if (close)
+            {
+                Close();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CalibrationProfileException or InvalidOperationException)
         {
@@ -917,7 +953,13 @@ internal sealed partial class CalibrationWizardWindow : Window
             Checklist.Children.Add(item);
         }
         // Not in the scrolling list: with many items it would be scrolled out of view.
-        ReviewHost.Content = ChecklistButton(session, session.Steps.Count, "Review and save", session.IsReview ? "Primary" : null);
+        // One click opens the review; on the review the same button saves, so the corner button isn't needed.
+        var review = ChecklistButton(session, session.Steps.Count, session.IsReview ? "Save" : "Review and save", session.IsReview ? "Primary" : null);
+        if (session.IsReview)
+        {
+            review.IsEnabled = session.CanSave && !IsRecording;
+        }
+        ReviewHost.Content = review;
     }
 
     private System.Windows.Controls.Button ChecklistButton(CalibrationSession session, int index, object content, string? style)
@@ -929,6 +971,11 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
         button.Click += (_, _) =>
         {
+            if (session.IsReview && index == session.Steps.Count)
+            {
+                Save();
+                return;
+            }
             session.GoTo(index);
             ErrorText.Text = "";
             Refresh();

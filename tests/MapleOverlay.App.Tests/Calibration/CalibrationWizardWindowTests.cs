@@ -266,6 +266,103 @@ public sealed class CalibrationWizardWindowTests : IDisposable
         });
     }
 
+    private static (CalibrationWizardWindow Window, CalibrationProfileStore Store, List<string> Asked, Func<int> Answer) UnsavedSetup(
+        CalibrationProfileStore store, Func<int> answer)
+    {
+        var window = new CalibrationWizardWindow(store, new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+        window.UseScreenshot(Screenshot(), "Test");
+        window.Notify = _ => { };
+        window.Session!.SetBox(new PixelRect(10, 10, 200, 30));
+        window.Session.Next();
+        window.Session.SetBox(new PixelRect(14, 14, 20, 20));
+        var asked = new List<string>();
+        window.AskUnsaved = () =>
+        {
+            asked.Add("asked");
+            return answer();
+        };
+        return (window, store, asked, answer);
+    }
+
+    [Fact]
+    public void Closing_with_unsaved_changes_asks_and_keep_working_leaves_it_open()
+    {
+        StaThread.Run(() =>
+        {
+            var (window, store, asked, _) = UnsavedSetup(new CalibrationProfileStore(_root), () => -1);
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+
+            window.Close();
+
+            Assert.Single(asked);
+            Assert.False(closed);
+            Assert.Empty(store.ListKeys());
+            window.AskUnsaved = () => 0;
+            window.Close();
+            Assert.True(closed);
+            Assert.Empty(store.ListKeys()); // discarded
+        });
+    }
+
+    [Fact]
+    public void Closing_with_unsaved_changes_can_save_them_first()
+    {
+        StaThread.Run(() =>
+        {
+            var (window, store, asked, _) = UnsavedSetup(new CalibrationProfileStore(_root), () => 1);
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+
+            window.Close();
+
+            Assert.Single(asked);
+            Assert.True(closed);
+            Assert.NotNull(store.Load(new ProfileKey(new PixelSize(320, 180), "default")));
+        });
+    }
+
+    [Fact]
+    public void Closing_without_changes_does_not_ask()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var asked = false;
+            window.AskUnsaved = () =>
+            {
+                asked = true;
+                return 0;
+            };
+
+            window.Close();
+
+            Assert.False(asked);
+        });
+    }
+
+    [Fact]
+    public void The_review_button_opens_the_review_and_a_second_click_on_it_saves()
+    {
+        StaThread.Run(() =>
+        {
+            var (window, store, _, _) = UnsavedSetup(new CalibrationProfileStore(_root), () => 0);
+            var review = (Button)((ContentControl)window.FindName("ReviewHost")).Content;
+            Assert.Equal("Review and save", review.Content);
+
+            review.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Assert.True(window.Session!.IsReview);
+            Assert.Empty(store.ListKeys());
+            var again = (Button)((ContentControl)window.FindName("ReviewHost")).Content;
+            Assert.Equal("Save", again.Content);
+            again.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.NotNull(store.Load(new ProfileKey(new PixelSize(320, 180), "default")));
+        });
+    }
+
     [Fact]
     public void Saves_part_of_a_calibration_and_says_what_is_still_to_do()
     {

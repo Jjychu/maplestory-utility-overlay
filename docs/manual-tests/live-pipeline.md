@@ -286,6 +286,9 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 - [ ] With many items in the list (several summons and icons), "Review and save" stays in view under the list and works without scrolling.
 - [ ] While dragging out a box (an area), the magnifier shows its outline growing; on an icon step it follows the fixed box as it is dragged.
 
+- [ ] The pinned button opens the review on the first click and saves on the second.
+- [ ] Closing the wizard after drawing a box asks Save / Discard / Keep working; each does what it says.
+
 ## Cost
 
 - [ ] Task Manager (or Resource Monitor) with detection running at the default 15 fps: note MapleOverlay's CPU and GPU use and the game's frame rate with and without it. The debug status block shows milliseconds per frame (expected well under 5 ms).

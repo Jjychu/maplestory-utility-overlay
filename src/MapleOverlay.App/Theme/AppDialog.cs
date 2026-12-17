@@ -11,7 +11,7 @@ internal sealed class AppDialog : Window
 {
     private bool _confirmed;
 
-    internal AppDialog(string title, string message, string confirm, string? cancel, bool danger = false)
+    internal AppDialog(string title, string message, string confirm, string? cancel, bool danger = false, string? middle = null)
     {
         Title = title;
         Width = 400;
@@ -33,6 +33,15 @@ internal sealed class AppDialog : Window
         Cancel.IsCancel = cancel is not null;
         Confirm.IsCancel = cancel is null; // Esc closes a plain notice
         Cancel.Click += (_, _) => Close();
+        Middle = middle is null ? null : Button(middle, null);
+        if (Middle is not null)
+        {
+            Middle.Click += (_, _) =>
+            {
+                MiddleChosen = true;
+                Close();
+            };
+        }
 
         Content = new StackPanel
         {
@@ -40,7 +49,7 @@ internal sealed class AppDialog : Window
             Children =
             {
                 new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
-                cancel is null ? Buttons(Confirm) : Buttons(Cancel, Confirm),
+                cancel is null ? Buttons(Confirm) : Middle is null ? Buttons(Cancel, Confirm) : Buttons(Cancel, Middle, Confirm),
             },
         };
         ContentRendered += (_, _) => Activate();
@@ -49,6 +58,21 @@ internal sealed class AppDialog : Window
     internal Button Confirm { get; }
 
     internal Button Cancel { get; }
+
+    /// <summary>An optional third button between the other two.</summary>
+    internal Button? Middle { get; }
+
+    internal bool MiddleChosen { get; private set; }
+
+    /// <summary>
+    /// Shows a three-way question (blocking): 1 is <paramref name="confirm"/> (the default), 0 is <paramref name="middle"/>,
+    /// -1 is <paramref name="cancel"/> (also Esc and closing the window).
+    /// </summary>
+    public static int Choose(string title, string message, string confirm, string middle, string cancel, Window? owner = null)
+    {
+        var dialog = new AppDialog(title, message, confirm, cancel, middle: middle);
+        return Show(dialog, owner) ? 1 : dialog.MiddleChosen ? 0 : -1;
+    }
 
     /// <summary>Shows the question (blocking). True if the player chose <paramref name="confirm"/>.</summary>
     public static bool Ask(
