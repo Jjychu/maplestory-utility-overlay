@@ -163,6 +163,40 @@ public sealed class CalibrationWizardWindowTests : IDisposable
         });
     }
 
+    [Fact]
+    public void An_icon_scaled_from_another_size_is_labelled_scaled_everywhere()
+    {
+        // 640x360 and 320x180 have the same UI scale (1), so the icon is copied across.
+        var store = new CalibrationProfileStore(_root);
+        store.Save(new CalibrationProfile(
+            new ProfileKey(new PixelSize(640, 360), "default"), new PixelSize(4, 4),
+            new Dictionary<string, PixelRect> { [KnownRegions.BuffBar] = new(300, 0, 300, 100) },
+            [new IconTemplate("fatal", "Fatal", [KnownRegions.BuffBar], new PixelRect(310, 10, 4, 4), new TemplateImage(4, 4, new byte[64]))]));
+
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(store, new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var checklist = (StackPanel)window.FindName("Checklist");
+            session.SetBox(new PixelRect(10, 10, 200, 60));
+            session.Next(); // passes over the scaled icon to the review
+            window.Refresh();
+
+            Assert.Equal(["Buff bar: Ready", "Fatal: Scaled", "Review and save"], Rows(checklist));
+            var item = checklist.Children.OfType<Button>().ElementAt(1);
+            Assert.Contains("scaled from your 640x360", (string)item.ToolTip);
+
+            item.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); // go to the icon's own step
+            Assert.EndsWith("(scaled)", ((TextBlock)window.FindName("StepTitle")).Text);
+            Assert.Contains("SCALED: this icon is scaled from your 640x360", ((TextBlock)window.FindName("StepText")).Text);
+
+            session.GoTo(session.Steps.Count);
+            window.Refresh();
+            Assert.Contains("Scaled from your calibrations at other sizes", ((TextBlock)window.FindName("StepText")).Text);
+        });
+    }
+
     private static List<string> Rows(StackPanel checklist) => checklist.Children.OfType<Button>()
         .Select(b => b.Content is DockPanel row
             ? string.Join(": ", row.Children.OfType<TextBlock>().Reverse().Select(t => t.Text))

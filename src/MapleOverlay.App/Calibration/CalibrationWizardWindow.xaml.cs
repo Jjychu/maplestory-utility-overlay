@@ -26,6 +26,7 @@ internal sealed partial class CalibrationWizardWindow : Window
     private CancellationTokenSource? _grab;
     private TemplateImage? _screenshot;
     private CalibrationSession? _session;
+    private Dictionary<string, ScaledIcon> _scaledFrom = [];
     private double? _manualZoom; // null = fit to the window
     private bool _loading;
     private bool _pickedUiScale;
@@ -414,8 +415,8 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
 
         // Icons from the calibrations at other sizes count here, scaled; they stay out of the wizard's way.
-        var scaled = ProfileResolver.ScalableIcons(_store, key).Select(i => i.IconId).ToList();
-        _session = new CalibrationSession(_screenshot, SelectedUiScale, _requirements(), existing, scaled);
+        _scaledFrom = ProfileResolver.ScalableIcons(_store, key).ToDictionary(i => i.IconId, StringComparer.Ordinal);
+        _session = new CalibrationSession(_screenshot, SelectedUiScale, _requirements(), existing, _scaledFrom.Keys);
         StepPanel.Visibility = NavPanel.Visibility = Visibility.Visible;
         if (_session.Steps.Count == 0)
         {
@@ -811,11 +812,13 @@ internal sealed partial class CalibrationWizardWindow : Window
 
         if (session.CurrentStep is { } step)
         {
-            StepTitle.Text = step.Title + (!step.IsOptional ? ""
+            var scaledHere = session.IsScaled(session.CurrentIndex) && _scaledFrom.TryGetValue(step.Id, out var from) ? from : null;
+            StepTitle.Text = step.Title + (scaledHere is not null ? " (scaled)"
+                : !step.IsOptional ? ""
                 : step.Id == KnownRegions.QuickslotGrid ? " (optional, only if preview didn't line up)"
                 : " (optional)");
-            StepText.Text = (session.IsScaled(session.CurrentIndex)
-                ? "This icon is scaled from your calibration at another size, so you can skip it. Box it here for an exact match. "
+            StepText.Text = (scaledHere is not null
+                ? $"SCALED: this icon is scaled from your {Describe(scaledHere.From)} calibration, so you can skip it. Box it here for an exact match. "
                 : "") + step.Instructions;
             TipsText.Text = step.Tips;
             TipsBox.Visibility = Visibility.Visible;
@@ -844,11 +847,23 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             StepText.Text += " Boxes you cleared and didn't redraw keep their saved version.";
         }
+        var scaledNames = Enumerable.Range(0, session.Steps.Count).Where(session.IsScaled).Select(i => session.Steps[i].Title).ToList();
+        if (scaledNames.Count > 0)
+        {
+            StepText.Text += $" Scaled from your calibrations at other sizes (not saved here): {string.Join(", ", scaledNames)}. "
+                + "Click one in the list to box it at this size for an exact match.";
+        }
         ErrorText.Text = string.Join(Environment.NewLine, problems);
         ClearButton.IsEnabled = false;
         NextButton.Content = "Save";
         NextButton.IsEnabled = session.CanSave && !IsRecording;
     }
+
+    /// <summary>A calibration as the player knows it: the size, with the ratio where Default and Ideal differ.</summary>
+    private static string Describe(ProfileKey key) =>
+        UiLayout.UiScalesDiffer(key.ClientSize)
+            ? $"{key.ClientSize} ({(key.UiScale == ProfileResolver.UiScales[1] ? "Ideal" : "Default")} ratio)"
+            : key.ClientSize.ToString();
 
     private static string Names(IEnumerable<CalibrationStep> steps) => string.Join(", ", steps.Select(s => s.Title));
 
@@ -872,7 +887,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             }
             var (word, colour) = session.BoxAt(i) is not null ? ("Ready", "Theme.Ok")
                 : session.KeepsSaved(i) ? ("Saved", "Theme.Muted")
-                : session.IsScaled(i) ? ("Scaled", "Theme.Ok")
+                : session.IsScaled(i) ? ("Scaled", "Theme.Accent")
                 : session.IsSkipped(i) ? ("Skipped", "Theme.Muted")
                 : step.IsOptional ? ("Optional", "Theme.Muted")
                 : ("Missing", "Theme.Warn");
@@ -890,7 +905,9 @@ internal sealed partial class CalibrationWizardWindow : Window
             var item = ChecklistButton(session, i, row, "Plain");
             item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
             item.Padding = new Thickness(7, 2, 7, 2);
-            item.ToolTip = step.Title;
+            item.ToolTip = session.IsScaled(i) && _scaledFrom.TryGetValue(step.Id, out var scaledFrom)
+                ? $"{step.Title}: scaled from your {Describe(scaledFrom.From)} calibration. Click to box it here for an exact match."
+                : step.Title;
             if (i == session.CurrentIndex)
             {
                 item.SetResourceReference(BackgroundProperty, "Theme.AccentSoft");
