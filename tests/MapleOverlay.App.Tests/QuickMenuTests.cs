@@ -80,7 +80,7 @@ public sealed class QuickMenuTests
         Assert.Contains(entries, e => e.Text == "Calibrate" && !e.ReturnsToGame);
     }
 
-    private sealed class NoView : IOverlayView
+    internal sealed class NoView : IOverlayView
     {
         public event EventHandler<WidgetMovedEventArgs>? WidgetMoved { add { } remove { } }
 

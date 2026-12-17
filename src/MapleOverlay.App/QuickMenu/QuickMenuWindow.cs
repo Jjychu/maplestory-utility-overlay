@@ -28,6 +28,20 @@ internal sealed class QuickMenuWindow : Window
     private readonly DispatcherTimer _holdTimer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(10) };
     private bool _placed;
     private long _openedAt;
+    // The presets of one character, to the left of its row. The menu keeps keyboard focus; the flyout's highlighted row
+    // is drawn by hand, so ← steps into it and → back out.
+    // Placed by hand (Custom): with Windows' right-handed menu setting, PlacementMode.Left opens on the right.
+    private readonly System.Windows.Controls.Primitives.Popup _flyout = new()
+    {
+        Placement = System.Windows.Controls.Primitives.PlacementMode.Custom,
+        AllowsTransparency = true,
+        StaysOpen = true,
+        Focusable = false,
+    };
+    private QuickMenuEntry? _flyoutOwner;
+    private readonly List<(Button Button, PresetGroup Group, int Index)> _flyoutRows = [];
+    private double _flyoutTop; // the flyout's top, relative to the menu's top, in device-independent pixels
+    private int _flyoutIndex = -1; // the row picked by the keyboard; -1 while the keyboard is in the menu itself
 
     // Keys pressed this soon after opening were meant for the game (the player was still mashing a skill).
     private const int ShortcutDelayMs = 250;
@@ -85,7 +99,20 @@ internal sealed class QuickMenuWindow : Window
             }
         };
         _holdTimer.Tick += (_, _) => MoveHeld();
-        Closed += (_, _) => _holdTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _holdTimer.Stop();
+            _flyout.IsOpen = false;
+        };
+        LocationChanged += (_, _) => PlaceFlyout();
+        _flyout.CustomPopupPlacementCallback = (popup, target, _) =>
+        {
+            // The sizes come in device pixels; the offsets were worked out in device-independent ones.
+            var scale = Content is FrameworkElement root && root.ActualWidth > 0 ? target.Width / root.ActualWidth : 1;
+            return [new System.Windows.Controls.Primitives.CustomPopupPlacement(
+                new Point(-popup.Width - 4 * scale, _flyoutTop * scale),
+                System.Windows.Controls.Primitives.PopupPrimaryAxis.None)];
+        };
         Deactivated += (_, _) => Dispatcher.BeginInvoke(CloseOnce);
     }
 
@@ -136,7 +163,25 @@ internal sealed class QuickMenuWindow : Window
 
     private void Arrow(Key key)
     {
+        if (_flyoutIndex >= 0)
+        {
+            if (key is Key.Up or Key.Down)
+            {
+                HighlightPreset(Move(_flyoutIndex, key == Key.Down ? 1 : -1, _flyoutRows.Count));
+            }
+            else if (key == Key.Right)
+            {
+                HighlightPreset(-1);
+            }
+            return;
+        }
         var focused = _rows.FirstOrDefault(r => r.Button.IsKeyboardFocused);
+        if (key == Key.Left && focused.Entry is { Presets.Count: > 0 } && ColumnOf(focused.Entry) == 0)
+        {
+            ShowFlyout(focused.Entry, focused.Button);
+            HighlightPreset(Math.Max(0, _flyoutRows.FindIndex(r => r.Index == r.Group.Active)));
+            return;
+        }
         var column = focused.Entry is null ? 0 : ColumnOf(focused.Entry);
         if (key is Key.Left or Key.Right)
         {
@@ -183,9 +228,7 @@ internal sealed class QuickMenuWindow : Window
         {
             var at = _rows.FindIndex(r => r.Entry == entry);
             entry.Run();
-            Content = BuildContent();
-            UpdateLayout();
-            Select(_rows[Math.Clamp(at, 0, _rows.Count - 1)].Button);
+            Rebuild(at);
         }
         else if (entry.ReturnsToGame)
         {
@@ -197,6 +240,203 @@ internal sealed class QuickMenuWindow : Window
             entry.Run(); // while we are still in front, so the new window can take focus
             CloseOnce();
         }
+    }
+
+    private void Rebuild(int at)
+    {
+        // Left open: the row focused next fills it again, or hides it if that row has no presets.
+        _flyoutOwner = null;
+        _flyoutIndex = -1;
+        Content = BuildContent();
+        UpdateLayout();
+        Select(_rows[Math.Clamp(at, 0, _rows.Count - 1)].Button);
+    }
+
+    // A preset in the flyout: switches to its character too. The menu stays open, so the skill and the summon preset
+    // can both be changed. The flyout is updated in place rather than closed and opened again (which flickers), and the
+    // menu is redrawn only when the character changed, which is all it shows.
+    private void PickPreset(int row)
+    {
+        if (_closing || _flyoutOwner is not { } character || row < 0 || row >= _flyoutRows.Count)
+        {
+            return;
+        }
+        var keyboard = _flyoutIndex >= 0;
+        var (_, group, index) = _flyoutRows[row];
+        var place = _rows.Where(r => ColumnOf(r.Entry) == 0).ToList().FindIndex(r => r.Entry == character);
+        group.Select(index);
+        IReadOnlyList<PresetGroup> groups;
+        if (character.IsChecked)
+        {
+            // Read again from the settings, so every feature's mark is what is really in use.
+            groups = _build().Where(e => ColumnOf(e) == 0).ElementAtOrDefault(place)?.Presets ?? [];
+        }
+        else
+        {
+            // The character changed: only the characters' "Active" marks move, in place. Redrawing the menu flickers.
+            var fresh = _build().Where(e => ColumnOf(e) == 0).ToList();
+            var at = 0;
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                if (ColumnOf(_rows[i].Entry) != 0 || at >= fresh.Count)
+                {
+                    continue;
+                }
+                var (_, button) = _rows[i];
+                _rows[i] = (fresh[at], button);
+                if (button.Tag is RowText { Mark: { } mark })
+                {
+                    mark.Text = fresh[at].IsChecked ? "Active" : "";
+                }
+                at++;
+            }
+            var owner = _rows.FirstOrDefault(r => ColumnOf(r.Entry) == 0 && r.Button == (Button?)_flyout.Tag);
+            _flyoutOwner = owner.Entry;
+            groups = owner.Entry?.Presets ?? [];
+        }
+        UpdateFlyout(groups);
+        if (keyboard)
+        {
+            HighlightPreset(Math.Min(row, _flyoutRows.Count - 1));
+        }
+    }
+
+    // Changes the open flyout's names and marks in place when it has the same rows: swapping the contents of the
+    // see-through popup window can show a frame of garbage, and closing and opening it flickers.
+    private void UpdateFlyout(IReadOnlyList<PresetGroup> groups)
+    {
+        var shape = groups.SelectMany(g => g.Names.Select((_, i) => (g.Title, i))).ToList();
+        if (_flyout.Child is null || shape.Count != _flyoutRows.Count
+            || !shape.Select(x => x.Title).SequenceEqual(_flyoutRows.Select(r => r.Group.Title)))
+        {
+            FillFlyout(groups);
+            return;
+        }
+        var at = 0;
+        foreach (var group in groups)
+        {
+            for (var i = 0; i < group.Names.Count; i++, at++)
+            {
+                var button = _flyoutRows[at].Button;
+                _flyoutRows[at] = (button, group, i);
+                if (button.Tag is RowText text)
+                {
+                    text.Name.Text = group.Names[i];
+                    if (text.Mark is { } mark)
+                    {
+                        mark.Text = i == group.Active ? "Active" : "";
+                    }
+                }
+            }
+        }
+        _flyoutIndex = -1;
+        HighlightPreset(-1);
+        PlaceFlyout();
+    }
+
+    // Swaps the open flyout's rows for new ones.
+    private void FillFlyout(IReadOnlyList<PresetGroup> groups)
+    {
+        _flyoutRows.Clear();
+        _flyoutIndex = -1;
+        var buttons = new List<(Button, PresetGroup, int)>();
+        _flyout.Child = Flyout(groups, PickPreset, HighlightPreset, buttons);
+        _flyoutRows.AddRange(buttons);
+        PlaceFlyout();
+    }
+
+    private void ShowFlyout(QuickMenuEntry character, Button row)
+    {
+        if (character.Presets.Count == 0)
+        {
+            HideFlyout();
+            return;
+        }
+        // Again once the list has scrolled the row into view.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, PlaceFlyout);
+        if (_flyoutOwner == character && _flyout.IsOpen)
+        {
+            return;
+        }
+        _flyoutOwner = character;
+        _flyout.PlacementTarget = (UIElement)Content;
+        _flyout.Tag = row;
+        UpdateFlyout(character.Presets); // in place when moving between characters, so it doesn't flicker
+        _flyout.IsOpen = true;
+    }
+
+    // Just outside the menu's left edge, its first preset level with the character's row, like a submenu.
+    private void PlaceFlyout()
+    {
+        if (_flyout.Tag is Button row && Content is UIElement root && row.IsDescendantOf(root)
+            && _flyout.Child is FrameworkElement panel && _flyoutRows.Count > 0)
+        {
+            panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            panel.Arrange(new Rect(panel.DesiredSize));
+            var top = row.TranslatePoint(new Point(0, 0), root).Y
+                - _flyoutRows[0].Button.TranslatePoint(new Point(0, 0), panel).Y;
+            var moved = Math.Abs(top - _flyoutTop) > 0.1;
+            _flyoutTop = top;
+            if (_flyout.IsOpen && moved)
+            {
+                _flyout.HorizontalOffset = _flyout.HorizontalOffset == 0 ? 0.01 : 0; // makes an open popup place itself again
+            }
+        }
+    }
+
+    private void HideFlyout()
+    {
+        _flyout.IsOpen = false;
+        _flyout.Child = null;
+        _flyoutOwner = null;
+        _flyoutRows.Clear();
+        _flyoutIndex = -1;
+    }
+
+    private void HighlightPreset(int index)
+    {
+        _flyoutIndex = index;
+        for (var i = 0; i < _flyoutRows.Count; i++)
+        {
+            _flyoutRows[i].Button.Background = i == index ? Soft : Brushes.Transparent;
+            _flyoutRows[i].Button.BorderBrush = i == index ? SelectedLine : Brushes.Transparent;
+        }
+    }
+
+    /// <summary>
+    /// The flyout's panel: per feature, a heading and one row per preset, "Active" beside the one the character uses.
+    /// <paramref name="pick"/> and <paramref name="hover"/> get the row's place in <paramref name="rows"/>.
+    /// </summary>
+    internal static FrameworkElement Flyout(
+        IReadOnlyList<PresetGroup> groups, Action<int> pick, Action<int> hover, List<(Button, PresetGroup, int)> rows)
+    {
+        var list = new StackPanel { Margin = new Thickness(6, 0, 6, 6) };
+        foreach (var group in groups)
+        {
+            list.Children.Add(Header(group.Title));
+            for (var i = 0; i < group.Names.Count; i++)
+            {
+                var row = rows.Count;
+                var button = Row(
+                    new QuickMenuEntry(group.Title, group.Names[i], null, () => { }, i == group.Active),
+                    () => { }, gutter: false);
+                button.Focusable = false;
+                button.Click += (_, _) => pick(row);
+                button.MouseEnter += (_, _) => hover(row);
+                rows.Add((button, group, i));
+                list.Children.Add(button);
+            }
+        }
+        return new Border
+        {
+            Background = Back,
+            BorderBrush = Line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            MinWidth = 150,
+            MaxWidth = 220,
+            Child = list,
+        };
     }
 
     // A feature's settings page, from S or the row's gear button.
@@ -270,6 +510,11 @@ internal sealed class QuickMenuWindow : Window
         {
             return;
         }
+        if (picks && _flyoutIndex >= 0)
+        {
+            PickPreset(_flyoutIndex);
+            return;
+        }
         var row = picks
             ? _rows.FirstOrDefault(r => r.Button.IsKeyboardFocused)
             : _rows.FirstOrDefault(r => r.Entry.Shortcut == typed);
@@ -314,7 +559,7 @@ internal sealed class QuickMenuWindow : Window
         panel.Children.Add(columns);
         panel.Children.Add(new TextBlock
         {
-            Text = $"← → column, ↑ ↓ move, Enter picks, S or the gear opens a feature's settings. Esc or {_hotkey.Describe()} closes.",
+            Text = $"← → column (← on a character opens its presets), ↑ ↓ move, Enter picks, S or the gear opens a feature's settings. Esc or {_hotkey.Describe()} closes.",
             Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 10, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), Child = panel };
@@ -382,10 +627,24 @@ internal sealed class QuickMenuWindow : Window
         var button = Row(entry, () => OpenSettings(entry));
         var column = ColumnOf(entry);
         var index = _rows.Count(r => ColumnOf(r.Entry) == column);
-        button.Click += (_, _) => Pick(entry);
+        // The row's entry is looked up each time: a character row's is swapped in place when a preset switches character.
+        QuickMenuEntry Current() => _rows.FirstOrDefault(r => r.Button == button).Entry ?? entry;
+        button.Click += (_, _) => Pick(Current());
+        if (column == 0)
+        {
+            button.MouseEnter += (_, _) => ShowFlyout(Current(), button);
+        }
         button.GotKeyboardFocus += (_, _) =>
         {
             _last[column] = index;
+            if (column == 0)
+            {
+                ShowFlyout(Current(), button);
+            }
+            else
+            {
+                HideFlyout();
+            }
             button.Background = Soft;
             button.BorderBrush = SelectedLine;
         };
@@ -398,12 +657,16 @@ internal sealed class QuickMenuWindow : Window
         return button;
     }
 
-    private static Button Row(QuickMenuEntry entry, Action openSettings)
+    /// <param name="gutter">Leaves room on the left for the number keys, so the menu's rows line up.</param>
+    private static Button Row(QuickMenuEntry entry, Action openSettings, bool gutter = true)
     {
         var row = new DockPanel();
-        var shortcut = new TextBlock { Text = entry.Shortcut?.ToString() ?? "", Width = 18, Foreground = Muted };
-        DockPanel.SetDock(shortcut, Dock.Left);
-        row.Children.Add(shortcut);
+        if (gutter)
+        {
+            var shortcut = new TextBlock { Text = entry.Shortcut?.ToString() ?? "", Width = 18, Foreground = Muted };
+            DockPanel.SetDock(shortcut, Dock.Left);
+            row.Children.Add(shortcut);
+        }
         var state = entry.IsSwitch ? Switch(entry.IsChecked) : new TextBlock
         {
             Text = entry.IsChecked ? "Active" : "",
@@ -420,14 +683,16 @@ internal sealed class QuickMenuWindow : Window
             DockPanel.SetDock(gear, Dock.Right);
             row.Children.Add(gear);
         }
-        row.Children.Add(new TextBlock
+        var name = new TextBlock
         {
             Text = entry.Text,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Foreground = entry.IsWarning ? Warn : Fore,
-        });
+        };
+        row.Children.Add(name);
         return new Button
         {
+            Tag = new RowText(name, state as TextBlock),
             Content = row,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(6, 4, 6, 4),
@@ -438,6 +703,9 @@ internal sealed class QuickMenuWindow : Window
             Template = RowTemplate(),
         };
     }
+
+    /// <summary>A row's name and its "Active" mark (null for a switch), so the flyout can change them in place.</summary>
+    private sealed record RowText(TextBlock Name, TextBlock? Mark);
 
     // The gear beside a feature's switch: opens its settings page, like S. Not focusable, so the arrows skip it; its click
     // is handled here so the row under it doesn't toggle the feature too.
