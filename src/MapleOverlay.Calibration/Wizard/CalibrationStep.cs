@@ -94,8 +94,9 @@ public static class CalibrationSteps
                 $"Click the {icon.DisplayName}{(icon.DisplayName.EndsWith(" icon", StringComparison.Ordinal) ? "" : " icon")}, "
                     + (icon.Anywhere ? "anywhere on the screen." : $"inside the {places}.")
                     + (fatal ? " Too quick to screenshot? Use \"Record\"." : "")
-                    + (icon.Hint is { } hint ? " " + hint : ""),
-                IsOptional: false,
+                    + (icon.Hint is { } hint ? " " + hint : "")
+                    + (icon.IsOptional ? " Optional: press Skip to leave it out." : ""),
+                icon.IsOptional,
                 icon.SearchRegionIds,
                 IconBoxAdvice + " " + FreshIconAdvice + (fatal ? " " + FatalCenterHint + " " + FatalRecordHint : "")
                     + (icon.Tips is { } tips ? " " + tips : ""),

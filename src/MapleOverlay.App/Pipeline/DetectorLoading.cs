@@ -148,11 +148,11 @@ internal static class DetectorFactory
                         icon.Bgra.Span, icon.Width, icon.Height, effective - QuickslotWatchConfig.DefaultRearmMargin)
                     : null;
                 cells.Add(new WatchedQuickslotCell(
-                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level));
+                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level, watch.ReadsCooldown));
             }
             else if (boxed.TryGetValue(watch.SkillId, out var cell))
             {
-                cells.Add(cell);
+                cells.Add(cell with { ReadsCooldown = watch.ReadsCooldown });
             }
         }
         return new QuickslotWatchConfig(

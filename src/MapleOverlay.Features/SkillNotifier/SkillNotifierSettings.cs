@@ -78,6 +78,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private GlowStyle? _glowStyle;
     private bool _glowUntilUsed;
     private bool _glowOnSkipOnly;
+    private bool _resetsMidCooldown;
     private bool _borderGlow;
     private bool _borderOnSkipOnly = true;
     private string _borderColor = AlertColor.DefaultGlow.ToHex();
@@ -724,6 +725,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         GlowUntilUsedSeconds = from.GlowUntilUsedSeconds;
         GlowUntilUsed = from.GlowUntilUsed;
         GlowOnSkipOnly = from.GlowOnSkipOnly;
+        ResetsMidCooldown = from.ResetsMidCooldown;
         BorderGlow = from.BorderGlow;
         BorderOnSkipOnly = from.BorderOnSkipOnly;
         BorderColor = from.BorderColor;
@@ -757,9 +759,9 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         "Sound" => string.Join("|", SoundPath, SoundVolume, string.Join(",", SoundLeads), WarnSoundPath, WarnSoundVolume,
             TickSound, TickSoundPath, TickSoundVolume),
         "Glow" => string.Join("|", GlowColor, GlowStyle, HasOwnGlow, GlowMilliseconds, GlowIntensity,
-            GlowStopFadeMilliseconds, GlowSpeedPercent, GlowUntilUsedSeconds, GlowUntilUsed, GlowOnSkipOnly, GlowLeadSeconds, GlowWithEarly,
+            GlowStopFadeMilliseconds, GlowSpeedPercent, GlowUntilUsedSeconds, GlowUntilUsed, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
             _earlyLook?.TabSignature("Glow")),
-        _ => string.Join("|", BorderOnSkipOnly, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
+        _ => string.Join("|", BorderOnSkipOnly, ResetsMidCooldown, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
             BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderUntilUsed, BorderUntilUsedSeconds, BorderInBurst, BorderInMiniBurst,
             BorderLeadSeconds, BorderWithEarly, _earlyLook?.TabSignature("Border")),
     };
@@ -794,6 +796,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 GlowUntilUsedSeconds = from.GlowUntilUsedSeconds;
                 GlowUntilUsed = from.GlowUntilUsed;
                 GlowOnSkipOnly = from.GlowOnSkipOnly;
+                ResetsMidCooldown = from.ResetsMidCooldown; // shown on both the Glow and Screen glow tabs
                 GlowLeadSeconds = from.GlowLeadSeconds;
                 GlowWithEarly = from.GlowWithEarly;
                 if (!_isEarlyLook && from._earlyLook is { } earlyGlow)
@@ -803,6 +806,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 break;
             default:
                 BorderOnSkipOnly = from.BorderOnSkipOnly;
+                ResetsMidCooldown = from.ResetsMidCooldown;
                 BorderColor = from.BorderColor;
                 BorderIntensity = from.BorderIntensity;
                 BorderMilliseconds = from.BorderMilliseconds;
@@ -856,6 +860,16 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     {
         get => _glowOnSkipOnly;
         set => Set(ref _glowOnSkipOnly, value);
+    }
+
+    /// <summary>
+    /// The skill's cooldown can reset some time after it is used (not only right away): its cooldown number is read, so
+    /// such a reset counts as a skip for "Skips only". Off by default, as reading the number costs a little CPU.
+    /// </summary>
+    public bool ResetsMidCooldown
+    {
+        get => _resetsMidCooldown;
+        set => Set(ref _resetsMidCooldown, value);
     }
 
     /// <summary>The skill's quickslot slot, or null while none is picked.</summary>

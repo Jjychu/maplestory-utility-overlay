@@ -85,7 +85,7 @@ public sealed class CalibrationProfile
 
     /// <summary>
     /// What <paramref name="requirements"/> asks for that this profile lacks: required regions and icons.
-    /// Skipped optional regions are not gaps.
+    /// Skipped optional regions and icons are not gaps.
     /// </summary>
     public CalibrationGaps FindGaps(CalibrationRequirements requirements)
     {
@@ -94,7 +94,7 @@ public sealed class CalibrationProfile
             .Where(r => !r.IsOptional && !_regions.ContainsKey(r.RegionId))
             .ToArray();
         var missingIcons = requirements.Icons
-            .Where(i => !_templatesById.ContainsKey(i.IconId))
+            .Where(i => !i.IsOptional && !_templatesById.ContainsKey(i.IconId))
             .ToArray();
         return new CalibrationGaps(missingRegions, missingIcons);
     }

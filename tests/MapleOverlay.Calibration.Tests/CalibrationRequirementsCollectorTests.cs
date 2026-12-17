@@ -58,6 +58,17 @@ public class CalibrationRequirementsCollectorTests
     }
 
     [Fact]
+    public void Shared_icon_is_required_if_any_set_requires_it()
+    {
+        var optional = new IconRequirement("pic", "Picture", [], Anywhere: true, IsOptional: true);
+
+        Assert.True(Assert.Single(CalibrationRequirementsCollector.Merge(
+            [new CalibrationRequirements([], [optional]), new CalibrationRequirements([], [optional])]).Icons).IsOptional);
+        Assert.False(Assert.Single(CalibrationRequirementsCollector.Merge(
+            [new CalibrationRequirements([], [optional]), new CalibrationRequirements([], [optional with { IsOptional = false }])]).Icons).IsOptional);
+    }
+
+    [Fact]
     public void Shared_icon_is_searched_in_the_union_of_regions()
     {
         var a = new CalibrationRequirements([BuffBar], [new IconRequirement("fatal", "Fatal", [KnownRegions.BuffBar])]);

@@ -38,7 +38,7 @@ internal static class HomeStatus
             // Only ever drawn where the computed quickslot grid doesn't line up: not worth listing.
             .Where(r => r.RegionId != KnownRegions.QuickslotGrid)
             .Select(r => new CalibrationItem(Short(r.DisplayName), profile?.Regions.ContainsKey(r.RegionId) == true, r.IsOptional))
-            .Concat(requirements.Icons.Select(i => new CalibrationItem(Short(i.DisplayName), profile?.FindTemplate(i.IconId) is not null, false)))
+            .Concat(requirements.Icons.Select(i => new CalibrationItem(Short(i.DisplayName), profile?.FindTemplate(i.IconId) is not null, i.IsOptional)))
             .ToList();
         if (!check.NeedsCalibration)
         {
