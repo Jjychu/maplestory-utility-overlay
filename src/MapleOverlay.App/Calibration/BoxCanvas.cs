@@ -32,6 +32,9 @@ internal sealed class BoxCanvas : FrameworkElement
         FocusVisualStyle = null;
     }
 
+    /// <summary>The box being dragged out right now (region steps), in screenshot pixels; null when none.</summary>
+    public PixelRect? DraftBox => _dragBox;
+
     /// <summary>True on an icon step: the mouse places and drags the box (raising pixel events) instead of drawing one.</summary>
     public bool FixedMode { get; set; }
 
@@ -147,7 +150,7 @@ internal sealed class BoxCanvas : FrameworkElement
         }
         var p = e.GetPosition(this);
         var pixel = mapper.ToPixel(p.X, p.Y);
-        PixelHovered?.Invoke(this, pixel);
+        // The drag first, then the hover, so whatever follows the pointer (the magnifier) sees the box as it is now.
         if (_dragStart is { } start)
         {
             if (FixedMode)
@@ -160,6 +163,7 @@ internal sealed class BoxCanvas : FrameworkElement
                 InvalidateVisual();
             }
         }
+        PixelHovered?.Invoke(this, pixel);
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

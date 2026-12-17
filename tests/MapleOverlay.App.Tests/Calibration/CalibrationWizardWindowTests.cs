@@ -123,7 +123,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             session.SetBox(new PixelRect(10, 10, 200, 60));
             session.Next();
             window.Refresh();
-            Assert.Equal(["Buff bar: Ready", "Fatal: Missing", "Review and save"], Rows(checklist));
+            Assert.Equal(["Buff bar: Ready", "Fatal: Missing"], Rows(checklist));
 
             checklist.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
@@ -164,6 +164,27 @@ public sealed class CalibrationWizardWindowTests : IDisposable
     }
 
     [Fact]
+    public void Review_and_save_stays_outside_the_scrolling_list_and_opens_the_review()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            var checklist = (StackPanel)window.FindName("Checklist");
+
+            var review = Assert.IsType<Button>(((ContentControl)window.FindName("ReviewHost")).Content);
+
+            Assert.Equal("Review and save", review.Content);
+            Assert.DoesNotContain(review, checklist.Children.OfType<Button>()); // not scrolled away with the items
+            Assert.False(session.IsReview);
+            review.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.True(session.IsReview);
+        });
+    }
+
+    [Fact]
     public void An_icon_scaled_from_another_size_is_labelled_scaled_everywhere()
     {
         // 640x360 and 320x180 have the same UI scale (1), so the icon is copied across.
@@ -183,7 +204,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             session.Next(); // passes over the scaled icon to the review
             window.Refresh();
 
-            Assert.Equal(["Buff bar: Ready", "Fatal: Scaled", "Review and save"], Rows(checklist));
+            Assert.Equal(["Buff bar: Ready", "Fatal: Scaled"], Rows(checklist));
             var item = checklist.Children.OfType<Button>().ElementAt(1);
             Assert.Contains("scaled from your 640x360", (string)item.ToolTip);
 

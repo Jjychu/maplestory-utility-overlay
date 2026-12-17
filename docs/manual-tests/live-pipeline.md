@@ -281,6 +281,11 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 - [ ] If the scaled icon is recognised only barely (Debug view: its score stays under 0.85 while the buff shows), after about 2 s in view the app asks once whether to calibrate it at this size; "Not now" doesn't ask again this run; "Don't ask again for this resolution" silences the size.
 - [ ] At two sizes with the same UI scale (for example 1280x720 and 1366x768) the icon works with no scaling at all (the picture is copied).
 
+## Calibration wizard layout
+
+- [ ] With many items in the list (several summons and icons), "Review and save" stays in view under the list and works without scrolling.
+- [ ] While dragging out a box (an area), the magnifier shows its outline growing; on an icon step it follows the fixed box as it is dragged.
+
 ## Cost
 
 - [ ] Task Manager (or Resource Monitor) with detection running at the default 15 fps: note MapleOverlay's CPU and GPU use and the game's frame rate with and without it. The debug status block shows milliseconds per frame (expected well under 5 ms).

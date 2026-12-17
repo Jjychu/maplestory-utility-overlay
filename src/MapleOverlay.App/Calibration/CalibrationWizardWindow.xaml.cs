@@ -676,7 +676,8 @@ internal sealed partial class CalibrationWizardWindow : Window
     private void UpdateMagnifier()
     {
         Magnifier.Center = _magCenter;
-        Magnifier.Box = _session?.CurrentBox;
+        // The box still being dragged out is not in the session until the mouse is released.
+        Magnifier.Box = _canvas.DraftBox ?? _session?.CurrentBox;
     }
 
     private void OnClear(object sender, RoutedEventArgs e)
@@ -915,9 +916,8 @@ internal sealed partial class CalibrationWizardWindow : Window
             }
             Checklist.Children.Add(item);
         }
-        var review = ChecklistButton(session, session.Steps.Count, "Review and save", session.IsReview ? "Primary" : null);
-        review.Margin = new Thickness(0, 8, 0, 0);
-        Checklist.Children.Add(review);
+        // Not in the scrolling list: with many items it would be scrolled out of view.
+        ReviewHost.Content = ChecklistButton(session, session.Steps.Count, "Review and save", session.IsReview ? "Primary" : null);
     }
 
     private System.Windows.Controls.Button ChecklistButton(CalibrationSession session, int index, object content, string? style)
