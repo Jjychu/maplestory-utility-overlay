@@ -28,8 +28,7 @@ public partial class FatalSettingsView : UserControl
         InitializeComponent();
         _preview.Size = PreviewIconSize;
         Preview.Content = new FatalWidget { DataContext = _preview };
-        // Boss fights can't be told yet, so that mode isn't offered.
-        foreach (var option in FatalSettings.DisplayModeOptions.Where(o => o.Mode != FatalDisplayMode.BossFightsOnly))
+        foreach (var option in FatalSettings.DisplayModeOptions)
         {
             var choice = new RadioButton
             {
