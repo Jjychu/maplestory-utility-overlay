@@ -162,6 +162,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
         _running.Add(context.Events.Subscribe<BuffAppeared>(e => SetBurstBuff(e.BuffId, showing: true, e.Timestamp)));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(e => SetBurstBuff(e.BuffId, showing: false, e.Timestamp)));
+        _running.Add(context.Events.Subscribe<BossFightStarted>(OnBossFightStarted));
+        _running.Add(context.Events.Subscribe<BossFightEnded>(_ => _bossFight = false));
         RefreshCells();
     }
 
@@ -177,6 +179,35 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         ForgetBursts();
         _burstIsReady = false;
         _burstLeft = null;
+        _bossFight = false;
+        _held.Clear();
+    }
+
+    /// <summary>True between <see cref="BossFightStarted"/> and <see cref="BossFightEnded"/>.</summary>
+    private bool _bossFight;
+
+    /// <summary>
+    /// Skills that came ready outside a boss fight while set to alert only during one, and haven't been used since
+    /// (key: id; value: whether it was a cooldown skip). They alert once when the next fight starts.
+    /// </summary>
+    private readonly Dictionary<string, bool> _held = new(StringComparer.Ordinal);
+
+    /// <summary>The skill's alerts wait for a boss fight: its switch is on and no fight is on.</summary>
+    private bool WaitsForBossFight(WatchedSkill skill) =>
+        !_bossFight && (skill.IsReadyCheck ? Settings.BurstOnlyInBossFights : Settings.SkillsOnlyInBossFights);
+
+    private void OnBossFightStarted(BossFightStarted evt)
+    {
+        _bossFight = true;
+        var held = _held.ToList();
+        _held.Clear();
+        foreach (var (id, skipped) in held)
+        {
+            if (Settings.Find(id) is { Enabled: true } skill)
+            {
+                Alert(skill, evt.Timestamp, skipped);
+            }
+        }
     }
 
     private void SetBurstBuff(string buffId, bool showing, TimeSpan now)
@@ -403,6 +434,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 return;
             }
         }
+        if (WaitsForBossFight(skill))
+        {
+            _held[skill.Id] = evt.Skipped;
+            return;
+        }
         Alert(skill, evt.Timestamp, evt.Skipped);
     }
 
@@ -449,7 +485,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private void WarnBeforeReady(CooldownRead evt)
     {
         if (!SkillNotifierSettings.IsReadyCheckId(evt.SkillId) || Settings.Find(evt.SkillId) is not { Enabled: true } skill
-            || _context?.Alerts is not { } alerts)
+            || _context?.Alerts is not { } alerts || WaitsForBossFight(skill))
         {
             return;
         }
@@ -615,6 +651,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>The skill was used (its cell went dark): its glow stops early with a short fade; banner and sound are left alone.</summary>
     private void OnSkillUsed(SkillUsed evt)
     {
+        _held.Remove(evt.SkillId); // used before the fight: nothing to tell at its start
         if (evt.SkillId == SkillNotifierSettings.BurstReadyId)
         {
             _burstIsReady = false;
@@ -654,6 +691,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private void OnDetectionPaused(DetectionPaused evt)
     {
         StopAllGlows();
+        _held.Clear(); // a held skill may be used while nothing watches
         _burstIsReady = false; // what the detectors knew is gone
         _burstLeft = null;
         Array.Clear(_burstBuff); // rebuilt detectors report a showing buff again
@@ -1004,6 +1042,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(SkillNotifierSettings.SkillsOnlyInBossFights) or nameof(SkillNotifierSettings.BurstOnlyInBossFights))
+        {
+            _held.Clear(); // only what comes ready from now on waits for a fight
+        }
         if (e.PropertyName is nameof(SkillNotifierSettings.Burst) or nameof(SkillNotifierSettings.MiniBurst))
         {
             ForgetBursts(); // told another way from now on
@@ -1033,6 +1075,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             {
                 _preset = Settings.Presets[Settings.ActivePreset];
                 StopAllGlows();
+                _held.Clear();
             }
             SeedGlowSettings();
             // A removed or switched-off skill, or one whose glow was switched off, can't be watched for its use any more.

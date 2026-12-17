@@ -59,6 +59,7 @@ internal sealed class BossBarFinder
     private readonly bool[] _line;
     private readonly byte[] _level;
     private readonly int[] _longestRun;
+    private int _linesReady; // rows whose line pixels are worked out for this frame
 
     public BossBarFinder(int clientWidth, int clientHeight, double scale)
     {
@@ -99,17 +100,38 @@ internal sealed class BossBarFinder
         {
             return null;
         }
-        Fill(bgra, stride);
-        return FindRightEnd() ?? FindPortrait();
+        // Both cues start with a white line in the top rows: read those first, and the rest only if one is there.
+        var topRows = Math.Min(H, (int)(TopLineLowest * _scale) + 2);
+        Fill(bgra, stride, 0, topRows);
+        var widest = 0;
+        for (var y = 0; y < topRows - 1; y++)
+        {
+            widest = Math.Max(widest, _longestRun[y]);
+        }
+        if (widest < (int)(PortraitMinWidth * _scale))
+        {
+            return null;
+        }
+        // The right end's lines end above the portrait's bottom and the % box: read those rows only if it isn't found.
+        var lineRows = Math.Min(H, (int)((TopLineLowest + LineGap) * _scale) + 3);
+        Fill(bgra, stride, topRows - 1, lineRows);
+        if (FindRightEnd() is { } right)
+        {
+            return right;
+        }
+        Fill(bgra, stride, lineRows - 1, H);
+        return FindPortrait();
     }
 
     private int W => _area.Width;
 
     private int H => _area.Height;
 
-    private void Fill(ReadOnlySpan<byte> bgra, int stride)
+    // Reads rows [from, to) and works out the line pixels of rows [from, to - 1) (a row's line pixels need the row under
+    // it), plus row to - 1 when it is the strip's last. Call with from = the previous call's to - 1.
+    private void Fill(ReadOnlySpan<byte> bgra, int stride, int from, int to)
     {
-        for (var y = 0; y < H; y++)
+        for (var y = from; y < to; y++)
         {
             var row = bgra.Slice(y * stride + _area.X * 4, W * 4);
             var o = y * W;
@@ -121,7 +143,9 @@ internal sealed class BossBarFinder
                 _level[o + x] = (byte)((b + g + r) / 3);
             }
         }
-        for (var y = 0; y < H; y++)
+        var last = to == H ? H : to - 1;
+        _linesReady = last;
+        for (var y = from; y < last; y++)
         {
             var o = y * W;
             var run = 0;
@@ -150,7 +174,7 @@ internal sealed class BossBarFinder
             {
                 continue;
             }
-            for (var bottom = top + gap - 1; bottom <= top + gap + 1 && bottom < H; bottom++)
+            for (var bottom = top + gap - 1; bottom <= top + gap + 1 && bottom < _linesReady; bottom++)
             {
                 if (_longestRun[bottom] < minLength)
                 {

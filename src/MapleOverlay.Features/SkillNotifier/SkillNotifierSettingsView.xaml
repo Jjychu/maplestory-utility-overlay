@@ -725,6 +725,13 @@
             <Button x:Name="MoreButton" Content="⋯" Margin="6,0,0,0" Click="OnMoreClick"
                     ToolTip="Presets" />
             <Button x:Name="DefaultsButton" Content="Defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
+            <StackPanel x:Name="BossFightRow" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"
+                        ToolTip="Alert only while a boss HP bar is on screen. Something that came ready before the fight alerts once when it starts. Saved with this preset.">
+                <TextBlock Text="Only in boss fights:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <CheckBox x:Name="SkillsBossOnly" Content="Skills" IsChecked="{Binding SkillsOnlyInBossFights}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox x:Name="BurstBossOnly" Content="Burst" IsChecked="{Binding BurstOnlyInBossFights}" VerticalAlignment="Center"
+                          ToolTip="Burst and Mini burst alert only while a boss HP bar is on screen. Saved with this preset." />
+            </StackPanel>
             <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
                 <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"

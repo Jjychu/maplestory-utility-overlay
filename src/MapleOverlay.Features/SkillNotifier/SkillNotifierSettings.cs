@@ -980,6 +980,12 @@ public sealed class SkillPreset
     public string Name { get; set; } = "";
 
     public List<WatchedSkill> Skills { get; set; } = [];
+
+    /// <summary>The watched skills alert only during boss fights.</summary>
+    public bool SkillsOnlyInBossFights { get; set; }
+
+    /// <summary>Burst and mini burst alert only during boss fights.</summary>
+    public bool BurstOnlyInBossFights { get; set; }
 }
 
 /// <summary>
@@ -1388,6 +1394,42 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         Show(index, _presets[index].Skills);
     }
 
+    /// <summary>The chosen preset's watched skills alert only during boss fights (saved with the preset).</summary>
+    [JsonIgnore]
+    public bool SkillsOnlyInBossFights
+    {
+        get => _presets[ActivePreset].SkillsOnlyInBossFights;
+        set
+        {
+            if (value != SkillsOnlyInBossFights)
+            {
+                _presets[ActivePreset].SkillsOnlyInBossFights = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SkillsOnlyInBossFights)));
+            }
+        }
+    }
+
+    /// <summary>The chosen preset's burst and mini burst alert only during boss fights (saved with the preset).</summary>
+    [JsonIgnore]
+    public bool BurstOnlyInBossFights
+    {
+        get => _presets[ActivePreset].BurstOnlyInBossFights;
+        set
+        {
+            if (value != BurstOnlyInBossFights)
+            {
+                _presets[ActivePreset].BurstOnlyInBossFights = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BurstOnlyInBossFights)));
+            }
+        }
+    }
+
+    private void RaiseBossFightChoices()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SkillsOnlyInBossFights)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BurstOnlyInBossFights)));
+    }
+
     /// <summary>
     /// Adds a preset that starts as a copy of the chosen one, and chooses it: usually only the slots differ.
     /// False when there is no room.
@@ -1405,7 +1447,12 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         {
             number++;
         }
-        _presets.Add(new SkillPreset { Name = $"Preset {number}" });
+        _presets.Add(new SkillPreset
+        {
+            Name = $"Preset {number}",
+            SkillsOnlyInBossFights = SkillsOnlyInBossFights,
+            BurstOnlyInBossFights = BurstOnlyInBossFights,
+        });
         Show(_presets.Count - 1, copies);
         return true;
     }
@@ -1433,6 +1480,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         _activePreset = index;
         _presets[index].Skills = [];
         Replace(skills);
+        RaiseBossFightChoices();
     }
 
     /// <summary>The number the next added skill's id gets; never reused, so a removed skill's calibration can't be mistaken for a new one.</summary>
@@ -1578,11 +1626,18 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         BurstReady = other.BurstReady;
         MiniBurstReady = other.MiniBurstReady;
         MiniBurstGapSeconds = other.MiniBurstGapSeconds;
-        Presets = other.Presets.Select(p => new SkillPreset { Name = p.Name, Skills = p.Skills.Select(Copy).ToList() }).ToList();
+        Presets = other.Presets.Select(p => new SkillPreset
+        {
+            Name = p.Name,
+            Skills = p.Skills.Select(Copy).ToList(),
+            SkillsOnlyInBossFights = p.SkillsOnlyInBossFights,
+            BurstOnlyInBossFights = p.BurstOnlyInBossFights,
+        }).ToList();
         ActivePreset = other.ActivePreset;
         Replace(other.Skills.Select(Copy).ToList());
         IsLoading = false;
         RaiseSkillsChanged(); // again, now that everything is in place
+        RaiseBossFightChoices();
     }
 
     /// <summary>True while <see cref="CopyFrom"/> is part way through; undo must not look then. Not saved.</summary>
