@@ -623,7 +623,7 @@ internal static class GlowVisuals
         return canvas;
     }
 
-    /// <summary>Sparkle: a ring on the cell and stars twinkling round its edge.</summary>
+    /// <summary>Sparkle: a ring on the cell, stars twinkling round its edge and smaller ones over the icon.</summary>
     public static UIElement BuildSparkle(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
     {
         var c = ToColor(color);
@@ -642,38 +642,55 @@ internal static class GlowVisuals
             var angle = (i + random.NextDouble() * 0.6) / SparkleStars * 2 * Math.PI;
             var radius = Math.Max(3, ring * (1.1 + random.NextDouble() * 1.1));
             var reach = Math.Max(2, m * 0.45);
-            var star = new Path
-            {
-                Data = ScreenBorder.StarGeometry(radius), Fill = fill, Opacity = 0, RenderTransformOrigin = new Point(0, 0),
-            };
-            var grow = new ScaleTransform(1, 1);
-            star.RenderTransform = grow;
-            Canvas.SetLeft(star, m + w / 2 + Math.Cos(angle) * (w / 2 + reach));
-            Canvas.SetTop(star, m + h / 2 + Math.Sin(angle) * (h / 2 + reach));
-            stars.Children.Add(star);
-            var period = TimeSpan.FromSeconds(0.8 + random.NextDouble() * 0.8);
-            var begin = TimeSpan.FromSeconds(-random.NextDouble() * period.TotalSeconds);
-            var twinkle = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin / speed, SpeedRatio = speed };
-            twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
-            twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.3)));
-            twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0.6)));
-            twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
-            Timeline.SetDesiredFrameRate(twinkle, AlertAnimations.FrameRate);
-            star.BeginAnimation(UIElement.OpacityProperty, twinkle);
-            var swell = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin / speed, SpeedRatio = speed };
-            swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(0)));
-            swell.KeyFrames.Add(new LinearDoubleKeyFrame(1.1, KeyTime.FromPercent(0.3)));
-            swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(0.6)));
-            swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(1)));
-            Timeline.SetDesiredFrameRate(swell, AlertAnimations.FrameRate);
-            grow.BeginAnimation(ScaleTransform.ScaleXProperty, swell);
-            grow.BeginAnimation(ScaleTransform.ScaleYProperty, swell);
+            AddTwinklingStar(stars, fill, radius, m + w / 2 + Math.Cos(angle) * (w / 2 + reach), m + h / 2 + Math.Sin(angle) * (h / 2 + reach), random, speed);
+        }
+        // Over the icon: one star in each quarter of the cell, kept clear of the edge.
+        for (var i = 0; i < SparkleIconStars; i++)
+        {
+            var radius = Math.Max(2.5, ring * (0.8 + random.NextDouble() * 0.6));
+            var x = (i % 2 + 0.2 + random.NextDouble() * 0.6) / 2;
+            var y = (i / 2 + 0.2 + random.NextDouble() * 0.6) / 2;
+            AddTwinklingStar(stars, fill, radius, m + w * x, m + h * y, random, speed);
         }
         return canvas;
     }
 
-    /// <summary>How many stars the Sparkle style has.</summary>
+    /// <summary>Adds a star centred on (<paramref name="left"/>, <paramref name="top"/>) that fades in while it swells, then fades out, at its own random pace.</summary>
+    private static void AddTwinklingStar(Canvas stars, Brush fill, double radius, double left, double top, Random random, double speed)
+    {
+        var star = new Path
+        {
+            Data = ScreenBorder.StarGeometry(radius), Fill = fill, Opacity = 0, RenderTransformOrigin = new Point(0, 0),
+        };
+        var grow = new ScaleTransform(1, 1);
+        star.RenderTransform = grow;
+        Canvas.SetLeft(star, left);
+        Canvas.SetTop(star, top);
+        stars.Children.Add(star);
+        var period = TimeSpan.FromSeconds(0.8 + random.NextDouble() * 0.8);
+        var begin = TimeSpan.FromSeconds(-random.NextDouble() * period.TotalSeconds);
+        var twinkle = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin / speed, SpeedRatio = speed };
+        twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
+        twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.3)));
+        twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0.6)));
+        twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
+        Timeline.SetDesiredFrameRate(twinkle, AlertAnimations.FrameRate);
+        star.BeginAnimation(UIElement.OpacityProperty, twinkle);
+        var swell = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin / speed, SpeedRatio = speed };
+        swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(0)));
+        swell.KeyFrames.Add(new LinearDoubleKeyFrame(1.1, KeyTime.FromPercent(0.3)));
+        swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(0.6)));
+        swell.KeyFrames.Add(new LinearDoubleKeyFrame(0.5, KeyTime.FromPercent(1)));
+        Timeline.SetDesiredFrameRate(swell, AlertAnimations.FrameRate);
+        grow.BeginAnimation(ScaleTransform.ScaleXProperty, swell);
+        grow.BeginAnimation(ScaleTransform.ScaleYProperty, swell);
+    }
+
+    /// <summary>How many stars the Sparkle style has round the cell's edge.</summary>
     internal const int SparkleStars = 7;
+
+    /// <summary>How many stars the Sparkle style has over the icon, one in each quarter.</summary>
+    internal const int SparkleIconStars = 4;
 
     // ----- Radar sweep -----
 

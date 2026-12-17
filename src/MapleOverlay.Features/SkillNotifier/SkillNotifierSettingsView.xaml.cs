@@ -1341,11 +1341,19 @@ internal sealed class NotConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
 }
 
-/// <summary>The mini burst's wait as text: "Off" at 0, else the seconds.</summary>
-internal sealed class WaitLabelConverter : IValueConverter
+/// <summary>The mini burst's wait (an int, or a slider's value) as text: "Off" at 0, else the seconds.</summary>
+public sealed class WaitLabelConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is int seconds and > 0 ? $"{seconds} s" : "Off";
+        WholeNumber(value) is int seconds and > 0 ? $"{seconds} s" : "Off";
+
+    /// <summary>An int, or a slider's double rounded to the nearest whole number; null for anything else.</summary>
+    public static int? WholeNumber(object? value) => value switch
+    {
+        int whole => whole,
+        double number when double.IsFinite(number) => (int)Math.Round(number),
+        _ => null,
+    };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
@@ -1361,11 +1369,11 @@ internal sealed class IsValueConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-/// <summary>A length in milliseconds as seconds with one decimal ("1.5 s").</summary>
-internal sealed class SecondsLabelConverter : IValueConverter
+/// <summary>A length in milliseconds (an int, or a slider's value) as seconds with one decimal ("1.5 s").</summary>
+public sealed class SecondsLabelConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is int ms ? $"{ms / 1000.0:0.0} s" : "";
+        WaitLabelConverter.WholeNumber(value) is int ms ? $"{ms / 1000.0:0.0} s" : "";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
