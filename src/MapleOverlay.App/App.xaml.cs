@@ -214,7 +214,10 @@ public partial class App : Application
         WatchUiScale(Settings);
         _pipeline.Start();
         crashes.Started = true;
-        ShowSettings(HomeTitle); // so it is plain that the app started
+        if (overlaySettings.Get<OverlaySettings>().OpenSettingsAtLaunch)
+        {
+            ShowSettings(HomeTitle); // so it is plain that the app started
+        }
     }
 
     private const string HomeTitle = "Home";
