@@ -38,7 +38,7 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 - **Character switch button:** a button that reads the character's name from the game and switches to that character in the app when you click it.
 - **Reorderable character list:** drag characters into the order you want.
-- **Cost check for the quickslot bar look:** measure the CPU cost of the check that holds skill alerts on the login screen and character select, and tighten it if it isn't cheap.
+- **No false alerts off the game screen:** skill alerts (banner, sound, glow) stay quiet on the login screen, character select, the cash shop and other places where the quickslot bar isn't showing.
 
 ## Requirements
 
