@@ -48,6 +48,22 @@ public class ProfileTemplateImagesTests : IDisposable
     }
 
     [Fact]
+    public void An_icon_calibrated_at_another_size_is_returned_scaled_to_this_one()
+    {
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        SaveProfile(2560, 1440, "ideal", "other", 1);
+        _uiScale = "ideal";
+        using var images = Create();
+        _window.Update(Visible(2560, 1440));
+
+        var image = images.Get("fatal");
+
+        Assert.NotNull(image);
+        Assert.Equal((8, 8), (image.Width, image.Height)); // the 4 px test icon, doubled
+        Assert.Equal(10, image.Bgra.Span[0]);
+    }
+
+    [Fact]
     public void Returns_null_without_a_profile_or_template()
     {
         using var images = Create();

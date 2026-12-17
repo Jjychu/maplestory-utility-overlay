@@ -35,13 +35,15 @@ public enum CalibrationReason
     MissingItems,
 }
 
-/// <param name="Profile">The profile to use when <see cref="Status"/> is <see cref="CalibrationStatus.Ready"/> or <see cref="CalibrationStatus.Incomplete"/>.</param>
+/// <param name="Profile">The profile to use when <see cref="Status"/> is <see cref="CalibrationStatus.Ready"/> or <see cref="CalibrationStatus.Incomplete"/>; it includes icons scaled from other sizes (see <see cref="TemplateScaling"/>), so don't save it.</param>
+/// <param name="Scaled">The icons in <paramref name="Profile"/> that were scaled from another size's calibration.</param>
 public sealed record CalibrationCheck(
     CalibrationStatus Status,
     CalibrationReason Reason,
     ProfileKey Key,
     CalibrationProfile? Profile,
-    CalibrationGaps? Gaps)
+    CalibrationGaps? Gaps,
+    IReadOnlyList<ScaledIcon>? Scaled = null)
 {
     public bool NeedsCalibration => Status != CalibrationStatus.Ready;
 }
@@ -75,8 +77,8 @@ public static class ProfileResolver
         ArgumentNullException.ThrowIfNull(requirements);
         var key = new ProfileKey(clientSize, uiScale);
 
-        var (profile, corrupt) = TryFind(store, key);
-        if (profile is null)
+        var (found, corrupt) = TryFind(store, key);
+        if (found is null)
         {
             var reason = corrupt ? CalibrationReason.Corrupt
                 : store.ListKeys().Count == 0 ? CalibrationReason.FirstTime
@@ -85,14 +87,80 @@ public static class ProfileResolver
             return new CalibrationCheck(CalibrationStatus.NoProfile, reason, key, null, null);
         }
 
-        var gaps = profile.FindGaps(requirements);
+        // Icons the player calibrated at another size count as present here, scaled to this size.
+        var completed = Complete(store, found);
+        var gaps = completed.Profile.FindGaps(requirements);
         return gaps.IsComplete
-            ? new CalibrationCheck(CalibrationStatus.Ready, CalibrationReason.None, key, profile, gaps)
-            : new CalibrationCheck(CalibrationStatus.Incomplete, CalibrationReason.MissingItems, key, profile, gaps);
+            ? new CalibrationCheck(CalibrationStatus.Ready, CalibrationReason.None, key, completed.Profile, gaps, completed.Scaled)
+            : new CalibrationCheck(CalibrationStatus.Incomplete, CalibrationReason.MissingItems, key, completed.Profile, gaps, completed.Scaled);
     }
 
     /// <summary>The saved profile that applies to <paramref name="key"/>, or null.</summary>
     public static CalibrationProfile? Find(CalibrationProfileStore store, ProfileKey key) => TryFind(store, key).Profile;
+
+    /// <summary>
+    /// <see cref="Find"/>, plus the icons that profile lacks scaled from the player's other calibrations
+    /// (<see cref="TemplateScaling.Complete"/>). For detection and for reading icons; the wizard keeps using <see cref="Find"/>,
+    /// so a scaled icon is never saved as if it had been calibrated. Remembered until a profile on disk changes.
+    /// </summary>
+    public static CompletedProfile? FindCompleted(CalibrationProfileStore store, ProfileKey key) =>
+        TryFind(store, key).Profile is { } profile ? Complete(store, profile) : null;
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CalibrationProfileStore, CompletionCache> Caches = [];
+
+    private static CompletedProfile Complete(CalibrationProfileStore store, CalibrationProfile profile)
+    {
+        var cache = Caches.GetValue(store, _ => new CompletionCache());
+        var stamp = Stamp(store);
+        lock (cache)
+        {
+            if (cache.Stamp != stamp)
+            {
+                cache.Stamp = stamp;
+                cache.Completed.Clear();
+            }
+            if (cache.Completed.TryGetValue(profile.Key.FileName, out var cached))
+            {
+                return cached;
+            }
+        }
+
+        var others = new List<CalibrationProfile>();
+        foreach (var other in store.ListKeys().Where(k => k.FileName != profile.Key.FileName))
+        {
+            try
+            {
+                if (store.Load(other) is { } loaded)
+                {
+                    others.Add(loaded);
+                }
+            }
+            catch (CalibrationProfileException)
+            {
+                // An unreadable calibration just isn't a source.
+            }
+        }
+        var completed = TemplateScaling.Complete(profile, others);
+        lock (cache)
+        {
+            if (cache.Stamp == stamp)
+            {
+                cache.Completed[profile.Key.FileName] = completed;
+            }
+        }
+        return completed;
+    }
+
+    /// <summary>Changes whenever a saved profile is added, replaced or deleted.</summary>
+    private static string Stamp(CalibrationProfileStore store) => string.Join(';', store.ListKeys().Select(k =>
+        k.FileName + "@" + File.GetLastWriteTimeUtc(Path.Combine(store.DirectoryFor(k), CalibrationProfileFiles.ProfileFileName)).Ticks));
+
+    private sealed class CompletionCache
+    {
+        public string Stamp { get; set; } = "";
+
+        public Dictionary<string, CompletedProfile> Completed { get; } = [];
+    }
 
     private static (CalibrationProfile? Profile, bool Corrupt) TryFind(CalibrationProfileStore store, ProfileKey key)
     {

@@ -229,6 +229,10 @@ internal static class DetectorFactory
 /// </summary>
 /// <param name="bar">The confirmed quickslot bar, or null.</param>
 /// <param name="watches">The cells to watch; null watches every cell boxed in the profile.</param>
+/// <param name="weakMatch">
+/// Called (on the capture thread) with an icon's id when an icon scaled from another size's calibration is recognised only
+/// barely (<see cref="ScaledMatchWatcher"/>). Null doesn't watch.
+/// </param>
 /// <param name="bossFight">
 /// The app's boss fight state: with it, a <see cref="BossHpBarDetector"/> is added whenever anything else is detected
 /// (it needs no calibration, but nothing uses a fight without the other detectors). Null adds none.
@@ -237,14 +241,16 @@ internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
-    BossFightTracker? bossFight = null) : IDetectorLoader
+    BossFightTracker? bossFight = null, Action<string>? weakMatch = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
         try
         {
             var requested = new ProfileKey(clientSize, uiScaleFor?.Invoke(clientSize) ?? uiScale());
-            var profile = ProfileResolver.Find(store, requested);
+            // Icons calibrated at another size count here, scaled to this one.
+            var completed = ProfileResolver.FindCompleted(store, requested);
+            var profile = completed?.Profile;
             var regions = (profile?.Regions ?? new Dictionary<string, CalibrationRect>())
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))
                 .ToList();
@@ -252,6 +258,10 @@ internal sealed class ProfileDetectorLoader(
             if (profile is not null && DetectorFactory.CreateBuffBar(profile, countdowns: countdowns?.Invoke()) is { } buffBar)
             {
                 detectors.Add(buffBar);
+                if (weakMatch is not null && completed!.Scaled.Count > 0)
+                {
+                    detectors.Add(new ScaledMatchWatcher(buffBar, completed.Scaled.Select(i => i.IconId), weakMatch));
+                }
             }
 
             var thresholds = QuickslotThresholds.Load(store.RootDirectory);

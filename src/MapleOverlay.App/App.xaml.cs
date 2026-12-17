@@ -131,7 +131,8 @@ public partial class App : Application
         _gameArea = new GameAreaStore(Settings.Global(GameAreaSettings.SectionKey));
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
-            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current);
+            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current,
+            weakMatch: OnScaledIconWeak);
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
@@ -541,6 +542,21 @@ public partial class App : Application
     /// Asks the player to calibrate at startup and whenever the game's client size changes and has no usable
     /// profile. Deferred until the app is idle so the question doesn't block startup.
     /// </summary>
+    /// <summary>
+    /// An icon scaled from another size's calibration is recognised only barely: offer to calibrate it here. Called on
+    /// the capture thread.
+    /// </summary>
+    private void OnScaledIconWeak(string iconId) => Dispatcher.BeginInvoke(() =>
+    {
+        if (_gameWindow?.State is { CanOverlay: true } state)
+        {
+            var name = EnabledRequirements().Icons.FirstOrDefault(i => i.IconId == iconId)?.DisplayName ?? iconId;
+            var bracket = name.IndexOf(" (", StringComparison.Ordinal);
+            _recalibration?.CheckWeakMatch(
+                new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height), iconId, bracket > 0 ? name[..bracket] : name);
+        }
+    });
+
     private void StartRecalibrationPrompt(SettingsStore settings, IGameWindowTracker gameWindow)
     {
         _recalibration = new RecalibrationPrompt(
