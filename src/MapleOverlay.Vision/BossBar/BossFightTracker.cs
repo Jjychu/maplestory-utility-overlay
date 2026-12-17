@@ -1,0 +1,80 @@
+namespace MapleOverlay.Vision.BossBar;
+
+/// <summary>What one frame changed about the boss fight.</summary>
+public enum BossFightChange
+{
+    None,
+    Started,
+    Ended,
+}
+
+/// <summary>
+/// Turns "is the boss bar on this frame" into a fight that starts and ends. A fight starts once the bar has shown for
+/// <see cref="StartAfter"/> and ends once it has been gone for <see cref="EndAfter"/> of frames on which the game's own
+/// UI shows: a phase change is a black screen, a cutscene that hides the whole UI, then the next bar, and the UI comes
+/// back a few seconds before the bar does. Time between frames counts at most <see cref="MaxStep"/>, so a minimized
+/// game or a pause in capture doesn't end a fight. One instance lives as long as the app, so rebuilding the detectors
+/// (a resize, a new calibration, a changed skill) doesn't forget a fight. Used on the capture thread only; the
+/// properties may be read from other threads for display.
+/// </summary>
+public sealed class BossFightTracker
+{
+    public static readonly TimeSpan StartAfter = TimeSpan.FromSeconds(0.5);
+    public static readonly TimeSpan EndAfter = TimeSpan.FromSeconds(20);
+    public static readonly TimeSpan MaxStep = TimeSpan.FromSeconds(1);
+
+    private TimeSpan? _seenSince;
+    private TimeSpan? _last;
+    private TimeSpan _missing;
+    private volatile bool _inFight;
+
+    /// <summary>True between a <see cref="BossFightChange.Started"/> and the next <see cref="BossFightChange.Ended"/>.</summary>
+    public bool InFight => _inFight;
+
+    /// <summary>How long the bar has been missing, counted as for ending the fight (zero outside a fight).</summary>
+    public TimeSpan Missing => _missing;
+
+    /// <param name="now">The frame's timestamp.</param>
+    /// <param name="barSeen">The bar is on this frame.</param>
+    /// <param name="uiHidden">The game's UI isn't showing (a cutscene): the time doesn't count toward the end.</param>
+    public BossFightChange Update(TimeSpan now, bool barSeen, bool uiHidden)
+    {
+        var step = _last is { } last && now > last ? now - last : TimeSpan.Zero;
+        if (step > MaxStep)
+        {
+            step = MaxStep;
+        }
+        _last = now;
+
+        if (barSeen)
+        {
+            _missing = TimeSpan.Zero;
+            if (_inFight)
+            {
+                return BossFightChange.None;
+            }
+            _seenSince ??= now;
+            if (now - _seenSince.Value < StartAfter)
+            {
+                return BossFightChange.None;
+            }
+            _seenSince = null;
+            _inFight = true;
+            return BossFightChange.Started;
+        }
+
+        _seenSince = null;
+        if (!_inFight || uiHidden)
+        {
+            return BossFightChange.None;
+        }
+        _missing += step;
+        if (_missing < EndAfter)
+        {
+            return BossFightChange.None;
+        }
+        _missing = TimeSpan.Zero;
+        _inFight = false;
+        return BossFightChange.Ended;
+    }
+}
