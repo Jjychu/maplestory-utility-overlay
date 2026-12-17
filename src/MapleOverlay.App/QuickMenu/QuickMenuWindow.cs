@@ -340,7 +340,14 @@ internal sealed class QuickMenuWindow : Window
         _flyoutRows.Clear();
         _flyoutIndex = -1;
         var buttons = new List<(Button, PresetGroup, int)>();
-        _flyout.Child = Flyout(groups, PickPreset, HighlightPreset, buttons);
+        _flyout.Child = Flyout(groups, PickPreset, row =>
+        {
+            // A row redrawn under a still pointer raises MouseEnter too: only a pointer that moved since the last key counts.
+            if (_pointer.Moved(PointerNow()))
+            {
+                HighlightPreset(row);
+            }
+        }, buttons);
         _flyoutRows.AddRange(buttons);
         PlaceFlyout();
     }
@@ -455,9 +462,14 @@ internal sealed class QuickMenuWindow : Window
         CloseOnce();
     }
 
+    private readonly PointerRest _pointer = new();
+
+    private Point PointerNow() => PointToScreen(Mouse.GetPosition(this));
+
     private void OnKey(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        _pointer.Rest(PointerNow()); // wherever the pointer is now is ignored until it moves
         if (e.IsRepeat)
         {
             // Only a held arrow moves, at the menu's own pace; anything else held, such as an attack key held since
@@ -809,4 +821,24 @@ internal sealed class QuickMenuWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+
+/// <summary>Tells a pointer that moved from one that was only left where it was while the keyboard was used.</summary>
+internal sealed class PointerRest
+{
+    private Point? _at;
+
+    /// <summary>The pointer is here now, and its being here is not a choice.</summary>
+    public void Rest(Point position) => _at = position;
+
+    /// <summary>True if the pointer is not where it was left; from then on it counts, wherever it is.</summary>
+    public bool Moved(Point position)
+    {
+        if (_at is { } at && at == position)
+        {
+            return false;
+        }
+        _at = null;
+        return true;
+    }
 }

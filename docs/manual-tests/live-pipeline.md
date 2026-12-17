@@ -291,6 +291,8 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 
 - [ ] With the Summon notifier off, the wizard still lists its summon icons as "(feature off)", optional; one can be boxed and saved, and Home doesn't count it as missing.
 
+- [ ] Quick menu: with the pointer resting over the presets, arrowing between characters doesn't highlight the preset under the pointer; moving the pointer does.
+
 ## Cost
 
 - [ ] Task Manager (or Resource Monitor) with detection running at the default 15 fps: note MapleOverlay's CPU and GPU use and the game's frame rate with and without it. The debug status block shows milliseconds per frame (expected well under 5 ms).
