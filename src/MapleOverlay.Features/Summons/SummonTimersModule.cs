@@ -141,6 +141,8 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
         _running.Add(context.Events.Subscribe<BuffAppeared>(OnAppeared));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(OnDisappeared));
+        _running.Add(context.Events.Subscribe<BossFightStarted>(_ => _bossFight = true));
+        _running.Add(context.Events.Subscribe<BossFightEnded>(_ => _bossFight = false));
         _running.Add(_startTimer(TickInterval, Tick));
         Refresh();
     }
@@ -154,8 +156,15 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         _running.Clear();
         _casts.Clear();
         _lastSoundAt = null;
+        _bossFight = false;
         StopAllGlows();
     }
+
+    /// <summary>True between <see cref="BossFightStarted"/> and <see cref="BossFightEnded"/>.</summary>
+    private bool _bossFight;
+
+    /// <summary>The summon is set to alert only in boss fights and none is on.</summary>
+    private bool Waits(Summon summon) => summon.WaitsForBossFight && !_bossFight;
 
     public object? CreateWidget() => null;
 
@@ -226,6 +235,10 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             return;
         }
         cast.Counted = seconds;
+        if (Waits(summon))
+        {
+            return; // counted off all the same, so nothing sounds late when the fight starts
+        }
         if (summon.ShowBanner)
         {
             alerts.SummonBanner.Show($"{summon.Name} ending in {seconds}s", IconOf(summon.Id), summon.Id);
@@ -247,7 +260,10 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         if (crossed || repeat)
         {
             cast.WarnedAt = left;
-            Alert(summon, (int)Math.Ceiling(left.TotalSeconds), now);
+            if (!Waits(summon))
+            {
+                Alert(summon, (int)Math.Ceiling(left.TotalSeconds), now);
+            }
         }
     }
 
@@ -294,7 +310,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     /// <summary>The slot came off cooldown: the glow of a summon set to wait for that.</summary>
     private void OnSkillReady(SkillReady evt)
     {
-        if (Settings.Find(evt.SkillId) is { Enabled: true, Glow: true, GlowWhenReady: true } summon)
+        if (Settings.Find(evt.SkillId) is { Enabled: true, Glow: true, GlowWhenReady: true } summon && !Waits(summon))
         {
             // Until the skill is used, unless a time was set.
             Glow(summon, summon.GlowTimed ? TimeSpan.FromSeconds(summon.GlowSeconds)

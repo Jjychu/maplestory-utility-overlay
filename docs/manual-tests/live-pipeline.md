@@ -293,6 +293,10 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 
 - [ ] Quick menu: with the pointer resting over the presets, arrowing between characters doesn't highlight the preset under the pointer; moving the pointer does. The same goes for the menu's other rows: the pointer highlights them once it moves. Opening the menu with the pointer over it doesn't highlight the row under it either.
 
+## Summons: only in boss fights
+
+- [ ] A class summon with "Only in boss fights" on stays quiet (no banner, tick, sound or glow) at its warning times outside a boss fight, and warns normally during one. Janus and Erda Shower don't show the switch.
+
 ## Cost
 
 - [ ] Task Manager (or Resource Monitor) with detection running at the default 15 fps: note MapleOverlay's CPU and GPU use and the game's frame rate with and without it. The debug status block shows milliseconds per frame (expected well under 5 ms).

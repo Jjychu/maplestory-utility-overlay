@@ -99,6 +99,60 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void A_class_summon_set_to_boss_fights_only_stays_quiet_until_a_fight_and_does_not_catch_up()
+    {
+        Start();
+        var spider = _module.Settings.AddClassSummon("Spider")!;
+        spider.Enabled = true;
+        spider.OnlyInBossFights = true;
+        spider.CountdownSeconds = 3;
+
+        Read(spider.Id, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2); // the warning at 10 s and the countdown pass unheard
+        Assert.Empty(_alerts.Banners);
+        Assert.Equal(0, _alerts.Sounds);
+
+        Publish(new BossFightStarted(Now));
+        Read(spider.Id, 1);
+        Assert.Equal(["Spider ending in 1s"], _alerts.Banners); // what is still ahead sounds; nothing late for what went by
+
+        Read(spider.Id, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10); // recast during the fight
+        Assert.Equal(["Spider ending in 1s", "Spider ending in 10s"], _alerts.Banners);
+
+        Publish(new BossFightEnded(Now));
+        Read(spider.Id, 9, 8, 7, 6, 5, 4, 3);
+        Assert.Equal(["Spider ending in 1s", "Spider ending in 10s"], _alerts.Banners); // the fight is over: quiet again
+    }
+
+    [Fact]
+    public void Janus_ignores_the_boss_fight_switch_and_the_test_button_ignores_it_too()
+    {
+        Start();
+        Enable(Janus);
+        Find(Janus).OnlyInBossFights = true; // not offered for Janus, but an old file may hold it
+        var spider = _module.Settings.AddClassSummon("Spider")!;
+        spider.OnlyInBossFights = true;
+
+        Read(Janus, 13, 12, 11, 10);
+        Assert.Equal(["Janus ending in 10s"], _alerts.Banners);
+
+        _module.Test(spider);
+        Assert.Equal(2, _alerts.Banners.Count);
+    }
+
+    [Fact]
+    public void The_boss_fight_switch_is_saved_and_restored_with_the_summon()
+    {
+        Start();
+        var spider = _module.Settings.AddClassSummon("Spider")!;
+        spider.OnlyInBossFights = true;
+
+        var copy = System.Text.Json.JsonSerializer.Deserialize<Summon>(System.Text.Json.JsonSerializer.Serialize(spider))!;
+
+        Assert.True(copy.OnlyInBossFights);
+        Assert.True(copy.WaitsForBossFight);
+    }
+
+    [Fact]
     public void The_countdown_shows_each_second_once_with_the_tick_and_covers_the_warning_banner()
     {
         Start();

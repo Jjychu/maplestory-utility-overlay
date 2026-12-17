@@ -87,6 +87,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     private bool _repeatUntilRecast;
     private int _repeatSeconds = DefaultRepeatSeconds;
     private int _countdownSeconds;
+    private bool _onlyInBossFights;
     private bool _borderGlow;
     private string _borderColor = AlertColor.DefaultGlow.ToHex();
     private ScreenGlowPattern _borderPattern;
@@ -182,6 +183,20 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     }
 
     /// <summary>After the first warning of a cast, warn again every <see cref="RepeatSeconds"/> until recast.</summary>
+    /// <summary>
+    /// A class summon's alerts (warnings, the countdown and a glow when ready) go off only during a boss fight. Janus and Erda
+    /// Shower are for mobbing and ignore it (<see cref="WaitsForBossFight"/>).
+    /// </summary>
+    public bool OnlyInBossFights
+    {
+        get => _onlyInBossFights;
+        set => Set(ref _onlyInBossFights, value);
+    }
+
+    /// <summary>The summon's alerts wait for a boss fight to start.</summary>
+    [JsonIgnore]
+    public bool WaitsForBossFight => IsClassSummon && OnlyInBossFights;
+
     public bool RepeatUntilRecast
     {
         get => _repeatUntilRecast;
@@ -593,6 +608,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         GlowTimed = from.GlowTimed;
         GlowSeconds = from.GlowSeconds;
         GlowLimitSeconds = from.GlowLimitSeconds;
+        OnlyInBossFights = from.OnlyInBossFights;
         RepeatUntilRecast = from.RepeatUntilRecast;
         RepeatSeconds = from.RepeatSeconds;
         CountdownSeconds = from.CountdownSeconds;
@@ -634,6 +650,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         GlowTimed = GlowTimed,
         GlowSeconds = GlowSeconds,
         GlowLimitSeconds = GlowLimitSeconds,
+        OnlyInBossFights = OnlyInBossFights,
         RepeatUntilRecast = RepeatUntilRecast,
         RepeatSeconds = RepeatSeconds,
         CountdownSeconds = CountdownSeconds,
