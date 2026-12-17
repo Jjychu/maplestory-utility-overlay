@@ -83,7 +83,8 @@ public partial class App : Application
         _clock = clock;
         Settings = new SettingsStore(SettingsStore.DefaultPath, clock);
         // Before any window is made.
-        AccentColor.Apply(Settings.Global(AppearanceSettings.SectionKey).Get<AppearanceSettings>().AccentColor);
+        var appearance = Settings.Global(AppearanceSettings.SectionKey).Get<AppearanceSettings>();
+        AppTheme.Apply(AppTheme.Parse(appearance.Theme), appearance.AccentColor);
 
         // Before anything starts, so the copy that is about to quit never captures or takes the hotkey.
         _elevation = new Win32Elevation();
@@ -373,7 +374,7 @@ public partial class App : Application
                 },
                 () => SaveDebugScreenshot(null),
                 OpenSettingsFolder),
-            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey)));
+            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings));
     }
 
     private static void OpenSettingsFolder()
@@ -785,8 +786,22 @@ public partial class App : Application
             _settingsWindow.SetDetectionSource(() => _pipeline?.Controller.IsEnabled ?? true);
             _settingsWindow.SetCharacters(CharacterMenu);
             WindowOrder.Track(_settingsWindow);
-            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
-            _settingsWindow.Show();
+            var window = _settingsWindow;
+            window.Closed += (_, _) =>
+            {
+                if (_settingsWindow == window)
+                {
+                    _settingsWindow = null;
+                }
+            };
+            if (_reopenAt is var ((left, top, width, height), state))
+            {
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                (window.Left, window.Top, window.Width, window.Height) = (left, top, width, height);
+                window.WindowState = state;
+                _reopenAt = null;
+            }
+            window.Show();
         }
         if (_settingsWindow.WindowState == WindowState.Minimized)
         {
@@ -797,6 +812,27 @@ public partial class App : Application
             _settingsWindow.SelectPage(page, section);
         }
         WindowOrder.BringToFront(_settingsWindow);
+    }
+
+    /// <summary>After a new look is picked: the window closes and opens again on the same page, drawn in the new look.</summary>
+    private ((double Left, double Top, double Width, double Height) Bounds, WindowState State)? _reopenAt;
+
+    private void ReopenSettings()
+    {
+        if (_settingsWindow is not { } old)
+        {
+            return;
+        }
+        var page = old.SelectedPageTitle;
+        var bounds = old.RestoreBounds;
+        var state = old.WindowState;
+        // After the picker's own change has finished, as the window it is in is about to go.
+        Dispatcher.BeginInvoke(() =>
+        {
+            old.Close();
+            _reopenAt = bounds.IsEmpty ? null : ((bounds.Left, bounds.Top, bounds.Width, bounds.Height), state == WindowState.Maximized ? state : WindowState.Normal);
+            ShowSettings(page);
+        });
     }
 
     protected override void OnExit(ExitEventArgs e)

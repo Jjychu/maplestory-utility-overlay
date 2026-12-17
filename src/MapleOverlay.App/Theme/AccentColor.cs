@@ -12,7 +12,6 @@ internal static class AccentColor
 {
     public const string Default = "#F28C28";
 
-    private static readonly Color Card = Color.FromRgb(0x22, 0x26, 0x2E);
     private static readonly Color DarkText = Color.FromRgb(0x1A, 0x12, 0x05);
 
     public static Color Color { get; private set; } = Parse(Default);
@@ -28,14 +27,19 @@ internal static class AccentColor
     public static IReadOnlyDictionary<string, Color> Shades(string? hex)
     {
         var color = Parse(hex);
-        var standard = color == Parse(Default); // the theme's own hand-picked shades
+        var card = AppTheme.Card;
+        // The dark theme's own hand-picked shades for its orange.
+        var standard = color == Parse(Default) && AppTheme.Kind == ThemeKind.Dark;
+        var light = AppTheme.IsLight;
         return new Dictionary<string, Color>
         {
             ["Theme.Accent"] = color,
             ["Theme.AccentText"] = Contrast(color, DarkText) >= Contrast(color, Colors.White) ? DarkText : Colors.White,
-            ["Theme.AccentSoft"] = standard ? Color.FromRgb(0x33, 0x29, 0x1F) : Mix(Card, color, 0.12),
-            ["Theme.AccentLine"] = standard ? Color.FromRgb(0x8A, 0x5A, 0x2A) : Mix(Card, color, 0.5),
-            ["Theme.AccentBright"] = standard ? Color.FromRgb(0xFF, 0xB3, 0x66) : Mix(color, Colors.White, 0.35),
+            ["Theme.AccentSoft"] = standard ? Color.FromRgb(0x33, 0x29, 0x1F) : Mix(card, color, light ? 0.2 : 0.12),
+            ["Theme.AccentLine"] = standard ? Color.FromRgb(0x8A, 0x5A, 0x2A) : Mix(card, color, 0.5),
+            // Text on the soft fill: lighter than the accent on dark looks, darker on the light one.
+            ["Theme.AccentBright"] = standard ? Color.FromRgb(0xFF, 0xB3, 0x66)
+                : light ? Mix(color, Colors.Black, 0.4) : Mix(color, Colors.White, 0.35),
         };
     }
 
