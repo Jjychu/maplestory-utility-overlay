@@ -18,6 +18,7 @@ public sealed class CalibrationSession
     private readonly bool[] _skipped;
     private readonly bool[] _kept; // the box, and an icon's picture, are the saved profile's
     private readonly TemplateImage?[] _sources;
+    private readonly HashSet<string> _scaled;
 
     /// <param name="screenshot">The game's client area; its size becomes the profile's client size.</param>
     /// <param name="uiScale">The in-game UI size label the player picked (<c>default</c>, <c>default-filtered</c>, <c>ideal</c>).</param>
@@ -25,11 +26,16 @@ public sealed class CalibrationSession
     /// The saved profile for this resolution, if any. Its boxes are filled in and kept unless redrawn, and the run
     /// starts at the first thing it lacks.
     /// </param>
+    /// <param name="scaledIcons">
+    /// Ids of icons another calibration provides here, scaled (<see cref="ProfileResolver.ScalableIcons"/>). They aren't
+    /// missing and aren't asked for in turn, but can still be drawn, which replaces the scaled one.
+    /// </param>
     public CalibrationSession(
         TemplateImage screenshot,
         string uiScale,
         CalibrationRequirements requirements,
-        CalibrationProfile? existing = null)
+        CalibrationProfile? existing = null,
+        IEnumerable<string>? scaledIcons = null)
     {
         ArgumentNullException.ThrowIfNull(screenshot);
         ArgumentNullException.ThrowIfNull(requirements);
@@ -41,6 +47,7 @@ public sealed class CalibrationSession
         }
         _requirements = requirements;
         _existing = existing;
+        _scaled = new HashSet<string>(scaledIcons ?? [], StringComparer.Ordinal);
         Steps = CalibrationSteps.Build(requirements);
         _boxes = new PixelRect?[Steps.Count];
         _skipped = new bool[Steps.Count];
@@ -58,7 +65,7 @@ public sealed class CalibrationSession
         {
             Revert(i);
         }
-        var missing = Enumerable.Range(0, Steps.Count).FirstOrDefault(i => _boxes[i] is null && !Steps[i].IsOptional, -1);
+        var missing = Enumerable.Range(0, Steps.Count).FirstOrDefault(i => _boxes[i] is null && !Steps[i].IsOptional && !IsScaled(i), -1);
         CurrentIndex = Math.Max(0, missing);
     }
 
@@ -169,6 +176,13 @@ public sealed class CalibrationSession
 
     /// <summary>True if step <paramref name="index"/> still has the saved profile's box.</summary>
     public bool IsKept(int index) => _kept[index];
+
+    /// <summary>
+    /// True if the icon of step <paramref name="index"/> has no box of its own, saved or drawn, but another calibration
+    /// provides it here scaled. It counts as present: not missing, not asked for in turn.
+    /// </summary>
+    public bool IsScaled(int index) =>
+        Steps[index].Kind == CalibrationStepKind.Icon && _scaled.Contains(Steps[index].Id) && _boxes[index] is null && SavedBox(index) is null;
 
     /// <summary>True if the current step is an icon step.</summary>
     public bool IsIconStep => !IsReview && Steps[CurrentIndex].Kind == CalibrationStepKind.Icon;
@@ -390,7 +404,7 @@ public sealed class CalibrationSession
     }
 
     /// <summary>True if the current step has a box, or is optional (so it can be skipped).</summary>
-    public bool CanAdvance => !IsReview && (_boxes[CurrentIndex] is not null || Steps[CurrentIndex].IsOptional);
+    public bool CanAdvance => !IsReview && (_boxes[CurrentIndex] is not null || Steps[CurrentIndex].IsOptional || IsScaled(CurrentIndex));
 
     /// <summary>
     /// Goes to the next step still to be done, or the review screen when there is none. On an optional step without a
@@ -402,11 +416,11 @@ public sealed class CalibrationSession
         {
             return false;
         }
-        if (_boxes[CurrentIndex] is null)
+        if (_boxes[CurrentIndex] is null && !IsScaled(CurrentIndex))
         {
             _skipped[CurrentIndex] = true;
         }
-        bool ToDo(int i) => _boxes[i] is null && !_skipped[i];
+        bool ToDo(int i) => _boxes[i] is null && !_skipped[i] && !IsScaled(i);
         var from = CurrentIndex;
         CurrentIndex = Enumerable.Range(from + 1, Steps.Count - from - 1).Concat(Enumerable.Range(0, from))
             .FirstOrDefault(ToDo, Steps.Count);
@@ -438,7 +452,7 @@ public sealed class CalibrationSession
     /// </summary>
     public IReadOnlyList<CalibrationStep> FindMissing() =>
         [.. Enumerable.Range(0, Steps.Count)
-            .Where(i => !Steps[i].IsOptional && _boxes[i] is null && SavedBox(i) is null)
+            .Where(i => !Steps[i].IsOptional && _boxes[i] is null && SavedBox(i) is null && !IsScaled(i))
             .Select(i => Steps[i])];
 
     /// <summary>True if <see cref="BuildProfile"/> works and there is something to put in the profile.</summary>

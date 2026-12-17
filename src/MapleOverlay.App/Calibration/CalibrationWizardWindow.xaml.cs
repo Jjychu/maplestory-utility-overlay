@@ -413,7 +413,9 @@ internal sealed partial class CalibrationWizardWindow : Window
             // A corrupt profile is simply replaced.
         }
 
-        _session = new CalibrationSession(_screenshot, SelectedUiScale, _requirements(), existing);
+        // Icons from the calibrations at other sizes count here, scaled; they stay out of the wizard's way.
+        var scaled = ProfileResolver.ScalableIcons(_store, key).Select(i => i.IconId).ToList();
+        _session = new CalibrationSession(_screenshot, SelectedUiScale, _requirements(), existing, scaled);
         StepPanel.Visibility = NavPanel.Visibility = Visibility.Visible;
         if (_session.Steps.Count == 0)
         {
@@ -812,13 +814,15 @@ internal sealed partial class CalibrationWizardWindow : Window
             StepTitle.Text = step.Title + (!step.IsOptional ? ""
                 : step.Id == KnownRegions.QuickslotGrid ? " (optional, only if preview didn't line up)"
                 : " (optional)");
-            StepText.Text = step.Instructions;
+            StepText.Text = (session.IsScaled(session.CurrentIndex)
+                ? "This icon is scaled from your calibration at another size, so you can skip it. Box it here for an exact match. "
+                : "") + step.Instructions;
             TipsText.Text = step.Tips;
             TipsBox.Visibility = Visibility.Visible;
             RefreshBoxTools(session);
             ClearButton.IsEnabled = session.CurrentBox is not null;
             NextButton.IsEnabled = session.CanAdvance && !IsRecording;
-            NextButton.Content = session.CurrentBox is null && step.IsOptional ? "Skip" : "Next";
+            NextButton.Content = session.CurrentBox is null && (step.IsOptional || session.IsScaled(session.CurrentIndex)) ? "Skip" : "Next";
             return;
         }
 
@@ -868,6 +872,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             }
             var (word, colour) = session.BoxAt(i) is not null ? ("Ready", "Theme.Ok")
                 : session.KeepsSaved(i) ? ("Saved", "Theme.Muted")
+                : session.IsScaled(i) ? ("Scaled", "Theme.Ok")
                 : session.IsSkipped(i) ? ("Skipped", "Theme.Muted")
                 : step.IsOptional ? ("Optional", "Theme.Muted")
                 : ("Missing", "Theme.Warn");
