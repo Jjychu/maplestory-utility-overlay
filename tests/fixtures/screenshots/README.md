@@ -75,6 +75,20 @@ The 2560x1440 ideal layout is covered by 08–15. Measured rules (UI scale s, cl
 - Right-aligned quickslots end at the right edge, about 8·s above the bottom.
 - Left-aligned quickslots start about 200·s right of the HP/MP gauges, which start at W/2 − 97·s (1280x720 is an exception: gauges at x ≈ 500, bar at x ≈ 700).
 
+## Boss fights
+
+The maintainer's debug screenshots (2026-12-16), for `BossHpBarDetectorTests`. Everything is blurred except the top 17 % (the boss bar, buff bar and timers) and the bottom-right corner below 87 % height and right of 55 % width (the quickslots), so names, guild tags and chat are gone.
+
+| # | File | Size | Notes |
+|---|------|------|-------|
+| 30 | `30_1080p-ideal_boss-bar-red-99pct.png` | 1920x1080 ideal | red bar at 99.0 %, portrait and % visible; quickslots left-aligned, 15 columns |
+| 31 | `31_1080p-ideal_boss-bar-red-1pct.png` | 1920x1080 ideal | the same bar at 1.0 %: almost all empty grey |
+| 32 | `32_720p_boss-bar-pink_portrait-covered.png` | 1280x720 | pink, two-toned bar; the map window covers the portrait and the bar's left end |
+| 33 | `33_1080p-ideal_cutscene-a_no-ui.png` | 1920x1080 ideal | a cutscene between phases: no game UI at all |
+| 34 | `34_1080p-ideal_cutscene-b_no-ui.png` | 1920x1080 ideal | the same cutscene, 3 s later |
+| 35 | `35_1080p-ideal_after-cutscene_no-boss-bar.png` | 1920x1080 ideal | the UI is back, the next bar not yet |
+| 36 | `36_1440p_training-dummy_no-boss-bar.png` | 2560x1440 | a training dummy: no bar at the top |
+
 ## Buff countdowns
 
 The buff bars in 01-28 carry countdowns from `9` to `9:19` at every size above; `CountdownReaderTests` lists what each shows. Only 29 was taken with the game's all-seconds setting.

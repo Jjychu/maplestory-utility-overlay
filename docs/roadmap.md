@@ -85,7 +85,7 @@ Wizard that grabs a screenshot of the game, then walks the player through drawin
 GitHub Actions workflow on tag: publish single-file `.exe`, zip it, publish SHA-256 checksums, create a GitHub Release. In App: on launch, check GitHub Releases for a newer version and prompt (never silent). Settings toggle to turn the check off.
 
 ### T14. Boss HP bar detector (needs T6)
-Designed 2026-12-16 in [briefs/boss-fight-detection.md](briefs/boss-fight-detection.md), which supersedes this: no calibrated region (the bar is searched for at the top of the screen by its portrait frame and HP % number), and it adds "only during boss fights" switches to the skill notifier. Publish `BossFightStarted`/`BossFightEnded` with debounce (phase changes: black screen, cutscene, new bar; brief disappearances). Golden-screenshot tests.
+**Built 2026-12-16** (not checked in game). Designed 2026-12-16 in [briefs/boss-fight-detection.md](briefs/boss-fight-detection.md), which supersedes this: no calibrated region (the bar is searched for at the top of the screen by its portrait frame and HP % number), and it adds "only during boss fights" switches to the skill notifier. Publish `BossFightStarted`/`BossFightEnded` with debounce (phase changes: black screen, cutscene, new bar; brief disappearances). Golden-screenshot tests.
 
 ### T15. Buff timer digit reader (needs T7)
 **Done 2026-12-13** (glyph shapes in code; see decisions.md). Read the remaining-time countdown on a buff icon and publish `BuffTimerRead`. Decide digit templates captured at calibration vs OCR and record the decision. Golden tests across a range of values.

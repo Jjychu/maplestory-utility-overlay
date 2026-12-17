@@ -1,6 +1,6 @@
 # Boss fight detection and boss-only skill alerts
 
-Roadmap task T14, plus "only during boss fights" switches for the skill notifier. Designed 2026-12-16, not built.
+Roadmap task T14, plus "only during boss fights" switches for the skill notifier. Designed and built 2026-12-16; not yet checked in game (see decisions.md).
 
 - **Goal:** know when a boss fight is on, so Fatal's "Boss fights" display mode, the skill notifier and later the rebuff reminder (T16) can use it; and let the skill notifier stay quiet outside boss fights.
 - **Approach (detection):**

@@ -258,6 +258,18 @@ Calibrate with the summons out. Turn on the debug view to see the icon scores.
 - [ ] Save a calibration from the wizard while the game runs: detection uses it immediately (no app restart); Fatal may restart its countdown if the icon is on screen.
 - [ ] With **no calibration** at all (fresh AppData): the app asks to calibrate; declining leaves the tray at "No calibration: detection off", capture is not running and nothing crashes.
 
+## Boss fights
+
+Turn on the debug view (General) and watch its "Boss fight" line.
+
+- [ ] Enter a boss: within about half a second the line says "Boss fight: yes, bar seen (right end)", with a green box on the bar. Note the resolution and UI size (Ideal or Default); at 1080p and 1440p Default the frame lines may not be found: say so if the line stays "no bar".
+- [ ] Drag the map window over the portrait: the bar is still seen. Drag another window over the bar's right end only: "bar seen (portrait)".
+- [ ] A phase change: during the cutscene the line says "UI hidden" and the fight stays on; after the cutscene, the fight stays on until the next bar shows (watch "bar gone N s of 20").
+- [ ] Leave the boss (or kill it): the fight ends about 20 s later. A training dummy never starts one.
+- [ ] Fatal: set Show to "Boss fights": the icon shows only during the fight.
+- [ ] Skill notifier, "Only in boss fights: Skills" on: outside a boss no skill alerts; a skill that came ready before the fight alerts once when the fight starts; in the fight skills alert as usual. Same with "Burst" for Burst and Mini burst, including their early warnings. Switch keybind preset: each preset keeps its own two switches.
+- [ ] Cost: with a bar on screen, the debug view's "detectors" milliseconds go up by under 1 ms.
+
 ## Cost
 
 - [ ] Task Manager (or Resource Monitor) with detection running at the default 15 fps: note MapleOverlay's CPU and GPU use and the game's frame rate with and without it. The debug status block shows milliseconds per frame (expected well under 5 ms).
