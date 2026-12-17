@@ -41,6 +41,9 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 - **No false alerts off the game screen:** skill alerts (banner, sound, glow) stay quiet on the login screen, character select, the cash shop and any other screen where the quickslot bar isn't showing.
 - **Ready tab opens first:** a burst or mini burst glow's settings open on the Ready tab instead of the Early warning tab.
 - **Early warning replaces by default:** a burst or mini burst glow's "Early" choice starts as "Replace" (the ready glow takes over from the early one) instead of "Skip" (the early glow stays and the ready glow isn't shown).
+- **Banner settings under App:** move the banner settings to the App section of the settings window.
+- **Boss fight settings under App:** move the boss fight settings to the App section too.
+- **Boss cooldown detection:** detect when a boss comes off cooldown.
 
 ## Requirements
 
