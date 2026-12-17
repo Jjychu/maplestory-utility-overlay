@@ -41,8 +41,11 @@ internal sealed class ProfileTemplateImages : ITemplateImages, IDisposable
         }
         try
         {
-            var profile = ProfileResolver.FindCompleted(_store, new ProfileKey(size, _uiScale()))?.Profile;
-            return profile?.FindTemplate(templateId) is { } template
+            var key = new ProfileKey(size, _uiScale());
+            var profile = ProfileResolver.FindCompleted(_store, key)?.Profile;
+            // A size without a calibration yet still shows an icon scaled from the player's other sizes; detection waits for the regions.
+            var found = profile?.FindTemplate(templateId) ?? (profile is null ? ProfileResolver.ScaledIcon(_store, key, templateId) : null);
+            return found is { } template
                 ? new TemplateImageData(
                     template.Image.Width,
                     template.Image.Height,

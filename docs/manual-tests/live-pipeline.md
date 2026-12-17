@@ -277,6 +277,7 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 
 - [ ] At the second size the calibration checklist says nothing is missing and the icon is found in game (the Fatal icon appears, the summon warns), with no new icon boxed.
 - [ ] The wizard at the second size labels that icon as scaled (the list says "Scaled", its step title says "(scaled)" and names the calibration it came from, the review screen lists it), doesn't stop at it while stepping through, and the finished save doesn't say it's still to do; boxing it for real replaces the scaled one and detection keeps working. At a size with no calibration yet, the wizard asks only for the regions.
+- [ ] At a size with no calibration at all, Home lists the icons as "Scaled" (not Missing) and only the regions as missing, and the Fatal page shows the scaled icon instead of asking for calibration; after the regions are saved, Fatal is detected.
 - [ ] If the scaled icon is recognised only barely (Debug view: its score stays under 0.85 while the buff shows), after about 2 s in view the app asks once whether to calibrate it at this size; "Not now" doesn't ask again this run; "Don't ask again for this resolution" silences the size.
 - [ ] At two sizes with the same UI scale (for example 1280x720 and 1366x768) the icon works with no scaling at all (the picture is copied).
 

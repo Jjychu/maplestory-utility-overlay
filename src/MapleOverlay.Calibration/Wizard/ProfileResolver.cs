@@ -144,6 +144,14 @@ public static class ProfileResolver
     public static IReadOnlyList<ScaledIcon> ScalableIcons(CalibrationProfileStore store, ProfileKey key) =>
         TemplateScaling.Available(key, LoadOthers(store, key.FileName));
 
+    /// <summary>
+    /// The icon <paramref name="iconId"/> scaled to <paramref name="key"/> from the player's other calibrations
+    /// (<see cref="TemplateScaling.ScaleTo"/>), also where that size has no profile yet; null if none has it. For showing the
+    /// icon (the Fatal page and widget); detection still needs the size's regions.
+    /// </summary>
+    public static IconTemplate? ScaledIcon(CalibrationProfileStore store, ProfileKey key, string iconId) =>
+        TemplateScaling.ScaleTo(key, iconId, LoadOthers(store, key.FileName));
+
     private static List<CalibrationProfile> LoadOthers(CalibrationProfileStore store, string exceptFileName)
     {
         var others = new List<CalibrationProfile>();

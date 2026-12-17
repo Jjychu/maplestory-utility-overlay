@@ -194,4 +194,18 @@ public class TemplateScalingTests
         Assert.DoesNotContain(available, a => a.IconId == "skill-notifier-1");
         Assert.Empty(TemplateScaling.Available(new ProfileKey(P720, "default"), [one])); // never from itself
     }
+
+    [Fact]
+    public void ScaleTo_gives_one_icon_for_a_size_without_a_profile()
+    {
+        var source = Profile(P720, "default", 32, Icon("fatal", 32, blue: 33));
+
+        var icon = TemplateScaling.ScaleTo(new ProfileKey(P1440, "ideal"), "fatal", [source]);
+
+        Assert.NotNull(icon);
+        Assert.Equal((64, 64), (icon.Image.Width, icon.Image.Height));
+        Assert.Equal(33, icon.Image.Pixels.Span[0]);
+        Assert.Null(TemplateScaling.ScaleTo(new ProfileKey(P1440, "ideal"), "summon-janus", [source]));
+        Assert.Null(TemplateScaling.ScaleTo(new ProfileKey(P720, "default"), "fatal", [source])); // never from itself
+    }
 }

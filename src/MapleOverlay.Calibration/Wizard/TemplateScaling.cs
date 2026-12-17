@@ -109,15 +109,41 @@ public static class TemplateScaling
         return whole >= 2 && Math.Abs(ratio - whole) < 1e-6 ? Repeat(image, whole) : image.Resize(width, height);
     }
 
-    private static IconTemplate? Scale(IconTemplate template, PixelSize sourceClient, CalibrationProfile target, double ratio)
+    /// <summary>
+    /// One icon scaled to <paramref name="target"/> from <paramref name="sources"/> (the best source, see <see cref="Complete"/>),
+    /// whether or not that size has a profile yet; null when no source has it. It keeps the regions the icon is searched in,
+    /// which a profile at this size may not have, so use it to show or read the picture, not to build detectors.
+    /// </summary>
+    public static IconTemplate? ScaleTo(ProfileKey target, string iconId, IEnumerable<CalibrationProfile> sources)
     {
-        var regions = template.SearchRegionIds.Where(r => target.Regions.ContainsKey(r)).ToArray();
-        if (regions.Length == 0)
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(iconId);
+        ArgumentNullException.ThrowIfNull(sources);
+        if (UiLayout.Scale(target.ClientSize, target.UiScale) is not { } targetScale)
+        {
+            return null;
+        }
+        foreach (var (profile, template, ratio) in Candidates(target, targetScale, sources).Where(c => c.Template.Id == iconId))
+        {
+            if (Scale(template, profile.Key.ClientSize, target.ClientSize, template.SearchRegionIds, ratio) is { } made)
+            {
+                return made;
+            }
+        }
+        return null;
+    }
+
+    private static IconTemplate? Scale(IconTemplate template, PixelSize sourceClient, CalibrationProfile target, double ratio) =>
+        Scale(template, sourceClient, target.Key.ClientSize, template.SearchRegionIds.Where(r => target.Regions.ContainsKey(r)).ToArray(), ratio);
+
+    private static IconTemplate? Scale(
+        IconTemplate template, PixelSize sourceClient, PixelSize clientSize, IReadOnlyList<string> regions, double ratio)
+    {
+        if (regions.Count == 0)
         {
             return null;
         }
         var image = Scale(template.Image, ratio);
-        var clientSize = target.Key.ClientSize;
         if (image.Width > clientSize.Width || image.Height > clientSize.Height)
         {
             return null;
