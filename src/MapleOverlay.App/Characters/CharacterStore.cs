@@ -68,6 +68,9 @@ internal sealed class CharacterStore
     /// <summary>Every character's saved data for a module.</summary>
     public IEnumerable<ISettingsSection> SectionsFor(string moduleId) => _list.Characters.Select(c => SectionOf(c.Id, moduleId)).ToList();
 
+    /// <summary>One character's saved data for a module, whether or not it is the active one.</summary>
+    public ISettingsSection SectionFor(string characterId, string moduleId) => SectionOf(characterId, moduleId);
+
     public void Select(string id)
     {
         if (id != _list.ActiveId && _list.Characters.Any(c => c.Id == id))

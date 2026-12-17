@@ -451,10 +451,33 @@ public partial class App : Application
                 calibrate: needed ? ShowCalibration : null,
                 saveScreenshot: grabbed is null ? null : () => SaveDebugScreenshot(grabbed),
                 closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter,
-                openSettings: title => ShowSettings(title)),
+                openSettings: title => ShowSettings(title),
+                presetsFor: CharacterPresets),
             hotkey, _gameWindow.State.ClientBounds);
         _quickMenu.Closed += (_, _) => _quickMenu = null;
         _quickMenu.Open();
+    }
+
+    // A character's skill and summon notifier presets, for the quick menu's flyout. The Fatal tracker has none.
+    private IReadOnlyList<PresetGroup> CharacterPresets(string characterId)
+    {
+        var characters = _characters!;
+        var groups = new List<PresetGroup?>();
+        if (_modules!.Modules.OfType<SkillNotifierModule>().FirstOrDefault() is { } skills)
+        {
+            groups.Add(PresetGroup.Skills(
+                characterId, characters.Active.Id, skills.Settings,
+                () => characters.SectionFor(characterId, SkillNotifierModule.ModuleId).Get<SkillNotifierCharacterSettings>(),
+                characters.Select));
+        }
+        if (_modules.Modules.OfType<SummonTimersModule>().FirstOrDefault() is { } summons)
+        {
+            groups.Add(PresetGroup.Summons(
+                characterId, characters.Active.Id, summons.Settings,
+                () => characters.SectionFor(characterId, SummonTimersModule.ModuleId).Get<SummonCharacterSettings>(),
+                characters.Select));
+        }
+        return groups.OfType<PresetGroup>().ToList();
     }
 
     private CharacterMenu CharacterMenu()
