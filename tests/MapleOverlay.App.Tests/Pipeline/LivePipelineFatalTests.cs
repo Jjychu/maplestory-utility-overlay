@@ -8,6 +8,7 @@ using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
 using MapleOverlay.TestSupport;
+using MapleOverlay.Vision.BossBar;
 
 namespace MapleOverlay.App.Tests.Pipeline;
 
@@ -51,6 +52,32 @@ public sealed class LivePipelineFatalTests : IDisposable
         Assert.Equal("buff-bar", detector.Id);
         Assert.Equal("1280x720_default", load.Profile);
         Assert.Contains(load.Regions, r => r.Id == KnownRegions.BuffBar);
+    }
+
+    [Fact]
+    public void With_the_fight_state_the_loader_adds_the_boss_bar_detector_and_it_finds_the_bar()
+    {
+        var tracker = new BossFightTracker();
+        var loader = new ProfileDetectorLoader(SaveDevProfile(), () => "default", bossFight: tracker);
+
+        var load = loader.Load(new PixelSize(1280, 720));
+
+        var boss = Assert.IsType<BossHpBarDetector>(load.Detectors[^1]);
+        Assert.Same(tracker, boss.Tracker);
+        Assert.Contains(load.Regions, r => r.Id == "boss bar search");
+        var pipeline = new DetectionPipeline(new RecordingEvents());
+        pipeline.SetDetectors(load.Detectors, new PixelSize(1280, 720));
+        Assert.Contains(pipeline.Regions!, r => r.Y == 0 && r.Width > 700);
+        boss.Process(FrameOf(Golden720(), 0), new RecordingEvents());
+        Assert.Equal(BossBarCue.RightEnd, boss.LastSighting?.Cue);
+    }
+
+    [Fact]
+    public void Without_anything_else_to_detect_no_boss_bar_detector_is_added()
+    {
+        var loader = new ProfileDetectorLoader(new CalibrationProfileStore(_root), () => "default", bossFight: new BossFightTracker());
+
+        Assert.Empty(loader.Load(new PixelSize(1280, 720)).Detectors);
     }
 
     [Fact]

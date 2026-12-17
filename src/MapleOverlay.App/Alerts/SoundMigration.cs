@@ -43,12 +43,6 @@ internal static class SoundMigration
         {
             values["soundPath"] = JsonSerializer.SerializeToElement(path);
         }
-        // "Only during boss fights" can't be chosen until boss fights can be detected.
-        if (values.TryGetValue("displayMode", out var mode)
-            && mode.ToString() is var saved && (saved == "1" || string.Equals(saved, "BossFightsOnly", StringComparison.OrdinalIgnoreCase)))
-        {
-            values.Remove("displayMode");
-        }
         fatal.Set(values);
         marker.Set(new Marker { Done = true });
     }

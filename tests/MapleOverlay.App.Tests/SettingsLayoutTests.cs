@@ -46,7 +46,8 @@ public class SettingsLayoutTests
                 new CalibrationPromptSettingsView(prompt),
                 new UpdatesSettingsView(new InMemorySettingsSection("updates"), ReleaseVersion.Parse("1.0.0")),
                 new QuickMenuSettingsView(new InMemorySettingsSection(QuickMenuSettings.SectionKey), new Win32Elevation()),
-                new Troubleshooting(() => false, _ => { }, () => { }, () => { })));
+                new Troubleshooting(() => false, _ => { }, () => { }, () => { }),
+                bossFights: new BossFightSettingsView(new InMemorySettingsSection(BossFightSettings.SectionKey))));
         });
     }
 

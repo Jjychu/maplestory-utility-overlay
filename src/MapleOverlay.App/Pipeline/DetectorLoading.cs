@@ -4,6 +4,7 @@ using MapleOverlay.Calibration.Wizard;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
+using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
 using MapleOverlay.Vision.Quickslot;
 using CalibrationRect = MapleOverlay.Calibration.PixelRect;
@@ -203,6 +204,18 @@ internal static class DetectorFactory
             readyThreshold - QuickslotWatchConfig.DefaultRearmMargin);
     }
 
+    /// <summary>
+    /// The boss HP bar detector for a game area: its strip follows the UI scale (1 where the size has no known scale), and
+    /// the quickslot bar's cells, when there is a grid, tell it when the game's UI is hidden (a cutscene).
+    /// </summary>
+    public static BossHpBarDetector CreateBossBar(PixelSize client, string uiScale, QuickslotGrid? grid, BossFightTracker tracker)
+    {
+        ArgumentNullException.ThrowIfNull(tracker);
+        var scale = UiLayout.Scale(client, uiScale) ?? Math.Max(1, client.Height / 720);
+        return new BossHpBarDetector(
+            client.Width, client.Height, scale, grid is null ? null : BarCells(grid, client), tracker);
+    }
+
     private static BuffSearchRegion ToRegion(CalibrationRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
 }
 
@@ -216,10 +229,15 @@ internal static class DetectorFactory
 /// </summary>
 /// <param name="bar">The confirmed quickslot bar, or null.</param>
 /// <param name="watches">The cells to watch; null watches every cell boxed in the profile.</param>
+/// <param name="bossFight">
+/// The app's boss fight state: with it, a <see cref="BossHpBarDetector"/> is added whenever anything else is detected
+/// (it needs no calibration, but nothing uses a fight without the other detectors). Null adds none.
+/// </param>
 internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
-    Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null) : IDetectorLoader
+    Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
+    BossFightTracker? bossFight = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -263,6 +281,14 @@ internal sealed class ProfileDetectorLoader(
             if (config.Cells.Count > 0)
             {
                 detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config)));
+            }
+
+            if (bossFight is not null && detectors.Count > 0)
+            {
+                var boss = DetectorFactory.CreateBossBar(clientSize, requested.UiScale, QuickslotGrids.For(clientSize, requested.UiScale, bar?.Invoke(), profile), bossFight);
+                detectors.Add(boss);
+                var area = boss.SearchArea;
+                regions.Add(new RegionBox("boss bar search", area.X, area.Y, area.Width, area.Height));
             }
 
             var used = profile?.Key.FileName;

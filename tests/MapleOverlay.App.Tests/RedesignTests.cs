@@ -48,7 +48,8 @@ public sealed class SoundMigrationTests : IDisposable
         Assert.Equal(["A", "B"], migrated.Skills.Select(s => s.Name));
         Assert.All(migrated.Skills, s => Assert.Equal((0.3, "my.wav"), (s.SoundVolume, s.SoundPath)));
         var tracker = fatal.Get<FatalSettings>();
-        Assert.Equal((0.3, "my.wav", FatalDisplayMode.AlwaysOn), (tracker.SoundVolume, tracker.SoundPath, tracker.DisplayMode));
+        // Boss fights can be told now, so a saved "only during boss fights" is kept.
+        Assert.Equal((0.3, "my.wav", FatalDisplayMode.BossFightsOnly), (tracker.SoundVolume, tracker.SoundPath, tracker.DisplayMode));
         Assert.False(tracker.PlaySoundAtZero); // off unless the player turned it on
 
         migrated.Skills[0].SoundVolume = 0.9;
