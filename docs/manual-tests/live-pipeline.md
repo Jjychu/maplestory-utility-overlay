@@ -271,6 +271,15 @@ Turn on the debug view (General) and watch its "Boss fight" line.
 - [ ] Skill notifier, "Only in boss fights: Skills" on: outside a boss no skill alerts; a skill that came ready before the fight alerts once when the fight starts; in the fight skills alert as usual. Same with "Burst/Mini" for Burst and Mini burst, including their early warnings. With only "Screen glow" on, outside a boss the banner, sound and icon glow still go off but the screen glow doesn't, and it shows once at the fight's start. Ticking "Skills" shows "Screen glow" ticked and greyed. Switch keybind preset: each preset keeps its own three boxes.
 - [ ] Cost: with a bar on screen, the debug view's "detectors" milliseconds go up by under 1 ms.
 
+## Scaled icons
+
+Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the other draw only the regions and skip the icon.
+
+- [ ] At the second size the calibration checklist says nothing is missing and the icon is found in game (the Fatal icon appears, the summon warns), with no new icon boxed.
+- [ ] The wizard at the second size still lists that icon as missing; boxing it for real replaces the scaled one and detection keeps working.
+- [ ] If the scaled icon is recognised only barely (Debug view: its score stays under 0.85 while the buff shows), after about 2 s in view the app asks once whether to calibrate it at this size; "Not now" doesn't ask again this run; "Don't ask again for this resolution" silences the size.
+- [ ] At two sizes with the same UI scale (for example 1280x720 and 1366x768) the icon works with no scaling at all (the picture is copied).
+
 ## Cost
 
 - [ ] Task Manager (or Resource Monitor) with detection running at the default 15 fps: note MapleOverlay's CPU and GPU use and the game's frame rate with and without it. The debug status block shows milliseconds per frame (expected well under 5 ms).

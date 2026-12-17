@@ -121,10 +121,11 @@ internal sealed class LivePipeline : IDisposable
 
     /// <param name="clock">Also stamps frames, so event timestamps match what modules compare against.</param>
     /// <param name="calibrationSettings">The global <c>calibration</c> section (the player's UI size).</param>
+    /// <param name="weakMatch">Called on the capture thread with an icon id when a scaled icon is recognised only barely.</param>
     public static LivePipeline Create(
         IClock clock, IEventPublisher events, IUiDispatcher ui, CalibrationProfileStore profiles, ISettingsSection calibrationSettings,
         Func<QuickslotBarSetup?>? quickslotBar = null, Func<IReadOnlyList<QuickslotWatch>>? quickslotWatches = null,
-        Func<CountdownIcons>? countdowns = null, Func<GameArea?>? gameArea = null)
+        Func<CountdownIcons>? countdowns = null, Func<GameArea?>? gameArea = null, Action<string>? weakMatch = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(events);
@@ -144,7 +145,7 @@ internal sealed class LivePipeline : IDisposable
             new CaptureServiceRunner(capture.Service, pipeline),
             new ProfileDetectorLoader(
                 profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches,
-                size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles), countdowns, bossFight),
+                size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles), countdowns, bossFight, weakMatch),
             pipeline,
             // An uncalibrated UI size still has to be watched, or switching to the calibrated one goes unnoticed.
             size => UiLayout.UiScalesDiffer(size) && quickslotBar?.Invoke() is not null);

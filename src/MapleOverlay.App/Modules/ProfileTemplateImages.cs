@@ -41,7 +41,7 @@ internal sealed class ProfileTemplateImages : ITemplateImages, IDisposable
         }
         try
         {
-            var profile = ProfileResolver.Find(_store, new ProfileKey(size, _uiScale()));
+            var profile = ProfileResolver.FindCompleted(_store, new ProfileKey(size, _uiScale()))?.Profile;
             return profile?.FindTemplate(templateId) is { } template
                 ? new TemplateImageData(
                     template.Image.Width,

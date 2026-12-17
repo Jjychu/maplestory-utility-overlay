@@ -54,6 +54,60 @@ public sealed class RecalibrationPromptTests : IDisposable
     }
 
     [Fact]
+    public void A_barely_recognised_scaled_icon_offers_to_calibrate_once()
+    {
+        _answer = true;
+        var size = new PixelSize(2560, 1440);
+
+        Assert.True(_prompt.CheckWeakMatch(size, "fatal", "Fatal"));
+        Assert.False(_prompt.CheckWeakMatch(size, "fatal", "Fatal")); // not again this run
+
+        var question = Assert.Single(_questions);
+        Assert.Contains("Fatal", question);
+        Assert.Contains("2560x1440", question);
+        Assert.Contains("scaled", question);
+        Assert.Equal(1, _opened);
+        Assert.True(_prompt.CheckWeakMatch(size, "summon-janus", "Janus")); // another icon asks for itself
+    }
+
+    [Fact]
+    public void Declining_a_weak_match_question_opens_nothing()
+    {
+        _answer = false;
+
+        Assert.True(_prompt.CheckWeakMatch(new PixelSize(2560, 1440), "fatal", "Fatal"));
+
+        Assert.Equal(0, _opened);
+    }
+
+    [Fact]
+    public void A_silenced_size_or_a_switched_off_prompt_is_not_asked_about_a_weak_match()
+    {
+        var size = new PixelSize(2560, 1440);
+        var settings = _promptSettings.Get<RecalibrationPromptSettings>();
+        settings.Silence(size);
+        _promptSettings.Set(settings);
+        Assert.False(_prompt.CheckWeakMatch(size, "fatal", "Fatal"));
+
+        settings = new RecalibrationPromptSettings { Enabled = false };
+        _promptSettings.Set(settings);
+        Assert.False(_prompt.CheckWeakMatch(new PixelSize(1920, 1080), "fatal", "Fatal"));
+        Assert.Empty(_questions);
+    }
+
+    [Fact]
+    public void Dont_ask_again_on_a_weak_match_question_silences_the_size()
+    {
+        _dontAskAgain = true;
+        var size = new PixelSize(2560, 1440);
+
+        Assert.True(_prompt.CheckWeakMatch(size, "fatal", "Fatal"));
+
+        Assert.True(_promptSettings.Get<RecalibrationPromptSettings>().IsSilenced(size));
+        Assert.False(_prompt.CheckWeakMatch(size, "summon-janus", "Janus"));
+    }
+
+    [Fact]
     public void Asks_on_first_run_and_opens_the_wizard_on_yes()
     {
         _answer = true;

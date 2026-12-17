@@ -1,3 +1,4 @@
+using MapleOverlay.App.Pipeline;
 using MapleOverlay.Calibration;
 using MapleOverlay.Calibration.Wizard;
 using MapleOverlay.Core.Calibration;
@@ -58,6 +59,31 @@ internal sealed class RecalibrationPrompt(
         {
             _asked.Remove(signature);
         }
+        return Ask(Message(check), signature, clientSize); // false when this was asked before
+    }
+
+    /// <summary>
+    /// An icon that was scaled from another size's calibration is recognised only barely (see <see cref="ScaledMatchWatcher"/>):
+    /// offers to calibrate it at this size. Asked once per client size, UI size and icon per run; "Don't ask again for this
+    /// resolution" and the General switch cover it like the other questions. Returns true if the player was asked.
+    /// </summary>
+    public bool CheckWeakMatch(PixelSize clientSize, string iconId, string iconName)
+    {
+        if (!clientSize.IsPositive || _asking)
+        {
+            return false;
+        }
+        var prompt = promptSettings.Get<RecalibrationPromptSettings>();
+        if (!prompt.Enabled || prompt.IsSilenced(clientSize))
+        {
+            return false;
+        }
+        var uiScale = settings.Get<CalibrationSettings>().UiScaleFor(clientSize, store);
+        return Ask(WeakMessage(new ProfileKey(clientSize, uiScale), iconName), $"weak|{clientSize}|{uiScale}|{iconId}", clientSize);
+    }
+
+    private bool Ask(string message, string signature, PixelSize clientSize)
+    {
         if (!_asked.Add(signature))
         {
             return false;
@@ -67,7 +93,7 @@ internal sealed class RecalibrationPrompt(
         _asking = true;
         try
         {
-            answer = ask(Message(check));
+            answer = ask(message);
         }
         finally
         {
@@ -75,7 +101,7 @@ internal sealed class RecalibrationPrompt(
         }
         if (answer.DontAskAgain)
         {
-            prompt = promptSettings.Get<RecalibrationPromptSettings>(); // may have changed while the question was open
+            var prompt = promptSettings.Get<RecalibrationPromptSettings>(); // may have changed while the question was open
             prompt.Silence(clientSize);
             promptSettings.Set(prompt);
             _asked.Remove(signature); // the saved list covers it now, so forgetting the size asks again
@@ -85,6 +111,15 @@ internal sealed class RecalibrationPrompt(
             openWizard();
         }
         return true;
+    }
+
+    /// <summary>The question about an icon that matches only barely at this size.</summary>
+    public static string WeakMessage(ProfileKey key, string iconName)
+    {
+        var ratio = key.UiScale == ProfileResolver.UiScales[0] ? "Default" : "Ideal";
+        var size = UiLayout.UiScalesDiffer(key.ClientSize) ? $"{key.ClientSize} ({ratio} ratio)" : $"{key.ClientSize}";
+        return $"{iconName} is only just being recognised at {size}: its picture was scaled from a calibration at another size." +
+            "\n\nCalibrating it at this size gives a better match. Calibrate it now? You can also do it later from the Home page.";
     }
 
     /// <summary>The question shown to the player.</summary>
