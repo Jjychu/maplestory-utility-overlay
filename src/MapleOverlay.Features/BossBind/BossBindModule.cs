@@ -21,12 +21,10 @@ public sealed class BossBindModule : IFeatureModule
     public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// A number read on the icon (stamped with the first frame that showed it) is taken to mean that much more than it
-    /// says: the game shows the whole seconds left rounded down, so a 3 that has just appeared has 3 to 4 s left. Set from
-    /// the maintainer's frames (the bind ended 1 to 2 s after the last number, 2) and their in-game try, where the
-    /// earlier guess of "0.5 s less than the number" alerted about 2 s early.
+    /// What is added to a number read on the icon (stamped with the first frame that showed it) for the end time. None: a
+    /// warning at N fires the moment N is read. Each of 1 s, 0.67 s and 0.33 s felt a third of a second late in game.
     /// </summary>
-    internal static readonly TimeSpan ReadOffset = TimeSpan.FromSeconds(0.33);
+    internal static readonly TimeSpan ReadOffset = TimeSpan.Zero;
 
     /// <summary>
     /// The end alert comes with the icon going. If the time has run out by this long and the icon still shows (the

@@ -44,7 +44,7 @@ public class BossBindModuleTests
         Start(warn: [10, 3]);
         Bind(remaining: 20);
 
-        _clock.AdvanceSeconds(10.2); // 10.13 s left by the estimate (20 read, and 0.33 s more)
+        _clock.AdvanceSeconds(9.9); // 10.1 s left by the estimate (the number read)
         Tick();
         Assert.Empty(_alerts.BossBindBanner.Banners);
 
@@ -66,9 +66,9 @@ public class BossBindModuleTests
     public void Alerts_when_the_time_runs_out_and_not_again_when_the_icon_goes()
     {
         Start(warn: [3]);
-        Bind(remaining: 5); // ends 6 s on
+        Bind(remaining: 5); // ends 5 s on
 
-        _clock.AdvanceSeconds(6);
+        _clock.AdvanceSeconds(5);
         Tick();
         Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
 
@@ -87,14 +87,14 @@ public class BossBindModuleTests
         // The last number (2) is read, then the number is gone while the icon flashes: nothing alerts the end until the
         // icon goes, or the estimate is well past.
         Start(warn: [3]);
-        Bind(remaining: 2); // ends 2.67 s on
+        Bind(remaining: 2); // ends 2 s on
         _clock.AdvanceSeconds(1);
         Tick();
         Assert.Empty(_alerts.BossBindBanner.Banners); // 3 is past at the first read: skipped, not alerted late
 
-        _clock.AdvanceSeconds(1.5); // 0.5 s before the estimate
+        _clock.AdvanceSeconds(1.5); // 0.5 s past the estimate
         Tick();
-        _clock.AdvanceSeconds(1); // 0.5 s past it
+        _clock.AdvanceSeconds(0.5); // 1 s past it
         Tick();
         Assert.Empty(_alerts.BossBindBanner.Banners);
 
