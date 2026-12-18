@@ -442,8 +442,7 @@ internal sealed class GlowSettingsCard : AlertCard
             {
                 if (_skillDefaults is { } own)
                 {
-                    (own.GlowColor, own.GlowOnSkipOnly, own.GlowUntilUsed, own.GlowUntilUsedLimitSeconds) =
-                        (AlertColor.DefaultGlow.ToHex(), false, false, MapleOverlay.Features.SkillNotifier.SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds);
+                    (own.GlowColor, own.GlowOnSkipOnly) = (AlertColor.DefaultGlow.ToHex(), false);
                 }
                 ResetTo(s =>
                 {
@@ -464,7 +463,7 @@ internal sealed class GlowSettingsCard : AlertCard
         GlowSpeed.Margin = new Thickness(4, 0, 4, 0);
         var speedLabel = new TextBlock { Text = "Speed", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var styleRow = LabelRow("Style", new StackPanel { Orientation = Orientation.Horizontal, Children = { GlowStyleBox, speedLabel, GlowSpeed, speedValue } });
-        var lengthRow = SliderRow("Length", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
+        var lengthRow = SliderRow("Max duration", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
         var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
         var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
         if (applyToAll is not null)
@@ -535,8 +534,7 @@ internal sealed class GlowSettingsCard : AlertCard
         var s = Current;
         return new(
             s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds, s.GlowSpeedPercent,
-            _skillDefaults?.GlowColor, _skillDefaults?.GlowOnSkipOnly ?? false, _skillDefaults?.GlowUntilUsed ?? false,
-            _skillDefaults?.GlowUntilUsedLimitSeconds ?? 0);
+            _skillDefaults?.GlowColor, _skillDefaults?.GlowOnSkipOnly ?? false);
     }
 
     private void ShowUndo() => Undo.IsEnabled = _opened is not null && Read() != _opened;
@@ -549,8 +547,7 @@ internal sealed class GlowSettingsCard : AlertCard
         }
         if (_skillDefaults is { } own)
         {
-            (own.GlowColor, own.GlowOnSkipOnly, own.GlowUntilUsed, own.GlowUntilUsedLimitSeconds) =
-                (then.Color!, then.SkipOnly, then.UntilUsed, then.Limit);
+            (own.GlowColor, own.GlowOnSkipOnly) = (then.Color!, then.SkipOnly);
         }
         ResetTo(s =>
         {
@@ -563,40 +560,29 @@ internal sealed class GlowSettingsCard : AlertCard
     }
 
     private sealed record GlowValues(
-        GlowStyle Style, int Length, double Strength, int Fade, int Speed, string? Color, bool SkipOnly, bool UntilUsed, int Limit);
+        GlowStyle Style, int Length, double Strength, int Fade, int Speed, string? Color, bool SkipOnly);
 
-    // Colour, "When", "Lasts" and the slider that goes with it: as on a skill, in the same order.
+    // Colour, "When" and the max duration: as on a skill, in the same order.
     private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
     {
         var colour = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
         colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 78) { VerticalAlignment = VerticalAlignment.Center });
         var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
-        var stops = Choices("Lasts", "Set time", "Until used", v => own.GlowUntilUsed = v, out var stopsOff, out var stopsOn);
-        var limit = Slider(1, 60, 1, "Stops at the latest after this long, in case the use wasn't seen.");
-        limit.Rested(() => own.GlowUntilUsedLimitSeconds = (int)limit.Value);
-        var limitRow = SliderRow("At most", limit, v => $"{(int)v} s", out _);
         if (applyToAll is not null)
         {
             AddApplyButton(colour, GlowSetting.Color, applyToAll);
             AddApplyButton(when, GlowSetting.GlowWhen, applyToAll);
-            AddApplyButton(stops, GlowSetting.Stops, applyToAll);
-            AddApplyButton(limitRow, GlowSetting.Limit, applyToAll);
         }
         var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(78, 0, 0, 6) };
         note.SetResourceReference(FrameworkElement.StyleProperty, "Muted");
-        foreach (var row in new UIElement[] { colour, when, stops, note, lengthRow, limitRow })
+        foreach (var row in new UIElement[] { colour, when, lengthRow, note })
         {
             rows.Children.Add(row);
         }
-        LimitSlider = limit;
 
         _showSkillDefaults = () =>
         {
             (whenOff.IsChecked, whenOn.IsChecked) = (!own.GlowOnSkipOnly, own.GlowOnSkipOnly);
-            (stopsOff.IsChecked, stopsOn.IsChecked) = (!own.GlowUntilUsed, own.GlowUntilUsed);
-            limit.Value = own.GlowUntilUsedLimitSeconds;
-            lengthRow.Visibility = own.GlowUntilUsed ? Visibility.Collapsed : Visibility.Visible;
-            limitRow.Visibility = own.GlowUntilUsed ? Visibility.Visible : Visibility.Collapsed;
             DrawPreview(Current);
             ShowUndo();
         };
@@ -665,7 +651,6 @@ internal sealed class GlowSettingsCard : AlertCard
         ApplyButtons[setting] = button;
     }
 
-    internal Slider? LimitSlider { get; private set; }
 
     internal Dictionary<GlowSetting, Button> ApplyButtons { get; } = [];
 

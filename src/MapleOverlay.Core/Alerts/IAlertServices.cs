@@ -85,8 +85,6 @@ public enum GlowSetting
     FadeWhenUsed,
     Color,
     GlowWhen,
-    Stops,
-    Limit,
 }
 
 /// <summary>The banner and glow options at one moment.</summary>
@@ -102,10 +100,6 @@ public interface IDefaultsSnapshot
 public interface IGlowDefaultsChoice : IGlowColorChoice, IRecentColors
 {
     bool GlowOnSkipOnly { get; set; }
-
-    bool GlowUntilUsed { get; set; }
-
-    int GlowUntilUsedLimitSeconds { get; set; }
 }
 
 /// <summary>How long, how strong and how fast to stop: one caller's own choice for its glow.</summary>

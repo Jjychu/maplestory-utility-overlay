@@ -13,9 +13,8 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// plays the alert sound and/or glows around the skill's quickslot cell, as chosen per skill. A skill is found by
 /// its slot on the quickslot bar (<see cref="IQuickslots"/>), so it works at every resolution; the App watches the
 /// cells listed in <see cref="QuickslotWatches"/>. A skill boxed during calibration, from before slots, keeps using
-/// that box until the bar is set up and it can be matched to a slot. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. A skill set to glow
-/// until used glows until then, at most <see cref="SkillNotifierSettings.GlowUntilUsedLimitSeconds"/>; every glow
-/// also stops when detection pauses (<see cref="DetectionPaused"/>), the calibration changes, the skill is removed or
+/// that box until the bar is set up and it can be matched to a slot. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. A glow lasts at most
+/// its max duration; every glow also stops when detection pauses (<see cref="DetectionPaused"/>), the calibration changes, the skill is removed or
 /// its glow switched off, or the module stops. While the quickslot bar is hidden (a cutscene) glows and screen glows pause
 /// and come back for the time they had left (<see cref="ResumableGlows"/>). No overlay widget.
 /// </summary>
@@ -430,7 +429,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         }
         if (skill.Glow && (skill.IsReadyCheck || !skill.GlowOnSkipOnly) && CellOf(skill) is { } cell)
         {
-            _glows.Flash(now, cell, skill.Color, skill.GlowStyle, skill.Id, GlowLengthFor(skill), TuningOf(skill), ResumableGlows.Join.Keep);
+            _glows.Flash(now, cell, skill.Color, skill.GlowStyle, skill.Id, null, TuningOf(skill), ResumableGlows.Join.Keep);
             _glowing.Add(skill.Id);
         }
         if (skill.BorderGlow)
@@ -838,9 +837,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                     if (skill.GlowWithEarly != ReadyWithEarly.Replace)
                     {
                         glowLength = TimeSpan.FromSeconds(left)
-                            + (skill.GlowUntilUsed
-                                ? TimeSpan.FromSeconds(skill.HasOwnGlow ? skill.GlowUntilUsedSeconds : Settings.GlowUntilUsedLimitSeconds)
-                                : TimeSpan.FromMilliseconds(skill.HasOwnGlow ? skill.GlowMilliseconds : alerts.GlowDefaults.Milliseconds));
+                            + TimeSpan.FromMilliseconds(skill.HasOwnGlow ? skill.GlowMilliseconds : alerts.GlowDefaults.Milliseconds);
                     }
                     _glows.Flash(evt.Timestamp, cell, early.Color, early.GlowStyle, skill.Id, glowLength, tuning);
                     _glowing.Add(skill.Id);
@@ -1027,12 +1024,6 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         }
     }
 
-    /// <summary>The glow's length: the safety limit for a skill that glows until used, else its usual length (null).</summary>
-    private TimeSpan? GlowLengthFor(WatchedSkill skill) =>
-        skill.GlowUntilUsed
-            ? TimeSpan.FromSeconds(skill.HasOwnGlow ? skill.GlowUntilUsedSeconds : Settings.GlowUntilUsedLimitSeconds)
-            : null;
-
     /// <summary>The skill's own glow length, strength, fade and speed (null: the Alerts page's).</summary>
     private static GlowTuning? TuningOf(WatchedSkill skill) =>
         skill.HasOwnGlow
@@ -1105,7 +1096,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             // The Test button always uses the normal length: no use will come to end a test glow.
             var tuning = TuningOf(skill);
-            var glowFor = timestamp is null ? null : GlowLengthFor(skill);
+            TimeSpan? glowFor = null;
             var join = keepGlow ? ResumableGlows.Join.Keep : layerGlow ? ResumableGlows.Join.Layer : ResumableGlows.Join.Replace;
             if (timestamp is { } now)
             {
@@ -1262,11 +1253,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var shared = context.Settings.Get<SkillNotifierSharedSettings>();
             var all = new SkillNotifierSettings
             {
-                GlowUntilUsedLimitSeconds = shared.GlowUntilUsedLimitSeconds,
                 RecentColors = shared.RecentColors,
                 GlowColor = shared.GlowColor,
                 GlowOnSkipOnly = shared.GlowOnSkipOnly,
-                GlowUntilUsed = shared.GlowUntilUsed,
                 ScreenGlowColor = shared.ScreenGlowColor,
                 ScreenGlowOnSkipOnly = shared.ScreenGlowOnSkipOnly,
                 ScreenGlowIntensity = shared.ScreenGlowIntensity,
@@ -1312,11 +1301,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         context.Settings.Set(new SkillNotifierSharedSettings
         {
             NextSkillNumber = Settings.NextSkillNumber,
-            GlowUntilUsedLimitSeconds = Settings.GlowUntilUsedLimitSeconds,
             RecentColors = Settings.RecentColors,
             GlowColor = Settings.GlowColor,
             GlowOnSkipOnly = Settings.GlowOnSkipOnly,
-            GlowUntilUsed = Settings.GlowUntilUsed,
             ScreenGlowColor = Settings.ScreenGlowColor,
             ScreenGlowOnSkipOnly = Settings.ScreenGlowOnSkipOnly,
             ScreenGlowIntensity = Settings.ScreenGlowIntensity,
@@ -1360,7 +1347,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             foreach (var skill in unseeded)
             {
                 // A style picked before skills had their own settings is kept.
-                skill.UseGlowDefaults(alerts.GlowDefaults, skill.GlowStyle ?? alerts.DefaultGlowStyle, Settings.GlowUntilUsedLimitSeconds);
+                skill.UseGlowDefaults(alerts.GlowDefaults, skill.GlowStyle ?? alerts.DefaultGlowStyle);
             }
         }
         finally

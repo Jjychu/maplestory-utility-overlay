@@ -210,10 +210,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.Skills,
         Settings.Presets,
         Settings.ActivePreset,
-        Settings.GlowUntilUsedLimitSeconds,
         Settings.GlowColor,
         Settings.GlowOnSkipOnly,
-        Settings.GlowUntilUsed,
         Settings.ScreenGlowColor,
         Settings.ScreenGlowOnSkipOnly,
         Settings.ScreenGlowIntensity,
@@ -959,12 +957,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 case GlowSetting.GlowWhen:
                     skill.GlowOnSkipOnly = Settings.GlowOnSkipOnly;
                     break;
-                case GlowSetting.Stops:
-                    skill.GlowUntilUsed = Settings.GlowUntilUsed;
-                    break;
-                case GlowSetting.Limit:
-                    skill.GlowUntilUsedSeconds = Settings.GlowUntilUsedLimitSeconds;
-                    break;
             }
         }
     }
@@ -1289,10 +1281,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         skill.UseGlowDefaults(
             _alerts?.GlowDefaults ?? GlowTuning.From(new AlertSettings()),
-            _alerts?.DefaultGlowStyle ?? GlowStyle.SoftGlow,
-            Settings.GlowUntilUsedLimitSeconds);
-        (skill.GlowColor, skill.GlowOnSkipOnly, skill.GlowUntilUsed) =
-            (Settings.GlowColor, Settings.GlowOnSkipOnly, Settings.GlowUntilUsed);
+            _alerts?.DefaultGlowStyle ?? GlowStyle.SoftGlow);
+        (skill.GlowColor, skill.GlowOnSkipOnly) = (Settings.GlowColor, Settings.GlowOnSkipOnly);
     }
 
     private void OnSoundHostLoaded(object sender, RoutedEventArgs e)

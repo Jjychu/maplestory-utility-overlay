@@ -104,8 +104,8 @@ public class QuickslotBarGoneTests
     public void An_until_used_glow_keeps_the_rest_of_its_limit_and_a_use_after_the_return_ends_it()
     {
         var a = Add("A", CellR);
-        a.GlowUntilUsed = true;
-        a.GlowUntilUsedSeconds = 10;
+        a.HasOwnGlow = true;
+        a.GlowMilliseconds = 10000;
         Publish(new SkillReady(a.Id, At(0)));
         Publish(new QuickslotBarHidden(At(3)));
         Publish(new QuickslotBarShown(At(20)));
@@ -141,7 +141,6 @@ public class QuickslotBarGoneTests
     public void A_glow_stopped_while_the_bar_is_gone_does_not_come_back()
     {
         var a = Add("A", CellR);
-        a.GlowUntilUsed = true;
         Publish(new SkillReady(a.Id, At(0)));
         Publish(new QuickslotBarHidden(At(1)));
 
@@ -158,8 +157,8 @@ public class QuickslotBarGoneTests
         a.PlaySound = true;
         a.BorderGlow = true;
         a.BorderOnSkipOnly = false;
-        a.GlowUntilUsed = true;
-        a.GlowUntilUsedSeconds = 12;
+        a.HasOwnGlow = true;
+        a.GlowMilliseconds = 12000;
         Publish(new QuickslotBarHidden(At(0)));
         Publish(new QuickslotBarShown(At(20)));
 
@@ -169,7 +168,7 @@ public class QuickslotBarGoneTests
         Assert.Equal(0, _alerts.Sounds);
         Assert.Empty(_alerts.Borders);
         Assert.Equal([a.Id], _alerts.GlowSkillIds);
-        Assert.Equal(TimeSpan.FromSeconds(12), _alerts.GlowLengths[0]); // its full length
+        Assert.Equal(12000, _alerts.GlowTunings[0]!.Milliseconds); // its full length
         Publish(new SkillUsed(a.Id, At(22)));
         Assert.Equal([a.Id], _alerts.CancelledGlows);
     }
@@ -232,7 +231,6 @@ public class QuickslotBarGoneTests
         burst.Glow = true;
         burst.GlowLeadSeconds = 5;
         burst.GlowWithEarly = ReadyWithEarly.Skip;
-        burst.GlowUntilUsed = false;
         burst.GlowMilliseconds = 3000;
         Publish(new CooldownRead(burst.Id, TimeSpan.FromSeconds(5), At(0)));
         Assert.Equal(TimeSpan.FromSeconds(8), _alerts.GlowLengths[0]);

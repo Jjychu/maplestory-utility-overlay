@@ -150,7 +150,6 @@ public class ScreenBorderTests
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
         skill.BorderMilliseconds = 25000;
-        _module.Settings.GlowUntilUsedLimitSeconds = 90; // the normal glow's limit is separate
 
         Publish(new SkillReady(skill.Id, _clock.Now));
         Assert.Equal(TimeSpan.FromSeconds(25), Assert.Single(_alerts.Borders).Length);

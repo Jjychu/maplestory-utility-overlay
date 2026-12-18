@@ -8,7 +8,7 @@ using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.Features.Tests.SkillNotifier;
 
-/// <summary>"Glow until used": the glow lasts until the skill's use, with a safety limit, and stops whenever a use can no longer be seen.</summary>
+/// <summary>A glow lasts until the skill's use, at most its max duration, and stops whenever a use can no longer be seen.</summary>
 public class GlowUntilUsedTests
 {
     private static readonly ClientRect CellR = new(814, 640, 32, 32);
@@ -28,35 +28,15 @@ public class GlowUntilUsedTests
     }
 
     [Fact]
-    public void New_skills_use_the_fixed_glow_length_and_the_limit_defaults_to_10_seconds()
-    {
-        var skill = _module.Settings.AddSkill("A")!;
-
-        Assert.False(skill.GlowUntilUsed);
-        Assert.Equal(10, _module.Settings.GlowUntilUsedLimitSeconds);
-    }
-
-    [Fact]
-    public void A_fixed_length_skill_asks_for_the_alerts_page_length()
+    public void A_glow_asks_for_the_skills_own_max_duration_and_the_skills_use_ends_it()
     {
         StartModule();
         var skill = AddCalibrated("A", CellR);
+        skill.GlowMilliseconds = 25000;
 
         Publish(new SkillReady(skill.Id, _clock.Now));
-
-        Assert.Equal([(TimeSpan?)null], _alerts.GlowLengths);
-    }
-
-    [Fact]
-    public void A_glow_until_used_skill_glows_for_the_safety_limit_and_its_use_ends_it()
-    {
-        StartModule();
-        _module.Settings.GlowUntilUsedLimitSeconds = 45; // the new skill copies it
-        var skill = AddCalibrated("A", CellR);
-        skill.GlowUntilUsed = true;
-
-        Publish(new SkillReady(skill.Id, _clock.Now));
-        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(45)], _alerts.GlowLengths);
+        Assert.Equal([(TimeSpan?)null], _alerts.GlowLengths); // the length comes in the tuning
+        Assert.Equal(25000, Assert.Single(_alerts.GlowTunings)!.Milliseconds);
         Assert.Equal([skill.Id], _alerts.GlowSkillIds);
 
         Publish(new SkillUsed(skill.Id, _clock.Now + TimeSpan.FromSeconds(20)));
@@ -64,11 +44,10 @@ public class GlowUntilUsedTests
     }
 
     [Fact]
-    public void The_test_button_uses_the_alerts_page_length_even_for_glow_until_used()
+    public void The_test_button_uses_the_alerts_page_length()
     {
         StartModule();
         var skill = AddCalibrated("A", CellR);
-        skill.GlowUntilUsed = true;
 
         _module.Test(skill);
 
@@ -82,7 +61,6 @@ public class GlowUntilUsedTests
         var a = AddCalibrated("A", CellR);
         var b = AddCalibrated("B", CellF);
         AddCalibrated("C", new ClientRect(849, 640, 32, 32)); // never ready: no glow to stop
-        a.GlowUntilUsed = true;
 
         Publish(new SkillReady(a.Id, _clock.Now));
         Publish(new SkillReady(b.Id, _clock.Now));
@@ -133,7 +111,6 @@ public class GlowUntilUsedTests
     {
         StartModule();
         var a = AddCalibrated("A", CellR);
-        a.GlowUntilUsed = true;
         Publish(new SkillReady(a.Id, _clock.Now));
 
         _module.Stop();
@@ -141,46 +118,34 @@ public class GlowUntilUsedTests
         Assert.Equal([a.Id], _alerts.CancelledGlows);
     }
 
-    [Theory]
-    [InlineData(0, 1)]
-    [InlineData(1, 1)]
-    [InlineData(7, 7)]
-    [InlineData(45, 45)]
-    [InlineData(60, 60)]
-    [InlineData(600, 60)]
-    public void The_safety_limit_is_clamped_to_1_to_60_seconds(int value, int expected)
+    [Fact]
+    public void Older_files_with_glow_until_used_carry_their_at_most_over_as_the_max_duration()
     {
-        var settings = new SkillNotifierSettings { GlowUntilUsedLimitSeconds = value };
+        var until = JsonSerializer.Deserialize<WatchedSkill>(
+            """{ "glowUntilUsed": true, "glowUntilUsedSeconds": 20, "glowMilliseconds": 1000, "hasOwnGlow": true }""", SettingsJson.Options)!;
+        Assert.Equal(20000, until.GlowMilliseconds);
 
-        Assert.Equal(expected, settings.GlowUntilUsedLimitSeconds);
+        var setTime = JsonSerializer.Deserialize<WatchedSkill>(
+            """{ "glowUntilUsed": false, "glowUntilUsedSeconds": 45, "glowMilliseconds": 2500, "hasOwnGlow": true }""", SettingsJson.Options)!;
+        Assert.Equal(2500, setTime.GlowMilliseconds);
+
+        var saved = JsonSerializer.Serialize(until, SettingsJson.Options);
+        Assert.DoesNotContain("glowUntilUsed", saved, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void Glow_until_used_and_the_limit_are_saved_and_loaded()
+    public void The_max_duration_is_saved_and_loaded()
     {
         StartModule();
         var skill = _module.Settings.AddSkill("A")!;
-        skill.GlowUntilUsed = true;
-        _module.Settings.GlowUntilUsedLimitSeconds = 50;
+        skill.GlowMilliseconds = 7000;
 
         var saved = _section.Get<SkillNotifierSettings>();
-        Assert.True(Assert.Single(saved.Skills).GlowUntilUsed);
-        Assert.Equal(50, saved.GlowUntilUsedLimitSeconds);
+        Assert.Equal(7000, Assert.Single(saved.Skills).GlowMilliseconds);
 
         var copy = new SkillNotifierSettings();
         copy.CopyFrom(saved);
-        Assert.True(Assert.Single(copy.Skills).GlowUntilUsed);
-        Assert.Equal(50, copy.GlowUntilUsedLimitSeconds);
-    }
-
-    [Fact]
-    public void Files_without_the_new_settings_load_the_defaults()
-    {
-        var loaded = JsonSerializer.Deserialize<SkillNotifierSettings>(
-            """{ "skills": [ { "id": "skill-notifier-1", "name": "A" } ], "nextSkillNumber": 2 }""", SettingsJson.Options)!;
-
-        Assert.False(Assert.Single(loaded.Skills).GlowUntilUsed);
-        Assert.Equal(SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds, loaded.GlowUntilUsedLimitSeconds);
+        Assert.Equal(7000, Assert.Single(copy.Skills).GlowMilliseconds);
     }
 
     [Fact]

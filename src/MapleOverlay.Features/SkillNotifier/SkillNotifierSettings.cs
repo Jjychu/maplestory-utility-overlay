@@ -73,10 +73,10 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private double _glowIntensity = new AlertSettings().FlashIntensity;
     private int _glowStopFadeMilliseconds = AlertSettings.DefaultGlowStopFadeMilliseconds;
     private int _glowSpeedPercent = AlertSettings.DefaultGlowSpeedPercent;
-    private int _glowUntilUsedSeconds = SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds;
     private bool _isCalibrated;
     private GlowStyle? _glowStyle;
-    private bool _glowUntilUsed;
+    private bool _legacyGlowUntilUsed;
+    private int _legacyGlowUntilUsedSeconds;
     private bool _glowOnSkipOnly;
     private bool _resetsMidCooldown;
     private bool _borderGlow;
@@ -475,14 +475,6 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         set => Set(ref _glowSpeedPercent, Math.Clamp(value, AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent));
     }
 
-    /// <summary>Own "glow until used" limit.</summary>
-    public int GlowUntilUsedSeconds
-    {
-        get => _glowUntilUsedSeconds;
-        set => Set(ref _glowUntilUsedSeconds, Math.Clamp(
-            value, SkillNotifierSettings.MinGlowUntilUsedLimitSeconds, SkillNotifierSettings.MaxGlowUntilUsedLimitSeconds));
-    }
-
     /// <summary>Flash the edges of the whole game screen, with or without the cell <see cref="Glow"/>.</summary>
     public bool BorderGlow
     {
@@ -564,6 +556,12 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         {
             BorderMilliseconds = _legacyBorderUntilUsedSeconds * 1000;
         }
+        if (_legacyGlowUntilUsed && _legacyGlowUntilUsedSeconds > 0)
+        {
+            GlowMilliseconds = _legacyGlowUntilUsedSeconds * 1000;
+        }
+        _legacyGlowUntilUsed = false;
+        _legacyGlowUntilUsedSeconds = 0;
         _legacyBorderUntilUsed = false;
         _legacyBorderUntilUsedSeconds = 0;
     }
@@ -725,8 +723,6 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         GlowIntensity = from.GlowIntensity;
         GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
         GlowSpeedPercent = from.GlowSpeedPercent;
-        GlowUntilUsedSeconds = from.GlowUntilUsedSeconds;
-        GlowUntilUsed = from.GlowUntilUsed;
         GlowOnSkipOnly = from.GlowOnSkipOnly;
         ResetsMidCooldown = from.ResetsMidCooldown;
         BorderGlow = from.BorderGlow;
@@ -761,7 +757,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         "Sound" => string.Join("|", SoundPath, SoundVolume, string.Join(",", SoundLeads), WarnSoundPath, WarnSoundVolume,
             TickSound, TickSoundPath, TickSoundVolume),
         "Glow" => string.Join("|", GlowColor, GlowStyle, HasOwnGlow, GlowMilliseconds, GlowIntensity,
-            GlowStopFadeMilliseconds, GlowSpeedPercent, GlowUntilUsedSeconds, GlowUntilUsed, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
+            GlowStopFadeMilliseconds, GlowSpeedPercent, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
             _earlyLook?.TabSignature("Glow")),
         _ => string.Join("|", BorderOnSkipOnly, ResetsMidCooldown, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
             BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderInBurst, BorderInMiniBurst,
@@ -795,8 +791,6 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 GlowIntensity = from.GlowIntensity;
                 GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
                 GlowSpeedPercent = from.GlowSpeedPercent;
-                GlowUntilUsedSeconds = from.GlowUntilUsedSeconds;
-                GlowUntilUsed = from.GlowUntilUsed;
                 GlowOnSkipOnly = from.GlowOnSkipOnly;
                 ResetsMidCooldown = from.ResetsMidCooldown; // shown on both the Glow and Screen glow tabs
                 GlowLeadSeconds = from.GlowLeadSeconds;
@@ -830,26 +824,26 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     }
 
     /// <summary>Copies the glow settings for all skills into this skill.</summary>
-    public void UseGlowDefaults(GlowTuning shared, GlowStyle style, int sharedLimitSeconds)
+    public void UseGlowDefaults(GlowTuning shared, GlowStyle style)
     {
         GlowStyle = style;
         GlowMilliseconds = shared.Milliseconds;
         GlowIntensity = shared.Intensity;
         GlowStopFadeMilliseconds = shared.StopFadeMilliseconds;
         GlowSpeedPercent = shared.SpeedPercent;
-        GlowUntilUsedSeconds = sharedLimitSeconds;
         HasOwnGlow = true;
     }
 
-    /// <summary>
-    /// False (default): the glow lasts the glow length set for all skills. True: it stays until the skill is used
-    /// (the quickslot detector's <c>SkillUsed</c>), then fades out; it also ends when detection pauses, the skill's
-    /// calibration changes, and at the latest after <see cref="SkillNotifierSettings.GlowUntilUsedLimitSeconds"/>.
-    /// </summary>
+    // Older files had "Set time" / "Until used" with an "At most" limit for the glow. Both are one "Max duration" now
+    // (GlowMilliseconds): read here, folded into it once the skill is loaded, never written again.
     public bool GlowUntilUsed
     {
-        get => _glowUntilUsed;
-        set => Set(ref _glowUntilUsed, value);
+        set => _legacyGlowUntilUsed = value;
+    }
+
+    public int GlowUntilUsedSeconds
+    {
+        set => _legacyGlowUntilUsedSeconds = value;
     }
 
     /// <summary>
@@ -1043,15 +1037,6 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         BorderOnSkipOnly = false,
     };
 
-    /// <summary>Default safety limit of a "glow until used" glow, in seconds.</summary>
-    public const int DefaultGlowUntilUsedLimitSeconds = 10;
-
-    /// <summary>Range of the safety limit, in seconds.</summary>
-    public const int MinGlowUntilUsedLimitSeconds = 1;
-
-    /// <inheritdoc cref="MinGlowUntilUsedLimitSeconds"/>
-    public const int MaxGlowUntilUsedLimitSeconds = 60;
-
     /// <summary>At most this many presets.</summary>
     public const int MaxPresets = 8;
 
@@ -1061,12 +1046,10 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private List<SkillPreset> _presets = [new() { Name = "Preset 1" }];
     private int _activePreset;
     private int _nextSkillNumber = 1;
-    private int _glowUntilUsedLimitSeconds = DefaultGlowUntilUsedLimitSeconds;
     private bool _replacing;
     private List<string> _recentColors = [];
     private string _defaultColor = AlertColor.DefaultGlow.ToHex();
     private bool _defaultOnSkipOnly;
-    private bool _defaultUntilUsed;
     private string _screenGlowColor = AlertColor.DefaultGlow.ToHex();
     private bool _screenGlowOnSkipOnly = true;
     private double _screenGlowIntensity = WatchedSkill.DefaultBorderIntensity;
@@ -1095,13 +1078,6 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         get => _defaultOnSkipOnly;
         set => SetDefault(ref _defaultOnSkipOnly, value, nameof(GlowOnSkipOnly));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.GlowUntilUsed"/>.</summary>
-    public bool GlowUntilUsed
-    {
-        get => _defaultUntilUsed;
-        set => SetDefault(ref _defaultUntilUsed, value, nameof(GlowUntilUsed));
     }
 
     /// <summary>The screen glow colour a new skill starts with.</summary>
@@ -1574,24 +1550,6 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         }
     }
 
-    /// <summary>
-    /// Safety limit for skills set to glow until used: such a glow fades out after this many seconds even if the
-    /// skill's use was never seen. 5-180 (clamped), default 60; files without it load the default.
-    /// </summary>
-    public int GlowUntilUsedLimitSeconds
-    {
-        get => _glowUntilUsedLimitSeconds;
-        set
-        {
-            var limit = Math.Clamp(value, MinGlowUntilUsedLimitSeconds, MaxGlowUntilUsedLimitSeconds);
-            if (limit != _glowUntilUsedLimitSeconds)
-            {
-                _glowUntilUsedLimitSeconds = limit;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GlowUntilUsedLimitSeconds)));
-            }
-        }
-    }
-
     /// <summary>Goes up each time <see cref="CopyFrom"/> replaces everything, e.g. on a character switch. Not saved.</summary>
     [JsonIgnore]
     public int LoadCount { get; private set; }
@@ -1614,7 +1572,6 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             Name = name ?? WatchedSkill.DefaultName,
             GlowColor = GlowColor,
             GlowOnSkipOnly = GlowOnSkipOnly,
-            GlowUntilUsed = GlowUntilUsed,
             BorderColor = ScreenGlowColor,
             BorderOnSkipOnly = ScreenGlowOnSkipOnly,
             BorderIntensity = ScreenGlowIntensity,
@@ -1725,11 +1682,9 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         IsLoading = true;
         LoadCount++;
         NextSkillNumber = other.NextSkillNumber;
-        GlowUntilUsedLimitSeconds = other.GlowUntilUsedLimitSeconds;
         RecentColors = [.. other.RecentColors];
         GlowColor = other.GlowColor;
         GlowOnSkipOnly = other.GlowOnSkipOnly;
-        GlowUntilUsed = other.GlowUntilUsed;
         ScreenGlowColor = other.ScreenGlowColor;
         ScreenGlowOnSkipOnly = other.ScreenGlowOnSkipOnly;
         ScreenGlowIntensity = other.ScreenGlowIntensity;
@@ -1851,15 +1806,11 @@ public sealed class SkillNotifierSharedSettings : System.Text.Json.Serialization
 {
     public int NextSkillNumber { get; set; } = 1;
 
-    public int GlowUntilUsedLimitSeconds { get; set; } = SkillNotifierSettings.DefaultGlowUntilUsedLimitSeconds;
-
     public List<string> RecentColors { get; set; } = [];
 
     public string GlowColor { get; set; } = AlertColor.DefaultGlow.ToHex();
 
     public bool GlowOnSkipOnly { get; set; }
-
-    public bool GlowUntilUsed { get; set; }
 
     public string ScreenGlowColor { get; set; } = AlertColor.DefaultGlow.ToHex();
 
