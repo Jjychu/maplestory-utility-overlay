@@ -55,6 +55,9 @@
                         <Button DockPanel.Dock="Right" Content="Change slot" Tag="{Binding}" Click="OnPickSlotClick" Margin="6,0,0,0" VerticalAlignment="Center" />
                         <Button DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center"
                                 ToolTip="Try the open tab's alert now (on Burst and Mini burst, the open part of it)" />
+                        <!-- Only on a skill that has an alternative look: "Alt" on the main skill, "Main" on the alternative look. -->
+                        <Button x:Name="LookSwitchButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,6,0" VerticalAlignment="Center"
+                                Click="OnLookSwitchClick" />
                         <!-- Burst and Mini burst: their picture can be your own; the quickslot grid keeps the slot's. "Use slot picture"
                              shows only once a picture was actually boxed, so calibration left without one keeps "Change icon". -->
                         <Button DockPanel.Dock="Right" Content="Change icon" Tag="{Binding}" Click="OnChangeImageClick" Margin="0,0,6,0"
@@ -122,6 +125,9 @@
                             </TextBlock>
                         </StackPanel>
                     </DockPanel>
+
+                    <!-- A slot with two looks: both listed here (filled in by code). -->
+                    <StackPanel x:Name="LooksRow" Margin="0,0,0,8" Visibility="Collapsed" />
 
                     <!-- The four alerts: a list on the left, the open one's settings on the right. -->
                     <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
@@ -775,7 +781,12 @@
                                 Click="OnRealignClick" ToolTip="Set up the quickslot bar again if the slots don't match the game" />
                         <Button x:Name="AddButton" DockPanel.Dock="Right" Content="+ Add skill" Padding="10,2,10,3" Margin="0,0,6,0"
                                 Style="{DynamicResource Primary}" Click="OnAddClick" />
-                        <TextBlock x:Name="BarSummary" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <Button x:Name="AddAltButton" DockPanel.Dock="Right" Content="+ Alt skill" Padding="10,2,10,3" Margin="0,0,6,0"
+                                Click="OnAddAltClick"
+                                ToolTip="Add an alternative look to a skill whose icon changes on the same slot (a stance or upgrade), with its own alerts and colours" />
+                        <CheckBox x:Name="AltViewToggle" DockPanel.Dock="Left" Style="{DynamicResource Chip}" Content="Alt skills" Margin="0,0,10,0"
+                                  Click="OnAltViewClick" ToolTip="Swap the grid to the second set: the alternative looks" />
+                        <TextBlock x:Name="BarSummary" Style="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
                         <UniformGrid x:Name="SlotGrid" Rows="2" />

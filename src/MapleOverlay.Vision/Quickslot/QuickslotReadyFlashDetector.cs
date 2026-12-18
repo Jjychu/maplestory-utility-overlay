@@ -85,6 +85,9 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     private int _shownSeen;
     private volatile bool _barHidden;
     private readonly Dictionary<string, CellState> _states = new(StringComparer.Ordinal);
+
+    // Only for cells that hold two skills (see WatchedQuickslotCell.Looks); a cell with one skill has no entry.
+    private readonly Dictionary<string, QuickslotLookMatcher> _matchers = new(StringComparer.Ordinal);
     private readonly QuickslotCoverGuard _guard = new();
     private QuickslotWatchConfig? _config;
     private IReadOnlyList<QuickslotBox> _barCells = [];
@@ -189,6 +192,10 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 continue;
             }
             TrackCooldown(frame, cell, state, config);
+            if (_matchers.TryGetValue(cell.SkillId, out var matcher) && mean < threshold - config.RearmMargin)
+            {
+                state.KeepAtRest(frame, cell.Box, matcher); // the cell not yet whitened by a flash: what the look is told from
+            }
             if (state.ReturnPending && CheckReturn(frame, cell, state, mean, threshold, config, events))
             {
                 continue;
@@ -213,7 +220,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                     state.Armed = false;
                     state.MarkReady(mean);
                     state.ReturnPending = false;
-                    events.Publish(new SkillReady(cell.SkillId, frame.Timestamp, skipped));
+                    events.Publish(new SkillReady(ChooseLook(cell, state), frame.Timestamp, skipped));
                     continue; // the flash frame itself is never a use
                 }
             }
@@ -233,6 +240,28 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     }
 
     /// <summary>
+    /// The skill that owns the alert for a cell that just became ready. A cell with one skill is that skill's, at no cost.
+    /// For one with two, the cell as it was at rest just before is compared with each look's saved picture (only now, not
+    /// every frame; see <see cref="QuickslotLookMatcher"/>); with no clear match, or no picture of the cell at rest, the main
+    /// skill (<see cref="WatchedQuickslotCell.SkillId"/>) is used. The choice stands until the cell is ready again, so the use
+    /// that ends the glow names the same skill.
+    /// </summary>
+    private string ChooseLook(WatchedQuickslotCell cell, CellState state)
+    {
+        if (!_matchers.TryGetValue(cell.SkillId, out var matcher))
+        {
+            return cell.SkillId;
+        }
+        var chosen = state.Picked(matcher) ?? cell.SkillId;
+        if (state.ActiveId is { } before && before != chosen)
+        {
+            state.ForgetRest(); // the level at rest of the other look says nothing about this one
+        }
+        state.ActiveId = chosen;
+        return chosen;
+    }
+
+    /// <summary>
     /// A ready cell's level (mean brightest channel) is compared with its ready level: the lowest level seen at rest
     /// since the flash faded that wasn't itself dark, or before the cell has been seen at rest, the cell's known ready
     /// level (<see cref="WatchedQuickslotCell.ReadyLevel"/>, from calibration). <see cref="QuickslotWatchConfig.UsedFrames"/>
@@ -247,13 +276,13 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         CapturedFrame frame, WatchedQuickslotCell cell, CellState state, QuickslotWatchConfig config, IEventPublisher events)
     {
         var level = QuickslotBrightness.MeanValue(frame, cell.Box);
-        if ((state.ReadyLevel ?? cell.ReadyLevel) is { } ready && level <= ready * (1 - config.UsedDropShare))
+        if ((state.ReadyLevel ?? state.LevelOf(cell)) is { } ready && level <= ready * (1 - config.UsedDropShare))
         {
             state.DarkFrames++;
             if (state.DarkFrames >= config.UsedFrames)
             {
                 state.Ready = false;
-                events.Publish(new SkillUsed(cell.SkillId, frame.Timestamp));
+                events.Publish(new SkillUsed(state.IdOf(cell), frame.Timestamp));
             }
             return;
         }
@@ -319,7 +348,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         // many at rest. The digit reader reads every cooling cell there and none at rest. The white line is no use either:
         // a white diagonal in the icon's art reads as one.
         var look = CooldownSlotReader.Read(frame, cell.Box);
-        var rest = state.ReadyLevel ?? state.RestLevel ?? cell.ReadyLevel;
+        var rest = state.ReadyLevel ?? state.RestLevel ?? state.LevelOf(cell);
         var box = cell.Box;
         if (look.StripDark
             || (rest is { } r && look.Level <= r * (1 - config.UsedDropShare))
@@ -334,7 +363,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         }
         state.ReturnPending = false;
         state.MarkReadyAtRest();
-        events.Publish(new SkillReady(cell.SkillId, frame.Timestamp, Skipped: false, Missed: true));
+        events.Publish(new SkillReady(ChooseLook(cell, state), frame.Timestamp, Skipped: false, Missed: true));
         return true;
     }
 
@@ -370,6 +399,15 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         {
             _states[id] = state;
         }
+        _matchers.Clear();
+        foreach (var cell in config.Cells)
+        {
+            if (cell.Looks is { Count: > 1 } looks
+                && new QuickslotLookMatcher(cell.Box.Width, cell.Box.Height, looks) is { CanTell: true } matcher)
+            {
+                _matchers[cell.SkillId] = matcher;
+            }
+        }
         _config = config;
         _barCells = config.BarCells.Count > 0 ? config.BarCells : [.. config.Cells.Select(c => c.Box)];
     }
@@ -385,6 +423,39 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     private sealed class CellState(QuickslotBox box, double threshold)
     {
         public QuickslotBox Box { get; } = box;
+
+        /// <summary>The cell's grey pixels from the last frame before its flash, for a cell with two looks only.</summary>
+        private float[]? _atRest;
+
+        /// <summary>The look chosen at the last ready (the skill ids of <see cref="WatchedQuickslotCell.Looks"/>); null until one.</summary>
+        public string? ActiveId { get; set; }
+
+        /// <summary>The skill to name for this cell now: the look chosen at its last ready, if the cell still has it.</summary>
+        public string IdOf(WatchedQuickslotCell cell) =>
+            ActiveId is { } id && cell.Looks?.Any(l => l.SkillId == id) == true ? id : cell.SkillId;
+
+        /// <summary>The cell's level at rest for the look now chosen (see <see cref="QuickslotLook.ReadyLevel"/>).</summary>
+        public double? LevelOf(WatchedQuickslotCell cell) =>
+            cell.Looks?.FirstOrDefault(l => l.SkillId == ActiveId)?.ReadyLevel ?? cell.ReadyLevel;
+
+        public void KeepAtRest(CapturedFrame frame, QuickslotBox box, QuickslotLookMatcher matcher)
+        {
+            _atRest ??= new float[matcher.Width * matcher.Height];
+            if (_atRest.Length != matcher.Width * matcher.Height)
+            {
+                _atRest = new float[matcher.Width * matcher.Height];
+            }
+            GrayImage.ToGray(frame.Pixels.Span, frame.Stride, box.X, box.Y, matcher.Width, matcher.Height, _atRest);
+            HasAtRest = true;
+        }
+
+        public bool HasAtRest { get; private set; }
+
+        /// <summary>The look the cell at rest matches, or null (nothing kept yet, or no clear match).</summary>
+        public string? Picked(QuickslotLookMatcher matcher) =>
+            HasAtRest && _atRest is not null ? matcher.Pick(_atRest, out _) : null;
+
+        public void ForgetRest() => RestLevel = null;
 
         public double Threshold { get; } = threshold;
 
@@ -507,6 +578,8 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             ReadyLevel = null;
             DarkFrames = 0;
             RestLevel = null;
+            ActiveId = null;
+            HasAtRest = false;
             HadCooldown = false;
             CooldownFrames = 0;
             ForgetCooldown();

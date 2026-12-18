@@ -53,12 +53,29 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     public event EventHandler? QuickslotWatchesChanged;
 
+    /// <summary>
+    /// One watch per slot. A slot with two skills on (a skill and its alternative look) is one watch of the main skill that
+    /// lists both with their pictures, so the detector tells the look apart when the slot becomes ready; a slot with one
+    /// skill on is watched exactly as before.
+    /// </summary>
     public IReadOnlyList<QuickslotWatch> QuickslotWatches =>
-        Settings.Skills.Where(s => s.Enabled)
-            .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage(), ReadsCooldown: s.ResetsMidCooldown))
+        Settings.Skills.Where(s => s.Enabled && !(Settings.MainOf(s) is { Enabled: true }))
+            .Select(WatchOf)
             .Concat(Settings.ReadyChecks.Where(s => s.Enabled && s.Slot is not null)
                 .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage(), NoFlash: true)))
             .ToList();
+
+    private QuickslotWatch WatchOf(WatchedSkill skill)
+    {
+        if (Settings.AlternativeLookOf(skill) is not { Enabled: true } look || skill.Slot is null)
+        {
+            return new QuickslotWatch(skill.Id, skill.Slot, skill.Icon?.ToImage(), ReadsCooldown: skill.ResetsMidCooldown);
+        }
+        // Reading the cooldown number is a property of the slot: it is read if either look asks for it.
+        return new QuickslotWatch(
+            skill.Id, skill.Slot, skill.Icon?.ToImage(), ReadsCooldown: skill.ResetsMidCooldown || look.ResetsMidCooldown,
+            Looks: [new QuickslotWatchLook(skill.Id, skill.Icon?.ToImage()), new QuickslotWatchLook(look.Id, look.Icon?.ToImage())]);
+    }
 
     private BurstSettings BurstOf(int index) => index == 0 ? Settings.Burst : Settings.MiniBurst;
 
@@ -538,6 +555,16 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             return;
         }
+        if (Settings.SiblingOf(skill) is { } other)
+        {
+            // The slot is ready again as the other look: whatever the one before showed for it is over.
+            _held.Remove(other.Id);
+            StopGlow(other.Id);
+            if (_borderSkill == other.Id)
+            {
+                StopBorder();
+            }
+        }
         if (skill.Id == SkillNotifierSettings.BurstReadyId)
         {
             _burstIsReady = true;
@@ -1001,6 +1028,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     private string StatusOf(WatchedSkill skill, bool located) => skill.Slot switch
     {
+        _ when Settings.MainOf(skill) is { } main && skill.Slot is { } shared && !IsMissing(shared) =>
+            $"Alternative look of \"{main.Name}\" on row {shared.Row + 1}, column {shared.Column + 1}."
+            + (located ? "" : " Its place on screen isn't known at this size yet."),
         { } slot when IsMissing(slot) => $"Slot missing: the bar has only {_context!.Quickslots.Columns} columns.",
         { } slot => $"Row {slot.Row + 1}, column {slot.Column + 1}."
             + (located ? "" : " Its place on screen isn't known at this size yet."),
@@ -1064,6 +1094,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowRampMilliseconds = shared.ScreenGlowRampMilliseconds,
                 ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
                 ScreenGlowUntilUsed = shared.ScreenGlowUntilUsed,
+                ScreenGlowInBurst = shared.ScreenGlowInBurst,
+                ScreenGlowInMiniBurst = shared.ScreenGlowInMiniBurst,
                 ScreenGlowUntilUsedSeconds = shared.ScreenGlowUntilUsedSeconds,
             };
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
@@ -1114,6 +1146,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowRampMilliseconds = Settings.ScreenGlowRampMilliseconds,
             ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
             ScreenGlowUntilUsed = Settings.ScreenGlowUntilUsed,
+            ScreenGlowInBurst = Settings.ScreenGlowInBurst,
+            ScreenGlowInMiniBurst = Settings.ScreenGlowInMiniBurst,
             ScreenGlowUntilUsedSeconds = Settings.ScreenGlowUntilUsedSeconds,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings

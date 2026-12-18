@@ -273,6 +273,20 @@ Turn on the debug view (General) and watch its "Boss fight" line.
 - [ ] Fight-start glow with "Only in boss fights: Skills" on: a skill that came ready before the fight alerts once at the start (banner, sound, glow), not twice. A boss with an intro cutscene: each ready skill glows once after the cutscene (the return alert), not twice.
 - [ ] Cost: with a bar on screen, the debug view's "detectors" milliseconds go up by under 1 ms.
 
+## Alternative look
+
+Needs the quickslot bar set up and a skill that changes its icon on the same slot (a stance or an upgrade), added with "+ Add skill" while it shows its normal look.
+
+- [ ] While the skill shows its other look, click "+ Alt skill", pick the skill's slot (marked "alt") and confirm. The skill page shows an "Alt" button beside Test (and "Main" on the alternative look) that switches between the two. Give the two different glow colours, a different sound and a screen glow on one only.
+- [ ] Turn "Alt skills" on beside the bar summary: the grid shows the alternative look in its slot (the main skill faint); turn it off again.
+- [ ] Use the skill in its normal look and wait for the ready flash: the main skill's banner, sound and glow colour alert, not the alternative's. Then change to the other look, use it and wait: the alternative's alerts go off instead. Repeat each a few times.
+- [ ] With "Glow until used" on both, use the skill: the glow ends, and only that look's.
+- [ ] A skill ready as one look and then reset (a cooldown reset) as the other: the first glow ends, the second look alerts.
+- [ ] Switch one look off: only the other alerts, whatever the slot shows.
+- [ ] Move the main skill to another slot ("Change slot"): the alternative follows. Remove the main skill: the alternative stays as a skill of its own.
+- [ ] Cost: the debug view's quickslot detector time with one skill and with a two-look slot (Release); write both in the 2026-12-17 alternative look row.
+- [ ] Save a debug screenshot of each look on the slot (General > Troubleshooting) and send them for the tests. Note any ready that picked the wrong look.
+
 ## Off the game screen
 
 Needs the quickslot bar set up and a few watched skills with a banner and sound (one with "Glow until used", one with a screen glow every time), plus Burst if you use it. Turn on the debug view and watch its "Quickslot bar" line. For the cost line, run a Release build:

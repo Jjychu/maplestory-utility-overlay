@@ -16,8 +16,17 @@ public readonly record struct QuickslotSlot(int Row, int Column);
 /// <param name="ReadsCooldown">
 /// The skill's cooldown can reset partway through: its cooldown number is read so that such a reset counts as a skip.
 /// </param>
+/// <param name="Looks">
+/// Only for a slot that holds two skills (a skill and its alternative look): both, the first being <paramref name="SkillId"/>
+/// (used when the cell matches neither picture). The detector publishes the id of the one whose picture the cell matches
+/// when it becomes ready. Null or one entry: the slot is this skill's alone.
+/// </param>
 public sealed record QuickslotWatch(
-    string SkillId, QuickslotSlot? Slot, TemplateImageData? Icon, bool NoFlash = false, bool ReadsCooldown = false);
+    string SkillId, QuickslotSlot? Slot, TemplateImageData? Icon, bool NoFlash = false, bool ReadsCooldown = false,
+    IReadOnlyList<QuickslotWatchLook>? Looks = null);
+
+/// <summary>One skill of a slot that holds two: the id to publish when it is showing, and its saved picture of the slot.</summary>
+public sealed record QuickslotWatchLook(string SkillId, TemplateImageData? Icon);
 
 /// <summary>Implemented by a module that needs quickslot cells watched; the App builds the detector from it.</summary>
 public interface IQuickslotWatcher
@@ -35,8 +44,14 @@ public interface IQuickslotWatcher
 /// <param name="Current">The slot now chosen, outlined; or null.</param>
 /// <param name="Multiple">True to pick several and confirm; false to pick one with a click.</param>
 /// <param name="Room">The most that may be picked.</param>
+/// <param name="Looks">
+/// Slots that hold one skill and can take a second, an alternative look of it: pickable, marked, with the skill's name
+/// as the text. Null: none.
+/// </param>
+/// <param name="TakenNote">What a taken slot's tooltip says; null for the usual "already watched".</param>
 public sealed record SlotPickRequest(
-    string Title, string Hint, IReadOnlySet<QuickslotSlot> Taken, QuickslotSlot? Current, bool Multiple, int Room);
+    string Title, string Hint, IReadOnlySet<QuickslotSlot> Taken, QuickslotSlot? Current, bool Multiple, int Room,
+    IReadOnlyDictionary<QuickslotSlot, string>? Looks = null, string? TakenNote = null);
 
 /// <summary>One slot the player picked, and its picture if the game could be captured.</summary>
 public sealed record PickedSlot(QuickslotSlot Slot, TemplateImageData? Picture);
