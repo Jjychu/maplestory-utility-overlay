@@ -103,6 +103,19 @@ public sealed class AppThemeTests
         }
     });
 
+    [Theory]
+    [InlineData("Switch")]
+    [InlineData("FillBox")]
+    [InlineData("Maple.TabSwitch")]
+    public void The_maple_looks_draw_every_on_off_toggle_as_a_tick_box_not_a_sliding_switch(string key) => StaThread.Run(() =>
+    {
+        var box = new CheckBox { Style = (Style)Load("MapleStyles.xaml")[key] };
+        box.ApplyTemplate();
+
+        Assert.IsType<System.Windows.Shapes.Path>(box.Template.FindName("Tick", box));
+        Assert.Null(box.Template.FindName("Knob", box));
+    });
+
     private static ResourceDictionary Load(string file)
     {
         // The address only loads once WPF's Application class has been initialised (see the Gotchas).

@@ -803,6 +803,30 @@ internal sealed class QuickMenuWindow : Window
 
     private static FrameworkElement Switch(bool on)
     {
+        if (Maple)
+        {
+            // The game's tick box: white square, blue tick when on.
+            var box = new Border
+            {
+                Width = 14,
+                Height = 14,
+                CornerRadius = new CornerRadius(1),
+                BorderThickness = new Thickness(1),
+                Background = Brushes.White,
+                BorderBrush = Frozen(0x7D, 0x96, 0xAE),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            if (on)
+            {
+                box.Child = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M1.5,5.5 L4.5,8.5 L9.5,2"),
+                    Stroke = Frozen(0x2A, 0x6F, 0xB0),
+                    StrokeThickness = 2,
+                };
+            }
+            return box;
+        }
         var grid = new Grid { Width = 26, Height = 14, VerticalAlignment = VerticalAlignment.Center };
         grid.Children.Add(new Border { CornerRadius = new CornerRadius(7), Background = on ? Accent : Off });
         grid.Children.Add(new System.Windows.Shapes.Ellipse
