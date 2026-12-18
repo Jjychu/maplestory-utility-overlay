@@ -63,6 +63,11 @@ Two independent settings on General's Appearance card, both saved in the `appear
 - Flat look; it follows the UI theme (Dark, Light, Warm), but as it is drawn over the game the Light theme uses a softer light that is never lighter than mid-grey, so it doesn't glare. This reverses the 2026-12-16 "quick menu stays dark on every look".
 - Compact does not change the quick menu.
 
+### Popups, calibration wizard, slot picker, tray (both styles)
+- **Popups and the slot picker:** the same layouts and wording as today, flat buttons that name the action, colours from the theme. Compact does not change them.
+- **Calibration wizard:** the wide layout (the 2026-12-12 redesign brief), laid out so the player scrolls as little as possible: the checklist as chips along the top (wrapping to a second row if needed, never a scrolling list), the screenshot filling the middle, one line of instruction and Back / Next / "Review and save" in a bar below. "Tips" and "Fine-tune" open as popovers over the screenshot instead of unfolding and pushing the page, the review opens as an overlay, and the UI size, Retake and ⋯ stay in the top bar. At the smallest window size (810×420) the screenshot area shrinks before anything scrolls. All current functions stay (clicking an item redoes it, Record, Load PNG, undo, magnifier, arrow-key nudging, pan, saving in parts).
+- **Tray menu:** stays the Windows menu; only the tray icon takes the highlight colour, as today.
+
 ### Themes (every app window)
 - Settings window, popups, quick menu, calibration wizard, slot picker and tray menu take the theme. The overlay drawn over the game (banners, glows, Fatal icon, edit-layout bar) is unchanged on every theme.
 - Compact is only for the settings window; the wizard, popups, quick menu and tray keep their layouts.
