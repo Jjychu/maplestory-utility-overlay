@@ -341,7 +341,7 @@ public partial class App : Application
             Settings!.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>().Describe());
     }
 
-    /// <summary>The window's pages: Home, the features with their switches, then General.</summary>
+    /// <summary>The window's pages: Home, the features with their switches, then the App pages: General and Boss fights.</summary>
     private IReadOnlyList<SettingsPage> Pages()
     {
         var home = new HomeView(HomeState, new HomeActions(
@@ -357,7 +357,8 @@ public partial class App : Application
         {
             Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
         };
-        return [new SettingsPage(HomeTitle, home), detection, .. features, new SettingsPage(GeneralSettingsView.Title, GeneralPage()) { Group = "App" }];
+        return [new SettingsPage(HomeTitle, home), detection, .. features, new SettingsPage(GeneralSettingsView.Title, GeneralPage()) { Group = "App" },
+            new SettingsPage(BossFightsPageView.Title, BossFightsPage())];
     }
 
     private GeneralSettingsView GeneralPage()
@@ -380,10 +381,11 @@ public partial class App : Application
                 },
                 () => SaveDebugScreenshot(null),
                 OpenSettingsFolder),
-            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
-            new BossFightSettingsView(
-                Settings.Global(BossFightSettings.SectionKey), endAfter => _pipeline!.BossFight.EndAfter = endAfter));
+            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings));
     }
+
+    private BossFightsPageView BossFightsPage() => new(new BossFightSettingsView(
+        Settings!.Global(BossFightSettings.SectionKey), endAfter => _pipeline!.BossFight.EndAfter = endAfter));
 
     private static void OpenSettingsFolder()
     {
@@ -517,7 +519,10 @@ public partial class App : Application
                 {
                     characters.Delete(active.Id);
                 }
-            });
+            })
+        {
+            Move = (id, index) => characters.Move(id, index),
+        };
     }
 
     private PipelineMenu PipelineMenu()
