@@ -163,7 +163,13 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _running.Add(context.Events.Subscribe<BuffAppeared>(e => SetBurstBuff(e.BuffId, showing: true, e.Timestamp)));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(e => SetBurstBuff(e.BuffId, showing: false, e.Timestamp)));
         _running.Add(context.Events.Subscribe<BossFightStarted>(OnBossFightStarted));
-        _running.Add(context.Events.Subscribe<BossFightEnded>(_ => _bossFight = false));
+        _running.Add(context.Events.Subscribe<BossFightEnded>(_ =>
+        {
+            _bossFight = false;
+            _replayWhenShown = false;
+        }));
+        _running.Add(context.Events.Subscribe<QuickslotBarHidden>(OnQuickslotBarHidden));
+        _running.Add(context.Events.Subscribe<QuickslotBarShown>(OnQuickslotBarShown));
         RefreshCells();
     }
 
@@ -181,6 +187,37 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _burstLeft = null;
         _bossFight = false;
         _held.Clear();
+        _barHidden = false;
+        _replayWhenShown = false;
+    }
+
+    /// <summary>Between <see cref="QuickslotBarHidden"/> and <see cref="QuickslotBarShown"/>: nothing alerts.</summary>
+    private bool _barHidden;
+
+    /// <summary>A fight started while the bar was gone: what waited for it alerts once the bar is back.</summary>
+    private bool _replayWhenShown;
+
+    /// <summary>
+    /// The quickslot bar went (login, character select, the cash shop, a cutscene): every glow this module started stops,
+    /// as no use can be seen and a glow over a screen without the bar means nothing. Banners and sounds already going
+    /// finish. The detectors publish nothing until the bar is back; a skill that came ready meanwhile then alerts once.
+    /// </summary>
+    private void OnQuickslotBarHidden(QuickslotBarHidden evt)
+    {
+        _barHidden = true;
+        StopAllGlows();
+        _earlyGlow.Clear();
+        _earlyBorder.Clear();
+    }
+
+    private void OnQuickslotBarShown(QuickslotBarShown evt)
+    {
+        _barHidden = false;
+        if (_replayWhenShown && _bossFight)
+        {
+            _replayWhenShown = false;
+            AlertHeld(evt.Timestamp);
+        }
     }
 
     /// <summary>True between <see cref="BossFightStarted"/> and <see cref="BossFightEnded"/>.</summary>
@@ -205,13 +242,24 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private void OnBossFightStarted(BossFightStarted evt)
     {
         _bossFight = true;
+        if (_barHidden)
+        {
+            _replayWhenShown = true; // nothing alerts while the bar is gone
+            return;
+        }
+        AlertHeld(evt.Timestamp);
+    }
+
+    /// <summary>What waited for a fight alerts once, now that one is on.</summary>
+    private void AlertHeld(TimeSpan now)
+    {
         var held = _held.ToList();
         _held.Clear();
         foreach (var (id, wait) in held)
         {
             if (Settings.Find(id) is { Enabled: true } skill)
             {
-                Alert(skill, evt.Timestamp, wait.Skipped, wait.ScreenGlowOnly ? "Border" : null);
+                Alert(skill, now, wait.Skipped, wait.ScreenGlowOnly ? "Border" : null);
             }
         }
     }

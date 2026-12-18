@@ -166,6 +166,16 @@ internal static class DetectorFactory
             barCells: grid is null ? null : BarCells(grid, key.ClientSize));
     }
 
+    /// <summary>
+    /// The detector that tells whether the quickslot bar shows at all, for a game area: it looks at every cell of the
+    /// bar when there is a grid, and with none always counts the bar as showing.
+    /// </summary>
+    public static QuickslotBarDetector CreateQuickslotBar(PixelSize client, QuickslotGrid? grid, QuickslotBarTracker tracker)
+    {
+        ArgumentNullException.ThrowIfNull(tracker);
+        return new QuickslotBarDetector(client.Width, client.Height, grid is null ? null : BarCells(grid, client), tracker);
+    }
+
     private static IEnumerable<QuickslotBox> BarCells(QuickslotGrid grid, PixelSize client)
     {
         for (var row = 0; row < UiLayout.QuickslotRows; row++)
@@ -237,11 +247,16 @@ internal static class DetectorFactory
 /// The app's boss fight state: with it, a <see cref="BossHpBarDetector"/> is added whenever anything else is detected
 /// (it needs no calibration, but nothing uses a fight without the other detectors). Null adds none.
 /// </param>
+/// <param name="quickslotBar">
+/// The app's quickslot bar state: with it, a <see cref="QuickslotBarDetector"/> runs first whenever anything else is
+/// detected, raises the bar's hidden / shown events and holds the quickslot detectors while the bar is gone. Null adds
+/// none (the bar always counts as showing).
+/// </param>
 internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
-    BossFightTracker? bossFight = null, Action<string>? weakMatch = null) : IDetectorLoader
+    BossFightTracker? bossFight = null, Action<string>? weakMatch = null, QuickslotBarTracker? quickslotBar = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -265,6 +280,8 @@ internal sealed class ProfileDetectorLoader(
             }
 
             var thresholds = QuickslotThresholds.Load(store.RootDirectory);
+            var barGrid = QuickslotGrids.For(clientSize, requested.UiScale, bar?.Invoke(), profile);
+            var barDetector = quickslotBar is null ? null : DetectorFactory.CreateQuickslotBar(clientSize, barGrid, quickslotBar);
             QuickslotWatchConfig config;
             if (watches is null)
             {
@@ -272,7 +289,7 @@ internal sealed class ProfileDetectorLoader(
             }
             else
             {
-                var grid = QuickslotGrids.For(clientSize, requested.UiScale, bar?.Invoke(), profile);
+                var grid = barGrid;
                 var asked = watches();
                 var key = profile?.Key ?? requested;
                 config = DetectorFactory.QuickslotConfig(key, profile, grid, [.. asked.Where(w => !w.NoFlash)], thresholds);
@@ -280,7 +297,7 @@ internal sealed class ProfileDetectorLoader(
                 var cooldown = DetectorFactory.QuickslotConfig(key, profile, grid, [.. asked.Where(w => w.NoFlash)], thresholds);
                 if (cooldown.Cells.Count > 0)
                 {
-                    detectors.Add(new CooldownReadyDetector(new QuickslotWatchSource(cooldown)));
+                    detectors.Add(new CooldownReadyDetector(new QuickslotWatchSource(cooldown), barDetector));
                 }
                 if (grid is not null && config.Cells.Count > 0)
                 {
@@ -290,15 +307,21 @@ internal sealed class ProfileDetectorLoader(
             }
             if (config.Cells.Count > 0)
             {
-                detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config)));
+                detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config), barDetector));
             }
 
             if (bossFight is not null && detectors.Count > 0)
             {
-                var boss = DetectorFactory.CreateBossBar(clientSize, requested.UiScale, QuickslotGrids.For(clientSize, requested.UiScale, bar?.Invoke(), profile), bossFight);
+                var boss = DetectorFactory.CreateBossBar(clientSize, requested.UiScale, barGrid, bossFight);
                 detectors.Add(boss);
                 var area = boss.SearchArea;
                 regions.Add(new RegionBox("boss bar search", area.X, area.Y, area.Width, area.Height));
+            }
+
+            if (barDetector is not null && detectors.Count > 0)
+            {
+                // First, so the others ask about a frame it has already looked at (they would work it out themselves otherwise).
+                detectors.Insert(0, barDetector);
             }
 
             var used = profile?.Key.FileName;

@@ -13,7 +13,10 @@ namespace MapleOverlay.Vision.Quickslot;
 /// because a ready cell has to be at least as bright as it was during the cooldown and, once seen ready, nearly as
 /// bright as it was then. A cell with the white line over it (<see cref="CooldownSlotReading.HasLine"/>, a sequence
 /// that can't be used) never alerts, and has to be seen on cooldown again before it can. While much of the bar is
-/// covered (<see cref="QuickslotCoverGuard"/>) nothing is published.
+/// covered (<see cref="QuickslotCoverGuard"/>) or the bar isn't showing (<see cref="QuickslotBarDetector"/>) nothing is
+/// published. A cell cooling when the bar went is still cooling to a detector rebuilt meanwhile (the shared
+/// <see cref="QuickslotBarTracker"/> remembers it), so one that came ready while the bar was gone alerts when it is back,
+/// with <see cref="SkillReady.Missed"/>.
 /// </summary>
 public sealed class CooldownReadyDetector : IDetector
 {
@@ -32,14 +35,20 @@ public sealed class CooldownReadyDetector : IDetector
     public const double ReadyLevelShare = 0.85;
 
     private readonly IQuickslotWatchSource _source;
+    private readonly QuickslotBarDetector? _bar;
     private readonly Dictionary<string, CellState> _states = new(StringComparer.Ordinal);
     private readonly QuickslotCoverGuard _guard = new();
     private QuickslotWatchConfig? _config;
     private IReadOnlyList<QuickslotBox> _barCells = [];
+    private int _shownSeen;
 
-    public CooldownReadyDetector(IQuickslotWatchSource source)
+    /// <param name="source">The cells to watch.</param>
+    /// <param name="bar">Tells whether the bar is showing at all, and remembers cooling cells across rebuilds; null always counts it as showing.</param>
+    public CooldownReadyDetector(IQuickslotWatchSource source, QuickslotBarDetector? bar = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
+        _bar = bar;
+        _shownSeen = bar?.Tracker.ShownCount ?? 0;
     }
 
     public string Id => DetectorId;
@@ -78,7 +87,14 @@ public sealed class CooldownReadyDetector : IDetector
             return;
         }
 
-        var covered = _barCells.Count > 0 && _guard.Check(frame, _barCells);
+        var hidden = _bar is not null && !_bar.IsShowing(frame);
+        var covered = hidden || (_barCells.Count > 0 && _guard.Check(frame, _barCells));
+        var returned = false;
+        if (_bar is not null && !hidden && _bar.Tracker.ShownCount != _shownSeen)
+        {
+            _shownSeen = _bar.Tracker.ShownCount;
+            returned = true;
+        }
         // In the order the cells were given, so a caller can list the burst before the mini burst.
         foreach (var cell in config.Cells)
         {
@@ -93,8 +109,17 @@ public sealed class CooldownReadyDetector : IDetector
                 state.Hold();
                 continue;
             }
+            if (returned && state.Phase == Phase.Cooling)
+            {
+                state.Returning = true; // the bar is back: a ready now came while it was gone
+            }
             var seen = CooldownSlotReader.Read(frame, cell.Box);
+            var before = state.Phase;
             Track(cell.SkillId, seen, state, frame.Timestamp, events);
+            if (state.Phase != before && _bar is not null)
+            {
+                _bar.Tracker.SetCooling(cell.SkillId, state.Phase == Phase.Cooling);
+            }
             ReadNumber(cell, seen, state, frame, events);
         }
     }
@@ -130,6 +155,7 @@ public sealed class CooldownReadyDetector : IDetector
     {
         if (seen.HasLine)
         {
+            state.Returning = false;
             if (state.Phase == Phase.Ready)
             {
                 events.Publish(new SkillUsed(id, at));
@@ -143,6 +169,7 @@ public sealed class CooldownReadyDetector : IDetector
         {
             state.CleanFrames = 0;
             state.CoolingFrames++;
+            state.Returning = false; // still cooling: the ready to come is seen as usual
             state.CoolingLevel = Math.Max(state.CoolingLevel, seen.Level);
             if (state.CoolingFrames >= UsedFrames && state.Phase != Phase.Cooling)
             {
@@ -168,7 +195,8 @@ public sealed class CooldownReadyDetector : IDetector
                         state.CoolingLevel = 0;
                         state.CleanFrames = 0;
                         state.ReadyLevel = Math.Max(state.ReadyLevel ?? 0, seen.Level);
-                        events.Publish(new SkillReady(id, at));
+                        events.Publish(new SkillReady(id, at, Missed: state.Returning));
+                        state.Returning = false;
                     }
                 }
                 else
@@ -194,10 +222,13 @@ public sealed class CooldownReadyDetector : IDetector
     private void ApplyConfig(QuickslotWatchConfig config)
     {
         // Keep what is known of cells that haven't moved, so adding a skill doesn't make the others miss their ready.
+        // A new cell that was cooling, as last seen by the detectors before a rebuild, is still cooling.
         var next = new Dictionary<string, CellState>(StringComparer.Ordinal);
         foreach (var cell in config.Cells)
         {
-            next[cell.SkillId] = _states.TryGetValue(cell.SkillId, out var old) && old.Box == cell.Box ? old : new CellState(cell.Box);
+            next[cell.SkillId] = _states.TryGetValue(cell.SkillId, out var old) && old.Box == cell.Box
+                ? old
+                : new CellState(cell.Box) { Phase = _bar?.Tracker.IsCooling(cell.SkillId) == true ? Phase.Cooling : Phase.Unknown };
         }
         _states.Clear();
         foreach (var (id, state) in next)
@@ -225,6 +256,9 @@ public sealed class CooldownReadyDetector : IDetector
         public Phase Phase { get; set; }
 
         public BuffBar.CountdownReader Countdown { get; } = new();
+
+        /// <summary>The bar came back while the cell was cooling: its next ready came while the bar was gone.</summary>
+        public bool Returning { get; set; }
 
         public TimeSpan? Candidate { get; set; }
 
