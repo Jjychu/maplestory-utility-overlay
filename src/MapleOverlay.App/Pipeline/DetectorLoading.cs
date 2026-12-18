@@ -150,12 +150,16 @@ internal static class DetectorFactory
                 }
                 var threshold = thresholds.For(key.FileName, watch.SkillId);
                 var effective = thresholds.ValidOverride ?? threshold ?? QuickslotWatchConfig.DefaultReadyThreshold;
-                var level = watch.Icon is { } icon
-                    ? QuickslotBrightness.ReadyLevelOfTemplate(
-                        icon.Bgra.Span, icon.Width, icon.Height, effective - QuickslotWatchConfig.DefaultRearmMargin)
+                double? LevelOf(TemplateImageData? icon) => icon is null
+                    ? null
+                    : QuickslotBrightness.ReadyLevelOfTemplate(
+                        icon.Bgra.Span, icon.Width, icon.Height, effective - QuickslotWatchConfig.DefaultRearmMargin);
+                var level = LevelOf(watch.Icon);
+                var looks = watch.Looks is { Count: > 1 } both
+                    ? both.Select(l => new QuickslotLook(l.SkillId, l.Icon, LevelOf(l.Icon))).ToList()
                     : null;
                 cells.Add(new WatchedQuickslotCell(
-                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level, watch.ReadsCooldown));
+                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level, watch.ReadsCooldown, looks));
             }
             else if (boxed.TryGetValue(watch.SkillId, out var cell))
             {

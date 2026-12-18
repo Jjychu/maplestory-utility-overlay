@@ -20,6 +20,8 @@ internal sealed class SlotPickerWindow : Window
     private readonly QuickslotSlot? _current;
     private readonly bool _adding;
     private readonly int _room;
+    private readonly IReadOnlyDictionary<QuickslotSlot, string> _looks;
+    private readonly string _takenNote;
     private readonly UniformGrid _grid;
     private readonly TextBlock _hint;
     private readonly Button _add;
@@ -33,6 +35,8 @@ internal sealed class SlotPickerWindow : Window
         (_columns, _pictures) = (columns, pictures);
         (_instructions, _watched, _current, _adding, _room) =
             (request.Hint, request.Taken, request.Current, request.Multiple, request.Room);
+        _looks = request.Looks ?? new Dictionary<QuickslotSlot, string>();
+        _takenNote = request.TakenNote ?? "already watched";
         Title = request.Title;
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
@@ -105,6 +109,7 @@ internal sealed class SlotPickerWindow : Window
     {
         var taken = slot != _current && _watched.Contains(slot);
         var picture = _pictures is not null && _pictures.TryGetValue(slot, out var found) ? found : null;
+        var look = slot != _current && _looks.TryGetValue(slot, out var main) ? main : null;
         var content = new Grid { Width = 40, Height = 40 };
         content.Children.Add(picture is not null
             ? new Image { Source = SlotPictures.ToSource(picture), Opacity = taken ? 0.3 : 1 }
@@ -115,6 +120,19 @@ internal sealed class SlotPickerWindow : Window
                 VerticalAlignment = VerticalAlignment.Center,
                 Opacity = taken ? 0.3 : 1,
             });
+        if (look is not null)
+        {
+            // A slot with one skill: picking it adds the second one, as that skill's alternative look.
+            content.Children.Add(new Border
+            {
+                Background = Theme.AccentColor.Brush,
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(3, 0, 3, 0),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Child = new TextBlock { Text = "alt", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
+            });
+        }
         var button = new Button
         {
             Width = 46,
@@ -123,7 +141,8 @@ internal sealed class SlotPickerWindow : Window
             Padding = new Thickness(0),
             IsEnabled = !taken,
             Tag = slot,
-            ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}" + (taken ? " (already watched)" : ""),
+            ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}"
+                + (taken ? $" ({_takenNote})" : look is not null ? $": alternative look of \"{look}\"" : ""),
             Content = content,
         };
         Outline(button, slot);

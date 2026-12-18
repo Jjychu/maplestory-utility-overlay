@@ -1,3 +1,4 @@
+using MapleOverlay.Core;
 using MapleOverlay.Core.Detection;
 
 namespace MapleOverlay.Vision.Quickslot;
@@ -11,6 +12,15 @@ public readonly record struct QuickslotBox(int X, int Y, int Width, int Height)
     public bool FitsInside(int frameWidth, int frameHeight) =>
         !IsEmpty && X >= 0 && Y >= 0 && (long)X + Width <= frameWidth && (long)Y + Height <= frameHeight;
 }
+
+/// <summary>
+/// One of the skills that can show on a cell that holds two (a skill and its alternative look): the id published when it
+/// is the one showing at the ready moment, its saved picture of the cell and its level at rest.
+/// </summary>
+/// <param name="SkillId">Published as <c>SkillReady.SkillId</c> (and <c>SkillUsed.SkillId</c>) when this look is picked.</param>
+/// <param name="Picture">The cell as it looked when saved; null if there is none, so this look can't be matched.</param>
+/// <param name="ReadyLevel">As <see cref="WatchedQuickslotCell.ReadyLevel"/>, for this look; null uses the cell's.</param>
+public sealed record QuickslotLook(string SkillId, TemplateImageData? Picture, double? ReadyLevel = null);
 
 /// <summary>One quickslot cell the player chose to watch.</summary>
 /// <param name="SkillId">Icon template id of the skill; published as <c>SkillReady.SkillId</c>.</param>
@@ -30,8 +40,15 @@ public readonly record struct QuickslotBox(int X, int Y, int Width, int Height)
 /// The skill's cooldown can reset some time after it is used: the cooldown number on the cell is read, so such a reset
 /// counts as a skip (see <see cref="QuickslotReadyFlashDetector"/>). Off unless the player asks, as reading costs CPU.
 /// </param>
+/// <param name="Looks">
+/// Only for a cell that holds two skills: both of them (the first is <see cref="SkillId"/>, used when none matches). When
+/// the cell becomes ready, the detector compares the cell as it was at rest just before with each look's picture and
+/// publishes the id of the one that matches. Null or fewer than two: the cell is <see cref="SkillId"/>'s alone, with no
+/// extra work.
+/// </param>
 public sealed record WatchedQuickslotCell(
-    string SkillId, QuickslotBox Box, double? ReadyThreshold = null, double? ReadyLevel = null, bool ReadsCooldown = false);
+    string SkillId, QuickslotBox Box, double? ReadyThreshold = null, double? ReadyLevel = null, bool ReadsCooldown = false,
+    IReadOnlyList<QuickslotLook>? Looks = null);
 
 /// <summary>
 /// What the quickslot detector watches: the cells and their thresholds. Immutable; swap the whole config
@@ -86,6 +103,20 @@ public sealed class QuickslotWatchConfig
             if (!ids.Add(cell.SkillId))
             {
                 throw new ArgumentException($"Skill '{cell.SkillId}' is watched twice.", nameof(cells));
+            }
+            if (cell.Looks is { Count: > 1 } looks)
+            {
+                if (looks[0].SkillId != cell.SkillId)
+                {
+                    throw new ArgumentException($"The first look of '{cell.SkillId}' must be the skill itself.", nameof(cells));
+                }
+                foreach (var look in looks.Skip(1))
+                {
+                    if (string.IsNullOrWhiteSpace(look.SkillId) || !ids.Add(look.SkillId))
+                    {
+                        throw new ArgumentException($"Skill '{look.SkillId}' is watched twice.", nameof(cells));
+                    }
+                }
             }
             if (cell.Box.IsEmpty)
             {

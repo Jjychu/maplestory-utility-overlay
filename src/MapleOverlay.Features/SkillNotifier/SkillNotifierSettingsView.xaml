@@ -123,6 +123,9 @@
                         </StackPanel>
                     </DockPanel>
 
+                    <!-- A slot with two looks: both listed here (filled in by code). -->
+                    <StackPanel x:Name="LooksRow" Margin="0,0,0,8" Visibility="Collapsed" />
+
                     <!-- The four alerts: a list on the left, the open one's settings on the right. -->
                     <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                         <Grid>
