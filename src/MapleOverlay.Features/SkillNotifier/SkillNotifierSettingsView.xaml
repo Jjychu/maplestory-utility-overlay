@@ -724,15 +724,15 @@
                     ToolTip="Presets" />
             <Button x:Name="DefaultsButton" Content="Defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
             <StackPanel x:Name="BossFightRow" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"
-                        ToolTip="Alert only while a boss HP bar is on screen. What came ready before the fight alerts once when it starts. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights.">
+                        ToolTip="Alert only while a boss HP bar is on screen. What came ready before the fight alerts once when it starts. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights.">
                 <TextBlock Text="Only in boss fights:" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <CheckBox x:Name="SkillsBossOnly" Content="Skills" IsChecked="{Binding SkillsOnlyInBossFights}" VerticalAlignment="Center" Margin="0,0,12,0"
-                          ToolTip="Every alert of the watched skills (banner, sound, glow and screen glow) waits for a boss fight. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights." />
+                          ToolTip="Every alert of the watched skills (banner, sound, glow and screen glow) waits for a boss fight. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
                 <CheckBox x:Name="ScreenGlowBossOnly" Content="Screen glow" IsChecked="{Binding ScreenGlowSwitch}" IsEnabled="{Binding ScreenGlowSwitchFree}"
                           VerticalAlignment="Center" Margin="0,0,12,0" ToolTipService.ShowOnDisabled="True"
-                          ToolTip="Only the watched skills' screen glows wait for a boss fight; their banner, sound and glow still go off anywhere. Always on while Skills is. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights." />
+                          ToolTip="Only the watched skills' screen glows wait for a boss fight; their banner, sound and glow still go off anywhere. Always on while Skills is. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
                 <CheckBox x:Name="BurstBossOnly" Content="Burst/Mini" IsChecked="{Binding BurstOnlyInBossFights}" VerticalAlignment="Center"
-                          ToolTip="Burst and Mini burst alert only while a boss HP bar is on screen. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights." />
+                          ToolTip="Burst and Mini burst alert only while a boss HP bar is on screen. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
             </StackPanel>
             <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
