@@ -34,6 +34,8 @@ public sealed class BossBindDetector : IDetector
     private static readonly BuffBarDetectorOptions Options = new()
     {
         FramesToAppear = 2,
+        // The icon flashes in its last second and may drop out of the match for a moment (to be checked on frames).
+        FramesToDisappear = 6,
         AbsentSearchEveryFrames = 6,
     };
 
@@ -57,7 +59,7 @@ public sealed class BossBindDetector : IDetector
         ArgumentNullException.ThrowIfNull(boss);
         _boss = boss;
         Box = SearchBox(clientWidth, clientHeight, scale);
-        var template = BuffIconTemplate.FromBgra(IconId, [KnownRegions.BuffBar], iconWidth, iconHeight, iconBgra, hasCountdown: true);
+        var template = BuffIconTemplate.FromBgra(IconId, [KnownRegions.BuffBar], iconWidth, iconHeight, iconBgra, hasCountdown: true, countdownLayout: CountdownLayout.BottomLeft);
         var box = new BuffSearchRegion(Box.X, Box.Y, Box.Width, Box.Height);
         _create = () => new BuffBarDetector(clientWidth, clientHeight, box, null, [template], Options);
         _inner = _create();

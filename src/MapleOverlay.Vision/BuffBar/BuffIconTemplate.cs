@@ -9,8 +9,9 @@ public sealed class BuffIconTemplate
     private readonly float[] _gray;
 
     private BuffIconTemplate(
-        string id, IReadOnlyList<string> searchRegionIds, int width, int height, float[] gray, bool hasCountdown)
+        string id, IReadOnlyList<string> searchRegionIds, int width, int height, float[] gray, bool hasCountdown, CountdownLayout layout)
     {
+        CountdownLayout = layout;
         HasCountdown = hasCountdown;
         Id = id;
         SearchRegionIds = searchRegionIds;
@@ -38,6 +39,9 @@ public sealed class BuffIconTemplate
     /// </summary>
     public bool HasCountdown { get; }
 
+    /// <summary>Where the number is on the icon (only used with <see cref="HasCountdown"/>).</summary>
+    public CountdownLayout CountdownLayout { get; }
+
     /// <summary>Grayscale pixels row by row, 0-255.</summary>
     internal ReadOnlySpan<float> Gray => _gray;
 
@@ -50,7 +54,8 @@ public sealed class BuffIconTemplate
         int height,
         ReadOnlySpan<byte> bgra,
         int? stride = null,
-        bool hasCountdown = false)
+        bool hasCountdown = false,
+        CountdownLayout? countdownLayout = null)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -72,6 +77,6 @@ public sealed class BuffIconTemplate
         var regions = searchRegionIds.Distinct(StringComparer.Ordinal).ToArray();
         var gray = new float[width * height];
         GrayImage.ToGray(bgra, rowStride, 0, 0, width, height, gray);
-        return new BuffIconTemplate(id, regions, width, height, gray, hasCountdown);
+        return new BuffIconTemplate(id, regions, width, height, gray, hasCountdown, countdownLayout ?? CountdownLayout.Centered);
     }
 }

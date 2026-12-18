@@ -31,19 +31,18 @@ internal sealed class PreparedTemplate
     /// <summary>The bands are too thin to shrink further than this.</summary>
     private const int MaxBandedFactor = 3;
 
-    /// <summary>The compared rectangles of a countdown icon, in pixels of a 32 px icon (the text is in rows 12-20).</summary>
-    private static readonly (int Left, int Top, int Right, int Bottom)[] CountdownBands = [(2, 2, 30, 6), (2, 6, 30, 9), (2, 23, 30, 27), (2, 27, 30, 30)];
-
     /// <summary>From this size up (shorter side), coarse hits are refined on a half-size image first (<see cref="Half"/>).</summary>
     internal const int MinHalvedSize = 48;
 
     public PreparedTemplate(BuffIconTemplate template)
-        : this(template.Gray.ToArray(), template.Width, template.Height, template.HasCountdown, halve: true)
+        : this(template.Gray.ToArray(), template.Width, template.Height, template.HasCountdown ? template.CountdownLayout.Bands : null, halve: true)
     {
+        CountdownLayout = template.CountdownLayout;
     }
 
-    private PreparedTemplate(float[] gray, int width, int height, bool hasCountdown, bool halve)
+    private PreparedTemplate(float[] gray, int width, int height, IReadOnlyList<(int Left, int Top, int Right, int Bottom)>? bands, bool halve)
     {
+        var hasCountdown = bands is not null;
         Width = width;
         Height = height;
         Factor = Math.Max(1, Math.Min(Width, Height) / CoarseTargetSize);
@@ -55,7 +54,7 @@ internal sealed class PreparedTemplate
         CoarseHeight = Height / Factor;
 
         (int Left, int Top, int Right, int Bottom)[] rects = hasCountdown
-            ? [.. CountdownBands.Select(b => Scale(b, Width / 32f, Height / 32f))]
+            ? [.. bands!.Select(b => Scale(b, Width / 32f, Height / 32f))]
             : [(0, 0, Width, Height)];
         Full = [.. rects.Select(r => Part(gray, Width, r))];
 
@@ -80,7 +79,7 @@ internal sealed class PreparedTemplate
         {
             var half = new float[(Width / 2) * (Height / 2)];
             GrayImage.Downsample(gray, Width, 2, half, Width / 2, Height / 2);
-            Half = new PreparedTemplate(half, Width / 2, Height / 2, hasCountdown, halve: false);
+            Half = new PreparedTemplate(half, Width / 2, Height / 2, bands, halve: false);
         }
     }
 
@@ -89,6 +88,9 @@ internal sealed class PreparedTemplate
     /// region shrunk by 2, and only the best are checked at full size. Null for a smaller template.
     /// </summary>
     public PreparedTemplate? Half { get; }
+
+    /// <summary>Where the number is on the icon, for the countdown reader.</summary>
+    public CountdownLayout CountdownLayout { get; private init; } = CountdownLayout.Centered;
 
     public int Width { get; }
 

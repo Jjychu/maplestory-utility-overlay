@@ -55,7 +55,7 @@ public class BossBindDetectorTests
                 Run(boss, detector, WithIcon(Bar720, 1, seconds, t), events);
             }
         }
-        for (var i = 0; i < 5; i++, t += 0.1)
+        for (var i = 0; i < 8; i++, t += 0.1)
         {
             Run(boss, detector, GoldenFrames.Load(Bar720, TimeSpan.FromSeconds(t)), events);
         }
@@ -171,7 +171,7 @@ public class BossBindDetectorTests
     {
         var glyphs = text.Select(c => CountdownGlyphs.All.Single(g => g.Character == c).Rows).ToArray();
         var ink = glyphs.Sum(g => g[0].Length) + 2 * (glyphs.Length - 1);
-        var x = (CountdownGlyphs.BaseIconSize - ink) / 2;
+        var x = 2; // the number starts at the icon's left edge, in its lower left corner
         foreach (var rows in glyphs)
         {
             for (var row = 0; row < rows.Length; row++)
@@ -189,7 +189,7 @@ public class BossBindDetectorTests
                         for (var dx = 0; dx < scale; dx++)
                         {
                             var px = (x + column) * scale + dx;
-                            var py = (CountdownGlyphs.Top + row) * scale + dy;
+                            var py = (22 + row) * scale + dy;
                             var i = (py * size + px) * 4;
                             bgra[i] = 12;
                             bgra[i + 1] = (byte)(12 + value * 223);

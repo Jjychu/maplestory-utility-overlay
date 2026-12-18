@@ -50,6 +50,7 @@ public sealed class CountdownReader
     private bool[] _digits = [];
     private bool[] _previousDigits = [];
     private (int Size, int Width, int Height) _previousShape;
+    private CountdownLayout? _previousLayout;
     private TimeSpan? _result;
 
     /// <summary>How many times the digits were searched for (frames whose digit pixels changed). For tests.</summary>
@@ -57,8 +58,11 @@ public sealed class CountdownReader
 
     /// <summary>Reads the countdown of the icon whose top-left corner is at (<paramref name="iconX"/>, <paramref name="iconY"/>).</summary>
     public TimeSpan? Read(
-        ReadOnlySpan<byte> bgra, int stride, int frameWidth, int frameHeight, int iconX, int iconY, int iconSize)
+        ReadOnlySpan<byte> bgra, int stride, int frameWidth, int frameHeight, int iconX, int iconY, int iconSize,
+        CountdownLayout? layout = null)
     {
+        layout ??= CountdownLayout.Centered;
+        var digitsTop = layout.DigitsTop;
         var glyphs = Cache.GetOrAdd(iconSize, size => new ScaledGlyphs(size));
         var scale = glyphs.Scale;
 
@@ -69,9 +73,9 @@ public sealed class CountdownReader
         var reduced = scale >= MinReducedScale;
         var pad = reduced ? (int)MathF.Ceiling(scale) : 0;
         var left = Math.Max(0, iconX - margin);
-        var top = Math.Max(0, iconY + (int)Math.Floor((CountdownGlyphs.Top - 3) * scale) - pad);
+        var top = Math.Max(0, iconY + (int)Math.Floor((digitsTop - 3) * scale) - pad);
         var right = Math.Min(frameWidth, iconX + iconSize + margin);
-        var bottom = Math.Min(frameHeight, iconY + (int)Math.Ceiling((CountdownGlyphs.Top + CountdownGlyphs.Height + 3) * scale) + pad);
+        var bottom = Math.Min(frameHeight, iconY + (int)Math.Ceiling((digitsTop + CountdownGlyphs.Height + 3) * scale) + pad);
         var width = right - left;
         var height = bottom - top;
         if (width <= 0 || height <= 0)
@@ -91,12 +95,13 @@ public sealed class CountdownReader
         // The number changes once a second: on most frames its yellow pixels are the same as on the last one, even
         // while other pixels change (a cooldown's dimming moves on every frame). The search is the expensive part
         // (about 11 ms at a 60 px icon), so it runs only when the digit pixels changed.
-        if (_previousShape == (iconSize, width, height) && _digits.AsSpan().SequenceEqual(_previousDigits))
+        if (_previousShape == (iconSize, width, height) && _previousLayout == layout && _digits.AsSpan().SequenceEqual(_previousDigits))
         {
             return _result;
         }
         _digits.CopyTo(_previousDigits, 0);
         _previousShape = (iconSize, width, height);
+        _previousLayout = layout;
         Searches++;
         if (reduced)
         {
@@ -105,10 +110,10 @@ public sealed class CountdownReader
             // from 4-7 ms to under 1 ms at 64 px and from 16-24 ms to under 1 ms at 60 px; every countdown there reads the same.
             var small = Reduce(width, height, iconX - left, iconY - top, scale);
             _result = Parse(Find(Cache.GetOrAdd(CountdownGlyphs.BaseIconSize, size => new ScaledGlyphs(size)), _small, small.Width, small.Height),
-                small.IconCentre, 1f);
+                small.IconCentre, 1f, layout);
             return _result;
         }
-        _result = Parse(Find(glyphs, _map, width, height), iconX - left + iconSize / 2f, scale);
+        _result = Parse(Find(glyphs, _map, width, height), iconX - left + iconSize / 2f, scale, layout);
         return _result;
     }
 
@@ -295,13 +300,22 @@ public sealed class CountdownReader
     /// The time the glyphs spell, or null unless they are <c>m:ss</c> or whole seconds, evenly spaced and
     /// centred on the icon (so a number with an unreadable digit isn't read as a shorter one).
     /// </summary>
-    private static TimeSpan? Parse(List<Hit> chain, float iconCentre, float scale)
+    private static TimeSpan? Parse(List<Hit> chain, float iconCentre, float scale, CountdownLayout layout)
     {
         if (chain.Count is 0 or > 5)
         {
             return null;
         }
-        if (Math.Abs((chain[0].Left + chain[^1].Right) / 2 - iconCentre) > CentreTolerance * scale)
+        if (layout.LeftAligned)
+        {
+            // The first digit starts near the icon's left edge (the icon's centre is 16 of its 32 1x pixels from it).
+            var expected = iconCentre - 16 * scale + CountdownLayout.LeftInset * scale;
+            if (Math.Abs(chain[0].Left - expected) > CountdownLayout.LeftTolerance * scale)
+            {
+                return null;
+            }
+        }
+        else if (Math.Abs((chain[0].Left + chain[^1].Right) / 2 - iconCentre) > CentreTolerance * scale)
         {
             return null;
         }
