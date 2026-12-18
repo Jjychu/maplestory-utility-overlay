@@ -54,7 +54,9 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 /// number nor the dark strip for <see cref="ReturnFrames"/> frames, publishes <see cref="SkillReady"/> once with
 /// <see cref="SkillReady.Missed"/>: it came ready while the bar was gone (see <see cref="CheckReturn"/>). A cell that was
 /// ready before the bar went publishes nothing and is still ready, so a use after the return is seen as usual; nor does a
-/// cell whose state isn't known (never seen cooling since watching started).
+/// cell whose state isn't known (never seen cooling since watching started). Such a cell, found at rest and up the same
+/// way (no number, no strip, not dimmed, for <see cref="ReturnFrames"/> frames) while the bar shows, publishes
+/// <see cref="SkillSeenReady"/> once (no alert) and is ready from then on; one found cooling waits for its flash.
 /// </summary>
 public sealed class QuickslotReadyFlashDetector : IDetector
 {
@@ -207,6 +209,10 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             {
                 continue;
             }
+            if (state.Unknown && !state.ReturnPending && CheckReturn(frame, cell, state, mean, threshold, config, events, quiet: true))
+            {
+                continue;
+            }
             if (cell.ReadsCooldown && (state.HadCooldown || state.CooldownFrames > 0) && mean < threshold)
             {
                 var read = ReadCooldown(frame, cell, state);
@@ -343,9 +349,13 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     /// ends its glow.
     /// Returns true if it published.
     /// </summary>
+    /// <remarks>
+    /// With <paramref name="quiet"/>, the same check for a cell whose state isn't known (<see cref="CellState.Unknown"/>):
+    /// up publishes <see cref="SkillSeenReady"/> instead, and cooling or a flash makes the state known.
+    /// </remarks>
     private bool CheckReturn(
         CapturedFrame frame, WatchedQuickslotCell cell, CellState state, double mean, double threshold, QuickslotWatchConfig config,
-        IEventPublisher events)
+        IEventPublisher events, bool quiet = false)
     {
         if (mean >= threshold)
         {
@@ -363,6 +373,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             || state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null)
         {
             state.ReturnPending = false; // cooling: its flash will come
+            state.Unknown = false;
             return false;
         }
         if (++state.ReturnFrames < ReturnFrames)
@@ -370,8 +381,12 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             return false;
         }
         state.ReturnPending = false;
+        state.Unknown = false;
         state.MarkReadyAtRest();
-        events.Publish(new SkillReady(ChooseLook(cell, state), frame.Timestamp, Skipped: false, Missed: true));
+        var id = ChooseLook(cell, state);
+        events.Publish(quiet
+            ? new SkillSeenReady(id, frame.Timestamp)
+            : new SkillReady(id, frame.Timestamp, Skipped: false, Missed: true));
         return true;
     }
 
@@ -481,6 +496,12 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         /// <summary>The bar came back: the cell alerts once if it is up.</summary>
         public bool ReturnPending { get; set; }
 
+        /// <summary>
+        /// Nothing is known of the cell yet (watching just started, or it was reset): neither a flash nor cooling seen.
+        /// While set, a cell found up is reported with <see cref="SkillSeenReady"/>.
+        /// </summary>
+        public bool Unknown { get; set; } = true;
+
         /// <summary>Frames in a row the cell has looked ready while <see cref="ReturnPending"/>.</summary>
         public int ReturnFrames { get; set; }
 
@@ -530,6 +551,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
         public void MarkReady(double brightness)
         {
+            Unknown = false;
             Ready = true;
             RestLevel = ReadyLevel ?? RestLevel;
             ReadyLevel = null;
@@ -582,6 +604,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         /// <summary>Forget the state: the cell can't be seen (wrong frame size, off the frame).</summary>
         public void Reset()
         {
+            Unknown = true;
             Armed = false;
             Ready = false;
             ReturnPending = false;

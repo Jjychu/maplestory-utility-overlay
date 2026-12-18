@@ -52,7 +52,7 @@ public class QuickslotGoldenSequenceTests
         {
             detector.Process(frame, publisher);
         }
-        return publisher.Events.Cast<SkillReady>().ToList();
+        return publisher.Events.OfType<SkillReady>().ToList(); // SkillSeenReady (up when watching starts) left out
     }
 
     private static TimeSpan FrameTime(int index) => TimeSpan.FromSeconds(1.0 / 15) * index;

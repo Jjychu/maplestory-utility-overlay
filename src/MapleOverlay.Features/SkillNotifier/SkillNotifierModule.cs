@@ -182,6 +182,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             return;
         }
         _running.Add(context.Events.Subscribe<SkillReady>(OnSkillReady));
+        _running.Add(context.Events.Subscribe<SkillSeenReady>(OnSkillSeenReady));
         _running.Add(context.Events.Subscribe<SkillUsed>(OnSkillUsed));
         _running.Add(context.Events.Subscribe<CooldownRead>(OnCooldownRead));
         _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
@@ -355,8 +356,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     }
 
     /// <summary>
-    /// Watched skills, Burst and Mini burst seen ready (<see cref="SkillReady"/>, also <see cref="SkillReady.Missed"/>)
-    /// and not used since. Kept while the bar is gone (the detectors don't report a skill that was ready again on return,
+    /// Watched skills, Burst and Mini burst seen ready (<see cref="SkillReady"/>, also <see cref="SkillReady.Missed"/>, or
+    /// found up when watching started, <see cref="SkillSeenReady"/>) and not used since. Kept while the bar is gone (the detectors don't report a skill that was ready again on return,
     /// and see its use after); forgotten when detection pauses, the character or preset changes, or the module stops.
     /// </summary>
     private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
@@ -597,6 +598,24 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     /// <summary>The banner text, like the game's own notifier; the skill is shown by its icon next to it.</summary>
     public const string BannerText = "Available";
+
+    /// <summary>
+    /// A skill found already up when watching started (no flash was seen): nothing alerts, but it counts as ready, so it
+    /// glows when a boss fight starts. The burst found up also keeps the mini burst quiet, as when it comes ready.
+    /// </summary>
+    private void OnSkillSeenReady(SkillSeenReady evt)
+    {
+        if (Settings.Find(evt.SkillId) is not { Enabled: true } skill)
+        {
+            return;
+        }
+        if (skill.Id == SkillNotifierSettings.BurstReadyId)
+        {
+            _burstIsReady = true;
+            _burstLeft = null;
+        }
+        _ready.Add(skill.Id);
+    }
 
     private void OnSkillReady(SkillReady evt)
     {

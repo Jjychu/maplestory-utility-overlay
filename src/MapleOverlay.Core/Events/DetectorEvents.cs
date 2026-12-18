@@ -24,6 +24,15 @@ public sealed record CooldownRead(string SkillId, TimeSpan Remaining, TimeSpan T
 public sealed record SkillReady(string SkillId, TimeSpan Timestamp, bool Skipped = false, bool Missed = false) : IOverlayEvent;
 
 /// <summary>
+/// A watched quickslot skill was found already up, without a flash, where its state wasn't known: watching just started
+/// (the app started, the skill was added, the detectors were rebuilt) or the cell had been off the frame. It is ready,
+/// but it didn't just become ready, so nothing alerts for it; a module that tracks which skills are up counts it, and a
+/// later use is seen as usual (<see cref="SkillUsed"/>). Never raised for a cell that was seen cooling or ready.
+/// </summary>
+/// <param name="SkillId">Icon template id of the quickslot skill, the same id as in <see cref="SkillReady"/>.</param>
+public sealed record SkillSeenReady(string SkillId, TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
 /// A watched quickslot skill that was ready (after its <see cref="SkillReady"/>) was used: its cell went markedly
 /// dark (the cooldown overlay) and stayed dark for a few frames.
 /// </summary>

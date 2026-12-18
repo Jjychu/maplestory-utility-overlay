@@ -285,6 +285,48 @@ public class FightStartGlowTests
         Assert.Empty(_alerts.KeptGlows);
     }
 
+    [Fact]
+    public void A_skill_found_up_when_watching_started_alerts_nothing_then_and_glows_when_a_fight_starts()
+    {
+        var a = Add("A", CellA);
+        a.PlaySound = true;
+        Publish(new SkillSeenReady(a.Id, At(0)));
+        Assert.Empty(_alerts.Banners);
+        Assert.Equal(0, _alerts.Sounds);
+        Assert.Empty(_alerts.Glows);
+
+        Publish(new BossFightStarted(At(30)));
+
+        Assert.Equal([a.Id], _alerts.KeptGlows);
+        Assert.Empty(_alerts.Banners);
+    }
+
+    [Fact]
+    public void A_skill_found_up_and_then_used_does_not_glow()
+    {
+        var a = Add("A", CellA);
+        Publish(new SkillSeenReady(a.Id, At(0)));
+        Publish(new SkillUsed(a.Id, At(5)));
+
+        Publish(new BossFightStarted(At(30)));
+
+        Assert.Empty(_alerts.KeptGlows);
+    }
+
+    [Fact]
+    public void Burst_found_up_glows_and_keeps_the_mini_burst_quiet()
+    {
+        var burst = WatchCheck(Settings.BurstReady, CellBurst);
+        var mini = WatchCheck(Settings.MiniBurstReady, CellMini);
+        Publish(new SkillSeenReady(burst.Id, At(0)));
+        Publish(new SkillSeenReady(mini.Id, At(0)));
+        Assert.Empty(_alerts.BurstBanner.Banners);
+
+        Publish(new BossFightStarted(At(30)));
+
+        Assert.Equal([burst.Id], _alerts.KeptGlows);
+    }
+
     private TimeSpan At(double seconds) => _clock.Now + TimeSpan.FromSeconds(seconds);
 
     private WatchedSkill Add(string name, ClientRect cell)

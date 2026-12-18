@@ -213,6 +213,7 @@ public class QuickslotDetectorUnitTests
 
     // Levels from a recording of the game: a ready cell at rest ~140, the white flash ~240 fading back,
     // a used cell (cooldown overlay) 16-37 % darker, the key-press highlight a brief brightening.
+    // Cells already up when watching starts are reported with SkillSeenReady (tested on their own); left out here.
     private static List<IOverlayEvent> Run(QuickslotReadyFlashDetector detector, params byte[] levels)
     {
         var events = new RecordingPublisher();
@@ -220,7 +221,42 @@ public class QuickslotDetectorUnitTests
         {
             detector.Process(Frame(i, (CellA, levels[i]), (CellB, 140)), events);
         }
+        return events.Events.Where(e => e is not SkillSeenReady).ToList();
+    }
+
+    private static List<IOverlayEvent> RunAll(QuickslotReadyFlashDetector detector, params byte[] levels)
+    {
+        var events = new RecordingPublisher();
+        for (var i = 0; i < levels.Length; i++)
+        {
+            detector.Process(Frame(i, (CellA, levels[i]), (CellB, 140)), events);
+        }
         return events.Events;
+    }
+
+    [Fact]
+    public void A_cell_up_when_watching_starts_is_reported_once_and_its_use_is_seen()
+    {
+        var events = RunAll(UseDetector(), 140, 140, 140, 140, 140, 100, 100, 100, 140, 140);
+
+        Assert.Equal(
+            [new SkillSeenReady("a", TimeSpan.FromSeconds(2)), new SkillSeenReady("b", TimeSpan.FromSeconds(2)), new SkillUsed("a", TimeSpan.FromSeconds(6))],
+            events);
+    }
+
+    [Fact]
+    public void A_cell_already_cooling_when_watching_starts_is_not_reported_and_alerts_at_its_flash()
+    {
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("a", CellA, ReadyLevel: 140)])));
+        var events = new RecordingPublisher();
+        byte[] levels = [100, 100, 100, 100, 240, 180, 140];
+        for (var i = 0; i < levels.Length; i++)
+        {
+            detector.Process(Frame(i, (CellA, levels[i])), events);
+        }
+
+        Assert.Equal([new SkillReady("a", TimeSpan.FromSeconds(4))], events.Events);
     }
 
     private static QuickslotReadyFlashDetector UseDetector() => new(new QuickslotWatchSource(

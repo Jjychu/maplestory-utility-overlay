@@ -16,6 +16,9 @@ public class QuickslotCoverGuardTests
         new QuickslotWatchConfig([new WatchedQuickslotCell("r", GoldenCells.R720)], barCells: Bar)));
 
     private readonly RecordingPublisher _events = new();
+
+    /// <summary>What was published, less <see cref="SkillSeenReady"/> (the cell found up when watching starts).</summary>
+    private List<IOverlayEvent> Published => _events.Events.Where(e => e is not SkillSeenReady).ToList();
     private double _seconds;
 
     [Fact]
@@ -24,7 +27,7 @@ public class QuickslotCoverGuardTests
         Feed(Rest, 3);
         Feed(FlashR, 1);
 
-        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.IsType<SkillReady>(Assert.Single(Published));
         Assert.False(_detector.Covered);
     }
 
@@ -36,7 +39,7 @@ public class QuickslotCoverGuardTests
         Assert.True(_detector.Covered);
         Feed(Rest, 10);
 
-        Assert.Empty(_events.Events);
+        Assert.Empty(Published);
         Assert.False(_detector.Covered);
     }
 
@@ -49,7 +52,7 @@ public class QuickslotCoverGuardTests
         Feed(Covered(0), 10);
         Feed(Rest, 10);
 
-        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.IsType<SkillReady>(Assert.Single(Published));
     }
 
     [Fact]
@@ -60,7 +63,7 @@ public class QuickslotCoverGuardTests
         Feed(Rest, 10);
         Feed(FlashR, 1);
 
-        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.IsType<SkillReady>(Assert.Single(Published));
     }
 
     [Fact]
@@ -93,9 +96,9 @@ public class QuickslotCoverGuardTests
         }
         Feed(Rest, 5);
 
-        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.IsType<SkillReady>(Assert.Single(Published));
         Feed(CoolingR, 5);
-        Assert.IsType<SkillUsed>(_events.Events[^1]); // still ready: its use is seen
+        Assert.IsType<SkillUsed>(Published[^1]); // still ready: its use is seen
     }
 
     [Fact]
@@ -111,7 +114,7 @@ public class QuickslotCoverGuardTests
 
         Feed(Faded(rest, 0.5, used), 3);
 
-        Assert.IsType<SkillUsed>(_events.Events[^1]);
+        Assert.IsType<SkillUsed>(Published[^1]);
     }
 
     [Fact]
@@ -162,7 +165,7 @@ public class QuickslotCoverGuardTests
         detector.Process(flash, _events);
 
         Assert.False(detector.Covered);
-        Assert.Equal(2, _events.Events.OfType<SkillReady>().Count()); // R and F
+        Assert.Equal(2, Published.OfType<SkillReady>().Count()); // R and F
     }
 
     private static CapturedFrame WithBrightGaps(CapturedFrame frame, QuickslotBox[] cells)
