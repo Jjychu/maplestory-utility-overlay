@@ -19,7 +19,7 @@ public sealed class DetectedNamesViewTests
         var view = new CharacterDetectSettingsView(section, () => [("c1", "Khali")]);
 
         Assert.False(view.NamesCard.IsExpanded);
-        Assert.Equal("Detected names (2)", view.NamesCard.Header);
+        Assert.Equal("Detected Names (2)", view.NamesCard.Header);
         Assert.Equal(2, view.Tags.Children.Count);
         var texts = view.Tags.Children.Cast<StackPanel>()
             .Select(p => (string)((Button)((Border)p.Children[0]).Child).Content).ToList();
@@ -27,7 +27,7 @@ public sealed class DetectedNamesViewTests
 
         var remove = (Button)((StackPanel)view.Tags.Children[0]).Children[1];
         remove.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Detected names (1)", view.NamesCard.Header);
+        Assert.Equal("Detected Names (1)", view.NamesCard.Header);
         Assert.DoesNotContain("kasmos", section.Get<CharacterDetectSettings>().Answers.Keys);
     });
 }

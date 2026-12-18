@@ -63,7 +63,7 @@ internal sealed class QuickMenuSettingsView : StackPanel
     private void AddAdministratorOptions(IElevation elevation, Action? quit)
     {
         var saved = _section.Get<QuickMenuSettings>();
-        Children.Add(new TextBlock { Text = "At startup", Margin = new Thickness(0, 10, 0, 2) });
+        Children.Add(new TextBlock { Text = "At Startup", Margin = new Thickness(0, 10, 0, 2) });
         AtStartup = new ComboBox
         {
             ItemsSource = new[] { "Start normally", "Ask whether to run as administrator", "Always as administrator" },

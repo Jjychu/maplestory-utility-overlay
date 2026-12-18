@@ -33,11 +33,11 @@ internal sealed class GeneralSettingsView : StackPanel
         var right = new StackPanel();
         if (quickMenu is not null)
         {
-            left.Children.Add(SettingsUi.Card("Quick menu", quickMenu));
+            left.Children.Add(SettingsUi.Card("Quick Menu", quickMenu));
         }
         if (characterDetect is not null)
         {
-            left.Children.Add(SettingsUi.Card("Character detection", characterDetect));
+            left.Children.Add(SettingsUi.Card("Character Detection", characterDetect));
         }
         left.Children.Add(SettingsUi.Card("Updates", updates));
         if (appearance is not null)
@@ -45,7 +45,7 @@ internal sealed class GeneralSettingsView : StackPanel
             right.Children.Add(SettingsUi.Card("Appearance", appearance));
         }
         right.Children.Add(SettingsUi.Card("Overlay", overlay));
-        right.Children.Add(SettingsUi.Card("Calibration prompt", calibrationPrompt));
+        right.Children.Add(SettingsUi.Card("Calibration Prompt", calibrationPrompt));
         if (troubleshooting is not null)
         {
             right.Children.Add(Card(troubleshooting));

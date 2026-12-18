@@ -8,7 +8,7 @@ using MapleOverlay.Vision.CharacterName;
 
 namespace MapleOverlay.App.Characters;
 
-/// <summary>The "Character detection" card on the General page: the keybind (off until set) and what is shown afterwards.</summary>
+/// <summary>The "Character Detection" card on the General page: the keybind (off until set) and what is shown afterwards.</summary>
 internal sealed class CharacterDetectSettingsView : StackPanel
 {
     private readonly ISettingsSection _section;
@@ -51,7 +51,7 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         Children.Add(SettingsUi.Buttons(SettingsUi.Button("Clear", () => Save(0, ModifierKeys.None), "Turns the keybind off")));
         Children.Add(SettingsUi.Note("Works while the game is in front. Most keys without Ctrl need admin rights in game (see Quick menu)."));
 
-        Children.Add(new TextBlock { Text = "After a detection", Margin = new Thickness(0, 10, 0, 2) });
+        Children.Add(new TextBlock { Text = "After a Detection", Margin = new Thickness(0, 10, 0, 2) });
         Feedback = new ComboBox
         {
             ItemsSource = new[] { "Show a short banner", "Show nothing" },
@@ -87,7 +87,7 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         _names.Children.Clear();
         var characters = _characters();
         var answers = Settings().Answers.OrderBy(a => a.Key, StringComparer.Ordinal).ToList();
-        NamesCard.Header = $"Detected names ({answers.Count})";
+        NamesCard.Header = $"Detected Names ({answers.Count})";
         foreach (var (name, answer) in answers)
         {
             var key = name;

@@ -28,14 +28,14 @@ internal sealed record QuickMenuEntry(
 }
 
 /// <summary>One feature's keybind presets for one character, shown beside the character in the quick menu.</summary>
-/// <param name="Title">The heading above them, e.g. "Skill presets".</param>
+/// <param name="Title">The heading above them, e.g. "Skill Presets".</param>
 /// <param name="Names">The presets' names, in the settings page's order.</param>
 /// <param name="Active">The index of the preset the character uses.</param>
 /// <param name="Select">Switches to the character (if needed) and then to the preset at an index.</param>
 internal sealed record PresetGroup(string Title, IReadOnlyList<string> Names, int Active, Action<int> Select)
 {
-    public const string SkillTitle = "Skill presets";
-    public const string SummonTitle = "Summon presets";
+    public const string SkillTitle = "Skill Presets";
+    public const string SummonTitle = "Summon Presets";
 
     /// <summary>
     /// The skill notifier presets of <paramref name="characterId"/>, or null when it has fewer than two. A pick selects

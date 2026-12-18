@@ -49,7 +49,7 @@ public sealed class FatalModule : IFeatureModule
 
     public string Id => "fatal";
 
-    public string DisplayName => "Fatal tracker";
+    public string DisplayName => "Fatal Tracker";
 
     public CalibrationRequirements CalibrationRequirements => Requirements;
 
