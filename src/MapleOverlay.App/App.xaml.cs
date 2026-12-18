@@ -158,6 +158,7 @@ public partial class App : Application
             () => _overlay?.IsEditingLayout ?? false);
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, layout, _overlayGate);
         alerts.EditLayoutRequested = StartEditLayout;
+        _alerts = alerts;
         _templateImages = new ProfileTemplateImages(_profiles, _quickslots.CurrentUiScale, _gameWindow);
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         // Before the modules start: skills saved before characters existed become the first character's, and
@@ -185,7 +186,7 @@ public partial class App : Application
                     _calibrationWindow.StartAt(stepId, redraw);
                 }
             }
-        });
+        }, title => ShowSettings(title));
         IEditLayoutItem[] bannerItems =
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
@@ -223,8 +224,12 @@ public partial class App : Application
 
     private const string HomeTitle = "Home";
 
-    private sealed class AppActions(Action editLayout, Action calibrate, Action<string, bool> calibrateAt) : IAppActions
+    private AlertServices? _alerts;
+
+    private sealed class AppActions(Action editLayout, Action calibrate, Action<string, bool> calibrateAt, Action<string> openPage) : IAppActions
     {
+        public void OpenSettingsPage(string title) => openPage(title);
+
         public void Calibrate(string stepId, bool redraw) => calibrateAt(stepId, redraw);
 
         public bool Confirm(string title, string question, string action) =>
@@ -341,7 +346,7 @@ public partial class App : Application
             Settings!.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>().Describe());
     }
 
-    /// <summary>The window's pages: Home, the features with their switches, then General.</summary>
+    /// <summary>The window's pages: Home, the features with their switches, then General and Banners under App.</summary>
     private IReadOnlyList<SettingsPage> Pages()
     {
         var home = new HomeView(HomeState, new HomeActions(
@@ -357,7 +362,12 @@ public partial class App : Application
         {
             Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
         };
-        return [new SettingsPage(HomeTitle, home), detection, .. features, new SettingsPage(GeneralSettingsView.Title, GeneralPage()) { Group = "App" }];
+        var app = new List<SettingsPage> { new(GeneralSettingsView.Title, GeneralPage()) { Group = "App" } };
+        if (_alerts?.CreateBannerSettingsView() is System.Windows.Controls.Expander banner)
+        {
+            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView(banner)));
+        }
+        return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];
     }
 
     private GeneralSettingsView GeneralPage()
