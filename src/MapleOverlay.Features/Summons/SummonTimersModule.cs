@@ -15,7 +15,8 @@ namespace MapleOverlay.Features.Summons;
 /// until <see cref="SkillUsed"/>; at most the summon's "At most" time (<see cref="Summon.GlowLimitSeconds"/>) either way. The number going up means a recast, and so
 /// does the icon showing again once the time is out. Under 5 seconds and after the end the icon has no number, so the
 /// time is counted on from the last one read; an icon that goes away well before that was dismissed and warns no more.
-/// No overlay widget.
+/// While the quickslot bar is hidden (a cutscene) the quickslot glow pauses and comes back for the time it had left
+/// (<see cref="ResumableGlows"/>). No overlay widget.
 /// </summary>
 /// <remarks>
 /// The warning is latched on the number, not on the icon appearing: the detectors are rebuilt on recalibration and
@@ -66,8 +67,19 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     private readonly Func<TimeSpan, Action, IDisposable> _startTimer;
 
     /// <param name="startTimer">Runs an action at an interval until disposed; null for a UI-thread timer.</param>
-    public SummonTimersModule(Func<TimeSpan, Action, IDisposable>? startTimer = null) =>
+    public SummonTimersModule(Func<TimeSpan, Action, IDisposable>? startTimer = null)
+    {
         _startTimer = startTimer ?? StartDispatcherTimer;
+        _glows = new ResumableGlows(
+            () => _context?.Alerts?.Flash,
+            () => TimeSpan.FromMilliseconds(_context?.Alerts?.GlowDefaults.Milliseconds ?? new AlertSettings().FlashMilliseconds));
+    }
+
+    /// <summary>The quickslot glows of real warnings (not the Test button's), paused while the quickslot bar is hidden.</summary>
+    private readonly ResumableGlows _glows;
+
+    /// <summary>When the quickslot bar went, while it is gone.</summary>
+    private TimeSpan? _barHiddenAt;
 
     public event EventHandler? CountdownIconsChanged;
 
@@ -143,6 +155,8 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         _running.Add(context.Events.Subscribe<BuffDisappeared>(OnDisappeared));
         _running.Add(context.Events.Subscribe<BossFightStarted>(_ => _bossFight = true));
         _running.Add(context.Events.Subscribe<BossFightEnded>(_ => _bossFight = false));
+        _running.Add(context.Events.Subscribe<QuickslotBarHidden>(OnQuickslotBarHidden));
+        _running.Add(context.Events.Subscribe<QuickslotBarShown>(OnQuickslotBarShown));
         _running.Add(_startTimer(TickInterval, Tick));
         Refresh();
     }
@@ -158,6 +172,38 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         _lastSoundAt = null;
         _bossFight = false;
         StopAllGlows();
+        _glows.Clear();
+        _barHiddenAt = null;
+    }
+
+    /// <summary>
+    /// The quickslot bar went (a cutscene, the cash shop, the login screen): the quickslot glows pause, and one that
+    /// starts meanwhile waits too (<see cref="ResumableGlows"/>). Banners, sounds and screen glows aren't on the bar, so
+    /// they go on as usual.
+    /// </summary>
+    private void OnQuickslotBarHidden(QuickslotBarHidden evt)
+    {
+        _barHiddenAt ??= evt.Timestamp;
+        _glows.Pause(evt.Timestamp);
+    }
+
+    /// <summary>
+    /// The bar is back: each paused glow shows again for the time it had left (one that lasts until the recast goes
+    /// on until it), unless the bar was gone longer than <see cref="ResumableGlows.ResumeLimit"/>.
+    /// </summary>
+    private void OnQuickslotBarShown(QuickslotBarShown evt)
+    {
+        var gone = _barHiddenAt is { } at ? evt.Timestamp - at : TimeSpan.Zero;
+        _barHiddenAt = null;
+        if (gone > ResumableGlows.ResumeLimit)
+        {
+            StopAllGlows(); // forgets the paused glows
+            _glows.Clear();
+        }
+        else
+        {
+            _glows.Resume(evt.Timestamp);
+        }
     }
 
     /// <summary>True between <see cref="BossFightStarted"/> and <see cref="BossFightEnded"/>.</summary>
@@ -314,15 +360,23 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         {
             // Until the skill is used, unless a time was set.
             Glow(summon, summon.GlowTimed ? TimeSpan.FromSeconds(summon.GlowSeconds)
-                : TimeSpan.FromSeconds(summon.GlowLimitSeconds));
+                : TimeSpan.FromSeconds(summon.GlowLimitSeconds), evt.Timestamp);
         }
     }
 
-    private void Glow(Summon summon, TimeSpan? length)
+    /// <param name="now">When the warning or ready came; null for the Test button, whose glow shows at once and doesn't pause.</param>
+    private void Glow(Summon summon, TimeSpan? length, TimeSpan? now)
     {
         if (_context is { Alerts: { } alerts } context && summon.Slot is { } slot && context.Quickslots.Cell(slot) is { } cell)
         {
-            alerts.Flash.Flash(cell, summon.Color, summon.GlowStyle, summon.Id, length);
+            if (now is { } at)
+            {
+                _glows.Flash(at, cell, summon.Color, summon.GlowStyle, summon.Id, length);
+            }
+            else
+            {
+                alerts.Flash.Flash(cell, summon.Color, summon.GlowStyle, summon.Id, length);
+            }
             _glowing[summon.Id] = slot;
         }
     }
@@ -347,7 +401,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         {
             // Timed: its own length, on a test too.
             Glow(summon, summon.UsesGlowSeconds ? TimeSpan.FromSeconds(summon.GlowSeconds)
-                : timestamp is null ? null : TimeSpan.FromSeconds(summon.GlowLimitSeconds));
+                : timestamp is null ? null : TimeSpan.FromSeconds(summon.GlowLimitSeconds), timestamp);
         }
         if (summon.BorderGlow)
         {
@@ -368,7 +422,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     {
         if (_glowing.Remove(id))
         {
-            _context?.Alerts.Flash.Cancel(id);
+            _glows.Cancel(id);
         }
     }
 

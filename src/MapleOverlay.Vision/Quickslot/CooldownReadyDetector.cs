@@ -15,7 +15,9 @@ namespace MapleOverlay.Vision.Quickslot;
 /// that can't be used) never alerts, and has to be seen on cooldown again before it can. While much of the bar is
 /// covered (<see cref="QuickslotCoverGuard"/>) or the bar isn't showing (<see cref="QuickslotBarDetector"/>) nothing is
 /// published. When the bar is back (as the shared <see cref="QuickslotBarTracker"/> tells, also to a detector rebuilt
-/// meanwhile), a cell that is ready alerts once, with <see cref="SkillReady.Missed"/>, whether or not it was ready before.
+/// meanwhile), a cell that was cooling when the bar went and is first seen ready alerts once, with
+/// <see cref="SkillReady.Missed"/>: it came ready meanwhile. One that was ready before stays ready without alerting, so a
+/// use after the return is seen as usual; one never seen cooling stays quiet as at any other time.
 /// </summary>
 public sealed class CooldownReadyDetector : IDetector
 {
@@ -199,28 +201,19 @@ public sealed class CooldownReadyDetector : IDetector
                 }
                 break;
             case Phase.Ready:
-                // Ready before the bar went, and still up now it is back: it alerts again, once.
-                if (state.Returning && seen.Level >= (state.ReadyLevel ?? 0) * ReadyLevelShare && ++state.CleanFrames >= ReadyFrames)
-                {
-                    state.CleanFrames = 0;
-                    state.Returning = false;
-                    events.Publish(new SkillReady(id, at, Missed: true));
-                }
+                // Ready before the bar went, and still up now it is back: nothing to tell.
+                state.Returning = false;
                 state.ReadyLevel = Math.Max(state.ReadyLevel ?? 0, seen.Level);
                 break;
             default:
-                // Never seen on cooldown (watching just started, or the line just went): ready, but silently, unless the
-                // bar has just come back, when every skill that is up alerts.
+                // Never seen on cooldown (watching just started, or the line just went): ready, but silently, the bar's
+                // return included, as it isn't known to have come ready meanwhile.
+                state.Returning = false;
                 if (seen.Level >= (state.ReadyLevel ?? 0) * ReadyLevelShare && ++state.CleanFrames >= ReadyFrames)
                 {
                     state.Phase = Phase.Ready;
                     state.CleanFrames = 0;
                     state.ReadyLevel = Math.Max(state.ReadyLevel ?? 0, seen.Level);
-                    if (state.Returning)
-                    {
-                        state.Returning = false;
-                        events.Publish(new SkillReady(id, at, Missed: true));
-                    }
                 }
                 break;
         }
@@ -263,7 +256,7 @@ public sealed class CooldownReadyDetector : IDetector
 
         public BuffBar.CountdownReader Countdown { get; } = new();
 
-        /// <summary>The bar came back: the cell alerts once when it is seen ready, before it is seen cooling.</summary>
+        /// <summary>The bar came back while the cell was cooling: its ready, if seen before it is seen cooling again, came meanwhile.</summary>
         public bool Returning { get; set; }
 
         public TimeSpan? Candidate { get; set; }

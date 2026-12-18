@@ -165,15 +165,16 @@ public class FightStartGlowTests
     public void A_fight_that_starts_while_the_bar_is_gone_glows_once_the_bar_is_back_and_only_once()
     {
         var a = Add("A", CellA);
-        Publish(new SkillReady(a.Id, At(0)));
+        a.GlowMilliseconds = 1000;
+        Publish(new SkillReady(a.Id, At(0))); // its glow is over before the bar goes
         Publish(new QuickslotBarHidden(At(1)));
         Publish(new BossFightStarted(At(2)));
         Assert.Single(_alerts.Glows);
 
         Publish(new QuickslotBarShown(At(10)));
-        Publish(new SkillReady(a.Id, At(10.5), Missed: true)); // the return alert is the glow
 
         Assert.Equal(2, _alerts.Glows.Count);
+        Assert.Equal([a.Id], _alerts.KeptGlows);
         Publish(new QuickslotBarHidden(At(20)));
         Publish(new QuickslotBarShown(At(30)));
         Assert.Equal(2, _alerts.Glows.Count);
@@ -193,12 +194,26 @@ public class FightStartGlowTests
     }
 
     [Fact]
-    public void A_bar_that_goes_and_does_not_report_the_skill_again_forgets_it()
+    public void A_skill_ready_before_the_bar_went_still_counts_as_ready_after_it()
     {
         var a = Add("A", CellA);
         Publish(new SkillReady(a.Id, At(0)));
         Publish(new QuickslotBarHidden(At(1)));
-        Publish(new QuickslotBarShown(At(10))); // the skill was cooling when the bar came back
+        Publish(new QuickslotBarShown(At(10))); // not reported again: it was ready all along
+
+        Publish(new BossFightStarted(At(30)));
+
+        Assert.Equal([a.Id], _alerts.KeptGlows);
+    }
+
+    [Fact]
+    public void A_skill_used_after_the_bar_came_back_is_forgotten()
+    {
+        var a = Add("A", CellA);
+        Publish(new SkillReady(a.Id, At(0)));
+        Publish(new QuickslotBarHidden(At(1)));
+        Publish(new QuickslotBarShown(At(10)));
+        Publish(new SkillUsed(a.Id, At(11)));
 
         Publish(new BossFightStarted(At(30)));
 

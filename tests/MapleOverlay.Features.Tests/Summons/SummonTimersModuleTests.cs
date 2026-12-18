@@ -290,6 +290,57 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void A_glow_until_the_recast_pauses_while_the_quickslot_bar_is_gone_and_a_recast_ends_it_after()
+    {
+        Start();
+        Enable(Janus);
+        Pick(Janus);
+        Read(Janus, 10); // at 101: glows for at most 10 s
+        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(10)], _alerts.GlowLengths);
+
+        Publish(new QuickslotBarHidden(At(104)));
+        Assert.Equal([Janus], _alerts.CancelledGlows);
+        Publish(new QuickslotBarShown(At(114)));
+        Assert.Equal(TimeSpan.FromSeconds(7), _alerts.GlowLengths[1]);
+        Assert.Single(_alerts.Banners);
+
+        Read(Janus, 40); // recast
+        Assert.Equal([Janus, Janus], _alerts.CancelledGlows);
+    }
+
+    [Fact]
+    public void A_summon_glow_paused_longer_than_30_seconds_does_not_come_back()
+    {
+        Start();
+        Enable(Janus);
+        Pick(Janus);
+        Read(Janus, 10);
+
+        Publish(new QuickslotBarHidden(At(102)));
+        Publish(new QuickslotBarShown(At(140)));
+
+        Assert.Single(_alerts.Glows);
+    }
+
+    [Fact]
+    public void A_summon_glow_that_starts_while_the_quickslot_bar_is_gone_shows_when_it_is_back()
+    {
+        Start();
+        Enable(Janus);
+        Pick(Janus);
+        Publish(new QuickslotBarHidden(At(100)));
+
+        Read(Janus, 10);
+        Assert.Single(_alerts.Banners); // the banner isn't on the bar
+        Assert.Empty(_alerts.Glows);
+
+        Publish(new QuickslotBarShown(At(105)));
+        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(10)], _alerts.GlowLengths);
+    }
+
+    private static TimeSpan At(double seconds) => TimeSpan.FromSeconds(seconds);
+
+    [Fact]
     public void A_glow_at_the_warning_watches_no_slot_and_ignores_the_ready_flash()
     {
         Start();

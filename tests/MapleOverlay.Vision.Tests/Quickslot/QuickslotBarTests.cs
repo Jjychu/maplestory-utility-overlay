@@ -201,15 +201,16 @@ public class QuickslotBarTests
         Assert.DoesNotContain(_events.Events, e => e is SkillReady or SkillUsed);
     }
 
-    // The bug this fixes: the cover guard alone gives up after 30 s and takes the screen as it is.
+    // The cover guard alone gives up after 30 s and takes the screen as it is; on these frames the fade guard (most of the
+    // bar darker than the HUD was) still holds them, but only the bar check holds a cutscene whatever it shows.
     [Fact]
-    public void Without_the_bar_check_the_cover_guard_gives_up_and_alerts()
+    public void Without_the_bar_check_these_cutscene_frames_are_held_by_the_fade_guard()
     {
         var watched = Bar1080[3];
         var detector = Flash(watched, Bar1080, bar: null);
         RunFlashyCutscene(watched, detector, bar: null);
 
-        Assert.Contains(_events.Events, e => e is SkillReady);
+        Assert.DoesNotContain(_events.Events, e => e is SkillReady);
     }
 
     [Fact]
@@ -228,6 +229,50 @@ public class QuickslotBarTests
         Assert.True(ready.Missed);
         Assert.False(ready.Skipped);
         Assert.IsType<QuickslotBarShown>(_events.Events[before + 1]);
+    }
+
+    // Seen in game: the screen fades to black into a boss cutscene (3-4 s without the HUD) and back. Neither fade may count
+    // a ready skill as used, so its glow can pause and come back; a use after the return is still seen.
+    [Fact]
+    public void A_fade_into_a_cutscene_and_back_out_does_not_count_a_ready_skill_as_used()
+    {
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = Flash(GoldenCells.R720, Bar720, bar);
+        var rest = GoldenFrames.Load(Rest720);
+        Feed720(detector, bar, rest, 3);
+        Feed720(detector, bar, GoldenFrames.Load(FlashR720), 1);
+        Feed720(detector, bar, rest, 5);
+        for (var i = 1; i <= 9; i++)
+        {
+            Feed720(detector, bar, Faded(rest, 1 - i * 0.1), 1);
+        }
+        Feed720(detector, bar, NoHud720(), 15 * 4);
+        for (var i = 9; i >= 0; i--)
+        {
+            Feed720(detector, bar, Faded(rest, 1 - i * 0.1), 1);
+        }
+        Feed720(detector, bar, rest, 10);
+
+        Assert.DoesNotContain(_events.Events, e => e is SkillUsed);
+        Assert.Single(_events.Events.OfType<SkillReady>());
+        Assert.Equal([typeof(QuickslotBarHidden), typeof(QuickslotBarShown)],
+            _events.Events.Where(e => e is QuickslotBarHidden or QuickslotBarShown).Select(e => e.GetType()));
+        Feed720(detector, bar, GoldenFrames.Load(CoolingR720), 5);
+        Assert.IsType<SkillUsed>(_events.Events[^1]);
+    }
+
+    /// <summary>The frame with every pixel scaled by <paramref name="factor"/> (a screen fade).</summary>
+    private static CapturedFrame Faded(CapturedFrame frame, double factor)
+    {
+        var pixels = frame.Pixels.ToArray();
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            for (var c = 0; c < 3; c++)
+            {
+                pixels[i + c] = (byte)Math.Round(pixels[i + c] * factor);
+            }
+        }
+        return new CapturedFrame(frame.Width, frame.Height, frame.Stride, pixels, default);
     }
 
     [Fact]
@@ -271,7 +316,7 @@ public class QuickslotBarTests
     }
 
     [Fact]
-    public void A_skill_ready_when_the_bar_went_alerts_again_once_when_it_is_back()
+    public void A_skill_ready_when_the_bar_went_stays_ready_quietly_and_its_use_is_seen()
     {
         var bar = new QuickslotBarDetector(1280, 720, Bar720);
         var detector = Flash(GoldenCells.R720, Bar720, bar);
@@ -281,20 +326,23 @@ public class QuickslotBarTests
         Feed720(detector, bar, NoHud720(), 60);
         Feed720(detector, bar, GoldenFrames.Load(Rest720), 60);
 
-        var readies = _events.Events.OfType<SkillReady>().ToList();
-        Assert.Equal([false, true], readies.Select(r => r.Missed));
+        var ready = Assert.Single(_events.Events.OfType<SkillReady>());
+        Assert.False(ready.Missed);
+        var before = _events.Events.Count;
+        Feed720(detector, bar, GoldenFrames.Load(CoolingR720), 5);
+        Assert.IsType<SkillUsed>(Assert.Single(_events.Events.Skip(before)));
     }
 
-    // The app started at the login screen: a skill never seen before is up when the bar first shows.
+    // The app started at the login screen: a skill never seen before isn't known to have come ready meanwhile.
     [Fact]
-    public void A_skill_up_when_the_bar_first_shows_after_the_login_screen_alerts_once()
+    public void A_skill_up_when_the_bar_first_shows_after_the_login_screen_stays_quiet()
     {
         var bar = new QuickslotBarDetector(1280, 720, Bar720);
         var detector = Flash(GoldenCells.R720, Bar720, bar);
         Feed720(detector, bar, NoHud720(), 30);
         Feed720(detector, bar, GoldenFrames.Load(Rest720), 60);
 
-        Assert.True(Assert.Single(_events.Events.OfType<SkillReady>()).Missed);
+        Assert.DoesNotContain(_events.Events, e => e is SkillReady);
     }
 
     [Fact]
@@ -308,9 +356,10 @@ public class QuickslotBarTests
         Assert.DoesNotContain(_events.Events, e => e is SkillReady);
     }
 
-    // Character select and the cash shop change the resolution, so the detectors are built again twice on the way.
+    // Character select and the cash shop change the resolution, so the detectors are built again twice on the way: the
+    // new ones don't know the cell was cooling, so nothing is told (the skill notifier's glows stop on a rebuild anyway).
     [Fact]
-    public void Detectors_rebuilt_while_the_bar_was_gone_still_alert_a_skill_that_came_ready()
+    public void Detectors_rebuilt_while_the_bar_was_gone_stay_quiet()
     {
         var tracker = new QuickslotBarTracker();
         var bar = new QuickslotBarDetector(1280, 720, Bar720, tracker);
@@ -327,8 +376,7 @@ public class QuickslotBarTests
         var backFlash = Flash(GoldenCells.R720, Bar720, back);
         Feed720(backFlash, back, GoldenFrames.Load(Rest720), 30);
 
-        var ready = Assert.Single(_events.Events.Skip(before).OfType<SkillReady>());
-        Assert.True(ready.Missed);
+        Assert.DoesNotContain(_events.Events.Skip(before), e => e is SkillReady);
         Assert.Single(_events.Events.OfType<QuickslotBarHidden>());
         Assert.Single(_events.Events.OfType<QuickslotBarShown>());
         Assert.DoesNotContain(_events.Events.Skip(before), e => e is SkillUsed);
@@ -351,18 +399,35 @@ public class QuickslotBarTests
         Process(bar, detector, NoHud720(), 15 * 150);
         Assert.DoesNotContain(_events.Events.Skip(before), e => e is SkillReady or SkillUsed or CooldownRead);
 
-        // Rebuilt on the way back, as a resolution change does.
-        var back = new QuickslotBarDetector(1280, 720, Bar720, tracker);
-        var backDetector = new CooldownReadyDetector(new QuickslotWatchSource(
-            new QuickslotWatchConfig([new WatchedQuickslotCell("burst", cell)], barCells: Bar720)), back);
-        Process(back, backDetector, WithBurst(344, cell), 20);
+        Process(bar, detector, WithBurst(344, cell), 20);
 
         var ready = Assert.Single(_events.Events.Skip(before).OfType<SkillReady>());
         Assert.True(ready.Missed);
     }
 
     [Fact]
-    public void A_burst_ready_when_the_bar_went_alerts_again_once_when_it_is_back()
+    public void A_burst_ready_when_the_bar_went_stays_ready_quietly_and_its_use_is_seen()
+    {
+        var cell = Bar720[0];
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = new CooldownReadyDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("burst", cell)], barCells: Bar720)), bar);
+        foreach (var frame in new[] { 24, 25, 26, 27, 28, 344 }) // cooling, then ready
+        {
+            Process(bar, detector, WithBurst(frame, cell), 3);
+        }
+        Assert.False(Assert.Single(_events.Events.OfType<SkillReady>()).Missed);
+        Process(bar, detector, NoHud720(), 30);
+        Process(bar, detector, WithBurst(344, cell), 30);
+
+        Assert.Single(_events.Events.OfType<SkillReady>());
+        var before = _events.Events.Count;
+        Process(bar, detector, WithBurst(30, cell), 3);
+        Assert.Contains(_events.Events.Skip(before), e => e is SkillUsed);
+    }
+
+    [Fact]
+    public void A_burst_never_seen_cooling_stays_quiet_when_the_bar_is_back()
     {
         var cell = Bar720[0];
         var bar = new QuickslotBarDetector(1280, 720, Bar720);
@@ -372,7 +437,7 @@ public class QuickslotBarTests
         Process(bar, detector, NoHud720(), 30);
         Process(bar, detector, WithBurst(24, cell), 30);
 
-        Assert.True(Assert.Single(_events.Events.OfType<SkillReady>()).Missed);
+        Assert.DoesNotContain(_events.Events, e => e is SkillReady);
     }
 
     [Fact]
