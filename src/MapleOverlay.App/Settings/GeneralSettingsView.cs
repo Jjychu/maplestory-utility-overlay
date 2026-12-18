@@ -28,34 +28,25 @@ internal sealed class GeneralSettingsView : StackPanel
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(Title));
 
-        // Collected in two lists only to keep the order below readable.
-        var left = new StackPanel();
-        var right = new StackPanel();
+        // One column, in this order.
+        if (appearance is not null)
+        {
+            Children.Add(SettingsUi.Card("Appearance", appearance));
+        }
+        Children.Add(SettingsUi.Card("Overlay", overlay));
         if (quickMenu is not null)
         {
-            left.Children.Add(SettingsUi.Card("Quick Menu", quickMenu));
+            Children.Add(SettingsUi.Card("Quick Menu", quickMenu));
         }
         if (characterDetect is not null)
         {
-            left.Children.Add(SettingsUi.Card("Character Detection", characterDetect));
+            Children.Add(SettingsUi.Card("Character Detection", characterDetect));
         }
-        left.Children.Add(SettingsUi.Card("Updates", updates));
-        if (appearance is not null)
-        {
-            right.Children.Add(SettingsUi.Card("Appearance", appearance));
-        }
-        right.Children.Add(SettingsUi.Card("Overlay", overlay));
-        right.Children.Add(SettingsUi.Card("Calibration Prompt", calibrationPrompt));
+        Children.Add(SettingsUi.Card("Calibration Prompt", calibrationPrompt));
+        Children.Add(SettingsUi.Card("Updates", updates));
         if (troubleshooting is not null)
         {
-            right.Children.Add(Card(troubleshooting));
-        }
-
-        // One column, in this order.
-        foreach (var card in left.Children.Cast<UIElement>().Concat(right.Children.Cast<UIElement>()).ToList())
-        {
-            (card is FrameworkElement { Parent: Panel parent } ? parent : null)?.Children.Remove(card);
-            Children.Add(card);
+            Children.Add(Card(troubleshooting));
         }
     }
 
