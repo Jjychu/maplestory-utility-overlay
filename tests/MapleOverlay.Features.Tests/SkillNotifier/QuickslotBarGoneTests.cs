@@ -192,7 +192,7 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
     }
 
-    // Proposed to the maintainer: the same 30 s cut-off as the paused glows.
+    // Confirmed by the maintainer: the same 30 s cut-off as the paused glows.
     [Fact]
     public void A_skill_that_came_ready_while_the_bar_was_gone_longer_than_30_seconds_gets_nothing()
     {
