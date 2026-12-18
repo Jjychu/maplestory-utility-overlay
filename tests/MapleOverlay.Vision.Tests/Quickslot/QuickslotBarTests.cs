@@ -201,15 +201,16 @@ public class QuickslotBarTests
         Assert.DoesNotContain(_events.Events, e => e is SkillReady or SkillUsed);
     }
 
-    // The bug this fixes: the cover guard alone gives up after 30 s and takes the screen as it is.
+    // The cover guard alone gives up after 30 s and takes the screen as it is; on these frames the fade guard (most of the
+    // bar darker than the HUD was) still holds them, but only the bar check holds a cutscene whatever it shows.
     [Fact]
-    public void Without_the_bar_check_the_cover_guard_gives_up_and_alerts()
+    public void Without_the_bar_check_these_cutscene_frames_are_held_by_the_fade_guard()
     {
         var watched = Bar1080[3];
         var detector = Flash(watched, Bar1080, bar: null);
         RunFlashyCutscene(watched, detector, bar: null);
 
-        Assert.Contains(_events.Events, e => e is SkillReady);
+        Assert.DoesNotContain(_events.Events, e => e is SkillReady);
     }
 
     [Fact]

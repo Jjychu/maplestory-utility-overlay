@@ -46,7 +46,8 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 /// From the flash on a cell is ready; when it then goes markedly dark (the cooldown overlay) for a few frames in a row,
 /// even while the flash is still fading if the cell's ready level is known, it publishes <see cref="SkillUsed"/> once
 /// (see <see cref="TrackUse"/>).
-/// While a large part of the bar is covered (<see cref="QuickslotCoverGuard"/>) or the bar isn't showing at all
+/// While a large part of the bar is covered (<see cref="QuickslotCoverGuard"/>), the whole bar has dimmed at once (a
+/// screen fade, <see cref="QuickslotFadeGuard"/>) or the bar isn't showing at all
 /// (<see cref="QuickslotBarDetector"/>) it publishes nothing: cells have to be seen at rest again before they can fire,
 /// and ready cells stay ready. When the bar comes back (as the shared <see cref="QuickslotBarTracker"/> tells, also to a
 /// detector rebuilt meanwhile), a cell that was cooling when the bar went and is ready now, showing neither a cooldown
@@ -91,6 +92,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     // Only for cells that hold two skills (see WatchedQuickslotCell.Looks); a cell with one skill has no entry.
     private readonly Dictionary<string, QuickslotLookMatcher> _matchers = new(StringComparer.Ordinal);
     private readonly QuickslotCoverGuard _guard = new();
+    private readonly QuickslotFadeGuard _fade = new();
     private QuickslotWatchConfig? _config;
     private IReadOnlyList<QuickslotBox> _barCells = [];
     private volatile bool _covered;
@@ -150,6 +152,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             // Wrong resolution: the boxes don't point at the quickslots. Start over once it matches again.
             DisarmAll();
             _guard.Reset();
+            _fade.Reset();
             _covered = false;
             _barHidden = false;
             return;
@@ -157,7 +160,8 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
         var hidden = _bar is not null && !_bar.IsShowing(frame);
         _barHidden = hidden;
-        _covered = hidden || _guard.Check(frame, _barCells);
+        // A screen fade dims the whole bar with its icon frames still there: not a use (QuickslotFadeGuard).
+        _covered = hidden || _guard.Check(frame, _barCells) || _fade.Check(frame, _barCells);
         if (_bar is not null && !hidden && _bar.Tracker.ShownCount != _shownSeen)
         {
             // The bar is back: a skill that was cooling when it went may have come ready meanwhile. One that was ready

@@ -70,6 +70,59 @@ public class QuickslotCoverGuardTests
         Feed(Covered(40), 1);
         _seconds += 31;
         Feed(Covered(40), 1);
+        Feed(Covered(40), 50); // the fade guard, which sees most of the bar dark, gives up after 3 s
+
+        Assert.False(_detector.Covered);
+    }
+
+    // Seen in game: the screen fading to black before a cutscene took every glowing skill for used, 0.7 s before the
+    // bar was called gone, as the icon frames stay plainly there while it fades.
+    [Fact]
+    public void A_screen_fade_out_and_back_does_not_count_a_ready_skill_as_used()
+    {
+        Feed(Rest, 3);
+        Feed(FlashR, 1);
+        Feed(Rest, 5);
+        for (var i = 1; i <= 8; i++)
+        {
+            Feed(Faded(GoldenFrames.Load(Rest), 1 - i * 0.1), 1);
+        }
+        for (var i = 7; i >= 0; i--)
+        {
+            Feed(Faded(GoldenFrames.Load(Rest), 1 - i * 0.1), 1);
+        }
+        Feed(Rest, 5);
+
+        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Feed(CoolingR, 5);
+        Assert.IsType<SkillUsed>(_events.Events[^1]); // still ready: its use is seen
+    }
+
+    [Fact]
+    public void Several_skills_used_together_still_count_as_used()
+    {
+        Feed(Rest, 3);
+        Feed(FlashR, 1);
+        Feed(Rest, 5);
+        var rest = GoldenFrames.Load(Rest);
+        var r = GoldenCells.R720;
+        // R and nine more of the 30 cells, as a burst sequence might darken.
+        var used = Bar.Where(c => Math.Abs(c.X - r.X) <= 2 && Math.Abs(c.Y - r.Y) <= 2).Append(r).Concat(Bar.Take(9)).ToArray();
+
+        Feed(Faded(rest, 0.5, used), 3);
+
+        Assert.IsType<SkillUsed>(_events.Events[^1]);
+    }
+
+    [Fact]
+    public void A_bar_dimmed_for_good_is_taken_as_it_is()
+    {
+        Feed(Rest, 3);
+        var dim = Faded(GoldenFrames.Load(Rest), 0.6);
+        Feed(dim, 2);
+        Assert.True(_detector.Covered);
+
+        Feed(dim, 50);
 
         Assert.False(_detector.Covered);
     }
@@ -150,6 +203,30 @@ public class QuickslotCoverGuardTests
             pixels.AsSpan(y * rest.Stride + left * 4, (right - left) * 4).Fill(grey);
         }
         return new CapturedFrame(rest.Width, rest.Height, rest.Stride, pixels, default);
+    }
+
+    private const string CoolingR = "03_720p_boss-bar_buff-timers.png"; // R dimmed with 8 s to go
+
+    /// <summary>The frame with every pixel of <paramref name="cells"/> (null: the whole frame) scaled by <paramref name="factor"/>.</summary>
+    private static CapturedFrame Faded(CapturedFrame frame, double factor, IEnumerable<QuickslotBox>? cells = null)
+    {
+        var pixels = frame.Pixels.ToArray();
+        var boxes = cells?.ToArray() ?? [new QuickslotBox(0, 0, frame.Width, frame.Height)];
+        foreach (var box in boxes)
+        {
+            for (var y = box.Y; y < box.Y + box.Height; y++)
+            {
+                for (var x = box.X; x < box.X + box.Width; x++)
+                {
+                    var i = y * frame.Stride + x * 4;
+                    for (var c = 0; c < 3; c++)
+                    {
+                        pixels[i + c] = (byte)Math.Round(pixels[i + c] * factor);
+                    }
+                }
+            }
+        }
+        return new CapturedFrame(frame.Width, frame.Height, frame.Stride, pixels, default);
     }
 
     private static QuickslotBox[] Cells(PixelSize client, string uiScale)
