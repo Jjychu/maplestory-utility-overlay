@@ -306,12 +306,12 @@ Import-Csv "$env:APPDATA\MapleOverlay\detection-log.csv" | Select-Object -Last 2
 ```
 
 - [ ] In game the line says "Quickslot bar: showing" and skills alert as usual (busy effects, the last-5 s blink, several skills used at once).
-- [ ] Use a watched skill, then change character (character select): within about half a second the line says "gone (skill alerts held)" and any glow or screen glow stops. Stay there over 2 minutes: no banner, sound or glow at all. Pick the same character again: every watched skill that is up alerts once (banner, sound, glow if not "Skips only"), both the one that came ready meanwhile and one that was ready all along; a skill still cooling alerts only on its own flash.
+- [ ] Use a watched skill, then change character (character select): within about half a second the line says "gone (skill alerts held)" and any glow or screen glow goes. Stay there over 2 minutes: no banner, sound or glow at all. Pick the same character again: no banner or sound for the return, no glow comes back, and nothing glows for skills that came ready meanwhile (over 30 s away); a skill still cooling alerts only on its own flash.
 - [ ] The same through the cash shop, and from the login screen (log out, wait, log in).
-- [ ] Start MapleOverlay at the login screen: nothing alerts there; once in game, each watched skill that is up alerts once.
-- [ ] Burst on cooldown when leaving, ready when back: "Burst ready" once when back. Burst ready when leaving and still ready: "Burst ready" once again when back.
-- [ ] A boss cutscene: the line says "gone" during it, glows stop, and nothing alerts until the HUD is back.
-- [ ] With "Only in boss fights: Skills" on: a skill that came ready while away doesn't alert on return outside a fight, and alerts once when a fight starts.
+- [ ] Start MapleOverlay at the login screen: nothing alerts there, nor once in game.
+- [ ] A short cash shop visit (under 30 s, at a resolution that doesn't change): a skill or Burst that was cooling when you went in and is ready when you come out glows on its cell only (no banner, sound or screen glow); a skill that was ready all along doesn't alert, and using it after you are back is still seen.
+- [ ] **Glow through a boss cutscene:** set one watched skill to "Glow until used" (At most 30 s), one with a set-time glow of about 10 s, one with "Skips only" that you skip, and a screen glow; with Burst, an early-warning glow; with a summon, a quickslot glow at a warning. Get them all glowing, then enter a boss with a cutscene. During it: the line says "gone", the glows and screen glows go, nothing alerts. When the HUD is back: each glow shows again for about the time it had left (the "Until used" one until you use the skill, which ends it); a skill that came ready during the cutscene glows on its cell only; no banner or sound for the return. Recasting the summon ends its glow.
+- [ ] With "Only in boss fights: Skills" on: a skill that came ready while away doesn't glow on return outside a fight, and alerts once when a fight starts.
 - [ ] Open a big game window over the bar (not all of it): the line stays "showing" and the cover guard holds alerts as before.
 - [ ] Cost: the debug view's "Detectors" line shows quickslot-bar at well under 0.1 ms with the bar showing and under 0.5 ms with it gone (Release). Write both numbers in the 2026-12-17 cost row.
 - [ ] Save a debug screenshot on character select, the cash shop and the login screen (General > Troubleshooting) and send the clean PNGs (character names blurred) for the tests.

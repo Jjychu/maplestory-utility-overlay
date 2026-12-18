@@ -15,7 +15,8 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// that box until the bar is set up and it can be matched to a slot. When the skill is used (<see cref="SkillUsed"/>) its glow stops early. A skill set to glow
 /// until used glows until then, at most <see cref="SkillNotifierSettings.GlowUntilUsedLimitSeconds"/>; every glow
 /// also stops when detection pauses (<see cref="DetectionPaused"/>), the calibration changes, the skill is removed or
-/// its glow switched off, or the module stops. No overlay widget.
+/// its glow switched off, or the module stops. While the quickslot bar is hidden (a cutscene) glows and screen glows pause
+/// and come back for the time they had left (<see cref="ResumableGlows"/>). No overlay widget.
 /// </summary>
 public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 {
@@ -49,7 +50,13 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     public SkillNotifierModule(SkillNotifierSettings settings)
     {
         Settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _glows = new ResumableGlows(
+            () => _context?.Alerts?.Flash,
+            () => TimeSpan.FromMilliseconds(_context?.Alerts?.GlowDefaults.Milliseconds ?? new AlertSettings().FlashMilliseconds));
     }
+
+    /// <summary>The glows and screen glows of real alerts (not the Test button's), paused while the quickslot bar is hidden.</summary>
+    private readonly ResumableGlows _glows;
 
     public event EventHandler? QuickslotWatchesChanged;
 
@@ -207,6 +214,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _held.Clear();
         _ready.Clear();
         _barHidden = false;
+        _hiddenAt = null;
+        _hiddenFor = null;
+        _glows.Clear();
         _replayWhenShown = false;
         _glowWhenShown = false;
     }
@@ -214,29 +224,49 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>Between <see cref="QuickslotBarHidden"/> and <see cref="QuickslotBarShown"/>: nothing alerts.</summary>
     private bool _barHidden;
 
+    /// <summary>When the quickslot bar went, while it is gone.</summary>
+    private TimeSpan? _hiddenAt;
+
+    /// <summary>How long the quickslot bar was gone the last time it went; null if it hasn't gone.</summary>
+    private TimeSpan? _hiddenFor;
+
     /// <summary>A fight started while the bar was gone: what waited for it alerts once the bar is back.</summary>
     private bool _replayWhenShown;
 
     /// <summary>
-    /// The quickslot bar went (login, character select, the cash shop, a cutscene): every glow this module started stops,
-    /// as no use can be seen and a glow over a screen without the bar means nothing. Banners and sounds already going
-    /// finish. The detectors publish nothing until the bar is back; every watched skill that is up then alerts once.
-    /// Skills held for a boss fight are forgotten: one still up is reported again on return (and held again outside a
-    /// fight), and one used meanwhile isn't, so keeping them would alert twice in a fight or alert a used skill.
+    /// The quickslot bar went (login, character select, the cash shop, a cutscene): every glow and screen glow this module
+    /// started pauses (<see cref="ResumableGlows"/>), as no use can be seen and a glow over a screen without the bar means
+    /// nothing; banners and sounds already going finish. The detectors publish nothing until the bar is back. Skills held
+    /// for a boss fight stay held: the detectors don't report a skill that was ready again on return, and see its use after.
     /// </summary>
     private void OnQuickslotBarHidden(QuickslotBarHidden evt)
     {
         _barHidden = true;
-        _held.Clear();
-        _ready.Clear(); // what is up when the bar is back alerts again (SkillReady.Missed) and counts as ready from then
-        StopAllGlows();
-        _earlyGlow.Clear();
-        _earlyBorder.Clear();
+        _hiddenAt ??= evt.Timestamp;
+        _glows.Pause(evt.Timestamp);
     }
 
+    /// <summary>
+    /// The bar is back: the paused glows show again for the time they had left, unless the bar was gone longer than
+    /// <see cref="ResumableGlows.ResumeLimit"/>. Nothing else alerts for the return; a skill that came ready meanwhile
+    /// gets its cell glow only (<see cref="SkillReady.Missed"/>, see <see cref="ReadyMeanwhile"/>).
+    /// </summary>
     private void OnQuickslotBarShown(QuickslotBarShown evt)
     {
         _barHidden = false;
+        _hiddenFor = _hiddenAt is { } at ? evt.Timestamp - at : null;
+        _hiddenAt = null;
+        if (_hiddenFor > ResumableGlows.ResumeLimit)
+        {
+            StopAllGlows(); // forgets the paused glows
+            _earlyGlow.Clear();
+            _earlyBorder.Clear();
+            _glows.Clear();
+        }
+        else
+        {
+            _glows.Resume(evt.Timestamp);
+        }
         if (_replayWhenShown && _bossFight)
         {
             _replayWhenShown = false;
@@ -247,6 +277,21 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             }
         }
         _glowWhenShown = false;
+    }
+
+    /// <summary>
+    /// Seen ready when the bar came back, having come ready while it was gone: only its cell glow, at its full length,
+    /// if the glow is on and not "Skips only" (a return isn't a skip; the burst and mini burst glow as usual). No banner,
+    /// sound or screen glow. Not after the bar was gone longer than <see cref="ResumableGlows.ResumeLimit"/>, the same
+    /// cut-off as the paused glows (the login screen, character select, a long cash shop visit).
+    /// </summary>
+    private void ReadyMeanwhile(WatchedSkill skill, SkillReady evt)
+    {
+        if (_hiddenFor > ResumableGlows.ResumeLimit)
+        {
+            return;
+        }
+        Alert(skill, evt.Timestamp, skipped: false, only: "Glow");
     }
 
     /// <summary>True between <see cref="BossFightStarted"/> and <see cref="BossFightEnded"/>.</summary>
@@ -307,8 +352,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     /// <summary>
     /// Watched skills, Burst and Mini burst seen ready (<see cref="SkillReady"/>, also <see cref="SkillReady.Missed"/>)
-    /// and not used since. Forgotten when detection pauses, the bar goes (what is up when it is back is reported
-    /// again), the character or preset changes, or the module stops.
+    /// and not used since. Kept while the bar is gone (the detectors don't report a skill that was ready again on return,
+    /// and see its use after); forgotten when detection pauses, the character or preset changes, or the module stops.
     /// </summary>
     private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
 
@@ -340,7 +385,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             {
                 continue;
             }
-            alerts.Flash.FlashOrKeep(cell, skill.Color, skill.GlowStyle, skill.Id, GlowLengthFor(skill), TuningOf(skill));
+            _glows.Flash(now, cell, skill.Color, skill.GlowStyle, skill.Id, GlowLengthFor(skill), TuningOf(skill), ResumableGlows.Join.Keep);
             _glowing.Add(skill.Id);
         }
     }
@@ -589,6 +634,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             _held[skill.Id] = new Held(evt.Skipped, ScreenGlowOnly: true);
         }
+        if (evt.Missed)
+        {
+            ReadyMeanwhile(skill, evt);
+            return;
+        }
         Alert(skill, evt.Timestamp, evt.Skipped);
     }
 
@@ -679,7 +729,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                                 ? TimeSpan.FromSeconds(skill.HasOwnGlow ? skill.GlowUntilUsedSeconds : Settings.GlowUntilUsedLimitSeconds)
                                 : TimeSpan.FromMilliseconds(skill.HasOwnGlow ? skill.GlowMilliseconds : alerts.GlowDefaults.Milliseconds));
                     }
-                    alerts.Flash.Flash(cell, early.Color, early.GlowStyle, skill.Id, glowLength, tuning);
+                    _glows.Flash(evt.Timestamp, cell, early.Color, early.GlowStyle, skill.Id, glowLength, tuning);
                     _glowing.Add(skill.Id);
                     if (skill.GlowWithEarly != ReadyWithEarly.Replace)
                     {
@@ -694,8 +744,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                         ? TimeSpan.FromSeconds(left)
                             + (skill.BorderUntilUsed ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds))
                         : TimeSpan.FromMilliseconds(look.BorderMilliseconds);
-                    alerts.Flash.FlashBorder(
-                        AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
+                    _glows.FlashBorder(
+                        evt.Timestamp, AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
                         new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
                     if (carry)
                     {
@@ -831,7 +881,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         if (Settings.Find(evt.SkillId) is not null)
         {
             _glowing.Remove(evt.SkillId);
-            _context?.Alerts.Flash.Cancel(evt.SkillId);
+            _glows.Cancel(evt.SkillId);
         }
     }
 
@@ -874,7 +924,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _earlyGlow.Remove(skillId);
         if (_glowing.Remove(skillId))
         {
-            _context?.Alerts.Flash.Cancel(skillId);
+            _glows.Cancel(skillId);
         }
     }
 
@@ -892,7 +942,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         if (_borderSkill is not null)
         {
             _borderSkill = null;
-            _context?.Alerts.Flash.CancelBorder();
+            _glows.CancelBorder();
         }
     }
 
@@ -936,12 +986,14 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             // The Test button always uses the normal length: no use will come to end a test glow.
             var tuning = TuningOf(skill);
             var glowFor = timestamp is null ? null : GlowLengthFor(skill);
-            if (keepGlow)
+            var join = keepGlow ? ResumableGlows.Join.Keep : layerGlow ? ResumableGlows.Join.Layer : ResumableGlows.Join.Replace;
+            if (timestamp is { } now)
             {
-                alerts.Flash.FlashOrKeep(cell, skill.Color, skill.GlowStyle, skill.Id, glowFor, tuning);
+                _glows.Flash(now, cell, skill.Color, skill.GlowStyle, skill.Id, glowFor, tuning, join);
             }
             else if (layerGlow)
             {
+                // The Test button: shown straight away, even while the bar is hidden (on the login screen, say).
                 alerts.Flash.FlashLayered(cell, skill.Color, skill.GlowStyle, skill.Id, glowFor, tuning);
             }
             else
@@ -957,10 +1009,17 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             // Until used: held to the safety limit and ended when the skill is used. The Test button has no use to wait for.
             var hold = skill.BorderUntilUsed && timestamp is not null;
-            alerts.Flash.FlashBorder(
-                AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity,
-                hold ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds),
-                new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, skill.BorderMotion == ScreenGlowMotion.Ramp ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0));
+            var borderColor = AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow);
+            var borderFor = hold ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds);
+            var borderLook = new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, skill.BorderMotion == ScreenGlowMotion.Ramp ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0);
+            if (timestamp is { } now)
+            {
+                _glows.FlashBorder(now, borderColor, skill.BorderIntensity, borderFor, borderLook);
+            }
+            else
+            {
+                alerts.Flash.FlashBorder(borderColor, skill.BorderIntensity, borderFor, borderLook);
+            }
             _borderSkill = skill.Id;
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
