@@ -95,6 +95,10 @@ internal static class QuickMenuContents
     public const string Characters = "Character";
     public const string Toggles = "Toggle";
     public const string Open = "Open";
+    public const string DetectText = "Detect character";
+
+    /// <summary>The key that detects the character from the game (1-9 pick a character, S opens settings).</summary>
+    public const char DetectShortcut = 'D';
 
     /// <param name="calibrate">Null unless calibration is needed (then shown in amber at the top instead of the plain "Calibrate").</param>
     /// <param name="saveScreenshot">Null unless the debug view is on.</param>
@@ -131,6 +135,10 @@ internal static class QuickMenuContents
             });
         }
 
+        if (characters.Detect is { } detect)
+        {
+            entries.Add(new QuickMenuEntry(Open, DetectText, DetectShortcut, detect) { KeepsOpen = !closeAfterCharacter });
+        }
         entries.Add(new QuickMenuEntry(Open, "Edit layout", null, editLayout));
         if (calibrate is null)
         {

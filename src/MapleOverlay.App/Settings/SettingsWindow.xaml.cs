@@ -82,6 +82,7 @@ public partial class SettingsWindow : Window
         _characters = characters ?? throw new ArgumentNullException(nameof(characters));
         CharacterRow.Visibility = Visibility.Visible;
         RefreshCharacters();
+        CharacterDetect.Visibility = characters().Detect is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>The characters or the active one changed.</summary>
@@ -130,6 +131,8 @@ public partial class SettingsWindow : Window
             page.Switch?.Refresh();
         }
     }
+
+    private void OnCharacterDetectClick(object sender, RoutedEventArgs e) => _characters?.Invoke().Detect?.Invoke();
 
     private void OnCharacterMoreClick(object sender, RoutedEventArgs e)
     {

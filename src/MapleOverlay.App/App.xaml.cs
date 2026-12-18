@@ -24,6 +24,7 @@ using MapleOverlay.Core.Threading;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.Features.Summons;
+using MapleOverlay.Vision.CharacterName;
 
 namespace MapleOverlay.App;
 
@@ -48,6 +49,8 @@ public partial class App : Application
     private QuickslotService? _quickslots;
     private CharacterStore? _characters;
     private QuickMenuHotkey? _hotkey;
+    private QuickMenuHotkey? _detectHotkey;
+    private CharacterDetection? _detection;
     private QuickMenuWindow? _quickMenu;
     private IScreenshotSource? _screenshots;
     private IElevation? _elevation;
@@ -164,6 +167,11 @@ public partial class App : Application
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
         _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId]);
+        _detection = new CharacterDetection(
+            _characters, Settings.Global(CharacterDetectSettings.SectionKey), GrabForDetection,
+            new CharacterNameReader(new WindowsTextRecognizer()),
+            name => NameChoiceDialog.Ask(name, _characters.Characters.Select(c => (c.Id, c.Name)).ToList(), _characters.Active.Id),
+            SaveUnreadableName);
         SoundMigration.Run(Settings, _characters.SectionsFor(SkillNotifierModule.ModuleId), Settings.Module(FatalOffSwitchMigration.ModuleId));
         VolumeCurveMigration.Run(
             Settings,
@@ -212,6 +220,11 @@ public partial class App : Application
             new Win32HotkeyApi(), new Win32ForegroundWindowReader(), _gameWindow,
             () => quickMenuSettings.Get<QuickMenuSettings>());
         _hotkey.Pressed += (_, _) => ShowQuickMenu(quickMenuSettings.Get<QuickMenuSettings>());
+        var detectSettings = Settings.Global(CharacterDetectSettings.SectionKey);
+        _detectHotkey = new QuickMenuHotkey(
+            new Win32HotkeyApi(), new Win32ForegroundWindowReader(), _gameWindow,
+            () => detectSettings.Get<CharacterDetectSettings>().ToKeys());
+        _detectHotkey.Pressed += (_, _) => DetectCharacter();
         StartRecalibrationPrompt(Settings, _gameWindow);
         WatchUiScale(Settings);
         _pipeline.Start();
@@ -393,7 +406,10 @@ public partial class App : Application
                 },
                 () => SaveDebugScreenshot(null),
                 OpenSettingsFolder),
-            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings));
+            new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
+            new CharacterDetectSettingsView(
+                Settings.Global(CharacterDetectSettings.SectionKey),
+                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList()));
     }
 
     private BossFightsPageView BossFightsPage() => new(new BossFightSettingsView(
@@ -534,7 +550,72 @@ public partial class App : Application
             })
         {
             Move = (id, index) => characters.Move(id, index),
+            Detect = DetectCharacter,
         };
+    }
+
+    /// <summary>One game picture for reading the name; null when the game can't be seen (not running, minimised).</summary>
+    private async Task<(int Width, int Height, byte[] Bgra)?> GrabForDetection(CancellationToken cancellationToken)
+    {
+        if (_gameWindow?.State.CanOverlay != true)
+        {
+            return null;
+        }
+        var frame = await _screenshots!.GrabGameAsync(cancellationToken);
+        return (frame.Width, frame.Height, frame.Pixels.ToArray());
+    }
+
+    /// <summary>
+    /// Keeps the bottom-left strip of a picture no name was read from, in the settings folder, so a miss can be looked at.
+    /// Local only; the newest few are kept.
+    /// </summary>
+    private static void SaveUnreadableName(int width, int height, byte[] bgra)
+    {
+        try
+        {
+            var (x, y, w, h) = CharacterNameReader.Region(width, height);
+            var folder = Path.Combine(Path.GetDirectoryName(SettingsStore.DefaultPath)!, "detect-misses");
+            Directory.CreateDirectory(folder);
+            foreach (var old in new DirectoryInfo(folder).GetFiles("*.png").OrderByDescending(f => f.LastWriteTime).Skip(9))
+            {
+                old.Delete();
+            }
+            new TemplateImage(width, height, bgra).Crop(new MapleOverlay.Calibration.PixelRect(x, y, w, h))
+                .SavePng(Path.Combine(folder, $"miss-{DateTime.Now:yyyyMMdd-HHmmss}.png"));
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Couldn't keep the unreadable name picture: {ex.Message}");
+        }
+    }
+
+    /// <summary>Reads the character's name from the game and switches to it (the quick menu, the keybind and the window's button).</summary>
+    private async void DetectCharacter()
+    {
+        try
+        {
+            if (await _detection!.DetectAsync() is not { Message: { } message } result)
+            {
+                return;
+            }
+            var feedback = Settings!.Global(CharacterDetectSettings.SectionKey).Get<CharacterDetectSettings>().Feedback;
+            if (feedback != DetectFeedback.Banner)
+            {
+                return;
+            }
+            if (_gameWindow!.State.CanOverlay)
+            {
+                _alerts?.Banner.Show(message);
+            }
+            else if (_settingsWindow?.IsActive == true)
+            {
+                Theme.AppDialog.Tell("MapleOverlay", message); // nothing to draw a banner on
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Character detection failed: {ex}");
+        }
     }
 
     private PipelineMenu PipelineMenu()
@@ -920,6 +1001,7 @@ public partial class App : Application
     {
         _tray?.Dispose();
         _hotkey?.Dispose();
+        _detectHotkey?.Dispose();
         _quickMenu?.CloseOnce();
         _debugWindow?.Close();
         _quickslots?.Dispose();

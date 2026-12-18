@@ -360,3 +360,13 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 - [ ] The published `MapleOverlay.exe` and the settings window show the orange "M" icon.
 
 - Burst/Mini burst banner: add two early warning times and a countdown of 5 s with the tick sound on; check each time warns once, the banner counts 5, 4, 3, 2, 1 with a tick each second, and nothing repeats until the next cooldown.
+
+## Detect character
+
+- [ ] With two characters named as in game: on a field map, press D in the quick menu; the app switches to the character on screen within about a second and a "Switched to ..." banner shows. Repeat from the ◎ button beside the picker and from a keybind set on the General page (the keybind does nothing while another window is in front, and is off until set).
+- [ ] A character the app doesn't know: the chooser opens once with the name read; pick an existing character, detect again, and no chooser opens. "Create new character" makes it and switches; "Don't ask again" changes nothing and asks no more; Cancel asks again.
+- [ ] Rename a character to something else (a class), add its in-game name in General > Character detection > Names, and detect: it switches to that character. Remove the entry and the chooser asks again.
+- [ ] At the character select screen or a loading screen: nothing changes and the banner says it couldn't read a name. With the game minimised the ◎ button says the game isn't in view.
+- [ ] Set "After a detection" to "Show nothing": detection still switches, with no banner.
+- [ ] Fatal's countdown and running summon timers keep going across a switch; no new alert for a skill that was already ready.
+- [ ] Try at 720p, 1080p and 1440p and both UI sizes, and with the expanded UI.
