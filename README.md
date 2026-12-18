@@ -39,7 +39,8 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 ## Planned
 
-- **Burst sequence glow order:** after you pop your burst sequence, the icons of its skills glow one after another in an order you set.
+- **Character switch button:** a button that reads the character's name from the game and switches to that character in the app when you click it.
+- **Glow chosen icons on burst:** when you pop your burst, quickslot icons you choose glow.
 - **Glow through boss cutscenes:** a glow that is showing when a boss cutscene starts stops for the cutscene and comes back when it ends.
 - **Boss bind detection:** detect when a boss comes off bind.
 
