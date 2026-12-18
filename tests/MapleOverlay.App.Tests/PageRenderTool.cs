@@ -52,6 +52,8 @@ public sealed class PageRenderTool
                 summons.AddClassSummon(name);
             }
 
+            summons.Summons[0].Enabled = true;
+            summons.Summons[0].AddWarning();
             foreach (var (label, width, height) in new[] { ("small", 830, 530), ("large", 1108, 759) })
             {
                 var skillView = new SkillNotifierSettingsView(skills, _ => { }, quickslots);

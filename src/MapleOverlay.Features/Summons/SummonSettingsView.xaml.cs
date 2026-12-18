@@ -31,6 +31,7 @@ public partial class SummonSettingsView : UserControl
 
     // The warning whose tag is open in the slider: -1 none, 0 the first one, n the nth extra one.
     private int _editing = -1;
+    private readonly Dictionary<int, Button> _warningTags = [];
     private bool _fillingWarning;
 
     // What "Undo" goes back to: the settings as they were when this page was made (or the character switched).
@@ -281,6 +282,8 @@ public partial class SummonSettingsView : UserControl
         }
         var tags = Part<WrapPanel>("WarningTags");
         tags.Children.Clear();
+        _warningTags.Clear();
+        var number = 0;
         foreach (var index in Enumerable.Range(0, count).OrderByDescending(i => SecondsOf(summon, i)))
         {
             var tag = new Button { Content = Time(SecondsOf(summon, index)), Tag = index, Padding = new Thickness(10, 2, 10, 3) };
@@ -295,19 +298,27 @@ public partial class SummonSettingsView : UserControl
                 _editing = _editing == index ? -1 : index;
                 ShowWarnings();
             };
-            var pair = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { tag } };
+            _warningTags[index] = tag;
+            var pair = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { tag } };
             if (count > 1)
             {
-                var remove = new Button { Content = "×", ToolTip = "Remove this warning", Margin = new Thickness(2, 0, 0, 0) };
+                var remove = new Button { Content = (TryFindResource("WarningRemoveText") ?? "×"), ToolTip = "Remove this warning", Margin = new Thickness(2, 0, 0, 0) };
                 remove.SetResourceReference(StyleProperty, "Plain");
                 remove.Click += (_, _) => RemoveWarning(index);
                 pair.Children.Add(remove);
             }
-            tags.Children.Add(pair);
+            // The row: a "Warning n" label that only Better dark shows, and the same tag and remove button as ever.
+            var label = new TextBlock { Text = $"Warning {++number}", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+            label.SetResourceReference(StyleProperty, "BetterOnly");
+            label.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+            DockPanel.SetDock(label, Dock.Left);
+            var row = new Border { Margin = new Thickness(0, 0, 8, 4), Child = new DockPanel { Children = { label, pair } } };
+            row.SetResourceReference(StyleProperty, "WarningRow");
+            tags.Children.Add(row);
         }
         var add = new Button
         {
-            Content = "+ Time", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
+            Content = (TryFindResource("WarningAddText") ?? "+ Time"), Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
             IsEnabled = summon.CanAddWarning,
         };
         add.Click += (_, _) =>
@@ -345,9 +356,7 @@ public partial class SummonSettingsView : UserControl
             summon.ExtraWarnings[_editing - 1].Seconds = seconds;
         }
         Part<TextBlock>("WarningText").Text = Time(seconds);
-        var tag = Part<WrapPanel>("WarningTags").Children.OfType<StackPanel>()
-            .Select(p => (Button)p.Children[0]).Single(b => (int)b.Tag == _editing);
-        tag.Content = Time(seconds);
+        _warningTags[_editing].Content = Time(seconds);
     }
 
     private void RemoveWarning(int index)

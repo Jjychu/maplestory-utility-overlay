@@ -871,8 +871,9 @@ public class SummonTimersModuleTests
     {
         var host = (ContentControl)view.FindName("DetailHost");
         var tags = (WrapPanel)LogicalTreeHelper.FindLogicalNode((DependencyObject)host.Content, "WarningTags");
+        // A warning is a row (border, dock panel, then the pair of time and remove buttons); the add button stands alone.
         return tags.Children.OfType<FrameworkElement>()
-            .SelectMany(c => c is StackPanel pair ? pair.Children.OfType<Button>() : [(Button)c])
+            .SelectMany(c => c is Border { Child: DockPanel { Children: [.., StackPanel pair] } } ? pair.Children.OfType<Button>() : [(Button)c])
             .ToList();
     }
 

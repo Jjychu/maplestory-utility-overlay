@@ -48,6 +48,7 @@ public sealed class BetterDarkSkillSummonPagesTests
             window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/BetterDarkStyles.xaml", UriKind.Relative) });
         }
         window.Show();
+        window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
         window.UpdateLayout();
         return window;
     }
@@ -187,6 +188,49 @@ public sealed class BetterDarkSkillSummonPagesTests
             });
         }
     }
+
+    [Fact]
+    public void Summon_warning_times_are_labelled_rows_with_Remove_in_better_dark_and_the_old_tags_in_dark()
+    {
+        foreach (var (kind, better) in new[] { (ThemeKind.Dark, false), (ThemeKind.BetterDark, true) })
+        {
+            InTheme(kind, () =>
+            {
+                var settings = new SummonSettings();
+                settings.AddClassSummon("Janus");
+                settings.Summons[0].AddWarning();
+                var view = new SummonSettingsView(settings, _ => { });
+                using var closer = new Closer(Show(view, kind));
+                view.UpdateLayout();
+
+                var tags = Descendants(view).OfType<WrapPanel>().Single(p => p.Name == "WarningTags");
+                var labels = Descendants(tags).OfType<TextBlock>().Where(t => t.Text.StartsWith("Warning ", StringComparison.Ordinal)).ToArray();
+                Assert.Equal(2, labels.Length);
+                Assert.All(labels, l => Assert.True(better == l.IsVisible, $"label {l.Text} visible={l.IsVisible} in {kind}"));
+                var buttons = Descendants(tags).OfType<Button>().Select(b => b.Content as string).ToArray();
+                Assert.Contains(better ? "Remove" : "×", buttons);
+                Assert.Contains(better ? "+ Add warning" : "+ Time", buttons);
+
+                // The tag still opens the slider and the slider still changes that warning.
+                var first = Descendants(tags).OfType<Button>().First(b => b.Tag is int);
+                first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var editor = Descendants(view).OfType<DockPanel>().Single(x => x.Name == "WarningEditor");
+                Assert.Equal(Visibility.Visible, editor.Visibility); // (Better dark's small window shows its slider as a value box)
+            });
+        }
+    }
+
+    [Fact]
+    public void The_enable_switch_reads_Enabled_in_better_dark_only() => InTheme(ThemeKind.BetterDark, () =>
+    {
+        var settings = new SummonSettings();
+        settings.AddClassSummon("Janus");
+        settings.Summons[0].Enabled = true;
+        var view = new SummonSettingsView(settings, _ => { });
+        using var closer = new Closer(Show(view, ThemeKind.BetterDark));
+        view.UpdateLayout();
+        Assert.Contains(Descendants(view).OfType<TextBlock>(), t => t.Text == "Enabled ✓" && t.IsVisible);
+    });
 
     private sealed class Closer(Window window) : IDisposable
     {

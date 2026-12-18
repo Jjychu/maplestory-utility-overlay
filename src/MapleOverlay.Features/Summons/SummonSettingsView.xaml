@@ -49,7 +49,7 @@
                     CornerRadius="10" Padding="14,10">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
-                        <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding Enabled}"
+                        <CheckBox DockPanel.Dock="Right" Style="{DynamicResource EnabledSwitch}" IsChecked="{Binding Enabled}"
                                   VerticalAlignment="Center" Margin="10,0,0,0"
                                   ToolTip="Warnings for this summon on or off. Its settings are kept." />
                         <Button DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center"
