@@ -46,8 +46,12 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 /// From the flash on a cell is ready; when it then goes markedly dark (the cooldown overlay) for a few frames in a row,
 /// even while the flash is still fading if the cell's ready level is known, it publishes <see cref="SkillUsed"/> once
 /// (see <see cref="TrackUse"/>).
-/// While a large part of the bar is covered (<see cref="QuickslotCoverGuard"/>) it publishes nothing: cells have to be
-/// seen at rest again before they can fire, and ready cells stay ready.
+/// While a large part of the bar is covered (<see cref="QuickslotCoverGuard"/>) or the bar isn't showing at all
+/// (<see cref="QuickslotBarDetector"/>) it publishes nothing: cells have to be seen at rest again before they can fire,
+/// and ready cells stay ready. When the bar comes back (as the shared <see cref="QuickslotBarTracker"/> tells, also to a
+/// detector rebuilt meanwhile), every watched cell that is ready, showing neither a cooldown number nor the dark strip for
+/// <see cref="ReturnFrames"/> frames, publishes <see cref="SkillReady"/> once with <see cref="SkillReady.Missed"/>, whether
+/// or not it was ready before the bar went (see <see cref="CheckReturn"/>).
 /// </summary>
 public sealed class QuickslotReadyFlashDetector : IDetector
 {
@@ -73,19 +77,32 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     /// </summary>
     public static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(0.2);
 
+    /// <summary>Frames in a row a cell must look ready, after the bar came back, to count as having come ready while it was gone.</summary>
+    public const int ReturnFrames = 3;
+
     private readonly IQuickslotWatchSource _source;
+    private readonly QuickslotBarDetector? _bar;
+    private int _shownSeen;
+    private volatile bool _barHidden;
     private readonly Dictionary<string, CellState> _states = new(StringComparer.Ordinal);
     private readonly QuickslotCoverGuard _guard = new();
     private QuickslotWatchConfig? _config;
     private IReadOnlyList<QuickslotBox> _barCells = [];
     private volatile bool _covered;
 
-    /// <summary>The last frame was held back because the bar was covered, for the debug view.</summary>
+    /// <summary>The last frame was held back because the bar was covered or gone, for the debug view.</summary>
     public bool Covered => _covered;
 
-    public QuickslotReadyFlashDetector(IQuickslotWatchSource source)
+    /// <summary>The last frame was held back because the bar wasn't showing (<see cref="QuickslotBarDetector"/>).</summary>
+    public bool BarHidden => _barHidden;
+
+    /// <param name="source">The cells to watch.</param>
+    /// <param name="bar">Tells whether the bar is showing at all and when it comes back; null always counts it as showing.</param>
+    public QuickslotReadyFlashDetector(IQuickslotWatchSource source, QuickslotBarDetector? bar = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
+        _bar = bar;
+        _shownSeen = bar?.Tracker.ShownCount ?? 0;
     }
 
     public string Id => DetectorId;
@@ -129,10 +146,24 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             DisarmAll();
             _guard.Reset();
             _covered = false;
+            _barHidden = false;
             return;
         }
 
-        _covered = _guard.Check(frame, _barCells);
+        var hidden = _bar is not null && !_bar.IsShowing(frame);
+        _barHidden = hidden;
+        _covered = hidden || _guard.Check(frame, _barCells);
+        if (_bar is not null && !hidden && _bar.Tracker.ShownCount != _shownSeen)
+        {
+            // The bar is back: every skill that is up now alerts once, whether or not it was up before.
+            _shownSeen = _bar.Tracker.ShownCount;
+            foreach (var cell in config.Cells)
+            {
+                var returning = _states[cell.SkillId];
+                returning.ReturnPending = true;
+                returning.ReturnFrames = 0;
+            }
+        }
 
         var readings = new List<QuickslotCellReading>(config.Cells.Count);
         foreach (var cell in config.Cells)
@@ -158,6 +189,10 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 continue;
             }
             TrackCooldown(frame, cell, state, config);
+            if (state.ReturnPending && CheckReturn(frame, cell, state, mean, threshold, config, events))
+            {
+                continue;
+            }
             if (cell.ReadsCooldown && (state.HadCooldown || state.CooldownFrames > 0) && mean < threshold)
             {
                 var read = ReadCooldown(frame, cell, state);
@@ -177,6 +212,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                         || (cell.ReadsCooldown && state.CooldownLeft(frame.Timestamp) >= LateSkipLeft);
                     state.Armed = false;
                     state.MarkReady(mean);
+                    state.ReturnPending = false;
                     events.Publish(new SkillReady(cell.SkillId, frame.Timestamp, skipped));
                     continue; // the flash frame itself is never a use
                 }
@@ -262,6 +298,46 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         return read;
     }
 
+    /// <summary>
+    /// After the bar came back: a cooldown number (read by its digits), the dark strip of the last seconds
+    /// (<see cref="CooldownSlotReader"/>), or the cell markedly darker than at rest, means it is cooling, and its flash will
+    /// come as usual. A cell bright with neither on <see cref="ReturnFrames"/> frames in a row (a flash, if one is still
+    /// fading, doesn't count) is up: <see cref="SkillReady"/> with <see cref="SkillReady.Missed"/> once, whether it came
+    /// ready while the bar was gone or was ready already, and the cell is ready from then on, so a use ends its glow.
+    /// Returns true if it published.
+    /// </summary>
+    private bool CheckReturn(
+        CapturedFrame frame, WatchedQuickslotCell cell, CellState state, double mean, double threshold, QuickslotWatchConfig config,
+        IEventPublisher events)
+    {
+        if (mean >= threshold)
+        {
+            state.ReturnFrames = 0; // its flash, or a fading one: wait for the cell at rest
+            return false;
+        }
+        // The yellow-pixel count alone isn't enough: icons with yellow in them (E and F in the golden screenshots) have as
+        // many at rest. The digit reader reads every cooling cell there and none at rest. The white line is no use either:
+        // a white diagonal in the icon's art reads as one.
+        var look = CooldownSlotReader.Read(frame, cell.Box);
+        var rest = state.ReadyLevel ?? state.RestLevel ?? cell.ReadyLevel;
+        var box = cell.Box;
+        if (look.StripDark
+            || (rest is { } r && look.Level <= r * (1 - config.UsedDropShare))
+            || state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null)
+        {
+            state.ReturnPending = false; // cooling: its flash will come
+            return false;
+        }
+        if (++state.ReturnFrames < ReturnFrames)
+        {
+            return false;
+        }
+        state.ReturnPending = false;
+        state.MarkReadyAtRest();
+        events.Publish(new SkillReady(cell.SkillId, frame.Timestamp, Skipped: false, Missed: true));
+        return true;
+    }
+
     // Whether the cooldown overlay has been on the cell since its last flash, watched whether or not it is ready.
     private static void TrackCooldown(CapturedFrame frame, WatchedQuickslotCell cell, CellState state, QuickslotWatchConfig config)
     {
@@ -323,6 +399,12 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         /// <summary>Dark frames in a row while ready.</summary>
         public int DarkFrames { get; set; }
 
+        /// <summary>The bar came back: the cell alerts once if it is up.</summary>
+        public bool ReturnPending { get; set; }
+
+        /// <summary>Frames in a row the cell has looked ready while <see cref="ReturnPending"/>.</summary>
+        public int ReturnFrames { get; set; }
+
         /// <summary>The last ready level measured, kept through later flashes.</summary>
         public double? RestLevel { get; private set; }
 
@@ -376,6 +458,18 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             _peak = _trough = brightness;
         }
 
+        /// <summary>Seen ready without a flash, when the bar came back.</summary>
+        public void MarkReadyAtRest()
+        {
+            Ready = true;
+            ReadyLevel = null;
+            DarkFrames = 0;
+            HadCooldown = false;
+            CooldownFrames = 0;
+            ForgetCooldown();
+            _peak = 0;
+        }
+
         /// <summary>True if the fading flash has started again.</summary>
         public bool Refreshed(double brightness, double threshold)
         {
@@ -408,6 +502,8 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         {
             Armed = false;
             Ready = false;
+            ReturnPending = false;
+            ReturnFrames = 0;
             ReadyLevel = null;
             DarkFrames = 0;
             RestLevel = null;

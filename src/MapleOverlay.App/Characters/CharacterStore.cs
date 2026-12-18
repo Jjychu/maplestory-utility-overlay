@@ -106,6 +106,29 @@ internal sealed class CharacterStore
         }
     }
 
+    /// <summary>
+    /// Moves a character to <paramref name="newIndex"/> (clamped to the list) and saves the order. The active
+    /// character stays active. Returns false when nothing moved.
+    /// </summary>
+    public bool Move(string id, int newIndex)
+    {
+        var from = _list.Characters.FindIndex(c => c.Id == id);
+        if (from < 0)
+        {
+            return false;
+        }
+        var to = Math.Clamp(newIndex, 0, _list.Characters.Count - 1);
+        if (to == from)
+        {
+            return false;
+        }
+        var character = _list.Characters[from];
+        _list.Characters.RemoveAt(from);
+        _list.Characters.Insert(to, character);
+        Save();
+        return true;
+    }
+
     /// <summary>Removes a character and its data. The last one can't be removed.</summary>
     public bool Delete(string id)
     {

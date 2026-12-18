@@ -24,7 +24,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly Action<WatchedSkill, string, string>? _testPart;
 
     /// <summary>The part open on each of the tabs that have parts: "Warn", "Tick" or "Ready".</summary>
-    private readonly Dictionary<string, string> _parts = new() { ["Sound"] = "Warn", ["Glow"] = "Warn", ["Border"] = "Warn" };
+    private readonly Dictionary<string, string> _parts = new() { ["Sound"] = "Ready", ["Glow"] = "Ready", ["Border"] = "Ready" };
     private readonly IQuickslots _quickslots;
     private readonly IAlertServices? _alerts;
     private readonly ICharacterData? _character;
@@ -83,7 +83,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             Grid.SetColumn(GlowColumn, narrow ? 0 : 2);
             Grid.SetRow(GlowColumn, narrow ? 1 : 0);
         };
-        DefaultsButton.Visibility = BannerHost.Content is null && GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
+        DefaultsButton.Visibility = GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
 
         // Subscribed only while shown: the module and the App outlive every copy of this page.
         // Each time the page is shown counts as opening it: "undo all" goes back to how things were then.
@@ -159,7 +159,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void ShowDefaultsCards()
     {
-        BannerHost.Content = _alerts?.CreateBannerSettingsView();
         GlowHost.Content = _alerts?.CreateGlowSettingsView(Settings, ApplyToAll);
         ScreenGlowHost.Content = new ScreenGlowDefaultsCard(Settings, _alerts, ApplyScreenGlowToAll);
     }
@@ -336,7 +335,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         _tabBaselines.Clear();
         foreach (var key in _parts.Keys.ToList())
         {
-            _parts[key] = "Warn"; // a new detail opens on the early warning
+            _parts[key] = "Ready"; // a new detail opens on the ready alert
         }
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
@@ -365,8 +364,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     part.Visibility = Visibility.Visible;
                 }
             }
-            // They open on the early warning, then the countdown tick, then the ready alert.
-            foreach (var (name, shown) in new[] { ("ReadySoundBlock", false), ("SoundLeadRow", true), ("GlowReady", false), ("BorderReady", false), ("GlowLeadRow", true), ("BorderLeadRow", true), ("GlowAtReadyRow", true), ("BorderAtReadyRow", true), ("GlowEarlyLook", true), ("BorderEarlyLook", true) })
+            // They open on the ready alert (the last of the early warning, countdown tick and ready tabs).
+            foreach (var (name, shown) in new[] { ("ReadySoundBlock", true), ("SoundLeadRow", false), ("GlowReady", true), ("BorderReady", true), ("GlowLeadRow", false), ("BorderLeadRow", false), ("GlowAtReadyRow", true), ("BorderAtReadyRow", true), ("GlowEarlyLook", false), ("BorderEarlyLook", false) })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
                 {
@@ -434,7 +433,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             }
             if (radios.Count > 0)
             {
-                radios[0].IsChecked = true; // back to the first part
+                (radios.Find(r => r.Tag as string == "Ready") ?? radios[0]).IsChecked = true; // back to the part a detail opens on
             }
         }
         Show(_tab);
@@ -552,16 +551,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         ShowUndo();
     }
 
-    /// <summary>Opens the defaults page with the banner's card open, which is the one that was asked for.</summary>
-    private void OnBannerDefaultsClick(object sender, RoutedEventArgs e)
-    {
-        OnDefaultsClick(sender, e);
-        if (BannerHost.Content is Expander banner)
-        {
-            banner.IsExpanded = true;
-            banner.BringIntoView();
-        }
-    }
+    /// <summary>Opens the Banners page under App, where the banner settings for every skill now live.</summary>
+    private void OnBannerDefaultsClick(object sender, RoutedEventArgs e) => _actions.OpenSettingsPage(AppPages.Banners);
 
     private void OnAlertTabChecked(object sender, RoutedEventArgs e)
     {

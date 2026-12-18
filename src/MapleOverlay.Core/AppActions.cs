@@ -20,6 +20,18 @@ public interface IAppActions
     /// ahead. False without an App, so nothing is removed unasked.
     /// </summary>
     bool Confirm(string title, string question, string action) => false;
+
+    /// <summary>Opens the App's settings window on the page with this title (see <see cref="AppPages"/>). Does nothing without an App.</summary>
+    void OpenSettingsPage(string title)
+    {
+    }
+}
+
+/// <summary>Titles of the App's own settings pages, for <see cref="IAppActions.OpenSettingsPage"/>.</summary>
+public static class AppPages
+{
+    /// <summary>The banner settings shared by every module.</summary>
+    public const string Banners = "Banners";
 }
 
 /// <summary>An <see cref="IAppActions"/> that does nothing.</summary>

@@ -180,7 +180,7 @@
                                         <Button x:Name="EditBannerButton" Content="Edit layout"
                                                 Click="OnEditBannerClick" ToolTip="Move and resize the banner (all skills share it)" />
                                         <Button x:Name="BannerDefaultsButton" Content="Banner defaults" Margin="6,0,0,0"
-                                                Click="OnBannerDefaultsClick" ToolTip="Open the banner defaults: how banners look and behave, for skills and for Burst and Mini burst" />
+                                                Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave, for skills and for Burst and Mini burst" />
                                     </StackPanel>
                                     <StackPanel x:Name="BannerLeadRow" Margin="0,8,0,4" Visibility="Collapsed" IsEnabled="{Binding ShowBanner}">
                                         <DockPanel Margin="0,0,0,8" ToolTip="For this long before it is ready the banner counts down a second at a time. Off: no countdown.">
@@ -206,11 +206,11 @@
                                 </StackPanel>
                                 <StackPanel x:Name="SoundPanel">
                                     <WrapPanel x:Name="SoundSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
-                                        <RadioButton GroupName="sound-sub" Tag="Warn" Content="Early warning" IsChecked="True" Margin="0,0,6,4"
+                                        <RadioButton GroupName="sound-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
                                         <RadioButton GroupName="sound-sub" Tag="Tick" Content="Countdown tick" Margin="0,0,6,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
-                                        <RadioButton GroupName="sound-sub" Tag="Ready" Content="Ready" Margin="0,0,0,4"
+                                        <RadioButton GroupName="sound-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
                                     </WrapPanel>
                                     <StackPanel x:Name="ReadySoundBlock">
@@ -251,9 +251,9 @@
                                 </StackPanel>
                                 <StackPanel x:Name="GlowPanel">
                                     <WrapPanel x:Name="GlowSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
-                                        <RadioButton GroupName="glow-sub" Tag="Warn" Content="Early warning" IsChecked="True" Margin="0,0,6,4"
+                                        <RadioButton GroupName="glow-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnGlowSubChecked" />
-                                        <RadioButton GroupName="glow-sub" Tag="Ready" Content="Ready" Margin="0,0,0,4"
+                                        <RadioButton GroupName="glow-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnGlowSubChecked" />
                                     </WrapPanel>
                                     
@@ -414,9 +414,9 @@
                                 </StackPanel>
                                 <StackPanel x:Name="BorderPanel">
                                     <WrapPanel x:Name="BorderSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
-                                        <RadioButton GroupName="border-sub" Tag="Warn" Content="Early warning" IsChecked="True" Margin="0,0,6,4"
+                                        <RadioButton GroupName="border-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnGlowSubChecked" />
-                                        <RadioButton GroupName="border-sub" Tag="Ready" Content="Ready" Margin="0,0,0,4"
+                                        <RadioButton GroupName="border-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnGlowSubChecked" />
                                     </WrapPanel>
                                     
@@ -724,15 +724,15 @@
                     ToolTip="Presets" />
             <Button x:Name="DefaultsButton" Content="Defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
             <StackPanel x:Name="BossFightRow" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"
-                        ToolTip="Alert only while a boss HP bar is on screen. What came ready before the fight alerts once when it starts. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights.">
+                        ToolTip="Alert only while a boss HP bar is on screen. What came ready before the fight alerts once when it starts. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights.">
                 <TextBlock Text="Only in boss fights:" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <CheckBox x:Name="SkillsBossOnly" Content="Skills" IsChecked="{Binding SkillsOnlyInBossFights}" VerticalAlignment="Center" Margin="0,0,12,0"
-                          ToolTip="Every alert of the watched skills (banner, sound, glow and screen glow) waits for a boss fight. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights." />
+                          ToolTip="Every alert of the watched skills (banner, sound, glow and screen glow) waits for a boss fight. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
                 <CheckBox x:Name="ScreenGlowBossOnly" Content="Screen glow" IsChecked="{Binding ScreenGlowSwitch}" IsEnabled="{Binding ScreenGlowSwitchFree}"
                           VerticalAlignment="Center" Margin="0,0,12,0" ToolTipService.ShowOnDisabled="True"
-                          ToolTip="Only the watched skills' screen glows wait for a boss fight; their banner, sound and glow still go off anywhere. Always on while Skills is. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights." />
+                          ToolTip="Only the watched skills' screen glows wait for a boss fight; their banner, sound and glow still go off anywhere. Always on while Skills is. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
                 <CheckBox x:Name="BurstBossOnly" Content="Burst/Mini" IsChecked="{Binding BurstOnlyInBossFights}" VerticalAlignment="Center"
-                          ToolTip="Burst and Mini burst alert only while a boss HP bar is on screen. Saved with this preset. How long after the bar goes the fight ends: General &gt; Boss fights." />
+                          ToolTip="Burst and Mini burst alert only while a boss HP bar is on screen. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
             </StackPanel>
             <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
@@ -817,10 +817,9 @@
                     <ColumnDefinition x:Name="DefaultsRight" Width="1*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Top">
-                    <ContentControl x:Name="BannerHost" Focusable="False" />
+                    <ContentControl x:Name="GlowHost" Focusable="False" />
                 </StackPanel>
                 <StackPanel x:Name="GlowColumn" Grid.Column="2" VerticalAlignment="Top">
-                    <ContentControl x:Name="GlowHost" Focusable="False" />
                     <ContentControl x:Name="ScreenGlowHost" Focusable="False" />
                 </StackPanel>
             </Grid>

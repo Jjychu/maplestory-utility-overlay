@@ -20,7 +20,7 @@ internal enum ScreenGlowSetting
 }
 
 /// <summary>
-/// The screen glow's defaults, in the "Defaults" section beside the banner and glow cards: closed a one-line summary and
+/// The screen glow's defaults, in the "Defaults" section beside the glow card: closed a one-line summary and
 /// Test; open the colour, when, length and strength a new skill starts with, each with "All" to give it to every skill.
 /// </summary>
 internal sealed class ScreenGlowDefaultsCard : Expander

@@ -78,4 +78,50 @@ public sealed class BurstReadyPipelineTests : IDisposable
 
         Assert.IsType<QuickslotReadyFlashDetector>(Assert.Single(load.Detectors));
     }
+
+    [Fact]
+    public void With_the_bar_state_the_bar_detector_runs_first_and_holds_the_quickslot_detectors_while_the_bar_is_gone()
+    {
+        var bar = new QuickslotBarTracker();
+        var loader = new ProfileDetectorLoader(
+            new MapleOverlay.Calibration.CalibrationProfileStore(_root), () => "default",
+            () => new QuickslotBarSetup(QuickslotAlignment.Left, 15),
+            () => [new QuickslotWatch("w", new QuickslotSlot(0, 1), null), new QuickslotWatch("burst", new QuickslotSlot(0, 5), null, NoFlash: true)],
+            quickslotBar: bar);
+
+        var load = loader.Load(new PixelSize(1280, 720));
+
+        Assert.IsType<QuickslotBarDetector>(load.Detectors[0]);
+        Assert.Contains(load.Detectors, d => d is QuickslotReadyFlashDetector);
+        Assert.Contains(load.Detectors, d => d is CooldownReadyDetector);
+        // A black screen: no bar, so nothing from the burst cell either however long it lasts.
+        var events = new Events();
+        var t = 0.0;
+        for (var i = 0; i < 15 * 60; i++)
+        {
+            var frame = FrameWith("r1-burst", i % 20 < 10 ? 25 : 344, 884, 640, t += 1.0 / 15);
+            foreach (var detector in load.Detectors)
+            {
+                detector.Process(frame, events);
+            }
+        }
+        Assert.False(bar.Visible);
+        Assert.Equal(["QuickslotBarHidden"], events.All.Select(e => e.GetType().Name));
+    }
+
+    [Fact]
+    public void Rebuilt_detectors_share_the_bar_state()
+    {
+        var bar = new QuickslotBarTracker();
+        var loader = new ProfileDetectorLoader(
+            new MapleOverlay.Calibration.CalibrationProfileStore(_root), () => "default",
+            () => new QuickslotBarSetup(QuickslotAlignment.Left, 15), () => [new QuickslotWatch("w", new QuickslotSlot(0, 1), null)],
+            quickslotBar: bar);
+
+        var first = (QuickslotBarDetector)loader.Load(new PixelSize(1280, 720)).Detectors[0];
+        var second = (QuickslotBarDetector)loader.Load(new PixelSize(1920, 1080)).Detectors[0];
+
+        Assert.Same(bar, first.Tracker);
+        Assert.Same(bar, second.Tracker);
+    }
 }

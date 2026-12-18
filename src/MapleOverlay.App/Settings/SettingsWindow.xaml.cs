@@ -47,6 +47,7 @@ public partial class SettingsWindow : Window
                 PageHost.Margin = new Thickness(24, 12, right, 12);
             }
         };
+        _ = new ComboReorder(CharacterBox, MoveCharacter);
         CharacterBox.SelectionChanged += (_, _) =>
         {
             if (!_filling && CharacterBox.SelectedItem is ComboBoxItem { Tag: string id })
@@ -55,6 +56,8 @@ public partial class SettingsWindow : Window
             }
         };
     }
+
+    private void MoveCharacter(string id, int index) => _characters?.Invoke().Move?.Invoke(id, index);
 
     /// <summary>The title of the page that is showing, if any.</summary>
     internal string? SelectedPageTitle => (PageList.SelectedItem as SettingsPage)?.Title;

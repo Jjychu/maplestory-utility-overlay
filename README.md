@@ -17,8 +17,9 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Burst and mini burst ready:** pick the quickslot with your burst or mini burst sequence and get the same alerts when it is ready. A skill's screen glow can also be limited to while your burst or mini burst buff is showing.
 - **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, and optional sound or glow on its quickslot.
 - **Presets:** the skill notifier and summon notifier keep their own presets. Switch between them from the quick menu.
+- **Quiet off the game screen:** skill alerts stay quiet on the login screen, character select, the cash shop and in cutscenes, wherever the quickslot bar isn't showing. When you are back, each skill that is up alerts once.
 - **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can be set to show only during them.
-- **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu.
+- **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu. Drag characters into the order you want in the window's picker (or Alt + ↑ / ↓); the tray and the quick menu follow it.
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution, and the icons you have already boxed at another resolution are scaled to the new one, so only the regions need drawing again.
 - **Expanded UI:** if you drag the game window bigger than the game's resolution, you draw the game area once and everything lines up with it.
@@ -37,11 +38,6 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 ## Planned
 
 - **Character switch button:** a button that reads the character's name from the game and switches to that character in the app when you click it.
-- **Reorderable character list:** drag characters into the order you want.
-- **No false alerts off the game screen:** skill alerts (banner, sound, glow) stay quiet on the login screen, character select, the cash shop and any other screen where the quickslot bar isn't showing.
-- **Ready tab opens first:** a burst or mini burst glow's settings open on the Ready tab instead of the Early warning tab.
-- **Banner settings under App:** move the banner settings to the App section of the settings window.
-- **Boss fight settings under App:** move the boss fight settings to the App section too.
 - **Burst sequence glow order:** after you pop your burst sequence, the icons of its skills glow one after another in an order you set.
 - **Glow through boss cutscenes:** a glow that is showing when a boss cutscene starts stops for the cutscene and comes back when it ends.
 - **Ready skills alert at the boss bar:** skills that are off cooldown and have a skill notifier set alert when the boss bar is first detected.

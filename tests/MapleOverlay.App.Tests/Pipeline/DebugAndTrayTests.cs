@@ -51,6 +51,24 @@ public class DebugAndTrayTests
     }
 
     [Fact]
+    public void The_snapshot_says_whether_the_quickslot_bar_is_showing()
+    {
+        var tracker = new MapleOverlay.Vision.Quickslot.QuickslotBarTracker();
+        var cells = Enumerable.Range(0, 4).Select(i => new MapleOverlay.Vision.Quickslot.QuickslotBox(10 + 40 * i, 10, 32, 32)).ToArray();
+        var bar = new MapleOverlay.Vision.Quickslot.QuickslotBarDetector(1280, 720, cells, tracker);
+        var loader = new FakeDetectorLoader { Detectors = _ => [bar] };
+        var controller = Controller(new StubGameWindowTracker(GameStates.Visible()), loader);
+        Assert.Contains("Quickslot bar: showing", DebugSnapshot.Create(controller).Lines);
+
+        for (var i = 0; i < 15; i++)
+        {
+            bar.Process(new MapleOverlay.Core.Detection.CapturedFrame(1280, 720, 1280 * 4, new byte[1280 * 720 * 4], TimeSpan.FromSeconds(i / 15.0)), new RecordingEvents());
+        }
+
+        Assert.Contains("Quickslot bar: gone (skill alerts held)", DebugSnapshot.Create(controller).Lines);
+    }
+
+    [Fact]
     public void The_snapshot_explains_a_missing_calibration()
     {
         var loader = new FakeDetectorLoader { Detectors = _ => null };

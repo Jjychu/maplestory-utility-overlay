@@ -37,7 +37,7 @@ public interface IAlertServices
     /// </summary>
     object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) => null;
 
-    /// <summary>The banner and glow options as they are now, to go back to later; null where there are none.</summary>
+    /// <summary>The glow options as they are now, to go back to later; null where there are none.</summary>
     IDefaultsSnapshot? SnapshotDefaults() => null;
 
     /// <summary>

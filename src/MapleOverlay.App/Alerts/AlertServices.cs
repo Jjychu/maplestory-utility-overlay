@@ -7,7 +7,7 @@ using MapleOverlay.Core.Settings;
 
 namespace MapleOverlay.App.Alerts;
 
-/// <summary>The banner and glow cards' choices at one moment; other alert settings are left alone.</summary>
+/// <summary>The glow card's choices at one moment (the banner has its own page); other alert settings are left alone.</summary>
 internal sealed class AlertSnapshot(ISettingsSection settings) : IDefaultsSnapshot
 {
     private readonly Values _then = Read(settings.Get<AlertSettings>());
@@ -17,19 +17,15 @@ internal sealed class AlertSnapshot(ISettingsSection settings) : IDefaultsSnapsh
     public void Restore()
     {
         var now = settings.Get<AlertSettings>();
-        (now.BannerPlacement, now.BannerCombine, now.BannerRepeat, now.BannerSeconds) =
-            (_then.Placement, _then.Combine, _then.Repeat, _then.Seconds);
         (now.GlowStyle, now.FlashMilliseconds, now.FlashIntensity, now.GlowStopFadeMilliseconds, now.GlowSpeedPercent) =
             (_then.Style, _then.Length, _then.Strength, _then.Fade, _then.Speed);
         settings.Set(now);
     }
 
     private static Values Read(AlertSettings s) => new(
-        s.BannerPlacement, s.BannerCombine, s.BannerRepeat, s.BannerSeconds,
         s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds, s.GlowSpeedPercent);
 
     private sealed record Values(
-        BannerPlacement Placement, BannerCombine Combine, BannerRepeat Repeat, double Seconds,
         GlowStyle Style, int Length, double Strength, int Fade, int Speed);
 }
 
