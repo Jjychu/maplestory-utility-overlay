@@ -79,6 +79,8 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 - **Popups:** buttons name what they do (calibrate, update, new character, delete, administrator).
 - **Debug view:** calibrated regions, detector matches, the watched quickslot cells with their brightness and ready level, and a status panel (including "Quickslot bar: showing" or "gone (skill alerts held)"). "Save debug screenshot" writes the clean frame and a marked-up one to `Pictures\MapleOverlay`; nothing is uploaded.
 
+- **Planned (agreed 2026-12-18, not built):** the window gets two separate settings, a UI style (Normal, Compact) and a UI theme (Dark, Light, Warm), replacing the MapleStory looks; see [briefs/compact-style-and-themes.md](briefs/compact-style-and-themes.md). Until it is built, everything above describes the current window.
+
 ## Running and problems
 
 - Only one copy runs at a time: starting it again says it is already running.
