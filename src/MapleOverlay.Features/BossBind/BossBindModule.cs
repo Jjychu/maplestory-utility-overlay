@@ -26,7 +26,7 @@ public sealed class BossBindModule : IFeatureModule
     /// the maintainer's frames (the bind ended 1 to 2 s after the last number, 2) and their in-game try, where the
     /// earlier guess of "0.5 s less than the number" alerted about 2 s early.
     /// </summary>
-    internal static readonly TimeSpan ReadOffset = TimeSpan.FromSeconds(1);
+    internal static readonly TimeSpan ReadOffset = TimeSpan.FromSeconds(0.67);
 
     /// <summary>
     /// The end alert comes with the icon going. If the time has run out by this long and the icon still shows (the
@@ -195,7 +195,7 @@ public sealed class BossBindModule : IFeatureModule
         }
         if (Settings.ShowBanner)
         {
-            alerts.Banner.Show(text, _context.TemplateImages.Get(IconId), ModuleId);
+            alerts.BossBindBanner.Show(text, _context.TemplateImages.Get(IconId), ModuleId);
         }
         if (Settings.ScreenGlow)
         {

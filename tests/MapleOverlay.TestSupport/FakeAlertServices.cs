@@ -13,6 +13,11 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     IBannerService IAlertServices.BurstBanner => BurstBanner;
 
+    /// <summary>The boss bind banner: its own recorder.</summary>
+    public RecordingBanner BossBindBanner { get; } = new();
+
+    IBannerService IAlertServices.BossBindBanner => BossBindBanner;
+
     public IFlashService Flash => this;
 
     public ISoundService Sound => this;

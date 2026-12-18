@@ -22,6 +22,11 @@ public interface IAlertServices
     /// </summary>
     IBannerService BurstBanner => Banner;
 
+    /// <summary>
+    /// The banner for the boss bind warning: looks like <see cref="Banner"/>, with its own spot, moved in edit-layout mode.
+    /// </summary>
+    IBannerService BossBindBanner => Banner;
+
     IFlashService Flash { get; }
 
     ISoundService Sound { get; }

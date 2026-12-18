@@ -26,6 +26,9 @@ internal sealed class BannerPosition(
     /// <summary>The character detection banner's key in the overlay layout.</summary>
     public const string CharacterLayoutKey = "alerts.banner.character";
 
+    /// <summary>The boss bind banner's key in the overlay layout.</summary>
+    public const string BossBindLayoutKey = "alerts.banner.bossbind";
+
     /// <summary>The banner's key in the overlay layout; has a dot, so no module id can clash with it.</summary>
     public const string LayoutKey = "alerts.banner";
 
@@ -101,7 +104,7 @@ internal sealed class BannerPosition(
     /// <summary>Picks this banner's placement (the character detection banner has none to pick, only its dragged spot).</summary>
     public void SetPlacement(BannerPlacement? placement)
     {
-        if (kind == BannerKind.Character)
+        if (kind is BannerKind.Character or BannerKind.BossBind)
         {
             return;
         }
@@ -127,7 +130,7 @@ internal sealed class BannerPosition(
     /// <summary>The banner's own placement choice as saved (null: none yet), for edit mode's Cancel.</summary>
     internal BannerPlacement? PickedPlacement =>
         kind == BannerKind.Skill ? alerts.Get<AlertSettings>().BannerPlacement
-        : kind == BannerKind.Character ? null
+        : kind is BannerKind.Character or BannerKind.BossBind ? null
         : Source(alerts.Get<AlertSettings>())?.Placement;
 
     /// <summary>Saves the dragged spot (top-left of the placeholder, client-area pixels) and switches to the custom placement.</summary>

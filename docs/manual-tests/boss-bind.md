@@ -7,6 +7,7 @@ Record the result of each line (pass / fail / notes), and note the game size and
 ## Setup
 
 - [ ] Boss Bind is listed under Boss Fights in the sidebar, with its own switch.
+- [ ] Edit layout shows a "Boss bind banner" placeholder; drag it, and the alert banner appears there.
 
 - [ ] Boss Bind starts off in the sidebar. Turn it on: Home or the calibration checklist asks for the **Bind icon**.
 - [ ] Calibrate: while you have the boss bound, box the bind icon under the boss HP bar (leave the number out of the box or not; note which works). The icon is saved and the page's "isn't calibrated" warning goes away.

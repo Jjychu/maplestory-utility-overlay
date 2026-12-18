@@ -44,20 +44,20 @@ public class BossBindModuleTests
         Start(warn: [10, 3]);
         Bind(remaining: 20);
 
-        _clock.AdvanceSeconds(10.9); // 10.1 s left by the estimate (20 read, and a second more)
+        _clock.AdvanceSeconds(10.5); // 10.17 s left by the estimate (20 read, and 0.67 s more)
         Tick();
-        Assert.Empty(_alerts.Banners);
+        Assert.Empty(_alerts.BossBindBanner.Banners);
 
         _clock.AdvanceSeconds(0.2);
         Tick();
         Tick();
-        Assert.Equal(["Boss bind ending in 10s"], _alerts.Banners);
+        Assert.Equal(["Boss bind ending in 10s"], _alerts.BossBindBanner.Banners);
         Assert.Equal(1, _alerts.Sounds);
         Assert.Single(_alerts.Borders);
 
         _clock.AdvanceSeconds(7);
         Tick();
-        Assert.Equal(["Boss bind ending in 10s", "Boss bind ending in 3s"], _alerts.Banners);
+        Assert.Equal(["Boss bind ending in 10s", "Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
         Assert.Equal(2, _alerts.Sounds);
         Assert.Equal(2, _alerts.Borders.Count);
     }
@@ -70,15 +70,15 @@ public class BossBindModuleTests
 
         _clock.AdvanceSeconds(6);
         Tick();
-        Assert.Equal(["Boss bind ending in 3s"], _alerts.Banners);
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
 
         // The icon still shows (the number is gone while it flashes): the end comes once the estimate is a little past.
         _clock.AdvanceSeconds(1.6);
         Tick();
-        Assert.Equal(["Boss bind ending in 3s", "Boss bind ended"], _alerts.Banners);
+        Assert.Equal(["Boss bind ending in 3s", "Boss bind ended"], _alerts.BossBindBanner.Banners);
 
         Publish(new BossBindEnded(_clock.Now));
-        Assert.Equal(2, _alerts.Banners.Count);
+        Assert.Equal(2, _alerts.BossBindBanner.Banners.Count);
     }
 
     [Fact]
@@ -87,20 +87,19 @@ public class BossBindModuleTests
         // The last number (2) is read, then the number is gone while the icon flashes: nothing alerts the end until the
         // icon goes, or the estimate is well past.
         Start(warn: [3]);
-        Bind(remaining: 2); // ends 3 s on
+        Bind(remaining: 2); // ends 2.67 s on
         _clock.AdvanceSeconds(1);
         Tick();
-        Assert.Equal(["Boss bind ending in 3s"], _alerts.Banners); // 3 is past at the first read: skipped, not alerted late
-        _alerts.Banners.Clear();
+        Assert.Empty(_alerts.BossBindBanner.Banners); // 3 is past at the first read: skipped, not alerted late
 
         _clock.AdvanceSeconds(1.5); // 0.5 s before the estimate
         Tick();
         _clock.AdvanceSeconds(1); // 0.5 s past it
         Tick();
-        Assert.Empty(_alerts.Banners);
+        Assert.Empty(_alerts.BossBindBanner.Banners);
 
         Publish(new BossBindEnded(_clock.Now));
-        Assert.Equal(["Boss bind ended"], _alerts.Banners);
+        Assert.Equal(["Boss bind ended"], _alerts.BossBindBanner.Banners);
     }
 
     [Fact]
@@ -109,11 +108,11 @@ public class BossBindModuleTests
         Start(warn: []);
         Bind(remaining: 20);
         Publish(new BossBindEnded(_clock.Now));
-        Assert.Equal(["Boss bind ended"], _alerts.Banners);
+        Assert.Equal(["Boss bind ended"], _alerts.BossBindBanner.Banners);
 
         Bind(remaining: 20);
         Publish(new BossBindEnded(_clock.Now, BarLost: true));
-        Assert.Single(_alerts.Banners);
+        Assert.Single(_alerts.BossBindBanner.Banners);
     }
 
     [Fact]
@@ -127,7 +126,7 @@ public class BossBindModuleTests
         Tick();
         Publish(new BossBindEnded(_clock.Now));
 
-        Assert.Equal(["Boss bind ending in 3s"], _alerts.Banners);
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
     }
 
     [Fact]
@@ -137,11 +136,11 @@ public class BossBindModuleTests
 
         Bind(remaining: 5);
         Tick();
-        Assert.Empty(_alerts.Banners);
+        Assert.Empty(_alerts.BossBindBanner.Banners);
 
         _clock.AdvanceSeconds(3.2);
         Tick();
-        Assert.Equal(["Boss bind ending in 3s"], _alerts.Banners);
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
     }
 
     [Fact]
@@ -154,11 +153,11 @@ public class BossBindModuleTests
         Publish(new BossBindTimerRead(TimeSpan.FromSeconds(9), _clock.Now)); // the bind was refreshed to nearly its full length
         _clock.AdvanceSeconds(5);
         Tick();
-        Assert.Empty(_alerts.Banners);
+        Assert.Empty(_alerts.BossBindBanner.Banners);
 
         _clock.AdvanceSeconds(2.1);
         Tick();
-        Assert.Equal(["Boss bind ending in 3s"], _alerts.Banners);
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
     }
 
     [Fact]
@@ -172,7 +171,7 @@ public class BossBindModuleTests
         _clock.AdvanceSeconds(3.2);
         Tick();
 
-        Assert.Empty(_alerts.Banners);
+        Assert.Empty(_alerts.BossBindBanner.Banners);
         Assert.Empty(_alerts.Borders);
         Assert.Equal(1, _alerts.Sounds);
     }
@@ -203,7 +202,7 @@ public class BossBindModuleTests
         Tick();
         Publish(new BossBindEnded(_clock.Now));
 
-        Assert.Empty(_alerts.Banners);
+        Assert.Empty(_alerts.BossBindBanner.Banners);
         Assert.False(_module.BindShowing);
     }
 
@@ -216,7 +215,7 @@ public class BossBindModuleTests
 
         Publish(new BossBindEnded(_clock.Now));
 
-        Assert.Empty(_alerts.Banners);
+        Assert.Empty(_alerts.BossBindBanner.Banners);
         Assert.False(_ticker.IsRunning);
     }
 
@@ -228,7 +227,7 @@ public class BossBindModuleTests
 
         _module.Test();
 
-        Assert.Single(_alerts.Banners);
+        Assert.Single(_alerts.BossBindBanner.Banners);
         Assert.Single(_alerts.Borders);
         Assert.Equal(0, _alerts.Sounds);
     }
