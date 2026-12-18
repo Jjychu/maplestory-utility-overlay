@@ -95,6 +95,14 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     public const int ReturnFrames = 3;
 
     /// <summary>
+    /// A use seen this long before the bar went, with no cooldown number or dark strip on the cell since, is taken back when
+    /// it goes: the game greys skills out before a map change or a cutscene (seen in game: two cells flat dark for 2.8 s,
+    /// no number, then the bar gone), which reads as a use. A real use that showed nothing still shows its cooldown when
+    /// the bar is back and is seen again then.
+    /// </summary>
+    public static readonly TimeSpan UndoUsesBefore = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// How long, on frames the bar shows uncovered, the look at a fight start waits for every cell to be judged (one
     /// still flashing, say) before it reports what it has.
     /// </summary>
@@ -186,6 +194,10 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         }
 
         var hidden = _bar is not null && !_bar.IsShowing(frame);
+        if (hidden && !_barHidden)
+        {
+            UndoRecentUses(frame.Timestamp, config, events);
+        }
         _barHidden = hidden;
         // A screen fade dims the whole bar with its icon frames still there: not a use (QuickslotFadeGuard).
         _covered = hidden || _guard.Check(frame, _barCells) || _fade.Check(frame, _barCells);
@@ -241,6 +253,13 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 continue;
             }
             TrackCooldown(frame, cell, state, config);
+            if (!state.Ready && state.UsedAt is { } usedAt && !state.UseShown && frame.Timestamp - usedAt <= UndoUsesBefore)
+            {
+                // Is it a cooldown (a number, the strip) or only greyed out? Read until one shows, for a few seconds at most.
+                var box = cell.Box;
+                state.UseShown = CooldownSlotReader.Read(frame, box).StripDark
+                    || state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null;
+            }
             if (_matchers.TryGetValue(cell.SkillId, out var matcher) && mean < threshold - config.RearmMargin)
             {
                 state.KeepAtRest(frame, cell.Box, matcher); // the cell not yet whitened by a flash: what the look is told from
@@ -301,6 +320,25 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         if (_looking && !_covered)
         {
             FinishLook(frame.Timestamp, config, events);
+        }
+    }
+
+    /// <summary>
+    /// The bar just went: a cell seen used within <see cref="UndoUsesBefore"/> (and not ready again since) is ready again,
+    /// as it was, and reported with <see cref="SkillSeenReady"/> (no alert), so its return doesn't count as having come
+    /// ready meanwhile. If it was really used, the cooldown still on it when the bar is back is seen as its use.
+    /// </summary>
+    private void UndoRecentUses(TimeSpan now, QuickslotWatchConfig config, IEventPublisher events)
+    {
+        foreach (var cell in config.Cells)
+        {
+            var state = _states[cell.SkillId];
+            if (state.Ready || state.UseShown || state.UsedAt is not { } used || now - used > UndoUsesBefore || now < used)
+            {
+                continue;
+            }
+            state.UndoUse();
+            events.Publish(new SkillSeenReady(state.IdOf(cell), now));
         }
     }
 
@@ -414,6 +452,9 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             state.DarkFrames++;
             if (state.DarkFrames >= config.UsedFrames)
             {
+                state.UsedAt = frame.Timestamp;
+                state.UseShown = false;
+                state.ReadyLevelAtUse = state.ReadyLevel;
                 state.Ready = false;
                 events.Publish(new SkillUsed(state.IdOf(cell), frame.Timestamp));
             }
@@ -702,8 +743,31 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         private double _peak;
         private double _trough;
 
+        /// <summary>When the cell was last seen used (cleared when it is ready again), and its ready level then.</summary>
+        public TimeSpan? UsedAt { get; set; }
+
+        public double? ReadyLevelAtUse { get; set; }
+
+        /// <summary>A cooldown number or the dark strip showed on the cell since its last use: a real use.</summary>
+        public bool UseShown { get; set; }
+
+        /// <summary>The last use wasn't one (see <see cref="UndoRecentUses"/>): ready again, as before it.</summary>
+        public void UndoUse()
+        {
+            Ready = true;
+            ReadyLevel = ReadyLevelAtUse ?? ReadyLevel;
+            UsedAt = null;
+            DarkFrames = 0;
+            HadCooldown = false;
+            CooldownFrames = 0;
+            ReturnPending = false;
+            ForgetCooldown();
+            _peak = 0;
+        }
+
         public void MarkReady(double brightness)
         {
+            UsedAt = null;
             Unknown = false;
             Ready = true;
             RestLevel = ReadyLevel ?? RestLevel;
@@ -718,6 +782,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         /// <summary>Seen ready without a flash, when the bar came back.</summary>
         public void MarkReadyAtRest()
         {
+            UsedAt = null;
             Ready = true;
             ReadyLevel = null;
             DarkFrames = 0;
@@ -757,6 +822,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         /// <summary>Forget the state: the cell can't be seen (wrong frame size, off the frame).</summary>
         public void Reset()
         {
+            UsedAt = null;
             Unknown = true;
             Armed = false;
             Ready = false;
