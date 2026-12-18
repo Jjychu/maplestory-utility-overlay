@@ -131,56 +131,72 @@
 
                     <!-- The four alerts: a list on the left, the open one's settings on the right. -->
                     <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="128" />
-                                <ColumnDefinition />
-                            </Grid.ColumnDefinitions>
-                            <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,1,0" Padding="0,0,8,0">
-                                <StackPanel>
-                                <Grid Margin="0,0,0,2">
+                        <DockPanel>
+                            <Border Style="{DynamicResource AlertList}">
+                                <StackPanel Style="{DynamicResource AlertListPanel}">
+                                <Grid Style="{DynamicResource AlertListItem}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Show a banner when this skill is ready" />
-                                    <RadioButton x:Name="BannerTab" Grid.Column="1" GroupName="skill-alert" Tag="Banner" Content="Banner"
-                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
+                                    <RadioButton x:Name="BannerTab" Grid.Column="1" GroupName="skill-alert" Tag="Banner"
+                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="Banner" />
+                                            <TextBlock Style="{DynamicResource AlertOnOff}" Tag="{Binding ShowBanner}" />
+                                        </StackPanel>
+                                    </RadioButton>
                                 </Grid>
-                                <Grid Margin="0,0,0,2">
+                                <Grid Style="{DynamicResource AlertListItem}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Play a sound when this skill is ready" />
-                                    <RadioButton x:Name="SoundTab" Grid.Column="1" GroupName="skill-alert" Tag="Sound" Content="Sound"
-                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
+                                    <RadioButton x:Name="SoundTab" Grid.Column="1" GroupName="skill-alert" Tag="Sound"
+                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="Sound" />
+                                            <TextBlock Style="{DynamicResource AlertOnOff}" Tag="{Binding PlaySound}" />
+                                        </StackPanel>
+                                    </RadioButton>
                                 </Grid>
-                                <Grid Margin="0,0,0,2">
+                                <Grid Style="{DynamicResource AlertListItem}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="GlowSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding Glow}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Glow around this skill's quickslot when it is ready" />
-                                    <RadioButton x:Name="GlowTab" Grid.Column="1" GroupName="skill-alert" Tag="Glow" Content="Glow"
-                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
+                                    <RadioButton x:Name="GlowTab" Grid.Column="1" GroupName="skill-alert" Tag="Glow"
+                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="Glow" />
+                                            <TextBlock Style="{DynamicResource AlertOnOff}" Tag="{Binding Glow}" />
+                                        </StackPanel>
+                                    </RadioButton>
                                 </Grid>
-                                <Grid Margin="0,0,0,2">
+                                <Grid Style="{DynamicResource AlertListItem}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Flash the edges of the whole game screen" />
-                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen glow"
-                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
+                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border"
+                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="Screen glow" />
+                                            <TextBlock Style="{DynamicResource AlertOnOff}" Tag="{Binding BorderGlow}" />
+                                        </StackPanel>
+                                    </RadioButton>
                                 </Grid>
                                 </StackPanel>
                             </Border>
-                            <Grid x:Name="AlertPages" Grid.Column="1" Margin="12,0,0,0">
+                            <Grid x:Name="AlertPages" Margin="12,0,0,0">
                                 <StackPanel x:Name="BannerPanel">
                                     <StackPanel Orientation="Horizontal">
                                         <Button x:Name="EditBannerButton" Content="Edit layout"
@@ -689,7 +705,7 @@
                                 </StackPanel></StackPanel>
                                 </StackPanel>
                             </Grid>
-                        </Grid>
+                        </DockPanel>
                     </Border>
 
                     <WrapPanel Margin="0,10,0,0">

@@ -109,6 +109,31 @@
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
+    <!-- Where a page has a form only Better dark draws (header chips, menus), the page asks for these styles: nothing shows here. -->
+    <Style x:Key="BetterOnly" TargetType="FrameworkElement">
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
+    <!-- The shown-here, hidden-in-Better-dark's-small-window counterpart. -->
+    <Style x:Key="BetterCompactHidden" TargetType="FrameworkElement" />
+
+    <!-- A skill's or summon's alerts: a list down the left side (Better dark lays it out as a row of chips). -->
+    <Style x:Key="AlertList" TargetType="Border">
+        <Setter Property="DockPanel.Dock" Value="Left" />
+        <Setter Property="Width" Value="128" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Theme.Line}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+        <Setter Property="Padding" Value="0,0,8,0" />
+    </Style>
+    <Style x:Key="AlertListPanel" TargetType="StackPanel" />
+    <Style x:Key="AlertListItem" TargetType="Grid">
+        <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <!-- " · On" after an alert's name: Better dark only. -->
+    <Style x:Key="AlertOnOff" TargetType="TextBlock">
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
     <!-- Buttons -->
     <Style TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />

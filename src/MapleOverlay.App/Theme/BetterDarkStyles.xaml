@@ -113,6 +113,42 @@
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
+    <!-- Better dark only: shown here, collapsed elsewhere. -->
+    <Style x:Key="BetterOnly" TargetType="FrameworkElement">
+        <Setter Property="Visibility" Value="Visible" />
+    </Style>
+
+    <!-- Hidden in the small window, where a menu holds it. -->
+    <Style x:Key="BetterCompactHidden" TargetType="FrameworkElement">
+        <Style.Triggers>
+            <Trigger Property="settings:SettingsLayout.IsRoomy" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A skill's or summon's alerts as a row of chips above the open one's settings. -->
+    <Style x:Key="AlertList" TargetType="Border">
+        <Setter Property="DockPanel.Dock" Value="Top" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0,0,0,8" />
+    </Style>
+    <Style x:Key="AlertListPanel" TargetType="StackPanel">
+        <Setter Property="Orientation" Value="Horizontal" />
+    </Style>
+    <Style x:Key="AlertListItem" TargetType="Grid">
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <Style x:Key="AlertOnOff" TargetType="TextBlock">
+        <Setter Property="Visibility" Value="Visible" />
+        <Setter Property="Text" Value=" · Off" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter Property="Text" Value=" · On" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Buttons: a navy fill with a thin border; the main action is lime. -->
     <Style TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
