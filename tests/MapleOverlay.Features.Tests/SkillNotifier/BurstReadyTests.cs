@@ -528,6 +528,36 @@ public class BurstReadyTests
     }
 
     [Fact]
+    public void Burst_and_mini_burst_start_with_the_ready_glow_replacing_the_early_one()
+    {
+        foreach (var skill in new[] { Burst, Mini })
+        {
+            Assert.Equal(ReadyWithEarly.Replace, skill.GlowWithEarly);
+            Assert.Equal(ReadyWithEarly.Replace, skill.BorderWithEarly);
+        }
+
+        var fresh = new SkillNotifierSettings();
+        Assert.Equal(ReadyWithEarly.Replace, fresh.BurstReady.GlowWithEarly);
+        Assert.Equal(ReadyWithEarly.Replace, fresh.MiniBurstReady.BorderWithEarly);
+    }
+
+    [Fact]
+    public void A_saved_file_without_the_choice_loads_as_replace_and_a_saved_skip_stays_skip()
+    {
+        var none = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{}", SettingsJson.Options)!;
+        Assert.Equal(ReadyWithEarly.Replace, none.GlowWithEarly);
+        Assert.Equal(ReadyWithEarly.Replace, none.BorderWithEarly);
+
+        var skip = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(
+            "{\"glowWithEarly\":\"skip\",\"borderWithEarly\":\"skip\"}", SettingsJson.Options)!;
+        Assert.Equal(ReadyWithEarly.Skip, skip.GlowWithEarly);
+        Assert.Equal(ReadyWithEarly.Skip, skip.BorderWithEarly);
+
+        var bad = new WatchedSkill { GlowWithEarly = (ReadyWithEarly)99 };
+        Assert.Equal(ReadyWithEarly.Replace, bad.GlowWithEarly);
+    }
+
+    [Fact]
     public void An_older_single_early_time_is_kept_as_the_first_banner_time()
     {
         var skill = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{\"BannerLeadSeconds\":15}")!;
@@ -568,6 +598,7 @@ public class BurstReadyTests
         Mini.Enabled = true;
         Mini.Slot = new QuickslotSlot(0, 6);
         Mini.BorderGlow = true;
+        Mini.BorderWithEarly = ReadyWithEarly.Skip;
         Mini.BorderLeadSeconds = 5;
         Mini.BorderUntilUsed = false;
         Mini.BorderMilliseconds = 2000;
