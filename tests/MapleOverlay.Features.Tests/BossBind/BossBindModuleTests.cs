@@ -44,7 +44,7 @@ public class BossBindModuleTests
         Start(warn: [10, 3]);
         Bind(remaining: 20);
 
-        _clock.AdvanceSeconds(10.5); // 10.17 s left by the estimate (20 read, and 0.67 s more)
+        _clock.AdvanceSeconds(10.2); // 10.13 s left by the estimate (20 read, and 0.33 s more)
         Tick();
         Assert.Empty(_alerts.BossBindBanner.Banners);
 
