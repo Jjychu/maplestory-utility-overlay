@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
@@ -243,7 +244,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     {
         _barHidden = true;
         _hiddenAt ??= evt.Timestamp;
-        _glows.Pause(evt.Timestamp);
+        var paused = _glows.Pause(evt.Timestamp);
+        Trace.TraceInformation($"Skill notifier: quickslot bar gone at {evt.Timestamp.TotalSeconds:0.00} s, {paused} glow(s) paused");
     }
 
     /// <summary>
@@ -262,10 +264,12 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             _earlyGlow.Clear();
             _earlyBorder.Clear();
             _glows.Clear();
+            Trace.TraceInformation($"Skill notifier: quickslot bar back at {evt.Timestamp.TotalSeconds:0.00} s after {_hiddenFor?.TotalSeconds:0.0} s, paused glows dropped");
         }
         else
         {
-            _glows.Resume(evt.Timestamp);
+            var resumed = _glows.Resume(evt.Timestamp);
+            Trace.TraceInformation($"Skill notifier: quickslot bar back at {evt.Timestamp.TotalSeconds:0.00} s after {_hiddenFor?.TotalSeconds:0.0} s, {resumed} glow(s) resumed");
         }
         if (_replayWhenShown && _bossFight)
         {
@@ -880,7 +884,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _earlyBorder.Remove(evt.SkillId);
         if (Settings.Find(evt.SkillId) is not null)
         {
-            _glowing.Remove(evt.SkillId);
+            if (_glowing.Remove(evt.SkillId))
+            {
+                Trace.TraceInformation($"Skill notifier: {evt.SkillId} seen used at {evt.Timestamp.TotalSeconds:0.00} s, its glow ended");
+            }
             _glows.Cancel(evt.SkillId);
         }
     }
@@ -891,6 +898,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// </summary>
     private void OnDetectionPaused(DetectionPaused evt)
     {
+        if (_glowing.Count > 0 || _borderSkill is not null)
+        {
+            Trace.TraceInformation($"Skill notifier: detection paused at {evt.Timestamp.TotalSeconds:0.00} s (resumes: {evt.Resumes}), {_glowing.Count} glow(s) stopped");
+        }
         StopAllGlows();
         _held.Clear(); // a held skill may be used while nothing watches
         _ready.Clear();
@@ -1117,6 +1128,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     private void OnCellsMoved(object? sender, EventArgs e)
     {
+        if (_glowing.Count > 0 || _borderSkill is not null)
+        {
+            Trace.TraceInformation($"Skill notifier: calibration or quickslot bar changed, {_glowing.Count} glow(s) stopped");
+        }
         SyncPictures();
         StopAllGlows();
         AdoptSlots();

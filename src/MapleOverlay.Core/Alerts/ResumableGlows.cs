@@ -130,13 +130,17 @@ public sealed class ResumableGlows
         }
     }
 
-    /// <summary>Takes every glow still showing off the screen, keeping the time it has left. Nothing happens if already paused.</summary>
-    public void Pause(TimeSpan now)
+    /// <summary>
+    /// Takes every glow still showing off the screen, keeping the time it has left. Nothing happens if already paused.
+    /// Returns how many tags and screen glows were paused (for the log).
+    /// </summary>
+    public int Pause(TimeSpan now)
     {
         if (IsPaused)
         {
-            return;
+            return 0;
         }
+        var paused = 0;
         var flash = _flash();
         foreach (var (id, list) in _glows.ToList())
         {
@@ -146,28 +150,33 @@ public sealed class ResumableGlows
                 continue;
             }
             flash?.Cancel(id);
+            paused++;
         }
         if (_borders.Any(b => b.Left(now) > TimeSpan.Zero))
         {
             flash?.CancelBorder();
+            paused++;
         }
         else
         {
             _borders.Clear();
         }
         PausedAt = now;
+        return paused;
     }
 
     /// <summary>
     /// Shows each paused glow again for the time it had left, layered as before; one with no time left stays gone.
-    /// Nothing happens if not paused. To drop the glows instead (paused too long), call <see cref="Clear"/>.
+    /// Nothing happens if not paused. To drop the glows instead (paused too long), call <see cref="Clear"/>. Returns how
+    /// many tags and screen glows came back (for the log).
     /// </summary>
-    public void Resume(TimeSpan now)
+    public int Resume(TimeSpan now)
     {
         if (PausedAt is not { } pausedAt)
         {
-            return;
+            return 0;
         }
+        var resumed = 0;
         PausedAt = null;
         var flash = _flash();
         foreach (var (id, list) in _glows.ToList())
@@ -179,6 +188,7 @@ public sealed class ResumableGlows
                 continue;
             }
             list.Clear();
+            resumed++;
             for (var i = 0; i < left.Count; i++)
             {
                 var (glow, remaining) = left[i];
@@ -202,6 +212,7 @@ public sealed class ResumableGlows
             _borders.Add(border with { Look = look, Start = now, Length = remaining });
             flash?.FlashBorder(border.Color, border.Intensity, remaining, look);
         }
+        return resumed + (borders.Count > 0 ? 1 : 0);
     }
 
     /// <summary>Forgets every glow without touching the screen and ends a pause (the caller has stopped them, or they were paused too long).</summary>
