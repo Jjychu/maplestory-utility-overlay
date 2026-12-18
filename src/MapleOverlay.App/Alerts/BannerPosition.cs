@@ -15,12 +15,17 @@ namespace MapleOverlay.App.Alerts;
 /// </summary>
 /// <param name="key">Which banner: its entry in the overlay layout.</param>
 /// <param name="ownDefault">
-/// For a banner with a spot of its own: where it goes until the player drags it. Null for the main banner, whose
-/// placement is picked on the Alerts page.
+/// For a banner other than the skill banner: where it goes until the player picks or drags a spot. Null for the skill
+/// banner, whose placement is the Banners page's skill choice.
 /// </param>
+/// <param name="kind">Which source the banner is: each has its own settings (the character detection banner has none: only its dragged spot).</param>
 internal sealed class BannerPosition(
-    ISettingsSection alerts, WidgetLayout layout, string key = BannerPosition.LayoutKey, BannerPlacement? ownDefault = null)
+    ISettingsSection alerts, WidgetLayout layout, string key = BannerPosition.LayoutKey, BannerPlacement? ownDefault = null,
+    BannerKind kind = BannerKind.Skill)
 {
+    /// <summary>The character detection banner's key in the overlay layout.</summary>
+    public const string CharacterLayoutKey = "alerts.banner.character";
+
     /// <summary>The banner's key in the overlay layout; has a dot, so no module id can clash with it.</summary>
     public const string LayoutKey = "alerts.banner";
 
@@ -31,6 +36,8 @@ internal sealed class BannerPosition(
     public const string BurstLayoutKey = "alerts.banner.burst";
 
     public string Key => key;
+
+    internal bool IsSkill => kind == BannerKind.Skill;
 
     /// <summary>
     /// The player's banner size: a scale on the size that follows the game window, saved with the banner's entry in
@@ -71,40 +78,64 @@ internal sealed class BannerPosition(
         layout.SetScale(key, scale, new PixelPoint(anchor.Rect.X, anchor.Rect.Y), area);
     }
 
-    public BannerPlacement Placement => ownDefault is not { } fallback
-        ? alerts.Get<AlertSettings>().BannerPlacement
-        : layout.TryGetPosition(key, default) is null ? fallback : BannerPlacement.Custom;
-
-    /// <summary>Picks the main banner's placement; a banner with its own spot has none to pick.</summary>
-    public void SetPlacement(BannerPlacement placement)
+    private BannerSourceSettings? Source(AlertSettings settings) => kind switch
     {
-        if (ownDefault is not null)
+        BannerKind.Summon => settings.SummonBanner,
+        BannerKind.Burst => settings.BurstBanner,
+        _ => null,
+    };
+
+    public BannerPlacement Placement
+    {
+        get
+        {
+            if (ownDefault is not { } fallback)
+            {
+                return alerts.Get<AlertSettings>().BannerPlacement;
+            }
+            var picked = Source(alerts.Get<AlertSettings>())?.Placement;
+            return picked ?? (layout.TryGetPosition(key, default) is null ? fallback : BannerPlacement.Custom);
+        }
+    }
+
+    /// <summary>Picks this banner's placement (the character detection banner has none to pick, only its dragged spot).</summary>
+    public void SetPlacement(BannerPlacement? placement)
+    {
+        if (kind == BannerKind.Character)
         {
             return;
         }
         var settings = alerts.Get<AlertSettings>();
-        if (settings.BannerPlacement != placement)
+        if (kind == BannerKind.Skill)
         {
-            settings.BannerPlacement = placement;
+            if (placement is { } p && settings.BannerPlacement != p)
+            {
+                settings.BannerPlacement = p;
+                alerts.Set(settings);
+            }
+            return;
+        }
+        settings.SplitBannerSources();
+        var source = Source(settings)!;
+        if (source.Placement != placement)
+        {
+            source.Placement = placement;
             alerts.Set(settings);
         }
     }
+
+    /// <summary>The banner's own placement choice as saved (null: none yet), for edit mode's Cancel.</summary>
+    internal BannerPlacement? PickedPlacement =>
+        kind == BannerKind.Skill ? alerts.Get<AlertSettings>().BannerPlacement
+        : kind == BannerKind.Character ? null
+        : Source(alerts.Get<AlertSettings>())?.Placement;
 
     /// <summary>Saves the dragged spot (top-left of the placeholder, client-area pixels) and switches to the custom placement.</summary>
     /// <param name="area">The game's client area the spot is in.</param>
     public void MoveTo(PixelPoint topLeft, PixelRect area = default)
     {
         layout.SetPosition(key, topLeft, area);
-        if (ownDefault is not null)
-        {
-            return;
-        }
-        var settings = alerts.Get<AlertSettings>();
-        if (settings.BannerPlacement != BannerPlacement.Custom)
-        {
-            settings.BannerPlacement = BannerPlacement.Custom;
-            alerts.Set(settings);
-        }
+        SetPlacement(BannerPlacement.Custom);
     }
 }
 
@@ -142,11 +173,12 @@ internal sealed class BannerEditItem(
 
     public Action Snapshot()
     {
-        var placement = position.Placement;
+        var placement = position.PickedPlacement;
         return () => position.SetPlacement(placement);
     }
 
-    public void Reset() => position.SetPlacement(new AlertSettings().BannerPlacement);
+    /// <summary>The skill banner goes back to its default preset; the others to "no choice", so they sit at their starting spot again.</summary>
+    public void Reset() => position.SetPlacement(position.IsSkill ? new AlertSettings().BannerPlacement : null);
 
     /// <summary>A plain dark square standing in for a skill icon in the placeholder.</summary>
     internal static TemplateImageData PlaceholderIcon()
