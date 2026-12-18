@@ -58,6 +58,11 @@ Two independent settings on General's Appearance card, both saved in the `appear
 - **Summons:** the summons in a list on the left (with "+ Add class summon" and "Calibrate the icons" while an icon is missing), the selected summon's editor on the right with the header tags Banner, Sound, Glow, Screen and the tabs When, Banner, Sound, Glow, Screen. Header: icon, name (class summons rename), Test, ⋯ (Undo this summon, Recalibrate icon, Remove). When tab: warning times as tags with a slider, "+ Time", "Repeat until recast" with its interval, "Only in boss fights" (class summons). Glow tab: the quickslot (Pick / Clear), Starts (Each warning / Off cooldown), then the same glow options as a skill, with Max duration. Screen tab: the same as a skill.
 - **Previews stay:** the Glow tab and the Screen tab keep their live preview (the animated glow as drawn today) on skills and summons, in Normal and Compact, shown at the right of the tab's settings and updated as options change.
 
+### Quick menu (both styles, one design)
+- Two columns as today: **left** the characters (scrolling, 1-9, the preset flyout on hover or →) with **Detect character (D)** under them; **right** the amber "Calibrate (needed)" row when needed, **Toggle** (Detection, Skills, Fatal, Summons, each with its gear and switch) and **Open** (Edit layout, Open MapleOverlay, Save debug screenshot while the debug view is on). Keyboard behaviour, held arrows, closing rules and the hotkey are unchanged.
+- Flat look; it follows the UI theme (Dark, Light, Warm), but as it is drawn over the game the Light theme uses a softer light that is never lighter than mid-grey, so it doesn't glare. This reverses the 2026-12-16 "quick menu stays dark on every look".
+- Compact does not change the quick menu.
+
 ### Themes (every app window)
 - Settings window, popups, quick menu, calibration wizard, slot picker and tray menu take the theme. The overlay drawn over the game (banners, glows, Fatal icon, edit-layout bar) is unchanged on every theme.
 - Compact is only for the settings window; the wizard, popups, quick menu and tray keep their layouts.
@@ -77,7 +82,6 @@ Two independent settings on General's Appearance card, both saved in the `appear
 
 ## Open questions
 
-- The quick menu is drawn over the game and stayed dark on every look (the 2026-12-16 decision, since a light menu over the game is glaring). With "all windows follow the theme", should it follow Light too, or stay dark?
 - Where the character picker goes in the collapsed rail.
 - Whether presets and "Defaults" sit in the header or the list pane in Compact.
 - Exact Light and Warm colour values (the mockups used cool grey and dark brown).
