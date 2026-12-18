@@ -1,0 +1,133 @@
+using MapleOverlay.Core;
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Detection;
+using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BuffBar;
+
+namespace MapleOverlay.Vision.BossBar;
+
+/// <summary>
+/// Watches for the bind debuff's icon under the left side of the boss HP bar and publishes <see cref="BossBindAppeared"/>,
+/// <see cref="BossBindTimerRead"/> (the number on the icon, read like a buff icon's) and <see cref="BossBindEnded"/>.
+/// The icon is the player's own calibrated picture; it is looked for only while <see cref="BossHpBarDetector"/> sees the
+/// bar (so nothing is searched outside a boss fight) and only in a box worked out from the game size and UI scale.
+/// The matching, debouncing and number reading are those of <see cref="BuffBarDetector"/>, which this wraps.
+/// </summary>
+/// <remarks>
+/// Must run after the <see cref="BossHpBarDetector"/> it is given, on the same thread. The box is a first guess from
+/// the maintainer's description (under the bar's left half) and still has to be checked against real frames.
+/// </remarks>
+public sealed class BossBindDetector : IDetector
+{
+    public const string DetectorId = "boss-bind";
+
+    /// <summary>Template id of the bind icon in the calibration profile.</summary>
+    public const string IconId = "boss-bind";
+
+    /// <summary>A bar seen again within this long keeps a showing bind; gone longer, the bind is reported ended (<see cref="BossBindEnded.BarLost"/>).</summary>
+    public static readonly TimeSpan BarLostAfter = TimeSpan.FromSeconds(2);
+
+    // 1x measurements of the search box, from the left end of the bar's search strip.
+    private const double BoxWidth = 400;
+    private const double BoxBottom = 58 + 80;
+
+    private static readonly BuffBarDetectorOptions Options = new()
+    {
+        FramesToAppear = 2,
+        AbsentSearchEveryFrames = 6,
+    };
+
+    private readonly BossHpBarDetector _boss;
+    private readonly Func<BuffBarDetector> _create;
+    private readonly Translator _translator = new();
+    private BuffBarDetector _inner;
+    private TimeSpan _barSeenAt;
+    private bool _barEverSeen;
+
+    /// <param name="boss">The boss bar detector run just before this one.</param>
+    /// <param name="clientWidth">The game area's width; frames of another size are ignored.</param>
+    /// <param name="clientHeight">The game area's height.</param>
+    /// <param name="scale">The game's UI scale, as for the boss bar detector.</param>
+    /// <param name="iconWidth">The calibrated bind icon's size.</param>
+    /// <param name="iconHeight">The calibrated bind icon's size.</param>
+    /// <param name="iconBgra">The calibrated bind icon, 32-bit BGRA, tightly packed.</param>
+    public BossBindDetector(
+        BossHpBarDetector boss, int clientWidth, int clientHeight, double scale, int iconWidth, int iconHeight, ReadOnlySpan<byte> iconBgra)
+    {
+        ArgumentNullException.ThrowIfNull(boss);
+        _boss = boss;
+        Box = SearchBox(clientWidth, clientHeight, scale);
+        var template = BuffIconTemplate.FromBgra(IconId, [KnownRegions.BuffBar], iconWidth, iconHeight, iconBgra, hasCountdown: true);
+        var box = new BuffSearchRegion(Box.X, Box.Y, Box.Width, Box.Height);
+        _create = () => new BuffBarDetector(clientWidth, clientHeight, box, null, [template], Options);
+        _inner = _create();
+    }
+
+    public string Id => DetectorId;
+
+    public CalibrationRequirements CalibrationRequirements => CalibrationRequirements.None;
+
+    /// <summary>Where the icon is looked for, in client-area pixels; for the debug view.</summary>
+    public ClientRect Box { get; }
+
+    public IReadOnlyList<ClientRect>? RegionsOfInterest => _inner.RegionsOfInterest;
+
+    /// <summary>True while the bind icon counts as showing.</summary>
+    public bool BindShowing => _translator.Showing;
+
+    /// <summary>The search box for a game area of this size at this UI scale.</summary>
+    public static ClientRect SearchBox(int clientWidth, int clientHeight, double scale)
+    {
+        var strip = BossBarFinder.SearchArea(clientWidth, clientHeight, scale);
+        var width = Math.Min(strip.Width, (int)Math.Ceiling(BoxWidth * scale));
+        var height = Math.Min(clientHeight, (int)Math.Ceiling(BoxBottom * scale));
+        return new ClientRect(strip.X, 0, width, height);
+    }
+
+    public void Process(CapturedFrame frame, IEventPublisher events)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        ArgumentNullException.ThrowIfNull(events);
+        _translator.Target = events;
+        if (_boss.LastSighting is not null)
+        {
+            _barSeenAt = frame.Timestamp;
+            _barEverSeen = true;
+            _inner.Process(frame, _translator);
+            return;
+        }
+        // The bar flickers behind skill effects: a short gap changes nothing, a long one means the fight moved on.
+        if (_translator.Showing && _barEverSeen && frame.Timestamp - _barSeenAt >= BarLostAfter)
+        {
+            _translator.Showing = false;
+            events.Publish(new BossBindEnded(frame.Timestamp, BarLost: true));
+            _inner = _create();
+        }
+    }
+
+    // Turns the buff events of the wrapped detector into the bind's own, and remembers whether the icon shows.
+    private sealed class Translator : IEventPublisher
+    {
+        public IEventPublisher? Target { get; set; }
+
+        public bool Showing { get; set; }
+
+        public void Publish(IOverlayEvent evt)
+        {
+            switch (evt)
+            {
+                case BuffAppeared appeared:
+                    Showing = true;
+                    Target?.Publish(new BossBindAppeared(appeared.Timestamp));
+                    break;
+                case BuffDisappeared gone:
+                    Showing = false;
+                    Target?.Publish(new BossBindEnded(gone.Timestamp));
+                    break;
+                case BuffTimerRead read:
+                    Target?.Publish(new BossBindTimerRead(read.Remaining, read.Timestamp));
+                    break;
+            }
+        }
+    }
+}

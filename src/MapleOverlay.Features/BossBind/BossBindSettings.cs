@@ -1,0 +1,210 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using MapleOverlay.Core.Alerts;
+
+namespace MapleOverlay.Features.BossBind;
+
+/// <summary>
+/// The Boss Bind page's settings, saved globally (not per character: a bind is the boss's, the same whichever character
+/// is played). The page binds to it, the module reacts to changes and saves them to its settings section.
+/// </summary>
+public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, IGlowColorChoice, IRecentColors
+{
+    /// <summary>Early warnings: whole seconds before the end, from 1 to this.</summary>
+    public const int MaxWarnSeconds = 30;
+
+    /// <summary>At most this many early warning times (the moment the bind ends is not counted).</summary>
+    public const int MaxWarnings = 4;
+
+    public const string DefaultGlowColor = "#FF5A4A";
+
+    private const int MaxRecentColors = 8;
+
+    private readonly ObservableCollection<int> _warnSeconds = [3];
+    private bool _replacing;
+    private bool _showBanner = true;
+    private bool _playSound = true;
+    private bool _screenGlow = true;
+    private bool _alertAtEnd = true;
+    private string? _soundPath;
+    private double _soundVolume = SoundDefaults.Volume;
+    private string _glowColor = DefaultGlowColor;
+    private List<string> _recentColors = [];
+
+    public BossBindSettings()
+    {
+        _warnSeconds.CollectionChanged += (_, _) =>
+        {
+            if (!_replacing)
+            {
+                Raise(nameof(WarnSeconds));
+            }
+        };
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Early warnings: seconds before the end (1-30), longest first, at most <see cref="MaxWarnings"/>.</summary>
+    public ObservableCollection<int> WarnSeconds
+    {
+        get => _warnSeconds;
+        set
+        {
+            var cleaned = Normalize(value ?? []);
+            if (!cleaned.SequenceEqual(_warnSeconds))
+            {
+                Replace(cleaned);
+            }
+        }
+    }
+
+    /// <summary>Alert too at the moment the bind ends.</summary>
+    public bool AlertAtEnd
+    {
+        get => _alertAtEnd;
+        set => Set(ref _alertAtEnd, value);
+    }
+
+    /// <summary>Show a banner at each time.</summary>
+    public bool ShowBanner
+    {
+        get => _showBanner;
+        set => Set(ref _showBanner, value);
+    }
+
+    /// <summary>Play the sound at each time.</summary>
+    public bool PlaySound
+    {
+        get => _playSound;
+        set => Set(ref _playSound, value);
+    }
+
+    /// <summary>Glow the screen's edges at each time (there is no quickslot cell for a bind, so it is the screen glow).</summary>
+    public bool ScreenGlow
+    {
+        get => _screenGlow;
+        set => Set(ref _screenGlow, value);
+    }
+
+    /// <summary>A .wav or .mp3; null plays the built-in sound.</summary>
+    public string? SoundPath
+    {
+        get => _soundPath;
+        set => Set(ref _soundPath, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    public double SoundVolume
+    {
+        get => _soundVolume;
+        set => Set(ref _soundVolume, SoundDefaults.Clamp(value));
+    }
+
+    /// <summary>The screen glow's colour, <c>#RRGGBB</c>; anything else loads as the default.</summary>
+    public string GlowColor
+    {
+        get => _glowColor;
+        set => Set(ref _glowColor, AlertColor.TryParse(value, out var color) ? color.ToHex() : DefaultGlowColor);
+    }
+
+    /// <summary>The colours last picked on the colour wheel, newest first.</summary>
+    public List<string> RecentColors
+    {
+        get => _recentColors;
+        set => _recentColors = [.. (value ?? []).Where(c => AlertColor.TryParse(c, out _)).Distinct().Take(MaxRecentColors)];
+    }
+
+    public void RememberColor(string color)
+    {
+        if (!AlertColor.TryParse(color, out var parsed))
+        {
+            return;
+        }
+        var hex = parsed.ToHex();
+        _recentColors.RemoveAll(c => string.Equals(c, hex, StringComparison.OrdinalIgnoreCase));
+        _recentColors.Insert(0, hex);
+        if (_recentColors.Count > MaxRecentColors)
+        {
+            _recentColors.RemoveRange(MaxRecentColors, _recentColors.Count - MaxRecentColors);
+        }
+        Raise(nameof(RecentColors));
+    }
+
+    /// <summary>Adds an early warning time (clamped to 1-30). False if it is already there or the list is full.</summary>
+    public bool AddWarning(int seconds)
+    {
+        seconds = Math.Clamp(seconds, 1, MaxWarnSeconds);
+        if (_warnSeconds.Contains(seconds) || _warnSeconds.Count >= MaxWarnings)
+        {
+            return false;
+        }
+        Replace(Normalize(_warnSeconds.Append(seconds)));
+        return true;
+    }
+
+    public bool RemoveWarning(int seconds)
+    {
+        if (!_warnSeconds.Contains(seconds))
+        {
+            return false;
+        }
+        Replace(_warnSeconds.Where(s => s != seconds).ToList());
+        return true;
+    }
+
+    public void CopyFrom(BossBindSettings other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        WarnSeconds = new ObservableCollection<int>(other.WarnSeconds);
+        AlertAtEnd = other.AlertAtEnd;
+        ShowBanner = other.ShowBanner;
+        PlaySound = other.PlaySound;
+        ScreenGlow = other.ScreenGlow;
+        SoundPath = other.SoundPath;
+        SoundVolume = other.SoundVolume;
+        GlowColor = other.GlowColor;
+        RecentColors = [.. other.RecentColors];
+    }
+
+    public bool SameAs(BossBindSettings other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return WarnSeconds.SequenceEqual(other.WarnSeconds) && AlertAtEnd == other.AlertAtEnd && ShowBanner == other.ShowBanner
+            && PlaySound == other.PlaySound && ScreenGlow == other.ScreenGlow && SoundPath == other.SoundPath
+            && SoundVolume == other.SoundVolume && GlowColor == other.GlowColor;
+    }
+
+    private static List<int> Normalize(IEnumerable<int> seconds) =>
+        seconds.Where(s => s is >= 1 and <= MaxWarnSeconds).Distinct().OrderByDescending(s => s).Take(MaxWarnings).ToList();
+
+    // The list instance stays (the page binds to it); only its content changes, with one notification once it is whole.
+    private void Replace(List<int> cleaned)
+    {
+        _replacing = true;
+        try
+        {
+            _warnSeconds.Clear();
+            foreach (var seconds in cleaned)
+            {
+                _warnSeconds.Add(seconds);
+            }
+        }
+        finally
+        {
+            _replacing = false;
+        }
+        Raise(nameof(WarnSeconds));
+    }
+
+    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return;
+        }
+        field = value;
+        Raise(name!);
+    }
+}

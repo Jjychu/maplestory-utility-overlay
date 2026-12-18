@@ -236,6 +236,28 @@ internal static class DetectorFactory
             client.Width, client.Height, scale, grid is null ? null : BarCells(grid, client), tracker);
     }
 
+    /// <summary>
+    /// The boss bind detector, or null when the profile has no <see cref="BossBindDetector.IconId"/> icon (the player
+    /// didn't box one) or it doesn't fit the search box. It must run right after <paramref name="boss"/>.
+    /// </summary>
+    public static BossBindDetector? CreateBossBind(CalibrationProfile profile, BossHpBarDetector boss, PixelSize client, string uiScale)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(boss);
+        var icon = profile.Templates.FirstOrDefault(t => t.Id == BossBindDetector.IconId);
+        if (icon is null)
+        {
+            return null;
+        }
+        var scale = UiLayout.Scale(client, uiScale) ?? Math.Max(1, client.Height / 720);
+        var box = BossBindDetector.SearchBox(client.Width, client.Height, scale);
+        if (icon.Image.Width > box.Width || icon.Image.Height > box.Height)
+        {
+            return null;
+        }
+        return new BossBindDetector(boss, client.Width, client.Height, scale, icon.Image.Width, icon.Image.Height, icon.Image.Pixels.Span);
+    }
+
     private static BuffSearchRegion ToRegion(CalibrationRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
 }
 
@@ -326,6 +348,12 @@ internal sealed class ProfileDetectorLoader(
                 detectors.Add(boss);
                 var area = boss.SearchArea;
                 regions.Add(new RegionBox("boss bar search", area.X, area.Y, area.Width, area.Height));
+                // The bind icon is looked for under the bar the boss detector just saw, so it runs right after it.
+                if (profile is not null && DetectorFactory.CreateBossBind(profile, boss, clientSize, requested.UiScale) is { } bind)
+                {
+                    detectors.Add(bind);
+                    regions.Add(new RegionBox("boss bind search", bind.Box.X, bind.Box.Y, bind.Box.Width, bind.Box.Height));
+                }
             }
 
             if (barDetector is not null && detectors.Count > 0)

@@ -62,6 +62,16 @@ public sealed record BossFightStarted(TimeSpan Timestamp) : IOverlayEvent;
 /// <summary>The boss HP bar went away (after debounce).</summary>
 public sealed record BossFightEnded(TimeSpan Timestamp) : IOverlayEvent;
 
+/// <summary>The bind debuff's icon showed under the boss HP bar: a boss bound the player.</summary>
+public sealed record BossBindAppeared(TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>The countdown number on the bind icon was read (the time the bind has left).</summary>
+public sealed record BossBindTimerRead(TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>The bind icon stopped showing: the bind ended (or was removed).</summary>
+/// <param name="BarLost">The boss HP bar went away while the bind showed (a phase change, a cutscene), so it is not known that the bind ran out.</param>
+public sealed record BossBindEnded(TimeSpan Timestamp, bool BarLost = false) : IOverlayEvent;
+
 /// <summary>
 /// The game's quickslot bar stopped showing: the login screen, character select, the cash shop, a cutscene or anything
 /// else that hides the game's HUD. Until <see cref="QuickslotBarShown"/> no <see cref="SkillReady"/>,
