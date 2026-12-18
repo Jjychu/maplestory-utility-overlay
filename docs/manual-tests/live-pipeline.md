@@ -277,7 +277,7 @@ Turn on the debug view (General) and watch its "Boss fight" line.
 
 Needs the quickslot bar set up and a skill that changes its icon on the same slot (a stance or an upgrade), added with "+ Add skill" while it shows its normal look.
 
-- [ ] While the skill shows its other look, click "+ Alt skill", pick the skill's slot (marked "alt") and confirm. The skill page shows "Looks on this slot" with both. Give the two different glow colours, a different sound and a screen glow on one only.
+- [ ] While the skill shows its other look, click "+ Alt skill", pick the skill's slot (marked "alt") and confirm. The skill page shows an "Alt" button beside Test (and "Main" on the alternative look) that switches between the two. Give the two different glow colours, a different sound and a screen glow on one only.
 - [ ] Turn "Alt skills" on beside the bar summary: the grid shows the alternative look in its slot (the main skill faint); turn it off again.
 - [ ] Use the skill in its normal look and wait for the ready flash: the main skill's banner, sound and glow colour alert, not the alternative's. Then change to the other look, use it and wait: the alternative's alerts go off instead. Repeat each a few times.
 - [ ] With "Glow until used" on both, use the skill: the glow ends, and only that look's.

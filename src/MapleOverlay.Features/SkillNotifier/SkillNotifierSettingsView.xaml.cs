@@ -343,49 +343,51 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     }
 
     /// <summary>
-    /// Under the selected skill's name: when its slot holds two skills, both as buttons (the open one filled) with a line
-    /// on how the alert is chosen; on Burst and Mini burst, that they take no alternative look.
+    /// Beside Test: on a skill that has a partner on its slot, a button that opens the other one ("Alt" on the main skill,
+    /// "Main" on the alternative look); none otherwise. On Burst and Mini burst, a line saying they take no alternative look.
     /// </summary>
     private void ShowLooks()
     {
-        if (_selected is null || DetailHost.Content is not DependencyObject detail
-            || LogicalTreeHelper.FindLogicalNode(detail, "LooksRow") is not StackPanel row)
+        if (_selected is null || DetailHost.Content is not DependencyObject detail)
         {
             return;
         }
-        row.Children.Clear();
-        TextBlock Note(string text)
+        if (LogicalTreeHelper.FindLogicalNode(detail, "LookSwitchButton") is Button button)
         {
-            var note = new TextBlock { Text = text, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
-            note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-            return note;
+            var other = _selected.IsReadyCheck ? null : Settings.SiblingOf(_selected);
+            button.Visibility = other is null ? Visibility.Collapsed : Visibility.Visible;
+            button.Content = _selected.IsAlternative ? "Main" : "Alt";
+            button.Tag = other;
+            button.ToolTip = other is null ? null : _selected.IsAlternative
+                ? $"Open the main skill, \"{other.Name}\""
+                : $"Open the alternative look, \"{other.Name}\" (it has its own alerts)";
         }
-        if (_selected.IsReadyCheck)
+        if (LogicalTreeHelper.FindLogicalNode(detail, "LooksRow") is StackPanel row)
         {
-            row.Children.Add(Note("Burst and Mini burst are fixed entries and take no alternative look."));
-            row.Visibility = Visibility.Visible;
-            return;
-        }
-        if (Settings.SiblingOf(_selected) is not { } other)
-        {
+            row.Children.Clear();
             row.Visibility = Visibility.Collapsed;
-            return;
+            if (_selected.IsReadyCheck)
+            {
+                var note = new TextBlock
+                {
+                    Text = "Burst and Mini burst are fixed entries and take no alternative look.",
+                    FontSize = 11,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 4, 0, 0),
+                };
+                note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+                row.Children.Add(note);
+                row.Visibility = Visibility.Visible;
+            }
         }
-        var (main, look) = _selected.IsAlternative ? (other, _selected) : (_selected, other);
-        var chips = new WrapPanel();
-        chips.Children.Add(new TextBlock { Text = "Looks on this slot:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        foreach (var (skill, label) in new[] { (main, "Main"), (look, "Alternative look") })
+    }
+
+    private void OnLookSwitchClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WatchedSkill other })
         {
-            var chip = new Button { Content = $"{label}: {skill.Name}", Margin = new Thickness(0, 0, 6, 0) };
-            chip.SetResourceReference(StyleProperty, skill == _selected ? "Primary" : typeof(Button));
-            chip.Click += (_, _) => Select(skill);
-            chips.Children.Add(chip);
+            Select(other);
         }
-        row.Children.Add(chips);
-        row.Children.Add(Note(
-            "Each look has its own picture and alerts. When the slot becomes ready, the look whose picture it shows alerts; "
-            + "if neither matches clearly, the main skill does."));
-        row.Visibility = Visibility.Visible;
     }
 
     private int _detailBuilt;
