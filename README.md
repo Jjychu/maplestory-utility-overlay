@@ -17,7 +17,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Burst and mini burst ready:** pick the quickslot with your burst or mini burst sequence and get the same alerts when it is ready. A skill's screen glow can also be limited to while your burst or mini burst buff is showing.
 - **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, and optional sound or glow on its quickslot.
 - **Presets:** the skill notifier and summon notifier keep their own presets. Switch between them from the quick menu.
-- **Quiet off the game screen:** skill alerts stay quiet on the login screen, character select, the cash shop and in cutscenes, wherever the quickslot bar isn't showing. A skill that came ready meanwhile alerts once when you are back.
+- **Quiet off the game screen:** skill alerts stay quiet on the login screen, character select, the cash shop and in cutscenes, wherever the quickslot bar isn't showing. When you are back, each skill that is up alerts once.
 - **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can be set to show only during them.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu. Drag characters into the order you want in the window's picker (or Alt + ↑ / ↓); the tray and the quick menu follow it.
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.

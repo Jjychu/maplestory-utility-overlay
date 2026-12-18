@@ -17,9 +17,9 @@ public sealed record CooldownRead(string SkillId, TimeSpan Remaining, TimeSpan T
 /// <param name="SkillId">Icon template id of the quickslot skill.</param>
 /// <param name="Skipped">The flash came without the cell having gone dark since the last one: the cooldown was skipped.</param>
 /// <param name="Missed">
-/// The skill came ready while the quickslot bar wasn't showing (<see cref="QuickslotBarHidden"/>): it was on cooldown when
-/// the bar went and was seen ready, without a flash, once the bar was back. Whether that was a skip can't be told, so
-/// <paramref name="Skipped"/> is false.
+/// Seen ready, without a flash, when the quickslot bar came back after <see cref="QuickslotBarHidden"/>: every watched
+/// skill that is up then alerts once, whether it came ready while the bar was gone or was ready already. Whether it was
+/// a skip can't be told, so <paramref name="Skipped"/> is false.
 /// </param>
 public sealed record SkillReady(string SkillId, TimeSpan Timestamp, bool Skipped = false, bool Missed = false) : IOverlayEvent;
 

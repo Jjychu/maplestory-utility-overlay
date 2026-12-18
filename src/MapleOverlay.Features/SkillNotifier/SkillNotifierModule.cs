@@ -200,7 +200,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>
     /// The quickslot bar went (login, character select, the cash shop, a cutscene): every glow this module started stops,
     /// as no use can be seen and a glow over a screen without the bar means nothing. Banners and sounds already going
-    /// finish. The detectors publish nothing until the bar is back; a skill that came ready meanwhile then alerts once.
+    /// finish. The detectors publish nothing until the bar is back; every watched skill that is up then alerts once.
     /// </summary>
     private void OnQuickslotBarHidden(QuickslotBarHidden evt)
     {

@@ -8,7 +8,7 @@ namespace MapleOverlay.Vision.Tests.Quickslot;
 /// <summary>
 /// The quickslot bar not showing at all (the login screen, character select, the cash shop, a cutscene): told by
 /// <see cref="QuickslotBarDetector"/>, which holds the quickslot detectors for as long as it lasts, and a skill that came
-/// ready meanwhile alerts once when the bar is back. The no-HUD frames are the two cutscene screenshots (1080p Ideal) and
+/// up when the bar is back alerts once, whether it came ready meanwhile or was ready already. The no-HUD frames are the two cutscene screenshots (1080p Ideal) and
 /// 720p screenshots with the bar painted over, standing in for screens without the HUD until real ones are captured.
 /// </summary>
 public class QuickslotBarTests
@@ -271,7 +271,7 @@ public class QuickslotBarTests
     }
 
     [Fact]
-    public void A_skill_ready_when_the_bar_went_is_not_alerted_again()
+    public void A_skill_ready_when_the_bar_went_alerts_again_once_when_it_is_back()
     {
         var bar = new QuickslotBarDetector(1280, 720, Bar720);
         var detector = Flash(GoldenCells.R720, Bar720, bar);
@@ -279,9 +279,33 @@ public class QuickslotBarTests
         Feed720(detector, bar, GoldenFrames.Load(FlashR720), 1);
         Feed720(detector, bar, GoldenFrames.Load(Rest720), 5);
         Feed720(detector, bar, NoHud720(), 60);
-        Feed720(detector, bar, GoldenFrames.Load(Rest720), 30);
+        Feed720(detector, bar, GoldenFrames.Load(Rest720), 60);
 
-        Assert.Single(_events.Events.OfType<SkillReady>());
+        var readies = _events.Events.OfType<SkillReady>().ToList();
+        Assert.Equal([false, true], readies.Select(r => r.Missed));
+    }
+
+    // The app started at the login screen: a skill never seen before is up when the bar first shows.
+    [Fact]
+    public void A_skill_up_when_the_bar_first_shows_after_the_login_screen_alerts_once()
+    {
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = Flash(GoldenCells.R720, Bar720, bar);
+        Feed720(detector, bar, NoHud720(), 30);
+        Feed720(detector, bar, GoldenFrames.Load(Rest720), 60);
+
+        Assert.True(Assert.Single(_events.Events.OfType<SkillReady>()).Missed);
+    }
+
+    [Fact]
+    public void A_skill_cooling_when_the_bar_is_back_does_not_alert_until_its_flash()
+    {
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = Flash(GoldenCells.R720, Bar720, bar);
+        Feed720(detector, bar, NoHud720(), 30);
+        Feed720(detector, bar, GoldenFrames.Load(CoolingR720), 30);
+
+        Assert.DoesNotContain(_events.Events, e => e is SkillReady);
     }
 
     // Character select and the cash shop change the resolution, so the detectors are built again twice on the way.
@@ -337,6 +361,35 @@ public class QuickslotBarTests
         Assert.True(ready.Missed);
     }
 
+    [Fact]
+    public void A_burst_ready_when_the_bar_went_alerts_again_once_when_it_is_back()
+    {
+        var cell = Bar720[0];
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = new CooldownReadyDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("burst", cell)], barCells: Bar720)), bar);
+        Process(bar, detector, WithBurst(24, cell), 5); // ready, silently: never seen on cooldown
+        Process(bar, detector, NoHud720(), 30);
+        Process(bar, detector, WithBurst(24, cell), 30);
+
+        Assert.True(Assert.Single(_events.Events.OfType<SkillReady>()).Missed);
+    }
+
+    [Fact]
+    public void A_burst_cooling_when_the_bar_is_back_alerts_only_when_ready()
+    {
+        var cell = Bar720[0];
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = new CooldownReadyDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("burst", cell)], barCells: Bar720)), bar);
+        Process(bar, detector, NoHud720(), 30);
+        Process(bar, detector, WithBurst(25, cell), 30);
+        Assert.DoesNotContain(_events.Events, e => e is SkillReady);
+        Process(bar, detector, WithBurst(344, cell), 5);
+
+        Assert.False(Assert.Single(_events.Events.OfType<SkillReady>()).Missed);
+    }
+
     /// <summary>A minute and a half of cutscene in which the watched cell flashes white and goes dark every second.</summary>
     private void RunFlashyCutscene(QuickslotBox watched, QuickslotReadyFlashDetector detector, QuickslotBarDetector? bar)
     {
@@ -363,7 +416,6 @@ public class QuickslotBarTests
         Feed720(detector, bar, GoldenFrames.Load(Rest720), 5);
         Feed720(detector, bar, GoldenFrames.Load(CoolingR720), 5);
         Assert.Equal([typeof(SkillReady), typeof(SkillUsed)], _events.Events.Where(e => e is SkillReady or SkillUsed).Select(e => e.GetType()));
-        Assert.True(bar.Tracker.IsCooling("watched"));
     }
 
     private static QuickslotReadyFlashDetector Flash(QuickslotBox watched, QuickslotBox[] cells, QuickslotBarDetector? bar) =>

@@ -290,10 +290,10 @@ Import-Csv "$env:APPDATA\MapleOverlay\detection-log.csv" | Select-Object -Last 2
 ```
 
 - [ ] In game the line says "Quickslot bar: showing" and skills alert as usual (busy effects, the last-5 s blink, several skills used at once).
-- [ ] Use a watched skill, then change character (character select): within about half a second the line says "gone (skill alerts held)" and any glow or screen glow stops. Stay there over 2 minutes: no banner, sound or glow at all. Pick the same character again: the skill that came ready meanwhile alerts once (banner, sound, glow if not "Skips only"); a skill that was ready all along doesn't alert again; a skill still cooling alerts on its own flash.
+- [ ] Use a watched skill, then change character (character select): within about half a second the line says "gone (skill alerts held)" and any glow or screen glow stops. Stay there over 2 minutes: no banner, sound or glow at all. Pick the same character again: every watched skill that is up alerts once (banner, sound, glow if not "Skips only"), both the one that came ready meanwhile and one that was ready all along; a skill still cooling alerts only on its own flash.
 - [ ] The same through the cash shop, and from the login screen (log out, wait, log in).
-- [ ] Start MapleOverlay at the login screen: nothing alerts there.
-- [ ] Burst on cooldown when leaving, ready when back: "Burst ready" once when back.
+- [ ] Start MapleOverlay at the login screen: nothing alerts there; once in game, each watched skill that is up alerts once.
+- [ ] Burst on cooldown when leaving, ready when back: "Burst ready" once when back. Burst ready when leaving and still ready: "Burst ready" once again when back.
 - [ ] A boss cutscene: the line says "gone" during it, glows stop, and nothing alerts until the HUD is back.
 - [ ] With "Only in boss fights: Skills" on: a skill that came ready while away doesn't alert on return outside a fight, and alerts once when a fight starts.
 - [ ] Open a big game window over the bar (not all of it): the line stays "showing" and the cover guard holds alerts as before.
