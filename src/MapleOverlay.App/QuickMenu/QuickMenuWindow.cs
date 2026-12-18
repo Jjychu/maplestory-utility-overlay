@@ -46,25 +46,31 @@ internal sealed class QuickMenuWindow : Window
     // Keys pressed this soon after opening were meant for the game (the player was still mashing a skill).
     private const int ShortcutDelayMs = 250;
 
-    // Drawn over the game, so dark on every look; the MapleStory looks use their frame colours and the teal of a selected tab.
-    private static bool Maple => Theme.AppTheme.Kind != Theme.ThemeKind.Dark;
-    private static Brush Back => Maple ? MapleBack : DarkBack;
-    private static readonly Brush DarkBack = Frozen(0x17, 0x19, 0x1E);
-    private static readonly Brush MapleBack = Frozen(0x2E, 0x30, 0x33);
-    private static readonly Brush Fore = Frozen(0xE8, 0xE9, 0xEC);
-    private static readonly Brush Muted = Frozen(0xA2, 0xA8, 0xB5);
-    private static Brush Line => Maple ? MapleLine : DarkLine;
-    private static readonly Brush DarkLine = Frozen(0x34, 0x38, 0x42);
-    private static readonly Brush MapleLine = Frozen(0x5E, 0x61, 0x66);
-    private static Brush Accent => Theme.AccentColor.Brush;
-    private static Brush Soft => Maple ? MapleSelected : Theme.AccentColor.SoftBrush;
-    private static Brush SelectedLine => Maple ? MapleSelectedLine : Accent;
-    private static readonly Brush MapleSelected = Frozen(0x1D, 0x73, 0x87);
-    private static readonly Brush MapleSelectedLine = Frozen(0x6C, 0xCA, 0xDC);
-    private static readonly Brush Warn = Frozen(0xF2, 0xB5, 0x3C);
-    private static Brush Off => Maple ? MapleOff : DarkOff;
-    private static readonly Brush DarkOff = Frozen(0x4A, 0x4F, 0x5B);
-    private static readonly Brush MapleOff = Frozen(0x5C, 0x60, 0x67);
+    // Drawn over the game, so it follows the UI theme but never glares: the Light theme uses a soft grey that is not
+    // lighter than mid-grey, with dark text. Dark and Warm use the theme's own page colours.
+    private static bool Light => Theme.AppTheme.IsLight;
+    private static Color Palette(string key) => Theme.AppTheme.Palette(Theme.AppTheme.Kind)[key];
+    private static Brush Back => Light ? Frozen(0x80, 0x80, 0x89) : Frozen(Palette("Theme.Bg"));
+    private static Brush Fore => Light ? Frozen(0x10, 0x10, 0x13) : Frozen(Palette("Theme.Text"));
+    private static Brush Muted => Light ? Frozen(0x1F, 0x1F, 0x24) : Frozen(Palette("Theme.Muted"));
+    private static Brush Line => Light ? Frozen(0x66, 0x66, 0x6F) : Frozen(Palette("Theme.Line"));
+    private static Brush Accent => Light ? Frozen(Mix(Theme.AccentColor.Color, Colors.Black, 0.45)) : Theme.AccentColor.Brush;
+    private static Brush Soft => Frozen(Mix(((SolidColorBrush)Back).Color, Theme.AccentColor.Color, Light ? 0.4 : 0.14));
+    private static Brush SelectedLine => Light ? Frozen(Mix(Theme.AccentColor.Color, Colors.Black, 0.3)) : Theme.AccentColor.Brush;
+    private static Brush Warn => Light ? Frozen(0x5C, 0x3A, 0x00) : Frozen(Palette("Theme.Warn"));
+    private static Brush Off => Light ? Frozen(0x5A, 0x5A, 0x63) : Frozen(Palette("Theme.Control"));
+
+    private static Color Mix(Color from, Color to, double share) => Color.FromRgb(
+        (byte)Math.Round(from.R + ((to.R - from.R) * share)),
+        (byte)Math.Round(from.G + ((to.G - from.G) * share)),
+        (byte)Math.Round(from.B + ((to.B - from.B) * share)));
+
+    private static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
 
     private static SolidColorBrush Frozen(byte r, byte g, byte b)
     {
@@ -803,30 +809,6 @@ internal sealed class QuickMenuWindow : Window
 
     private static FrameworkElement Switch(bool on)
     {
-        if (Maple)
-        {
-            // The game's tick box: white square, blue tick when on.
-            var box = new Border
-            {
-                Width = 14,
-                Height = 14,
-                CornerRadius = new CornerRadius(1),
-                BorderThickness = new Thickness(1),
-                Background = Brushes.White,
-                BorderBrush = Frozen(0x7D, 0x96, 0xAE),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            if (on)
-            {
-                box.Child = new System.Windows.Shapes.Path
-                {
-                    Data = Geometry.Parse("M1.5,5.5 L4.5,8.5 L9.5,2"),
-                    Stroke = Frozen(0x2A, 0x6F, 0xB0),
-                    StrokeThickness = 2,
-                };
-            }
-            return box;
-        }
         var grid = new Grid { Width = 26, Height = 14, VerticalAlignment = VerticalAlignment.Center };
         grid.Children.Add(new Border { CornerRadius = new CornerRadius(7), Background = on ? Accent : Off });
         grid.Children.Add(new System.Windows.Shapes.Ellipse

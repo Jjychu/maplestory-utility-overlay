@@ -88,7 +88,7 @@ public partial class App : Application
         Settings = new SettingsStore(SettingsStore.DefaultPath, clock);
         // Before any window is made.
         var appearance = Settings.Global(AppearanceSettings.SectionKey).Get<AppearanceSettings>();
-        AppTheme.Apply(AppTheme.Parse(appearance.Theme), appearance.AccentColor);
+        AppTheme.Apply(AppTheme.Parse(appearance.Theme), appearance.AccentColor, AppTheme.ParseStyle(appearance.Style));
 
         // Before anything starts, so the copy that is about to quit never captures or takes the hotkey.
         _elevation = new Win32Elevation();

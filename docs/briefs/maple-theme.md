@@ -1,5 +1,7 @@
 # MapleStory theme
 
+> **Removed 2026-12-18:** the MapleStory looks were dropped for the Dark / Light / Warm themes and a separate UI style, see [compact-style-and-themes.md](compact-style-and-themes.md). Kept for the history of the theme mechanism.
+
 - **Goal:** let players make the app's windows look like the game's own settings window, so the overlay feels part of the game.
 - **Approach:** a second and third theme beside the current dark one, picked on the General page's Appearance card. Each theme is its own resource dictionary with the same brush and style keys as `Theme/Theme.xaml`, so feature pages need no theme-specific code. The look is drawn in XAML (shapes, gradients, colours, a bold sans-serif such as Arial); no game images or fonts are copied or shipped. Choosing a theme swaps the dictionary and reopens the open app windows on the same page.
 - **Scope:**

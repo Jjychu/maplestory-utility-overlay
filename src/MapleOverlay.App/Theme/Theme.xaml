@@ -1,10 +1,8 @@
-<!-- The app's one dark theme. Feature pages refer to these keys with DynamicResource, so they work without it too. -->
+<!-- The app's dark theme (the base; Light and Warm replace the brushes at run time). Feature pages refer to these keys with DynamicResource, so they work without it too. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- AppTheme.Palette replaces these brushes at run time; keep the two in step. -->
-    <SolidColorBrush x:Key="Theme.Frame" Color="#17191E" />
-    <SolidColorBrush x:Key="Theme.Title" Color="#E8E9EC" />
     <SolidColorBrush x:Key="Theme.Bg" Color="#17191E" />
     <SolidColorBrush x:Key="Theme.Panel" Color="#1E2128" />
     <SolidColorBrush x:Key="Theme.Card" Color="#22262E" />
@@ -13,7 +11,7 @@
     <SolidColorBrush x:Key="Theme.Hover" Color="#2C313B" />
     <SolidColorBrush x:Key="Theme.Text" Color="#E8E9EC" />
     <SolidColorBrush x:Key="Theme.Muted" Color="#A2A8B5" />
-    <!-- Greyed-out text on a button (Muted on the dark theme; lighter on the MapleStory looks' grey buttons). -->
+    <!-- Greyed-out text on a button (the same as Muted today). -->
     <SolidColorBrush x:Key="Theme.ButtonMuted" Color="#A2A8B5" />
     <SolidColorBrush x:Key="Theme.Accent" Color="#F28C28" />
     <SolidColorBrush x:Key="Theme.AccentText" Color="#1A1205" />
@@ -33,7 +31,7 @@
     </Style>
 
 
-    <!-- The settings window's parts; MapleStyles.xaml draws them in the game's style. -->
+    <!-- The settings window's parts. -->
     <Style x:Key="Sidebar" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource Theme.Panel}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Theme.Line}" />
@@ -42,10 +40,6 @@
 
     <Style x:Key="PagePanel" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource Theme.Bg}" />
-    </Style>
-
-    <Style x:Key="WindowTitle" TargetType="TextBlock">
-        <Setter Property="Visibility" Value="Collapsed" />
     </Style>
 
     <!-- One page in the window's sidebar: an optional group heading, the title and the feature's switch. -->
@@ -57,8 +51,10 @@
                     <StackPanel>
                         <TextBlock x:Name="Group" Text="{Binding Group}" FontSize="11" Margin="8,10,0,3"
                                    Foreground="{DynamicResource Theme.Muted}" />
-                        <Border x:Name="Row" Padding="10,6" CornerRadius="8" Background="Transparent">
+                        <Border x:Name="Row" Padding="10,6" CornerRadius="6" Background="Transparent">
                             <DockPanel>
+                                <Border x:Name="Mark" DockPanel.Dock="Left" Width="3" Margin="-6,-2,6,-2" CornerRadius="2"
+                                        Background="{DynamicResource Theme.Accent}" Visibility="Hidden" />
                                 <CheckBox x:Name="Toggle" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
                                           IsChecked="{Binding Switch.IsOn}" ToolTip="Turn this feature on or off" />
                                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
@@ -76,7 +72,8 @@
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.AccentSoft}" />
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -107,8 +104,8 @@
     <!-- Buttons -->
     <Style TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Theme.Control}" />
+        <Setter Property="Background" Value="{DynamicResource Theme.Hover}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="10,3" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -116,14 +113,13 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Box" Property="Opacity" Value="0.85" />
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Muted}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Control}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
@@ -145,11 +141,12 @@
 
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="{DynamicResource Theme.Danger}" />
-        <Setter Property="BorderBrush" Value="#A3423C" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
     <!-- A button that looks like text or an icon. -->
     <Style x:Key="Plain" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Padding" Value="4,2" />
     </Style>
