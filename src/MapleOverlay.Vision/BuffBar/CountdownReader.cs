@@ -34,7 +34,7 @@ public sealed class CountdownReader
     /// </summary>
     private const float DigitLevel = 0.5f;
 
-    private static readonly ConcurrentDictionary<int, ScaledGlyphs> Cache = new();
+    private static readonly ConcurrentDictionary<(int Size, IReadOnlyList<(char, string[])> Font), ScaledGlyphs> Cache = new();
 
     /// <summary>How many pixels past each side of an icon of this size <see cref="Read"/> looks.</summary>
     internal static int SideReach(int iconSize) => (int)Math.Ceiling(2 * (iconSize / (float)CountdownGlyphs.BaseIconSize));
@@ -63,7 +63,8 @@ public sealed class CountdownReader
     {
         layout ??= CountdownLayout.Centered;
         var digitsTop = layout.DigitsTop;
-        var glyphs = Cache.GetOrAdd(iconSize, size => new ScaledGlyphs(size));
+        var font = layout.Font;
+        var glyphs = Cache.GetOrAdd((iconSize, font), key => new ScaledGlyphs(key.Size, key.Font));
         var scale = glyphs.Scale;
 
         // The rows the text and its outline can be in (a calibrated box may be 2 px off at 1x), one icon wide.
@@ -75,7 +76,7 @@ public sealed class CountdownReader
         var left = Math.Max(0, iconX - margin);
         var top = Math.Max(0, iconY + (int)Math.Floor((digitsTop - 3) * scale) - pad);
         var right = Math.Min(frameWidth, iconX + iconSize + margin);
-        var bottom = Math.Min(frameHeight, iconY + (int)Math.Ceiling((digitsTop + CountdownGlyphs.Height + 3) * scale) + pad);
+        var bottom = Math.Min(frameHeight, iconY + (int)Math.Ceiling((digitsTop + layout.DigitHeight + 3) * scale) + pad);
         var width = right - left;
         var height = bottom - top;
         if (width <= 0 || height <= 0)
@@ -109,7 +110,7 @@ public sealed class CountdownReader
             // grid, where it costs about what it does at 32 px. Measured on the golden screenshots (Release), one search fell
             // from 4-7 ms to under 1 ms at 64 px and from 16-24 ms to under 1 ms at 60 px; every countdown there reads the same.
             var small = Reduce(width, height, iconX - left, iconY - top, scale);
-            _result = Parse(Find(Cache.GetOrAdd(CountdownGlyphs.BaseIconSize, size => new ScaledGlyphs(size)), _small, small.Width, small.Height),
+            _result = Parse(Find(Cache.GetOrAdd((CountdownGlyphs.BaseIconSize, font), key => new ScaledGlyphs(key.Size, key.Font)), _small, small.Width, small.Height),
                 small.IconCentre, 1f, layout);
             return _result;
         }
@@ -323,7 +324,7 @@ public sealed class CountdownReader
         Span<char> text = stackalloc char[chain.Count];
         for (var i = 0; i < chain.Count; i++)
         {
-            if (i > 0 && chain[i].Left - chain[i - 1].Right > 3.5f * scale)
+            if (i > 0 && chain[i].Left - chain[i - 1].Right > layout.MaxGap * scale)
             {
                 return null;
             }
@@ -351,7 +352,7 @@ public sealed class CountdownReader
     /// <summary>Every glyph resampled for one icon size.</summary>
     private sealed class ScaledGlyphs
     {
-        public ScaledGlyphs(int iconSize)
+        public ScaledGlyphs(int iconSize, IReadOnlyList<(char Character, string[] Rows)> font)
         {
             Scale = iconSize / (float)CountdownGlyphs.BaseIconSize;
 
@@ -359,7 +360,7 @@ public sealed class CountdownReader
             // on where the glyph falls between screen pixels.
             var whole = Math.Abs(Scale - MathF.Round(Scale)) < 0.01f;
             Phases = whole ? 1 : 2;
-            All = [.. CountdownGlyphs.All.Select(g => new ScaledGlyph(g.Character, g.Rows, Scale, Phases, whole))];
+            All = [.. font.Select(g => new ScaledGlyph(g.Character, g.Rows, Scale, Phases, whole))];
             MinHeight = All.SelectMany(g => g.Shapes).Min(s => s.Height);
         }
 

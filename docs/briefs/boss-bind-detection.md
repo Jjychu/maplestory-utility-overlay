@@ -1,6 +1,6 @@
 # Boss bind detection
 
-Designed 2026-12-18. Built against synthetic frames; not yet checked in game and not yet calibrated on real frames (see Open questions).
+Designed 2026-12-18. Built, then matched and read on the maintainer's real 720p frames (fixtures 37-45); not yet checked in game.
 
 - **Goal:** warn the player before a boss's bind debuff ends, so they can get ready to move or attack the moment it is off.
 - **Approach:**
@@ -19,10 +19,9 @@ Designed 2026-12-18. Built against synthetic frames; not yet checked in game and
   - With a bar on a frame and the calibrated icon under it (synthetic frames at 1x and 2x scale), `BossBindAppeared` is published and its time left is read; with the icon gone for a few frames, `BossBindEnded`; with no bar, nothing is searched.
   - A bar lost for a moment while the icon shows doesn't end the bind at once.
   - The module alerts once per chosen time and once at the end, per alert kind only if that kind is on; a time that is already past when the icon is first read is skipped, not alerted late.
-  - Detector cost in a Release build is under 1 ms a frame during a fight (measured: 0.17 ms at 720p, 0.72 ms at 1440p) and nothing without a bar.
+  - Detector cost in a Release build is under 1 ms a frame during a fight (measured: 0.18 ms at 720p, 0.8-1.0 ms at 1440p) and nothing without a bar.
   - The page is off by default; its settings load and save globally.
-- **Open questions (need the maintainer's frames):**
-  1. Where exactly the icon sits (the search box is a generous guess: under the bar's left half, from the strip bottom down about 80 px at 1x).
-  2. Whether the game shows a countdown number on it, in what font and size relative to the icon.
-  3. Whether the icon flashes or dims when about to end (which would hide it from the matcher).
-  4. The matcher thresholds (the buff bar's 0.75 appear and 0.6 stay are used for now).
+- **Open questions (answered by the maintainer's frames, 2026-12-18):**
+  1. Where the icon sits: in a row of debuff icons right of the HP % box, under the bar's left end (inside the search box).
+  2. A number shows in the icon's lower left, in its own font; it disappears at 2 and the icon then flashes until the bind ends.
+  3. Still open: the flash's exact length, whether it drops the match, and the 0.5 s end-time bias; settle them in game with `docs/manual-tests/boss-bind.md`.

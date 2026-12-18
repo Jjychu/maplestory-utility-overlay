@@ -96,3 +96,17 @@ The buff bars in 01-28 carry countdowns from `9` to `9:19` at every size above; 
 | # | File | Size | Notes |
 |---|------|------|-------|
 | 29 | `29_720p_all-seconds_buff-timers.png` | 720p | all-seconds setting: `116` and `7` in buff favorites, `26` in the buff bar. Everything outside those two areas is painted grey. Arrived as a lossy WebP and was converted to PNG, so it is not pixel-exact like the others |
+
+## Boss bind
+
+37-45 are 720p frames of one Hard practice run with a row of debuff icons under the boss HP bar (the first, blue, is a bind). Only the top 80 rows are kept; the rest is black. The icons are 32 px, the first at x 279, y 20, side by side.
+
+| # | File | Notes |
+|---|------|-------|
+| 37 | `37_720p_boss-bind_12.png` | blue bind `12`; then `37`, `99`, an icon without a number, `28` |
+| 38 | `38_720p_boss-bind_10.png` | bind `10`; `35`, `96`, `26` |
+| 39 | `39_720p_boss-bind_7.png` | bind `7`; `32`, `94`, `23` |
+| 40 | `40_720p_boss-bind_5.png` | bind `5`; `30`, `91`, `21` |
+| 41 | `41_720p_boss-bind_3.png` | bind `3`; `28`, `89`, `18` |
+| 42-43 | `42_..._none-flash-a.png`, `43_..._none-flash-b.png` | the bind icon with no number (it goes at 2, then the icon flashes); `26`/`24`, `87`/`86`, `17`/`15` |
+| 44-45 | `44_..._gone.png`, `45_..._gone-later.png` | the bind gone; the row moved left: `22`, `83`, `13` and `19`, `80`, `9` |

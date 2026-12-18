@@ -169,8 +169,7 @@ public class BossBindDetectorTests
 
     private static void DrawNumber(byte[] bgra, int size, int scale, string text)
     {
-        var glyphs = text.Select(c => CountdownGlyphs.All.Single(g => g.Character == c).Rows).ToArray();
-        var ink = glyphs.Sum(g => g[0].Length) + 2 * (glyphs.Length - 1);
+        var glyphs = text.Select(c => CountdownGlyphs.Debuff.Single(g => g.Character == c).Rows).ToArray();
         var x = 2; // the number starts at the icon's left edge, in its lower left corner
         foreach (var rows in glyphs)
         {
@@ -198,7 +197,7 @@ public class BossBindDetectorTests
                     }
                 }
             }
-            x += rows[0].Length + 2;
+            x += rows[0].Length + 4;
         }
     }
 
