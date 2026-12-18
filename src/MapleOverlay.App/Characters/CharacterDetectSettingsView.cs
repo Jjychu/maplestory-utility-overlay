@@ -61,7 +61,7 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         };
         Feedback.SelectionChanged += (_, _) => Change(s => s.Feedback = Feedback.SelectedIndex == 0 ? DetectFeedback.Banner : DetectFeedback.Nothing);
         Children.Add(Feedback);
-        Children.Add(SettingsUi.Note("The banner uses the Banners page's position and time."));
+        Children.Add(SettingsUi.Note("The banner has its own spot: move it with Edit layout."));
 
         var inside = new StackPanel();
         inside.Children.Add(SettingsUi.Note(

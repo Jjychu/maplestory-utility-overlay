@@ -42,18 +42,28 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public IBannerService BurstBanner => _burstBanner ?? Banner;
 
+    private IBannerService? _characterBanner;
+
+    /// <summary>The character detection note's banner: its own spot (edit layout) and fixed time and size, no settings.</summary>
+    public IBannerService CharacterBanner => _characterBanner ?? Banner;
+
     public IFlashService Flash { get; } = flash ?? throw new ArgumentNullException(nameof(flash));
 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
 
-    private Func<object>? _bannerCard;
+    private Func<BannerKind, object>? _bannerCard;
     private Func<IGlowDefaultsChoice?, Action<GlowSetting>?, object>? _glowCard;
     private Func<IDefaultsSnapshot>? _snapshot;
 
     /// <summary>Starts edit layout (the banner card's "Edit"); set by the App.</summary>
     public Action? EditLayoutRequested { get; set; }
 
-    public object? CreateBannerSettingsView() => _bannerCard?.Invoke();
+    /// <summary>The skill notifier's banner card (the first of <see cref="CreateBannerCards"/>).</summary>
+    public object? CreateBannerSettingsView() => _bannerCard?.Invoke(BannerKind.Skill);
+
+    /// <summary>The Banners page's cards, one per source: Skill notifier, Summons, Burst and Mini burst.</summary>
+    public IReadOnlyList<System.Windows.Controls.Expander> CreateBannerCards() =>
+        _bannerCard is null ? [] : [.. new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst }.Select(k => (System.Windows.Controls.Expander)_bannerCard(k))];
 
     public object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) =>
         _glowCard?.Invoke(skillDefaults, applyToAll);
@@ -80,6 +90,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The summon banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
     public IEditLayoutItem? SummonBannerEditItem { get; private init; }
 
+    /// <summary>The character detection banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
+    public IEditLayoutItem? CharacterBannerEditItem { get; private init; }
+
     /// <summary>The burst and mini burst banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
     public IEditLayoutItem? BurstBannerEditItem { get; private init; }
 
@@ -101,10 +114,31 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         var bannerPosition = new BannerPosition(settings, layout);
         // Just below the middle until dragged; the skill banner starts just above it.
         var summonPosition = new BannerPosition(
-            settings, layout, BannerPosition.SummonLayoutKey, BannerPlacement.BelowCenter);
+            settings, layout, BannerPosition.SummonLayoutKey, BannerPlacement.BelowCenter, BannerKind.Summon);
         // At the top, away from the two others, until dragged.
         var burstPosition = new BannerPosition(
-            settings, layout, BannerPosition.BurstLayoutKey, BannerPlacement.TopCenter);
+            settings, layout, BannerPosition.BurstLayoutKey, BannerPlacement.TopCenter, BannerKind.Burst);
+        // Low in the middle, clear of the others, until dragged.
+        var characterPosition = new BannerPosition(
+            settings, layout, BannerPosition.CharacterLayoutKey, BannerPlacement.BottomCenter, BannerKind.Character);
+        // First load after banners got settings per source: the summon and burst banners start from the shared values.
+        var saved = settings.Get<AlertSettings>();
+        var split = saved.SplitBannerSources();
+        // A banner the player already dragged is on its custom spot (the card shows that).
+        if (saved.SummonBanner.Placement is null && layout.TryGetPosition(BannerPosition.SummonLayoutKey, default) is not null)
+        {
+            saved.SummonBanner.Placement = BannerPlacement.Custom;
+            split = true;
+        }
+        if (saved.BurstBanner.Placement is null && layout.TryGetPosition(BannerPosition.BurstLayoutKey, default) is not null)
+        {
+            saved.BurstBanner.Placement = BannerPlacement.Custom;
+            split = true;
+        }
+        if (split)
+        {
+            settings.Set(saved);
+        }
         var flash = new FlashService(settings, Area, dispatcher, gameFocus);
         gameWindow.Changed += (_, _) => flash.AreaChanged();
         var services = new AlertServices(
@@ -115,12 +149,18 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             BannerEditItem = new BannerEditItem(bannerPosition),
             SummonBannerEditItem = new BannerEditItem(summonPosition, "Summon banner", "Summon ending"),
             BurstBannerEditItem = new BannerEditItem(burstPosition, "Burst banner", "Burst ready"),
+            CharacterBannerEditItem = new BannerEditItem(characterPosition, "Character detection banner", "Switched to your character"),
         };
         services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus, BannerKind.Burst);
+        services._characterBanner = new BannerService(settings, Area, dispatcher, characterPosition, gameFocus, BannerKind.Character);
         services._summonBanner = new BannerService(settings, Area, dispatcher, summonPosition, gameFocus, BannerKind.Summon);
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
-        services._bannerCard = () => new BannerSettingsCard(settings, services.Banner, () => services.EditLayoutRequested?.Invoke());
+        services._bannerCard = kind => new BannerSettingsCard(
+            settings,
+            kind switch { BannerKind.Summon => services.SummonBanner, BannerKind.Burst => services.BurstBanner, _ => services.Banner },
+            () => services.EditLayoutRequested?.Invoke(),
+            kind);
         services._glowCard = (skillDefaults, applyToAll) => new GlowSettingsCard(
             settings, services.Flash, () => TestGlowTarget(Area()), skillDefaults, applyToAll);
         services._snapshot = () => new AlertSnapshot(settings);

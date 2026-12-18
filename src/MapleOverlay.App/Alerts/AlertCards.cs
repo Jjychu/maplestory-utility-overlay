@@ -166,73 +166,158 @@ internal sealed class BannerSettingsCard : AlertCard
         new(BannerRepeat.Replace, "Replace (one banner)"),
     ];
 
-    private const string TestText = "Skill ready: this is a test alert";
+    private readonly BannerKind _kind;
 
+    /// <summary>The card's title: the banner source it sets.</summary>
+    internal static string TitleOf(BannerKind kind) => kind switch
+    {
+        BannerKind.Summon => "Summons",
+        BannerKind.Burst => "Burst / Mini burst",
+        _ => "Skill Notifier",
+    };
+
+    /// <param name="banner">The source's banner, used by the Test buttons.</param>
     /// <param name="editLayout">Starts edit layout, where the banner is dragged.</param>
-    public BannerSettingsCard(ISettingsSection settings, IBannerService banner, Action editLayout)
-        : base(settings, "Banner", () => banner.Show(TestText))
+    /// <param name="kind">Which source this card sets: the skill banner (the default), the summon banner or the Burst / Mini burst banner.</param>
+    public BannerSettingsCard(ISettingsSection settings, IBannerService banner, Action editLayout, BannerKind kind = BannerKind.Skill)
+        : base(settings, TitleOf(kind), () => banner.Show(TestTextFor(kind)))
     {
         ArgumentNullException.ThrowIfNull(editLayout);
+        _kind = kind;
+        var skill = kind == BannerKind.Skill;
 
         Placement = new ComboBox
         {
             ItemsSource = Enum.GetValues<BannerPlacement>(),
             ToolTip = "A spot in the game window. Custom is where you dragged it with Edit.",
         };
-        Placement.SelectionChanged += (_, _) => Save(s => s.BannerPlacement = Placement.SelectedItem is BannerPlacement p ? p : s.BannerPlacement);
+        Placement.SelectionChanged += (_, _) =>
+        {
+            if (Placement.SelectedItem is BannerPlacement p)
+            {
+                Save(s => SetPlacement(s, p));
+            }
+        };
         Edit = SettingsUi.Button("Edit", editLayout, "Drag the banner over the game.");
         Edit.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(Edit, Dock.Right);
         var placementRow = new DockPanel { Children = { Edit, Placement } };
 
         BannerSeconds = Slider(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
-        BannerSeconds.Rested(() => Save(s => s.BannerSeconds = BannerSeconds.Value), () => Loading);
+        BannerSeconds.Rested(() => Save(s => SetSeconds(s, BannerSeconds.Value)), () => Loading);
 
-        CombineBox = Choice(CombineChoices, "What happens when a banner for another skill appears while one is showing.");
-        CombineBox.SelectionChanged += (_, _) => Save(s => s.BannerCombine = CombineBox.SelectedValue is BannerCombine c ? c : s.BannerCombine);
+        CombineBox = Choice(CombineChoices, skill
+            ? "What happens when a banner for another skill appears while one is showing."
+            : "What happens when a banner appears while another of this source is showing.");
+        CombineBox.SelectionChanged += (_, _) =>
+        {
+            if (CombineBox.SelectedValue is BannerCombine c)
+            {
+                Save(s => SetCombine(s, c));
+            }
+        };
         RepeatBox = Choice(
             RepeatChoices,
             "What a skill's banner does when the same skill is ready again while it still shows. Each repeat restarts the banner's time. "
             + "Sideways overlap and Counter are experimental: very quick skill resets can't be detected.");
         RepeatBox.SelectionChanged += (_, _) => Save(s => s.BannerRepeat = RepeatBox.SelectedValue is BannerRepeat r ? r : s.BannerRepeat);
 
-        BurstCombineBox = Choice(CombineChoices, "What happens when Burst and Mini burst banners show together.");
-        BurstCombineBox.SelectionChanged += (_, _) =>
-            Save(s => s.BurstBannerCombine = BurstCombineBox.SelectedValue is BannerCombine c ? c : s.BurstBannerCombine);
-
-        TestSeveral = SettingsUi.Button("Test 3 skill banners", () => ShowSeveral(banner, sameSkill: false), "Skill banners only; there is no test for the Burst and Mini burst banner.");
-        TestRepeat = SettingsUi.Button("Test skill repeat", () => ShowSeveral(banner, sameSkill: true), "Skill banners only; there is no test for the Burst and Mini burst banner.");
         var defaults = new AlertSettings();
+        TestSeveral = SettingsUi.Button("Test 3 skill banners", () => ShowSeveral(banner, sameSkill: false), "Shows three test banners to see how they combine.");
+        TestRepeat = SettingsUi.Button("Test skill repeat", () => ShowSeveral(banner, sameSkill: true), "Shows the same test skill three times, to see how a repeat shows.");
+        if (!skill)
+        {
+            TestSeveral.Content = "Test 3 banners";
+        }
         Reset = SettingsUi.Button(
             "Reset banner",
             () => ResetTo(s =>
             {
-                s.BannerPlacement = defaults.BannerPlacement;
-                s.BannerCombine = defaults.BannerCombine;
-                s.BannerRepeat = defaults.BannerRepeat;
-                s.BurstBannerCombine = defaults.BurstBannerCombine;
-                s.BannerSeconds = defaults.BannerSeconds;
+                if (skill)
+                {
+                    s.BannerPlacement = defaults.BannerPlacement;
+                    s.BannerCombine = defaults.BannerCombine;
+                    s.BannerRepeat = defaults.BannerRepeat;
+                    s.BannerSeconds = defaults.BannerSeconds;
+                }
+                else
+                {
+                    s.SplitBannerSources();
+                    var source = SourceOf(s);
+                    source.Placement = null;
+                    source.Combine = kind == BannerKind.Burst ? BannerCombine.OnTop : BannerCombine.Stacked;
+                    source.Seconds = defaults.BannerSeconds;
+                }
             }),
             "The choices here go back to their defaults. The spot you dragged the banner to (Custom) and its size stay saved.");
 
         var preview = BannerService.BuildPreview(BannerMetrics.For(720));
         preview.HorizontalAlignment = HorizontalAlignment.Center;
         preview.VerticalAlignment = VerticalAlignment.Center;
-        Content = new StackPanel
+        var children = new List<UIElement>
         {
-            Children =
-            {
-                PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
-                LabelRow("Skill banner position", placementRow),
-                SliderRow("Time (all banners)", BannerSeconds, Seconds, out var secondsValue),
-                SettingsUi.Label("Skills: when several banners show"), CombineBox,
-                SettingsUi.Label("Skills: when the same skill is ready again"), RepeatBox,
-                SettingsUi.Label("Burst and Mini burst: when both show"), BurstCombineBox,
-                SettingsUi.Buttons(TestSeveral, TestRepeat, Reset),
-            },
+            PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
+            LabelRow("Position", placementRow),
+            SliderRow("Time", BannerSeconds, Seconds, out var secondsValue),
+            SettingsUi.Label("When several banners show"), CombineBox,
         };
+        if (skill)
+        {
+            children.Add(SettingsUi.Label("When the same skill is ready again"));
+            children.Add(RepeatBox);
+        }
+        children.Add(SettingsUi.Buttons(skill ? [TestSeveral, TestRepeat, Reset] : [TestSeveral, Reset]));
+        var content = new StackPanel();
+        foreach (var child in children)
+        {
+            content.Children.Add(child);
+        }
+        Content = content;
         BannerSecondsValue = secondsValue;
         Reload();
+    }
+
+    private static string TestTextFor(BannerKind kind) => kind switch
+    {
+        BannerKind.Summon => "Summon ending in 5s: this is a test alert",
+        BannerKind.Burst => "Burst ready: this is a test alert",
+        _ => "Skill ready: this is a test alert",
+    };
+
+    /// <summary>This card's source: the summon or burst settings (the skill banner keeps the flat ones).</summary>
+    private BannerSourceSettings SourceOf(AlertSettings s) => _kind == BannerKind.Burst ? s.BurstBanner : s.SummonBanner;
+
+    private void SetPlacement(AlertSettings s, BannerPlacement value)
+    {
+        if (_kind == BannerKind.Skill)
+        {
+            s.BannerPlacement = value;
+            return;
+        }
+        s.SplitBannerSources();
+        SourceOf(s).Placement = value;
+    }
+
+    private void SetSeconds(AlertSettings s, double value)
+    {
+        if (_kind == BannerKind.Skill)
+        {
+            s.BannerSeconds = value;
+            return;
+        }
+        s.SplitBannerSources();
+        SourceOf(s).Seconds = value;
+    }
+
+    private void SetCombine(AlertSettings s, BannerCombine value)
+    {
+        if (_kind == BannerKind.Skill)
+        {
+            s.BannerCombine = value;
+            return;
+        }
+        s.SplitBannerSources();
+        SourceOf(s).Combine = value;
     }
 
     internal ComboBox Placement { get; }
@@ -249,26 +334,30 @@ internal sealed class BannerSettingsCard : AlertCard
 
     internal ComboBox RepeatBox { get; }
 
-    internal ComboBox BurstCombineBox { get; }
-
-
     internal Button TestSeveral { get; }
 
     internal Button TestRepeat { get; }
 
     internal Button Reset { get; }
 
+    /// <summary>The placement shown: the source's pick, or where the banner sits until one is picked.</summary>
+    private BannerPlacement PlacementOf(AlertSettings value) => _kind switch
+    {
+        BannerKind.Skill => value.BannerPlacement,
+        BannerKind.Burst => value.BurstBanner.Placement ?? BannerPlacement.TopCenter,
+        _ => value.SummonBanner.Placement ?? BannerPlacement.BelowCenter,
+    };
+
     protected override void Load(AlertSettings value)
     {
-        Placement.SelectedItem = value.BannerPlacement;
-        CombineBox.SelectedValue = value.BannerCombine;
+        Placement.SelectedItem = PlacementOf(value);
+        CombineBox.SelectedValue = _kind switch { BannerKind.Skill => value.BannerCombine, _ => SourceOf(value).Combine };
         RepeatBox.SelectedValue = value.BannerRepeat;
-        BurstCombineBox.SelectedValue = value.BurstBannerCombine;
-        BannerSeconds.Value = value.BannerSeconds;
+        BannerSeconds.Value = _kind switch { BannerKind.Skill => value.BannerSeconds, _ => SourceOf(value).Seconds };
     }
 
     protected override void Describe(AlertSettings value) =>
-        Summary.Text = $"{Spaced(value.BannerPlacement.ToString())}, {Seconds(value.BannerSeconds)}";
+        Summary.Text = $"{Spaced(PlacementOf(value).ToString())}, {Seconds(_kind == BannerKind.Skill ? value.BannerSeconds : SourceOf(value).Seconds)}";
 
     /// <summary>"TopCenter" as "Top center".</summary>
     private static string Spaced(string name) =>

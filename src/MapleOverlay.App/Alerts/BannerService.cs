@@ -33,6 +33,9 @@ internal enum BannerKind
     Skill,
     Burst,
     Summon,
+
+    /// <summary>The character detection note: no settings of its own, fixed time and look.</summary>
+    Character,
 }
 
 internal sealed class BannerService : IBannerService, IDisposable
@@ -51,18 +54,30 @@ internal sealed class BannerService : IBannerService, IDisposable
     private readonly FocusLossTrigger _focusLoss;
     private readonly BannerKind _kind;
 
+    /// <summary>How long the character detection note stays: it is longer text than a skill banner, and has no setting.</summary>
+    internal const double CharacterSeconds = 3;
+
     private BannerCombine CombineOf(AlertSettings s) => _kind switch
     {
-        BannerKind.Burst => s.BurstBannerCombine,
-        BannerKind.Summon => BannerCombine.Stacked,
+        BannerKind.Burst => s.BurstBanner.Combine,
+        BannerKind.Summon => s.SummonBanner.Combine,
+        BannerKind.Character => BannerCombine.OnTop,
         _ => s.BannerCombine,
     };
 
-    /// <summary>The Burst and Mini burst banner and the summon banner always replace themselves: one banner each.</summary>
+    private double SecondsOf(AlertSettings s) => _kind switch
+    {
+        BannerKind.Burst => s.BurstBanner.Seconds,
+        BannerKind.Summon => s.SummonBanner.Seconds,
+        BannerKind.Character => CharacterSeconds,
+        _ => s.BannerSeconds,
+    };
+
+    /// <summary>The other banners always replace themselves: one banner each.</summary>
     private BannerRepeat RepeatOf(AlertSettings s) => _kind == BannerKind.Skill ? s.BannerRepeat : BannerRepeat.Replace;
 
     /// <param name="focus">Whether the game is focused (null: banners ignore focus).</param>
-    /// <param name="kind">Which banner this is: the Burst and Mini burst banner has its own choice of how banners combine and the summon banner is always stacked; both always replace a repeat (one banner).</param>
+    /// <param name="kind">Which banner this is: each source reads its own time and combine choice; all but the skill banner replace a repeat (one banner), and the character detection banner has fixed values.</param>
     public BannerService(ISettingsSection settings, Func<PixelRect> area, Dispatcher dispatcher, BannerPosition position, IGameFocus? focus = null, BannerKind kind = BannerKind.Skill)
     {
         _kind = kind;
@@ -190,7 +205,7 @@ internal sealed class BannerService : IBannerService, IDisposable
                 FadeAwayGroup(other);
             }
         }
-        shown.Timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(current.BannerSeconds) };
+        shown.Timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(SecondsOf(current)) };
         shown.Timer.Tick += (_, _) => Expire(shown);
         shown.Timer.Start();
         Relayout();

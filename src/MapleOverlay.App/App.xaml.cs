@@ -196,7 +196,7 @@ public partial class App : Application
             }
         }, title => ShowSettings(title));
         IEditLayoutItem[] bannerItems =
-            [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem }.OfType<IEditLayoutItem>()];
+            [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
             bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions));
         var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings);
@@ -376,9 +376,9 @@ public partial class App : Application
             Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
         };
         var app = new List<SettingsPage> { new(GeneralSettingsView.Title, GeneralPage()) { Group = "App" } };
-        if (_alerts?.CreateBannerSettingsView() is System.Windows.Controls.Expander banner)
+        if (_alerts?.CreateBannerCards() is { Count: > 0 } banners)
         {
-            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView(banner)));
+            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView([.. banners])));
         }
         app.Add(new SettingsPage(BossFightsPageView.Title, BossFightsPage()));
         return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];
@@ -603,7 +603,7 @@ public partial class App : Application
             }
             if (_gameWindow!.State.CanOverlay)
             {
-                _alerts?.Banner.Show(message);
+                _alerts?.CharacterBanner.Show(message);
             }
             else if (_settingsWindow?.IsActive == true)
             {
