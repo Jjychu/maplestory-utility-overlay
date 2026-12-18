@@ -146,7 +146,7 @@
                                     </DockPanel>
                                     <DockPanel Margin="0,4,0,0" Visibility="{Binding IsClassSummon, Converter={StaticResource Visible}}">
                                         <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding OnlyInBossFights}"
-                                                  ToolTip="Warnings, the countdown and the glow when ready only go off while the boss HP bar is on screen. The Test button ignores this." />
+                                                  ToolTip="Warnings, the countdown and the glow when ready only go off while the boss HP bar is on screen. What counts as a boss fight: App &gt; Boss fights. The Test button ignores this." />
                                         <TextBlock Text="Only in boss fights" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <DockPanel Margin="0,4,0,0">

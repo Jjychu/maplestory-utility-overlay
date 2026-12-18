@@ -46,9 +46,15 @@ public class SettingsLayoutTests
                 new CalibrationPromptSettingsView(prompt),
                 new UpdatesSettingsView(new InMemorySettingsSection("updates"), ReleaseVersion.Parse("1.0.0")),
                 new QuickMenuSettingsView(new InMemorySettingsSection(QuickMenuSettings.SectionKey), new Win32Elevation()),
-                new Troubleshooting(() => false, _ => { }, () => { }, () => { }),
-                bossFights: new BossFightSettingsView(new InMemorySettingsSection(BossFightSettings.SectionKey))));
+                new Troubleshooting(() => false, _ => { }, () => { }, () => { })));
         });
+    }
+
+    [Fact]
+    public void Boss_fights_page_fits_the_narrowest_window()
+    {
+        StaThread.Run(() => AssertFits(new BossFightsPageView(
+            new BossFightSettingsView(new InMemorySettingsSection(BossFightSettings.SectionKey)))));
     }
 
     [Fact]

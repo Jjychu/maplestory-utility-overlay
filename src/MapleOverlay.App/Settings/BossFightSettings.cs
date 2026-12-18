@@ -19,7 +19,27 @@ internal sealed class BossFightSettings
         EndAfterSeconds, BossFightTracker.MinEndAfter.TotalSeconds, BossFightTracker.MaxEndAfter.TotalSeconds));
 }
 
-/// <summary>The "Boss fights" card on the General page: how long after the bar goes the fight ends.</summary>
+/// <summary>The "Boss fights" page under App: what counts as a boss fight, and the card with how long after the bar goes it ends.</summary>
+internal sealed class BossFightsPageView : StackPanel
+{
+    public const string Title = "Boss fights";
+
+    public BossFightsPageView(BossFightSettingsView settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        Margin = new Thickness(4);
+        Children.Add(SettingsUi.Title(Title));
+        var note = SettingsUi.Note(
+            "A boss fight starts when the boss HP bar has been on screen for about half a second. It ends once the bar has been gone for the time below. "
+            + "Cutscenes between phases don't count as a gap, because the game's UI is hidden then. "
+            + "The \"Only in boss fights\" switches on the Skill notifier, Fatal and Summons pages use this.");
+        note.Margin = new Thickness(note.Margin.Left, note.Margin.Top, note.Margin.Right, note.Margin.Bottom + 8);
+        Children.Add(note);
+        Children.Add(SettingsUi.Card("Fight ends", settings));
+    }
+}
+
+/// <summary>The card on the Boss fights page: how long after the bar goes the fight ends.</summary>
 internal sealed class BossFightSettingsView : StackPanel
 {
     public BossFightSettingsView(ISettingsSection settings, Action<TimeSpan>? changed = null)
@@ -56,9 +76,6 @@ internal sealed class BossFightSettingsView : StackPanel
         row.Children.Add(EndAfter);
         row.ToolTip = ToolTipText;
         Children.Add(row);
-        Children.Add(SettingsUi.Note(
-            "A fight starts when a boss HP bar shows at the top of the screen, and ends once the bar has been gone this long. "
-            + "Cutscenes between phases (no game UI) don't count. Used by Fatal's \"Boss fights\" choice and the skill notifier's \"Only in boss fights\"."));
     }
 
     public const string ToolTipText =

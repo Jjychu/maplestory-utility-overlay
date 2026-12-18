@@ -61,7 +61,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
         new(FatalDisplayMode.AlwaysOn, "Always"),
         new(FatalDisplayMode.HideWhenStopped, "While active"),
         new(FatalDisplayMode.BossFightsOnly, "Boss fights",
-            "Only while a boss HP bar is on screen. How long after the bar goes the fight ends: General > Boss fights."),
+            "Only while a boss HP bar is on screen. How long after the bar goes the fight ends: App > Boss fights."),
     ];
 
     public event PropertyChangedEventHandler? PropertyChanged;
