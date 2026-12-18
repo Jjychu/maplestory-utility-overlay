@@ -359,8 +359,7 @@ public partial class App : Application
             Settings!.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>().Describe());
     }
 
-    /// <summary>The window's pages: Home, the features with their switches, then General and Banners under App.</summary>
-    /// <summary>The window's pages: Home, the features with their switches, then the App pages: General and Boss fights.</summary>
+    /// <summary>The window's pages: Home, the features with their switches, then the App pages: General, Banners and Boss fights.</summary>
     private IReadOnlyList<SettingsPage> Pages()
     {
         var home = new HomeView(HomeState, new HomeActions(
@@ -381,9 +380,8 @@ public partial class App : Application
         {
             app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView(banner)));
         }
+        app.Add(new SettingsPage(BossFightsPageView.Title, BossFightsPage()));
         return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];
-        return [new SettingsPage(HomeTitle, home), detection, .. features, new SettingsPage(GeneralSettingsView.Title, GeneralPage()) { Group = "App" },
-            new SettingsPage(BossFightsPageView.Title, BossFightsPage())];
     }
 
     private GeneralSettingsView GeneralPage()
