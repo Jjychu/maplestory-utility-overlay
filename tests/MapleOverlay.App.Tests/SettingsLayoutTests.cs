@@ -46,9 +46,15 @@ public class SettingsLayoutTests
                 new CalibrationPromptSettingsView(prompt),
                 new UpdatesSettingsView(new InMemorySettingsSection("updates"), ReleaseVersion.Parse("1.0.0")),
                 new QuickMenuSettingsView(new InMemorySettingsSection(QuickMenuSettings.SectionKey), new Win32Elevation()),
-                new Troubleshooting(() => false, _ => { }, () => { }, () => { }),
-                bossFights: new BossFightSettingsView(new InMemorySettingsSection(BossFightSettings.SectionKey))));
+                new Troubleshooting(() => false, _ => { }, () => { }, () => { })));
         });
+    }
+
+    [Fact]
+    public void Boss_fights_page_fits_the_narrowest_window()
+    {
+        StaThread.Run(() => AssertFits(new BossFightsPageView(
+            new BossFightSettingsView(new InMemorySettingsSection(BossFightSettings.SectionKey)))));
     }
 
     [Fact]
@@ -132,6 +138,14 @@ public class SettingsLayoutTests
                 view.Select(entry);
                 view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
                 view.Arrange(new Rect(0, 0, NarrowestPage, view.DesiredSize.Height));
+                view.UpdateLayout();
+                // The glow tabs open on Ready, so their early-warning rows show once Early warning is picked.
+                Assert.All(new[] { "BannerLeadRow", "SoundSubTabs" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
+                Assert.All(new[] { "GlowLeadRow", "BorderLeadRow" }, name => Assert.Equal(Visibility.Collapsed, Find(view, name).Visibility));
+                foreach (var tabs2 in new[] { "GlowSubTabs", "BorderSubTabs" })
+                {
+                    ((RadioButton)((Panel)Find(view, tabs2)).Children[0]).IsChecked = true;
+                }
                 view.UpdateLayout();
                 Assert.All(rows, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
                 foreach (var tab in tabs)

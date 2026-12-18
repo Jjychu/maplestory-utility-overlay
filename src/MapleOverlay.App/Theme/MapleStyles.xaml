@@ -249,7 +249,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
-                    <Border x:Name="Box" Padding="8,3" Background="Transparent">
+                    <Border x:Name="Box" Padding="8,3" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>

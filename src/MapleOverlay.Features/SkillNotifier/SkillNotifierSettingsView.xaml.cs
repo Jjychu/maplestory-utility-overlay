@@ -24,7 +24,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly Action<WatchedSkill, string, string>? _testPart;
 
     /// <summary>The part open on each of the tabs that have parts: "Warn", "Tick" or "Ready".</summary>
-    private readonly Dictionary<string, string> _parts = new() { ["Sound"] = "Warn", ["Glow"] = "Warn", ["Border"] = "Warn" };
+    private readonly Dictionary<string, string> _parts = new() { ["Sound"] = "Ready", ["Glow"] = "Ready", ["Border"] = "Ready" };
     private readonly IQuickslots _quickslots;
     private readonly IAlertServices? _alerts;
     private readonly ICharacterData? _character;
@@ -335,7 +335,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         _tabBaselines.Clear();
         foreach (var key in _parts.Keys.ToList())
         {
-            _parts[key] = "Warn"; // a new detail opens on the early warning
+            _parts[key] = "Ready"; // a new detail opens on the ready alert
         }
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
@@ -364,8 +364,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     part.Visibility = Visibility.Visible;
                 }
             }
-            // They open on the early warning, then the countdown tick, then the ready alert.
-            foreach (var (name, shown) in new[] { ("ReadySoundBlock", false), ("SoundLeadRow", true), ("GlowReady", false), ("BorderReady", false), ("GlowLeadRow", true), ("BorderLeadRow", true), ("GlowAtReadyRow", true), ("BorderAtReadyRow", true), ("GlowEarlyLook", true), ("BorderEarlyLook", true) })
+            // They open on the ready alert (the last of the early warning, countdown tick and ready tabs).
+            foreach (var (name, shown) in new[] { ("ReadySoundBlock", true), ("SoundLeadRow", false), ("GlowReady", true), ("BorderReady", true), ("GlowLeadRow", false), ("BorderLeadRow", false), ("GlowAtReadyRow", true), ("BorderAtReadyRow", true), ("GlowEarlyLook", false), ("BorderEarlyLook", false) })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
                 {
@@ -433,7 +433,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             }
             if (radios.Count > 0)
             {
-                radios[0].IsChecked = true; // back to the first part
+                (radios.Find(r => r.Tag as string == "Ready") ?? radios[0]).IsChecked = true; // back to the part a detail opens on
             }
         }
         Show(_tab);

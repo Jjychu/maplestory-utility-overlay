@@ -12,14 +12,13 @@ namespace MapleOverlay.App.Settings;
 internal sealed record Troubleshooting(
     Func<bool> DebugViewOn, Action<bool> SetDebugView, Action SaveScreenshot, Action OpenSettingsFolder);
 
-/// <summary>The "General" page: the appearance, overlay, boss fight, quick menu, calibration prompt and update options, one card each.</summary>
+/// <summary>The "General" page: the appearance, overlay, quick menu, calibration prompt and update options, one card each.</summary>
 internal sealed class GeneralSettingsView : StackPanel
 {
     public const string Title = "General";
 
     public GeneralSettingsView(OverlaySettingsView overlay, CalibrationPromptSettingsView calibrationPrompt, UpdatesSettingsView updates,
-        QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null, AppearanceSettingsView? appearance = null,
-        BossFightSettingsView? bossFights = null)
+        QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null, AppearanceSettingsView? appearance = null)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(calibrationPrompt);
@@ -40,10 +39,6 @@ internal sealed class GeneralSettingsView : StackPanel
             right.Children.Add(SettingsUi.Card("Appearance", appearance));
         }
         right.Children.Add(SettingsUi.Card("Overlay", overlay));
-        if (bossFights is not null)
-        {
-            right.Children.Add(SettingsUi.Card("Boss fights", bossFights));
-        }
         right.Children.Add(SettingsUi.Card("Calibration prompt", calibrationPrompt));
         if (troubleshooting is not null)
         {

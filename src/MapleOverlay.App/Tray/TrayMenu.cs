@@ -18,7 +18,11 @@ internal sealed record PipelineMenu(string StatusText, bool DetectionOn, Action 
 /// <summary>The characters, for the tray, the quick menu and the window.</summary>
 internal sealed record CharacterMenu(
     IReadOnlyList<(string Id, string Name)> Characters, string ActiveId, Action<string> Select,
-    Action New, Action Rename, Action Delete);
+    Action New, Action Rename, Action Delete)
+{
+    /// <summary>Moves a character (by id) to a position in the list; only the window's picker uses it.</summary>
+    public Action<string, int>? Move { get; init; }
+}
 
 /// <summary>
 /// The tray menu's contents, built fresh each time it opens so checks reflect the current state.
