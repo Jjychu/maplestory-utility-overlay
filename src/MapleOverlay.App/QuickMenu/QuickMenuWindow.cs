@@ -527,6 +527,7 @@ internal sealed class QuickMenuWindow : Window
         {
             >= Key.D1 and <= Key.D9 => (char)('1' + (key - Key.D1)),
             >= Key.NumPad1 and <= Key.NumPad9 => (char)('1' + (key - Key.NumPad1)),
+            Key.D when Keyboard.Modifiers == ModifierKeys.None => QuickMenuContents.DetectShortcut,
             _ => null,
         };
         if (!picks && typed is null)
@@ -587,7 +588,7 @@ internal sealed class QuickMenuWindow : Window
         panel.Children.Add(columns);
         panel.Children.Add(new TextBlock
         {
-            Text = $"← → column (← on a character opens its presets), ↑ ↓ move, Enter picks, S or the gear opens a feature's settings. Esc or {_hotkey.Describe()} closes.",
+            Text = $"← → column (← on a character opens its presets), ↑ ↓ move, Enter picks, D detects the character from the game, S or the gear opens a feature's settings. Esc or {_hotkey.Describe()} closes.",
             Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 10, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), Child = panel };

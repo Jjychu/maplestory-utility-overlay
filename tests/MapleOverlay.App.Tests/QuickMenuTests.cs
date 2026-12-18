@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using MapleOverlay.App.Characters;
 using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.QuickMenu;
@@ -50,7 +51,7 @@ public sealed class QuickMenuTests
 
     private QuickMenuHotkey Hotkey() => new(_api, _foreground, _game, () => _settings, startTimer: false);
 
-    private static IReadOnlyList<QuickMenuEntry> Contents(List<string> picked)
+    private static IReadOnlyList<QuickMenuEntry> Contents(List<string> picked, Action? detect = null)
     {
         var registry = new ModuleRegistry();
         ModuleRegistrations.RegisterAll(registry);
@@ -59,10 +60,42 @@ public sealed class QuickMenuTests
             new ModuleEnablement(new InMemorySettingsSection()), new WidgetLayout(new InMemorySettingsSection()),
             new StubGameWindowTracker(GameWindowState.NotFound), new NoView());
         var characters = new CharacterMenu(
-            [("a", "Main"), ("b", "A rather long alternate character name")], "b", picked.Add, () => { }, () => { }, () => { });
+            [("a", "Main"), ("b", "A rather long alternate character name")], "b", picked.Add, () => { }, () => { }, () => { }) { Detect = detect };
         return QuickMenuContents.Build(
             characters, overlay, new PipelineMenu("Running", true, () => { }, false, () => { }),
             () => { }, () => { }, () => { });
+    }
+
+    [Fact]
+    public void Detect_character_is_on_the_d_key_and_follows_the_close_after_choosing_setting()
+    {
+        var detected = 0;
+
+        var entry = Contents([], () => detected++).Single(e => e.Text == QuickMenuContents.DetectText);
+
+        Assert.Equal('D', entry.Shortcut);
+        Assert.True(entry.ReturnsToGame);
+        Assert.False(entry.KeepsOpen);
+        entry.Run();
+        Assert.Equal(1, detected);
+        Assert.DoesNotContain(Contents([]), e => e.Text == QuickMenuContents.DetectText);
+    }
+
+    [Fact]
+    public void The_detect_keybind_is_off_by_default_and_only_held_while_the_game_is_in_front()
+    {
+        var settings = new CharacterDetectSettings();
+        using var hotkey = new QuickMenuHotkey(_api, _foreground, _game, () => settings.ToKeys(), startTimer: false);
+        hotkey.Refresh();
+        Assert.Null(_api.Held);
+
+        settings.VirtualKey = 0x75; // F6
+        hotkey.Refresh();
+        Assert.Equal((ModifierKeys.None, 0x75), _api.Held);
+
+        _foreground.ProcessId = 99;
+        hotkey.Refresh();
+        Assert.Null(_api.Held);
     }
 
     [Fact]
