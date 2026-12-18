@@ -33,6 +33,9 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 {
     public const string DefaultName = "Skill";
 
+    /// <summary>What a burst or mini burst glow and screen glow start as when the ready alert meets a still-showing early warning: the ready one takes over. Set explicitly, not by enum order; a saved value (even "skip") is kept as it is.</summary>
+    public const ReadyWithEarly DefaultWithEarly = ReadyWithEarly.Replace;
+
     public const double DefaultBorderIntensity = 0.7;
     public const int DefaultBorderMilliseconds = 1000;
     public const int DefaultBorderFadeMilliseconds = 500;
@@ -104,7 +107,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private WarnSoundChoice? _warnSoundChoice;
     private int _glowLeadSeconds;
     private int _borderLeadSeconds;
-    private ReadyWithEarly _glowWithEarly, _borderWithEarly;
+    private ReadyWithEarly _glowWithEarly = DefaultWithEarly, _borderWithEarly = DefaultWithEarly;
     private bool _borderInBurst;
     private bool _borderInMiniBurst;
     private QuickslotSlot? _slot;
@@ -358,14 +361,14 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     public ReadyWithEarly GlowWithEarly
     {
         get => _glowWithEarly;
-        set => Set(ref _glowWithEarly, Enum.IsDefined(value) ? value : ReadyWithEarly.Skip);
+        set => Set(ref _glowWithEarly, Enum.IsDefined(value) ? value : DefaultWithEarly);
     }
 
     /// <summary>What the ready screen glow does if the early warning's screen glow is still showing.</summary>
     public ReadyWithEarly BorderWithEarly
     {
         get => _borderWithEarly;
-        set => Set(ref _borderWithEarly, Enum.IsDefined(value) ? value : ReadyWithEarly.Skip);
+        set => Set(ref _borderWithEarly, Enum.IsDefined(value) ? value : DefaultWithEarly);
     }
 
     /// <summary>Play this skill's sound when it is ready.</summary>
