@@ -44,8 +44,8 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
             + "Off: the Home page still shows it and calibration still works.";
         Children.Add(AskToCalibrate);
 
-        CalibratedList = new StackPanel();
-        SilencedList = new StackPanel();
+        CalibratedList = new WrapPanel();
+        SilencedList = new WrapPanel();
         if (profiles is not null)
         {
             Children.Add(SettingsUi.Label("Calibrated"));
@@ -66,9 +66,9 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
 
     internal CheckBox AskToCalibrate { get; }
 
-    internal StackPanel CalibratedList { get; }
+    internal WrapPanel CalibratedList { get; }
 
-    internal StackPanel SilencedList { get; }
+    internal WrapPanel SilencedList { get; }
 
     internal ComboBox NewSize { get; }
 
@@ -120,15 +120,28 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
         }
     }
 
-    private static void Fill(StackPanel list, IEnumerable<(string Text, Action Remove)> rows, string empty)
+    /// <summary>One tag per entry (its text and a × to remove it), wrapping like the early warning times.</summary>
+    private static void Fill(WrapPanel list, IEnumerable<(string Text, Action Remove)> rows, string empty)
     {
         list.Children.Clear();
         foreach (var (text, remove) in rows)
         {
-            var button = SettingsUi.Button("×", remove, "Remove");
-            button.Margin = new Thickness(0);
-            button.Padding = new Thickness(7, 0, 7, 1);
-            list.Children.Add(SettingsUi.Row(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }, button));
+            var label = new Border
+            {
+                Padding = new Thickness(10, 2, 4, 3), VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center },
+            };
+            label.SetResourceReference(Border.BackgroundProperty, "Theme.Hover");
+            label.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+            label.BorderThickness = new Thickness(1);
+            label.CornerRadius = new CornerRadius(4);
+            var button = new Button { Content = "\u00d7", ToolTip = "Remove", Margin = new Thickness(0) };
+            button.SetResourceReference(StyleProperty, "Plain");
+            button.Click += (_, _) => remove();
+            list.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { label, button },
+            });
         }
         if (list.Children.Count == 0)
         {
