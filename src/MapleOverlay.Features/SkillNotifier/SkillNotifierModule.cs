@@ -93,7 +93,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     public string Id => ModuleId;
 
-    public string DisplayName => "Skill notifier";
+    public string DisplayName => "Skill Notifier";
 
     /// <summary>
     /// Nothing while no skill is watched. Skills found by slot need no calibration; the player may draw the bar where
@@ -115,7 +115,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var regions = new List<RegionRequirement>();
             if (skills.Count > 0)
             {
-                regions.Add(new RegionRequirement(KnownRegions.QuickslotGrid, "Quickslot bar", IsOptional: true));
+                regions.Add(new RegionRequirement(KnownRegions.QuickslotGrid, "Quickslot Bar", IsOptional: true));
             }
             if (boxed.Count > 0)
             {

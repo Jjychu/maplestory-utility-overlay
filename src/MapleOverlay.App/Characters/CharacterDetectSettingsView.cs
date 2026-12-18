@@ -8,13 +8,13 @@ using MapleOverlay.Vision.CharacterName;
 
 namespace MapleOverlay.App.Characters;
 
-/// <summary>The "Character detection" card on the General page: the keybind (off until set) and what is shown afterwards.</summary>
+/// <summary>The "Character Detection" card on the General page: the keybind (off until set) and what is shown afterwards.</summary>
 internal sealed class CharacterDetectSettingsView : StackPanel
 {
     private readonly ISettingsSection _section;
 
     private readonly Func<IReadOnlyList<(string Id, string Name)>> _characters;
-    private readonly StackPanel _names = new();
+    private readonly WrapPanel _names = new();
 
     /// <param name="characters">The app's characters now (the list changes while the page is open).</param>
     public CharacterDetectSettingsView(ISettingsSection section, Func<IReadOnlyList<(string Id, string Name)>>? characters = null)
@@ -51,7 +51,7 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         Children.Add(SettingsUi.Buttons(SettingsUi.Button("Clear", () => Save(0, ModifierKeys.None), "Turns the keybind off")));
         Children.Add(SettingsUi.Note("Works while the game is in front. Most keys without Ctrl need admin rights in game (see Quick menu)."));
 
-        Children.Add(new TextBlock { Text = "After a detection", Margin = new Thickness(0, 10, 0, 2) });
+        Children.Add(new TextBlock { Text = "After a Detection", Margin = new Thickness(0, 10, 0, 2) });
         Feedback = new ComboBox
         {
             ItemsSource = new[] { "Show a short banner", "Show nothing" },
@@ -63,43 +63,87 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         Children.Add(Feedback);
         Children.Add(SettingsUi.Note("The banner uses the Banners page's position and time."));
 
-        Children.Add(new TextBlock { Text = "Names", Margin = new Thickness(0, 10, 0, 2), FontWeight = FontWeights.SemiBold });
-        Children.Add(SettingsUi.Note(
-            "A name the game shows that isn't a character's own name. Add one by hand, or see what the chooser remembered. Ignore means detection does nothing for it."));
-        Children.Add(_names);
-        Children.Add(AddRow());
+        var inside = new StackPanel();
+        inside.Children.Add(SettingsUi.Note(
+            "A name the game shows that isn't a character's own name. Add one by hand, or see what the chooser remembered. "
+            + "Click a tag's name to change its character; Ignore means detection does nothing for it."));
+        inside.Children.Add(_names);
+        inside.Children.Add(AddRow());
+        NamesCard = new Expander { Content = inside, Margin = new Thickness(0, 10, 0, 0) };
+        NamesCard.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
+        Children.Add(NamesCard);
         IsVisibleChanged += (_, _) => RefreshNames();
         RefreshNames();
     }
+
+    internal Expander NamesCard { get; }
+
+    /// <summary>The wrapping tags, one per remembered name.</summary>
+    internal WrapPanel Tags => _names;
 
     /// <summary>Redraws the remembered names (the characters may have changed).</summary>
     internal void RefreshNames()
     {
         _names.Children.Clear();
         var characters = _characters();
-        foreach (var (name, answer) in Settings().Answers.OrderBy(a => a.Key, StringComparer.Ordinal).ToList())
+        var answers = Settings().Answers.OrderBy(a => a.Key, StringComparer.Ordinal).ToList();
+        NamesCard.Header = $"Detected Names ({answers.Count})";
+        foreach (var (name, answer) in answers)
         {
-            var choice = CharacterChoice(characters, answer);
             var key = name;
-            choice.SelectionChanged += (_, _) =>
+            var shown = answer == CharacterDetectSettings.Ignored
+                ? "Ignore"
+                : characters.FirstOrDefault(c => c.Id == answer).Name ?? "Ignore";
+            var text = new Button
             {
-                if (choice.SelectedItem is ComboBoxItem { Tag: string id })
-                {
-                    Remember(key, id);
-                }
+                Content = $"{name} \u2192 {shown}",
+                ToolTip = "Change which character this name points to",
+                Padding = new Thickness(10, 2, 4, 3),
+                VerticalAlignment = VerticalAlignment.Center,
             };
-            var remove = SettingsUi.Button("Remove", () =>
+            text.SetResourceReference(StyleProperty, "Plain");
+            text.Click += (_, _) => ChooseCharacter(text, key, answer, characters);
+            var label = new Border { Child = text, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) };
+            label.SetResourceReference(Border.BackgroundProperty, "Theme.Hover");
+            label.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+            var remove = new Button { Content = "\u00d7", ToolTip = "Forget this name: the chooser asks again the next time it is read" };
+            remove.SetResourceReference(StyleProperty, "Plain");
+            remove.Click += (_, _) =>
             {
                 Change(s => s.Answers.Remove(key));
                 RefreshNames();
-            }, "Forget this name: the chooser asks again the next time it is read");
+            };
             _names.Children.Add(new StackPanel
             {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 2, 0, 2),
-                Children = { new TextBlock { Text = name, Width = 110, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, choice, remove },
+                Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { label, remove },
             });
         }
+        if (answers.Count == 0)
+        {
+            _names.Children.Add(SettingsUi.Note("No names yet."));
+        }
+    }
+
+    // A small menu under the tag: Ignore, then the characters.
+    private void ChooseCharacter(Button anchor, string name, string current, IReadOnlyList<(string Id, string Name)> characters)
+    {
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void AddItem(string header, string id)
+        {
+            var item = new MenuItem { Header = header, IsCheckable = true, IsChecked = id == current };
+            item.Click += (_, _) =>
+            {
+                Remember(name, id);
+                RefreshNames();
+            };
+            menu.Items.Add(item);
+        }
+        AddItem("Ignore", CharacterDetectSettings.Ignored);
+        foreach (var (id, characterName) in characters)
+        {
+            AddItem(characterName, id);
+        }
+        menu.IsOpen = true;
     }
 
     private UIElement AddRow()

@@ -101,7 +101,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         DockPanel.SetDock(test, Dock.Right);
         Header = new DockPanel
         {
-            Children = { test, new TextBlock { Text = "Screen glow (skills)", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _summary },
+            Children = { test, new TextBlock { Text = "Screen Glow (Skills)", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _summary },
         };
 
         var rows = new StackPanel();

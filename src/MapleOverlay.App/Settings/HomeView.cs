@@ -71,13 +71,13 @@ internal sealed class HomeView : StackPanel
         if (state.ShowBar)
         {
             Children.Add(SettingsUi.Box(Line(
-                "Quickslot bar", state.BarSummary ?? "Not set up", state.BarSummary is null,
+                "Quickslot Bar", state.BarSummary ?? "Not set up", state.BarSummary is null,
                 SettingsUi.Button(state.BarSummary is null ? "Set up" : "Redo", _actions.SetUpBar))));
         }
         Children.Add(SettingsUi.Box(Line(
             "Edit layout", "Move and resize overlays", false, SettingsUi.Button("Edit", _actions.EditLayout))));
         Children.Add(SettingsUi.Box(Line(
-            "Quick menu", state.Hotkey, false, SettingsUi.Button("Change key", _actions.ChangeHotkey))));
+            "Quick Menu", state.Hotkey, false, SettingsUi.Button("Change key", _actions.ChangeHotkey))));
     }
 
     private Border Calibration(HomeState state)

@@ -983,7 +983,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         return button;
     }
 
-    /// <summary>The size readout and typing, "Fine-tune" and the magnifier for the current step.</summary>
+    /// <summary>The size readout and typing, "Fine-Tune" and the magnifier for the current step.</summary>
     private void RefreshBoxTools(CalibrationSession session)
     {
         var icon = session.IsIconStep;

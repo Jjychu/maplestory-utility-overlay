@@ -88,7 +88,7 @@
                     <Expander x:Name="TipsBox" Header="Tips" Style="{DynamicResource SubExpander}" Margin="0,6,0,0">
                         <TextBlock x:Name="TipsText" TextWrapping="Wrap" Foreground="{DynamicResource Theme.Muted}" />
                     </Expander>
-                    <Expander x:Name="FineTune" Header="Fine-tune" Style="{DynamicResource SubExpander}" Margin="0,6,0,0">
+                    <Expander x:Name="FineTune" Header="Fine-Tune" Style="{DynamicResource SubExpander}" Margin="0,6,0,0">
                         <StackPanel>
                             <TextBlock Text="Arrow keys move" Margin="0,0,0,2" />
                             <ComboBox x:Name="EdgeBox" Width="150" HorizontalAlignment="Left" SelectedIndex="0" Margin="0,0,0,8">

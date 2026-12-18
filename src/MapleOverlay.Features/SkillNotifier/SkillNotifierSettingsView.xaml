@@ -214,7 +214,7 @@
                                     <WrapPanel x:Name="SoundSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
                                         <RadioButton GroupName="sound-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
-                                        <RadioButton GroupName="sound-sub" Tag="Tick" Content="Countdown tick" Margin="0,0,6,4"
+                                        <RadioButton GroupName="sound-sub" Tag="Tick" Content="Countdown Tick" Margin="0,0,6,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
                                         <RadioButton GroupName="sound-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
                                                      Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
@@ -713,7 +713,7 @@
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="Every skill, preset and default back to how they were when you opened this Skill notifier window" />
             <StackPanel>
-                <TextBlock Style="{DynamicResource PageTitle}" Text="Skill notifier" Margin="0" />
+                <TextBlock Style="{DynamicResource PageTitle}" Text="Skill Notifier" Margin="0" />
                 <TextBlock x:Name="CharacterText" Style="{StaticResource Muted}" Visibility="Collapsed" />
             </StackPanel>
         </DockPanel>
@@ -766,7 +766,7 @@
             <StackPanel>
                 <DockPanel Margin="0,0,0,6">
                     <Button x:Name="BarDoneButton" DockPanel.Dock="Right" Content="Done" Click="OnBarDoneClick" />
-                    <TextBlock Text="Quickslot bar" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="Quickslot Bar" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </DockPanel>
                 <ContentControl x:Name="BarHost" Focusable="False" />
             </StackPanel>

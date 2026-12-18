@@ -8,7 +8,7 @@
             <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo all" VerticalAlignment="Center"
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="This page back to how it was when you opened this window" />
-            <TextBlock Style="{DynamicResource PageTitle}" Text="Fatal tracker" Margin="0" />
+            <TextBlock Style="{DynamicResource PageTitle}" Text="Fatal Tracker" Margin="0" />
         </DockPanel>
 
         <Border x:Name="MissingCard" Style="{DynamicResource Card}" Visibility="Collapsed">

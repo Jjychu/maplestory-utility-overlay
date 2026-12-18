@@ -19,10 +19,10 @@ internal sealed class BossFightSettings
         EndAfterSeconds, BossFightTracker.MinEndAfter.TotalSeconds, BossFightTracker.MaxEndAfter.TotalSeconds));
 }
 
-/// <summary>The "Boss fights" page under App: what counts as a boss fight, and the card with how long after the bar goes it ends.</summary>
+/// <summary>The "Boss Fights" page under App: what counts as a boss fight, and the card with how long after the bar goes it ends.</summary>
 internal sealed class BossFightsPageView : StackPanel
 {
-    public const string Title = "Boss fights";
+    public const string Title = "Boss Fights";
 
     public BossFightsPageView(BossFightSettingsView settings)
     {
@@ -35,7 +35,7 @@ internal sealed class BossFightsPageView : StackPanel
             + "The \"Only in boss fights\" switches on the Skill notifier, Fatal and Summons pages use this.");
         note.Margin = new Thickness(note.Margin.Left, note.Margin.Top, note.Margin.Right, note.Margin.Bottom + 8);
         Children.Add(note);
-        Children.Add(SettingsUi.Card("Fight ends", settings));
+        Children.Add(SettingsUi.Card("Fight Ends", settings));
     }
 }
 
