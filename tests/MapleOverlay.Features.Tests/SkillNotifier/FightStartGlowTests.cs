@@ -268,6 +268,42 @@ public class FightStartGlowTests
     }
 
     [Fact]
+    public void With_burst_only_in_fights_a_burst_up_since_watching_started_alerts_in_full_with_its_screen_glow()
+    {
+        var burst = WatchCheck(Settings.BurstReady, CellBurst);
+        burst.ShowBanner = true;
+        burst.BorderGlow = true;
+        burst.BorderOnSkipOnly = false;
+        Settings.BurstOnlyInBossFights = true;
+        Publish(new SkillSeenReady(burst.Id, At(0)));
+
+        Publish(new BossFightStarted(At(30)));
+
+        Assert.Single(_alerts.BurstBanner.Banners);
+        Assert.Single(_alerts.Borders);
+        Assert.Single(_alerts.Glows);
+        Assert.Empty(_alerts.KeptGlows);
+    }
+
+    [Fact]
+    public void With_burst_only_in_fights_a_burst_that_came_ready_before_alerts_once_at_the_start()
+    {
+        var burst = WatchCheck(Settings.BurstReady, CellBurst);
+        burst.ShowBanner = true;
+        burst.BorderGlow = true;
+        burst.BorderOnSkipOnly = false;
+        Settings.BurstOnlyInBossFights = true;
+        Publish(new SkillReady(burst.Id, At(0)));
+        Assert.Empty(_alerts.Borders);
+
+        Publish(new BossFightStarted(At(30)));
+
+        Assert.Single(_alerts.BurstBanner.Banners);
+        Assert.Single(_alerts.Borders);
+        Assert.Single(_alerts.Glows);
+    }
+
+    [Fact]
     public void The_test_button_is_unaffected()
     {
         var a = Add("A", CellA);

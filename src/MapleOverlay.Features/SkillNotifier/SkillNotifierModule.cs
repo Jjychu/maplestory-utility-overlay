@@ -381,9 +381,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>
     /// A boss fight started: Burst and Mini burst, if ready, glow around their cells again (no banner, sound or screen
     /// glow), so what is up shows as the fight begins; their glow came and went long ago. They glow every time, as they do
-    /// when they come ready, and the mini burst not while the burst is ready or about to be. Watched skills glow from the
+    /// when they come ready, and the mini burst not while the burst is ready or about to be. With "Only in boss fights:
+    /// Burst/Mini" on, one that is ready alerts in full instead (banner, sound, glow, screen glow), however it was found
+    /// ready (also up since watching started, <see cref="SkillSeenReady"/>, which held nothing). Watched skills go by the
     /// look at the bar instead (<see cref="OnSkillsUpAtFightStart"/>). One the boss-only replay just alerted in full
-    /// (<paramref name="replayed"/>) already has its glow, and a glow already showing is left running rather than restarted.
+    /// (<paramref name="replayed"/>) has had its alert, and a glow already showing is left running rather than restarted.
     /// </summary>
     private void GlowReady(TimeSpan now, HashSet<string> replayed)
     {
@@ -395,6 +397,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             }
             if (skill.Id == SkillNotifierSettings.MiniBurstReadyId && (_burstIsReady || BurstComesWithin(now)))
             {
+                continue;
+            }
+            if (Settings.BurstOnlyInBossFights)
+            {
+                Alert(skill, now);
                 continue;
             }
             GlowAtFightStart(skill, now);
