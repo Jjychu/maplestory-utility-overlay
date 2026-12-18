@@ -22,6 +22,15 @@ public static class SettingsLayout
 
     public static void SetIsRoomy(DependencyObject element, bool value) => element.SetValue(IsRoomyProperty, value);
 
+    /// <summary>Calls <paramref name="changed"/> whenever the window this element is in changes between compact and roomy.</summary>
+    public static void Watch(FrameworkElement element, Action changed)
+    {
+        var descriptor = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(IsRoomyProperty, typeof(FrameworkElement));
+        void Handler(object? sender, EventArgs e) => changed();
+        element.Loaded += (_, _) => descriptor.AddValueChanged(element, Handler);
+        element.Unloaded += (_, _) => descriptor.RemoveValueChanged(element, Handler);
+    }
+
     /// <summary>Whether a window of this size gets the roomy form.</summary>
     public static bool IsRoomyAt(double width, double height) => width >= RoomyWidth && height >= RoomyHeight;
 }

@@ -28,7 +28,7 @@ internal sealed record HomeActions(
 /// The first page: the game, calibration, the quickslot bar at a glance, with amber on whatever needs
 /// the player and its button on the same row.
 /// </summary>
-internal sealed class HomeView : StackPanel
+internal sealed partial class HomeView : StackPanel
 {
     private readonly Func<HomeState> _state;
     private readonly HomeActions _actions;
@@ -53,6 +53,15 @@ internal sealed class HomeView : StackPanel
                 _timer.Stop();
             }
         };
+        // Better dark draws a compact and a roomy form of the page; follow the window as it is resized.
+        SettingsLayout.Watch(this, () =>
+        {
+            if (Theme.AppTheme.Kind == Theme.ThemeKind.BetterDark)
+            {
+                _drawn = null;
+                Refresh();
+            }
+        });
         Refresh();
     }
 
@@ -65,6 +74,11 @@ internal sealed class HomeView : StackPanel
         }
         _drawn = state.Signature;
         Children.Clear();
+        if (Theme.AppTheme.Kind == Theme.ThemeKind.BetterDark)
+        {
+            DrawBetterDark(state);
+            return;
+        }
         Children.Add(SettingsUi.Title("Home"));
         Children.Add(SettingsUi.Box(Line("Game", state.Game, state.GameWarning, null)));
         Children.Add(Calibration(state));

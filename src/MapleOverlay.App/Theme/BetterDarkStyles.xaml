@@ -11,6 +11,9 @@
     <!-- Buttons sit on a slightly lighter navy than the card. -->
     <SolidColorBrush x:Key="BetterDark.Button" Color="#1D222B" />
     <SolidColorBrush x:Key="BetterDark.ButtonHover" Color="#262C37" />
+    <!-- The Home page's "next step" card. -->
+    <SolidColorBrush x:Key="BetterDark.NextStepBack" Color="#18200F" />
+    <SolidColorBrush x:Key="BetterDark.NextStepLine" Color="#3C4A1E" />
     <SolidColorBrush x:Key="BetterDark.Field" Color="#10141A" />
 
     <Style x:Key="DarkWindow" TargetType="Window">
