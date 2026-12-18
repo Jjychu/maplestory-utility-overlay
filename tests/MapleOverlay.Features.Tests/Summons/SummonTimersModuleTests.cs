@@ -607,6 +607,23 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void A_summon_glow_has_its_own_strength_fade_and_speed_and_flashes_with_them()
+    {
+        Start();
+        Enable(Janus);
+        Pick(Janus);
+        var summon = Find(Janus);
+        summon.GlowIntensity = 0.4;
+        summon.GlowStopFadeMilliseconds = 120;
+        summon.GlowSpeedPercent = 150;
+
+        Read(Janus, 10, 116);
+
+        var tuning = Assert.Single(_alerts.GlowTunings);
+        Assert.Equal((0.4, 120, 150), (tuning!.Intensity, tuning.StopFadeMilliseconds, tuning.SpeedPercent));
+    }
+
+    [Fact]
     public void The_glow_options_are_off_until_a_slot_is_picked()
     {
         Start();

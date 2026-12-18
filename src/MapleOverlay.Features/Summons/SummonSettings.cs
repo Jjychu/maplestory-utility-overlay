@@ -81,6 +81,10 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     private TemplateImageData? _icon;
     private bool _glowWhenReady;
     private int _glowSeconds = DefaultGlowSeconds;
+    private bool _hasOwnGlow;
+    private double _glowIntensity = 0.7;
+    private int _glowStopFadeMilliseconds = AlertSettings.DefaultGlowStopFadeMilliseconds;
+    private int _glowSpeedPercent = AlertSettings.DefaultGlowSpeedPercent;
     private bool _legacyGlowTimed;
     private int? _legacyGlowLimitSeconds;
     private bool _repeatUntilRecast;
@@ -494,6 +498,46 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         set => Set(ref _glowSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
     }
 
+    /// <summary>
+    /// Whether the glow has its own strength, fade and speed yet. They are copied from the glow settings for all skills when
+    /// a summon is first loaded without them, and are the summon's own from then on.
+    /// </summary>
+    public bool HasOwnGlow
+    {
+        get => _hasOwnGlow;
+        set => Set(ref _hasOwnGlow, value);
+    }
+
+    /// <summary>The glow's strength, 0.1-1.</summary>
+    public double GlowIntensity
+    {
+        get => _glowIntensity;
+        set => Set(ref _glowIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _glowIntensity);
+    }
+
+    /// <summary>How long the glow takes to fade out when it is stopped early (recast, skill used).</summary>
+    public int GlowStopFadeMilliseconds
+    {
+        get => _glowStopFadeMilliseconds;
+        set => Set(ref _glowStopFadeMilliseconds, Math.Clamp(value, 0, AlertSettings.MaxGlowStopFadeMilliseconds));
+    }
+
+    /// <summary>How fast the moving glow styles go, in percent of normal.</summary>
+    public int GlowSpeedPercent
+    {
+        get => _glowSpeedPercent;
+        set => Set(ref _glowSpeedPercent, Math.Clamp(value, AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent));
+    }
+
+    /// <summary>Copies the glow settings for all skills (strength, fade, speed) into this summon.</summary>
+    public void UseGlowDefaults(GlowTuning shared)
+    {
+        GlowIntensity = shared.Intensity;
+        GlowStopFadeMilliseconds = shared.StopFadeMilliseconds;
+        GlowSpeedPercent = shared.SpeedPercent;
+        HasOwnGlow = true;
+    }
+
     // Older files had "Until recast" / "Until used" with an "At most" limit, or "Set time" with a length. They are one
     // max duration now (GlowSeconds): read here, folded into it once the summon is loaded, never written again.
     public bool GlowTimed
@@ -625,6 +669,10 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         Slot = from.Slot;
         GlowWhenReady = from.GlowWhenReady;
         GlowSeconds = from.GlowSeconds;
+        GlowIntensity = from.GlowIntensity;
+        GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
+        GlowSpeedPercent = from.GlowSpeedPercent;
+        HasOwnGlow = from.HasOwnGlow;
         OnlyInBossFights = from.OnlyInBossFights;
         RepeatUntilRecast = from.RepeatUntilRecast;
         RepeatSeconds = from.RepeatSeconds;
@@ -667,6 +715,10 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         Slot = Slot,
         GlowWhenReady = GlowWhenReady,
         GlowSeconds = GlowSeconds,
+        GlowIntensity = GlowIntensity,
+        GlowStopFadeMilliseconds = GlowStopFadeMilliseconds,
+        GlowSpeedPercent = GlowSpeedPercent,
+        HasOwnGlow = HasOwnGlow,
         OnlyInBossFights = OnlyInBossFights,
         RepeatUntilRecast = RepeatUntilRecast,
         RepeatSeconds = RepeatSeconds,

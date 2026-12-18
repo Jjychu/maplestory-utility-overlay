@@ -283,6 +283,27 @@
                                                 </StackPanel>
                                             </DockPanel>
                                             <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
+                                            <DockPanel Margin="0,0,0,6" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
+                                                <TextBlock Text="Speed" Width="64" VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                                           Text="{Binding Value, ElementName=MGlowSpeed, StringFormat='{}{0}%'}" />
+                                                <Slider x:Name="MGlowSpeed" Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5"
+                                                        LargeChange="25" Value="{Binding GlowSpeedPercent, Delay=250}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                                           Text="{Binding Value, ElementName=MGlowIntensity, StringFormat=P0}" />
+                                                <Slider x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                                        Value="{Binding GlowIntensity, Delay=250}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <DockPanel Margin="0,0,0,6" ToolTip="How long the glow takes to fade out when you recast the summon or use the skill">
+                                                <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                                           Text="{Binding Value, ElementName=MGlowStopFade, StringFormat='{}{0} ms'}" />
+                                                <Slider x:Name="MGlowStopFade" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
+                                                        Value="{Binding GlowStopFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
+                                            </DockPanel>
                                         </StackPanel>
                                     </StackPanel>
                                 </StackPanel>

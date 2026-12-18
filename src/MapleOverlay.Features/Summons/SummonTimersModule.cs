@@ -364,17 +364,22 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     }
 
     /// <param name="now">When the warning or ready came; null for the Test button, whose glow shows at once and doesn't pause.</param>
+    /// <summary>The summon's own glow strength, fade and speed; its length is the max duration (a test: the Alerts page's).</summary>
+    private static GlowTuning TuningOf(Summon summon, TimeSpan? length, IAlertServices alerts) =>
+        new((int)(length ?? TimeSpan.FromMilliseconds(alerts.GlowDefaults.Milliseconds)).TotalMilliseconds,
+            summon.GlowIntensity, summon.GlowStopFadeMilliseconds, summon.GlowSpeedPercent);
+
     private void Glow(Summon summon, TimeSpan? length, TimeSpan? now)
     {
         if (_context is { Alerts: { } alerts } context && summon.Slot is { } slot && context.Quickslots.Cell(slot) is { } cell)
         {
             if (now is { } at)
             {
-                _glows.Flash(at, cell, summon.Color, summon.GlowStyle, summon.Id, length);
+                _glows.Flash(at, cell, summon.Color, summon.GlowStyle, summon.Id, length, TuningOf(summon, length, alerts));
             }
             else
             {
-                alerts.Flash.Flash(cell, summon.Color, summon.GlowStyle, summon.Id, length);
+                alerts.Flash.Flash(cell, summon.Color, summon.GlowStyle, summon.Id, length, TuningOf(summon, length, alerts));
             }
             _glowing[summon.Id] = slot;
         }
@@ -527,6 +532,13 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
                 Settings.ActivePreset = own.ActivePreset;
                 _preset = Settings.Presets[Settings.ActivePreset];
                 Settings.Replace(own.Summons ?? []);
+                if (context.Alerts is { } alerts)
+                {
+                    foreach (var summon in Settings.Summons.Where(s => !s.HasOwnGlow))
+                    {
+                        summon.UseGlowDefaults(alerts.GlowDefaults); // once: the summon's own from then on
+                    }
+                }
             });
         }
         finally

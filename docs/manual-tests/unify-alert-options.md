@@ -20,6 +20,8 @@ Not yet run in game. Brief: [../briefs/unify-alert-options.md](../briefs/unify-a
 
 - [ ] A summon's Glow tab has "When" and one "Max duration" (no "Lasts", "At most" or "Length"). The glow stays until you recast (Each warning) or use the skill (Off CD), or stops after the max duration.
 
+- [ ] A summon's Glow tab also has Speed, Strength and Fade sliders; changing them changes how that summon's slot glows.
+
 ## Saved settings
 
 - [ ] A summon set to Until recast with At most 12 s shows Max duration 12 s after updating; one set to Set time 30 s shows 30 s.
