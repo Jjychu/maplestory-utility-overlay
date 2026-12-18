@@ -1,0 +1,59 @@
+# Feature brief: UI style and UI theme (Compact style, Light and Warm themes)
+
+Agreed 2026-12-18 in an interview with the maintainer, from drawn mockups. Nothing is built yet.
+
+## Goal
+
+Let the player pick how the settings window is laid out (UI style) separately from how it is coloured (UI theme), and add a compact style whose pages stay one screen tall at the 830×530 window size however many skills, summons or banners there are.
+
+## Approach
+
+Two independent settings on General's Appearance card, both saved in the `appearance` section. A theme is a colour set (the `AppTheme` brushes); a style is a set of layout and density resources and, where the page structure differs, a different page arrangement built from the same page content. Changing either reopens the settings window on General, as the theme picker does today. The highlight colour stays its own setting and applies on every style and theme.
+
+## Scope
+
+### Pickers
+- **UI style:** Normal (today's layout, the default) and Compact.
+- **UI theme:** Dark (today's colours, the default), Light (cool grey), Warm (dark brown). The MapleStory light and MapleStory dark looks are removed, with their tab pills and ON / OFF words. A saved `Theme` of a MapleStory look loads as Dark. Unknown values load as Dark.
+- A new install, and a player who changes nothing, sees exactly today's window.
+
+### Compact style (settings window only)
+- **Sidebar:** a narrow icon rail that a click expands to labels with the ON / OFF pills (the pills the maintainer likes stay in the expanded rail). Tooltips name each icon. The character picker moves into the rail or the page header.
+- **Skill notifier:** a header with preset, Defaults and "+ Add skill"; below it a mini quickslot grid above a scrolling list of small skill rows (icon, name, status dot), with Burst and Mini burst as rows in the same list; the selected skill's editor sits on the right with tabs Banner, Sound, Glow, Screen glow. The page is one screen at any number of skills. Clicking a grid cell or a row selects the skill.
+- **Summons and Banners:** the same list plus editor arrangement (Banners: one row per banner source).
+- **Home:** plain rows, no cards, amber where something needs the player, the button on the row.
+- **Fatal tracker:** one small card with the preview, Show, digit size and sound, and the "play at" tags below.
+- **General:** collapsible sections (Appearance open, the rest closed).
+
+### Themes (every app window)
+- Settings window, popups, quick menu, calibration wizard, slot picker and tray menu take the theme. The overlay drawn over the game (banners, glows, Fatal icon, edit-layout bar) is unchanged on every theme.
+- Compact is only for the settings window; the wizard, popups, quick menu and tray keep their layouts.
+
+## Likely files
+
+`src/MapleOverlay.App/Theme/` (`Theme.xaml`, `AppTheme.cs`, a new `AppStyle`; `MapleStyles.xaml` removed), `Settings/SettingsWindow.xaml(.cs)`, `Settings/HomeView.cs`, `Settings/GeneralSettingsView.cs`, `Settings/BannersSettingsView.cs`, `Features/SkillNotifier/` and `Features/Summons/` pages (the list + editor arrangement through a Core page-section contract, so Features still reference only Core), `QuickMenu/QuickMenuWindow.cs`, `Calibration/*`, tests for the saved values.
+
+## Acceptance criteria
+
+- A fresh install looks as before (Normal, Dark).
+- Style and theme are picked separately on General; each reopens the window on General and is kept after a restart.
+- Every page and window is readable in all three themes and both styles (no dark text on dark, no white on light).
+- In Compact, no page needs vertical scrolling with 20 skills, and the settings window still opens at 830×530 and cannot go below 810×420.
+- A saved MapleStory theme loads as Dark; other settings load unchanged.
+- Features still reference only Core; the app only reads the screen.
+
+## Open questions
+
+- The quick menu is drawn over the game and stayed dark on every look (the 2026-12-16 decision, since a light menu over the game is glaring). With "all windows follow the theme", should it follow Light too, or stay dark?
+- Where the character picker goes in the collapsed rail.
+- Whether presets and "Defaults" sit in the header or the list pane in Compact.
+- Exact Light and Warm colour values (the mockups used cool grey and dark brown).
+
+## Build stages (proposed)
+
+1. Split style and theme in settings and the picker; add Light and Warm; remove the MapleStory looks.
+2. Compact shell: the rail and the Home and General pages.
+3. Compact Skill notifier (list + editor, mini grid), then Summons and Banners.
+4. Fatal tracker, polish, and the quick menu and popups following the themes.
+
+Each stage is one PR, with screenshots shown before moving on.
