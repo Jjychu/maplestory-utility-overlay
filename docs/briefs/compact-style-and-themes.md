@@ -25,6 +25,14 @@ Two independent settings on General's Appearance card, both saved in the `appear
 - **Fatal tracker:** one small card with the preview, Show, digit size and sound, and the "play at" tags below.
 - **General:** collapsible sections (Appearance open, the rest closed).
 
+### Compact skill editor (the detail tabs)
+- Header: icon, name, slot, then clickable on/off tags **Banner, Sound, Glow, Screen** (green when on; they work from any tab), then Test and a ⋯ menu ("Apply to all skills" per setting, "Reset"). Test tries the open tab.
+- Tabs below the header choose which settings show: Banner, Sound, Glow, Screen ("Screen glow" is shortened to Screen). Every option is visible on its tab, no "More options" folds.
+- **Glow:** Style (one dropdown), Colour, Strength, Max duration (there is no "Lasts" choice), Fade, When (Every time / Skips only), "Resets mid-cooldown".
+- **Screen:** Pattern and Motion dropdowns, Speed, Colour, Strength, Max duration, Fade, When, "Only during" (Burst, Mini burst, Either, Always).
+- **Sound:** Built-in or a file, volume with play. **Banner:** position summary, "Edit layout" and a link to the Banners page (position, time and stacking stay there).
+- **Burst and Mini burst:** each tab has a **Ready** and an **Early warning** part (with the early time), plus "If early still on" (Skip ready, Replace, Overlap) and the "Ignore mini within" setting, as today.
+
 ### Themes (every app window)
 - Settings window, popups, quick menu, calibration wizard, slot picker and tray menu take the theme. The overlay drawn over the game (banners, glows, Fatal icon, edit-layout bar) is unchanged on every theme.
 - Compact is only for the settings window; the wizard, popups, quick menu and tray keep their layouts.
