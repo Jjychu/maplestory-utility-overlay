@@ -33,6 +33,8 @@
             </DockPanel>
         </Border>
         <Border Grid.Column="1" Style="{DynamicResource PagePanel}">
+        <DockPanel>
+        <TextBlock x:Name="Breadcrumb" DockPanel.Dock="Top" Style="{DynamicResource Breadcrumb}" Margin="32,22,24,0" />
         <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ContentControl x:Name="PageHost" Margin="24,12" Focusable="False"
                             Content="{Binding SelectedItem.Content, ElementName=PageList}">
@@ -43,6 +45,7 @@
                 </ContentControl.Resources>
             </ContentControl>
         </ScrollViewer>
+        </DockPanel>
         </Border>
     </Grid>
 </Window>

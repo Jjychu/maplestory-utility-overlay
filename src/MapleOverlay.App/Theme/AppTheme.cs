@@ -9,6 +9,7 @@ internal enum ThemeKind
     Dark,
     MapleLight,
     MapleDark,
+    BetterDark,
 }
 
 /// <summary>
@@ -19,7 +20,9 @@ internal enum ThemeKind
 internal static class AppTheme
 {
     private static readonly Uri MapleStylesUri = new("/MapleOverlay;component/Theme/MapleStyles.xaml", UriKind.Relative);
+    private static readonly Uri BetterDarkStylesUri = new("/MapleOverlay;component/Theme/BetterDarkStyles.xaml", UriKind.Relative);
     private static ResourceDictionary? _mapleStyles;
+    private static ResourceDictionary? _betterDarkStyles;
 
     public static ThemeKind Kind { get; private set; } = ThemeKind.Dark;
 
@@ -35,6 +38,7 @@ internal static class AppTheme
         (ThemeKind.Dark, "Dark"),
         (ThemeKind.MapleLight, "MapleStory light"),
         (ThemeKind.MapleDark, "MapleStory dark"),
+        (ThemeKind.BetterDark, "Better dark"),
     ];
 
     /// <summary>A saved name as a look; anything unknown is <see cref="ThemeKind.Dark"/>.</summary>
@@ -80,6 +84,24 @@ internal static class AppTheme
             ["Theme.Danger"] = Hex("#7A2E2A"),
             ["Theme.DangerText"] = Hex("#FF8A80"),
         },
+        ThemeKind.BetterDark => new Dictionary<string, Color>
+        {
+            ["Theme.Frame"] = Hex("#0F1217"),
+            ["Theme.Title"] = Hex("#E7EAF0"),
+            ["Theme.Bg"] = Hex("#0F1217"),
+            ["Theme.Panel"] = Hex("#12161C"),
+            ["Theme.Card"] = Hex("#161A21"),
+            ["Theme.Line"] = Hex("#262B35"),
+            ["Theme.Control"] = Hex("#323847"),
+            ["Theme.Hover"] = Hex("#1F2530"),
+            ["Theme.Text"] = Hex("#E7EAF0"),
+            ["Theme.Muted"] = Hex("#8F98A8"),
+            ["Theme.ButtonMuted"] = Hex("#8F98A8"),
+            ["Theme.Warn"] = Hex("#F2C260"),
+            ["Theme.Ok"] = Hex("#5FD6A0"),
+            ["Theme.Danger"] = Hex("#4A2427"),
+            ["Theme.DangerText"] = Hex("#FF8A80"),
+        },
         _ => new Dictionary<string, Color>
         {
             ["Theme.Frame"] = Hex("#17191E"),
@@ -114,18 +136,25 @@ internal static class AppTheme
             }
             var merged = app.Resources.MergedDictionaries;
             _mapleStyles ??= new ResourceDictionary { Source = MapleStylesUri };
-            var wantMaple = kind != ThemeKind.Dark;
-            if (wantMaple && !merged.Contains(_mapleStyles))
-            {
-                merged.Add(_mapleStyles);
-            }
-            else if (!wantMaple)
-            {
-                merged.Remove(_mapleStyles);
-            }
+            var wantMaple = kind is ThemeKind.MapleLight or ThemeKind.MapleDark;
+            Swap(merged, _mapleStyles, wantMaple);
+            _betterDarkStyles ??= new ResourceDictionary { Source = BetterDarkStylesUri };
+            Swap(merged, _betterDarkStyles, kind == ThemeKind.BetterDark);
         }
         AccentColor.Apply(accent);
         Changed?.Invoke();
+    }
+
+    private static void Swap(System.Collections.ObjectModel.Collection<ResourceDictionary> merged, ResourceDictionary styles, bool wanted)
+    {
+        if (wanted && !merged.Contains(styles))
+        {
+            merged.Add(styles);
+        }
+        else if (!wanted)
+        {
+            merged.Remove(styles);
+        }
     }
 
     private static Color Hex(string hex) => (Color)ColorConverter.ConvertFromString(hex);

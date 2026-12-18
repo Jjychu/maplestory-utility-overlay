@@ -31,6 +31,18 @@ internal static class AccentColor
         // The dark theme's own hand-picked shades for its orange.
         var standard = color == Parse(Default) && AppTheme.Kind == ThemeKind.Dark;
         var light = AppTheme.IsLight;
+        // Better dark: the orange default stands for the theme's own lime, with teal for selected things.
+        if (color == Parse(Default) && AppTheme.Kind == ThemeKind.BetterDark)
+        {
+            return new Dictionary<string, Color>
+            {
+                ["Theme.Accent"] = Color.FromRgb(0xC9, 0xF2, 0x5E),
+                ["Theme.AccentText"] = Color.FromRgb(0x12, 0x17, 0x0A),
+                ["Theme.AccentSoft"] = Color.FromRgb(0x15, 0x32, 0x38),
+                ["Theme.AccentLine"] = Color.FromRgb(0x2D, 0x6A, 0x70),
+                ["Theme.AccentBright"] = Color.FromRgb(0x7F, 0xE3, 0xDA),
+            };
+        }
         return new Dictionary<string, Color>
         {
             ["Theme.Accent"] = color,

@@ -47,7 +47,7 @@ internal sealed class QuickMenuWindow : Window
     private const int ShortcutDelayMs = 250;
 
     // Drawn over the game, so dark on every look; the MapleStory looks use their frame colours and the teal of a selected tab.
-    private static bool Maple => Theme.AppTheme.Kind != Theme.ThemeKind.Dark;
+    private static bool Maple => Theme.AppTheme.Kind is Theme.ThemeKind.MapleLight or Theme.ThemeKind.MapleDark;
     private static Brush Back => Maple ? MapleBack : DarkBack;
     private static readonly Brush DarkBack = Frozen(0x17, 0x19, 0x1E);
     private static readonly Brush MapleBack = Frozen(0x2E, 0x30, 0x33);

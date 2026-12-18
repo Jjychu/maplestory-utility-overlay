@@ -36,16 +36,15 @@ public partial class SettingsWindow : Window
         {
             PageScroller.ScrollToTop();
             RefreshDetection();
+            RefreshBreadcrumb();
         };
+        SizeChanged += (_, e) => UpdateLayoutClass(e.NewSize.Width, e.NewSize.Height);
+        UpdateLayoutClass(Width, Height);
         PageList.Loaded += (_, _) => RefreshDetection();
         // The page's margin on the right matches the left whether or not the (10 px) scroll bar takes some of it.
         PageScroller.ScrollChanged += (_, _) =>
         {
-            var right = PageScroller.ComputedVerticalScrollBarVisibility == Visibility.Visible ? 14 : 24;
-            if (PageHost.Margin.Right != right)
-            {
-                PageHost.Margin = new Thickness(24, 12, right, 12);
-            }
+            ApplyPageMargin();
         };
         _ = new ComboReorder(CharacterBox, MoveCharacter);
         CharacterBox.SelectionChanged += (_, _) =>
@@ -55,6 +54,47 @@ public partial class SettingsWindow : Window
                 _characters?.Invoke().Select(id);
             }
         };
+    }
+
+    /// <summary>The page's margin: on Better dark a roomy window gets a wider one. The right side matches the left whether or not the scroll bar shows.</summary>
+    private void ApplyPageMargin()
+    {
+        var roomy = Theme.AppTheme.Kind == Theme.ThemeKind.BetterDark && SettingsLayout.GetIsRoomy(this);
+        var left = roomy ? 32 : 24;
+        var right = PageScroller.ComputedVerticalScrollBarVisibility == Visibility.Visible ? left - 10 : left;
+        var top = roomy ? 6 : 12;
+        var margin = new Thickness(left, top, right, 12);
+        if (PageHost.Margin != margin)
+        {
+            PageHost.Margin = margin;
+        }
+    }
+
+    private void UpdateLayoutClass(double width, double height)
+    {
+        SettingsLayout.SetIsRoomy(this, SettingsLayout.IsRoomyAt(width, height));
+        ApplyPageMargin();
+    }
+
+    /// <summary>"Features / Character" above the page (a theme decides whether it shows).</summary>
+    internal void RefreshBreadcrumb()
+    {
+        if (PageList.SelectedItem is not SettingsPage selected)
+        {
+            Breadcrumb.Text = "";
+            return;
+        }
+        var group = "Workspace";
+        foreach (var page in PageList.Items.OfType<SettingsPage>())
+        {
+            group = page.Group ?? group;
+            if (page == selected)
+            {
+                break;
+            }
+        }
+        var name = (CharacterBox.SelectedItem as ComboBoxItem)?.Content as string;
+        Breadcrumb.Text = (name is { Length: > 0 } ? $"{group} / {name}" : group).ToUpperInvariant();
     }
 
     private void MoveCharacter(string id, int index) => _characters?.Invoke().Move?.Invoke(id, index);
@@ -99,6 +139,7 @@ public partial class SettingsWindow : Window
             CharacterBox.Items.Add(new ComboBoxItem { Content = name, Tag = id, IsSelected = id == menu.ActiveId });
         }
         _filling = false;
+        RefreshBreadcrumb();
     }
 
     /// <summary>Tells the window how to ask whether detection is on, so the features look greyed out while it is off.</summary>

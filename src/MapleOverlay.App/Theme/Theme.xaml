@@ -48,6 +48,11 @@
         <Setter Property="Visibility" Value="Collapsed" />
     </Style>
 
+    <!-- Only Better dark shows it (the path of the page, above it). -->
+    <Style x:Key="Breadcrumb" TargetType="TextBlock">
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
     <!-- One page in the window's sidebar: an optional group heading, the title and the feature's switch. -->
     <Style x:Key="SidebarItem" TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />

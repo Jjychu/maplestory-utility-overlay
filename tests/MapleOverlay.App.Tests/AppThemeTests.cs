@@ -29,6 +29,8 @@ public sealed class AppThemeTests
     [InlineData("Dark", "Dark")]
     [InlineData("MapleLight", "MapleLight")]
     [InlineData("mapledark", "MapleDark")]
+    [InlineData("BetterDark", "BetterDark")]
+    [InlineData("betterdark", "BetterDark")]
     public void A_saved_name_reads_as_its_look_and_anything_else_as_dark(string? name, string expected) =>
         Assert.Equal(expected, AppTheme.Parse(name).ToString());
 
@@ -58,6 +60,35 @@ public sealed class AppThemeTests
         var maple = Load("MapleStyles.xaml");
         var replaced = maple.Keys.Cast<object>().Where(k => k is not string name || !name.StartsWith("Maple.", StringComparison.Ordinal));
         Assert.All(replaced, key => Assert.True(theme.Contains(key), $"{key} is only in MapleStyles.xaml"));
+    });
+
+    [Theory]
+    [InlineData("MapleStyles.xaml")]
+    [InlineData("BetterDarkStyles.xaml")]
+    public void Every_style_a_look_replaces_is_in_the_base_theme_too_for(string file) => StaThread.Run(() =>
+    {
+        var theme = Load("Theme.xaml");
+        var replaced = Load(file).Keys.Cast<object>().Where(k => k is not string name || !name.Contains('.', StringComparison.Ordinal));
+        Assert.All(replaced, key => Assert.True(theme.Contains(key), $"{key} is only in {file}"));
+    });
+
+    [Fact]
+    public void Better_dark_is_listed_after_the_maple_looks_and_its_lime_accent_is_the_default() => StaThread.Run(() =>
+    {
+        Assert.Equal("Better dark", AppTheme.Choices.Single(c => c.Kind == ThemeKind.BetterDark).Name);
+        try
+        {
+            AppTheme.Apply(ThemeKind.BetterDark, AccentColor.Default);
+            var shades = AccentColor.Shades(AccentColor.Default);
+            Assert.True(shades["Theme.Accent"].G > shades["Theme.Accent"].B + 60, "lime, not orange");
+            Assert.True(shades["Theme.AccentBright"].B > shades["Theme.AccentBright"].R, "teal selection");
+            // A colour the player picked still wins over the theme's own.
+            Assert.Equal(Color.FromRgb(0x4D, 0xA3, 0xFF), AccentColor.Shades("#4DA3FF")["Theme.Accent"]);
+        }
+        finally
+        {
+            AppTheme.Apply(ThemeKind.Dark, AccentColor.Default);
+        }
     });
 
     [Fact]
