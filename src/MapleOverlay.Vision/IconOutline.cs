@@ -63,21 +63,69 @@ internal static class IconOutline
         [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)];
 
     /// <summary>How many icon frames of this size show in the area. Frames that overlap count once.</summary>
+    /// <remarks>
+    /// Gives exactly what <see cref="IsAt"/> at every position would, but from running sums along rows and columns,
+    /// so each position costs a few lookups instead of reading its whole frame. A dark or black area passes the
+    /// first test almost everywhere, and reading every frame there took up to 70 ms over a 1440p buff bar.
+    /// </remarks>
     public static int Count(ReadOnlySpan<byte> bgra, int stride, int left, int top, int width, int height, int size)
     {
         var found = new List<(int X, int Y)>();
-        var apart = size * 4 / 5;
-        for (var y = top; y <= top + height - size; y++)
+        if (width < size || height < size)
         {
-            for (var x = left; x <= left + width - size; x++)
+            return 0;
+        }
+        var apart = size * 4 / 5;
+        var corner = Math.Max(2, size / 8);
+        var inset = size > 40 ? 2 : 1;
+        var far = size - 1;
+        var span = size - 2 * corner; // samples per edge
+        var count = 4 * span;
+
+        // Running sums of grey and of dark pixels along each row (the first x pixels of row y at [y, x]) and each
+        // column (the first y pixels of column x at [y, x]), both stored row by row.
+        var rowGrey = new int[height * (width + 1)];
+        var rowDark = new int[height * (width + 1)];
+        var columnGrey = new int[(height + 1) * width];
+        var columnDark = new int[(height + 1) * width];
+        for (var y = 0; y < height; y++)
+        {
+            var source = bgra.Slice((top + y) * stride + left * 4, width * 4);
+            var r = y * (width + 1);
+            var c = y * width;
+            for (var x = 0; x < width; x++)
+            {
+                var grey = (source[x * 4] * 114 + source[x * 4 + 1] * 587 + source[x * 4 + 2] * 299) / 1000;
+                var dark = grey < DarkLevel ? 1 : 0;
+                rowGrey[r + x + 1] = rowGrey[r + x] + grey;
+                rowDark[r + x + 1] = rowDark[r + x] + dark;
+                columnGrey[c + width + x] = columnGrey[c + x] + grey;
+                columnDark[c + width + x] = columnDark[c + x] + dark;
+            }
+        }
+        var rowStride = width + 1;
+        int Row(int[] sums, int y, int x) => sums[y * rowStride + x + span] - sums[y * rowStride + x];
+        int Column(int[] sums, int x, int y) => sums[(y + span) * width + x] - sums[y * width + x];
+
+        for (var y = 0; y <= height - size; y++)
+        {
+            for (var x = 0; x <= width - size; x++)
             {
                 // Cheap rejection first: the middle of the top edge has to be black.
-                if (Grey(bgra, stride, x + size / 2, y) >= DarkLevel || Overlaps(found, x, y, apart)
-                    || !IsAt(bgra, stride, x, y, size))
+                if (Grey(bgra, stride, left + x + size / 2, top + y) >= DarkLevel || Overlaps(found, left + x, top + y, apart))
                 {
                     continue;
                 }
-                found.Add((x, y));
+                long outline = Row(rowGrey, y, x + corner) + Row(rowGrey, y + far, x + corner)
+                    + Column(columnGrey, x, y + corner) + Column(columnGrey, x + far, y + corner);
+                var dark = Row(rowDark, y, x + corner) + Row(rowDark, y + far, x + corner)
+                    + Column(columnDark, x, y + corner) + Column(columnDark, x + far, y + corner);
+                long border = Row(rowGrey, y + inset, x + corner) + Row(rowGrey, y + far - inset, x + corner)
+                    + Column(columnGrey, x + inset, y + corner) + Column(columnGrey, x + far - inset, y + corner);
+                if (count > 0 && dark >= count * DarkShare && border - outline >= (long)Contrast * count)
+                {
+                    found.Add((left + x, top + y));
+                }
             }
         }
         return found.Count;

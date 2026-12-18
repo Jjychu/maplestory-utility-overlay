@@ -18,6 +18,8 @@ internal sealed class BuffCoverGuard
     private int _count;
     private TimeSpan? _sampled;
     private TimeSpan? _coveredSince;
+    private (TimeSpan At, int Size)? _countedFor;
+    private int _counted;
 
     /// <summary>Counts the icons now, at most every half second. Keeps the old count while covered.</summary>
     public void Sample(ReadOnlySpan<byte> bgra, int stride, BuffSearchRegion area, int iconSize, TimeSpan now)
@@ -27,7 +29,7 @@ internal sealed class BuffCoverGuard
             return;
         }
         _sampled = now;
-        var shown = Count(bgra, stride, area, iconSize);
+        var shown = Count(bgra, stride, area, iconSize, now);
         if (_coveredSince is not null)
         {
             if (IsCovered(shown))
@@ -46,7 +48,7 @@ internal sealed class BuffCoverGuard
         {
             return false;
         }
-        var shown = Count(bgra, stride, area, iconSize);
+        var shown = Count(bgra, stride, area, iconSize, now);
         if (!IsCovered(shown))
         {
             _coveredSince = null;
@@ -64,6 +66,17 @@ internal sealed class BuffCoverGuard
 
     private bool IsCovered(int shown) => shown <= _count / 2 && _count - shown >= MinGone;
 
-    private static int Count(ReadOnlySpan<byte> bgra, int stride, BuffSearchRegion area, int iconSize) =>
-        IconOutline.Count(bgra, stride, area.X, area.Y, area.Width, area.Height, iconSize);
+    /// <summary>
+    /// The icons in the area on the frame at <paramref name="now"/>, counted once per frame: every buff missing from
+    /// the area asks, and a count over a whole bar at 1440p takes several milliseconds.
+    /// </summary>
+    private int Count(ReadOnlySpan<byte> bgra, int stride, BuffSearchRegion area, int iconSize, TimeSpan now)
+    {
+        if (_countedFor != (now, iconSize))
+        {
+            _counted = IconOutline.Count(bgra, stride, area.X, area.Y, area.Width, area.Height, iconSize);
+            _countedFor = (now, iconSize);
+        }
+        return _counted;
+    }
 }

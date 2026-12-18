@@ -28,6 +28,7 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     private string? _slowestId;
     private double _slowestMilliseconds;
     private double _lastMilliseconds;
+    private readonly Dictionary<string, long> _detectorAverageTicks = [];
 
     /// <summary>The detectors and the client-area rectangles to read for them, swapped together.</summary>
     private sealed record Plan(IDetector[] Detectors, IReadOnlyList<ClientRect>? Regions);
@@ -68,6 +69,30 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
 
     /// <summary>The detector that took longest on the last frame and how long (ms). Read on the capture thread.</summary>
     public (string? Id, double Milliseconds) SlowestDetector => (_slowestId, _slowestMilliseconds);
+
+    /// <summary>
+    /// Moving average of each current detector's time per frame, in milliseconds, in the order they run (for the
+    /// debug view). A detector that hasn't seen a frame yet is left out. Safe to read from any thread.
+    /// </summary>
+    public IReadOnlyList<(string Id, double Milliseconds)> DetectorAverages
+    {
+        get
+        {
+            var detectors = Detectors;
+            var result = new List<(string, double)>(detectors.Count);
+            lock (_detectorAverageTicks)
+            {
+                foreach (var detector in detectors)
+                {
+                    if (_detectorAverageTicks.TryGetValue(detector.Id, out var ticks))
+                    {
+                        result.Add((detector.Id, TimeSpan.FromTicks(ticks).TotalMilliseconds));
+                    }
+                }
+            }
+            return result;
+        }
+    }
 
     /// <param name="detectors">The detectors for the next frames.</param>
     /// <param name="client">
@@ -182,6 +207,12 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
                 }
             }
             var took = Stopwatch.GetElapsedTime(detectorStart);
+            lock (_detectorAverageTicks)
+            {
+                _detectorAverageTicks[detector.Id] = _detectorAverageTicks.TryGetValue(detector.Id, out var average)
+                    ? average + (took.Ticks - average) / 8
+                    : took.Ticks;
+            }
             if (took > slowest)
             {
                 slowest = took;
