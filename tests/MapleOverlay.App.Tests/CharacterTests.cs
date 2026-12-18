@@ -106,4 +106,50 @@ public sealed class CharacterTests : IDisposable
         Assert.Equal(["First"], Names(module));
         Assert.False(characters.Delete("character-1"));
     }
+
+    private static string[] Order(CharacterStore characters) => [.. characters.Characters.Select(c => c.Name)];
+
+    [Fact]
+    public void Moving_a_character_changes_the_order_and_keeps_the_active_one()
+    {
+        var store = Store();
+        var (_, characters, _) = Start(store);
+        characters.Rename("character-1", "Ann");
+        characters.Create("Bob");
+        var cy = characters.Create("Cy");
+        characters.Select("character-2");
+        var raised = 0;
+        characters.Changed += (_, _) => raised++;
+
+        Assert.True(characters.Move(cy.Id, 0));
+
+        Assert.Equal(["Cy", "Ann", "Bob"], Order(characters));
+        Assert.Equal("Bob", characters.Active.Name);
+        Assert.Equal(1, raised);
+
+        Assert.True(characters.Move("character-1", 2));
+        Assert.Equal(["Cy", "Bob", "Ann"], Order(characters));
+    }
+
+    [Fact]
+    public void Moving_ignores_no_ops_clamps_the_target_and_keeps_the_order_after_a_restart()
+    {
+        var (_, characters, _) = Start(Store());
+        characters.Rename("character-1", "Ann");
+        characters.Create("Bob");
+        characters.Create("Cy");
+        var raised = 0;
+        characters.Changed += (_, _) => raised++;
+
+        Assert.False(characters.Move("character-1", 0));
+        Assert.False(characters.Move("nobody", 1));
+        Assert.Equal(0, raised);
+
+        Assert.True(characters.Move("character-1", 99));
+        Assert.Equal(["Bob", "Cy", "Ann"], Order(characters));
+
+        var (_, again, _) = Start(Store());
+        Assert.Equal(["Bob", "Cy", "Ann"], Order(again));
+        Assert.Equal("Cy", again.Active.Name);
+    }
 }

@@ -23,7 +23,7 @@
                             <StackPanel x:Name="CharacterMenuItems" MinWidth="170" />
                         </Border>
                     </Popup>
-                    <ComboBox x:Name="CharacterBox" ToolTip="Character: each has its own watched skills" />
+                    <ComboBox x:Name="CharacterBox" ToolTip="Character: each has its own watched skills. Drag a row in the list (or Alt+Up / Alt+Down) to reorder." />
                 </DockPanel>
                 <ListBox x:Name="PageList" ItemContainerStyle="{DynamicResource SidebarItem}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">

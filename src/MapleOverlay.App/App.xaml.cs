@@ -517,7 +517,10 @@ public partial class App : Application
                 {
                     characters.Delete(active.Id);
                 }
-            });
+            })
+        {
+            Move = (id, index) => characters.Move(id, index),
+        };
     }
 
     private PipelineMenu PipelineMenu()
