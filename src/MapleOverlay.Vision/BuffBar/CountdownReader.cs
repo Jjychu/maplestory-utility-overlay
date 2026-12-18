@@ -39,7 +39,14 @@ public sealed class CountdownReader
     /// <summary>How many pixels past each side of an icon of this size <see cref="Read"/> looks.</summary>
     internal static int SideReach(int iconSize) => (int)Math.Ceiling(2 * (iconSize / (float)CountdownGlyphs.BaseIconSize));
 
+    /// <summary>From this icon scale up, the digits are searched for on the map shrunk to 1x (<see cref="Reduce"/>).</summary>
+    private const float MinReducedScale = 1.75f;
+
     private float[] _map = [];
+    private float[] _small = [];
+    private float[] _rows = [];
+    private int _smallWidth;
+    private int _smallHeight;
     private bool[] _digits = [];
     private bool[] _previousDigits = [];
     private (int Size, int Width, int Height) _previousShape;
@@ -56,11 +63,15 @@ public sealed class CountdownReader
         var scale = glyphs.Scale;
 
         // The rows the text and its outline can be in (a calibrated box may be 2 px off at 1x), one icon wide.
+        // Shrinking drops the part cells at the map's edges, so a shrunk map gets one more 1x row above and below (still
+        // inside the icon).
         var margin = SideReach(iconSize);
+        var reduced = scale >= MinReducedScale;
+        var pad = reduced ? (int)MathF.Ceiling(scale) : 0;
         var left = Math.Max(0, iconX - margin);
-        var top = Math.Max(0, iconY + (int)Math.Floor((CountdownGlyphs.Top - 3) * scale));
+        var top = Math.Max(0, iconY + (int)Math.Floor((CountdownGlyphs.Top - 3) * scale) - pad);
         var right = Math.Min(frameWidth, iconX + iconSize + margin);
-        var bottom = Math.Min(frameHeight, iconY + (int)Math.Ceiling((CountdownGlyphs.Top + CountdownGlyphs.Height + 3) * scale));
+        var bottom = Math.Min(frameHeight, iconY + (int)Math.Ceiling((CountdownGlyphs.Top + CountdownGlyphs.Height + 3) * scale) + pad);
         var width = right - left;
         var height = bottom - top;
         if (width <= 0 || height <= 0)
@@ -87,8 +98,98 @@ public sealed class CountdownReader
         _digits.CopyTo(_previousDigits, 0);
         _previousShape = (iconSize, width, height);
         Searches++;
+        if (reduced)
+        {
+            // Large icons: the search is done on the map shrunk to the 1x art (32 px icon), along the icon's own pixel
+            // grid, where it costs about what it does at 32 px. Measured on the golden screenshots (Release), one search fell
+            // from 4-7 ms to under 1 ms at 64 px and from 16-24 ms to under 1 ms at 60 px; every countdown there reads the same.
+            var small = Reduce(width, height, iconX - left, iconY - top, scale);
+            _result = Parse(Find(Cache.GetOrAdd(CountdownGlyphs.BaseIconSize, size => new ScaledGlyphs(size)), _small, small.Width, small.Height),
+                small.IconCentre, 1f);
+            return _result;
+        }
         _result = Parse(Find(glyphs, _map, width, height), iconX - left + iconSize / 2f, scale);
         return _result;
+    }
+
+    /// <summary>
+    /// Shrinks <see cref="_map"/> by <paramref name="scale"/> into <see cref="_small"/> (area average) along the icon's 1x
+    /// pixel grid. The box may be a few pixels off the icon, so the grid is tried at each whole-pixel offset and the
+    /// sharpest result kept: off the grid, every 1x pixel is spread over two cells and the sum of squares drops.
+    /// </summary>
+    private (int Width, int Height, float IconCentre) Reduce(int width, int height, int iconX, int iconY, float scale)
+    {
+        var steps = (int)MathF.Ceiling(scale - 0.01f);
+        var baseX = iconX - MathF.Floor(iconX / scale) * scale;
+        var baseY = iconY - MathF.Floor(iconY / scale) * scale;
+        var best = (Energy: -1d, X: 0f, Y: 0f);
+        for (var dy = 0; dy < steps; dy++)
+        {
+            for (var dx = 0; dx < steps; dx++)
+            {
+                var originX = (baseX + dx) % scale;
+                var originY = (baseY + dy) % scale;
+                var energy = ReduceAt(width, height, originX, originY, scale);
+                if (energy > best.Energy)
+                {
+                    best = (energy, originX, originY);
+                }
+            }
+        }
+        ReduceAt(width, height, best.X, best.Y, scale);
+        return (_smallWidth, _smallHeight, (iconX + scale * CountdownGlyphs.BaseIconSize / 2f - best.X) / scale);
+    }
+
+    /// <summary>Area-average shrink with cell corners at (<paramref name="originX"/> + i * scale, ...); returns the sum of squares.</summary>
+    private double ReduceAt(int width, int height, float originX, float originY, float scale)
+    {
+        _smallWidth = (int)((width - originX) / scale);
+        _smallHeight = (int)((height - originY) / scale);
+        if (_small.Length < _smallWidth * _smallHeight)
+        {
+            _small = new float[_smallWidth * _smallHeight];
+        }
+        if (_rows.Length < _smallHeight * width)
+        {
+            _rows = new float[_smallHeight * width];
+        }
+
+        // Rows first (each small row is a weighted sum of map rows), then columns.
+        var area = 1f / scale;
+        _rows.AsSpan(0, _smallHeight * width).Clear();
+        for (var y = 0; y < _smallHeight; y++)
+        {
+            var from = originY + y * scale;
+            var to = from + scale;
+            var target = _rows.AsSpan(y * width, width);
+            for (var row = (int)from; row < to && row < height; row++)
+            {
+                var weight = (Math.Min(to, row + 1) - Math.Max(from, row)) * area;
+                var source = _map.AsSpan(row * width, width);
+                for (var x = 0; x < width; x++)
+                {
+                    target[x] += weight * source[x];
+                }
+            }
+        }
+        var energy = 0d;
+        for (var x = 0; x < _smallWidth; x++)
+        {
+            var from = originX + x * scale;
+            var to = from + scale;
+            for (var y = 0; y < _smallHeight; y++)
+            {
+                var source = _rows.AsSpan(y * width, width);
+                var value = 0f;
+                for (var column = (int)from; column < to && column < width; column++)
+                {
+                    value += (Math.Min(to, column + 1) - Math.Max(from, column)) * area * source[column];
+                }
+                _small[y * _smallWidth + x] = value;
+                energy += value * value;
+            }
+        }
+        return energy;
     }
 
     /// <summary>0 for anything that isn't yellow, up to 1 for the digits' fill colour.</summary>

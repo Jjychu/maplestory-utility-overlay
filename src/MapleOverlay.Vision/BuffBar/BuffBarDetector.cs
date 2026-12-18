@@ -178,7 +178,13 @@ public sealed class BuffBarDetector : IDetector
                 foreach (var region in tracked.SearchIn)
                 {
                     region.Load(pixels, frame.Stride, _frameNumber, tracked.Template.Factor);
-                    var result = _matcher.Find(tracked.Template, region.Full, region.Coarse(tracked.Template.Factor), threshold);
+                    GrayImage? half = null;
+                    if (tracked.Template.Half is not null)
+                    {
+                        region.Load(pixels, frame.Stride, _frameNumber, 2);
+                        half = region.Coarse(2);
+                    }
+                    var result = _matcher.Find(tracked.Template, region.Full, region.Coarse(tracked.Template.Factor), threshold, half);
                     found = Consider(tracked, region, result, threshold, ref best);
                     if (found)
                     {
