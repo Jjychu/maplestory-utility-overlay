@@ -17,6 +17,11 @@ Two independent settings on General's Appearance card, both saved in the `appear
 - **UI theme:** Dark (today's colours, the default), Light (cool grey), Warm (dark brown). The MapleStory light and MapleStory dark looks are removed, with their tab pills and ON / OFF words. A saved `Theme` of a MapleStory look loads as Dark. Unknown values load as Dark.
 - A new install, and a player who changes nothing, sees exactly today's window.
 
+### Normal style
+- Same page structure and sidebar as today (the quickslot grid and the expandable skill cards, with the left list of Banner / Sound / Glow / Screen glow inside a skill), so the skill list stays long.
+- A flatter look on every theme: the grey gradient buttons and the cyan selected sidebar item are replaced by flat fills, one accent and a thin accent mark on the selected item. The ON / OFF pills stay.
+- The compact skill editor's header tags and tab layout are not used in Normal.
+
 ### Compact style (settings window only)
 - **Sidebar:** a narrow icon rail that a click expands to labels with the ON / OFF pills (the pills the maintainer likes stay in the expanded rail). Tooltips name each icon. The character picker moves into the rail or the page header.
 - **Skill notifier:** a header with preset, Defaults and "+ Add skill"; below it a mini quickslot grid above a scrolling list of small skill rows (icon, name, status dot), with Burst and Mini burst as rows in the same list; the selected skill's editor sits on the right with tabs Banner, Sound, Glow, Screen glow. The page is one screen at any number of skills. Clicking a grid cell or a row selects the skill.
