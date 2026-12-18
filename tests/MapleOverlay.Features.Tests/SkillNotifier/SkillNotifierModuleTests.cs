@@ -814,14 +814,15 @@ public class SkillNotifierModuleTests
             var detail = (DependencyObject)((System.Windows.Controls.ContentControl)view.FindName("DetailHost")).Content;
             T Part<T>(string name) where T : class => (T)(object)LogicalTreeHelper.FindLogicalNode(detail, name);
 
-            Assert.Equal(Visibility.Visible, Part<UIElement>("GlowLeadRow").Visibility);
-            Assert.Equal(Visibility.Collapsed, Part<UIElement>("GlowReady").Visibility);
-
-            var ready = Part<System.Windows.Controls.Panel>("GlowSubTabs").Children.OfType<System.Windows.Controls.RadioButton>().Last();
-            ready.IsChecked = true;
-
+            // A burst opens on the Ready tab.
             Assert.Equal(Visibility.Collapsed, Part<UIElement>("GlowLeadRow").Visibility);
             Assert.Equal(Visibility.Visible, Part<UIElement>("GlowReady").Visibility);
+
+            var early = Part<System.Windows.Controls.Panel>("GlowSubTabs").Children.OfType<System.Windows.Controls.RadioButton>().First();
+            early.IsChecked = true;
+
+            Assert.Equal(Visibility.Visible, Part<UIElement>("GlowLeadRow").Visibility);
+            Assert.Equal(Visibility.Collapsed, Part<UIElement>("GlowReady").Visibility);
         });
     }
 
