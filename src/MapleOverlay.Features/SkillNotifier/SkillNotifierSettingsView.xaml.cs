@@ -83,7 +83,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             Grid.SetColumn(GlowColumn, narrow ? 0 : 2);
             Grid.SetRow(GlowColumn, narrow ? 1 : 0);
         };
-        DefaultsButton.Visibility = BannerHost.Content is null && GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
+        DefaultsButton.Visibility = GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
 
         // Subscribed only while shown: the module and the App outlive every copy of this page.
         // Each time the page is shown counts as opening it: "undo all" goes back to how things were then.
@@ -159,7 +159,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void ShowDefaultsCards()
     {
-        BannerHost.Content = _alerts?.CreateBannerSettingsView();
         GlowHost.Content = _alerts?.CreateGlowSettingsView(Settings, ApplyToAll);
         ScreenGlowHost.Content = new ScreenGlowDefaultsCard(Settings, _alerts, ApplyScreenGlowToAll);
     }
@@ -552,16 +551,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         ShowUndo();
     }
 
-    /// <summary>Opens the defaults page with the banner's card open, which is the one that was asked for.</summary>
-    private void OnBannerDefaultsClick(object sender, RoutedEventArgs e)
-    {
-        OnDefaultsClick(sender, e);
-        if (BannerHost.Content is Expander banner)
-        {
-            banner.IsExpanded = true;
-            banner.BringIntoView();
-        }
-    }
+    /// <summary>Opens the Banners page under App, where the banner settings for every skill now live.</summary>
+    private void OnBannerDefaultsClick(object sender, RoutedEventArgs e) => _actions.OpenSettingsPage(AppPages.Banners);
 
     private void OnAlertTabChecked(object sender, RoutedEventArgs e)
     {

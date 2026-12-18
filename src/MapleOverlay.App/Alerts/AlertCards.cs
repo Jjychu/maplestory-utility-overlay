@@ -14,7 +14,7 @@ using MapleOverlay.Features.SkillNotifier;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// The banner and glow cards on the Skill notifier page, under "Banner and glow": closed they show a one-line summary
+/// The banner card (the Banners page, under App) and the glow card (Skill notifier "Defaults"): closed they show a one-line summary
 /// and a Test button; open, a preview and the choices, with the less used ones under "More options". Every change is
 /// saved at once; the services read the settings each time they fire.
 /// </summary>
