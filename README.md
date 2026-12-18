@@ -18,7 +18,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, and optional sound or glow on its quickslot.
 - **Presets:** the skill notifier and summon notifier keep their own presets. Switch between them from the quick menu.
 - **Quiet off the game screen:** skill alerts stay quiet on the login screen, character select, the cash shop and in cutscenes, wherever the quickslot bar isn't showing. When you are back, each skill that is up alerts once.
-- **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can be set to show only during them.
+- **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. When a fight starts, every watched skill that is ready and hasn't been used glows around its quickslot again, so you see what's up as the fight begins. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can be set to show only during them.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu. Drag characters into the order you want in the window's picker (or Alt + ↑ / ↓); the tray and the quick menu follow it.
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution, and the icons you have already boxed at another resolution are scaled to the new one, so only the regions need drawing again.
@@ -41,7 +41,6 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 - **Character switch button:** a button that reads the character's name from the game and switches to that character in the app when you click it.
 - **Burst sequence glow order:** after you pop your burst sequence, the icons of its skills glow one after another in an order you set.
 - **Glow through boss cutscenes:** a glow that is showing when a boss cutscene starts stops for the cutscene and comes back when it ends.
-- **Ready skills alert at the boss bar:** skills that are off cooldown and have a skill notifier set alert when the boss bar is first detected.
 - **Boss bind detection:** detect when a boss comes off bind.
 
 ## Requirements
