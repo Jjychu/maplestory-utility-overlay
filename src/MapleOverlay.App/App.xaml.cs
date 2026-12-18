@@ -381,7 +381,7 @@ public partial class App : Application
             app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView([.. banners])));
         }
         app.Add(new SettingsPage(BossFightsPageView.Title, BossFightsPage()));
-        return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];
+        return [new SettingsPage(HomeTitle, home) { WorkspaceHeading = "Workspace" }, detection, .. features, .. app];
     }
 
     private GeneralSettingsView GeneralPage()

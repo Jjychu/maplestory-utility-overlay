@@ -9,6 +9,12 @@ internal sealed record SettingsPage(string Title, object Content)
     /// <summary>The group heading above this entry, for the first one of a group.</summary>
     public string? Group { get; init; }
 
+    /// <summary>A heading only the Better dark look shows above this entry (the other looks list Home and Detection without one).</summary>
+    public string? WorkspaceHeading { get; init; }
+
+    /// <summary>The heading Better dark shows: the group's, or the workspace one.</summary>
+    public string? ThemedGroup => Group ?? WorkspaceHeading;
+
     /// <summary>The on/off switch beside a feature; null for pages without one.</summary>
     public PageSwitch? Switch { get; init; }
 
