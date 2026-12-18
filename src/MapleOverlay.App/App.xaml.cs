@@ -21,7 +21,6 @@ using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Core.Threading;
-using MapleOverlay.Features.BossBind;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.Features.Summons;
@@ -366,14 +365,11 @@ public partial class App : Application
         var home = new HomeView(HomeState, new HomeActions(
             ShowCalibration, ShowBarSetup, StartEditLayout,
             () => ShowSettings(GeneralSettingsView.Title)));
-        PageSwitch SwitchFor(SettingsPage page) => new(
-            () => _overlay!.IsEnabled(page.ModuleId!), on => _overlay!.SetModuleEnabled(page.ModuleId!, on));
-        var modulePages = SettingsPage.FromModules(_modules!.Modules);
-        // Boss Bind belongs with the boss pages: it is listed under Boss Fights, with its own switch.
-        var features = modulePages.Where(p => p.ModuleId != BossBindModule.ModuleId).Select((page, i) => page with
+        var features = SettingsPage.FromModules(_modules!.Modules).Select((page, i) => page with
         {
             Group = i == 0 ? "Features" : null,
-            Switch = SwitchFor(page),
+            Switch = new PageSwitch(
+                () => _overlay!.IsEnabled(page.ModuleId!), on => _overlay!.SetModuleEnabled(page.ModuleId!, on)),
         });
         var detection = new SettingsPage("Detection", new DetectionView(() => _pipeline!.Controller.StatusText))
         {
@@ -385,7 +381,6 @@ public partial class App : Application
             app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView([.. banners])));
         }
         app.Add(new SettingsPage(BossFightsPageView.Title, BossFightsPage()));
-        app.AddRange(modulePages.Where(p => p.ModuleId == BossBindModule.ModuleId).Select(page => page with { Switch = SwitchFor(page) }));
         return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];
     }
 

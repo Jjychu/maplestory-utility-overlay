@@ -6,7 +6,7 @@ Record the result of each line (pass / fail / notes), and note the game size and
 
 ## Setup
 
-- [ ] Boss Bind is listed under Boss Fights in the sidebar, with its own switch.
+- [ ] Boss Bind is listed in the Features group, directly under Summons, with its own switch.
 - [ ] Edit layout shows a "Boss bind banner" placeholder; drag it, and the alert banner appears there.
 
 - [ ] Boss Bind starts off in the sidebar. Turn it on: Home or the calibration checklist asks for the **Bind icon**.
@@ -18,6 +18,7 @@ Record the result of each line (pass / fail / notes), and note the game size and
 - [ ] Bind the boss: within about half a second the debug view shows the icon matched, and the page's Test alerts look right.
 - [ ] The number on the icon is read (the debug view shows the bind's time left); it goes at 2 and the icon flashes: note whether the end alert comes with the end of the flash, and whether the flash ever makes the bind show as ended early (a second "appeared").
 - [ ] Early warning (default 3 s): one banner, sound and screen glow about 3 s before the bind ends (the number is read as "at least that many seconds left", so it should come when the 2 shows). Note how many tenths of a second early or late.
+- [ ] **Minimap over the icon (720p):** open the map window so its title bar covers the top of the bind icon (as in the maintainer's frames), calibrate the icon that way, then bind the boss: the icon is still found, the number is read, and the alerts come on time. Try with the map window closed too, and note whether the calibration made with one still finds the other.
 - [ ] "Boss bind ended" does not come when the number goes and the flash starts, only when the flash ends (or, if the icon outlasts the estimate, 1.5 s after it).
 - [ ] "At the end" fires when the bind ends, and only once (not again when the icon goes).
 - [ ] Break the bind early (the boss is freed): "Bind ended" fires once.
@@ -28,7 +29,7 @@ Record the result of each line (pass / fail / notes), and note the game size and
 ## Page
 
 - [ ] Banner, Sound and Screen glow each switch off on their own; their options show only while on; Test follows them.
-- [ ] Times: "+ Time" adds up to four; clicking a time opens the slider; × removes; "At the end" toggles. Undo all goes back to how the page was opened.
+- [ ] Times: "+ Time" adds up to four; clicking a time opens the slider; × removes; "At the end" is a tag with a × (removing it stops the end alert; "+ At the end" brings it back). Undo all goes back to how the page was opened.
 - [ ] The settings are the same for every character. "Recalibrate icon" opens the calibration on the bind icon.
 
 ## Cost
