@@ -38,6 +38,10 @@ public class BossFightOnlyTests
 
     private void FightStarts(double at = 0) => Publish(new BossFightStarted(_clock.Now + TimeSpan.FromSeconds(at)));
 
+    /// <summary>The quickslot detector's look at the bar as the fight started: these skills are up.</summary>
+    private void Looked(double at, params WatchedSkill[] up) =>
+        Publish(new SkillsUpAtFightStart(_clock.Now + TimeSpan.FromSeconds(at), [.. up.Select(s => s.Id)], []));
+
     private void FightEnds(double at = 0) => Publish(new BossFightEnded(_clock.Now + TimeSpan.FromSeconds(at)));
 
     private WatchedSkill Skill(string name)
@@ -86,7 +90,7 @@ public class BossFightOnlyTests
     }
 
     [Fact]
-    public void A_skill_ready_before_the_fight_alerts_once_when_it_starts()
+    public void A_skill_ready_before_the_fight_alerts_once_when_it_starts_and_is_found_up()
     {
         var skill = Skill("A");
         Settings.SkillsOnlyInBossFights = true;
@@ -94,11 +98,40 @@ public class BossFightOnlyTests
         Ready(skill);
         Ready(skill, 1);
         FightStarts(2);
+        Assert.Empty(_alerts.Banners); // the look at the bar says whether it is still up
+        Looked(2.3, skill);
 
         Assert.Single(_alerts.Banners);
+    }
+
+    [Fact]
+    public void A_skill_up_at_each_fight_start_alerts_at_each()
+    {
+        var skill = Skill("A");
+        Settings.SkillsOnlyInBossFights = true;
+
+        FightStarts(2);
+        Looked(2.3, skill);
         FightEnds(30);
         FightStarts(40);
-        Assert.Single(_alerts.Banners); // told once, not at every fight
+        Looked(40.3, skill);
+
+        Assert.Equal(2, _alerts.Banners.Count);
+    }
+
+    [Fact]
+    public void A_held_skill_found_not_up_alerts_nothing_and_is_forgotten()
+    {
+        var skill = Skill("A");
+        Settings.SkillsOnlyInBossFights = true;
+
+        Ready(skill);
+        FightStarts(2);
+        Publish(new SkillsUpAtFightStart(_clock.Now + TimeSpan.FromSeconds(2.3), [], [skill.Id]));
+        FightEnds(30);
+        FightStarts(40);
+
+        Assert.Empty(_alerts.Banners);
     }
 
     [Fact]
@@ -181,6 +214,8 @@ public class BossFightOnlyTests
         Assert.Empty(_alerts.Borders);
 
         FightStarts(1);
+        Assert.Empty(_alerts.Borders); // not before the bar is looked at
+        Looked(1.3, skill);
         Assert.Single(_alerts.Borders); // the screen glow it held, and nothing else again
         Assert.Single(_alerts.Banners);
         Assert.Equal(1, _alerts.Sounds);

@@ -266,6 +266,7 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new BossFightStarted(At(61)));
+        Looked(61.3, a);
 
         Assert.Single(_alerts.Banners);
     }
@@ -279,8 +280,8 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new BossFightStarted(At(70)));
-        Publish(new BossFightEnded(At(100)));
-        Publish(new BossFightStarted(At(110)));
+        Assert.Empty(_alerts.Banners);
+        Looked(70.3, a);
 
         Assert.Single(_alerts.Banners);
     }
@@ -297,6 +298,7 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new QuickslotBarShown(At(10))); // ready before the bar went: not reported again
+        Looked(10.3, a); // the look waits for the bar
         Assert.Single(_alerts.Banners);
         Publish(new QuickslotBarHidden(At(11)));
         Publish(new QuickslotBarShown(At(12)));
@@ -314,6 +316,7 @@ public class QuickslotBarGoneTests
         Publish(new BossFightStarted(At(2)));
 
         Publish(new QuickslotBarShown(At(10)));
+        Looked(10.3, a);
 
         Assert.Single(_alerts.Banners);
         Assert.Equal(1, _alerts.Sounds);
@@ -346,6 +349,7 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new BossFightStarted(At(20)));
+        Looked(20.3, a);
 
         Assert.Single(_alerts.Banners);
     }
@@ -366,6 +370,9 @@ public class QuickslotBarGoneTests
     }
 
     private TimeSpan At(double seconds) => _clock.Now + TimeSpan.FromSeconds(seconds);
+
+    /// <summary>The quickslot detector's look at the bar as the fight started: these skills are up.</summary>
+    private void Looked(double at, params WatchedSkill[] up) => Publish(new SkillsUpAtFightStart(At(at), [.. up.Select(s => s.Id)], []));
 
     private WatchedSkill Add(string name, ClientRect cell)
     {

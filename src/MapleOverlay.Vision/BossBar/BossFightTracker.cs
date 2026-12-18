@@ -29,6 +29,7 @@ public sealed class BossFightTracker
     private TimeSpan? _last;
     private TimeSpan _missing;
     private volatile bool _inFight;
+    private int _startedCount;
     private long _endAfterTicks = DefaultEndAfter.Ticks;
 
     /// <summary>
@@ -43,6 +44,9 @@ public sealed class BossFightTracker
 
     /// <summary>True between a <see cref="BossFightChange.Started"/> and the next <see cref="BossFightChange.Ended"/>.</summary>
     public bool InFight => _inFight;
+
+    /// <summary>How many fights have started; a detector notices a new one by this changing (also one rebuilt meanwhile).</summary>
+    public int StartedCount => Volatile.Read(ref _startedCount);
 
     /// <summary>How long the bar has been missing, counted as for ending the fight (zero outside a fight).</summary>
     public TimeSpan Missing => _missing;
@@ -73,6 +77,7 @@ public sealed class BossFightTracker
             }
             _seenSince = null;
             _inFight = true;
+            Interlocked.Increment(ref _startedCount);
             return BossFightChange.Started;
         }
 

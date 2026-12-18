@@ -1,6 +1,7 @@
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.Quickslot;
 
 namespace MapleOverlay.Vision.Tests.Quickslot;
@@ -257,6 +258,117 @@ public class QuickslotDetectorUnitTests
         }
 
         Assert.Equal([new SkillReady("a", TimeSpan.FromSeconds(4))], events.Events);
+    }
+
+    private static QuickslotReadyFlashDetector FightDetector(BossFightTracker fight) => new(
+        new QuickslotWatchSource(new QuickslotWatchConfig(
+            [new WatchedQuickslotCell("a", CellA, ReadyLevel: 140), new WatchedQuickslotCell("b", CellB, ReadyLevel: 140)])),
+        fight: fight);
+
+    private static string Described(IOverlayEvent evt)
+    {
+        var look = Assert.IsType<SkillsUpAtFightStart>(evt);
+        return $"{look.Timestamp.TotalSeconds}: up {string.Join(" ", look.Up.Order())}; not up {string.Join(" ", look.NotUp.Order())}".Replace("up ;", "up;").TrimEnd();
+    }
+
+    private static void StartFight(BossFightTracker fight, double at)
+    {
+        fight.Update(TimeSpan.FromSeconds(at), barSeen: true, uiHidden: false);
+        Assert.Equal(BossFightChange.Started, fight.Update(TimeSpan.FromSeconds(at + 1), barSeen: true, uiHidden: false));
+    }
+
+    /// <summary>Feeds cell A the given levels (B at rest) from <paramref name="from"/> seconds on, one a second.</summary>
+    private static void Feed(QuickslotReadyFlashDetector detector, RecordingPublisher events, double from, params byte[] levels)
+    {
+        for (var i = 0; i < levels.Length; i++)
+        {
+            detector.Process(Frame(from + i, (CellA, levels[i]), (CellB, 140)), events);
+        }
+    }
+
+    [Fact]
+    public void A_cell_up_when_a_fight_starts_is_reported_up_even_after_a_use_was_seen_and_its_next_use_is_seen()
+    {
+        var fight = new BossFightTracker();
+        var detector = FightDetector(fight);
+        var events = new RecordingPublisher();
+        Feed(detector, events, 0, 140, 140, 140, 100, 100, 100, 140, 140); // a use seen (a screen fade, say), and no flash after
+        Assert.Contains(new SkillUsed("a", TimeSpan.FromSeconds(4)), events.Events);
+        events.Events.Clear();
+
+        StartFight(fight, 8);
+        Feed(detector, events, 10, 140, 140, 140);
+        Assert.Equal("12: up a b; not up", Described(Assert.Single(events.Events)));
+
+        Feed(detector, events, 13, 100, 100);
+        Assert.Equal(new SkillUsed("a", TimeSpan.FromSeconds(14)), events.Events[^1]);
+    }
+
+    [Fact]
+    public void A_cell_thought_ready_but_cooling_when_a_fight_starts_is_reported_not_up()
+    {
+        var fight = new BossFightTracker();
+        var detector = FightDetector(fight);
+        var events = new RecordingPublisher();
+        Feed(detector, events, 0, 140, 140, 140); // found up: thought ready
+        events.Events.Clear();
+
+        StartFight(fight, 3);
+        Feed(detector, events, 5, 100, 100, 100, 100); // its use wasn't seen
+
+        Assert.Equal("7: up b; not up a", Described(Assert.Single(events.Events))); // no SkillUsed either
+    }
+
+    [Fact]
+    public void A_flash_as_the_fight_starts_alerts_as_usual_and_the_cell_is_judged_once_it_has_faded()
+    {
+        var fight = new BossFightTracker();
+        var detector = FightDetector(fight);
+        var events = new RecordingPublisher();
+        Feed(detector, events, 0, 100, 100, 100); // cooling
+        events.Events.Clear();
+
+        StartFight(fight, 3);
+        Feed(detector, events, 5, 240, 200, 140, 140, 140);
+
+        Assert.Equal(2, events.Events.Count);
+        Assert.Equal(new SkillReady("a", TimeSpan.FromSeconds(5)), events.Events[0]);
+        Assert.Equal("9: up a b; not up", Described(events.Events[1]));
+    }
+
+    [Fact]
+    public void The_look_is_once_per_fight_and_not_for_a_detector_built_during_one()
+    {
+        var fight = new BossFightTracker();
+        var detector = FightDetector(fight);
+        var events = new RecordingPublisher();
+        StartFight(fight, 0);
+        Feed(detector, events, 2, 140, 140, 140, 140, 140, 140, 140);
+        Assert.Single(events.Events.OfType<SkillsUpAtFightStart>());
+
+        var rebuilt = FightDetector(fight);
+        var later = new RecordingPublisher();
+        Feed(rebuilt, later, 9, 140, 140, 140, 140, 140);
+        Assert.Empty(later.Events.OfType<SkillsUpAtFightStart>());
+    }
+
+    [Fact]
+    public void A_cell_never_judged_is_reported_not_up_after_a_while()
+    {
+        var fight = new BossFightTracker();
+        var detector = FightDetector(fight);
+        var events = new RecordingPublisher();
+        StartFight(fight, 0);
+        for (var i = 0; i < 40; i++)
+        {
+            // A at its flash level every frame, a tenth of a second apart (a flash that won't fade, say)
+            detector.Process(Frame(2 + i * 0.1, (CellA, 240), (CellB, 140)), events);
+        }
+
+        var look = Assert.Single(events.Events.OfType<SkillsUpAtFightStart>());
+        Assert.Equal(["b"], look.Up);
+        Assert.Equal(["a"], look.NotUp);
+        Assert.InRange(look.Timestamp.TotalSeconds, 3.4, 3.7);
     }
 
     private static QuickslotReadyFlashDetector UseDetector() => new(new QuickslotWatchSource(

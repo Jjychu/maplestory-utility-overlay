@@ -2,6 +2,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
 
 namespace MapleOverlay.Vision.Quickslot;
@@ -29,6 +30,12 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 
     /// <summary>The cooldown number read on this frame, in seconds; null if the cell wasn't read or nothing read.</summary>
     public int? CooldownRead { get; init; }
+
+    /// <summary>
+    /// While the cells are looked at for a fight start: what this frame showed of the cell (flash, strip, number, dark,
+    /// up), or what was decided (is up, not up); null otherwise.
+    /// </summary>
+    public string? Look { get; init; }
 }
 
 /// <summary>
@@ -57,6 +64,8 @@ public sealed record QuickslotCellReading(string SkillId, QuickslotBox Box, doub
 /// cell whose state isn't known (never seen cooling since watching started). Such a cell, found at rest and up the same
 /// way (no number, no strip, not dimmed, for <see cref="ReturnFrames"/> frames) while the bar shows, publishes
 /// <see cref="SkillSeenReady"/> once (no alert) and is ready from then on; one found cooling waits for its flash.
+/// When a boss fight starts (as the shared <see cref="BossFightTracker"/> tells), every watched cell is looked at the same
+/// way, whatever was seen of it before, and <see cref="SkillsUpAtFightStart"/> says which are up (see <see cref="Look"/>).
 /// </summary>
 public sealed class QuickslotReadyFlashDetector : IDetector
 {
@@ -85,9 +94,22 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     /// <summary>Frames in a row a cell must look ready, after the bar came back, to count as having come ready while it was gone.</summary>
     public const int ReturnFrames = 3;
 
+    /// <summary>
+    /// How long, on frames the bar shows uncovered, the look at a fight start waits for every cell to be judged (one
+    /// still flashing, say) before it reports what it has.
+    /// </summary>
+    public static readonly TimeSpan LookFor = TimeSpan.FromSeconds(1.5);
+
     private readonly IQuickslotWatchSource _source;
     private readonly QuickslotBarDetector? _bar;
+    private readonly BossFightTracker? _fight;
     private int _shownSeen;
+    private int _fightsSeen;
+
+    // The look at a fight start: going on, and how long it has looked (frames the bar showed uncovered).
+    private bool _looking;
+    private TimeSpan _lookedFor;
+    private TimeSpan? _lookLast;
     private volatile bool _barHidden;
     private readonly Dictionary<string, CellState> _states = new(StringComparer.Ordinal);
 
@@ -107,11 +129,14 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
     /// <param name="source">The cells to watch.</param>
     /// <param name="bar">Tells whether the bar is showing at all and when it comes back; null always counts it as showing.</param>
-    public QuickslotReadyFlashDetector(IQuickslotWatchSource source, QuickslotBarDetector? bar = null)
+    /// <param name="fight">Tells when a boss fight starts, to look at every cell then; null never looks.</param>
+    public QuickslotReadyFlashDetector(IQuickslotWatchSource source, QuickslotBarDetector? bar = null, BossFightTracker? fight = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _bar = bar;
+        _fight = fight;
         _shownSeen = bar?.Tracker.ShownCount ?? 0;
+        _fightsSeen = fight?.StartedCount ?? 0; // a detector rebuilt during a fight doesn't look again
     }
 
     public string Id => DetectorId;
@@ -177,6 +202,20 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             }
         }
 
+        if (_fight is not null && _fight.StartedCount != _fightsSeen)
+        {
+            // A boss fight started: what is up now glows, however it got there (a flash missed, a fade taken for a use).
+            _fightsSeen = _fight.StartedCount;
+            _looking = true;
+            _lookedFor = TimeSpan.Zero;
+            _lookLast = null;
+            foreach (var state in _states.Values)
+            {
+                state.Look = CellLook.Pending;
+                state.LookFrames = 0;
+            }
+        }
+
         var readings = new List<QuickslotCellReading>(config.Cells.Count);
         foreach (var cell in config.Cells)
         {
@@ -184,6 +223,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             if (!cell.Box.FitsInside(frame.Width, frame.Height))
             {
                 state.Reset();
+                state.Look = state.Look == CellLook.Pending ? CellLook.NotUp : state.Look;
                 continue;
             }
 
@@ -204,6 +244,14 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             if (_matchers.TryGetValue(cell.SkillId, out var matcher) && mean < threshold - config.RearmMargin)
             {
                 state.KeepAtRest(frame, cell.Box, matcher); // the cell not yet whitened by a flash: what the look is told from
+            }
+            if (_looking && state.Look == CellLook.Pending)
+            {
+                readings[^1] = readings[^1] with { Look = Look(frame, cell, state, mean, threshold, config) };
+            }
+            else if (_looking)
+            {
+                readings[^1] = readings[^1] with { Look = state.Look == CellLook.Up ? "is up" : "not up" };
             }
             if (state.ReturnPending && CheckReturn(frame, cell, state, mean, threshold, config, events))
             {
@@ -250,6 +298,78 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             }
         }
         Volatile.Write(ref _readings, readings);
+        if (_looking && !_covered)
+        {
+            FinishLook(frame.Timestamp, config, events);
+        }
+    }
+
+    /// <summary>
+    /// One frame of the look at a fight start, for a cell not yet judged: cooling (a number, the dark strip, markedly
+    /// darker than at rest) is not up, and a cell thought ready is so no more; up on <see cref="ReturnFrames"/> frames in a
+    /// row is up, and a cell not thought ready is from then on, so its use ends its glow. A flash, or one fading, waits.
+    /// Returns what the frame showed, for the detection log.
+    /// </summary>
+    private string Look(CapturedFrame frame, WatchedQuickslotCell cell, CellState state, double mean, double threshold, QuickslotWatchConfig config)
+    {
+        var seen = Judge(frame, cell, state, mean, threshold, config);
+        switch (seen)
+        {
+            case Seen.Flash:
+                state.LookFrames = 0;
+                return "flash";
+            case Seen.Up:
+                if (++state.LookFrames < ReturnFrames)
+                {
+                    return "up";
+                }
+                state.Look = CellLook.Up;
+                if (!state.Ready)
+                {
+                    state.ReturnPending = false;
+                    state.Unknown = false;
+                    state.MarkReadyAtRest();
+                    state.LookId = ChooseLook(cell, state);
+                }
+                else
+                {
+                    state.LookId = state.IdOf(cell);
+                }
+                return "up";
+            default:
+                state.Look = CellLook.NotUp;
+                state.Unknown = false;
+                if (state.Ready)
+                {
+                    state.Ready = false; // its use wasn't seen (or it was never up): its flash will come
+                    state.DarkFrames = 0;
+                }
+                return seen == Seen.Strip ? "strip" : seen == Seen.Number ? "number" : "dark";
+        }
+    }
+
+    /// <summary>Reports the look once every cell is judged, or after <see cref="LookFor"/> with what was judged.</summary>
+    private void FinishLook(TimeSpan now, QuickslotWatchConfig config, IEventPublisher events)
+    {
+        if (_lookLast is { } last && now > last)
+        {
+            _lookedFor += now - last < TimeSpan.FromSeconds(0.25) ? now - last : TimeSpan.FromSeconds(0.25);
+        }
+        _lookLast = now;
+        var cells = config.Cells.Select(c => (Cell: c, State: _states[c.SkillId])).ToList();
+        if (cells.Any(c => c.State.Look == CellLook.Pending) && _lookedFor < LookFor)
+        {
+            return;
+        }
+        _looking = false;
+        var up = cells.Where(c => c.State.Look == CellLook.Up).Select(c => c.State.LookId ?? c.State.IdOf(c.Cell)).ToList();
+        var notUp = cells.Where(c => c.State.Look != CellLook.Up).Select(c => c.State.IdOf(c.Cell)).ToList();
+        foreach (var (_, state) in cells)
+        {
+            state.Look = CellLook.None;
+            state.LookId = null;
+        }
+        events.Publish(new SkillsUpAtFightStart(now, up, notUp));
     }
 
     /// <summary>
@@ -357,20 +477,13 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         CapturedFrame frame, WatchedQuickslotCell cell, CellState state, double mean, double threshold, QuickslotWatchConfig config,
         IEventPublisher events, bool quiet = false)
     {
-        if (mean >= threshold)
+        var seen = Judge(frame, cell, state, mean, threshold, config);
+        if (seen == Seen.Flash)
         {
             state.ReturnFrames = 0; // its flash, or a fading one: wait for the cell at rest
             return false;
         }
-        // The yellow-pixel count alone isn't enough: icons with yellow in them (E and F in the golden screenshots) have as
-        // many at rest. The digit reader reads every cooling cell there and none at rest. The white line is no use either:
-        // a white diagonal in the icon's art reads as one.
-        var look = CooldownSlotReader.Read(frame, cell.Box);
-        var rest = state.ReadyLevel ?? state.RestLevel ?? state.LevelOf(cell);
-        var box = cell.Box;
-        if (look.StripDark
-            || (rest is { } r && look.Level <= r * (1 - config.UsedDropShare))
-            || state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null)
+        if (seen != Seen.Up)
         {
             state.ReturnPending = false; // cooling: its flash will come
             state.Unknown = false;
@@ -388,6 +501,35 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             ? new SkillSeenReady(id, frame.Timestamp)
             : new SkillReady(id, frame.Timestamp, Skipped: false, Missed: true));
         return true;
+    }
+
+    private enum Seen { Flash, Strip, Number, Dark, Up }
+
+    /// <summary>What one frame shows of a cell: its flash (or one fading), cooling (and by what), or up.</summary>
+    private static Seen Judge(
+        CapturedFrame frame, WatchedQuickslotCell cell, CellState state, double mean, double threshold, QuickslotWatchConfig config)
+    {
+        if (mean >= threshold)
+        {
+            return Seen.Flash;
+        }
+        // The yellow-pixel count alone isn't enough: icons with yellow in them (E and F in the golden screenshots) have as
+        // many at rest. The digit reader reads every cooling cell there and none at rest. The white line is no use either:
+        // a white diagonal in the icon's art reads as one.
+        var look = CooldownSlotReader.Read(frame, cell.Box);
+        if (look.StripDark)
+        {
+            return Seen.Strip;
+        }
+        var rest = state.ReadyLevel ?? state.RestLevel ?? state.LevelOf(cell);
+        if (rest is { } r && look.Level <= r * (1 - config.UsedDropShare))
+        {
+            return Seen.Dark;
+        }
+        var box = cell.Box;
+        return state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null
+            ? Seen.Number
+            : Seen.Up;
     }
 
     // Whether the cooldown overlay has been on the cell since its last flash, watched whether or not it is ready.
@@ -434,6 +576,8 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         _config = config;
         _barCells = config.BarCells.Count > 0 ? config.BarCells : [.. config.Cells.Select(c => c.Box)];
     }
+
+    private enum CellLook { None, Pending, Up, NotUp }
 
     private void DisarmAll()
     {
@@ -504,6 +648,15 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
         /// <summary>Frames in a row the cell has looked ready while <see cref="ReturnPending"/>.</summary>
         public int ReturnFrames { get; set; }
+
+        /// <summary>Where the look at a fight start stands for this cell.</summary>
+        public CellLook Look { get; set; }
+
+        /// <summary>Frames in a row the cell has looked up during the look.</summary>
+        public int LookFrames { get; set; }
+
+        /// <summary>The skill the cell was found up as.</summary>
+        public string? LookId { get; set; }
 
         /// <summary>The last ready level measured, kept through later flashes.</summary>
         public double? RestLevel { get; private set; }

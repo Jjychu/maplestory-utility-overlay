@@ -1,6 +1,7 @@
 using MapleOverlay.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.Quickslot;
 
 namespace MapleOverlay.Vision.Tests.Quickslot;
@@ -123,6 +124,41 @@ public class QuickslotCoverGuardTests
         Assert.IsType<SkillReady>(Assert.Single(Published));
         Feed(CoolingR, 5);
         Assert.IsType<SkillUsed>(Published[^1]); // still ready: its use is seen
+    }
+
+    [Fact]
+    public void At_a_fight_start_a_cooling_cell_is_found_not_up_and_one_at_rest_up()
+    {
+        // The golden screenshots: R with its cooldown number showing, then at rest.
+        var fight = new BossFightTracker();
+        var detector = new QuickslotReadyFlashDetector(
+            new QuickslotWatchSource(new QuickslotWatchConfig([new WatchedQuickslotCell("r", GoldenCells.R720)], barCells: Bar)),
+            fight: fight);
+        void Look(string file)
+        {
+            fight.Update(TimeSpan.FromSeconds(_seconds), barSeen: true, uiHidden: false);
+            fight.Update(TimeSpan.FromSeconds(_seconds + 1), barSeen: true, uiHidden: false);
+            var frame = GoldenFrames.Load(file);
+            for (var i = 0; i < 25; i++)
+            {
+                _seconds += 1.0 / 15;
+                detector.Process(new CapturedFrame(frame.Width, frame.Height, frame.Stride, frame.Pixels, TimeSpan.FromSeconds(_seconds)), _events);
+            }
+            for (var t = 0; t <= 25; t++)
+            {
+                fight.Update(TimeSpan.FromSeconds(_seconds + t), barSeen: false, uiHidden: false); // the fight ends
+            }
+            _seconds += 30;
+        }
+
+        Look(CoolingR);
+        Look(Rest);
+
+        var looks = _events.Events.OfType<SkillsUpAtFightStart>().ToList();
+        Assert.Equal(2, looks.Count);
+        Assert.Equal((string[])[], looks[0].Up);
+        Assert.Equal(["r"], looks[0].NotUp);
+        Assert.Equal(["r"], looks[1].Up);
     }
 
     [Fact]

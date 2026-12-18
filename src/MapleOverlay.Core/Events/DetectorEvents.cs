@@ -33,6 +33,15 @@ public sealed record SkillReady(string SkillId, TimeSpan Timestamp, bool Skipped
 public sealed record SkillSeenReady(string SkillId, TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>
+/// A boss fight started and every watched quickslot cell was looked at, once the bar showed uncovered: which skills are
+/// up (no cooldown number, no dark strip, not dimmed, for a few frames), whatever was seen of them before. Raised once
+/// per fight, when every cell is judged or after a short while with what was judged by then.
+/// </summary>
+/// <param name="Up">Skill ids found up (the look a two-look cell shows).</param>
+/// <param name="NotUp">Skill ids found cooling, or not judged in time.</param>
+public sealed record SkillsUpAtFightStart(TimeSpan Timestamp, IReadOnlyList<string> Up, IReadOnlyList<string> NotUp) : IOverlayEvent;
+
+/// <summary>
 /// A watched quickslot skill that was ready (after its <see cref="SkillReady"/>) was used: its cell went markedly
 /// dark (the cooldown overlay) and stayed dark for a few frames.
 /// </summary>
