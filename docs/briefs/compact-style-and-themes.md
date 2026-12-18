@@ -18,7 +18,7 @@ Two independent settings on General's Appearance card, both saved in the `appear
 - A new install, and a player who changes nothing, sees exactly today's window.
 
 ### Normal style
-- Same page structure and sidebar as today (the quickslot grid and the expandable skill cards, with the left list of Banner / Sound / Glow / Screen glow inside a skill), so the bar card stays the way to pick a skill.
+- Same sidebar and page order as today, with the quickslot grid as the way to pick a skill.
 - A flatter look on every theme: the grey gradient buttons and the cyan selected sidebar item are replaced by flat fills, one accent and a thin accent mark on the selected item. The ON / OFF pills stay.
 - **Skill notifier page (Normal):** sidebar as today; header with Preset and its ⋯ menu, Defaults, a "Boss fights only" tag (opens the three switches: Skills, Screen glow, Burst/Mini) and "Undo all" (shown after a change); the bar card (summary, Realign bar, Alt skills, + Add skill, + Alt skill, Burst and Mini burst chips); then **one** skill card for the skill picked in the grid (not a stack of cards).
 - The skill card uses the same header tags and tabs as Compact (Banner, Sound, Glow, Screen on/off tags; tabs with every option visible), but across the full page width with two columns of settings. Header: icon, name with rename, slot, the Alt / Main button, Test, ⋯ (Change slot, Undo this tab, Undo this skill, Reset to defaults, Remove). Nothing the page has today is removed; the audit of today's controls is the acceptance list for this page.
