@@ -120,6 +120,18 @@
         <Setter Property="Visibility" Value="Visible" />
     </Style>
 
+    <Style x:Key="BetterOnlyMuted" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Theme.Muted}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="BetterOnlyDock" TargetType="DockPanel" />
+    <Style x:Key="RepeatCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Theme.Bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Theme.Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="10,7" />
+    </Style>
     <!-- Better dark's small window only. -->
     <Style x:Key="BetterCompactOnly" TargetType="FrameworkElement">
         <Setter Property="Visibility" Value="Collapsed" />

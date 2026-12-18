@@ -116,6 +116,15 @@
         <Setter Property="Visibility" Value="Collapsed" />
     </Style>
 
+    <Style x:Key="BetterOnlyMuted" TargetType="TextBlock">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="Foreground" Value="{DynamicResource Theme.Muted}" />
+    </Style>
+    <Style x:Key="BetterOnlyDock" TargetType="DockPanel">
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+    <Style x:Key="RepeatCard" TargetType="Border" />
+
     <Style x:Key="BetterCompactOnly" TargetType="FrameworkElement">
         <Setter Property="Visibility" Value="Collapsed" />
     </Style>

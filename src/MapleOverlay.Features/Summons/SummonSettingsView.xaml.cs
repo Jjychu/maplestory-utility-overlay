@@ -220,6 +220,7 @@ public partial class SummonSettingsView : UserControl
                 SummonList.Children.Add(Row(summon));
             }
         }
+        SummonCount.Text = Settings.Summons.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
         foreach (var row in SummonList.Children.OfType<Button>())
         {
             var on = row.Tag == _selected;

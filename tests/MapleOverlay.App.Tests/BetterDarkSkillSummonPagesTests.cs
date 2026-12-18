@@ -165,6 +165,29 @@ public sealed class BetterDarkSkillSummonPagesTests
         }
     }
 
+    [Fact]
+    public void Summon_page_extras_show_in_better_dark_only()
+    {
+        foreach (var (kind, shown) in new[] { (ThemeKind.Dark, false), (ThemeKind.BetterDark, true) })
+        {
+            InTheme(kind, () =>
+            {
+                var settings = new SummonSettings();
+                settings.AddClassSummon("Janus");
+                var view = new SummonSettingsView(settings, _ => { });
+                var window = Show(view, kind);
+                var detail = (DependencyObject)((ContentControl)view.FindName("DetailHost")).Content;
+                var texts = Descendants(view).OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text).ToArray();
+                Assert.Equal(shown, texts.Contains("Warn before expiry"));
+                Assert.Equal(shown, texts.Contains("Class summons"));
+                Assert.Equal(shown, texts.Any(t => t.StartsWith("Keep reminding you", StringComparison.Ordinal)));
+                Assert.Equal(settings.Summons.Count.ToString(System.Globalization.CultureInfo.CurrentCulture), ((TextBlock)view.FindName("SummonCount")).Text);
+                Assert.Contains("Repeat until recast", Descendants(detail).OfType<TextBlock>().Select(t => t.Text));
+                window.Close();
+            });
+        }
+    }
+
     private sealed class Closer(Window window) : IDisposable
     {
         public void Dispose() => window.Close();
