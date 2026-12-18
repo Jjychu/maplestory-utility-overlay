@@ -81,6 +81,138 @@
         </Setter>
     </Style>
 
+    <!-- The Compact style's rail: a narrow column of icons, or (expanded) icon, title and the feature's switch. -->
+    <Style x:Key="RailItemCollapsed" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+        <Setter Property="ToolTip" Value="{Binding Title}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <StackPanel>
+                        <Border x:Name="Rule" Height="1" Margin="8,6" Background="{DynamicResource Theme.Line}" />
+                        <Border x:Name="Row" Height="36" CornerRadius="6" Background="Transparent">
+                            <Grid>
+                                <Border x:Name="Mark" Width="3" Margin="0,6" CornerRadius="2" HorizontalAlignment="Left"
+                                        Background="{DynamicResource Theme.Accent}" Visibility="Hidden" />
+                                <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Ellipse x:Name="Dot" Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                         Margin="0,0,6,5" Fill="{DynamicResource Theme.Control}" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Group}" Value="{x:Null}">
+                            <Setter TargetName="Rule" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Switch}" Value="{x:Null}">
+                            <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Switch.IsOn}" Value="True">
+                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.Ok}" />
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="RailItemExpanded" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <StackPanel>
+                        <TextBlock x:Name="Group" Text="{Binding Group}" FontSize="11" Margin="8,10,0,3"
+                                   Foreground="{DynamicResource Theme.Muted}" />
+                        <Border x:Name="Row" Padding="10,6" CornerRadius="6" Background="Transparent">
+                            <DockPanel>
+                                <Border x:Name="Mark" DockPanel.Dock="Left" Width="3" Margin="-6,-2,6,-2" CornerRadius="2"
+                                        Background="{DynamicResource Theme.Accent}" Visibility="Hidden" />
+                                <CheckBox x:Name="Toggle" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
+                                          IsChecked="{Binding Switch.IsOn}" ToolTip="Turn this feature on or off" />
+                                <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="22"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource Theme.Muted}" />
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Group}" Value="{x:Null}">
+                            <Setter TargetName="Group" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Switch}" Value="{x:Null}">
+                            <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Compact: a row with a thin rule under it, no card. -->
+    <Style x:Key="PlainRow" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource Theme.Line}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="0,7" />
+    </Style>
+
+    <!-- Compact: a folding section, a bold heading with a chevron and a rule under it. -->
+    <Style x:Key="CompactSection" TargetType="Expander">
+        <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,0,1" Padding="0,2,0,6">
+                        <StackPanel>
+                            <ToggleButton Foreground="{TemplateBinding Foreground}" Content="{TemplateBinding Header}" Cursor="Hand"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <DockPanel Background="Transparent" Margin="0,6">
+                                            <Path x:Name="Arrow" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                  Width="8" Height="8" Data="M2,0 L6,4 L2,8" StrokeThickness="1.5"
+                                                  Stroke="{DynamicResource Theme.Muted}" />
+                                            <ContentPresenter VerticalAlignment="Center" TextElement.FontWeight="SemiBold" />
+                                        </DockPanel>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Arrow" Property="Data" Value="M0,2 L4,6 L8,2" />
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource Theme.Accent}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="Body" Margin="18,2,0,4" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="Muted" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Theme.Muted}" />
         <Setter Property="TextWrapping" Value="Wrap" />

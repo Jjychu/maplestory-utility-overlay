@@ -41,8 +41,7 @@ internal sealed class AppearanceSettingsView : StackPanel
         StyleBox = new ComboBox { MinWidth = 170, ToolTip = "How the settings window is laid out" };
         foreach (var (kind, name) in AppTheme.StyleChoices)
         {
-            // Compact arrives with the compact layout; until then it is listed but cannot be picked.
-            StyleBox.Items.Add(new ComboBoxItem { Content = name, Tag = kind, IsEnabled = kind == StyleKind.Normal });
+            StyleBox.Items.Add(new ComboBoxItem { Content = name, Tag = kind });
         }
         var currentStyle = AppTheme.ParseStyle(settings.Get<AppearanceSettings>().Style);
         StyleBox.SelectedItem = StyleBox.Items.Cast<ComboBoxItem>().First(i => (StyleKind)i.Tag == currentStyle);

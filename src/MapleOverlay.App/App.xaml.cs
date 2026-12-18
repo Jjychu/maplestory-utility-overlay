@@ -364,7 +364,7 @@ public partial class App : Application
     {
         var home = new HomeView(HomeState, new HomeActions(
             ShowCalibration, ShowBarSetup, StartEditLayout,
-            () => ShowSettings(GeneralSettingsView.Title)));
+            () => ShowSettings(GeneralSettingsView.Title)), AppTheme.IsCompact);
         var features = SettingsPage.FromModules(_modules!.Modules).Select((page, i) => page with
         {
             Group = i == 0 ? "Features" : null,
@@ -407,7 +407,8 @@ public partial class App : Application
             new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
             new CharacterDetectSettingsView(
                 Settings.Global(CharacterDetectSettings.SectionKey),
-                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList()));
+                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList()),
+            AppTheme.IsCompact);
     }
 
     private BossFightsPageView BossFightsPage() => new(new BossFightSettingsView(

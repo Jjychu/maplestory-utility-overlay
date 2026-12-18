@@ -14,6 +14,7 @@ public partial class SettingsWindow : Window
     private Func<CharacterMenu>? _characters;
     private Func<bool>? _detectionOn;
     private bool _filling;
+    private bool _railExpanded;
 
     internal SettingsWindow(IReadOnlyList<SettingsPage> pages)
         : this(pages, AppSettingsPages.Shared)
@@ -26,6 +27,12 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(appPages);
         InitializeComponent();
         Theme.DarkTheme.Apply(this);
+        if (Theme.AppTheme.IsCompact)
+        {
+            RailHeader.Visibility = Visibility.Visible;
+            SidebarPanel.Margin = new Thickness(8, 10, 8, 10);
+            ApplyRail(false);
+        }
         pages = [.. pages, .. appPages.CreatePages()];
         PageList.ItemsSource = pages;
         if (pages.Count > 0)
@@ -57,6 +64,37 @@ public partial class SettingsWindow : Window
         };
     }
 
+    /// <summary>Compact style: the rail shows icons only, or icons with the page names and switches.</summary>
+    private void ApplyRail(bool expanded)
+    {
+        _railExpanded = expanded;
+        SidebarColumn.Width = new GridLength(expanded ? 200 : 52);
+        if (TryFindResource(expanded ? "RailItemExpanded" : "RailItemCollapsed") is Style style)
+        {
+            PageList.ItemContainerStyle = style;
+        }
+        UpdateCharacterControls();
+    }
+
+    private void UpdateCharacterControls()
+    {
+        var has = _characters is not null;
+        var compact = Theme.AppTheme.IsCompact;
+        CharacterRow.Visibility = has && (!compact || _railExpanded) ? Visibility.Visible : Visibility.Collapsed;
+        CharacterBadge.Visibility = has && compact && !_railExpanded ? Visibility.Visible : Visibility.Collapsed;
+        if (_characters?.Invoke() is { } menu)
+        {
+            var name = menu.Characters.FirstOrDefault(c => c.Id == menu.ActiveId).Name;
+            CharacterBadge.Content = string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
+            CharacterBadge.ToolTip = name is null ? "Character" : $"Character: {name}";
+        }
+    }
+
+    /// <summary>Compact style: the rail shows the page names.</summary>
+    internal bool RailExpanded => _railExpanded;
+
+    private void OnRailToggleClick(object sender, RoutedEventArgs e) => ApplyRail(!_railExpanded);
+
     private void MoveCharacter(string id, int index) => _characters?.Invoke().Move?.Invoke(id, index);
 
     /// <summary>The title of the page that is showing, if any.</summary>
@@ -80,7 +118,7 @@ public partial class SettingsWindow : Window
     internal void SetCharacters(Func<CharacterMenu> characters)
     {
         _characters = characters ?? throw new ArgumentNullException(nameof(characters));
-        CharacterRow.Visibility = Visibility.Visible;
+        UpdateCharacterControls();
         RefreshCharacters();
         CharacterDetect.Visibility = characters().Detect is null ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -99,6 +137,7 @@ public partial class SettingsWindow : Window
             CharacterBox.Items.Add(new ComboBoxItem { Content = name, Tag = id, IsSelected = id == menu.ActiveId });
         }
         _filling = false;
+        UpdateCharacterControls();
     }
 
     /// <summary>Tells the window how to ask whether detection is on, so the features look greyed out while it is off.</summary>
@@ -153,6 +192,24 @@ public partial class SettingsWindow : Window
             };
             CharacterMenuItems.Children.Add(item);
         }
+        // The collapsed rail has no picker, so its character button lists the characters here too.
+        var fromBadge = ReferenceEquals(sender, CharacterBadge);
+        if (fromBadge)
+        {
+            foreach (var (id, name) in menu.Characters)
+            {
+                var picked = id;
+                Add((id == menu.ActiveId ? "✓ " : "    ") + name, () => menu.Select(picked));
+            }
+            if (menu.Detect is { } detect)
+            {
+                Add("Detect character", detect);
+            }
+        }
+        CharacterMenuPopup.PlacementTarget = (UIElement)sender;
+        CharacterMenuPopup.Placement = fromBadge
+            ? System.Windows.Controls.Primitives.PlacementMode.Right
+            : System.Windows.Controls.Primitives.PlacementMode.Bottom;
         Add("New character...", menu.New);
         Add("Rename...", menu.Rename);
         Add("Delete...", menu.Delete, menu.Characters.Count > 1);

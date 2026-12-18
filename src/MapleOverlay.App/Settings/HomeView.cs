@@ -35,9 +35,12 @@ internal sealed class HomeView : StackPanel
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private string? _drawn;
     private bool _expanded;
+    private readonly bool _compact;
 
-    public HomeView(Func<HomeState> state, HomeActions actions)
+    /// <param name="compact">Plain rows with a thin rule between them instead of cards.</param>
+    public HomeView(Func<HomeState> state, HomeActions actions, bool compact = false)
     {
+        _compact = compact;
         _state = state ?? throw new ArgumentNullException(nameof(state));
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));
         _timer.Tick += (_, _) => Refresh();
@@ -66,17 +69,17 @@ internal sealed class HomeView : StackPanel
         _drawn = state.Signature;
         Children.Clear();
         Children.Add(SettingsUi.Title("Home"));
-        Children.Add(SettingsUi.Box(Line("Game", state.Game, state.GameWarning, null)));
+        Children.Add(Wrap(Line("Game", state.Game, state.GameWarning, null)));
         Children.Add(Calibration(state));
         if (state.ShowBar)
         {
-            Children.Add(SettingsUi.Box(Line(
+            Children.Add(Wrap(Line(
                 "Quickslot Bar", state.BarSummary ?? "Not set up", state.BarSummary is null,
                 SettingsUi.Button(state.BarSummary is null ? "Set up" : "Redo", _actions.SetUpBar))));
         }
-        Children.Add(SettingsUi.Box(Line(
+        Children.Add(Wrap(Line(
             "Edit layout", "Move and resize overlays", false, SettingsUi.Button("Edit", _actions.EditLayout))));
-        Children.Add(SettingsUi.Box(Line(
+        Children.Add(Wrap(Line(
             "Quick Menu", state.Hotkey, false, SettingsUi.Button("Change key", _actions.ChangeHotkey))));
     }
 
@@ -90,7 +93,7 @@ internal sealed class HomeView : StackPanel
         var line = Line("Calibration", state.Calibration, state.CalibrationWarning, button);
         if (state.Items.Count == 0)
         {
-            return SettingsUi.Box(line);
+            return Wrap(line);
         }
 
         var items = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
@@ -109,8 +112,10 @@ internal sealed class HomeView : StackPanel
         details.Margin = new Thickness(110, 2, 0, 0);
         details.Expanded += (_, _) => _expanded = true;
         details.Collapsed += (_, _) => _expanded = false;
-        return SettingsUi.Box(new StackPanel { Children = { line, details } });
+        return Wrap(new StackPanel { Children = { line, details } });
     }
+
+    private Border Wrap(UIElement content) => _compact ? SettingsUi.PlainRow(content) : SettingsUi.Box(content);
 
     private static DockPanel Line(string name, string value, bool warning, FrameworkElement? control)
     {

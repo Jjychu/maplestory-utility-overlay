@@ -34,6 +34,8 @@ internal static class AppTheme
 
     public static bool IsLight => Kind == ThemeKind.Light;
 
+    public static bool IsCompact => Style == StyleKind.Compact;
+
     public static event Action? Changed;
 
     public static IReadOnlyList<(ThemeKind Kind, string Name)> Choices { get; } =
