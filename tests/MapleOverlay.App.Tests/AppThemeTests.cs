@@ -106,7 +106,6 @@ public sealed class AppThemeTests
     [Theory]
     [InlineData("Switch")]
     [InlineData("FillBox")]
-    [InlineData("Maple.TabSwitch")]
     public void The_maple_looks_draw_every_on_off_toggle_as_a_tick_box_not_a_sliding_switch(string key) => StaThread.Run(() =>
     {
         var box = new CheckBox { Style = (Style)Load("MapleStyles.xaml")[key] };
@@ -114,6 +113,16 @@ public sealed class AppThemeTests
 
         Assert.IsType<System.Windows.Shapes.Path>(box.Template.FindName("Tick", box));
         Assert.Null(box.Template.FindName("Knob", box));
+    });
+
+    [Fact]
+    public void The_maple_looks_keep_the_on_off_word_for_a_whole_feature_on_its_tab() => StaThread.Run(() =>
+    {
+        var box = new CheckBox { Style = (Style)Load("MapleStyles.xaml")["Maple.TabSwitch"] };
+        box.ApplyTemplate();
+
+        Assert.IsType<TextBlock>(box.Template.FindName("Word", box));
+        Assert.Null(box.Template.FindName("Tick", box));
     });
 
     private static ResourceDictionary Load(string file)
