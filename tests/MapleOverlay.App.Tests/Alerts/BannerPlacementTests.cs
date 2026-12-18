@@ -374,3 +374,96 @@ public class BannerPlaceholderHostTests
         });
     }
 }
+
+public class BannerPerSourceTests
+{
+    private static readonly PixelRect Game = new(0, 0, 1280, 720);
+
+    [Fact]
+    public void Each_source_keeps_its_own_placement_and_a_drag_only_changes_that_banner()
+    {
+        var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+        var layoutSection = new InMemorySettingsSection(WidgetLayout.SectionKey);
+        var layout = new WidgetLayout(layoutSection);
+        var summon = new BannerPosition(alerts, layout, BannerPosition.SummonLayoutKey, BannerPlacement.BelowCenter, BannerKind.Summon);
+        var burst = new BannerPosition(alerts, layout, BannerPosition.BurstLayoutKey, BannerPlacement.TopCenter, BannerKind.Burst);
+        var skill = new BannerPosition(alerts, layout);
+
+        Assert.Equal(BannerPlacement.BelowCenter, summon.Placement);
+        summon.SetPlacement(BannerPlacement.BottomLeft);
+        burst.MoveTo(new PixelPoint(40, 50), Game);
+
+        var saved = alerts.Get<AlertSettings>();
+        Assert.Equal(BannerPlacement.BottomLeft, saved.SummonBanner.Placement);
+        Assert.Equal(BannerPlacement.Custom, saved.BurstBanner.Placement);
+        Assert.Equal(BannerPlacement.AboveCenter, skill.Placement); // the skill banner is untouched
+        Assert.Equal(BannerPlacement.BottomLeft, summon.Placement);
+    }
+
+    [Fact]
+    public void Reset_in_edit_layout_sends_summon_and_burst_back_to_their_starting_spot()
+    {
+        StaThread.Run(() =>
+        {
+            var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
+            var position = new BannerPosition(alerts, layout, BannerPosition.SummonLayoutKey, BannerPlacement.BelowCenter, BannerKind.Summon);
+            var item = new BannerEditItem(position, "Summon banner", "Summon ending");
+            var undo = item.Snapshot();
+            position.SetPlacement(BannerPlacement.TopLeft);
+
+            undo();
+            Assert.Equal(BannerPlacement.BelowCenter, position.Placement);
+            position.SetPlacement(BannerPlacement.TopLeft);
+            item.Reset();
+            Assert.Equal(BannerPlacement.BelowCenter, position.Placement);
+        });
+    }
+
+    [Fact]
+    public void Character_banner_has_no_settings_only_a_dragged_spot()
+    {
+        var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+        var layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
+        var position = new BannerPosition(alerts, layout, BannerPosition.CharacterLayoutKey, BannerPlacement.BottomCenter, BannerKind.Character);
+        var before = alerts.SaveCount;
+
+        Assert.Equal(BannerPlacement.BottomCenter, position.Placement);
+        position.MoveTo(new PixelPoint(10, 20), Game);
+
+        Assert.Equal(before, alerts.SaveCount); // nothing saved on the Banners settings
+        Assert.Equal(BannerPlacement.Custom, position.Placement);
+        var rect = position.AnchorFor(Game).Rect;
+        Assert.Equal(new PixelPoint(10, 20), new PixelPoint(rect.X, rect.Y));
+    }
+
+    [Fact]
+    public void The_banners_page_has_one_short_card_per_source_with_the_first_open_and_each_saving_on_its_own()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var fake = new FakeAlertServices();
+            var cards = new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst }
+                .Select(k => new BannerSettingsCard(settings, fake, () => { }, k)).ToArray();
+            var page = new MapleOverlay.App.Settings.BannersSettingsView(cards);
+
+            Assert.True(cards[0].IsExpanded);
+            Assert.False(cards[1].IsExpanded);
+            Assert.False(cards[2].IsExpanded);
+            Assert.Equal(["Skill notifier", "Summons", "Burst / Mini burst"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
+            Assert.NotNull(page);
+
+            cards[1].Placement.SelectedItem = BannerPlacement.TopRight;
+            cards[1].CombineBox.SelectedValue = BannerCombine.OnTop;
+            cards[2].BannerSeconds.Value = 4;
+            Assert.True(cards[2].BannerSeconds.IsEnabled);
+
+            var saved = settings.Get<AlertSettings>();
+            Assert.Equal(BannerPlacement.TopRight, saved.SummonBanner.Placement);
+            Assert.Equal(BannerCombine.OnTop, saved.SummonBanner.Combine);
+            Assert.Equal(BannerPlacement.AboveCenter, saved.BannerPlacement);
+            Assert.Equal(BannerCombine.Stacked, saved.BannerCombine);
+        });
+    }
+}

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MapleOverlay.Core.Alerts;
@@ -27,6 +28,77 @@ public enum BannerPlacement
 
     /// <summary>Centred, a little below the middle.</summary>
     BelowCenter,
+}
+
+/// <summary>
+/// One banner source's own settings on the Banners page (Summons, Burst and Mini burst; the Skill notifier's are the
+/// flat <see cref="AlertSettings.BannerPlacement"/>, <see cref="AlertSettings.BannerSeconds"/>,
+/// <see cref="AlertSettings.BannerCombine"/> and <see cref="AlertSettings.BannerRepeat"/>). Size and the dragged spot
+/// are kept per banner in the overlay layout.
+/// </summary>
+public sealed class BannerSourceSettings
+{
+    private double _seconds = 1.5;
+    private BannerCombine _combine = BannerCombine.Stacked;
+
+    /// <summary>
+    /// A preset spot, or <see cref="BannerPlacement.Custom"/> for the dragged one. Null (nothing picked yet): the dragged spot
+    /// if there is one, otherwise the source's own starting spot.
+    /// </summary>
+    [JsonConverter(typeof(LenientNullablePlacementConverter))]
+    public BannerPlacement? Placement { get; set; }
+
+    /// <summary>How long a banner of this source stays, 0.1-5 s.</summary>
+    public double Seconds
+    {
+        get => _seconds;
+        set => _seconds = double.IsFinite(value)
+            ? Math.Round(Math.Clamp(value, AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds), 1)
+            : _seconds;
+    }
+
+    /// <summary>How banners of this source share the spot when several show.</summary>
+    [JsonConverter(typeof(LenientBannerCombineConverter))]
+    public BannerCombine Combine
+    {
+        get => _combine;
+        set => _combine = Enum.IsDefined(value) ? value : BannerCombine.Stacked;
+    }
+
+    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine };
+}
+
+/// <summary>Reads a nullable <see cref="BannerPlacement"/> leniently: anything that isn't a known placement loads as null.</summary>
+public sealed class LenientNullablePlacementConverter : JsonConverter<BannerPlacement?>
+{
+    public override BannerPlacement? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.String when Enum.TryParse<BannerPlacement>(reader.GetString(), ignoreCase: true, out var named)
+                                           && Enum.IsDefined(named) && !int.TryParse(reader.GetString(), out _):
+                return named;
+            case JsonTokenType.Number when reader.TryGetInt32(out var number) && Enum.IsDefined((BannerPlacement)number):
+                return (BannerPlacement)number;
+            case JsonTokenType.StartObject or JsonTokenType.StartArray:
+                reader.Skip();
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    public override void Write(Utf8JsonWriter writer, BannerPlacement? value, JsonSerializerOptions options)
+    {
+        if (value is { } v)
+        {
+            writer.WriteStringValue(v.ToString());
+        }
+        else
+        {
+            writer.WriteNullValue();
+        }
+    }
 }
 
 /// <summary>
@@ -83,7 +155,65 @@ public sealed class AlertSettings
         set => _burstBannerCombine = Enum.IsDefined(value) ? value : BannerCombine.OnTop;
     }
 
-    /// <summary>How long the banner stays, 1-15 s.</summary>
+    private BannerSourceSettings? _summonBanner;
+    private BannerSourceSettings? _burstBanner;
+
+    /// <summary>
+    /// The summon banner's own settings. Until the first load saves them (<see cref="SplitBannerSources"/>) they are
+    /// worked out from the values every banner used to share, so nothing is lost.
+    /// </summary>
+    [JsonIgnore]
+    public BannerSourceSettings SummonBanner
+    {
+        get => _summonBanner ?? new BannerSourceSettings { Seconds = BannerSeconds, Combine = BannerCombine.Stacked };
+        set => _summonBanner = value;
+    }
+
+    /// <summary>The Burst and Mini burst banner's own settings; its combine starts from <see cref="BurstBannerCombine"/>.</summary>
+    [JsonIgnore]
+    public BannerSourceSettings BurstBanner
+    {
+        get => _burstBanner ?? new BannerSourceSettings { Seconds = BannerSeconds, Combine = BurstBannerCombine };
+        set => _burstBanner = value;
+    }
+
+    /// <summary>What is saved for the summon banner (null until split), so saving never writes made-up starting values.</summary>
+    [JsonPropertyName("summonBanner"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BannerSourceSettings? SavedSummonBanner
+    {
+        get => _summonBanner;
+        set => _summonBanner = value;
+    }
+
+    /// <summary>What is saved for the Burst and Mini burst banner (null until split).</summary>
+    [JsonPropertyName("burstBanner"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BannerSourceSettings? SavedBurstBanner
+    {
+        get => _burstBanner;
+        set => _burstBanner = value;
+    }
+
+    /// <summary>
+    /// First load after banners got settings per source: the summon and the Burst and Mini burst banners start from what
+    /// they used to share with the skill banner. Returns true if something was filled in (so it should be saved).
+    /// </summary>
+    public bool SplitBannerSources()
+    {
+        var changed = false;
+        if (_summonBanner is null)
+        {
+            _summonBanner = SummonBanner;
+            changed = true;
+        }
+        if (_burstBanner is null)
+        {
+            _burstBanner = BurstBanner;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>How long the banner stays, 0.1-5 s.</summary>
     public double BannerSeconds
     {
         get => _bannerSeconds;
