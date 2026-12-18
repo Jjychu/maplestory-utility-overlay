@@ -243,6 +243,8 @@ public partial class App : Application
     {
         public void OpenSettingsPage(string title) => openPage(title);
 
+        public bool CompactLayout => AppTheme.IsCompact;
+
         public void Calibrate(string stepId, bool redraw) => calibrateAt(stepId, redraw);
 
         public bool Confirm(string title, string question, string action) =>
@@ -378,7 +380,7 @@ public partial class App : Application
         var app = new List<SettingsPage> { new(GeneralSettingsView.Title, GeneralPage()) { Group = "App" } };
         if (_alerts?.CreateBannerCards() is { Count: > 0 } banners)
         {
-            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView([.. banners])));
+            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView(AppTheme.IsCompact, [.. banners])));
         }
         app.Add(new SettingsPage(BossFightsPageView.Title, BossFightsPage()));
         return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];

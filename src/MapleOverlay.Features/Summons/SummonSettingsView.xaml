@@ -76,13 +76,13 @@
 
                     <!-- The sections: a list on the left, the open one's settings on the right. -->
                     <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
-                        <Grid>
+                        <Grid x:Name="AlertGrid">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="92" />
                                 <ColumnDefinition />
                             </Grid.ColumnDefinitions>
-                            <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,1,0" Padding="0,0,6,0">
-                                <StackPanel>
+                            <Border x:Name="AlertTabs" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,1,0" Padding="0,0,6,0">
+                                <StackPanel x:Name="TabStack">
                                 <Grid Margin="0,0,0,2">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="24" />
@@ -133,7 +133,7 @@
                                 </Grid>
                                 </StackPanel>
                             </Border>
-                            <Grid Grid.Column="1" Margin="8,0,0,0">
+                            <Grid x:Name="AlertPages" Grid.Column="1" Margin="8,0,0,0">
                                 <StackPanel x:Name="WhenPanel">
                                     <WrapPanel x:Name="WarningTags" />
                                     <DockPanel x:Name="WarningEditor" Margin="0,2,0,6" Visibility="Collapsed">

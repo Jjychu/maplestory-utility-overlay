@@ -60,6 +60,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         _actions = actions ?? NoAppActions.Instance;
         _icons = icons;
         InitializeComponent();
+        if (Compact)
+        {
+            ApplyCompactPage();
+        }
         DataContext = settings;
         RememberForUndo();
 
@@ -410,6 +414,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
+        if (Compact)
+        {
+            ApplyCompactDetail(detail);
+        }
         detail.DataContext = _selected;
         DetailHost.Content = detail;
         if (LogicalTreeHelper.FindLogicalNode(detail, _tab + "Tab") is RadioButton tab)
@@ -664,6 +672,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         OffBarSection.Visibility = OffBarList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         DrawBurstStatus();
+        DrawList();
         NoSkillsText.Visibility = Settings.Skills.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
