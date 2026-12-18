@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using MapleOverlay.App.Calibration;
+using MapleOverlay.App.Characters;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Theme;
@@ -18,7 +19,8 @@ internal sealed class GeneralSettingsView : StackPanel
     public const string Title = "General";
 
     public GeneralSettingsView(OverlaySettingsView overlay, CalibrationPromptSettingsView calibrationPrompt, UpdatesSettingsView updates,
-        QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null, AppearanceSettingsView? appearance = null)
+        QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null, AppearanceSettingsView? appearance = null,
+        CharacterDetectSettingsView? characterDetect = null)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(calibrationPrompt);
@@ -32,6 +34,10 @@ internal sealed class GeneralSettingsView : StackPanel
         if (quickMenu is not null)
         {
             left.Children.Add(SettingsUi.Card("Quick menu", quickMenu));
+        }
+        if (characterDetect is not null)
+        {
+            left.Children.Add(SettingsUi.Card("Character detection", characterDetect));
         }
         left.Children.Add(SettingsUi.Card("Updates", updates));
         if (appearance is not null)
