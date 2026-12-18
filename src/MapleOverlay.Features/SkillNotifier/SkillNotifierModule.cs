@@ -1094,6 +1094,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowRampMilliseconds = shared.ScreenGlowRampMilliseconds,
                 ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
                 ScreenGlowUntilUsed = shared.ScreenGlowUntilUsed,
+                ScreenGlowInBurst = shared.ScreenGlowInBurst,
+                ScreenGlowInMiniBurst = shared.ScreenGlowInMiniBurst,
                 ScreenGlowUntilUsedSeconds = shared.ScreenGlowUntilUsedSeconds,
             };
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
@@ -1144,6 +1146,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowRampMilliseconds = Settings.ScreenGlowRampMilliseconds,
             ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
             ScreenGlowUntilUsed = Settings.ScreenGlowUntilUsed,
+            ScreenGlowInBurst = Settings.ScreenGlowInBurst,
+            ScreenGlowInMiniBurst = Settings.ScreenGlowInMiniBurst,
             ScreenGlowUntilUsedSeconds = Settings.ScreenGlowUntilUsedSeconds,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings

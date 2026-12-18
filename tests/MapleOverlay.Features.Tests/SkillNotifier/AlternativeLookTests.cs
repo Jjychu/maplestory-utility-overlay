@@ -260,3 +260,36 @@ public class AlternativeLookTests
         public IQuickslots Quickslots { get; } = quickslots;
     }
 }
+
+/// <summary>The screen glow defaults include "Only during" the burst or the mini burst.</summary>
+public class ScreenGlowDuringDefaultsTests
+{
+    [Fact]
+    public void A_new_skill_starts_with_the_only_during_defaults()
+    {
+        var settings = new SkillNotifierSettings { ScreenGlowInBurst = true, ScreenGlowInMiniBurst = false };
+
+        var skill = settings.AddSkill("A")!;
+
+        Assert.True(skill.BorderInBurst);
+        Assert.False(skill.BorderInMiniBurst);
+    }
+
+    [Fact]
+    public void The_defaults_start_off_are_copied_with_the_settings_and_reset_to_off()
+    {
+        var settings = new SkillNotifierSettings();
+        Assert.False(settings.ScreenGlowInBurst || settings.ScreenGlowInMiniBurst);
+
+        settings.ScreenGlowInMiniBurst = true;
+        var copy = new SkillNotifierSettings();
+        copy.CopyFrom(settings);
+        Assert.True(copy.ScreenGlowInMiniBurst);
+
+        var skill = copy.AddSkill("A")!;
+        skill.BorderInBurst = true;
+        copy.ResetScreenGlow(skill);
+        Assert.False(skill.BorderInBurst);
+        Assert.True(skill.BorderInMiniBurst);
+    }
+}

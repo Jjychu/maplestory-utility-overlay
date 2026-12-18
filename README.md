@@ -23,6 +23,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution, and the icons you have already boxed at another resolution are scaled to the new one, so only the regions need drawing again.
 - **Expanded UI:** if you drag the game window bigger than the game's resolution, you draw the game area once and everything lines up with it.
+- **Alternative looks:** a skill whose icon changes on the same slot (an upgrade or a stance) can have a second look with its own banner, sound, glow colours and screen glow; the one showing when the slot comes ready alerts. Add it with **+ Alt skill** on the Skill notifier page.
 - **Edit layout:** drag and resize the widgets and the alert banners where you want them.
 - **Banners page:** one page under **App > Banners** holds every banner setting (position, time, how banners stack and repeat, with Test and Reset), shared by skills, summons, Burst and Mini burst.
 - **Looks:** Dark, MapleStory light or MapleStory dark, under **General > Appearance**.

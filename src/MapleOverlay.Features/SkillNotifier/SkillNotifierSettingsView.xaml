@@ -778,7 +778,12 @@
                                 Click="OnRealignClick" ToolTip="Set up the quickslot bar again if the slots don't match the game" />
                         <Button x:Name="AddButton" DockPanel.Dock="Right" Content="+ Add skill" Padding="10,2,10,3" Margin="0,0,6,0"
                                 Style="{DynamicResource Primary}" Click="OnAddClick" />
-                        <TextBlock x:Name="BarSummary" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <Button x:Name="AddAltButton" DockPanel.Dock="Right" Content="+ Alt skill" Padding="10,2,10,3" Margin="0,0,6,0"
+                                Click="OnAddAltClick"
+                                ToolTip="Add an alternative look to a skill whose icon changes on the same slot (a stance or upgrade), with its own alerts and colours" />
+                        <CheckBox x:Name="AltViewToggle" DockPanel.Dock="Left" Style="{DynamicResource Chip}" Content="Alt skills" Margin="0,0,10,0"
+                                  Click="OnAltViewClick" ToolTip="Swap the grid to the second set: the alternative looks" />
+                        <TextBlock x:Name="BarSummary" Style="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
                         <UniformGrid x:Name="SlotGrid" Rows="2" />
