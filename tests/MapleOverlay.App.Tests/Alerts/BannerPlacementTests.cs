@@ -451,7 +451,7 @@ public class BannerPerSourceTests
             Assert.True(cards[0].IsExpanded);
             Assert.False(cards[1].IsExpanded);
             Assert.False(cards[2].IsExpanded);
-            Assert.Equal(["Skill notifier", "Summons", "Burst / Mini burst"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
+            Assert.Equal(["Skill Notifier", "Summons", "Burst / Mini burst"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
             Assert.NotNull(page);
 
             cards[1].Placement.SelectedItem = BannerPlacement.TopRight;

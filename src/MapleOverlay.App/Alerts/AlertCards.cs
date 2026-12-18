@@ -173,7 +173,7 @@ internal sealed class BannerSettingsCard : AlertCard
     {
         BannerKind.Summon => "Summons",
         BannerKind.Burst => "Burst / Mini burst",
-        _ => "Skill notifier",
+        _ => "Skill Notifier",
     };
 
     /// <param name="banner">The source's banner, used by the Test buttons.</param>
