@@ -6,7 +6,7 @@ using MapleOverlay.Core.Events;
 namespace MapleOverlay.Features.BossBind;
 
 /// <summary>
-/// Boss bind warning: when a boss binds the player (the bind icon under the boss HP bar, see <c>BossBindDetector</c>),
+/// Boss bind warning: when the player binds the boss (the bind icon under the boss HP bar, see <c>BossBindDetector</c>),
 /// alerts at the chosen times before it ends and when it ends, each as a banner, a sound and a screen glow. The end time
 /// is worked out from the number read on the icon; one read is enough, later reads correct it.
 /// </summary>
@@ -21,18 +21,25 @@ public sealed class BossBindModule : IFeatureModule
     public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// A number read on the icon is taken as this much further from the end than it shows: the game most likely shows the
-    /// whole seconds left rounded up, so the real time left is between the number and the number minus one. Not yet
-    /// checked against real frames.
+    /// A number read on the icon (stamped with the first frame that showed it) is taken to mean that much more than it
+    /// says: the game shows the whole seconds left rounded down, so a 3 that has just appeared has 3 to 4 s left. Set from
+    /// the maintainer's frames (the bind ended 1 to 2 s after the last number, 2) and their in-game try, where the
+    /// earlier guess of "0.5 s less than the number" alerted about 2 s early.
     /// </summary>
-    internal static readonly TimeSpan ReadBias = TimeSpan.FromSeconds(0.5);
+    internal static readonly TimeSpan ReadOffset = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The end alert comes with the icon going. If the time has run out by this long and the icon still shows (the
+    /// estimate was short, as the number is gone for the last seconds while the icon flashes), it comes then.
+    /// </summary>
+    internal static readonly TimeSpan EndGrace = TimeSpan.FromSeconds(1.5);
 
     private static readonly CalibrationRequirements Requirements = new(
         [],
         [
             new IconRequirement(
                 IconId, "Bind icon", [],
-                "Box the debuff icon under the boss HP bar while a boss has you bound",
+                "Box the bind icon under the boss HP bar while you have the boss bound",
                 Anywhere: true),
         ]);
 
@@ -112,7 +119,7 @@ public sealed class BossBindModule : IFeatureModule
     public object? CreateSettingsView() => new BossBindSettingsView(_context, Settings, Test) { DataContext = Settings };
 
     /// <summary>Plays the alerts that are switched on, as the end of a bind would.</summary>
-    public void Test() => Alert("Bind ending in 3s");
+    public void Test() => Alert("Boss bind ending in 3s");
 
     private void Reset()
     {
@@ -134,12 +141,12 @@ public sealed class BossBindModule : IFeatureModule
             return;
         }
         var remaining = evt.Remaining;
-        _endsAt = evt.Timestamp + remaining - ReadBias;
+        _endsAt = evt.Timestamp + remaining + ReadOffset;
         if (!_estimated)
         {
             // The first time left seen: a warning that was already past (a bind shorter than it) is skipped, not alerted late.
             _estimated = true;
-            foreach (var lead in Settings.WarnSeconds.Where(s => s > remaining.TotalSeconds))
+            foreach (var lead in Settings.WarnSeconds.Where(s => s > remaining.TotalSeconds + ReadOffset.TotalSeconds))
             {
                 _fired.Add(lead);
             }
@@ -153,7 +160,7 @@ public sealed class BossBindModule : IFeatureModule
         Reset();
         if (alertEnd && Settings.AlertAtEnd)
         {
-            Alert("Bind ended");
+            Alert("Boss bind ended");
         }
     }
 
@@ -172,11 +179,11 @@ public sealed class BossBindModule : IFeatureModule
         if (due.Count > 0)
         {
             // Several at once (a late first read) are one alert, for the nearest.
-            Alert($"Bind ending in {due.Min()}s");
+            Alert($"Boss bind ending in {due.Min()}s");
         }
-        if (left <= TimeSpan.Zero && _fired.Add(0) && Settings.AlertAtEnd)
+        if (left <= -EndGrace && _fired.Add(0) && Settings.AlertAtEnd)
         {
-            Alert("Bind ended");
+            Alert("Boss bind ended");
         }
     }
 

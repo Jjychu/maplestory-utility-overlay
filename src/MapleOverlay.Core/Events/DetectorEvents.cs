@@ -62,7 +62,7 @@ public sealed record BossFightStarted(TimeSpan Timestamp) : IOverlayEvent;
 /// <summary>The boss HP bar went away (after debounce).</summary>
 public sealed record BossFightEnded(TimeSpan Timestamp) : IOverlayEvent;
 
-/// <summary>The bind debuff's icon showed under the boss HP bar: a boss bound the player.</summary>
+/// <summary>The bind debuff's icon showed under the boss HP bar: the player bound the boss.</summary>
 public sealed record BossBindAppeared(TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>The countdown number on the bind icon was read (the time the bind has left).</summary>

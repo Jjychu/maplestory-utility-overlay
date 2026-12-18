@@ -89,11 +89,11 @@ public sealed class BossBindSettingsView : UserControl
         var warn = new DockPanel();
         var calibrate = new Button { Content = "Calibrate", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         calibrate.SetResourceReference(StyleProperty, "Primary");
-        calibrate.Click += (_, _) => _context?.Actions.Calibrate();
+        calibrate.Click += (_, _) => _context?.Actions.Calibrate(BossBindModule.IconId, redraw: false);
         DockPanel.SetDock(calibrate, Dock.Right);
         var warnText = new TextBlock
         {
-            Text = "The bind icon isn't calibrated for this game size, so a bind can't be seen. Box it in the calibration while a boss has you bound.",
+            Text = "The bind icon isn't calibrated for this game size, so the boss's bind can't be seen. Box it in the calibration while you have the boss bound.",
             TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
         };
         warnText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
@@ -108,7 +108,7 @@ public sealed class BossBindSettingsView : UserControl
         var body = new StackPanel();
         body.Children.Add(new TextBlock
         {
-            Text = "Alerts when a boss's bind is almost off",
+            Text = "Alerts when the boss's bind is almost off",
             FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8),
         });
         body.Children.Add(new TextBlock { Text = "Times", Margin = new Thickness(0, 0, 0, 4) });
@@ -130,7 +130,17 @@ public sealed class BossBindSettingsView : UserControl
         var test = new Button { Content = "Test", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         test.ToolTip = "Shows the alerts that are on, as if the bind were ending";
         test.Click += (_, _) => _test();
-        body.Children.Add(test);
+        var recalibrate = new Button
+        {
+            Content = "Recalibrate icon", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 8, 0, 0),
+            ToolTip = "Box the bind icon again, while you have the boss bound",
+        };
+        recalibrate.Click += (_, _) => _context?.Actions.Calibrate(BossBindModule.IconId, redraw: true);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { } };
+        test.Margin = new Thickness(0, 8, 0, 0);
+        buttons.Children.Add(test);
+        buttons.Children.Add(recalibrate);
+        body.Children.Add(buttons);
         card.Child = body;
         page.Children.Add(card);
 
