@@ -210,53 +210,7 @@
                                     <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}"
                                                Visibility="{Binding BorderGlow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                     <StackPanel x:Name="BorderSection" Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Pattern" Width="64" VerticalAlignment="Center" />
-                                            <ComboBox MaxWidth="230" HorizontalAlignment="Stretch" SelectedValuePath="Tag" SelectedValue="{Binding BorderPattern}">
-                                                <ComboBoxItem Content="Edges" Tag="{x:Static ca:ScreenGlowPattern.Edges}" />
-                                                <ComboBoxItem Content="Vignette" Tag="{x:Static ca:ScreenGlowPattern.Vignette}" />
-                                                <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
-                                                <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
-                                                <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
-                                                <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
-                                                <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
-                                                <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
-                                                <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
-                                            </ComboBox>
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />
-                                            <ComboBox MaxWidth="230" HorizontalAlignment="Stretch" SelectedValuePath="Tag" SelectedValue="{Binding BorderMotion}" ToolTip="How its strength moves: holding steady, breathing, beating, double flashing or building up.">
-                                                <ComboBoxItem Content="Steady" Tag="{x:Static ca:ScreenGlowMotion.Steady}" />
-                                                <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
-                                                <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
-                                                <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
-                                                <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
-                                                <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
-                                            </ComboBox>
-                                        </DockPanel>
-                                        <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=MBorderIntensity1, StringFormat=P0}" />
-                                            <Slider x:Name="MBorderIntensity1" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderIntensity, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=MBorderMilliseconds1, StringFormat='{}{0} ms'}" />
-                                            <Slider x:Name="MBorderMilliseconds1" Minimum="200" Maximum="10000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,4" ToolTip="How long the screen glow takes to fade out at the end and when you use the skill">
-                                            <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=MBorderFadeMilliseconds1, StringFormat='{}{0} ms'}" />
-                                            <Slider x:Name="MBorderFadeMilliseconds1" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
+                                        <ContentControl Focusable="False" Loaded="OnBorderOptionsHostLoaded" />
                                     </StackPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="GlowPanel">

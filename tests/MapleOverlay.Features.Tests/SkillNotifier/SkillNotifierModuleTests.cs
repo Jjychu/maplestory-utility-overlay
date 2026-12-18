@@ -772,7 +772,7 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void The_screen_glow_defaults_card_lists_its_rows_like_a_skills_and_swaps_at_most_with_length()
+    public void The_screen_glow_defaults_card_lists_its_rows_like_a_skills_with_one_max_duration()
     {
         RunOnSta(() =>
         {
@@ -781,21 +781,10 @@ public class SkillNotifierModuleTests
             var card = (DependencyObject)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
             static IEnumerable<DependencyObject> Logical(DependencyObject root) =>
                 LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(c => Logical(c).Prepend(c));
-            string[] labels = ["Pattern", "Motion", "When", "Lasts", "At most", "Length", "Strength", "Fade"];
+            string[] labels = ["Pattern", "Motion", "When", "Max duration", "Strength", "Fade"];
             var shown = Logical(card).OfType<System.Windows.Controls.TextBlock>()
                 .Where(t => labels.Contains(t.Text)).Select(t => t.Text).ToList();
             Assert.Equal(labels, shown);
-
-            bool Visible(string label) => Logical(card).OfType<System.Windows.Controls.TextBlock>()
-                .Single(t => t.Text == label).Parent is UIElement { Visibility: Visibility.Visible };
-            Assert.True(Visible("Length"));
-            Assert.False(Visible("At most"));
-
-            ((FrameworkElement)card).RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent)); // it follows the settings once shown
-            settings.ScreenGlowUntilUsed = true;
-
-            Assert.False(Visible("Length"));
-            Assert.True(Visible("At most"));
         });
     }
 

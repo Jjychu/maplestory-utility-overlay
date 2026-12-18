@@ -643,11 +643,11 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    private void OnBorderColorHostLoaded(object sender, RoutedEventArgs e)
+    private void OnBorderOptionsHostLoaded(object sender, RoutedEventArgs e)
     {
         if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
         {
-            host.Content = _alerts?.CreateColorOptions(summon.BorderColorOptions, Settings);
+            host.Content = _alerts?.CreateScreenGlowOptions(summon.BorderGlowOptions, Settings);
         }
     }
 

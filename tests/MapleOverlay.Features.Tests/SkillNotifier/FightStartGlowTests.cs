@@ -325,7 +325,6 @@ public class FightStartGlowTests
         burst.GlowUntilUsed = true;
         burst.BorderGlow = true;
         burst.BorderOnSkipOnly = false;
-        burst.BorderUntilUsed = true;
         Settings.BurstOnlyInBossFights = true;
         Publish(new BossFightStarted(At(0)));
         Publish(new SkillReady(burst.Id, At(1)));

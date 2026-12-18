@@ -855,7 +855,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                     var carry = skill.BorderWithEarly != ReadyWithEarly.Replace;
                     var borderLength = carry
                         ? TimeSpan.FromSeconds(left)
-                            + (skill.BorderUntilUsed ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds))
+                            + TimeSpan.FromMilliseconds(skill.BorderMilliseconds)
                         : TimeSpan.FromMilliseconds(look.BorderMilliseconds);
                     _glows.FlashBorder(
                         evt.Timestamp, AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
@@ -1127,10 +1127,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             || ((skipped || !skill.BorderOnSkipOnly) && (skill.IsReadyCheck || InItsBurst(skill, at)) && !ScreenGlowWaits(skill));
         if (skill.BorderGlow && borderDue && only is null or "Border")
         {
-            // Until used: held to the safety limit and ended when the skill is used. The Test button has no use to wait for.
-            var hold = skill.BorderUntilUsed && timestamp is not null;
+            // Held for the max duration and ended when the skill is used. The Test button has no use to wait for.
+            var hold = timestamp is not null;
             var borderColor = AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow);
-            var borderFor = hold ? TimeSpan.FromSeconds(skill.BorderUntilUsedSeconds) : TimeSpan.FromMilliseconds(skill.BorderMilliseconds);
+            var borderFor = TimeSpan.FromMilliseconds(skill.BorderMilliseconds);
             var borderLook = new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, skill.BorderMotion == ScreenGlowMotion.Ramp ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0);
             if (timestamp is { } now)
             {
@@ -1276,10 +1276,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowMotionSpeed = shared.ScreenGlowMotionSpeed,
                 ScreenGlowRampMilliseconds = shared.ScreenGlowRampMilliseconds,
                 ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
-                ScreenGlowUntilUsed = shared.ScreenGlowUntilUsed,
                 ScreenGlowInBurst = shared.ScreenGlowInBurst,
                 ScreenGlowInMiniBurst = shared.ScreenGlowInMiniBurst,
-                ScreenGlowUntilUsedSeconds = shared.ScreenGlowUntilUsedSeconds,
             };
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
             all.Presets = own.Presets;
@@ -1328,10 +1326,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowMotionSpeed = Settings.ScreenGlowMotionSpeed,
             ScreenGlowRampMilliseconds = Settings.ScreenGlowRampMilliseconds,
             ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
-            ScreenGlowUntilUsed = Settings.ScreenGlowUntilUsed,
             ScreenGlowInBurst = Settings.ScreenGlowInBurst,
             ScreenGlowInMiniBurst = Settings.ScreenGlowInMiniBurst,
-            ScreenGlowUntilUsedSeconds = Settings.ScreenGlowUntilUsedSeconds,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings
         {

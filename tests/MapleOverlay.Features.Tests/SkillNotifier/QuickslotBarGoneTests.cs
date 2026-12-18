@@ -123,8 +123,7 @@ public class QuickslotBarGoneTests
         a.Glow = false;
         a.BorderGlow = true;
         a.BorderOnSkipOnly = false;
-        a.BorderUntilUsed = true;
-        a.BorderUntilUsedSeconds = 20;
+        a.BorderMilliseconds = 20000;
         Publish(new SkillReady(a.Id, At(0)));
 
         Publish(new QuickslotBarHidden(At(5)));

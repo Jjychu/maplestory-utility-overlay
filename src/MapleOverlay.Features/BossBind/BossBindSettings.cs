@@ -9,7 +9,7 @@ namespace MapleOverlay.Features.BossBind;
 /// The Boss Bind page's settings, saved globally (not per character: a bind is the boss's, the same whichever character
 /// is played). The page binds to it, the module reacts to changes and saves them to its settings section.
 /// </summary>
-public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, IGlowColorChoice, IRecentColors
+public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, IScreenGlowChoice, IRecentColors
 {
     /// <summary>Early warnings: whole seconds before the end, from 1 to this.</summary>
     public const int MaxWarnSeconds = 30;
@@ -29,7 +29,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, IGl
     private bool _alertAtEnd = true;
     private string? _soundPath;
     private double _soundVolume = SoundDefaults.Volume;
-    private string _glowColor = DefaultGlowColor;
+    private readonly ScreenGlowOptions _look = new() { GlowColor = DefaultGlowColor };
     private List<string> _recentColors = [];
 
     public BossBindSettings()
@@ -41,6 +41,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, IGl
                 Raise(nameof(WarnSeconds));
             }
         };
+        _look.PropertyChanged += (_, e) => Raise(e.PropertyName!);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -100,11 +101,57 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, IGl
         set => Set(ref _soundVolume, SoundDefaults.Clamp(value));
     }
 
-    /// <summary>The screen glow's colour, <c>#RRGGBB</c>; anything else loads as the default.</summary>
+    // The screen glow's look is the same set of options as on the Skill notifier and Summons pages (see ScreenGlowOptions).
+    // Files saved before they were added have only the colour; the rest start at the shared defaults.
+
+    /// <summary>The screen glow's colour, <c>#RRGGBB</c>; anything else keeps the colour it had.</summary>
     public string GlowColor
     {
-        get => _glowColor;
-        set => Set(ref _glowColor, AlertColor.TryParse(value, out var color) ? color.ToHex() : DefaultGlowColor);
+        get => _look.GlowColor;
+        set => _look.GlowColor = value;
+    }
+
+    public ScreenGlowPattern Pattern
+    {
+        get => _look.Pattern;
+        set => _look.Pattern = value;
+    }
+
+    public ScreenGlowMotion Motion
+    {
+        get => _look.Motion;
+        set => _look.Motion = value;
+    }
+
+    public double Intensity
+    {
+        get => _look.Intensity;
+        set => _look.Intensity = value;
+    }
+
+    /// <summary>The most it lasts, in ms.</summary>
+    public int Milliseconds
+    {
+        get => _look.Milliseconds;
+        set => _look.Milliseconds = value;
+    }
+
+    public int FadeMilliseconds
+    {
+        get => _look.FadeMilliseconds;
+        set => _look.FadeMilliseconds = value;
+    }
+
+    public int MotionSpeed
+    {
+        get => _look.MotionSpeed;
+        set => _look.MotionSpeed = value;
+    }
+
+    public int RampMilliseconds
+    {
+        get => _look.RampMilliseconds;
+        set => _look.RampMilliseconds = value;
     }
 
     /// <summary>The colours last picked on the colour wheel, newest first.</summary>
@@ -162,7 +209,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, IGl
         ScreenGlow = other.ScreenGlow;
         SoundPath = other.SoundPath;
         SoundVolume = other.SoundVolume;
-        GlowColor = other.GlowColor;
+        _look.CopyFrom(other);
         RecentColors = [.. other.RecentColors];
     }
 
@@ -171,7 +218,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, IGl
         ArgumentNullException.ThrowIfNull(other);
         return WarnSeconds.SequenceEqual(other.WarnSeconds) && AlertAtEnd == other.AlertAtEnd && ShowBanner == other.ShowBanner
             && PlaySound == other.PlaySound && ScreenGlow == other.ScreenGlow && SoundPath == other.SoundPath
-            && SoundVolume == other.SoundVolume && GlowColor == other.GlowColor;
+            && SoundVolume == other.SoundVolume && _look.SameAs(other);
     }
 
     private static List<int> Normalize(IEnumerable<int> seconds) =>

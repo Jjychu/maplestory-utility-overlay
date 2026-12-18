@@ -1,0 +1,164 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using MapleOverlay.Core.Alerts;
+using Orientation = System.Windows.Controls.Orientation;
+
+namespace MapleOverlay.App.Alerts;
+
+/// <summary>
+/// One thing's own screen glow: pattern, motion (with its speed, or for Ramp up the time it takes), colour, strength,
+/// max duration and fade. The same controls and words on every page that has a screen glow.
+/// </summary>
+internal sealed class ScreenGlowOptionsView : StackPanel
+{
+    private const double Label = 90;
+
+    private readonly IScreenGlowChoice _choice;
+    private readonly ComboBox _pattern = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox _motion = new() { Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Slider _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
+    private readonly Slider _duration = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 100);
+    private readonly Slider _fade = Slide(0, ScreenGlowLimits.MaxFadeMilliseconds, 10);
+    private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
+    private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
+    private readonly TextBlock _strengthText = Value(60);
+    private readonly TextBlock _durationText = Value(60);
+    private readonly TextBlock _fadeText = Value(60);
+    private readonly TextBlock _speedText = Value(44);
+    private readonly TextBlock _rampText = Value(44);
+    private readonly StackPanel _speedBox;
+    private readonly StackPanel _rampBox;
+    private bool _filling;
+
+    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent)
+    {
+        _choice = choice ?? throw new ArgumentNullException(nameof(choice));
+        ArgumentNullException.ThrowIfNull(recent);
+
+        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>())
+        {
+            _pattern.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Pattern(pattern), Tag = pattern });
+        }
+        foreach (var motion in ScreenGlowNames.Motions)
+        {
+            _motion.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Motion(motion), Tag = motion });
+        }
+        _motion.ToolTip = "How its strength moves: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
+        _pattern.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _pattern.SelectedItem is ComboBoxItem { Tag: ScreenGlowPattern chosen })
+            {
+                _choice.Pattern = chosen;
+            }
+        };
+        _motion.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _motion.SelectedItem is ComboBoxItem { Tag: ScreenGlowMotion chosen })
+            {
+                _choice.Motion = chosen;
+            }
+        };
+        Rested(_strength, () => _choice.Intensity = _strength.Value, () => _strengthText.Text = $"{(int)Math.Round(_strength.Value * 100)}%");
+        Rested(_duration, () => _choice.Milliseconds = (int)_duration.Value, () => _durationText.Text = $"{_duration.Value / 1000.0:0.0} s");
+        Rested(_fade, () => _choice.FadeMilliseconds = (int)_fade.Value, () => _fadeText.Text = $"{(int)_fade.Value} ms");
+        Rested(_speed, () => _choice.MotionSpeed = (int)_speed.Value, () => _speedText.Text = $"{(int)_speed.Value}%");
+        Rested(_ramp, () => _choice.RampMilliseconds = (int)_ramp.Value, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
+        _duration.ToolTip = "How long the screen glow lasts at most. Where something can end it early (using the skill), that ends it.";
+        _fade.ToolTip = "How long the screen glow takes to fade out at the end. 0: gone at once.";
+
+        _speed.Width = _ramp.Width = 60;
+        _speedBox = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How fast the motion repeats",
+            Children = { new TextBlock { Text = "Speed", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _speed, _speedText },
+        };
+        _rampBox = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How long it takes to reach full strength",
+            Children = { new TextBlock { Text = "Time", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _ramp, _rampText },
+        };
+
+        Children.Add(Row("Pattern", _pattern, null));
+        Children.Add(Row("Motion", new StackPanel { Orientation = Orientation.Horizontal, Children = { _motion, _speedBox, _rampBox } }, null));
+        Children.Add(new ColorOptionsView(choice, recent, Label));
+        Children.Add(Row("Strength", _strength, _strengthText));
+        Children.Add(Row("Max duration", _duration, _durationText));
+        Children.Add(Row("Fade", _fade, _fadeText));
+
+        Loaded += (_, _) =>
+        {
+            _choice.PropertyChanged -= OnChanged;
+            _choice.PropertyChanged += OnChanged;
+            Refresh();
+        };
+        Unloaded += (_, _) => _choice.PropertyChanged -= OnChanged;
+        Refresh();
+    }
+
+    // The value shows at every step; the setting changes once the slider rests (each step would rewrite the settings file).
+    private void Rested(Slider slider, Action apply, Action show)
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            apply();
+        };
+        slider.ValueChanged += (_, _) =>
+        {
+            if (_filling)
+            {
+                return;
+            }
+            show();
+            timer.Stop();
+            timer.Start();
+        };
+    }
+
+    private static Slider Slide(double min, double max, double step) => new()
+    {
+        Minimum = min, Maximum = max, TickFrequency = step, SmallChange = step, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private static TextBlock Value(double width) =>
+        new() { Width = width, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+
+    private static DockPanel Row(string label, FrameworkElement control, TextBlock? value)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var caption = new TextBlock { Text = label, Width = Label, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(caption, Dock.Left);
+        row.Children.Add(caption);
+        if (value is not null)
+        {
+            DockPanel.SetDock(value, Dock.Right);
+            row.Children.Add(value);
+        }
+        row.Children.Add(control);
+        return row;
+    }
+
+    private void OnChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
+
+    private void Refresh()
+    {
+        _filling = true;
+        _pattern.SelectedIndex = Math.Max(0, Enum.GetValues<ScreenGlowPattern>().ToList().IndexOf(_choice.Pattern));
+        _motion.SelectedIndex = Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(_choice.Motion));
+        _strength.Value = _choice.Intensity;
+        _duration.Value = _choice.Milliseconds;
+        _fade.Value = _choice.FadeMilliseconds;
+        _speed.Value = _choice.MotionSpeed;
+        _ramp.Value = _choice.RampMilliseconds;
+        _filling = false;
+        _strengthText.Text = $"{(int)Math.Round(_choice.Intensity * 100)}%";
+        _durationText.Text = $"{_choice.Milliseconds / 1000.0:0.0} s";
+        _fadeText.Text = $"{_choice.FadeMilliseconds} ms";
+        _speedText.Text = $"{_choice.MotionSpeed}%";
+        _rampText.Text = $"{_choice.RampMilliseconds / 1000.0:0.0} s";
+        _speedBox.Visibility = ScreenGlowMotions.Repeats(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
+        _rampBox.Visibility = _choice.Motion == ScreenGlowMotion.Ramp ? Visibility.Visible : Visibility.Collapsed;
+    }
+}

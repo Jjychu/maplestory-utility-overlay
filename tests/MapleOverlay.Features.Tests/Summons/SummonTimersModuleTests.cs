@@ -212,6 +212,37 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void The_screen_glow_also_has_a_speed_and_a_ramp_time_and_the_shared_options_follow_the_summon()
+    {
+        Start();
+        Enable(Janus);
+        var janus = Find(Janus);
+        janus.BorderGlow = true;
+        janus.BorderMotion = ScreenGlowMotion.Ramp;
+        janus.BorderRampMilliseconds = 2500;
+        janus.BorderMotionSpeed = 200;
+        janus.BorderGlowOptions.Intensity = 0.3;
+
+        Read(Janus, 11, 10, 9);
+
+        Assert.Equal(0.3, Assert.Single(_alerts.Borders).Intensity);
+        var look = Assert.Single(_alerts.BorderLooks);
+        Assert.Equal((2500, 2.0), (look.RampMilliseconds, look.Speed));
+        Assert.Equal(0.3, janus.BorderIntensity);
+    }
+
+    [Fact]
+    public void The_screen_glow_speed_and_ramp_time_survive_saving_and_old_files_get_the_defaults()
+    {
+        var a = new Summon { BorderMotionSpeed = 250, BorderRampMilliseconds = 1200 };
+        var b = System.Text.Json.JsonSerializer.Deserialize<Summon>(System.Text.Json.JsonSerializer.Serialize(a))!;
+
+        Assert.Equal((250, 1200), (b.BorderMotionSpeed, b.BorderRampMilliseconds));
+        var old = System.Text.Json.JsonSerializer.Deserialize<Summon>("{\"BorderGlow\":true}")!;
+        Assert.Equal((100, 3000), (old.BorderMotionSpeed, old.BorderRampMilliseconds));
+    }
+
+    [Fact]
     public void The_screen_glow_stays_quiet_when_it_is_off()
     {
         Start();

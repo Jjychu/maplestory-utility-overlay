@@ -222,7 +222,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowMotion,
         Settings.ScreenGlowMotionSpeed,
         Settings.ScreenGlowRampMilliseconds,
-        Settings.ScreenGlowUntilUsed,
         Settings.ScreenGlowInBurst,
         Settings.ScreenGlowInMiniBurst,
         Settings.Burst,
@@ -983,12 +982,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     break;
                 case ScreenGlowSetting.Look:
                     (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds);
-                    break;
-                case ScreenGlowSetting.Lasts:
-                    skill.BorderUntilUsed = Settings.ScreenGlowUntilUsed;
-                    break;
-                case ScreenGlowSetting.AtMost:
-                    skill.BorderUntilUsedSeconds = Settings.ScreenGlowUntilUsedSeconds;
                     break;
                 case ScreenGlowSetting.When:
                     skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;

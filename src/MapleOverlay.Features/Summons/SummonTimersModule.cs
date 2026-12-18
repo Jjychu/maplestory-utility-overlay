@@ -405,10 +405,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         }
         if (summon.BorderGlow)
         {
-            alerts.Flash.FlashBorder(
-                AlertColor.ParseOr(summon.BorderColor, AlertColor.DefaultGlow), summon.BorderIntensity,
-                TimeSpan.FromMilliseconds(summon.BorderMilliseconds),
-                new ScreenGlowLook(summon.BorderPattern, summon.BorderMotion, false, !summon.BorderFade, summon.BorderFadeMilliseconds));
+            ScreenGlowLimits.Flash(alerts.Flash, summon.BorderGlowOptions);
         }
         // Several warnings in the same frame play one sound.
         if (summon.PlaySound && (timestamp is null || timestamp != _lastSoundAt))

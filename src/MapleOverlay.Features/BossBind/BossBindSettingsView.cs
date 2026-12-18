@@ -8,7 +8,7 @@ namespace MapleOverlay.Features.BossBind;
 
 /// <summary>
 /// The Boss Bind page: the times as tags with a slider for the open one, then one row per alert (banner, sound, screen
-/// glow) with its own switch, the sound and colour options under the switches that are on. Built in code to stay short.
+/// glow) with its own switch, the sound and screen glow options under the switches that are on. Built in code to stay short.
 /// DataContext is a <see cref="BossBindSettings"/>.
 /// </summary>
 public sealed class BossBindSettingsView : UserControl
@@ -29,7 +29,7 @@ public sealed class BossBindSettingsView : UserControl
     private readonly Button _undo = new() { Content = "Undo all", VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<string, CheckBox> _switches = [];
     private readonly ContentControl _soundHost = new();
-    private readonly ContentControl _colourHost = new();
+    private readonly ContentControl _glowHost = new();
     private int? _editing;
     private bool _filling;
 
@@ -124,8 +124,8 @@ public sealed class BossBindSettingsView : UserControl
         _soundHost.Margin = new Thickness(0, 0, 0, 4);
         body.Children.Add(_soundHost);
         body.Children.Add(Row("glow", "Screen glow", on => _settings.ScreenGlow = on, "A glow around the edges of the game screen at each time"));
-        _colourHost.Margin = new Thickness(0, 0, 0, 4);
-        body.Children.Add(_colourHost);
+        _glowHost.Margin = new Thickness(0, 0, 0, 4);
+        body.Children.Add(_glowHost);
 
         var test = new Button { Content = "Test", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         test.ToolTip = "Shows the alerts that are on, as if the bind were ending";
@@ -145,7 +145,7 @@ public sealed class BossBindSettingsView : UserControl
         page.Children.Add(card);
 
         _soundHost.Content = _context?.Alerts.CreateSoundOptions(_settings);
-        _colourHost.Content = _context?.Alerts.CreateColorOptions(_settings, _settings);
+        _glowHost.Content = _context?.Alerts.CreateScreenGlowOptions(_settings, _settings);
         return page;
     }
 
@@ -174,7 +174,7 @@ public sealed class BossBindSettingsView : UserControl
         _switches["sound"].IsChecked = _settings.PlaySound;
         _switches["glow"].IsChecked = _settings.ScreenGlow;
         _soundHost.Visibility = _settings.PlaySound && _soundHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
-        _colourHost.Visibility = _settings.ScreenGlow && _colourHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
+        _glowHost.Visibility = _settings.ScreenGlow && _glowHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         ShowTags();
     }
 
