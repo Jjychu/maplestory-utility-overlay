@@ -90,7 +90,7 @@ public class BossFightOnlyTests
     }
 
     [Fact]
-    public void A_skill_ready_before_the_fight_alerts_once_when_it_starts_and_is_found_up()
+    public void A_skill_ready_before_the_fight_gets_no_banner_or_sound_when_it_starts()
     {
         var skill = Skill("A");
         Settings.SkillsOnlyInBossFights = true;
@@ -98,14 +98,14 @@ public class BossFightOnlyTests
         Ready(skill);
         Ready(skill, 1);
         FightStarts(2);
-        Assert.Empty(_alerts.Banners); // the look at the bar says whether it is still up
         Looked(2.3, skill);
 
-        Assert.Single(_alerts.Banners);
+        Assert.Empty(_alerts.Banners); // only its glows show at a fight start
+        Assert.Equal(0, _alerts.Sounds);
     }
 
     [Fact]
-    public void A_skill_up_at_each_fight_start_alerts_at_each()
+    public void A_skill_up_at_a_fight_start_never_gets_a_banner_there()
     {
         var skill = Skill("A");
         Settings.SkillsOnlyInBossFights = true;
@@ -116,7 +116,7 @@ public class BossFightOnlyTests
         FightStarts(40);
         Looked(40.3, skill);
 
-        Assert.Equal(2, _alerts.Banners.Count);
+        Assert.Empty(_alerts.Banners);
     }
 
     [Fact]
@@ -163,9 +163,11 @@ public class BossFightOnlyTests
     }
 
     [Fact]
-    public void With_the_burst_switch_on_the_burst_waits_for_the_fight_and_alerts_at_its_start()
+    public void With_the_burst_switch_on_the_burst_waits_for_the_fight_and_shows_its_screen_glow_at_its_start()
     {
         WatchBurst();
+        Burst.BorderGlow = true;
+        Burst.BorderOnSkipOnly = false;
         var skill = Skill("A");
         Settings.BurstOnlyInBossFights = true;
 
@@ -173,9 +175,11 @@ public class BossFightOnlyTests
         Ready(skill);
         Assert.Empty(_alerts.BurstBanner.Banners);
         Assert.Single(_alerts.Banners); // skills aren't limited
+        Assert.Empty(_alerts.Borders);
 
         FightStarts(1);
-        Assert.Equal(["Burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Single(_alerts.Borders);
+        Assert.Empty(_alerts.BurstBanner.Banners); // no banner or sound at a fight start
     }
 
     [Fact]
