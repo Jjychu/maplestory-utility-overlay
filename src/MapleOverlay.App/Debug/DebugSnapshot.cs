@@ -47,9 +47,14 @@ internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyLis
 
         foreach (var detector in controller.Pipeline.Detectors)
         {
+            if (detector is QuickslotBarDetector quickslotBar)
+            {
+                lines.Add(quickslotBar.Tracker.Visible ? "Quickslot bar: showing" : "Quickslot bar: gone (skill alerts held)");
+                continue;
+            }
             if (detector is QuickslotReadyFlashDetector quickslots)
             {
-                if (quickslots.Covered)
+                if (quickslots.Covered && !quickslots.BarHidden)
                 {
                     lines.Add("Quickslots covered: alerts held");
                 }

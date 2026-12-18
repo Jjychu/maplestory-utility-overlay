@@ -271,6 +271,35 @@ Turn on the debug view (General) and watch its "Boss fight" line.
 - [ ] Skill notifier, "Only in boss fights: Skills" on: outside a boss no skill alerts; a skill that came ready before the fight alerts once when the fight starts; in the fight skills alert as usual. Same with "Burst/Mini" for Burst and Mini burst, including their early warnings. With only "Screen glow" on, outside a boss the banner, sound and icon glow still go off but the screen glow doesn't, and it shows once at the fight's start. Ticking "Skills" shows "Screen glow" ticked and greyed. Switch keybind preset: each preset keeps its own three boxes.
 - [ ] Cost: with a bar on screen, the debug view's "detectors" milliseconds go up by under 1 ms.
 
+## Off the game screen
+
+Needs the quickslot bar set up and a few watched skills with a banner and sound (one with "Glow until used", one with a screen glow every time), plus Burst if you use it. Turn on the debug view and watch its "Quickslot bar" line. For the cost line, run a Release build:
+
+```powershell
+dotnet run --project src/MapleOverlay.App -c Release
+```
+
+To see what the detector saw afterwards (the `covered` column is 1 on every held frame), start it with the detection log on:
+
+```powershell
+$env:MAPLEOVERLAY_DETECTION_LOG = "1"; dotnet run --project src/MapleOverlay.App -c Release
+```
+
+```powershell
+Import-Csv "$env:APPDATA\MapleOverlay\detection-log.csv" | Select-Object -Last 20 | Format-Table
+```
+
+- [ ] In game the line says "Quickslot bar: showing" and skills alert as usual (busy effects, the last-5 s blink, several skills used at once).
+- [ ] Use a watched skill, then change character (character select): within about half a second the line says "gone (skill alerts held)" and any glow or screen glow stops. Stay there over 2 minutes: no banner, sound or glow at all. Pick the same character again: every watched skill that is up alerts once (banner, sound, glow if not "Skips only"), both the one that came ready meanwhile and one that was ready all along; a skill still cooling alerts only on its own flash.
+- [ ] The same through the cash shop, and from the login screen (log out, wait, log in).
+- [ ] Start MapleOverlay at the login screen: nothing alerts there; once in game, each watched skill that is up alerts once.
+- [ ] Burst on cooldown when leaving, ready when back: "Burst ready" once when back. Burst ready when leaving and still ready: "Burst ready" once again when back.
+- [ ] A boss cutscene: the line says "gone" during it, glows stop, and nothing alerts until the HUD is back.
+- [ ] With "Only in boss fights: Skills" on: a skill that came ready while away doesn't alert on return outside a fight, and alerts once when a fight starts.
+- [ ] Open a big game window over the bar (not all of it): the line stays "showing" and the cover guard holds alerts as before.
+- [ ] Cost: the debug view's "Detectors" line shows quickslot-bar at well under 0.1 ms with the bar showing and under 0.5 ms with it gone (Release). Write both numbers in the 2026-12-17 cost row.
+- [ ] Save a debug screenshot on character select, the cash shop and the login screen (General > Troubleshooting) and send the clean PNGs (character names blurred) for the tests.
+
 ## Scaled icons
 
 Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the other draw only the regions and skip the icon.

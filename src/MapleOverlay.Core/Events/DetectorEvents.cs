@@ -16,7 +16,12 @@ public sealed record CooldownRead(string SkillId, TimeSpan Remaining, TimeSpan T
 /// <summary>A watched quickslot skill showed its bright white "ready" flash.</summary>
 /// <param name="SkillId">Icon template id of the quickslot skill.</param>
 /// <param name="Skipped">The flash came without the cell having gone dark since the last one: the cooldown was skipped.</param>
-public sealed record SkillReady(string SkillId, TimeSpan Timestamp, bool Skipped = false) : IOverlayEvent;
+/// <param name="Missed">
+/// Seen ready, without a flash, when the quickslot bar came back after <see cref="QuickslotBarHidden"/>: every watched
+/// skill that is up then alerts once, whether it came ready while the bar was gone or was ready already. Whether it was
+/// a skip can't be told, so <paramref name="Skipped"/> is false.
+/// </param>
+public sealed record SkillReady(string SkillId, TimeSpan Timestamp, bool Skipped = false, bool Missed = false) : IOverlayEvent;
 
 /// <summary>
 /// A watched quickslot skill that was ready (after its <see cref="SkillReady"/>) was used: its cell went markedly
@@ -38,3 +43,15 @@ public sealed record BossFightStarted(TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>The boss HP bar went away (after debounce).</summary>
 public sealed record BossFightEnded(TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
+/// The game's quickslot bar stopped showing: the login screen, character select, the cash shop, a cutscene or anything
+/// else that hides the game's HUD. Until <see cref="QuickslotBarShown"/> no <see cref="SkillReady"/>,
+/// <see cref="SkillUsed"/> or <see cref="CooldownRead"/> comes. Raised once per change and kept across rebuilt detectors
+/// (a resize on the way to character select doesn't raise it twice or forget it). Without a quickslot bar set up the
+/// bar always counts as showing.
+/// </summary>
+public sealed record QuickslotBarHidden(TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>The quickslot bar is showing again after <see cref="QuickslotBarHidden"/>.</summary>
+public sealed record QuickslotBarShown(TimeSpan Timestamp) : IOverlayEvent;
