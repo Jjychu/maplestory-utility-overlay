@@ -79,6 +79,8 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
 
+    public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => new ScreenGlowOptionsView(choice, recent);
+
     public object? CreateGlowPreview(IGlowPreviewChoice choice) => new GlowPreview(choice);
 
     private Func<GlowTuning>? _glowDefaults;

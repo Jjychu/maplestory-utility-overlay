@@ -600,7 +600,6 @@ public class BurstReadyTests
         Mini.BorderGlow = true;
         Mini.BorderWithEarly = ReadyWithEarly.Skip;
         Mini.BorderLeadSeconds = 5;
-        Mini.BorderUntilUsed = false;
         Mini.BorderMilliseconds = 2000;
 
         Cooldown(Mini, 5);
@@ -620,7 +619,6 @@ public class BurstReadyTests
         Mini.Slot = new QuickslotSlot(0, 6);
         Mini.BorderGlow = true;
         Mini.BorderLeadSeconds = 5;
-        Mini.BorderUntilUsed = false;
         Mini.BorderMilliseconds = 2000;
         Mini.BorderWithEarly = ReadyWithEarly.Replace;
         Mini.EarlyLook!.BorderMilliseconds = 2000;

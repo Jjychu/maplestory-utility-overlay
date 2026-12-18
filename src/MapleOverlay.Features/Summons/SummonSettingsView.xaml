@@ -210,53 +210,7 @@
                                     <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}"
                                                Visibility="{Binding BorderGlow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                     <StackPanel x:Name="BorderSection" Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Pattern" Width="64" VerticalAlignment="Center" />
-                                            <ComboBox MaxWidth="230" HorizontalAlignment="Stretch" SelectedValuePath="Tag" SelectedValue="{Binding BorderPattern}">
-                                                <ComboBoxItem Content="Edges" Tag="{x:Static ca:ScreenGlowPattern.Edges}" />
-                                                <ComboBoxItem Content="Vignette" Tag="{x:Static ca:ScreenGlowPattern.Vignette}" />
-                                                <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
-                                                <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
-                                                <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
-                                                <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
-                                                <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
-                                                <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
-                                                <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
-                                            </ComboBox>
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />
-                                            <ComboBox MaxWidth="230" HorizontalAlignment="Stretch" SelectedValuePath="Tag" SelectedValue="{Binding BorderMotion}" ToolTip="How its strength moves: holding steady, breathing, beating, double flashing or building up.">
-                                                <ComboBoxItem Content="Steady" Tag="{x:Static ca:ScreenGlowMotion.Steady}" />
-                                                <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
-                                                <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
-                                                <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
-                                                <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
-                                                <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
-                                            </ComboBox>
-                                        </DockPanel>
-                                        <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=MBorderIntensity1, StringFormat=P0}" />
-                                            <Slider x:Name="MBorderIntensity1" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderIntensity, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=MBorderMilliseconds1, StringFormat='{}{0} ms'}" />
-                                            <Slider x:Name="MBorderMilliseconds1" Minimum="200" Maximum="10000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,4" ToolTip="How long the screen glow takes to fade out at the end and when you use the skill">
-                                            <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=MBorderFadeMilliseconds1, StringFormat='{}{0} ms'}" />
-                                            <Slider x:Name="MBorderFadeMilliseconds1" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
+                                        <ContentControl Focusable="False" Loaded="OnBorderOptionsHostLoaded" />
                                     </StackPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="GlowPanel">
@@ -290,54 +244,25 @@
                                             </WrapPanel>
                                             <StackPanel x:Name="StopsRows"
                                                         Visibility="{Binding GlowWhenReady, Converter={StaticResource Not}, ConverterParameter=Visibility}">
-                                                <WrapPanel Margin="0,0,0,6">
-                                                    <TextBlock Text="Lasts" Width="64" VerticalAlignment="Center" />
-                                                    <RadioButton Style="{DynamicResource Segment}" Content="Until recast"
-                                                                 IsChecked="{Binding GlowTimed, Converter={StaticResource Not}}" />
-                                                    <RadioButton Style="{DynamicResource Segment}" Content="Set time"
-                                                                 IsChecked="{Binding GlowTimed}" />
-                                                </WrapPanel>
-                                                <TextBlock Text="Recasting always ends it." Margin="64,-4,0,6" Style="{StaticResource Muted}" />
-                                                <DockPanel Margin="0,0,0,6" Visibility="{Binding GlowTimed, Converter={StaticResource Not}, ConverterParameter=Visibility}" ToolTip="Stops at the latest after this long, in case the recast wasn't seen">
-                                                    <TextBlock Text="At most" Width="64" VerticalAlignment="Center" />
-                                                    <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Text="{Binding Value, ElementName=MGlowLimit1, StringFormat='{}{0} s'}" />
-                                                    <Slider x:Name="MGlowLimit1" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
-                                                            LargeChange="5" Value="{Binding GlowLimitSeconds, Delay=250}" VerticalAlignment="Center" />
-                                                </DockPanel>
-                                                <DockPanel x:Name="StopAfterRow" Margin="0,0,0,6"
-                                                           Visibility="{Binding GlowTimed, Converter={StaticResource Visible}}">
-                                                    <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
+                                                <DockPanel Margin="0,0,0,2" ToolTip="The glow stays until you recast the summon, but stops after this long at the latest (in case that wasn't seen).">
+                                                    <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
                                                     <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
                                                                Text="{Binding Value, ElementName=MGlowSeconds1, StringFormat='{}{0} s'}" />
                                                     <Slider x:Name="MGlowSeconds1" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
                                                             LargeChange="5" Value="{Binding GlowSeconds, Delay=250}" VerticalAlignment="Center" />
                                                 </DockPanel>
+                                                <TextBlock Text="Recasting always ends it." Margin="90,0,0,6" Style="{StaticResource Muted}" />
                                             </StackPanel>
                                             <StackPanel x:Name="ReadyStopsRows"
                                                         Visibility="{Binding GlowWhenReady, Converter={StaticResource Visible}}">
-                                                <WrapPanel Margin="0,0,0,6">
-                                                    <TextBlock Text="Lasts" Width="64" VerticalAlignment="Center" />
-                                                    <RadioButton Style="{DynamicResource Segment}" Content="Until used"
-                                                                 IsChecked="{Binding GlowTimed, Converter={StaticResource Not}}" />
-                                                    <RadioButton Style="{DynamicResource Segment}" Content="Set time"
-                                                                 IsChecked="{Binding GlowTimed}" />
-                                                </WrapPanel>
-                                                <TextBlock Text="Using the skill always ends it." Margin="64,-4,0,6" Style="{StaticResource Muted}" />
-                                                <DockPanel Margin="0,0,0,6" Visibility="{Binding GlowTimed, Converter={StaticResource Not}, ConverterParameter=Visibility}" ToolTip="Stops at the latest after this long, in case the use wasn't seen">
-                                                    <TextBlock Text="At most" Width="64" VerticalAlignment="Center" />
-                                                    <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Text="{Binding Value, ElementName=MGlowLimit2, StringFormat='{}{0} s'}" />
-                                                    <Slider x:Name="MGlowLimit2" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
-                                                            LargeChange="5" Value="{Binding GlowLimitSeconds, Delay=250}" VerticalAlignment="Center" />
-                                                </DockPanel>
-                                                <DockPanel Margin="0,0,0,6" Visibility="{Binding GlowTimed, Converter={StaticResource Visible}}">
-                                                    <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
+                                                <DockPanel Margin="0,0,0,2" ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case that wasn't seen).">
+                                                    <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
                                                     <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
                                                                Text="{Binding Value, ElementName=MGlowSeconds2, StringFormat='{}{0} s'}" />
                                                     <Slider x:Name="MGlowSeconds2" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
                                                             LargeChange="5" Value="{Binding GlowSeconds, Delay=250}" VerticalAlignment="Center" />
                                                 </DockPanel>
+                                                <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{StaticResource Muted}" />
                                             </StackPanel>
                                             <DockPanel>
                                                 <!-- The middle of the preview, so it fits beside the two rows. -->
@@ -358,6 +283,27 @@
                                                 </StackPanel>
                                             </DockPanel>
                                             <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
+                                            <DockPanel Margin="0,0,0,6" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
+                                                <TextBlock Text="Speed" Width="64" VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                                           Text="{Binding Value, ElementName=MGlowSpeed, StringFormat='{}{0}%'}" />
+                                                <Slider x:Name="MGlowSpeed" Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5"
+                                                        LargeChange="25" Value="{Binding GlowSpeedPercent, Delay=250}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                                           Text="{Binding Value, ElementName=MGlowIntensity, StringFormat=P0}" />
+                                                <Slider x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                                        Value="{Binding GlowIntensity, Delay=250}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <DockPanel Margin="0,0,0,6" ToolTip="How long the glow takes to fade out when you recast the summon or use the skill">
+                                                <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                                                           Text="{Binding Value, ElementName=MGlowStopFade, StringFormat='{}{0} ms'}" />
+                                                <Slider x:Name="MGlowStopFade" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
+                                                        Value="{Binding GlowStopFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
+                                            </DockPanel>
                                         </StackPanel>
                                     </StackPanel>
                                 </StackPanel>

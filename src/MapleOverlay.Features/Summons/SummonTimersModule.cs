@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.Summons;
 /// countdown read on the summon's buff icon (<see cref="BuffTimerRead"/>). Each warning time warns once per cast:
 /// banner and sound and, with a quickslot picked, a glow. The glow either starts at a warning and lasts until the
 /// summon is recast, or (<see cref="Summon.GlowWhenReady"/>) starts at the slot's <see cref="SkillReady"/> and lasts
-/// until <see cref="SkillUsed"/>; at most the summon's "At most" time (<see cref="Summon.GlowLimitSeconds"/>) either way. The number going up means a recast, and so
+/// until <see cref="SkillUsed"/>; at most the summon's max duration (<see cref="Summon.GlowSeconds"/>) either way. The number going up means a recast, and so
 /// does the icon showing again once the time is out. Under 5 seconds and after the end the icon has no number, so the
 /// time is counted on from the last one read; an icon that goes away well before that was dismissed and warns no more.
 /// While the quickslot bar is hidden (a cutscene) the quickslot glow pauses and comes back for the time it had left
@@ -359,23 +359,27 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         if (Settings.Find(evt.SkillId) is { Enabled: true, Glow: true, GlowWhenReady: true } summon && !Waits(summon))
         {
             // Until the skill is used, unless a time was set.
-            Glow(summon, summon.GlowTimed ? TimeSpan.FromSeconds(summon.GlowSeconds)
-                : TimeSpan.FromSeconds(summon.GlowLimitSeconds), evt.Timestamp);
+            Glow(summon, TimeSpan.FromSeconds(summon.GlowSeconds), evt.Timestamp);
         }
     }
 
     /// <param name="now">When the warning or ready came; null for the Test button, whose glow shows at once and doesn't pause.</param>
+    /// <summary>The summon's own glow strength, fade and speed; its length is the max duration (a test: the Alerts page's).</summary>
+    private static GlowTuning TuningOf(Summon summon, TimeSpan? length, IAlertServices alerts) =>
+        new((int)(length ?? TimeSpan.FromMilliseconds(alerts.GlowDefaults.Milliseconds)).TotalMilliseconds,
+            summon.GlowIntensity, summon.GlowStopFadeMilliseconds, summon.GlowSpeedPercent);
+
     private void Glow(Summon summon, TimeSpan? length, TimeSpan? now)
     {
         if (_context is { Alerts: { } alerts } context && summon.Slot is { } slot && context.Quickslots.Cell(slot) is { } cell)
         {
             if (now is { } at)
             {
-                _glows.Flash(at, cell, summon.Color, summon.GlowStyle, summon.Id, length);
+                _glows.Flash(at, cell, summon.Color, summon.GlowStyle, summon.Id, length, TuningOf(summon, length, alerts));
             }
             else
             {
-                alerts.Flash.Flash(cell, summon.Color, summon.GlowStyle, summon.Id, length);
+                alerts.Flash.Flash(cell, summon.Color, summon.GlowStyle, summon.Id, length, TuningOf(summon, length, alerts));
             }
             _glowing[summon.Id] = slot;
         }
@@ -399,16 +403,11 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         // A test glow has no recast to end it, so it gets the usual length.
         if (summon.Glow && (timestamp is null || !summon.GlowWhenReady))
         {
-            // Timed: its own length, on a test too.
-            Glow(summon, summon.UsesGlowSeconds ? TimeSpan.FromSeconds(summon.GlowSeconds)
-                : timestamp is null ? null : TimeSpan.FromSeconds(summon.GlowLimitSeconds), timestamp);
+            Glow(summon, timestamp is null ? null : TimeSpan.FromSeconds(summon.GlowSeconds), timestamp);
         }
         if (summon.BorderGlow)
         {
-            alerts.Flash.FlashBorder(
-                AlertColor.ParseOr(summon.BorderColor, AlertColor.DefaultGlow), summon.BorderIntensity,
-                TimeSpan.FromMilliseconds(summon.BorderMilliseconds),
-                new ScreenGlowLook(summon.BorderPattern, summon.BorderMotion, false, !summon.BorderFade, summon.BorderFadeMilliseconds));
+            ScreenGlowLimits.Flash(alerts.Flash, summon.BorderGlowOptions);
         }
         // Several warnings in the same frame play one sound.
         if (summon.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
@@ -533,6 +532,13 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
                 Settings.ActivePreset = own.ActivePreset;
                 _preset = Settings.Presets[Settings.ActivePreset];
                 Settings.Replace(own.Summons ?? []);
+                if (context.Alerts is { } alerts)
+                {
+                    foreach (var summon in Settings.Summons.Where(s => !s.HasOwnGlow))
+                    {
+                        summon.UseGlowDefaults(alerts.GlowDefaults); // once: the summon's own from then on
+                    }
+                }
             });
         }
         finally

@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using MapleOverlay.Core;
@@ -11,8 +11,6 @@ internal enum ScreenGlowSetting
 {
     Color,
     Look,
-    Lasts,
-    AtMost,
     When,
     Length,
     Strength,
@@ -26,7 +24,7 @@ internal enum ScreenGlowSetting
 /// </summary>
 internal sealed class ScreenGlowDefaultsCard : Expander
 {
-    private const double LabelWidth = 64;
+    private const double LabelWidth = 90;
 
     private readonly SkillNotifierSettings _settings;
     private readonly TextBlock _summary = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) };
@@ -36,8 +34,6 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private readonly ComboBox _motion = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly CheckBox _inBurst = Chip("Burst");
     private readonly CheckBox _inMiniBurst = Chip("Mini burst");
-    private readonly RadioButton _setTime = Segment("Set time");
-    private readonly RadioButton _untilUsed = Segment("Until used");
     private readonly Slider _length = new()
     {
         Minimum = WatchedSkill.MinBorderMilliseconds, Maximum = WatchedSkill.MaxBorderMilliseconds,
@@ -48,12 +44,6 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         Minimum = 0.1, Maximum = 1, TickFrequency = 0.05, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock _lengthText = Value();
-    private readonly Slider _atMost = new()
-    {
-        Minimum = WatchedSkill.MinBorderUntilUsedSeconds, Maximum = WatchedSkill.MaxBorderUntilUsedSeconds, TickFrequency = 1,
-        IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
-    };
-    private readonly TextBlock _atMostText = Value();
     private readonly Slider _speed = new()
     {
         Minimum = WatchedSkill.MinBorderMotionSpeed, Maximum = WatchedSkill.MaxBorderMotionSpeed, TickFrequency = 5,
@@ -68,8 +58,6 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private readonly TextBlock _rampText = Value();
     private StackPanel? _speedBox;
     private StackPanel? _rampBox;
-    private Grid? _lengthRow;
-    private Grid? _atMostRow;
 
     private readonly TextBlock _strengthText = Value();
     private readonly Slider _fade = new()
@@ -84,7 +72,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private bool _filling;
 
     private sealed record Values(
-        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, bool UntilUsed, int Fade, int AtMost, int Speed, int Ramp, bool InBurst, bool InMiniBurst);
+        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, int Fade, int Speed, int Ramp, bool InBurst, bool InMiniBurst);
 
     public ScreenGlowDefaultsCard(SkillNotifierSettings settings, IAlertServices? alerts, Action<ScreenGlowSetting> applyToAll)
     {
@@ -166,24 +154,15 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             rows.Children.Add(row);
         }
 
-        _setTime.Click += (_, _) => _settings.ScreenGlowUntilUsed = false;
-        _untilUsed.Click += (_, _) => _settings.ScreenGlowUntilUsed = true;
-        _untilUsed.ToolTip = "Stays until the skill is used, at most the time below.";
         rows.Children.Add(Row("When", new WrapPanel { Children = { _everyTime, _skipsOnly } }, null, ScreenGlowSetting.When, applyToAll));
-        rows.Children.Add(Row("Lasts", new WrapPanel { Children = { _setTime, _untilUsed } }, null, ScreenGlowSetting.Lasts, applyToAll));
         var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(LabelWidth, -4, 0, 6) };
         note.SetResourceReference(StyleProperty, "Muted");
         rows.Children.Add(note);
 
-        _atMost.ToolTip = "Stops at the latest after this long, in case the use wasn't seen.";
-        _atMost.Rested(() => _settings.ScreenGlowUntilUsedSeconds = (int)_atMost.Value, () => _filling, () => _atMostText.Text = $"{(int)_atMost.Value} s");
+        _length.ToolTip = "The glow stays until you use the skill, but stops after this long at the latest, in case the use wasn't seen.";
         _length.Rested(() => _settings.ScreenGlowMilliseconds = (int)_length.Value, () => _filling, () => _lengthText.Text = $"{_length.Value / 1000.0:0.0} s");
         _strength.Rested(() => _settings.ScreenGlowIntensity = _strength.Value, () => _filling, () => _strengthText.Text = $"{(int)Math.Round(_strength.Value * 100)}%");
-        // "At most" with "Until used", "Length" with "Set time", as on a skill.
-        _atMostRow = Row("At most", _atMost, _atMostText, ScreenGlowSetting.AtMost, applyToAll);
-        _lengthRow = Row("Length", _length, _lengthText, ScreenGlowSetting.Length, applyToAll);
-        rows.Children.Add(_atMostRow);
-        rows.Children.Add(_lengthRow);
+        rows.Children.Add(Row("Max duration", _length, _lengthText, ScreenGlowSetting.Length, applyToAll));
         rows.Children.Add(Row("Strength", _strength, _strengthText, ScreenGlowSetting.Strength, applyToAll));
         _fade.ToolTip = "How long the screen glow takes to fade out at the end and when you use the skill. 0: gone at once.";
         _fade.Rested(() => _settings.ScreenGlowFadeMilliseconds = (int)_fade.Value, () => _filling, () => _fadeText.Text = $"{(int)_fade.Value} ms");
@@ -225,8 +204,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
 
     private Values Read() => new(
         _settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds,
-        _settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds,
-        _settings.ScreenGlowUntilUsedSeconds, _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds,
+        _settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowFadeMilliseconds,
+        _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds,
         _settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst);
 
     internal static string MotionName(ScreenGlowMotion motion) => motion switch
@@ -266,20 +245,12 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             _rampBox.Visibility = _settings.ScreenGlowMotion == ScreenGlowMotion.Ramp ? Visibility.Visible : Visibility.Collapsed;
         }
         _fade.Value = _settings.ScreenGlowFadeMilliseconds;
-        (_setTime.IsChecked, _untilUsed.IsChecked) = (!_settings.ScreenGlowUntilUsed, _settings.ScreenGlowUntilUsed);
-        _atMost.Value = _settings.ScreenGlowUntilUsedSeconds;
-        if (_atMostRow is not null && _lengthRow is not null)
-        {
-            _atMostRow.Visibility = _settings.ScreenGlowUntilUsed ? Visibility.Visible : Visibility.Collapsed;
-            _lengthRow.Visibility = _settings.ScreenGlowUntilUsed ? Visibility.Collapsed : Visibility.Visible;
-        }
         (_inBurst.IsChecked, _inMiniBurst.IsChecked) = (_settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst);
         _length.Value = _settings.ScreenGlowMilliseconds;
         _strength.Value = _settings.ScreenGlowIntensity;
         _filling = false;
         _lengthText.Text = $"{_settings.ScreenGlowMilliseconds / 1000.0:0.0} s";
         _strengthText.Text = $"{(int)Math.Round(_settings.ScreenGlowIntensity * 100)}%";
-        _atMostText.Text = $"{_settings.ScreenGlowUntilUsedSeconds} s";
         _speedText.Text = $"{_settings.ScreenGlowMotionSpeed}%";
         _rampText.Text = $"{_settings.ScreenGlowRampMilliseconds / 1000.0:0.0} s";
         _fadeText.Text = $"{_settings.ScreenGlowFadeMilliseconds} ms";
@@ -293,8 +264,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         {
             (_settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds) =
                 (then.Color, then.SkipOnly, then.Strength, then.Length);
-            (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds) = (then.Pattern, then.Motion, then.UntilUsed, then.Fade);
-            (_settings.ScreenGlowUntilUsedSeconds, _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds) = (then.AtMost, then.Speed, then.Ramp);
+            (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowFadeMilliseconds) = (then.Pattern, then.Motion, then.Fade);
+            (_settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds) = (then.Speed, then.Ramp);
             (_settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst) = (then.InBurst, then.InMiniBurst);
             Refresh();
         }
@@ -304,8 +275,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     {
         (_settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds) =
             (AlertColor.DefaultGlow.ToHex(), true, WatchedSkill.DefaultBorderIntensity, WatchedSkill.DefaultBorderMilliseconds);
-        (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds) = (ScreenGlowPattern.Edges, ScreenGlowMotion.Steady, false, WatchedSkill.DefaultBorderFadeMilliseconds);
-        (_settings.ScreenGlowUntilUsedSeconds, _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds) = (WatchedSkill.DefaultBorderUntilUsedSeconds, WatchedSkill.DefaultBorderMotionSpeed, WatchedSkill.DefaultBorderRampMilliseconds);
+        (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowFadeMilliseconds) = (ScreenGlowPattern.Edges, ScreenGlowMotion.Steady, WatchedSkill.DefaultBorderFadeMilliseconds);
+        (_settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds) = (WatchedSkill.DefaultBorderMotionSpeed, WatchedSkill.DefaultBorderRampMilliseconds);
         (_settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst) = (false, false);
         Refresh();
     }

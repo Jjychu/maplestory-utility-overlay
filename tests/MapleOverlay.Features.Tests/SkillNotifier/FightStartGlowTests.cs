@@ -40,7 +40,6 @@ public class FightStartGlowTests
     public void A_skill_found_up_when_the_fight_starts_glows_whatever_was_seen_of_it_before()
     {
         var a = Add("A", CellA);
-        a.GlowUntilUsed = true;
         Publish(new SkillReady(a.Id, At(0)));
         Publish(new SkillUsed(a.Id, At(5))); // a screen fade taken for a use, say
 
@@ -51,7 +50,7 @@ public class FightStartGlowTests
         Assert.Equal(2, _alerts.Glows.Count);
         Assert.Equal(CellA, _alerts.Glows[^1].Target);
         Assert.Equal([a.Id], _alerts.KeptGlows); // left running if its glow still shows
-        Assert.Equal(TimeSpan.FromSeconds(a.GlowUntilUsedSeconds), _alerts.GlowLengths[^1]); // its own "Until used" limit
+        Assert.Null(_alerts.GlowLengths[^1]); // its own max duration comes in the tuning
     }
 
     [Fact]
@@ -304,9 +303,7 @@ public class FightStartGlowTests
     public void When_the_fight_ends_glows_set_to_boss_fights_only_stop_at_once_and_others_run_on()
     {
         var a = Add("A", CellA);
-        a.GlowUntilUsed = true;
         var burst = WatchCheck(Settings.BurstReady, CellBurst);
-        burst.GlowUntilUsed = true;
         Settings.SkillsOnlyInBossFights = true;
         Publish(new BossFightStarted(At(0)));
         Publish(new SkillReady(a.Id, At(1)));
@@ -322,10 +319,8 @@ public class FightStartGlowTests
     public void When_the_fight_ends_a_burst_screen_glow_with_its_box_on_stops()
     {
         var burst = WatchCheck(Settings.BurstReady, CellBurst);
-        burst.GlowUntilUsed = true;
         burst.BorderGlow = true;
         burst.BorderOnSkipOnly = false;
-        burst.BorderUntilUsed = true;
         Settings.BurstOnlyInBossFights = true;
         Publish(new BossFightStarted(At(0)));
         Publish(new SkillReady(burst.Id, At(1)));
@@ -341,7 +336,6 @@ public class FightStartGlowTests
     public void When_the_fight_ends_with_no_box_on_nothing_stops()
     {
         var a = Add("A", CellA);
-        a.GlowUntilUsed = true;
         Publish(new BossFightStarted(At(0)));
         Publish(new SkillReady(a.Id, At(1)));
 

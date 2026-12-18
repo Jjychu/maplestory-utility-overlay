@@ -47,7 +47,7 @@ public sealed class SlotPicture
 }
 
 /// <summary>One summon the player can be warned about, and how. Its icon is calibrated under <see cref="Id"/>.</summary>
-public sealed class Summon : ISoundChoice, IGlowColorChoice
+public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Serialization.IJsonOnDeserialized
 {
     /// <summary>Below zero: that long after the summon ran out, if it wasn't recast.</summary>
     public const int MinWarnSeconds = -30;
@@ -58,11 +58,10 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     public const int DefaultWarnSeconds = 10;
     public const int DefaultExtraWarnSeconds = 20;
     public const int MaxExtraWarnings = 3;
-    public const int DefaultGlowSeconds = 15;
+    public const int DefaultGlowSeconds = 10;
 
     /// <summary>No glow outlasts this, whatever ends it.</summary>
     public const int MaxGlowSeconds = 60;
-    public const int DefaultGlowLimitSeconds = 10;
     public const int MaxNameLength = 40;
 
     private string _id = "";
@@ -81,9 +80,13 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     private bool _isMissing;
     private TemplateImageData? _icon;
     private bool _glowWhenReady;
-    private bool _glowTimed;
     private int _glowSeconds = DefaultGlowSeconds;
-    private int _glowLimitSeconds = DefaultGlowLimitSeconds;
+    private bool _hasOwnGlow;
+    private double _glowIntensity = 0.7;
+    private int _glowStopFadeMilliseconds = AlertSettings.DefaultGlowStopFadeMilliseconds;
+    private int _glowSpeedPercent = AlertSettings.DefaultGlowSpeedPercent;
+    private bool _legacyGlowTimed;
+    private int? _legacyGlowLimitSeconds;
     private bool _repeatUntilRecast;
     private int _repeatSeconds = DefaultRepeatSeconds;
     private int _countdownSeconds;
@@ -95,7 +98,9 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     private int _borderFadeMilliseconds = DefaultBorderFadeMilliseconds;
     private double _borderIntensity = 0.7;
     private int _borderMilliseconds = 5000;
-    private BorderColorChoice? _borderColorChoice;
+    private int _borderMotionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
+    private int _borderRampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
+    private BorderGlowChoice? _borderGlowChoice;
     private bool _tickSound;
     private string? _tickSoundPath;
     private double _tickSoundVolume = SoundDefaults.Volume;
@@ -236,7 +241,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     public const int DefaultBorderFadeMilliseconds = 500;
     public const int MaxBorderFadeMilliseconds = 1000;
     public const int MinBorderMilliseconds = 200;
-    public const int MaxBorderMilliseconds = 10000;
+    public const int MaxBorderMilliseconds = ScreenGlowLimits.MaxMilliseconds;
 
     /// <summary>Flash the edges of the whole game screen at each warning.</summary>
     public bool BorderGlow
@@ -302,40 +307,76 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         set => Set(ref _borderIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _borderIntensity);
     }
 
-    /// <summary>How long the screen glow lasts at each warning.</summary>
+    /// <summary>How fast the repeating motions go, in percent of normal.</summary>
+    public int BorderMotionSpeed
+    {
+        get => _borderMotionSpeed;
+        set => Set(ref _borderMotionSpeed, Math.Clamp(value, ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed));
+    }
+
+    /// <summary>For the ramp up motion: how long it takes to reach full strength, in ms.</summary>
+    public int BorderRampMilliseconds
+    {
+        get => _borderRampMilliseconds;
+        set => Set(ref _borderRampMilliseconds, Math.Clamp(value, ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds));
+    }
+
+    /// <summary>The most the screen glow lasts at each warning.</summary>
     public int BorderMilliseconds
     {
         get => _borderMilliseconds;
         set => Set(ref _borderMilliseconds, Math.Clamp(value, MinBorderMilliseconds, MaxBorderMilliseconds));
     }
 
-    /// <summary>The screen glow colour as a choice the colour options can edit.</summary>
+    /// <summary>The screen glow as the shared screen glow options take it.</summary>
     [JsonIgnore]
-    public IGlowColorChoice BorderColorOptions => _borderColorChoice ??= new BorderColorChoice(this);
+    public IScreenGlowChoice BorderGlowOptions => _borderGlowChoice ??= new BorderGlowChoice(this);
 
-    private sealed class BorderColorChoice : IGlowColorChoice
+    private sealed class BorderGlowChoice : IScreenGlowChoice
     {
         private readonly Summon _summon;
 
-        public BorderColorChoice(Summon summon)
+        public BorderGlowChoice(Summon summon)
         {
             _summon = summon;
             summon.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(BorderColor))
+                var name = e.PropertyName switch
                 {
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IGlowColorChoice.GlowColor)));
+                    nameof(BorderColor) => nameof(GlowColor),
+                    nameof(BorderPattern) => nameof(Pattern),
+                    nameof(BorderMotion) => nameof(Motion),
+                    nameof(BorderIntensity) => nameof(Intensity),
+                    nameof(BorderMilliseconds) => nameof(Milliseconds),
+                    nameof(BorderFadeMilliseconds) => nameof(FadeMilliseconds),
+                    nameof(BorderMotionSpeed) => nameof(MotionSpeed),
+                    nameof(BorderRampMilliseconds) => nameof(RampMilliseconds),
+                    _ => null,
+                };
+                if (name is not null)
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
                 }
             };
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        public string GlowColor
-        {
-            get => _summon.BorderColor;
-            set => _summon.BorderColor = value;
-        }
+        public string GlowColor { get => _summon.BorderColor; set => _summon.BorderColor = value; }
+
+        public ScreenGlowPattern Pattern { get => _summon.BorderPattern; set => _summon.BorderPattern = value; }
+
+        public ScreenGlowMotion Motion { get => _summon.BorderMotion; set => _summon.BorderMotion = value; }
+
+        public double Intensity { get => _summon.BorderIntensity; set => _summon.BorderIntensity = value; }
+
+        public int Milliseconds { get => _summon.BorderMilliseconds; set => _summon.BorderMilliseconds = value; }
+
+        public int FadeMilliseconds { get => _summon.BorderFadeMilliseconds; set => _summon.BorderFadeMilliseconds = value; }
+
+        public int MotionSpeed { get => _summon.BorderMotionSpeed; set => _summon.BorderMotionSpeed = value; }
+
+        public int RampMilliseconds { get => _summon.BorderRampMilliseconds; set => _summon.BorderRampMilliseconds = value; }
     }
 
     /// <summary>The longest countdown that can be set, in seconds.</summary>
@@ -443,29 +484,14 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         get => _glowWhenReady;
         set
         {
-            if (Set(ref _glowWhenReady, value))
-            {
-                RaiseGlowMode();
-            }
+            Set(ref _glowWhenReady, value);
         }
     }
 
     /// <summary>
-    /// The glow also ends after <see cref="GlowSeconds"/>: without a recast for a warning's glow, or without the skill
-    /// being used for the glow that starts when it comes off cooldown (<see cref="GlowWhenReady"/>).
+    /// The glow's max duration, 1-60 s: it stays until the summon is recast (or, with <see cref="GlowWhenReady"/>, until
+    /// the skill is used) and stops after this long at the latest, in case that was not seen.
     /// </summary>
-    public bool GlowTimed
-    {
-        get => _glowTimed;
-        set
-        {
-            if (Set(ref _glowTimed, value))
-            {
-                RaiseGlowMode();
-            }
-        }
-    }
-
     public int GlowSeconds
     {
         get => _glowSeconds;
@@ -473,29 +499,66 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     }
 
     /// <summary>
-    /// "At most": a glow that waits for a recast or for the skill to be used (not a set time) ends after this long
-    /// if that was not seen.
+    /// Whether the glow has its own strength, fade and speed yet. They are copied from the glow settings for all skills when
+    /// a summon is first loaded without them, and are the summon's own from then on.
     /// </summary>
+    public bool HasOwnGlow
+    {
+        get => _hasOwnGlow;
+        set => Set(ref _hasOwnGlow, value);
+    }
+
+    /// <summary>The glow's strength, 0.1-1.</summary>
+    public double GlowIntensity
+    {
+        get => _glowIntensity;
+        set => Set(ref _glowIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _glowIntensity);
+    }
+
+    /// <summary>How long the glow takes to fade out when it is stopped early (recast, skill used).</summary>
+    public int GlowStopFadeMilliseconds
+    {
+        get => _glowStopFadeMilliseconds;
+        set => Set(ref _glowStopFadeMilliseconds, Math.Clamp(value, 0, AlertSettings.MaxGlowStopFadeMilliseconds));
+    }
+
+    /// <summary>How fast the moving glow styles go, in percent of normal.</summary>
+    public int GlowSpeedPercent
+    {
+        get => _glowSpeedPercent;
+        set => Set(ref _glowSpeedPercent, Math.Clamp(value, AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent));
+    }
+
+    /// <summary>Copies the glow settings for all skills (strength, fade, speed) into this summon.</summary>
+    public void UseGlowDefaults(GlowTuning shared)
+    {
+        GlowIntensity = shared.Intensity;
+        GlowStopFadeMilliseconds = shared.StopFadeMilliseconds;
+        GlowSpeedPercent = shared.SpeedPercent;
+        HasOwnGlow = true;
+    }
+
+    // Older files had "Until recast" / "Until used" with an "At most" limit, or "Set time" with a length. They are one
+    // max duration now (GlowSeconds): read here, folded into it once the summon is loaded, never written again.
+    public bool GlowTimed
+    {
+        set => _legacyGlowTimed = value;
+    }
+
     public int GlowLimitSeconds
     {
-        get => _glowLimitSeconds;
-        set => Set(ref _glowLimitSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
+        set => _legacyGlowLimitSeconds = value;
     }
 
-    /// <summary>What the "Glow when" box binds to: <c>recast</c>, <c>timed</c> or <c>ready</c>.</summary>
-    [JsonIgnore]
-    public string GlowMode
+    void System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
     {
-        get => GlowWhenReady ? "ready" : GlowTimed ? "timed" : "recast";
-        set
+        if (!_legacyGlowTimed && _legacyGlowLimitSeconds is { } limit)
         {
-            GlowTimed = value == "timed";
-            GlowWhenReady = value == "ready";
+            GlowSeconds = limit;
         }
+        _legacyGlowTimed = false;
+        _legacyGlowLimitSeconds = null;
     }
-
-    [JsonIgnore]
-    public bool UsesGlowSeconds => GlowMode == "timed";
 
     public SlotPicture? Picture
     {
@@ -605,9 +668,11 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         Picture = from.Picture;
         Slot = from.Slot;
         GlowWhenReady = from.GlowWhenReady;
-        GlowTimed = from.GlowTimed;
         GlowSeconds = from.GlowSeconds;
-        GlowLimitSeconds = from.GlowLimitSeconds;
+        GlowIntensity = from.GlowIntensity;
+        GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
+        GlowSpeedPercent = from.GlowSpeedPercent;
+        HasOwnGlow = from.HasOwnGlow;
         OnlyInBossFights = from.OnlyInBossFights;
         RepeatUntilRecast = from.RepeatUntilRecast;
         RepeatSeconds = from.RepeatSeconds;
@@ -619,6 +684,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         BorderFadeMilliseconds = from.BorderFadeMilliseconds;
         BorderIntensity = from.BorderIntensity;
         BorderMilliseconds = from.BorderMilliseconds;
+        BorderMotionSpeed = from.BorderMotionSpeed;
+        BorderRampMilliseconds = from.BorderRampMilliseconds;
         TickSound = from.TickSound;
         TickSoundPath = from.TickSoundPath;
         TickSoundVolume = from.TickSoundVolume;
@@ -647,9 +714,11 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         GlowStyle = GlowStyle,
         Slot = Slot,
         GlowWhenReady = GlowWhenReady,
-        GlowTimed = GlowTimed,
         GlowSeconds = GlowSeconds,
-        GlowLimitSeconds = GlowLimitSeconds,
+        GlowIntensity = GlowIntensity,
+        GlowStopFadeMilliseconds = GlowStopFadeMilliseconds,
+        GlowSpeedPercent = GlowSpeedPercent,
+        HasOwnGlow = HasOwnGlow,
         OnlyInBossFights = OnlyInBossFights,
         RepeatUntilRecast = RepeatUntilRecast,
         RepeatSeconds = RepeatSeconds,
@@ -661,17 +730,13 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         BorderFadeMilliseconds = BorderFadeMilliseconds,
         BorderIntensity = BorderIntensity,
         BorderMilliseconds = BorderMilliseconds,
+        BorderMotionSpeed = BorderMotionSpeed,
+        BorderRampMilliseconds = BorderRampMilliseconds,
         TickSound = TickSound,
         TickSoundPath = TickSoundPath,
         TickSoundVolume = TickSoundVolume,
         Picture = Picture,
     };
-
-    private void RaiseGlowMode()
-    {
-        Raise(nameof(GlowMode));
-        Raise(nameof(UsesGlowSeconds));
-    }
 
     private void OnWarningsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -692,8 +757,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     /// <summary>True for changes to shown-only values, which need no saving.</summary>
     internal static bool IsShownOnly(string? property) =>
         property is nameof(Status) or nameof(IsMissing) or nameof(Icon) or nameof(CanAddWarning)
-            or nameof(CanToggleGlow) or nameof(GlowOptionsOn)
-            or nameof(GlowMode) or nameof(UsesGlowSeconds);
+            or nameof(CanToggleGlow) or nameof(GlowOptionsOn);
 
     private bool Set<T>(ref T field, T value, bool saved = true, [CallerMemberName] string? name = null)
     {

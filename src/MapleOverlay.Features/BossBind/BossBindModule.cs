@@ -197,10 +197,7 @@ public sealed class BossBindModule : IFeatureModule
         }
         if (Settings.ScreenGlow)
         {
-            var tuning = alerts.GlowDefaults;
-            alerts.Flash.FlashBorder(
-                AlertColor.ParseOr(Settings.GlowColor, AlertColor.DefaultGlow), tuning.Intensity,
-                TimeSpan.FromMilliseconds(tuning.Milliseconds), new ScreenGlowLook());
+            ScreenGlowLimits.Flash(alerts.Flash, Settings);
         }
         if (Settings.PlaySound)
         {

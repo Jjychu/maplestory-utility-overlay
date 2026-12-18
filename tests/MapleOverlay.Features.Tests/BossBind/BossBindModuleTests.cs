@@ -193,6 +193,49 @@ public class BossBindModuleTests
     }
 
     [Fact]
+    public void The_screen_glow_uses_the_chosen_pattern_motion_strength_max_duration_and_fade()
+    {
+        Start(warn: [3]);
+        _settings.Pattern = ScreenGlowPattern.Vignette;
+        _settings.Motion = ScreenGlowMotion.Heartbeat;
+        _settings.Intensity = 0.4;
+        _settings.Milliseconds = 4000;
+        _settings.FadeMilliseconds = 0;
+        _settings.MotionSpeed = 150;
+        Bind(remaining: 5);
+
+        _clock.AdvanceSeconds(3.2);
+        Tick();
+
+        var border = Assert.Single(_alerts.Borders);
+        Assert.Equal((0.4, TimeSpan.FromSeconds(4)), (border.Intensity, border.Length));
+        var look = Assert.Single(_alerts.BorderLooks);
+        Assert.Equal((ScreenGlowPattern.Vignette, ScreenGlowMotion.Heartbeat, true, 1.5), (look.Pattern, look.Motion, look.NoFade, look.Speed));
+    }
+
+    [Fact]
+    public void A_file_saved_before_the_screen_glow_options_keeps_its_colour_and_gets_the_shared_defaults()
+    {
+        var old = System.Text.Json.JsonSerializer.Deserialize<BossBindSettings>("{\"GlowColor\":\"#112233\",\"ScreenGlow\":true}")!;
+
+        Assert.Equal("#112233", old.GlowColor);
+        Assert.Equal((ScreenGlowPattern.Edges, ScreenGlowMotion.Steady, ScreenGlowLimits.DefaultIntensity, ScreenGlowLimits.DefaultMilliseconds),
+            (old.Pattern, old.Motion, old.Intensity, old.Milliseconds));
+    }
+
+    [Fact]
+    public void Copy_and_same_as_include_the_screen_glow_options()
+    {
+        var a = new BossBindSettings { Pattern = ScreenGlowPattern.Rain, Milliseconds = 3000 };
+        var b = new BossBindSettings();
+        Assert.False(b.SameAs(a));
+
+        b.CopyFrom(a);
+
+        Assert.True(b.SameAs(a));
+    }
+
+    [Fact]
     public void A_fight_ending_or_detection_pausing_forgets_the_bind()
     {
         Start(warn: [3]);

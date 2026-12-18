@@ -120,7 +120,6 @@ public class AlternativeLookTests
     {
         StartModule();
         var (main, look) = Pair();
-        main.GlowUntilUsed = look.GlowUntilUsed = true;
 
         Publish(new SkillReady(look.Id, _clock.Now));
         Publish(new SkillUsed(look.Id, _clock.Now + TimeSpan.FromSeconds(5)));
@@ -133,7 +132,6 @@ public class AlternativeLookTests
     {
         StartModule();
         var (main, look) = Pair();
-        main.GlowUntilUsed = look.GlowUntilUsed = true;
 
         Publish(new SkillReady(main.Id, _clock.Now));
         Publish(new SkillReady(look.Id, _clock.Now + TimeSpan.FromSeconds(8))); // a cooldown reset: the slot now shows the other look

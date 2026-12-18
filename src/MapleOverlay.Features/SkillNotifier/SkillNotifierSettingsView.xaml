@@ -373,34 +373,18 @@
                                         <RadioButton Style="{DynamicResource Segment}" Content="Overlap" ToolTip="The ready one shows over the early one: both are on screen"
                                                      IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Overlap}" />
                                     </WrapPanel>
-                                    <WrapPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Lasts" Width="64" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Set time"
-                                                     IsChecked="{Binding GlowUntilUsed, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Until used"
-                                                     IsChecked="{Binding GlowUntilUsed}" />
-                                    </WrapPanel>
-                                    <TextBlock Text="Using the skill always ends it." Margin="64,-4,0,6" Style="{DynamicResource Muted}" />
                                         </StackPanel>
                                     </DockPanel>
 
-                                    <DockPanel x:Name="LengthRow" Margin="0,0,0,4"
-                                               Visibility="{Binding GlowUntilUsed, Converter={StaticResource Not}, ConverterParameter=Visibility}">
-                                        <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
+                                    <DockPanel Margin="0,0,0,2"
+                                               ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case the use wasn't seen).">
+                                        <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value, ElementName=SGlowMilliseconds2, Converter={StaticResource SecondsLabel}}" />
                                         <Slider x:Name="SGlowMilliseconds2" Minimum="100" Maximum="30000" TickFrequency="100" IsSnapToTickEnabled="True"
                                                 Value="{Binding GlowMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
-                                    <DockPanel x:Name="LimitRow" Margin="0,0,0,4"
-                                               Visibility="{Binding GlowUntilUsed, Converter={StaticResource Visible}}"
-                                               ToolTip="Stops at the latest after this long, in case the use wasn't seen">
-                                        <TextBlock Text="At most" Width="64" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=SGlowUntilUsedSeconds1, StringFormat='{}{0} s'}" />
-                                        <Slider x:Name="SGlowUntilUsedSeconds1" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Value="{Binding GlowUntilUsedSeconds, Delay=250}" VerticalAlignment="Center" />
-                                    </DockPanel>
+                                    <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{DynamicResource Muted}" />
 
                                     <DockPanel Margin="0,0,0,4">
                                         <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
@@ -598,31 +582,15 @@
                                         <RadioButton Style="{DynamicResource Segment}" Content="Overlap" ToolTip="The ready one shows over the early one: both are on screen"
                                                      IsChecked="{Binding BorderWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Overlap}" />
                                     </WrapPanel>
-                                    <WrapPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Lasts" Width="64" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Set time"
-                                                     IsChecked="{Binding BorderUntilUsed, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Until used"
-                                                     IsChecked="{Binding BorderUntilUsed}"
-                                                     ToolTip="Stays until the skill is used, at most the time below." />
-                                    </WrapPanel>
-                                    <TextBlock Text="Using the skill always ends it." Margin="64,-4,0,6" Style="{DynamicResource Muted}" />
-                                    <DockPanel Margin="0,0,0,4" Visibility="{Binding BorderUntilUsed, Converter={StaticResource Visible}}"
-                                               ToolTip="Stops at the latest after this long, in case the use wasn't seen">
-                                        <TextBlock Text="At most" Width="64" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=SBorderUntilUsedSeconds1, StringFormat='{}{0} s'}" />
-                                        <Slider x:Name="SBorderUntilUsedSeconds1" Minimum="1" Maximum="120" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Value="{Binding BorderUntilUsedSeconds, Delay=250}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <DockPanel Margin="0,0,0,4"
-                                               Visibility="{Binding BorderUntilUsed, Converter={StaticResource Not}, ConverterParameter=Visibility}">
-                                        <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
+                                    <DockPanel Margin="0,0,0,2"
+                                               ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case the use wasn't seen).">
+                                        <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value, ElementName=SBorderMilliseconds2, Converter={StaticResource SecondsLabel}}" />
                                         <Slider x:Name="SBorderMilliseconds2" Minimum="200" Maximum="30000" TickFrequency="100" IsSnapToTickEnabled="True"
                                                 Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
+                                    <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{DynamicResource Muted}" />
                                     <DockPanel Margin="0,0,0,4">
                                         <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"

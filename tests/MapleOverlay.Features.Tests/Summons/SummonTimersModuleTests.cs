@@ -212,6 +212,37 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void The_screen_glow_also_has_a_speed_and_a_ramp_time_and_the_shared_options_follow_the_summon()
+    {
+        Start();
+        Enable(Janus);
+        var janus = Find(Janus);
+        janus.BorderGlow = true;
+        janus.BorderMotion = ScreenGlowMotion.Ramp;
+        janus.BorderRampMilliseconds = 2500;
+        janus.BorderMotionSpeed = 200;
+        janus.BorderGlowOptions.Intensity = 0.3;
+
+        Read(Janus, 11, 10, 9);
+
+        Assert.Equal(0.3, Assert.Single(_alerts.Borders).Intensity);
+        var look = Assert.Single(_alerts.BorderLooks);
+        Assert.Equal((2500, 2.0), (look.RampMilliseconds, look.Speed));
+        Assert.Equal(0.3, janus.BorderIntensity);
+    }
+
+    [Fact]
+    public void The_screen_glow_speed_and_ramp_time_survive_saving_and_old_files_get_the_defaults()
+    {
+        var a = new Summon { BorderMotionSpeed = 250, BorderRampMilliseconds = 1200 };
+        var b = System.Text.Json.JsonSerializer.Deserialize<Summon>(System.Text.Json.JsonSerializer.Serialize(a))!;
+
+        Assert.Equal((250, 1200), (b.BorderMotionSpeed, b.BorderRampMilliseconds));
+        var old = System.Text.Json.JsonSerializer.Deserialize<Summon>("{\"BorderGlow\":true}")!;
+        Assert.Equal((100, 3000), (old.BorderMotionSpeed, old.BorderRampMilliseconds));
+    }
+
+    [Fact]
     public void The_screen_glow_stays_quiet_when_it_is_off()
     {
         Start();
@@ -549,12 +580,11 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
-    public void A_timed_glow_lasts_the_set_time_unless_recast_first()
+    public void A_glow_lasts_the_max_duration_unless_recast_first()
     {
         Start();
         Enable(Janus);
         Pick(Janus);
-        Find(Janus).GlowMode = "timed";
         Find(Janus).GlowSeconds = 8;
 
         Read(Janus, 10, 116);
@@ -564,16 +594,33 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
-    public void An_untimed_glow_ends_at_the_most_time_set()
+    public void Older_files_carry_the_at_most_or_the_set_time_over_as_the_max_duration()
+    {
+        T Load<T>(string json) => System.Text.Json.JsonSerializer.Deserialize<T>(json, SettingsJson.Options)!;
+
+        Assert.Equal(12, Load<Summon>("""{ "glowTimed": false, "glowLimitSeconds": 12, "glowSeconds": 30 }""").GlowSeconds);
+        Assert.Equal(30, Load<Summon>("""{ "glowTimed": true, "glowLimitSeconds": 12, "glowSeconds": 30 }""").GlowSeconds);
+        Assert.Equal(Summon.DefaultGlowSeconds, Load<Summon>("{}").GlowSeconds);
+        var saved = System.Text.Json.JsonSerializer.Serialize(Load<Summon>("""{ "glowLimitSeconds": 12 }"""), SettingsJson.Options);
+        Assert.DoesNotContain("glowLimitSeconds", saved, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("glowTimed", saved, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_summon_glow_has_its_own_strength_fade_and_speed_and_flashes_with_them()
     {
         Start();
         Enable(Janus);
         Pick(Janus);
-        Find(Janus).GlowLimitSeconds = 12;
+        var summon = Find(Janus);
+        summon.GlowIntensity = 0.4;
+        summon.GlowStopFadeMilliseconds = 120;
+        summon.GlowSpeedPercent = 150;
 
         Read(Janus, 10, 116);
 
-        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(12)], _alerts.GlowLengths);
+        var tuning = Assert.Single(_alerts.GlowTunings);
+        Assert.Equal((0.4, 120, 150), (tuning!.Intensity, tuning.StopFadeMilliseconds, tuning.SpeedPercent));
     }
 
     [Fact]

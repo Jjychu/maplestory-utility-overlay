@@ -35,7 +35,7 @@ public class ScreenBorderTests
 
         Publish(new SkillReady(skill.Id, _clock.Now));
 
-        Assert.Equal(new ScreenGlowLook(ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse, FadeMilliseconds: WatchedSkill.DefaultBorderFadeMilliseconds), Assert.Single(_alerts.BorderLooks));
+        Assert.Equal(new ScreenGlowLook(ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse, Hold: true, FadeMilliseconds: WatchedSkill.DefaultBorderFadeMilliseconds), Assert.Single(_alerts.BorderLooks));
     }
 
     [Fact]
@@ -119,36 +119,40 @@ public class ScreenBorderTests
     }
 
     [Fact]
-    public void The_screen_glow_until_used_limit_defaults_to_10_seconds_and_new_skills_and_resets_follow_it()
+    public void Older_files_with_until_used_carry_their_at_most_over_as_the_max_duration()
     {
-        var settings = _module.Settings;
-        Assert.Equal(10, settings.ScreenGlowUntilUsedSeconds);
-        Assert.Equal(10, settings.AddSkill("A")!.BorderUntilUsedSeconds);
+        var until = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{\"BorderUntilUsed\":true,\"BorderUntilUsedSeconds\":20,\"BorderMilliseconds\":1000}")!;
+        Assert.Equal(20000, until.BorderMilliseconds);
 
-        settings.ScreenGlowUntilUsedSeconds = 25;
-        var skill = settings.AddSkill("B")!;
-        Assert.Equal(25, skill.BorderUntilUsedSeconds);
+        var tooLong = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{\"BorderUntilUsed\":true,\"BorderUntilUsedSeconds\":90}")!;
+        Assert.Equal(WatchedSkill.MaxBorderMilliseconds, tooLong.BorderMilliseconds);
 
-        skill.BorderUntilUsedSeconds = 90;
-        settings.ResetScreenGlow(skill);
-        Assert.Equal(25, skill.BorderUntilUsedSeconds);
-
-        settings.ScreenGlowUntilUsedSeconds = 500; // clamped to the slider's range
-        Assert.Equal(WatchedSkill.MaxBorderUntilUsedSeconds, settings.ScreenGlowUntilUsedSeconds);
+        var setTime = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{\"BorderUntilUsed\":false,\"BorderUntilUsedSeconds\":45,\"BorderMilliseconds\":2500}")!;
+        Assert.Equal(2500, setTime.BorderMilliseconds);
+        Assert.DoesNotContain("BorderUntilUsed", System.Text.Json.JsonSerializer.Serialize(until));
     }
 
     [Fact]
-    public void Until_used_holds_to_its_own_limit_and_ends_when_the_skill_is_used()
+    public void Older_shared_defaults_with_until_used_carry_their_at_most_over_as_the_max_duration()
+    {
+        var shared = System.Text.Json.JsonSerializer.Deserialize<SkillNotifierSharedSettings>(
+            "{\"ScreenGlowUntilUsed\":true,\"ScreenGlowUntilUsedSeconds\":15,\"ScreenGlowMilliseconds\":1000}")!;
+        Assert.Equal(15000, shared.ScreenGlowMilliseconds);
+        var kept = System.Text.Json.JsonSerializer.Deserialize<SkillNotifierSharedSettings>(
+            "{\"ScreenGlowUntilUsed\":false,\"ScreenGlowUntilUsedSeconds\":15,\"ScreenGlowMilliseconds\":1000}")!;
+        Assert.Equal(1000, kept.ScreenGlowMilliseconds);
+    }
+
+    [Fact]
+    public void The_screen_glow_holds_for_its_max_duration_and_ends_when_the_skill_is_used()
     {
         var skill = _module.Settings.AddSkill("A")!;
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
-        skill.BorderUntilUsed = true;
-        skill.BorderUntilUsedSeconds = 45;
-        _module.Settings.GlowUntilUsedLimitSeconds = 90; // the normal glow's limit is separate
+        skill.BorderMilliseconds = 25000;
 
         Publish(new SkillReady(skill.Id, _clock.Now));
-        Assert.Equal(TimeSpan.FromSeconds(45), Assert.Single(_alerts.Borders).Length);
+        Assert.Equal(TimeSpan.FromSeconds(25), Assert.Single(_alerts.Borders).Length);
         Assert.True(Assert.Single(_alerts.BorderLooks).Hold);
         Assert.Equal(0, _alerts.CancelledBorders);
         Publish(new SkillUsed(skill.Id, _clock.Now));
@@ -157,18 +161,18 @@ public class ScreenBorderTests
     }
 
     [Fact]
-    public void A_set_time_screen_glow_also_ends_when_the_skill_is_used()
+    public void A_short_max_duration_screen_glow_also_ends_when_the_skill_is_used()
     {
         var skill = _module.Settings.AddSkill("A")!;
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
-        skill.BorderUntilUsed = false;
+        skill.BorderMilliseconds = 1000;
 
         Publish(new SkillReady(skill.Id, _clock.Now));
         Publish(new SkillUsed(skill.Id, _clock.Now));
 
         Assert.Equal(1, _alerts.CancelledBorders);
-        Assert.False(Assert.Single(_alerts.BorderLooks).Hold);
+        Assert.True(Assert.Single(_alerts.BorderLooks).Hold);
     }
 
     [Fact]
@@ -176,11 +180,10 @@ public class ScreenBorderTests
     {
         _module.Settings.ScreenGlowPattern = ScreenGlowPattern.Vignette;
         _module.Settings.ScreenGlowMotion = ScreenGlowMotion.Heartbeat;
-        _module.Settings.ScreenGlowUntilUsed = true;
 
         var skill = _module.Settings.AddSkill("A")!;
 
-        Assert.Equal((ScreenGlowPattern.Vignette, ScreenGlowMotion.Heartbeat, true), (skill.BorderPattern, skill.BorderMotion, skill.BorderUntilUsed));
+        Assert.Equal((ScreenGlowPattern.Vignette, ScreenGlowMotion.Heartbeat), (skill.BorderPattern, skill.BorderMotion));
     }
 
     [Fact]

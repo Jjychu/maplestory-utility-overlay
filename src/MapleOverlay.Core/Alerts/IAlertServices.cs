@@ -58,6 +58,12 @@ public interface IAlertServices
     object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => null;
 
     /// <summary>
+    /// The screen glow controls for <paramref name="choice"/> (pattern, motion, colour, strength, max duration and fade),
+    /// the same on every page that has a screen glow; null where there are none.
+    /// </summary>
+    object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => null;
+
+    /// <summary>
     /// A sample quickslot cell with a glow in <paramref name="choice"/>'s style, colour and strength, kept up to date
     /// while shown. Null where there is none.
     /// </summary>
@@ -79,8 +85,6 @@ public enum GlowSetting
     FadeWhenUsed,
     Color,
     GlowWhen,
-    Stops,
-    Limit,
 }
 
 /// <summary>The banner and glow options at one moment.</summary>
@@ -96,10 +100,6 @@ public interface IDefaultsSnapshot
 public interface IGlowDefaultsChoice : IGlowColorChoice, IRecentColors
 {
     bool GlowOnSkipOnly { get; set; }
-
-    bool GlowUntilUsed { get; set; }
-
-    int GlowUntilUsedLimitSeconds { get; set; }
 }
 
 /// <summary>How long, how strong and how fast to stop: one caller's own choice for its glow.</summary>

@@ -1,0 +1,197 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
+namespace MapleOverlay.Core.Alerts;
+
+/// <summary>Something that keeps its own screen glow look; raises a change for each property.</summary>
+public interface IScreenGlowChoice : IGlowColorChoice
+{
+    ScreenGlowPattern Pattern { get; set; }
+
+    ScreenGlowMotion Motion { get; set; }
+
+    /// <summary>Peak strength, 0.1-1.</summary>
+    double Intensity { get; set; }
+
+    /// <summary>How long it lasts, in ms.</summary>
+    int Milliseconds { get; set; }
+
+    /// <summary>How long it takes to fade out, in ms (0: gone at once).</summary>
+    int FadeMilliseconds { get; set; }
+
+    /// <summary>How fast the repeating motions go, in percent of normal.</summary>
+    int MotionSpeed { get; set; }
+
+    /// <summary>For the ramp motion: how long it takes to reach full strength, in ms.</summary>
+    int RampMilliseconds { get; set; }
+}
+
+/// <summary>The ranges every screen glow's options share (the Skill notifier, Summons and Boss Bind).</summary>
+public static class ScreenGlowLimits
+{
+    public const double MinIntensity = 0.1;
+    public const double MaxIntensity = 1;
+    public const double DefaultIntensity = 0.7;
+    public const int MinMilliseconds = 200;
+    public const int MaxMilliseconds = 30000;
+    public const int DefaultMilliseconds = 2000;
+    public const int MaxFadeMilliseconds = 1000;
+    public const int DefaultFadeMilliseconds = 500;
+    public const int MinMotionSpeed = 25;
+    public const int MaxMotionSpeed = 300;
+    public const int DefaultMotionSpeed = 100;
+    public const int MinRampMilliseconds = 200;
+    public const int MaxRampMilliseconds = 10000;
+    public const int DefaultRampMilliseconds = 3000;
+
+    /// <summary>The look to hand the flash service for <paramref name="choice"/>.</summary>
+    public static ScreenGlowLook LookOf(IScreenGlowChoice choice)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        return new ScreenGlowLook(
+            choice.Pattern, choice.Motion, Hold: false, NoFade: choice.FadeMilliseconds <= 0, FadeMilliseconds: choice.FadeMilliseconds,
+            RampMilliseconds: choice.Motion == ScreenGlowMotion.Ramp ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0);
+    }
+
+    /// <summary>Shows the screen glow <paramref name="choice"/> describes (the settings pages' Test button, and the alert itself).</summary>
+    public static void Flash(IFlashService flash, IScreenGlowChoice choice)
+    {
+        ArgumentNullException.ThrowIfNull(flash);
+        ArgumentNullException.ThrowIfNull(choice);
+        flash.FlashBorder(
+            AlertColor.ParseOr(choice.GlowColor, AlertColor.DefaultGlow), choice.Intensity,
+            TimeSpan.FromMilliseconds(choice.Milliseconds), LookOf(choice));
+    }
+}
+
+/// <summary>A screen glow's own look, kept as one piece a feature can hold and save with its settings.</summary>
+public sealed class ScreenGlowOptions : IScreenGlowChoice
+{
+    private string _glowColor = AlertColor.DefaultGlow.ToHex();
+    private ScreenGlowPattern _pattern;
+    private ScreenGlowMotion _motion;
+    private double _intensity = ScreenGlowLimits.DefaultIntensity;
+    private int _milliseconds = ScreenGlowLimits.DefaultMilliseconds;
+    private int _fadeMilliseconds = ScreenGlowLimits.DefaultFadeMilliseconds;
+    private int _motionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
+    private int _rampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary><c>#RRGGBB</c>; text that isn't a colour keeps the old one.</summary>
+    public string GlowColor
+    {
+        get => _glowColor;
+        set
+        {
+            if (AlertColor.TryParse(value, out var color))
+            {
+                Set(ref _glowColor, color.ToHex());
+            }
+        }
+    }
+
+    public ScreenGlowPattern Pattern
+    {
+        get => _pattern;
+        set => Set(ref _pattern, Enum.IsDefined(value) ? value : ScreenGlowPattern.Edges);
+    }
+
+    public ScreenGlowMotion Motion
+    {
+        get => _motion;
+        set => Set(ref _motion, Enum.IsDefined(value) ? value : ScreenGlowMotion.Steady);
+    }
+
+    public double Intensity
+    {
+        get => _intensity;
+        set => Set(ref _intensity, double.IsFinite(value) ? Math.Clamp(value, ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity) : _intensity);
+    }
+
+    public int Milliseconds
+    {
+        get => _milliseconds;
+        set => Set(ref _milliseconds, Math.Clamp(value, ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds));
+    }
+
+    public int FadeMilliseconds
+    {
+        get => _fadeMilliseconds;
+        set => Set(ref _fadeMilliseconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxFadeMilliseconds));
+    }
+
+    public int MotionSpeed
+    {
+        get => _motionSpeed;
+        set => Set(ref _motionSpeed, Math.Clamp(value, ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed));
+    }
+
+    public int RampMilliseconds
+    {
+        get => _rampMilliseconds;
+        set => Set(ref _rampMilliseconds, Math.Clamp(value, ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds));
+    }
+
+    public void CopyFrom(IScreenGlowChoice other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        GlowColor = other.GlowColor;
+        Pattern = other.Pattern;
+        Motion = other.Motion;
+        Intensity = other.Intensity;
+        Milliseconds = other.Milliseconds;
+        FadeMilliseconds = other.FadeMilliseconds;
+        MotionSpeed = other.MotionSpeed;
+        RampMilliseconds = other.RampMilliseconds;
+    }
+
+    public bool SameAs(IScreenGlowChoice other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return GlowColor == other.GlowColor && Pattern == other.Pattern && Motion == other.Motion && Intensity == other.Intensity
+            && Milliseconds == other.Milliseconds && FadeMilliseconds == other.FadeMilliseconds
+            && MotionSpeed == other.MotionSpeed && RampMilliseconds == other.RampMilliseconds;
+    }
+
+    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return;
+        }
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}
+
+/// <summary>The names the settings pages show for the screen glow's patterns and motions.</summary>
+public static class ScreenGlowNames
+{
+    public static string Pattern(ScreenGlowPattern pattern) => pattern switch
+    {
+        ScreenGlowPattern.Vignette => "Vignette",
+        ScreenGlowPattern.Orbit => "Orbit (1 orb)",
+        ScreenGlowPattern.OrbitTwin => "Orbit (2 orbs)",
+        ScreenGlowPattern.Rain => "Rain",
+        ScreenGlowPattern.Embers => "Embers",
+        ScreenGlowPattern.Aurora => "Aurora",
+        ScreenGlowPattern.SparkleEdge => "Sparkle edge",
+        ScreenGlowPattern.Scanline => "Scanline",
+        _ => "Edges",
+    };
+
+    public static string Motion(ScreenGlowMotion motion) => motion switch
+    {
+        ScreenGlowMotion.Pulse => "Pulse",
+        ScreenGlowMotion.Heartbeat => "Heartbeat",
+        ScreenGlowMotion.Ramp => "Ramp up",
+        ScreenGlowMotion.Swell => "Swell and snap",
+        ScreenGlowMotion.Wander => "Wander",
+        _ => "Steady",
+    };
+
+    /// <summary>The motions the pages offer, in order (the removed numbers are left out).</summary>
+    public static IReadOnlyList<ScreenGlowMotion> Motions { get; } =
+        [ScreenGlowMotion.Steady, ScreenGlowMotion.Pulse, ScreenGlowMotion.Heartbeat, ScreenGlowMotion.Ramp, ScreenGlowMotion.Swell, ScreenGlowMotion.Wander];
+}
