@@ -231,6 +231,50 @@ public class QuickslotBarTests
         Assert.IsType<QuickslotBarShown>(_events.Events[before + 1]);
     }
 
+    // Seen in game: the screen fades to black into a boss cutscene (3-4 s without the HUD) and back. Neither fade may count
+    // a ready skill as used, so its glow can pause and come back; a use after the return is still seen.
+    [Fact]
+    public void A_fade_into_a_cutscene_and_back_out_does_not_count_a_ready_skill_as_used()
+    {
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = Flash(GoldenCells.R720, Bar720, bar);
+        var rest = GoldenFrames.Load(Rest720);
+        Feed720(detector, bar, rest, 3);
+        Feed720(detector, bar, GoldenFrames.Load(FlashR720), 1);
+        Feed720(detector, bar, rest, 5);
+        for (var i = 1; i <= 9; i++)
+        {
+            Feed720(detector, bar, Faded(rest, 1 - i * 0.1), 1);
+        }
+        Feed720(detector, bar, NoHud720(), 15 * 4);
+        for (var i = 9; i >= 0; i--)
+        {
+            Feed720(detector, bar, Faded(rest, 1 - i * 0.1), 1);
+        }
+        Feed720(detector, bar, rest, 10);
+
+        Assert.DoesNotContain(_events.Events, e => e is SkillUsed);
+        Assert.Single(_events.Events.OfType<SkillReady>());
+        Assert.Equal([typeof(QuickslotBarHidden), typeof(QuickslotBarShown)],
+            _events.Events.Where(e => e is QuickslotBarHidden or QuickslotBarShown).Select(e => e.GetType()));
+        Feed720(detector, bar, GoldenFrames.Load(CoolingR720), 5);
+        Assert.IsType<SkillUsed>(_events.Events[^1]);
+    }
+
+    /// <summary>The frame with every pixel scaled by <paramref name="factor"/> (a screen fade).</summary>
+    private static CapturedFrame Faded(CapturedFrame frame, double factor)
+    {
+        var pixels = frame.Pixels.ToArray();
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            for (var c = 0; c < 3; c++)
+            {
+                pixels[i + c] = (byte)Math.Round(pixels[i + c] * factor);
+            }
+        }
+        return new CapturedFrame(frame.Width, frame.Height, frame.Stride, pixels, default);
+    }
+
     [Fact]
     public void A_skill_ready_again_when_the_bar_is_back_can_be_used()
     {

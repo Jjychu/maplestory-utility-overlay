@@ -26,7 +26,10 @@ internal sealed class QuickslotFadeGuard
     /// <summary>How long a cell's reference takes to follow it down (time constant).</summary>
     public const double FallSeconds = 3;
 
-    /// <summary>A bar dimmed this long is taken as it now is (references start over), so nothing stays held for good.</summary>
+    /// <summary>
+    /// A bar seen dimmed this long is taken as it now is (references start over), so nothing stays held for good. Only
+    /// frames this guard looked at count: the bar hidden in between (a cutscene) adds at most one step.
+    /// </summary>
     public static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(3);
 
     /// <summary>The longest step the references move by in one frame, so a long gap (the bar hidden) moves them little.</summary>
@@ -35,7 +38,7 @@ internal sealed class QuickslotFadeGuard
     private IReadOnlyList<QuickslotBox>? _cells;
     private double[] _reference = [];
     private TimeSpan? _last;
-    private TimeSpan? _dimSince;
+    private double _dimSeconds;
 
     /// <summary>True if the bar has dimmed as a whole on this frame, so it must not be used.</summary>
     public bool Check(CapturedFrame frame, IReadOnlyList<QuickslotBox> cells)
@@ -45,7 +48,7 @@ internal sealed class QuickslotFadeGuard
             _cells = cells;
             _reference = new double[cells.Count];
             Array.Fill(_reference, double.NaN);
-            _dimSince = null;
+            _dimSeconds = 0;
         }
         var step = _last is { } last && frame.Timestamp >= last
             ? Math.Min((frame.Timestamp - last).TotalSeconds, MaxStep.TotalSeconds)
@@ -77,16 +80,16 @@ internal sealed class QuickslotFadeGuard
         var dim = counted >= MinCells && cells.Count >= MinCells && dimmed >= counted * DimShare;
         if (dim)
         {
-            _dimSince ??= frame.Timestamp;
-            if (frame.Timestamp - _dimSince < GiveUpAfter)
+            _dimSeconds += step;
+            if (_dimSeconds < GiveUpAfter.TotalSeconds)
             {
                 return true; // references stay put for the fade back in
             }
             Array.Copy(levels, _reference, levels.Length); // dimmed for good: take the bar as it now is
-            _dimSince = null;
+            _dimSeconds = 0;
             return false;
         }
-        _dimSince = null;
+        _dimSeconds = 0;
         for (var i = 0; i < levels.Length; i++)
         {
             var level = levels[i];
@@ -126,6 +129,6 @@ internal sealed class QuickslotFadeGuard
     {
         _cells = null;
         _last = null;
-        _dimSince = null;
+        _dimSeconds = 0;
     }
 }
