@@ -201,10 +201,13 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// The quickslot bar went (login, character select, the cash shop, a cutscene): every glow this module started stops,
     /// as no use can be seen and a glow over a screen without the bar means nothing. Banners and sounds already going
     /// finish. The detectors publish nothing until the bar is back; every watched skill that is up then alerts once.
+    /// Skills held for a boss fight are forgotten: one still up is reported again on return (and held again outside a
+    /// fight), and one used meanwhile isn't, so keeping them would alert twice in a fight or alert a used skill.
     /// </summary>
     private void OnQuickslotBarHidden(QuickslotBarHidden evt)
     {
         _barHidden = true;
+        _held.Clear();
         StopAllGlows();
         _earlyGlow.Clear();
         _earlyBorder.Clear();

@@ -124,9 +124,58 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new QuickslotBarShown(At(10)));
+        Publish(new SkillReady(a.Id, At(10.5), Missed: true)); // still up: reported again on return
         Assert.Single(_alerts.Banners);
         Publish(new QuickslotBarHidden(At(11)));
         Publish(new QuickslotBarShown(At(12)));
+        Assert.Single(_alerts.Banners);
+    }
+
+    [Fact]
+    public void A_held_skill_alerts_once_when_the_bar_comes_back_in_a_fight_not_again_from_its_return_report()
+    {
+        var a = Add("A", CellR);
+        a.PlaySound = true;
+        Settings.SkillsOnlyInBossFights = true;
+        Publish(new SkillReady(a.Id, At(0)));
+        Publish(new QuickslotBarHidden(At(1)));
+        Publish(new BossFightStarted(At(2)));
+
+        Publish(new QuickslotBarShown(At(10)));
+        Publish(new SkillReady(a.Id, At(10.5), Missed: true));
+
+        Assert.Single(_alerts.Banners);
+        Assert.Equal(1, _alerts.Sounds);
+        Assert.Single(_alerts.Glows);
+    }
+
+    [Fact]
+    public void A_held_skill_used_while_the_bar_was_gone_alerts_nothing_when_a_fight_starts()
+    {
+        var a = Add("A", CellR);
+        Settings.SkillsOnlyInBossFights = true;
+        Publish(new SkillReady(a.Id, At(0)));
+        Publish(new QuickslotBarHidden(At(1)));
+        Publish(new QuickslotBarShown(At(10))); // cooling when the bar came back: no return report
+
+        Publish(new BossFightStarted(At(20)));
+
+        Assert.Empty(_alerts.Banners);
+    }
+
+    [Fact]
+    public void A_held_skill_still_up_after_the_bar_came_back_outside_a_fight_alerts_once_at_the_fight()
+    {
+        var a = Add("A", CellR);
+        Settings.SkillsOnlyInBossFights = true;
+        Publish(new SkillReady(a.Id, At(0)));
+        Publish(new QuickslotBarHidden(At(1)));
+        Publish(new QuickslotBarShown(At(10)));
+        Publish(new SkillReady(a.Id, At(10.5), Missed: true));
+        Assert.Empty(_alerts.Banners);
+
+        Publish(new BossFightStarted(At(20)));
+
         Assert.Single(_alerts.Banners);
     }
 
