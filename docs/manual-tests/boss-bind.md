@@ -1,6 +1,6 @@
 # Manual test checklist: Boss Bind
 
-Not yet run in game: the detector was built and checked on the maintainer's 720p frames (see [../briefs/boss-bind-detection.md](../briefs/boss-bind-detection.md)). Run in the real game, windowed or borderless, with a character that can bind the boss. Turn on **Debug view** (General > Troubleshooting): it draws the "boss bind search" box.
+Run in game by the maintainer at 720p on 2026-12-18 (placement, timing, end alert, movable banner and the At the end tag looked right; the checkboxes below were not ticked one by one, and the minimap-over-the-icon case and other game sizes are not recorded). The detector was built and checked on the maintainer's 720p frames (see [../briefs/boss-bind-detection.md](../briefs/boss-bind-detection.md)). Run in the real game, windowed or borderless, with a character that can bind the boss. Turn on **Debug view** (General > Troubleshooting): it draws the "boss bind search" box.
 
 Record the result of each line (pass / fail / notes), and note the game size and UI size.
 
