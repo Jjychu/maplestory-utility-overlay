@@ -39,6 +39,10 @@ Two independent settings on General's Appearance card, both saved in the `appear
 - **Sound:** Built-in or a file, volume with play. **Banner:** position summary, "Edit layout" and a link to the Banners page (position, time and stacking stay there).
 - **Burst and Mini burst:** each tab has a **Ready** and an **Early warning** part (with the early time), plus "If early still on" (Skip ready, Replace, Overlap) and the "Ignore mini within" setting, as today.
 
+### Summons page and previews (both styles)
+- **Summons:** the summons in a list on the left (with "+ Add class summon" and "Calibrate the icons" while an icon is missing), the selected summon's editor on the right with the header tags Banner, Sound, Glow, Screen and the tabs When, Banner, Sound, Glow, Screen. Header: icon, name (class summons rename), Test, ⋯ (Undo this summon, Recalibrate icon, Remove). When tab: warning times as tags with a slider, "+ Time", "Repeat until recast" with its interval, "Only in boss fights" (class summons). Glow tab: the quickslot (Pick / Clear), Starts (Each warning / Off cooldown), then the same glow options as a skill, with Max duration. Screen tab: the same as a skill.
+- **Previews stay:** the Glow tab and the Screen tab keep their live preview (the animated glow as drawn today) on skills and summons, in Normal and Compact, shown at the right of the tab's settings and updated as options change.
+
 ### Themes (every app window)
 - Settings window, popups, quick menu, calibration wizard, slot picker and tray menu take the theme. The overlay drawn over the game (banners, glows, Fatal icon, edit-layout bar) is unchanged on every theme.
 - Compact is only for the settings window; the wizard, popups, quick menu and tray keep their layouts.
