@@ -54,10 +54,38 @@ public class BuffBarDetectorTests
     }
 
     [Fact]
+    public void An_icon_can_be_searched_for_more_often_than_the_others()
+    {
+        var detector = Detector(
+            templates: [Template("urgent", BothRegions), Template("other", BothRegions)],
+            options: new BuffBarDetectorOptions
+            {
+                AbsentSearchEveryFrames = 6,
+                AbsentSearchEveryFramesById = new Dictionary<string, int> { ["urgent"] = 2 },
+            });
+        var events = new RecordingPublisher();
+        var appearedOn = new Dictionary<string, int>();
+
+        for (var frame = 1; frame <= 6; frame++)
+        {
+            detector.Process(FrameWithIcon(173, 37, frame), events);
+            foreach (var appeared in events.Events.OfType<BuffAppeared>())
+            {
+                appearedOn.TryAdd(appeared.BuffId, frame);
+            }
+        }
+
+        Assert.InRange(appearedOn["urgent"], 1, 2);
+        Assert.InRange(appearedOn["other"], 3, 6);
+    }
+
+    [Fact]
     public void The_search_interval_must_be_positive()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Detector(options: new BuffBarDetectorOptions { AbsentSearchEveryFrames = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Detector(options: new BuffBarDetectorOptions { AbsentSearchEveryFramesById = new Dictionary<string, int> { ["buff"] = 0 } }));
     }
 
     [Fact]

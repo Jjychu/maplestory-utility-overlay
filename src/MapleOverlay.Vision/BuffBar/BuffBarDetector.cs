@@ -93,6 +93,7 @@ public sealed class BuffBarDetector : IDetector
                 tracked.Add(new Tracked(template.Id, new PreparedTemplate(template), searchIn)
                 {
                     Countdown = template.HasCountdown ? new CountdownReader() : null,
+                    SearchEvery = _options.AbsentSearchEveryFramesFor(template.Id),
                 });
             }
         }
@@ -166,7 +167,7 @@ public sealed class BuffBarDetector : IDetector
                 }
             }
             if (!found && (!tracked.Present || tracked.Held) && tracked.LastPosition.Count == 0
-                && (_frameNumber - 1 + i) % _options.AbsentSearchEveryFrames != 0)
+                && (_frameNumber - 1 + i) % tracked.SearchEvery != 0)
             {
                 // Not showing (or held under a cover), and not this buff's turn to be looked for: nothing changes this
                 // frame. A cover over the bar used to search for every held buff, and count the icons, on every frame.
@@ -178,7 +179,13 @@ public sealed class BuffBarDetector : IDetector
                 foreach (var region in tracked.SearchIn)
                 {
                     region.Load(pixels, frame.Stride, _frameNumber, tracked.Template.Factor);
-                    var result = _matcher.Find(tracked.Template, region.Full, region.Coarse(tracked.Template.Factor), threshold);
+                    GrayImage? half = null;
+                    if (tracked.Template.Half is not null)
+                    {
+                        region.Load(pixels, frame.Stride, _frameNumber, 2);
+                        half = region.Coarse(2);
+                    }
+                    var result = _matcher.Find(tracked.Template, region.Full, region.Coarse(tracked.Template.Factor), threshold, half);
                     found = Consider(tracked, region, result, threshold, ref best);
                     if (found)
                     {
@@ -402,6 +409,9 @@ public sealed class BuffBarDetector : IDetector
         public TimeSpan FirstHit { get; set; }
 
         public TimeSpan FirstMiss { get; set; }
+
+        /// <summary>Searched for while absent (or held) on every this-many-th frame (<see cref="BuffBarDetectorOptions.AbsentSearchEveryFramesFor"/>).</summary>
+        public int SearchEvery { get; init; } = 1;
 
         /// <summary>Set only for a template with a countdown.</summary>
         public CountdownReader? Countdown { get; init; }

@@ -34,20 +34,27 @@ internal sealed class PreparedTemplate
     /// <summary>The compared rectangles of a countdown icon, in pixels of a 32 px icon (the text is in rows 12-20).</summary>
     private static readonly (int Left, int Top, int Right, int Bottom)[] CountdownBands = [(2, 2, 30, 6), (2, 6, 30, 9), (2, 23, 30, 27), (2, 27, 30, 30)];
 
+    /// <summary>From this size up (shorter side), coarse hits are refined on a half-size image first (<see cref="Half"/>).</summary>
+    internal const int MinHalvedSize = 48;
+
     public PreparedTemplate(BuffIconTemplate template)
+        : this(template.Gray.ToArray(), template.Width, template.Height, template.HasCountdown, halve: true)
     {
-        Width = template.Width;
-        Height = template.Height;
+    }
+
+    private PreparedTemplate(float[] gray, int width, int height, bool hasCountdown, bool halve)
+    {
+        Width = width;
+        Height = height;
         Factor = Math.Max(1, Math.Min(Width, Height) / CoarseTargetSize);
-        if (template.HasCountdown)
+        if (hasCountdown)
         {
             Factor = Math.Min(Factor, MaxBandedFactor);
         }
         CoarseWidth = Width / Factor;
         CoarseHeight = Height / Factor;
 
-        var gray = template.Gray.ToArray();
-        (int Left, int Top, int Right, int Bottom)[] rects = template.HasCountdown
+        (int Left, int Top, int Right, int Bottom)[] rects = hasCountdown
             ? [.. CountdownBands.Select(b => Scale(b, Width / 32f, Height / 32f))]
             : [(0, 0, Width, Height)];
         Full = [.. rects.Select(r => Part(gray, Width, r))];
@@ -68,7 +75,20 @@ internal sealed class PreparedTemplate
         {
             Coarse = Full;
         }
+
+        if (halve && Math.Min(Width, Height) >= MinHalvedSize)
+        {
+            var half = new float[(Width / 2) * (Height / 2)];
+            GrayImage.Downsample(gray, Width, 2, half, Width / 2, Height / 2);
+            Half = new PreparedTemplate(half, Width / 2, Height / 2, hasCountdown, halve: false);
+        }
     }
+
+    /// <summary>
+    /// The template shrunk by 2, for a large template (<see cref="MinHalvedSize"/>): coarse hits are refined on the
+    /// region shrunk by 2, and only the best are checked at full size. Null for a smaller template.
+    /// </summary>
+    public PreparedTemplate? Half { get; }
 
     public int Width { get; }
 
@@ -121,9 +141,18 @@ internal sealed class TemplateMatcher
     private const int Candidates = 12;
 
     private float[] _coarseScores = [];
+    private float[] _rowDots = [];
+    private double[] _rowTotals = [];
+
+    /// <summary>
+    /// A coarse hit refined on the half-size image is checked at full size if it scores at least this much below the
+    /// score that is accepted (and the best one always is). An icon scores about the same at both sizes.
+    /// </summary>
+    private const float HalfMargin = 0.15f;
 
     /// <summary>Best match of <paramref name="template"/> in <paramref name="full"/>; stops early once a coarse hit refines to <paramref name="acceptScore"/>.</summary>
-    public MatchResult Find(PreparedTemplate template, GrayImage full, GrayImage? coarse, float acceptScore)
+    /// <param name="half"><paramref name="full"/> shrunk by 2, used if the template has a <see cref="PreparedTemplate.Half"/>.</param>
+    public MatchResult Find(PreparedTemplate template, GrayImage full, GrayImage? coarse, float acceptScore, GrayImage? half = null)
     {
         if (template.Width > full.Width || template.Height > full.Height)
         {
@@ -135,7 +164,7 @@ internal sealed class TemplateMatcher
             return Exhaustive(full, template);
         }
 
-        return CoarseToFine(template, full, coarse, acceptScore);
+        return CoarseToFine(template, full, coarse, acceptScore, template.Half is null ? null : half);
     }
 
     /// <summary>
@@ -235,7 +264,7 @@ internal sealed class TemplateMatcher
         return best;
     }
 
-    private MatchResult CoarseToFine(PreparedTemplate template, GrayImage full, GrayImage coarse, float acceptScore)
+    private MatchResult CoarseToFine(PreparedTemplate template, GrayImage full, GrayImage coarse, float acceptScore, GrayImage? half)
     {
         var cols = coarse.Width - template.CoarseWidth + 1;
         var rows = coarse.Height - template.CoarseHeight + 1;
@@ -249,16 +278,11 @@ internal sealed class TemplateMatcher
             _coarseScores = new float[cols * rows];
         }
         var scores = _coarseScores.AsSpan(0, cols * rows);
-        for (var y = 0; y < rows; y++)
-        {
-            for (var x = 0; x < cols; x++)
-            {
-                scores[y * cols + x] = Score(coarse, x, y, template.Coarse);
-            }
-        }
+        ScoreAll(coarse, template.Coarse, cols, rows, scores);
 
         // Refine the best few coarse hits, suppressing each one's neighbours so they are distinct places.
         var best = MatchResult.None;
+        var bestHalf = MatchResult.None;
         var radius = Math.Max(1, Math.Min(template.CoarseWidth, template.CoarseHeight) / 2);
         var f = template.Factor;
         for (var c = 0; c < Candidates; c++)
@@ -274,6 +298,33 @@ internal sealed class TemplateMatcher
             {
                 scores.Slice(y * cols + Math.Max(0, cx - radius), Math.Min(cols - 1, cx + radius) - Math.Max(0, cx - radius) + 1)
                     .Fill(float.NegativeInfinity);
+            }
+
+            if (half is not null)
+            {
+                // Every half-size position the coarse cell can stand for, then full size next to the best one if it
+                // could pass: about a third of the work of the full-size grid below.
+                var reach = (f + 1) / 2;
+                var halfBest = BestIn(
+                    half, template.Half!, cx * f / 2 - reach, cy * f / 2 - reach, cx * f / 2 + reach, cy * f / 2 + reach, 1);
+                if (halfBest.X >= 0 && (halfBest.Score > bestHalf.Score || halfBest.Score >= acceptScore - HalfMargin))
+                {
+                    if (halfBest.Score > bestHalf.Score)
+                    {
+                        bestHalf = halfBest;
+                    }
+                    var checkedAtFull = BestIn(
+                        full, template, 2 * halfBest.X - 1, 2 * halfBest.Y - 1, 2 * halfBest.X + 1, 2 * halfBest.Y + 1, 1);
+                    if (checkedAtFull.Score > best.Score)
+                    {
+                        best = checkedAtFull;
+                    }
+                    if (best.Score >= acceptScore)
+                    {
+                        break;
+                    }
+                }
+                continue;
             }
 
             // Full size around the coarse hit: a grid with a step of half a coarse cell, then every
@@ -295,6 +346,83 @@ internal sealed class TemplateMatcher
             }
         }
         return best;
+    }
+
+    /// <summary>
+    /// <see cref="Score"/> at every position (x &lt; <paramref name="cols"/>, y &lt; <paramref name="rows"/>), a row of
+    /// positions at a time: each template pixel times the image row shifted by its column is added to the whole row
+    /// of sums at once, which vectorizes where a dot product per position (a dozen pixels a row) doesn't.
+    /// </summary>
+    private void ScoreAll(GrayImage image, TemplatePart[] parts, int cols, int rows, Span<float> scores)
+    {
+        if (_rowDots.Length < cols)
+        {
+            _rowDots = new float[cols];
+            _rowTotals = new double[cols];
+        }
+        var dots = _rowDots.AsSpan(0, cols);
+        var totals = _rowTotals.AsSpan(0, cols);
+        var weight = 0;
+        foreach (var part in parts)
+        {
+            weight += part.IsFlat ? 0 : part.Width * part.Height;
+        }
+        var pixels = image.Pixels.AsSpan();
+        for (var y = 0; y < rows; y++)
+        {
+            totals.Clear();
+            foreach (var part in parts)
+            {
+                if (part.IsFlat)
+                {
+                    continue;
+                }
+                dots.Clear();
+                for (var row = 0; row < part.Height; row++)
+                {
+                    var source = pixels.Slice((y + part.Y + row) * image.Width + part.X, cols + part.Width - 1);
+                    for (var column = 0; column < part.Width; column++)
+                    {
+                        AddScaled(part.Pixels[row * part.Width + column], source.Slice(column, cols), dots);
+                    }
+                }
+
+                var n = part.Width * part.Height;
+                for (var x = 0; x < cols; x++)
+                {
+                    var (sum, sumSquares) = image.WindowSums(x + part.X, y + part.Y, part.Width, part.Height);
+                    var variance = sumSquares - sum * sum / n;
+                    if (variance >= 1e-3 * n)
+                    {
+                        totals[x] += n * (dots[x] / Math.Sqrt(variance * part.Norm));
+                    }
+                }
+            }
+            var scoreRow = scores.Slice(y * cols, cols);
+            for (var x = 0; x < cols; x++)
+            {
+                scoreRow[x] = weight == 0 ? 0f : (float)(totals[x] / weight);
+            }
+        }
+    }
+
+    /// <summary><paramref name="target"/>[i] += <paramref name="factor"/> * <paramref name="source"/>[i].</summary>
+    private static void AddScaled(float factor, ReadOnlySpan<float> source, Span<float> target)
+    {
+        var i = 0;
+        if (Vector.IsHardwareAccelerated && target.Length >= Vector<float>.Count)
+        {
+            var scale = new Vector<float>(factor);
+            var last = target.Length - Vector<float>.Count;
+            for (; i <= last; i += Vector<float>.Count)
+            {
+                (new Vector<float>(target[i..]) + scale * new Vector<float>(source[i..])).CopyTo(target[i..]);
+            }
+        }
+        for (; i < target.Length; i++)
+        {
+            target[i] += factor * source[i];
+        }
     }
 
     /// <summary>Best score at positions (x0..x1, y0..y1) stepping by <paramref name="step"/>, clamped to the image.</summary>

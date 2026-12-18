@@ -40,6 +40,16 @@ public sealed record BuffBarDetectorOptions
     /// </summary>
     public int AbsentSearchEveryFrames { get; init; } = 1;
 
+    /// <summary>
+    /// <see cref="AbsentSearchEveryFrames"/> for single icons, by template id, e.g. a buff whose first sighting starts a
+    /// timer (Fatal) searched for more often than the rest. Icons not listed use <see cref="AbsentSearchEveryFrames"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> AbsentSearchEveryFramesById { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>The search interval of the icon with this template id.</summary>
+    internal int AbsentSearchEveryFramesFor(string id) =>
+        AbsentSearchEveryFramesById.TryGetValue(id, out var every) ? every : AbsentSearchEveryFrames;
+
     internal void Validate()
     {
         if (!(AppearThreshold is > 0 and <= 1))
@@ -54,5 +64,10 @@ public sealed record BuffBarDetectorOptions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToDisappear, nameof(FramesToDisappear));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FramesToConfirmCountdown, nameof(FramesToConfirmCountdown));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(AbsentSearchEveryFrames, nameof(AbsentSearchEveryFrames));
+        ArgumentNullException.ThrowIfNull(AbsentSearchEveryFramesById, nameof(AbsentSearchEveryFramesById));
+        foreach (var (id, every) in AbsentSearchEveryFramesById)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(every, $"{nameof(AbsentSearchEveryFramesById)}[{id}]");
+        }
     }
 }

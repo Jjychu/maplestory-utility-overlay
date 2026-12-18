@@ -98,6 +98,31 @@ public class CountdownReaderTests
         Assert.Equal(TimeSpan.FromSeconds(111), read);
     }
 
+    /// <summary>
+    /// From a scale of 1.75 the digits are searched for on the number's area shrunk to 1x; as at 720p, the box may still
+    /// be a 1x pixel off the icon sideways and two up or down.
+    /// </summary>
+    [Theory]
+    [InlineData("08", 64, 2260, 6, 266, 4)]
+    [InlineData("08", 64, 2452, 6, 29, 4)]
+    [InlineData("26", 60, 2279, 6, 222, 3)]
+    [InlineData("28", 60, 2339, 6, 28, 3)]
+    public void A_box_a_couple_of_1x_pixels_off_still_reads_at_1440p(string screenshot, int size, int x, int y, int seconds, int off)
+    {
+        var frame = GoldenFrames.Load(ScreenshotName(screenshot));
+        var reads = new List<int>();
+        for (var dy = -off; dy <= off; dy++)
+        {
+            for (var dx = -off / 2; dx <= off / 2; dx++)
+            {
+                var read = new CountdownReader().Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, x + dx, y + dy, size);
+                reads.Add((int)(read?.TotalSeconds ?? None));
+            }
+        }
+
+        Assert.All(reads, read => Assert.Equal(seconds, read));
+    }
+
     [Theory]
     [InlineData(1185)] // The "1" at the end of 1:51.
     [InlineData(1177)] // The "5" in the middle of it.
