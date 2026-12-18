@@ -224,11 +224,28 @@ public sealed class BossBindSettingsView : UserControl
         };
         _tags.Children.Add(add);
 
-        // The end of the bind is its own tag: on or off, with no time to move.
-        var end = new ToggleButton { Content = "At the end", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4), IsChecked = _settings.AlertAtEnd };
-        end.ToolTip = "Also alert when the bind ends";
-        end.Click += (_, _) => _settings.AlertAtEnd = end.IsChecked == true;
-        _tags.Children.Add(end);
+        // The end of the bind is a timing of its own, with no time to move: a tag to remove, or a button to bring it back.
+        if (_settings.AlertAtEnd)
+        {
+            var endTag = new Button { Content = "At the end", Padding = new Thickness(10, 2, 10, 3), ToolTip = "Alerts when the bind ends" };
+            var endRemove = new Button { Content = "×", ToolTip = "Remove this time", Margin = new Thickness(2, 0, 0, 0) };
+            endRemove.SetResourceReference(StyleProperty, "Plain");
+            endRemove.Click += (_, _) => _settings.AlertAtEnd = false;
+            _tags.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4), Children = { endTag, endRemove },
+            });
+        }
+        else
+        {
+            var endAdd = new Button
+            {
+                Content = "+ At the end", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
+                ToolTip = "Also alert when the bind ends",
+            };
+            endAdd.Click += (_, _) => _settings.AlertAtEnd = true;
+            _tags.Children.Add(endAdd);
+        }
 
         _editor.Visibility = _editing is null ? Visibility.Collapsed : Visibility.Visible;
         if (_editing is { } value)

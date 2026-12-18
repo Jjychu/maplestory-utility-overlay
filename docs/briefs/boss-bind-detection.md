@@ -1,6 +1,6 @@
 # Boss bind detection
 
-Designed 2026-12-18. Built, then matched and read on the maintainer's real 720p frames (fixtures 37-45); not yet checked in game.
+Designed 2026-12-18. Built, then matched and read on the maintainer's real 720p frames (fixtures 37-45); checked in game at 720p by the maintainer (2026-12-18).
 
 - **Goal:** warn the player before the bind on the boss ends, so they can get ready to move or attack the moment it is off.
 - **Approach:**
