@@ -29,6 +29,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly TextBlock _rampText = Value(44);
     private readonly StackPanel _speedBox;
     private readonly StackPanel _rampBox;
+    private readonly HashSet<Slider> _moving = [];
     private bool _filling;
 
     public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent)
@@ -103,6 +104,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         timer.Tick += (_, _) =>
         {
             timer.Stop();
+            _moving.Remove(slider);
             apply();
         };
         slider.ValueChanged += (_, _) =>
@@ -112,6 +114,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
                 return;
             }
             show();
+            _moving.Add(slider);
             timer.Stop();
             timer.Start();
         };
@@ -140,6 +143,16 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         return row;
     }
 
+    private void Show(Slider slider, double value, TextBlock text, string shown)
+    {
+        if (_moving.Contains(slider))
+        {
+            return;
+        }
+        slider.Value = value;
+        text.Text = shown;
+    }
+
     private void OnChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
 
     private void Refresh()
@@ -147,17 +160,14 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _filling = true;
         _pattern.SelectedIndex = Math.Max(0, Enum.GetValues<ScreenGlowPattern>().ToList().IndexOf(_choice.Pattern));
         _motion.SelectedIndex = Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(_choice.Motion));
-        _strength.Value = _choice.Intensity;
-        _duration.Value = _choice.Milliseconds;
-        _fade.Value = _choice.FadeMilliseconds;
-        _speed.Value = _choice.MotionSpeed;
-        _ramp.Value = _choice.RampMilliseconds;
+        // A slider the player is still moving keeps its place: another one's change (saved a moment later) refreshes this
+        // page too, and must not pull it back to the value saved so far.
+        Show(_strength, _choice.Intensity, _strengthText, $"{(int)Math.Round(_choice.Intensity * 100)}%");
+        Show(_duration, _choice.Milliseconds, _durationText, $"{_choice.Milliseconds / 1000.0:0.0} s");
+        Show(_fade, _choice.FadeMilliseconds, _fadeText, $"{_choice.FadeMilliseconds} ms");
+        Show(_speed, _choice.MotionSpeed, _speedText, $"{_choice.MotionSpeed}%");
+        Show(_ramp, _choice.RampMilliseconds, _rampText, $"{_choice.RampMilliseconds / 1000.0:0.0} s");
         _filling = false;
-        _strengthText.Text = $"{(int)Math.Round(_choice.Intensity * 100)}%";
-        _durationText.Text = $"{_choice.Milliseconds / 1000.0:0.0} s";
-        _fadeText.Text = $"{_choice.FadeMilliseconds} ms";
-        _speedText.Text = $"{_choice.MotionSpeed}%";
-        _rampText.Text = $"{_choice.RampMilliseconds / 1000.0:0.0} s";
         _speedBox.Visibility = ScreenGlowMotions.Repeats(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _rampBox.Visibility = _choice.Motion == ScreenGlowMotion.Ramp ? Visibility.Visible : Visibility.Collapsed;
     }
