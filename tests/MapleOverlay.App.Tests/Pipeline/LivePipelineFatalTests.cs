@@ -42,6 +42,15 @@ public sealed class LivePipelineFatalTests : IDisposable
         new(image.Width, image.Height, image.Width * 4, image.Pixels, TimeSpan.FromSeconds(seconds));
 
     [Fact]
+    public void Live_buff_search_looks_for_fatal_every_second_frame_and_other_absent_buffs_every_sixth()
+    {
+        var options = DetectorFactory.LiveBuffBarOptions;
+
+        Assert.Equal(6, options.AbsentSearchEveryFrames);
+        Assert.Equal(2, Assert.Single(options.AbsentSearchEveryFramesById, p => p.Key == MapleOverlay.Features.Fatal.FatalModule.FatalIconId).Value);
+    }
+
+    [Fact]
     public void The_loader_builds_a_buff_bar_detector_from_the_saved_profile()
     {
         var loader = new ProfileDetectorLoader(SaveDevProfile(), () => "default");
@@ -182,9 +191,9 @@ public sealed class LivePipelineFatalTests : IDisposable
         var pipeline = new DetectionPipeline(bus);
         pipeline.SetDetectors(load.Detectors);
 
-        // The live app looks for a buff that isn't showing on every third frame, each buff on its own turn, so the
-        // second icon is found a frame or two later than the first.
-        for (var second = 1; second <= 6; second++)
+        // The live app looks for a buff that isn't showing on every sixth frame (Fatal every second), each buff on its
+        // own turn, so the summon may be found only on the sixth frame, and its number takes two frames to confirm.
+        for (var second = 1; second <= 8; second++)
         {
             pipeline.OnFrame(FrameOf(Golden720(), second));
         }
