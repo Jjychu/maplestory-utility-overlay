@@ -546,7 +546,7 @@ public class SkillNotifierModuleTests
                 more.IsExpanded = true; // a closed section builds nothing
             }
             view.UpdateLayout();
-            var glowTab = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Glow"));
+            var glowTab = Descendants(view).OfType<RadioButton>().Single(b => b.Name == "GlowTab");
             glowTab.IsChecked = true;
             var reset = Descendants(view).OfType<Button>().Single(b => b.Name == "ResetTabButton");
             Assert.Equal("Reset glow", reset.Content);

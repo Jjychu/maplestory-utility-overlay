@@ -64,6 +64,12 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         RememberForUndo();
 
         BarHost.Content = _quickslots.CreateSetupView();
+        // Where the "Boss fight rules" chip shows (Better dark's small window) the ticks open from it; elsewhere they always show.
+        void UpdateBossRow() => BossFightRow.Visibility =
+            BossRulesToggle.IsVisible && BossRulesToggle.IsChecked != true ? Visibility.Collapsed : Visibility.Visible;
+        BossRulesToggle.Checked += (_, _) => UpdateBossRow();
+        BossRulesToggle.Unchecked += (_, _) => UpdateBossRow();
+        BossRulesToggle.IsVisibleChanged += (_, _) => UpdateBossRow();
         ShowDefaultsCards();
         // The App's cards don't say when they change: look again after anything is used in them.
         foreach (var used in new[] { ButtonBase.ClickEvent, RangeBase.ValueChangedEvent, Selector.SelectionChangedEvent })
@@ -637,11 +643,46 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
+    // The column numbers over the grid and the row names beside it (shown by Better dark only); each is one cell wide or high.
+    private void DrawBarLabels(int columns)
+    {
+        const double cell = 37; // a slot is 34 wide with a margin of 1.5 on each side
+        ColumnLabels.Children.Clear();
+        ColumnLabels.Columns = Math.Max(1, columns);
+        for (var column = 0; column < columns; column++)
+        {
+            ColumnLabels.Children.Add(Label((column + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), cell, 18));
+        }
+        RowLabels.Children.Clear();
+        for (var row = 0; row < BarRows; row++)
+        {
+            RowLabels.Children.Add(Label($"ROW {row + 1}", double.NaN, cell));
+        }
+    }
+
+    private static TextBlock Label(string text, double width, double height)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            Width = width,
+            Height = height,
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
+            TextAlignment = double.IsNaN(width) ? TextAlignment.Left : TextAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        label.Padding = new Thickness(0, double.IsNaN(width) ? height / 2 - 7 : 2, 0, 0);
+        return label;
+    }
+
     private void DrawBar()
     {
         var columns = _quickslots.Columns;
         SlotGrid.Children.Clear();
         SlotGrid.Columns = Math.Max(1, columns);
+        DrawBarLabels(columns);
         for (var row = 0; row < BarRows; row++)
         {
             for (var column = 0; column < columns; column++)
@@ -1569,5 +1610,29 @@ public sealed class SecondsLabelConverter : IValueConverter
         WaitLabelConverter.WholeNumber(value) is int ms ? $"{ms / 1000.0:0.0} s" : "";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// A skill's glow in one sentence, for Better dark's "glow rule" bar: when it glows (every time, or after a skip) and how
+/// long (until the skill is used, up to a limit, or a set time). Inputs: skip only, until used, the until-used limit in
+/// seconds, the set time in milliseconds.
+/// </summary>
+public sealed class GlowRuleConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (values.Length < 4 || values[0] is not bool skipOnly || values[1] is not bool untilUsed
+            || values[2] is not int limit || values[3] is not int milliseconds)
+        {
+            return "";
+        }
+        var when = skipOnly ? "only after a skip" : "every time";
+        return untilUsed
+            ? string.Create(culture, $"Glows {when} until used, up to {limit} s.")
+            : string.Create(culture, $"Glows {when} for {milliseconds / 1000.0:0.0} s.");
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
