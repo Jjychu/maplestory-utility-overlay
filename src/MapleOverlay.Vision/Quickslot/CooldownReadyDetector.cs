@@ -207,13 +207,20 @@ public sealed class CooldownReadyDetector : IDetector
                 break;
             default:
                 // Never seen on cooldown (watching just started, or the line just went): ready, but silently, the bar's
-                // return included, as it isn't known to have come ready meanwhile.
+                // return included, as it isn't known to have come ready meanwhile. One whose state wasn't known at all is
+                // reported as up (no alert), so what is ready is known; one that was unusable isn't, as it never alerts
+                // until seen on cooldown again.
                 state.Returning = false;
                 if (seen.Level >= (state.ReadyLevel ?? 0) * ReadyLevelShare && ++state.CleanFrames >= ReadyFrames)
                 {
+                    var unknown = state.Phase == Phase.Unknown;
                     state.Phase = Phase.Ready;
                     state.CleanFrames = 0;
                     state.ReadyLevel = Math.Max(state.ReadyLevel ?? 0, seen.Level);
+                    if (unknown)
+                    {
+                        events.Publish(new SkillSeenReady(id, at));
+                    }
                 }
                 break;
         }

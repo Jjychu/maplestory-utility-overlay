@@ -182,18 +182,15 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             return;
         }
         _running.Add(context.Events.Subscribe<SkillReady>(OnSkillReady));
+        _running.Add(context.Events.Subscribe<SkillSeenReady>(OnSkillSeenReady));
         _running.Add(context.Events.Subscribe<SkillUsed>(OnSkillUsed));
         _running.Add(context.Events.Subscribe<CooldownRead>(OnCooldownRead));
         _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
         _running.Add(context.Events.Subscribe<BuffAppeared>(e => SetBurstBuff(e.BuffId, showing: true, e.Timestamp)));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(e => SetBurstBuff(e.BuffId, showing: false, e.Timestamp)));
         _running.Add(context.Events.Subscribe<BossFightStarted>(OnBossFightStarted));
-        _running.Add(context.Events.Subscribe<BossFightEnded>(_ =>
-        {
-            _bossFight = false;
-            _replayWhenShown = false;
-            _glowWhenShown = false;
-        }));
+        _running.Add(context.Events.Subscribe<SkillsUpAtFightStart>(OnSkillsUpAtFightStart));
+        _running.Add(context.Events.Subscribe<BossFightEnded>(OnBossFightEnded));
         _running.Add(context.Events.Subscribe<QuickslotBarHidden>(OnQuickslotBarHidden));
         _running.Add(context.Events.Subscribe<QuickslotBarShown>(OnQuickslotBarShown));
         RefreshCells();
@@ -214,6 +211,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _bossFight = false;
         _held.Clear();
         _ready.Clear();
+        _readySinceFightStart.Clear();
         _barHidden = false;
         _hiddenAt = null;
         _hiddenFor = null;
@@ -274,10 +272,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         if (_replayWhenShown && _bossFight)
         {
             _replayWhenShown = false;
-            var replayed = AlertHeld(evt.Timestamp);
+            DropHeldBursts();
             if (_glowWhenShown)
             {
-                GlowReady(evt.Timestamp, replayed);
+                GlowReady(evt.Timestamp);
             }
         }
         _glowWhenShown = false;
@@ -321,42 +319,74 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     {
         var first = !_bossFight; // once per fight, however often the start is reported
         _bossFight = true;
+        if (first)
+        {
+            _readySinceFightStart.Clear();
+        }
         if (_barHidden)
         {
             _replayWhenShown = true; // nothing alerts while the bar is gone
             _glowWhenShown |= first;
             return;
         }
-        var replayed = AlertHeld(evt.Timestamp);
+        DropHeldBursts();
         if (first)
         {
-            GlowReady(evt.Timestamp, replayed);
+            GlowReady(evt.Timestamp);
         }
-    }
-
-    /// <summary>What waited for a fight alerts once, now that one is on. Returns the skills alerted in full.</summary>
-    private HashSet<string> AlertHeld(TimeSpan now)
-    {
-        var held = _held.ToList();
-        _held.Clear();
-        var replayed = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (id, wait) in held)
-        {
-            if (Settings.Find(id) is { Enabled: true } skill)
-            {
-                Alert(skill, now, wait.Skipped, wait.ScreenGlowOnly ? "Border" : null);
-                if (!wait.ScreenGlowOnly)
-                {
-                    replayed.Add(id);
-                }
-            }
-        }
-        return replayed;
     }
 
     /// <summary>
-    /// Watched skills, Burst and Mini burst seen ready (<see cref="SkillReady"/>, also <see cref="SkillReady.Missed"/>)
-    /// and not used since. Kept while the bar is gone (the detectors don't report a skill that was ready again on return,
+    /// The fight is over: what is set to show only in boss fights stops at once rather than running out. With "Skills"
+    /// on, the watched skills' cell glows (early-warning glows too) and screen glow; with "Screen glow" on, their screen
+    /// glow; with "Burst/Mini" on, the burst's and mini burst's. A glow paused while the bar is gone goes too. Banners and
+    /// sounds, short anyway, finish; everything else runs as usual.
+    /// </summary>
+    private void OnBossFightEnded(BossFightEnded evt)
+    {
+        _bossFight = false;
+        _replayWhenShown = false;
+        _glowWhenShown = false;
+        var stopped = 0;
+        foreach (var id in _glowing.Union(_earlyGlow).ToList())
+        {
+            if (Settings.Find(id) is { } skill && (skill.IsReadyCheck ? Settings.BurstOnlyInBossFights : Settings.SkillsOnlyInBossFights))
+            {
+                if (!_glowing.Contains(id))
+                {
+                    _glows.Cancel(id); // an early-warning glow alone
+                }
+                StopGlow(id);
+                stopped++;
+            }
+        }
+        if (_borderSkill is { } border && Settings.Find(border) is { } shown
+            && (shown.IsReadyCheck ? Settings.BurstOnlyInBossFights : Settings.ScreenGlowWaitsForBossFights))
+        {
+            StopBorder();
+            stopped++;
+        }
+        if (stopped > 0)
+        {
+            Trace.TraceInformation($"Skill notifier: boss fight ended at {evt.Timestamp.TotalSeconds:0.00} s, {stopped} boss-only glow(s) stopped");
+        }
+    }
+
+    /// <summary>
+    /// A fight is on: the burst and mini burst held for it show at the start as any ready one does (<see cref="GlowReady"/>),
+    /// so what they held is let go. A watched skill's waits for the look at the bar (<see cref="OnSkillsUpAtFightStart"/>).
+    /// </summary>
+    private void DropHeldBursts()
+    {
+        foreach (var id in _held.Keys.Where(id => Settings.Find(id) is not { IsReadyCheck: false }).ToList())
+        {
+            _held.Remove(id);
+        }
+    }
+
+    /// <summary>
+    /// Watched skills, Burst and Mini burst seen ready (<see cref="SkillReady"/>, also <see cref="SkillReady.Missed"/>, or
+    /// found up when watching started, <see cref="SkillSeenReady"/>) and not used since. Kept while the bar is gone (the detectors don't report a skill that was ready again on return,
     /// and see its use after); forgotten when detection pauses, the character or preset changes, or the module stops.
     /// </summary>
     private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
@@ -365,23 +395,16 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private bool _glowWhenShown;
 
     /// <summary>
-    /// A boss fight started: every skill that is ready and hasn't been used glows around its cell again (no banner,
-    /// sound or screen glow), so what is up shows as the fight begins; its glow came and went long ago. Only skills
-    /// whose glow is on and not limited to skips (a fight start isn't a skip); Burst and Mini burst glow every time, as
-    /// they do when they come ready, and the mini burst not while the burst is ready or about to be. Skills the boss-only
-    /// replay just alerted in full (<paramref name="replayed"/>) already have their glow, and a glow already showing is
-    /// left running rather than restarted.
+    /// A boss fight started: Burst and Mini burst, if ready and not used since, show what is up as the fight begins
+    /// (<see cref="ShowAtFightStart"/>), however they were found ready, every time, as they do when they come ready; the
+    /// mini burst not while the burst is ready or about to be. Watched skills go by the look at the bar instead
+    /// (<see cref="OnSkillsUpAtFightStart"/>).
     /// </summary>
-    private void GlowReady(TimeSpan now, HashSet<string> replayed)
+    private void GlowReady(TimeSpan now)
     {
-        if (_context?.Alerts is not { } alerts)
-        {
-            return;
-        }
         foreach (var id in _ready.ToList())
         {
-            if (replayed.Contains(id) || Settings.Find(id) is not { Enabled: true, Glow: true } skill
-                || (!skill.IsReadyCheck && skill.GlowOnSkipOnly) || CellOf(skill) is not { } cell)
+            if (Settings.Find(id) is not { Enabled: true, IsReadyCheck: true } skill)
             {
                 continue;
             }
@@ -389,9 +412,73 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             {
                 continue;
             }
+            ShowAtFightStart(skill, now, skipped: true);
+        }
+    }
+
+    /// <summary>
+    /// A skill up at a fight start: its cell glow and its screen glow, whatever the "Only in boss fights" boxes say, and
+    /// never a banner or sound (it had those when it came ready, or they would only repeat what the glows show). The cell
+    /// glow if on and not limited to skips (a fight start isn't a skip; the burst and mini burst glow every time); a glow
+    /// already showing is left running rather than restarted. The screen glow on its own terms (skips only, in its burst).
+    /// </summary>
+    private void ShowAtFightStart(WatchedSkill skill, TimeSpan now, bool skipped)
+    {
+        if (_context?.Alerts is null)
+        {
+            return;
+        }
+        if (skill.Glow && (skill.IsReadyCheck || !skill.GlowOnSkipOnly) && CellOf(skill) is { } cell)
+        {
             _glows.Flash(now, cell, skill.Color, skill.GlowStyle, skill.Id, GlowLengthFor(skill), TuningOf(skill), ResumableGlows.Join.Keep);
             _glowing.Add(skill.Id);
         }
+        if (skill.BorderGlow)
+        {
+            Alert(skill, now, skipped, "Border");
+        }
+    }
+
+    /// <summary>Watched skills that came ready (their flash) since the fight started: they alerted then, as usual.</summary>
+    private readonly HashSet<string> _readySinceFightStart = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The quickslot detector looked at every watched cell as the fight started. A skill found up gets its cell glow and
+    /// screen glow (<see cref="ShowAtFightStart"/>), with no banner or sound, whatever the boss-only boxes say. What was seen of
+    /// it before (a flash missed, a screen fade taken for a use) doesn't matter. Not again for a skill whose flash came
+    /// since the fight started (it alerted then). A skill found not up waits for its flash, and nothing it held does.
+    /// </summary>
+    private void OnSkillsUpAtFightStart(SkillsUpAtFightStart evt)
+    {
+        if (!_bossFight)
+        {
+            return; // the fight ended meanwhile
+        }
+        foreach (var id in evt.NotUp)
+        {
+            if (Settings.Find(id) is { IsReadyCheck: false })
+            {
+                _held.Remove(id);
+                _ready.Remove(id);
+            }
+        }
+        var glowed = new List<string>();
+        foreach (var id in evt.Up)
+        {
+            if (Settings.Find(id) is not { Enabled: true, IsReadyCheck: false } skill)
+            {
+                continue;
+            }
+            _ready.Add(id);
+            var skipped = _held.Remove(id, out var wait) && wait.Skipped;
+            if (_readySinceFightStart.Contains(id))
+            {
+                continue;
+            }
+            glowed.Add(id);
+            ShowAtFightStart(skill, evt.Timestamp, skipped);
+        }
+        Trace.TraceInformation($"Skill notifier: fight start look at {evt.Timestamp.TotalSeconds:0.00} s, up: {string.Join(", ", evt.Up)}; alerted: {string.Join(", ", glowed)}; not up: {string.Join(", ", evt.NotUp)}");
     }
 
     private void SetBurstBuff(string buffId, bool showing, TimeSpan now)
@@ -598,6 +685,24 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>The banner text, like the game's own notifier; the skill is shown by its icon next to it.</summary>
     public const string BannerText = "Available";
 
+    /// <summary>
+    /// A skill found already up when watching started (no flash was seen): nothing alerts, but it counts as ready, so it
+    /// glows when a boss fight starts. The burst found up also keeps the mini burst quiet, as when it comes ready.
+    /// </summary>
+    private void OnSkillSeenReady(SkillSeenReady evt)
+    {
+        if (Settings.Find(evt.SkillId) is not { Enabled: true } skill)
+        {
+            return;
+        }
+        if (skill.Id == SkillNotifierSettings.BurstReadyId)
+        {
+            _burstIsReady = true;
+            _burstLeft = null;
+        }
+        _ready.Add(skill.Id);
+    }
+
     private void OnSkillReady(SkillReady evt)
     {
         if (Settings.Find(evt.SkillId) is not { Enabled: true } skill)
@@ -629,6 +734,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             }
         }
         _ready.Add(skill.Id);
+        if (_bossFight && !evt.Missed)
+        {
+            _readySinceFightStart.Add(skill.Id);
+        }
         if (WaitsForBossFight(skill))
         {
             _held[skill.Id] = new Held(evt.Skipped, ScreenGlowOnly: false);

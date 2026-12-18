@@ -25,8 +25,8 @@ public class QuickslotLogTests
         Assert.Equal(
             [
                 QuickslotLog.Header,
-                "10.000,0,skill-notifier-1,810,640,231.5,180,240.0,150.0,1,0,1,0,,",
-                "10.066,66,skill-notifier-1,810,640,120.0,180,240.0,150.0,0,1,0,1,8,7",
+                "10.000,0,skill-notifier-1,810,640,231.5,180,240.0,150.0,1,0,1,0,,,",
+                "10.066,66,skill-notifier-1,810,640,120.0,180,240.0,150.0,0,1,0,1,8,7,",
             ],
             lines);
     }

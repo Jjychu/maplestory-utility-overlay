@@ -1,6 +1,7 @@
 using MapleOverlay.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.Quickslot;
 
 namespace MapleOverlay.Vision.Tests.Quickslot;
@@ -16,6 +17,9 @@ public class QuickslotCoverGuardTests
         new QuickslotWatchConfig([new WatchedQuickslotCell("r", GoldenCells.R720)], barCells: Bar)));
 
     private readonly RecordingPublisher _events = new();
+
+    /// <summary>What was published, less <see cref="SkillSeenReady"/> (the cell found up when watching starts).</summary>
+    private List<IOverlayEvent> Published => _events.Events.Where(e => e is not SkillSeenReady).ToList();
     private double _seconds;
 
     [Fact]
@@ -24,7 +28,7 @@ public class QuickslotCoverGuardTests
         Feed(Rest, 3);
         Feed(FlashR, 1);
 
-        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.IsType<SkillReady>(Assert.Single(Published));
         Assert.False(_detector.Covered);
     }
 
@@ -36,7 +40,7 @@ public class QuickslotCoverGuardTests
         Assert.True(_detector.Covered);
         Feed(Rest, 10);
 
-        Assert.Empty(_events.Events);
+        Assert.Empty(Published);
         Assert.False(_detector.Covered);
     }
 
@@ -49,7 +53,7 @@ public class QuickslotCoverGuardTests
         Feed(Covered(0), 10);
         Feed(Rest, 10);
 
-        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.IsType<SkillReady>(Assert.Single(Published));
     }
 
     [Fact]
@@ -60,7 +64,7 @@ public class QuickslotCoverGuardTests
         Feed(Rest, 10);
         Feed(FlashR, 1);
 
-        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.IsType<SkillReady>(Assert.Single(Published));
     }
 
     [Fact]
@@ -93,9 +97,68 @@ public class QuickslotCoverGuardTests
         }
         Feed(Rest, 5);
 
-        Assert.IsType<SkillReady>(Assert.Single(_events.Events));
+        Assert.IsType<SkillReady>(Assert.Single(Published));
         Feed(CoolingR, 5);
-        Assert.IsType<SkillUsed>(_events.Events[^1]); // still ready: its use is seen
+        Assert.IsType<SkillUsed>(Published[^1]); // still ready: its use is seen
+    }
+
+    [Fact]
+    public void A_fade_out_a_long_black_and_a_slow_fade_in_does_not_count_a_ready_skill_as_used()
+    {
+        // As at a map change in game: the bar fades out, is gone for 3.1 s (no frame looked at), then fades in over
+        // about 1.5 s from a third of its level.
+        Feed(Rest, 3);
+        Feed(FlashR, 1);
+        Feed(Rest, 5);
+        for (var i = 1; i <= 4; i++)
+        {
+            Feed(Faded(GoldenFrames.Load(Rest), 1 - i * 0.2), 1);
+        }
+        _seconds += 3.1;
+        for (var i = 0; i <= 22; i++)
+        {
+            Feed(Faded(GoldenFrames.Load(Rest), 0.35 + i * 0.03), 1);
+        }
+        Feed(Rest, 5);
+
+        Assert.IsType<SkillReady>(Assert.Single(Published));
+        Feed(CoolingR, 5);
+        Assert.IsType<SkillUsed>(Published[^1]); // still ready: its use is seen
+    }
+
+    [Fact]
+    public void At_a_fight_start_a_cooling_cell_is_found_not_up_and_one_at_rest_up()
+    {
+        // The golden screenshots: R with its cooldown number showing, then at rest.
+        var fight = new BossFightTracker();
+        var detector = new QuickslotReadyFlashDetector(
+            new QuickslotWatchSource(new QuickslotWatchConfig([new WatchedQuickslotCell("r", GoldenCells.R720)], barCells: Bar)),
+            fight: fight);
+        void Look(string file)
+        {
+            fight.Update(TimeSpan.FromSeconds(_seconds), barSeen: true, uiHidden: false);
+            fight.Update(TimeSpan.FromSeconds(_seconds + 1), barSeen: true, uiHidden: false);
+            var frame = GoldenFrames.Load(file);
+            for (var i = 0; i < 25; i++)
+            {
+                _seconds += 1.0 / 15;
+                detector.Process(new CapturedFrame(frame.Width, frame.Height, frame.Stride, frame.Pixels, TimeSpan.FromSeconds(_seconds)), _events);
+            }
+            for (var t = 0; t <= 25; t++)
+            {
+                fight.Update(TimeSpan.FromSeconds(_seconds + t), barSeen: false, uiHidden: false); // the fight ends
+            }
+            _seconds += 30;
+        }
+
+        Look(CoolingR);
+        Look(Rest);
+
+        var looks = _events.Events.OfType<SkillsUpAtFightStart>().ToList();
+        Assert.Equal(2, looks.Count);
+        Assert.Equal((string[])[], looks[0].Up);
+        Assert.Equal(["r"], looks[0].NotUp);
+        Assert.Equal(["r"], looks[1].Up);
     }
 
     [Fact]
@@ -111,7 +174,7 @@ public class QuickslotCoverGuardTests
 
         Feed(Faded(rest, 0.5, used), 3);
 
-        Assert.IsType<SkillUsed>(_events.Events[^1]);
+        Assert.IsType<SkillUsed>(Published[^1]);
     }
 
     [Fact]
@@ -162,7 +225,7 @@ public class QuickslotCoverGuardTests
         detector.Process(flash, _events);
 
         Assert.False(detector.Covered);
-        Assert.Equal(2, _events.Events.OfType<SkillReady>().Count()); // R and F
+        Assert.Equal(2, Published.OfType<SkillReady>().Count()); // R and F
     }
 
     private static CapturedFrame WithBrightGaps(CapturedFrame frame, QuickslotBox[] cells)

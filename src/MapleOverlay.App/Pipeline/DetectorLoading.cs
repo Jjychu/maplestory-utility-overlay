@@ -317,7 +317,7 @@ internal sealed class ProfileDetectorLoader(
             }
             if (config.Cells.Count > 0)
             {
-                detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config), barDetector));
+                detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config), barDetector, bossFight));
             }
 
             if (bossFight is not null && detectors.Count > 0)

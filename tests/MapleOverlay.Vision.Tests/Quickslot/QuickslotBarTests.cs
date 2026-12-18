@@ -275,6 +275,60 @@ public class QuickslotBarTests
         return new CapturedFrame(frame.Width, frame.Height, frame.Stride, pixels, default);
     }
 
+    // Seen in game: before a map change two ready cells went flat dark for 2.8 s with no cooldown number (greyed out by
+    // the game, not used), then the bar went; back at rest after it, they glowed as if they had come ready meanwhile.
+    [Fact]
+    public void A_skill_greyed_out_just_before_the_bar_goes_is_not_used_and_is_still_ready_after()
+    {
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = Flash(GoldenCells.R720, Bar720, bar);
+        Feed720(detector, bar, GoldenFrames.Load(Rest720), 3);
+        Feed720(detector, bar, GoldenFrames.Load(FlashR720), 1);
+        Feed720(detector, bar, GoldenFrames.Load(Rest720), 5);
+        Feed720(detector, bar, Greyed(GoldenFrames.Load(Rest720), GoldenCells.R720), 40);
+        Assert.IsType<SkillUsed>(_events.Events.Last(e => e is SkillReady or SkillUsed));
+        var before = _events.Events.Count;
+
+        Feed720(detector, bar, NoHud720(), 60);
+        Feed720(detector, bar, GoldenFrames.Load(Rest720), 30);
+
+        Assert.Contains(_events.Events.Skip(before), e => e is SkillSeenReady); // the use taken back, quietly
+        Assert.DoesNotContain(_events.Events.Skip(before), e => e is SkillReady);
+        Feed720(detector, bar, GoldenFrames.Load(CoolingR720), 5);
+        Assert.IsType<SkillUsed>(_events.Events[^1]); // still ready: its real use is seen
+    }
+
+    [Fact]
+    public void A_skill_used_with_its_cooldown_showing_just_before_the_bar_goes_stays_used()
+    {
+        var bar = new QuickslotBarDetector(1280, 720, Bar720);
+        var detector = Flash(GoldenCells.R720, Bar720, bar);
+        UseR(detector, bar);
+        var before = _events.Events.Count;
+
+        Feed720(detector, bar, NoHud720(), 60);
+
+        Assert.DoesNotContain(_events.Events.Skip(before), e => e is SkillSeenReady);
+    }
+
+    /// <summary>The frame with <paramref name="cell"/> evenly darker, as the game greys a skill out: no number, no strip.</summary>
+    private static CapturedFrame Greyed(CapturedFrame frame, QuickslotBox cell)
+    {
+        var pixels = frame.Pixels.ToArray();
+        for (var y = cell.Y; y < cell.Y + cell.Height; y++)
+        {
+            for (var x = cell.X; x < cell.X + cell.Width; x++)
+            {
+                var i = y * frame.Stride + x * 4;
+                for (var c = 0; c < 3; c++)
+                {
+                    pixels[i + c] = (byte)Math.Round(pixels[i + c] * 0.66);
+                }
+            }
+        }
+        return new CapturedFrame(frame.Width, frame.Height, frame.Stride, pixels, default);
+    }
+
     [Fact]
     public void A_skill_ready_again_when_the_bar_is_back_can_be_used()
     {

@@ -36,28 +36,32 @@ public class CooldownReadyTests
     private static int[] Frames(string name) => Directory.GetFiles(Dir, $"{name}-*.png")
         .Select(f => int.Parse(Path.GetFileNameWithoutExtension(f)[^4..])).Order().ToArray();
 
-    /// <summary>What the detector published for one cell over all its fixture frames, as "ready@frame" / "used@frame".</summary>
-    private static List<string> Run(string name, Func<int, bool>? take = null)
+    /// <summary>
+    /// What the detector published for one cell over all its fixture frames, as "ready@frame" / "used@frame", and with
+    /// <paramref name="seen"/> also "seen@frame" for <see cref="SkillSeenReady"/> (left out otherwise).
+    /// </summary>
+    private static List<string> Run(string name, Func<int, bool>? take = null, bool seen = false)
     {
         var first = Cell(name, Frames(name)[0]);
         var box = new QuickslotBox(0, 0, first.Width, first.Height);
         var detector = new CooldownReadyDetector(new QuickslotWatchSource(
             new QuickslotWatchConfig([new WatchedQuickslotCell(name, box)])));
         var events = new RecordingPublisher();
-        var seen = new List<string>();
+        var published = new List<string>();
         foreach (var frame in Frames(name).Where(f => take?.Invoke(f) ?? true))
         {
             var before = events.Events.Count;
             detector.Process(Cell(name, frame), events);
-            seen.AddRange(events.Events.Skip(before).Select(e => e switch
+            published.AddRange(events.Events.Skip(before).Select(e => e switch
             {
                 SkillReady => $"ready@{frame}",
                 SkillUsed => $"used@{frame}",
+                SkillSeenReady => seen ? $"seen@{frame}" : null,
                 CooldownRead => null,
                 _ => "?",
             }).Where(x => x is not null)!);
         }
-        return seen;
+        return published;
     }
 
     [Theory]
@@ -141,6 +145,15 @@ public class CooldownReadyTests
         var events = Run("r1-burst", f => f is 20 or 22 or 24);
 
         Assert.Empty(events);
+    }
+
+    [Fact]
+    public void A_cell_that_is_ready_when_watching_starts_is_reported_as_up_once_without_an_alert()
+    {
+        var events = Run("r1-burst", f => f is 20 or 22 or 24 or 25 or 26, seen: true);
+
+        Assert.Single(events, e => e.StartsWith("seen@"));
+        Assert.DoesNotContain(events, e => e.StartsWith("ready@"));
     }
 
     [Fact]

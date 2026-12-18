@@ -258,7 +258,7 @@ public class QuickslotBarGoneTests
     }
 
     [Fact]
-    public void A_skill_that_came_ready_meanwhile_and_waits_for_a_fight_alerts_when_it_starts()
+    public void A_skill_that_came_ready_meanwhile_and_waits_for_a_fight_glows_when_it_starts()
     {
         var a = Add("A", CellR);
         Settings.SkillsOnlyInBossFights = true;
@@ -266,12 +266,14 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new BossFightStarted(At(61)));
+        Looked(61.3, a);
 
-        Assert.Single(_alerts.Banners);
+        Assert.Empty(_alerts.Banners);
+        Assert.Single(_alerts.Glows);
     }
 
     [Fact]
-    public void With_skills_only_in_fights_a_return_alert_waits_for_the_fight_and_comes_once()
+    public void With_skills_only_in_fights_a_return_alert_waits_for_the_fight_and_glows_once()
     {
         var a = Add("A", CellR);
         Settings.SkillsOnlyInBossFights = true;
@@ -279,14 +281,15 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new BossFightStarted(At(70)));
-        Publish(new BossFightEnded(At(100)));
-        Publish(new BossFightStarted(At(110)));
+        Assert.Empty(_alerts.Banners);
+        Looked(70.3, a);
 
-        Assert.Single(_alerts.Banners);
+        Assert.Empty(_alerts.Banners);
+        Assert.Single(_alerts.Glows);
     }
 
     [Fact]
-    public void A_fight_that_starts_while_the_bar_is_gone_alerts_what_waited_once_the_bar_is_back()
+    public void A_fight_that_starts_while_the_bar_is_gone_glows_what_waited_once_the_bar_is_back()
     {
         var a = Add("A", CellR);
         Settings.SkillsOnlyInBossFights = true;
@@ -297,14 +300,16 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new QuickslotBarShown(At(10))); // ready before the bar went: not reported again
-        Assert.Single(_alerts.Banners);
+        Looked(10.3, a); // the look waits for the bar
+        Assert.Single(_alerts.Glows);
         Publish(new QuickslotBarHidden(At(11)));
         Publish(new QuickslotBarShown(At(12)));
-        Assert.Single(_alerts.Banners);
+        Assert.Equal(2, _alerts.Glows.Count); // the same glow resumed, not a new start glow
+        Assert.Empty(_alerts.Banners);
     }
 
     [Fact]
-    public void A_held_skill_alerts_once_when_the_bar_comes_back_in_a_fight()
+    public void A_held_skill_glows_once_when_the_bar_comes_back_in_a_fight()
     {
         var a = Add("A", CellR);
         a.PlaySound = true;
@@ -314,9 +319,10 @@ public class QuickslotBarGoneTests
         Publish(new BossFightStarted(At(2)));
 
         Publish(new QuickslotBarShown(At(10)));
+        Looked(10.3, a);
 
-        Assert.Single(_alerts.Banners);
-        Assert.Equal(1, _alerts.Sounds);
+        Assert.Empty(_alerts.Banners);
+        Assert.Equal(0, _alerts.Sounds);
         Assert.Single(_alerts.Glows);
     }
 
@@ -336,7 +342,7 @@ public class QuickslotBarGoneTests
     }
 
     [Fact]
-    public void A_held_skill_still_up_after_the_bar_came_back_outside_a_fight_alerts_once_at_the_fight()
+    public void A_held_skill_still_up_after_the_bar_came_back_outside_a_fight_glows_at_the_fight()
     {
         var a = Add("A", CellR);
         Settings.SkillsOnlyInBossFights = true;
@@ -346,8 +352,10 @@ public class QuickslotBarGoneTests
         Assert.Empty(_alerts.Banners);
 
         Publish(new BossFightStarted(At(20)));
+        Looked(20.3, a);
 
-        Assert.Single(_alerts.Banners);
+        Assert.Empty(_alerts.Banners);
+        Assert.Single(_alerts.Glows);
     }
 
     [Fact]
@@ -366,6 +374,9 @@ public class QuickslotBarGoneTests
     }
 
     private TimeSpan At(double seconds) => _clock.Now + TimeSpan.FromSeconds(seconds);
+
+    /// <summary>The quickslot detector's look at the bar as the fight started: these skills are up.</summary>
+    private void Looked(double at, params WatchedSkill[] up) => Publish(new SkillsUpAtFightStart(At(at), [.. up.Select(s => s.Id)], []));
 
     private WatchedSkill Add(string name, ClientRect cell)
     {

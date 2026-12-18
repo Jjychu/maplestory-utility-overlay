@@ -62,9 +62,15 @@ public sealed class BurstReadyPipelineTests : IDisposable
             detector.Process(FrameWith("r1-burst", frame, 884, 640, t += 0.2), events);
         }
         var alerts = events.All.Where(e => e is not CooldownRead).ToList();
-        Assert.Equal(["SkillUsed", "SkillReady"], alerts.Select(e => e.GetType().Name));
+        // Up when watching starts (reported quietly), then used, then ready again.
+        Assert.Equal(["SkillSeenReady", "SkillUsed", "SkillReady"], alerts.Select(e => e.GetType().Name));
         Assert.Contains(events.All, e => e is CooldownRead); // the number was read on the way
-        Assert.All(alerts, e => Assert.Equal("burst", e is SkillReady r ? r.SkillId : ((SkillUsed)e).SkillId));
+        Assert.All(alerts, e => Assert.Equal("burst", e switch
+        {
+            SkillReady r => r.SkillId,
+            SkillSeenReady s => s.SkillId,
+            _ => ((SkillUsed)e).SkillId,
+        }));
     }
 
     [Fact]
