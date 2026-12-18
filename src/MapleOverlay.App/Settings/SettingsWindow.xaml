@@ -16,6 +16,8 @@
                 <DockPanel x:Name="CharacterRow" DockPanel.Dock="Top" Margin="0,0,0,10" Visibility="Collapsed">
                     <Button x:Name="CharacterMore" DockPanel.Dock="Right" Content="⋯" Margin="6,0,0,0" ToolTip="New, rename or delete"
                             Click="OnCharacterMoreClick" />
+                    <Button x:Name="CharacterDetect" DockPanel.Dock="Right" Content="◎" Margin="6,0,0,0" Visibility="Collapsed"
+                            ToolTip="Detect the character from the game and switch to it" Click="OnCharacterDetectClick" />
                     <Popup x:Name="CharacterMenuPopup" PlacementTarget="{Binding ElementName=CharacterMore}" Placement="Bottom"
                            StaysOpen="False" AllowsTransparency="True">
                         <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"

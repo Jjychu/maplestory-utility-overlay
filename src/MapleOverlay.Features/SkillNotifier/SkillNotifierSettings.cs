@@ -111,6 +111,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private bool _borderInBurst;
     private bool _borderInMiniBurst;
     private QuickslotSlot? _slot;
+    private string? _alternativeOf;
     private SkillIcon? _icon;
     private SkillIcon? _displayIcon;
     private bool _usesCalibratedPicture;
@@ -744,6 +745,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderInBurst = from.BorderInBurst;
         BorderInMiniBurst = from.BorderInMiniBurst;
         Slot = from.Slot;
+        AlternativeOf = from.AlternativeOf;
         Icon = from.Icon;
         DisplayIcon = from.DisplayIcon;
         UsesCalibratedPicture = from.UsesCalibratedPicture;
@@ -881,6 +883,27 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         get => _slot;
         set => Set(ref _slot, value);
     }
+
+    /// <summary>
+    /// Set on a skill that is the alternative look of another one on the same slot (an icon the skill changes to): the id
+    /// of that main skill. Each of the two is a whole skill with its own picture and alerts; the slot is shared (the
+    /// alternative follows the main one's). When the slot becomes ready, the one whose picture the cell matches alerts.
+    /// Null for every other skill. Never set on the burst entries.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AlternativeOf
+    {
+        get => _alternativeOf;
+        set
+        {
+            Set(ref _alternativeOf, string.IsNullOrEmpty(value) ? null : value);
+            Changed(nameof(IsAlternative));
+        }
+    }
+
+    /// <summary>The skill is the alternative look of another one.</summary>
+    [JsonIgnore]
+    public bool IsAlternative => _alternativeOf is not null;
 
     /// <summary>The skill's icon, captured from its slot.</summary>
     public SkillIcon? Icon
@@ -1060,6 +1083,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private int _screenGlowRampMilliseconds = WatchedSkill.DefaultBorderRampMilliseconds;
     private int _screenGlowFadeMilliseconds = WatchedSkill.DefaultBorderFadeMilliseconds;
     private bool _screenGlowUntilUsed;
+    private bool _screenGlowInBurst;
+    private bool _screenGlowInMiniBurst;
     private int _screenGlowUntilUsedSeconds = WatchedSkill.DefaultBorderUntilUsedSeconds;
 
     /// <summary>How many colours picked on the wheel are offered again.</summary>
@@ -1149,6 +1174,20 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         get => _screenGlowUntilUsed;
         set => SetDefault(ref _screenGlowUntilUsed, value, nameof(ScreenGlowUntilUsed));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderInBurst"/>: its screen glow only during the burst.</summary>
+    public bool ScreenGlowInBurst
+    {
+        get => _screenGlowInBurst;
+        set => SetDefault(ref _screenGlowInBurst, value, nameof(ScreenGlowInBurst));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderInMiniBurst"/>: its screen glow only during the mini burst.</summary>
+    public bool ScreenGlowInMiniBurst
+    {
+        get => _screenGlowInMiniBurst;
+        set => SetDefault(ref _screenGlowInMiniBurst, value, nameof(ScreenGlowInMiniBurst));
     }
 
     /// <summary>A new skill's <see cref="WatchedSkill.BorderUntilUsedSeconds"/>: how long an "until used" screen glow lasts at most.</summary>
@@ -1610,6 +1649,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             BorderRampMilliseconds = ScreenGlowRampMilliseconds,
             BorderFadeMilliseconds = ScreenGlowFadeMilliseconds,
             BorderUntilUsed = ScreenGlowUntilUsed,
+            BorderInBurst = ScreenGlowInBurst,
+            BorderInMiniBurst = ScreenGlowInMiniBurst,
             BorderUntilUsedSeconds = ScreenGlowUntilUsedSeconds,
         };
         NextSkillNumber = number + 1;
@@ -1652,12 +1693,58 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         skill.BorderRampMilliseconds = own.ScreenGlowRampMilliseconds;
         skill.BorderFadeMilliseconds = own.ScreenGlowFadeMilliseconds;
         skill.BorderUntilUsed = own.ScreenGlowUntilUsed;
+        skill.BorderInBurst = own.ScreenGlowInBurst;
+        skill.BorderInMiniBurst = own.ScreenGlowInMiniBurst;
         skill.BorderUntilUsedSeconds = own.ScreenGlowUntilUsedSeconds;
         skill.BorderLeadSeconds = 0;
     }
 
-    /// <summary>Stops watching <paramref name="skill"/>. Returns false if it wasn't watched.</summary>
-    public bool RemoveSkill(WatchedSkill skill) => _skills.Remove(skill);
+    /// <summary>Most skills one slot holds: the skill and one alternative look of it.</summary>
+    public const int MaxLooksPerSlot = 2;
+
+    /// <summary>The main skill <paramref name="skill"/> is the alternative look of, or null if it isn't one.</summary>
+    public WatchedSkill? MainOf(WatchedSkill skill) =>
+        skill.AlternativeOf is { } id ? _skills.FirstOrDefault(s => s.Id == id && s != skill && !s.IsAlternative) : null;
+
+    /// <summary>The alternative look of <paramref name="skill"/>, or null.</summary>
+    public WatchedSkill? AlternativeLookOf(WatchedSkill skill) =>
+        skill.IsAlternative ? null : _skills.FirstOrDefault(s => s.AlternativeOf == skill.Id && s != skill);
+
+    /// <summary>The other skill on the same slot as <paramref name="skill"/> (its main skill, or its alternative look), or null.</summary>
+    public WatchedSkill? SiblingOf(WatchedSkill skill) => MainOf(skill) ?? AlternativeLookOf(skill);
+
+    /// <summary>
+    /// The skill on <paramref name="slot"/> that can take an alternative look (a main skill with none yet), other than
+    /// <paramref name="except"/> (which may be its alternative look already, that stays on it); null if the slot is empty or
+    /// full, or holds a burst entry.
+    /// </summary>
+    public WatchedSkill? OpenToAlternative(QuickslotSlot slot, WatchedSkill? except = null)
+    {
+        if (ReadyChecks.Any(r => r != except && r.Slot == slot))
+        {
+            return null;
+        }
+        var here = _skills.Where(s => s != except && s.Slot == slot).ToList();
+        return here is [{ IsAlternative: false } main] && (AlternativeLookOf(main) is null || AlternativeLookOf(main) == except) ? main : null;
+    }
+
+    /// <summary>
+    /// Stops watching <paramref name="skill"/>. Returns false if it wasn't watched. An alternative look of it becomes a
+    /// skill of its own on the slot (the slot keeps alerting).
+    /// </summary>
+    public bool RemoveSkill(WatchedSkill skill)
+    {
+        var alternative = AlternativeLookOf(skill);
+        if (!_skills.Remove(skill))
+        {
+            return false;
+        }
+        if (alternative is not null)
+        {
+            alternative.AlternativeOf = null;
+        }
+        return true;
+    }
 
     /// <summary>Copies everything from <paramref name="other"/> (e.g. the saved settings), raising change notifications.</summary>
     public void CopyFrom(SkillNotifierSettings other)
@@ -1681,6 +1768,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         ScreenGlowRampMilliseconds = other.ScreenGlowRampMilliseconds;
         ScreenGlowFadeMilliseconds = other.ScreenGlowFadeMilliseconds;
         ScreenGlowUntilUsed = other.ScreenGlowUntilUsed;
+        ScreenGlowInBurst = other.ScreenGlowInBurst;
+        ScreenGlowInMiniBurst = other.ScreenGlowInMiniBurst;
         ScreenGlowUntilUsedSeconds = other.ScreenGlowUntilUsedSeconds;
         Burst = other.Burst;
         MiniBurst = other.MiniBurst;
@@ -1715,6 +1804,20 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             .Where(s => s is not null && s.Id.StartsWith(IdPrefix, StringComparison.Ordinal) && s.Id.Length > IdPrefix.Length && seen.Add(s.Id))
             .Take(MaxSkills)
             .ToList();
+        // An alternative look needs a main skill that is none itself and has no other; else it stands on its own.
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var look in cleaned.Where(s => s.AlternativeOf is not null))
+        {
+            var main = cleaned.FirstOrDefault(s => s.Id == look.AlternativeOf);
+            if (main is null || main == look || main.AlternativeOf is not null || IsReadyCheckId(main.Id) || !taken.Add(main.Id))
+            {
+                look.AlternativeOf = null;
+            }
+            else
+            {
+                look.Slot = main.Slot;
+            }
+        }
         _replacing = true;
         try
         {
@@ -1759,6 +1862,11 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
 
     private void OnSkillChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(WatchedSkill.Slot) && sender is WatchedSkill { IsAlternative: false } main
+            && AlternativeLookOf(main) is { } look && look.Slot != main.Slot)
+        {
+            look.Slot = main.Slot; // the alternative look is on its main skill's slot
+        }
         if (e.PropertyName is not (nameof(WatchedSkill.IsCalibrated) or nameof(WatchedSkill.Status)))
         {
             RaiseSkillsChanged();
@@ -1802,6 +1910,10 @@ public sealed class SkillNotifierSharedSettings
     public int ScreenGlowRampMilliseconds { get; set; } = WatchedSkill.DefaultBorderRampMilliseconds;
 
     public bool ScreenGlowUntilUsed { get; set; }
+
+    public bool ScreenGlowInBurst { get; set; }
+
+    public bool ScreenGlowInMiniBurst { get; set; }
 
     public int ScreenGlowUntilUsedSeconds { get; set; } = WatchedSkill.DefaultBorderUntilUsedSeconds;
 

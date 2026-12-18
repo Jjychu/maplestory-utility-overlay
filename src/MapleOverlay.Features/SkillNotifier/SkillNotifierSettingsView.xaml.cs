@@ -117,6 +117,25 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     public void Select(WatchedSkill? skill)
     {
         _selected = skill;
+        if (skill is not null)
+        {
+            _showAlt = skill.IsAlternative; // the grid shows the set the skill is in
+        }
+        Refresh();
+    }
+
+    // The grid shows the main skills, or, with the "Alt skills" switch on, the second set: their alternative looks.
+    private bool _showAlt;
+
+    private void OnAltViewClick(object sender, RoutedEventArgs e)
+    {
+        _showAlt = AltViewToggle.IsChecked == true;
+        // Follow to the other set: an alternative look to its main skill and back, else the first one of that set.
+        if (_selected is { IsReadyCheck: false } now && now.IsAlternative != _showAlt)
+        {
+            _selected = (_showAlt ? Settings.AlternativeLookOf(now) : Settings.MainOf(now))
+                ?? Settings.Skills.FirstOrDefault(s => s.IsAlternative == _showAlt) ?? _selected;
+        }
         Refresh();
     }
 
@@ -204,6 +223,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowMotionSpeed,
         Settings.ScreenGlowRampMilliseconds,
         Settings.ScreenGlowUntilUsed,
+        Settings.ScreenGlowInBurst,
+        Settings.ScreenGlowInMiniBurst,
         Settings.Burst,
         Settings.MiniBurst,
         Settings.BurstReady,
@@ -248,9 +269,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             return;
         }
         var from = was.Clone();
-        if (Settings.Skills.Concat(Settings.ReadyChecks).Any(other => other != skill && other.Slot is not null && other.Slot == from.Slot))
+        if (Settings.Skills.Concat(Settings.ReadyChecks).Any(other =>
+            other != skill && other.Slot is not null && other.Slot == from.Slot
+            && other.Id != from.AlternativeOf && other.AlternativeOf != skill.Id))
         {
-            (from.Slot, from.Icon) = (skill.Slot, skill.Icon);
+            (from.Slot, from.Icon, from.AlternativeOf) = (skill.Slot, skill.Icon, skill.AlternativeOf);
         }
         skill.Restore(from);
         Refresh();
@@ -292,6 +315,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private void Refresh()
     {
         AddButton.IsEnabled = Settings.Skills.Count < SkillNotifierSettings.MaxSkills;
+        AddAltButton.IsEnabled = AddButton.IsEnabled && Settings.Skills.Any(s => Settings.AlternativeLookOf(s) is null && !s.IsAlternative);
+        AltViewToggle.IsChecked = _showAlt;
         BarSummary.Text = _quickslots.BarSummary ?? (_quickslots.IsSetUp ? $"{_quickslots.Columns} columns" : "Bar not set up");
         BarSummary.SetResourceReference(TextBlock.ForegroundProperty, _quickslots.IsSetUp ? "Theme.Muted" : "Theme.Warn");
         FillPresets();
@@ -312,8 +337,57 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             _selected = Settings.Skills.FirstOrDefault();
         }
         ShowDetail();
+        ShowLooks();
         DrawBar();
         ShowUndo();
+    }
+
+    /// <summary>
+    /// Beside Test: on a skill that has a partner on its slot, a button that opens the other one ("Alt" on the main skill,
+    /// "Main" on the alternative look); none otherwise. On Burst and Mini burst, a line saying they take no alternative look.
+    /// </summary>
+    private void ShowLooks()
+    {
+        if (_selected is null || DetailHost.Content is not DependencyObject detail)
+        {
+            return;
+        }
+        if (LogicalTreeHelper.FindLogicalNode(detail, "LookSwitchButton") is Button button)
+        {
+            var other = _selected.IsReadyCheck ? null : Settings.SiblingOf(_selected);
+            button.Visibility = other is null ? Visibility.Collapsed : Visibility.Visible;
+            button.Content = _selected.IsAlternative ? "Main" : "Alt";
+            button.Tag = other;
+            button.ToolTip = other is null ? null : _selected.IsAlternative
+                ? $"Open the main skill, \"{other.Name}\""
+                : $"Open the alternative look, \"{other.Name}\" (it has its own alerts)";
+        }
+        if (LogicalTreeHelper.FindLogicalNode(detail, "LooksRow") is StackPanel row)
+        {
+            row.Children.Clear();
+            row.Visibility = Visibility.Collapsed;
+            if (_selected.IsReadyCheck)
+            {
+                var note = new TextBlock
+                {
+                    Text = "Burst and Mini burst are fixed entries and take no alternative look.",
+                    FontSize = 11,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 4, 0, 0),
+                };
+                note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+                row.Children.Add(note);
+                row.Visibility = Visibility.Visible;
+            }
+        }
+    }
+
+    private void OnLookSwitchClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: WatchedSkill other })
+        {
+            Select(other);
+        }
     }
 
     private int _detailBuilt;
@@ -573,8 +647,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             for (var column = 0; column < columns; column++)
             {
                 var slot = new QuickslotSlot(row, column);
-                SlotGrid.Children.Add(Cell(
-                    slot, Settings.Skills.FirstOrDefault(s => s.Slot == slot) ?? Settings.ReadyChecks.FirstOrDefault(s => s.Slot == slot)));
+                var main = Settings.Skills.Where(s => s.Slot == slot && !s.IsAlternative).FirstOrDefault()
+                    ?? Settings.ReadyChecks.FirstOrDefault(s => s.Slot == slot);
+                SlotGrid.Children.Add(_showAlt
+                    ? AltCell(slot, Settings.Skills.FirstOrDefault(s => s.Slot == slot && s.IsAlternative), main)
+                    : Cell(slot, main ?? Settings.Skills.FirstOrDefault(s => s.Slot == slot)));
             }
         }
 
@@ -655,20 +732,40 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
+    // The second set: alternative looks where they are; the main skills they belong to stay faint, so the slots can be told.
+    private Button AltCell(QuickslotSlot slot, WatchedSkill? look, WatchedSkill? main)
+    {
+        if (look is not null)
+        {
+            return Cell(slot, look);
+        }
+        var button = Cell(slot, null);
+        button.ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}: "
+            + (main is { IsReadyCheck: false } ? $"\"{main.Name}\", no alternative look yet" : "no alternative look");
+        if (main is { IsReadyCheck: false } && new SkillIconConverter().Convert(main.Icon, typeof(ImageSource), null, CultureInfo.InvariantCulture) is ImageSource source)
+        {
+            button.Content = new Image { Source = source, Margin = new Thickness(2), Opacity = 0.25 };
+        }
+        return button;
+    }
+
     private Button Cell(QuickslotSlot slot, WatchedSkill? skill)
     {
+        var look = skill is null || skill.IsReadyCheck ? null : Settings.AlternativeLookOf(skill);
+        var shown = skill is not null && (skill == _selected || (look is not null && look == _selected));
         var button = new Button
         {
             Style = (Style)Resources["SlotCell"],
             Tag = skill,
-            BorderThickness = new Thickness(skill is not null && skill == _selected ? 2 : 1),
-            ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}: " + (skill?.Name ?? "empty"),
+            BorderThickness = new Thickness(shown ? 2 : 1),
+            ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}: " + (skill?.Name ?? "empty")
+                + (look is not null ? $" and its alternative look \"{look.Name}\"" : ""),
         };
         button.SetResourceReference(Control.BackgroundProperty, "Theme.Bg");
         button.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
         button.SetResourceReference(
             Control.BorderBrushProperty,
-            skill is null ? "Theme.Line" : skill == _selected ? "Theme.Accent" : "Theme.Control");
+            skill is null ? "Theme.Line" : shown ? "Theme.Accent" : "Theme.Control");
         System.Windows.Automation.AutomationProperties.SetName(button, (string)button.ToolTip);
         if (skill is not null)
         {
@@ -682,6 +779,28 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
+            if (look is not null && !_showAlt)
+            {
+                // Two skills on the slot: the alternative look's picture sits small in the corner of the main one's.
+                var corner = new Border
+                {
+                    Width = 14,
+                    Height = 14,
+                    CornerRadius = new CornerRadius(2),
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Margin = new Thickness(0, 0, 1, 1),
+                    BorderThickness = new Thickness(1),
+                    Opacity = look.Enabled ? 1 : 0.5,
+                    Child = new Image
+                    {
+                        Source = new SkillIconConverter().Convert(look.Icon, typeof(ImageSource), null, CultureInfo.InvariantCulture) as ImageSource,
+                    },
+                };
+                corner.SetResourceReference(Border.BackgroundProperty, "Theme.Bg");
+                corner.SetResourceReference(Border.BorderBrushProperty, "Theme.Accent");
+                content = new Grid { Children = { content, corner } };
+            }
             if (skill.IsReadyCheck)
             {
                 // The burst and mini burst: their picture with their letter in the corner.
@@ -883,6 +1002,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 case ScreenGlowSetting.Fade:
                     skill.BorderFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds;
                     break;
+                case ScreenGlowSetting.During:
+                    (skill.BorderInBurst, skill.BorderInMiniBurst) = (Settings.ScreenGlowInBurst, Settings.ScreenGlowInMiniBurst);
+                    break;
             }
         }
     }
@@ -892,6 +1014,34 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (sender is RadioButton { Tag: string name, DataContext: WatchedSkill skill } && Enum.TryParse<ScreenGlowPattern>(name, out var pattern))
         {
             skill.BorderPattern = pattern;
+        }
+    }
+
+    private async void OnAddAltClick(object sender, RoutedEventArgs e)
+    {
+        if (!_quickslots.IsSetUp)
+        {
+            ShowBarSetup();
+            return;
+        }
+        AddAltButton.IsEnabled = false;
+        try
+        {
+            var room = SkillNotifierSettings.MaxSkills - Settings.Skills.Count;
+            var before = Settings.Skills.Count;
+            foreach (var picked in await PickAsync("Add alternative looks", null, adding: true, room, alternative: true))
+            {
+                Add(picked);
+            }
+            if (Settings.Skills.Count > before)
+            {
+                _selected = Settings.Skills[before];
+                _showAlt = true; // the alt skills' own grid
+            }
+        }
+        finally
+        {
+            Refresh();
         }
     }
 
@@ -925,12 +1075,16 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     /// <summary>Adds the picked slot as "Skill N".</summary>
     internal void Add(PickedSlot picked)
     {
+        var main = Settings.OpenToAlternative(picked.Slot); // a slot with one skill takes this one as its alternative look
         if (Settings.AddSkill(null) is not { } skill)
         {
             return;
         }
-        skill.Name = $"{WatchedSkill.DefaultName} {skill.Id[SkillNotifierSettings.IdPrefix.Length..]}";
+        skill.Name = main is null
+            ? $"{WatchedSkill.DefaultName} {skill.Id[SkillNotifierSettings.IdPrefix.Length..]}"
+            : $"{main.Name} (alt look)";
         skill.Icon = picked.Picture is { } picture ? SkillIcon.From(picture) : null;
+        skill.AlternativeOf = main?.Id;
         skill.Slot = picked.Slot;
     }
 
@@ -946,15 +1100,49 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
+    /// <summary>
+    /// The slot picker. Skills go on empty slots; an alternative look (<paramref name="alternative"/>) only on a slot that
+    /// has a main skill with no alternative look yet, which is the only kind of slot offered then (marked "alt"). Burst and
+    /// Mini burst are fixed entries and take no alternative look.
+    /// </summary>
     private Task<IReadOnlyList<PickedSlot>> PickAsync(
-        string title, QuickslotSlot? current, bool adding, int room, WatchedSkill? except = null)
+        string title, QuickslotSlot? current, bool adding, int room, WatchedSkill? except = null, bool alternative = false)
     {
-        // The skill's own slot isn't taken: it is shown as the current choice, so it can be seen and kept.
-        var watched = Settings.Skills.Concat(Settings.ReadyChecks)
-            .Where(s => s != except && s.Slot is not null).Select(s => s.Slot!.Value).ToHashSet();
-        var hint = (adding ? "Click every skill you want to watch." : "Click the skill's slot.")
-            + " The picture becomes the banner icon, so pick while the skill is ready.";
-        return _quickslots.PickSlotsAsync(new SlotPickRequest(title, hint, watched, current, adding, room));
+        // The skill's own slot isn't taken: it is shown as the current choice, so it can be seen and kept. A main skill
+        // takes its alternative look along when it moves, so the two are not "others" to each other then.
+        var moving = new List<WatchedSkill>();
+        if (except is not null)
+        {
+            moving.Add(except);
+            if (Settings.AlternativeLookOf(except) is { } carried)
+            {
+                moving.Add(carried);
+            }
+        }
+        var others = Settings.Skills.Concat(Settings.ReadyChecks).Where(s => !moving.Contains(s) && s.Slot is not null).ToList();
+        var occupied = others.Select(s => s.Slot!.Value).ToHashSet();
+        var looks = new Dictionary<QuickslotSlot, string>();
+        if (alternative)
+        {
+            foreach (var group in others.GroupBy(s => s.Slot!.Value))
+            {
+                if (group.ToList() is [{ IsReadyCheck: false, IsAlternative: false } only] && Settings.AlternativeLookOf(only) is null)
+                {
+                    looks[group.Key] = only.Name;
+                }
+            }
+        }
+        var full = alternative ? Enumerable.Range(0, BarRows)
+            .SelectMany(row => Enumerable.Range(0, _quickslots.Columns).Select(col => new QuickslotSlot(row, col)))
+            .Where(slot => !looks.ContainsKey(slot)).ToHashSet() : occupied;
+        var hint = alternative
+            ? "Click the skills whose icon changes (marked \"alt\"): each gets an alternative look, with its own alerts. "
+                + "Pick while that look shows, since the picture is how the app tells the looks apart. A skill has one alternative look at most; Burst and Mini burst take none."
+            : (adding ? "Click every skill you want to watch." : "Click the skill's slot.")
+                + " The picture becomes the banner icon, so pick while the skill is ready.";
+        return _quickslots.PickSlotsAsync(new SlotPickRequest(
+            title, hint, full, current, adding, room, looks,
+            alternative ? "no skill here, or it already has an alternative look" : "already watched"));
     }
 
     private void OnChangeImageClick(object sender, RoutedEventArgs e)
@@ -991,10 +1179,12 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         button.IsEnabled = false;
         try
         {
-            if (await PickAsync($"Pick the slot of \"{skill.Name}\"", skill.Slot, adding: false, 1, except: skill) is [var picked, ..])
+            if (await PickAsync(
+                skill.IsAlternative ? $"Pick the skill \"{skill.Name}\" is an alternative look of" : $"Pick the slot of \"{skill.Name}\"",
+                skill.Slot, adding: false, 1, except: skill, alternative: skill.IsAlternative) is [var picked, ..])
             {
                 skill.Icon = picked.Picture is { } picture ? SkillIcon.From(picture) : null;
-                skill.Slot = picked.Slot;
+                MoveTo(skill, picked.Slot);
                 if (skill.IsReadyCheck)
                 {
                     skill.Enabled = true; // picking the button is turning the alert on
@@ -1007,6 +1197,18 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             button.IsEnabled = true;
         }
+    }
+
+    /// <summary>
+    /// Puts <paramref name="skill"/> on a slot. On a slot with one skill it becomes that skill's alternative look; on an
+    /// empty slot it stands alone (an alternative look moved there becomes a skill of its own); a skill with an alternative
+    /// look takes it along (the alternative follows its main skill's slot).
+    /// </summary>
+    private void MoveTo(WatchedSkill skill, QuickslotSlot slot)
+    {
+        var main = skill.IsReadyCheck ? null : Settings.OpenToAlternative(slot, skill);
+        skill.AlternativeOf = main is not null && (skill.IsAlternative || Settings.AlternativeLookOf(skill) is null) ? main.Id : null;
+        skill.Slot = slot;
     }
 
     private void OnPreviewHostLoaded(object sender, RoutedEventArgs e)

@@ -17,6 +17,7 @@ internal enum ScreenGlowSetting
     Length,
     Strength,
     Fade,
+    During,
 }
 
 /// <summary>
@@ -33,6 +34,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private readonly RadioButton _skipsOnly = Segment("Skips only");
     private readonly ComboBox _pattern = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBox _motion = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly CheckBox _inBurst = Chip("Burst");
+    private readonly CheckBox _inMiniBurst = Chip("Mini burst");
     private readonly RadioButton _setTime = Segment("Set time");
     private readonly RadioButton _untilUsed = Segment("Until used");
     private readonly Slider _length = new()
@@ -81,7 +84,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private bool _filling;
 
     private sealed record Values(
-        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, bool UntilUsed, int Fade, int AtMost, int Speed, int Ramp);
+        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, bool UntilUsed, int Fade, int AtMost, int Speed, int Ramp, bool InBurst, bool InMiniBurst);
 
     public ScreenGlowDefaultsCard(SkillNotifierSettings settings, IAlertServices? alerts, Action<ScreenGlowSetting> applyToAll)
     {
@@ -185,6 +188,11 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         _fade.ToolTip = "How long the screen glow takes to fade out at the end and when you use the skill. 0: gone at once.";
         _fade.Rested(() => _settings.ScreenGlowFadeMilliseconds = (int)_fade.Value, () => _filling, () => _fadeText.Text = $"{(int)_fade.Value} ms");
         rows.Children.Add(Row("Fade", _fade, _fadeText, ScreenGlowSetting.Fade, applyToAll));
+        // As on a skill: limit the screen glow to the burst or the mini burst (either, if both are ticked).
+        _inBurst.Click += (_, _) => _settings.ScreenGlowInBurst = _inBurst.IsChecked == true;
+        _inMiniBurst.Click += (_, _) => _settings.ScreenGlowInMiniBurst = _inMiniBurst.IsChecked == true;
+        _inBurst.ToolTip = _inMiniBurst.ToolTip = "A new skill's screen glow goes off only while the burst or the mini burst is on (either, if both are ticked). Neither: always.";
+        rows.Children.Add(Row("Only during", new WrapPanel { Children = { _inBurst, _inMiniBurst } }, null, ScreenGlowSetting.During, applyToAll));
 
         _undo.ToolTip = "Back to how these were when you opened them. Skills you already have keep their own.";
         _undo.Click += (_, _) => Undo();
@@ -218,7 +226,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private Values Read() => new(
         _settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds,
         _settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds,
-        _settings.ScreenGlowUntilUsedSeconds, _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds);
+        _settings.ScreenGlowUntilUsedSeconds, _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds,
+        _settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst);
 
     internal static string MotionName(ScreenGlowMotion motion) => motion switch
     {
@@ -264,6 +273,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             _atMostRow.Visibility = _settings.ScreenGlowUntilUsed ? Visibility.Visible : Visibility.Collapsed;
             _lengthRow.Visibility = _settings.ScreenGlowUntilUsed ? Visibility.Collapsed : Visibility.Visible;
         }
+        (_inBurst.IsChecked, _inMiniBurst.IsChecked) = (_settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst);
         _length.Value = _settings.ScreenGlowMilliseconds;
         _strength.Value = _settings.ScreenGlowIntensity;
         _filling = false;
@@ -285,6 +295,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
                 (then.Color, then.SkipOnly, then.Strength, then.Length);
             (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds) = (then.Pattern, then.Motion, then.UntilUsed, then.Fade);
             (_settings.ScreenGlowUntilUsedSeconds, _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds) = (then.AtMost, then.Speed, then.Ramp);
+            (_settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst) = (then.InBurst, then.InMiniBurst);
             Refresh();
         }
     }
@@ -295,6 +306,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             (AlertColor.DefaultGlow.ToHex(), true, WatchedSkill.DefaultBorderIntensity, WatchedSkill.DefaultBorderMilliseconds);
         (_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowUntilUsed, _settings.ScreenGlowFadeMilliseconds) = (ScreenGlowPattern.Edges, ScreenGlowMotion.Steady, false, WatchedSkill.DefaultBorderFadeMilliseconds);
         (_settings.ScreenGlowUntilUsedSeconds, _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds) = (WatchedSkill.DefaultBorderUntilUsedSeconds, WatchedSkill.DefaultBorderMotionSpeed, WatchedSkill.DefaultBorderRampMilliseconds);
+        (_settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst) = (false, false);
         Refresh();
     }
 
@@ -342,6 +354,13 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         };
         Grid.SetColumn(button, column);
         row.Children.Add(button);
+    }
+
+    private static CheckBox Chip(string text)
+    {
+        var box = new CheckBox { Content = text, Margin = new Thickness(4, 0, 0, 0) };
+        box.SetResourceReference(StyleProperty, "Chip");
+        return box;
     }
 
     private static TextBlock Value() => new() { MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };

@@ -2,6 +2,7 @@ using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Pipeline;
 using MapleOverlay.Calibration;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
@@ -129,6 +130,27 @@ public class GlowStopTests
         var thresholds = new QuickslotThresholds { ThresholdOverride = 230 };
         var cell = Assert.Single(DetectorFactory.QuickslotConfig(Profile(Template("skill-notifier-1", CellR, grey: 170)), thresholds).Cells);
         Assert.Equal(170, cell.ReadyLevel!.Value, 6);
+    }
+
+    [Fact]
+    public void A_slot_with_two_looks_becomes_one_cell_listing_both_with_their_own_ready_level()
+    {
+        var key = new ProfileKey(new PixelSize(1280, 720), "default");
+        var grid = new QuickslotGrid(1, 709, 640, 15);
+        var dark = new TemplateImageData(2, 2, Enumerable.Repeat((byte)100, 16).ToArray());
+        var bright = new TemplateImageData(2, 2, Enumerable.Repeat((byte)140, 16).ToArray());
+        QuickslotWatch[] watches =
+        [
+            new("main", new QuickslotSlot(0, 3), dark, Looks: [new("main", dark), new("alt", bright)]),
+            new("lone", new QuickslotSlot(1, 3), dark),
+        ];
+
+        var cells = DetectorFactory.QuickslotConfig(key, null, grid, watches).Cells;
+
+        var pair = cells.Single(c => c.SkillId == "main");
+        Assert.Equal(["main", "alt"], pair.Looks!.Select(l => l.SkillId));
+        Assert.Equal([100d, 140d], pair.Looks!.Select(l => l.ReadyLevel!.Value));
+        Assert.Null(cells.Single(c => c.SkillId == "lone").Looks);
     }
 
     [Fact]

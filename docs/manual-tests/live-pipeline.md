@@ -269,7 +269,23 @@ Turn on the debug view (General) and watch its "Boss fight" line.
 - [ ] App > Boss fights: set "Fight ends after" to 8 s; the debug line now says "of 8" and the fight ends about 8 s after the bar goes. It is kept after a restart.
 - [ ] Fatal: set Show to "Boss fights": the icon shows only during the fight.
 - [ ] Skill notifier, "Only in boss fights: Skills" on: outside a boss no skill alerts; a skill that came ready before the fight alerts once when the fight starts; in the fight skills alert as usual. Same with "Burst/Mini" for Burst and Mini burst, including their early warnings. With only "Screen glow" on, outside a boss the banner, sound and icon glow still go off but the screen glow doesn't, and it shows once at the fight's start. Ticking "Skills" shows "Screen glow" ticked and greyed. Switch keybind preset: each preset keeps its own three boxes.
+- [ ] Fight-start glow, all "Only in boss fights" boxes off: let a few watched skills (glow on, not "Skips only") and Burst come ready in town and wait for their glows to end. Enter a boss with no intro cutscene: as the fight starts (debug line "Boss fight: yes") each of them glows around its cell once, with no banner, sound or screen glow. A skill used before entering doesn't glow, nor one with glow off or "Skips only". Mini burst doesn't glow while Burst is ready. Using a glowing skill ends its glow. Leave, wait for the fight to end, enter again: they glow again.
+- [ ] Fight-start glow with "Only in boss fights: Skills" on: a skill that came ready before the fight alerts once at the start (banner, sound, glow), not twice. A boss with an intro cutscene: each ready skill glows once after the cutscene (the return alert), not twice.
 - [ ] Cost: with a bar on screen, the debug view's "detectors" milliseconds go up by under 1 ms.
+
+## Alternative look
+
+Needs the quickslot bar set up and a skill that changes its icon on the same slot (a stance or an upgrade), added with "+ Add skill" while it shows its normal look.
+
+- [ ] While the skill shows its other look, click "+ Alt skill", pick the skill's slot (marked "alt") and confirm. The skill page shows an "Alt" button beside Test (and "Main" on the alternative look) that switches between the two. Give the two different glow colours, a different sound and a screen glow on one only.
+- [ ] Turn "Alt skills" on beside the bar summary: the grid shows the alternative look in its slot (the main skill faint); turn it off again.
+- [ ] Use the skill in its normal look and wait for the ready flash: the main skill's banner, sound and glow colour alert, not the alternative's. Then change to the other look, use it and wait: the alternative's alerts go off instead. Repeat each a few times.
+- [ ] With "Glow until used" on both, use the skill: the glow ends, and only that look's.
+- [ ] A skill ready as one look and then reset (a cooldown reset) as the other: the first glow ends, the second look alerts.
+- [ ] Switch one look off: only the other alerts, whatever the slot shows.
+- [ ] Move the main skill to another slot ("Change slot"): the alternative follows. Remove the main skill: the alternative stays as a skill of its own.
+- [ ] Cost: the debug view's quickslot detector time with one skill and with a two-look slot (Release); write both in the 2026-12-17 alternative look row.
+- [ ] Save a debug screenshot of each look on the slot (General > Troubleshooting) and send them for the tests. Note any ready that picked the wrong look.
 
 ## Off the game screen
 
@@ -344,3 +360,13 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 - [ ] The published `MapleOverlay.exe` and the settings window show the orange "M" icon.
 
 - Burst/Mini burst banner: add two early warning times and a countdown of 5 s with the tick sound on; check each time warns once, the banner counts 5, 4, 3, 2, 1 with a tick each second, and nothing repeats until the next cooldown.
+
+## Detect character
+
+- [ ] With two characters named as in game: on a field map, press D in the quick menu; the app switches to the character on screen within about a second and a "Switched to ..." banner shows. Repeat from the ◎ button beside the picker and from a keybind set on the General page (the keybind does nothing while another window is in front, and is off until set).
+- [ ] A character the app doesn't know: the chooser opens once with the name read; pick an existing character, detect again, and no chooser opens. "Create new character" makes it and switches; "Don't ask again" changes nothing and asks no more; Cancel asks again.
+- [ ] Rename a character to something else (a class), add its in-game name in General > Character detection > Names, and detect: it switches to that character. Remove the entry and the chooser asks again.
+- [ ] At the character select screen or a loading screen: nothing changes and the banner says it couldn't read a name. With the game minimised the ◎ button says the game isn't in view.
+- [ ] Set "After a detection" to "Show nothing": detection still switches, with no banner.
+- [ ] Fatal's countdown and running summon timers keep going across a switch; no new alert for a skill that was already ready.
+- [ ] Try at 720p, 1080p and 1440p and both UI sizes, and with the expanded UI.

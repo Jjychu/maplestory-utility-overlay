@@ -14,7 +14,7 @@ internal sealed class BannersSettingsView : StackPanel
         ArgumentNullException.ThrowIfNull(card);
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(AppPagesTitle));
-        Children.Add(SettingsUi.Note("Shared by skills, summons, Burst and Mini burst. Changes save at once."));
+        Children.Add(SettingsUi.Note("Shared by skills, summons, Burst and Mini burst, and the character detection note. Changes save at once."));
         card.IsExpanded = true;
         Children.Add(card);
     }
