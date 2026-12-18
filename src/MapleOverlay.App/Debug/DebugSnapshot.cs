@@ -104,6 +104,12 @@ internal sealed record DebugSnapshot(IReadOnlyList<DebugBox> Boxes, IReadOnlyLis
         {
             lines.Add(string.Create(inv,
                 $"{controller.Pipeline.FramesProcessed} frames, {controller.Pipeline.AverageMilliseconds:0.0} ms per frame"));
+            var perDetector = controller.Pipeline.DetectorAverages;
+            if (perDetector.Count > 0)
+            {
+                lines.Add("Detectors: " + string.Join(", ",
+                    perDetector.Select(d => string.Create(inv, $"{d.Id} {d.Milliseconds:0.00} ms"))));
+            }
         }
         if (capture is { FramesDelivered: > 0 })
         {

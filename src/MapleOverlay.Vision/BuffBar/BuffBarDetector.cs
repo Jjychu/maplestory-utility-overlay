@@ -165,10 +165,11 @@ public sealed class BuffBarDetector : IDetector
                     }
                 }
             }
-            if (!found && !tracked.Present && tracked.LastPosition.Count == 0
+            if (!found && (!tracked.Present || tracked.Held) && tracked.LastPosition.Count == 0
                 && (_frameNumber - 1 + i) % _options.AbsentSearchEveryFrames != 0)
             {
-                // Not showing, and not this buff's turn to be looked for: nothing changes this frame.
+                // Not showing (or held under a cover), and not this buff's turn to be looked for: nothing changes this
+                // frame. A cover over the bar used to search for every held buff, and count the icons, on every frame.
                 matches[i] = _lastMatches.Count == _tracked.Length ? _lastMatches[i] : NoMatch(tracked);
                 continue;
             }
@@ -193,9 +194,11 @@ public sealed class BuffBarDetector : IDetector
             if (!found && tracked.Present && Covered(tracked.Region!, tracked.Template.Width, pixels, frame))
             {
                 tracked.Misses = 0; // hidden, not gone
+                tracked.Held = true;
             }
             else
             {
+                tracked.Held = false;
                 Update(tracked, found, frame.Timestamp, events);
             }
             ReadCountdown(tracked, found ? best : null, pixels, frame, events);
@@ -388,6 +391,9 @@ public sealed class BuffBarDetector : IDetector
         public Region? Region { get; set; }
 
         public bool Present { get; set; }
+
+        /// <summary>Showing, but its area was covered when it was last looked for, so it is kept rather than counted gone.</summary>
+        public bool Held { get; set; }
 
         public int Hits { get; set; }
 

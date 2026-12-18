@@ -27,15 +27,26 @@ public sealed class CountdownReader
     /// </summary>
     private const float CentreTolerance = 2.25f;
 
+    /// <summary>
+    /// Yellowness from which a pixel counts as part of a digit when deciding whether the number may have changed. The
+    /// digits' fill reads about 0.9; what moves behind or around them (a cooldown's dimming, the game world behind a
+    /// buff icon) rarely gets this yellow, so those frames reuse the last result instead of searching again.
+    /// </summary>
+    private const float DigitLevel = 0.5f;
+
     private static readonly ConcurrentDictionary<int, ScaledGlyphs> Cache = new();
 
     /// <summary>How many pixels past each side of an icon of this size <see cref="Read"/> looks.</summary>
     internal static int SideReach(int iconSize) => (int)Math.Ceiling(2 * (iconSize / (float)CountdownGlyphs.BaseIconSize));
 
     private float[] _map = [];
-    private float[] _previous = [];
+    private bool[] _digits = [];
+    private bool[] _previousDigits = [];
     private (int Size, int Width, int Height) _previousShape;
     private TimeSpan? _result;
+
+    /// <summary>How many times the digits were searched for (frames whose digit pixels changed). For tests.</summary>
+    internal int Searches { get; private set; }
 
     /// <summary>Reads the countdown of the icon whose top-left corner is at (<paramref name="iconX"/>, <paramref name="iconY"/>).</summary>
     public TimeSpan? Read(
@@ -60,25 +71,29 @@ public sealed class CountdownReader
         if (_map.Length != width * height)
         {
             _map = new float[width * height];
-            _previous = new float[width * height];
+            _digits = new bool[width * height];
+            _previousDigits = new bool[width * height];
             _previousShape = default;
         }
-        LoadYellowness(bgra, stride, left, top, width, height, _map);
+        LoadYellowness(bgra, stride, left, top, width, height, _map, _digits);
 
-        // The number changes once a second: most frames are the same pixels as the last one.
-        if (_previousShape == (iconSize, width, height) && _map.AsSpan().SequenceEqual(_previous))
+        // The number changes once a second: on most frames its yellow pixels are the same as on the last one, even
+        // while other pixels change (a cooldown's dimming moves on every frame). The search is the expensive part
+        // (about 11 ms at a 60 px icon), so it runs only when the digit pixels changed.
+        if (_previousShape == (iconSize, width, height) && _digits.AsSpan().SequenceEqual(_previousDigits))
         {
             return _result;
         }
-        _map.CopyTo(_previous, 0);
+        _digits.CopyTo(_previousDigits, 0);
         _previousShape = (iconSize, width, height);
+        Searches++;
         _result = Parse(Find(glyphs, _map, width, height), iconX - left + iconSize / 2f, scale);
         return _result;
     }
 
     /// <summary>0 for anything that isn't yellow, up to 1 for the digits' fill colour.</summary>
     private static void LoadYellowness(
-        ReadOnlySpan<byte> bgra, int stride, int x0, int y0, int width, int height, Span<float> map)
+        ReadOnlySpan<byte> bgra, int stride, int x0, int y0, int width, int height, Span<float> map, Span<bool> digits)
     {
         for (var y = 0; y < height; y++)
         {
@@ -87,7 +102,9 @@ public sealed class CountdownReader
             {
                 var i = x * 4;
                 var yellow = Math.Min(row[i + 1], row[i + 2]) - row[i];
-                map[y * width + x] = Math.Clamp(yellow / 235f, 0f, 1f);
+                var value = Math.Clamp(yellow / 235f, 0f, 1f);
+                map[y * width + x] = value;
+                digits[y * width + x] = value >= DigitLevel;
             }
         }
     }

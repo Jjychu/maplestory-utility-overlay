@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="MapleOverlay.Vision.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MapleOverlay.Core\MapleOverlay.Core.csproj" />
   </ItemGroup>
 

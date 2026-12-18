@@ -82,4 +82,26 @@ public class DetectionPipelineTests
         Assert.Contains("other listeners", line);
         Assert.Contains("3 more slow frames", line);
     }
+
+    [Fact]
+    public void Each_current_detector_has_its_own_average_time_in_run_order()
+    {
+        var pipeline = new DetectionPipeline(new RecordingEvents());
+        pipeline.SetDetectors([
+            new FakeDetector("slow", (_, _) => Thread.Sleep(20)),
+            new FakeDetector("quick"),
+        ]);
+        Assert.Empty(pipeline.DetectorAverages);
+
+        pipeline.OnFrame(Frames.Blank());
+        pipeline.OnFrame(Frames.Blank());
+
+        var averages = pipeline.DetectorAverages;
+        Assert.Equal(["slow", "quick"], averages.Select(a => a.Id));
+        Assert.InRange(averages[0].Milliseconds, 15, 5000);
+        Assert.True(averages[1].Milliseconds < averages[0].Milliseconds);
+
+        pipeline.SetDetectors([new FakeDetector("other")]);
+        Assert.Empty(pipeline.DetectorAverages); // a detector no longer running is left out
+    }
 }

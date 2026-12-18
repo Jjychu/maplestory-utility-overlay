@@ -165,6 +165,39 @@ public class CountdownReaderTests
         Assert.Equal(TimeSpan.FromSeconds(22), Read(second));
     }
 
+    [Fact]
+    public void Pixels_that_change_around_unchanged_digits_reuse_the_last_reading()
+    {
+        // A summon countdown at 1440p (screenshot 09, "29" at 2004,154). A cooldown's dimming, or the game world behind
+        // a buff icon, changes pixels on every frame without changing the number.
+        var frame = GoldenFrames.Load(ScreenshotName("09"));
+        var pixels = frame.Pixels.ToArray();
+        var reader = new CountdownReader();
+        TimeSpan? Read(byte[] bgra) => reader.Read(bgra, frame.Stride, frame.Width, frame.Height, 2004, 154, 64);
+
+        Assert.Equal(TimeSpan.FromSeconds(29), Read(pixels));
+        Assert.Equal(1, reader.Searches);
+
+        var dimmed = (byte[])pixels.Clone();
+        for (var y = 140; y < 230; y++)
+        {
+            for (var x = 1990; x < 2080; x++)
+            {
+                var i = y * frame.Stride + x * 4;
+                if (Math.Min(dimmed[i + 1], dimmed[i + 2]) - dimmed[i] < 0.5f * 235)
+                {
+                    dimmed[i] = (byte)(dimmed[i] / 2); dimmed[i + 1] = (byte)(dimmed[i + 1] / 2); dimmed[i + 2] = (byte)(dimmed[i + 2] / 2);
+                }
+            }
+        }
+        Assert.Equal(TimeSpan.FromSeconds(29), Read(dimmed));
+        Assert.Equal(1, reader.Searches);
+
+        var other = GoldenFrames.Load(ScreenshotName("09"));
+        Assert.Equal(TimeSpan.FromSeconds(8), reader.Read(other.Pixels.Span, other.Stride, other.Width, other.Height, 2068, 154, 64));
+        Assert.Equal(2, reader.Searches); // other digits: searched again
+    }
+
     internal static string ScreenshotName(string number) =>
         Path.GetFileName(Directory.GetFiles(Path.GetDirectoryName(RepoFiles.Screenshot("x.png"))!, number + "_*.png").Single());
 
