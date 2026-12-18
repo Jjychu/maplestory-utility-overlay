@@ -580,12 +580,11 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
-    public void A_timed_glow_lasts_the_set_time_unless_recast_first()
+    public void A_glow_lasts_the_max_duration_unless_recast_first()
     {
         Start();
         Enable(Janus);
         Pick(Janus);
-        Find(Janus).GlowMode = "timed";
         Find(Janus).GlowSeconds = 8;
 
         Read(Janus, 10, 116);
@@ -595,16 +594,16 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
-    public void An_untimed_glow_ends_at_the_most_time_set()
+    public void Older_files_carry_the_at_most_or_the_set_time_over_as_the_max_duration()
     {
-        Start();
-        Enable(Janus);
-        Pick(Janus);
-        Find(Janus).GlowLimitSeconds = 12;
+        T Load<T>(string json) => System.Text.Json.JsonSerializer.Deserialize<T>(json, SettingsJson.Options)!;
 
-        Read(Janus, 10, 116);
-
-        Assert.Equal([(TimeSpan?)TimeSpan.FromSeconds(12)], _alerts.GlowLengths);
+        Assert.Equal(12, Load<Summon>("""{ "glowTimed": false, "glowLimitSeconds": 12, "glowSeconds": 30 }""").GlowSeconds);
+        Assert.Equal(30, Load<Summon>("""{ "glowTimed": true, "glowLimitSeconds": 12, "glowSeconds": 30 }""").GlowSeconds);
+        Assert.Equal(Summon.DefaultGlowSeconds, Load<Summon>("{}").GlowSeconds);
+        var saved = System.Text.Json.JsonSerializer.Serialize(Load<Summon>("""{ "glowLimitSeconds": 12 }"""), SettingsJson.Options);
+        Assert.DoesNotContain("glowLimitSeconds", saved, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("glowTimed", saved, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

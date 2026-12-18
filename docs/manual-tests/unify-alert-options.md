@@ -18,8 +18,11 @@ Not yet run in game. Brief: [../briefs/unify-alert-options.md](../briefs/unify-a
 - [ ] A skill's screen glow stays until you use the skill, or the max duration if you don't. Using the skill ends it.
 - [ ] A skill's early-warning screen glow still has its own Length.
 
+- [ ] A summon's Glow tab has "When" and one "Max duration" (no "Lasts", "At most" or "Length"). The glow stays until you recast (Each warning) or use the skill (Off CD), or stops after the max duration.
+
 ## Saved settings
 
+- [ ] A summon set to Until recast with At most 12 s shows Max duration 12 s after updating; one set to Set time 30 s shows 30 s.
 - [ ] Before updating, set one skill's glow to Until used with At most 20 s: after updating its Max duration shows 20 s.
 - [ ] Before updating, set one skill's screen glow to Until used with At most 20 s, and another to Set time 2 s. After updating: the first shows Max duration 20 s, the second 2 s.
 - [ ] A summon with a screen glow set before updating shows the same pattern, motion, colour, strength, length and fade, with Speed 100 % and Time 3.0 s.

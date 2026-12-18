@@ -47,7 +47,7 @@ public sealed class SlotPicture
 }
 
 /// <summary>One summon the player can be warned about, and how. Its icon is calibrated under <see cref="Id"/>.</summary>
-public sealed class Summon : ISoundChoice, IGlowColorChoice
+public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Serialization.IJsonOnDeserialized
 {
     /// <summary>Below zero: that long after the summon ran out, if it wasn't recast.</summary>
     public const int MinWarnSeconds = -30;
@@ -58,11 +58,10 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     public const int DefaultWarnSeconds = 10;
     public const int DefaultExtraWarnSeconds = 20;
     public const int MaxExtraWarnings = 3;
-    public const int DefaultGlowSeconds = 15;
+    public const int DefaultGlowSeconds = 10;
 
     /// <summary>No glow outlasts this, whatever ends it.</summary>
     public const int MaxGlowSeconds = 60;
-    public const int DefaultGlowLimitSeconds = 10;
     public const int MaxNameLength = 40;
 
     private string _id = "";
@@ -81,9 +80,9 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     private bool _isMissing;
     private TemplateImageData? _icon;
     private bool _glowWhenReady;
-    private bool _glowTimed;
     private int _glowSeconds = DefaultGlowSeconds;
-    private int _glowLimitSeconds = DefaultGlowLimitSeconds;
+    private bool _legacyGlowTimed;
+    private int? _legacyGlowLimitSeconds;
     private bool _repeatUntilRecast;
     private int _repeatSeconds = DefaultRepeatSeconds;
     private int _countdownSeconds;
@@ -481,59 +480,41 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         get => _glowWhenReady;
         set
         {
-            if (Set(ref _glowWhenReady, value))
-            {
-                RaiseGlowMode();
-            }
+            Set(ref _glowWhenReady, value);
         }
     }
 
     /// <summary>
-    /// The glow also ends after <see cref="GlowSeconds"/>: without a recast for a warning's glow, or without the skill
-    /// being used for the glow that starts when it comes off cooldown (<see cref="GlowWhenReady"/>).
+    /// The glow's max duration, 1-60 s: it stays until the summon is recast (or, with <see cref="GlowWhenReady"/>, until
+    /// the skill is used) and stops after this long at the latest, in case that was not seen.
     /// </summary>
-    public bool GlowTimed
-    {
-        get => _glowTimed;
-        set
-        {
-            if (Set(ref _glowTimed, value))
-            {
-                RaiseGlowMode();
-            }
-        }
-    }
-
     public int GlowSeconds
     {
         get => _glowSeconds;
         set => Set(ref _glowSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
     }
 
-    /// <summary>
-    /// "At most": a glow that waits for a recast or for the skill to be used (not a set time) ends after this long
-    /// if that was not seen.
-    /// </summary>
+    // Older files had "Until recast" / "Until used" with an "At most" limit, or "Set time" with a length. They are one
+    // max duration now (GlowSeconds): read here, folded into it once the summon is loaded, never written again.
+    public bool GlowTimed
+    {
+        set => _legacyGlowTimed = value;
+    }
+
     public int GlowLimitSeconds
     {
-        get => _glowLimitSeconds;
-        set => Set(ref _glowLimitSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
+        set => _legacyGlowLimitSeconds = value;
     }
 
-    /// <summary>What the "Glow when" box binds to: <c>recast</c>, <c>timed</c> or <c>ready</c>.</summary>
-    [JsonIgnore]
-    public string GlowMode
+    void System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
     {
-        get => GlowWhenReady ? "ready" : GlowTimed ? "timed" : "recast";
-        set
+        if (!_legacyGlowTimed && _legacyGlowLimitSeconds is { } limit)
         {
-            GlowTimed = value == "timed";
-            GlowWhenReady = value == "ready";
+            GlowSeconds = limit;
         }
+        _legacyGlowTimed = false;
+        _legacyGlowLimitSeconds = null;
     }
-
-    [JsonIgnore]
-    public bool UsesGlowSeconds => GlowMode == "timed";
 
     public SlotPicture? Picture
     {
@@ -643,9 +624,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         Picture = from.Picture;
         Slot = from.Slot;
         GlowWhenReady = from.GlowWhenReady;
-        GlowTimed = from.GlowTimed;
         GlowSeconds = from.GlowSeconds;
-        GlowLimitSeconds = from.GlowLimitSeconds;
         OnlyInBossFights = from.OnlyInBossFights;
         RepeatUntilRecast = from.RepeatUntilRecast;
         RepeatSeconds = from.RepeatSeconds;
@@ -687,9 +666,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         GlowStyle = GlowStyle,
         Slot = Slot,
         GlowWhenReady = GlowWhenReady,
-        GlowTimed = GlowTimed,
         GlowSeconds = GlowSeconds,
-        GlowLimitSeconds = GlowLimitSeconds,
         OnlyInBossFights = OnlyInBossFights,
         RepeatUntilRecast = RepeatUntilRecast,
         RepeatSeconds = RepeatSeconds,
@@ -708,12 +685,6 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
         TickSoundVolume = TickSoundVolume,
         Picture = Picture,
     };
-
-    private void RaiseGlowMode()
-    {
-        Raise(nameof(GlowMode));
-        Raise(nameof(UsesGlowSeconds));
-    }
 
     private void OnWarningsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -734,8 +705,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice
     /// <summary>True for changes to shown-only values, which need no saving.</summary>
     internal static bool IsShownOnly(string? property) =>
         property is nameof(Status) or nameof(IsMissing) or nameof(Icon) or nameof(CanAddWarning)
-            or nameof(CanToggleGlow) or nameof(GlowOptionsOn)
-            or nameof(GlowMode) or nameof(UsesGlowSeconds);
+            or nameof(CanToggleGlow) or nameof(GlowOptionsOn);
 
     private bool Set<T>(ref T field, T value, bool saved = true, [CallerMemberName] string? name = null)
     {

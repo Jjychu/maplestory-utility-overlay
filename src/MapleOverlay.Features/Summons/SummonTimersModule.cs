@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.Summons;
 /// countdown read on the summon's buff icon (<see cref="BuffTimerRead"/>). Each warning time warns once per cast:
 /// banner and sound and, with a quickslot picked, a glow. The glow either starts at a warning and lasts until the
 /// summon is recast, or (<see cref="Summon.GlowWhenReady"/>) starts at the slot's <see cref="SkillReady"/> and lasts
-/// until <see cref="SkillUsed"/>; at most the summon's "At most" time (<see cref="Summon.GlowLimitSeconds"/>) either way. The number going up means a recast, and so
+/// until <see cref="SkillUsed"/>; at most the summon's max duration (<see cref="Summon.GlowSeconds"/>) either way. The number going up means a recast, and so
 /// does the icon showing again once the time is out. Under 5 seconds and after the end the icon has no number, so the
 /// time is counted on from the last one read; an icon that goes away well before that was dismissed and warns no more.
 /// While the quickslot bar is hidden (a cutscene) the quickslot glow pauses and comes back for the time it had left
@@ -359,8 +359,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         if (Settings.Find(evt.SkillId) is { Enabled: true, Glow: true, GlowWhenReady: true } summon && !Waits(summon))
         {
             // Until the skill is used, unless a time was set.
-            Glow(summon, summon.GlowTimed ? TimeSpan.FromSeconds(summon.GlowSeconds)
-                : TimeSpan.FromSeconds(summon.GlowLimitSeconds), evt.Timestamp);
+            Glow(summon, TimeSpan.FromSeconds(summon.GlowSeconds), evt.Timestamp);
         }
     }
 
@@ -399,9 +398,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         // A test glow has no recast to end it, so it gets the usual length.
         if (summon.Glow && (timestamp is null || !summon.GlowWhenReady))
         {
-            // Timed: its own length, on a test too.
-            Glow(summon, summon.UsesGlowSeconds ? TimeSpan.FromSeconds(summon.GlowSeconds)
-                : timestamp is null ? null : TimeSpan.FromSeconds(summon.GlowLimitSeconds), timestamp);
+            Glow(summon, timestamp is null ? null : TimeSpan.FromSeconds(summon.GlowSeconds), timestamp);
         }
         if (summon.BorderGlow)
         {

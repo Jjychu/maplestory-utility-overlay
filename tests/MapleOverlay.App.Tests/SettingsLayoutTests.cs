@@ -228,7 +228,7 @@ public class SettingsLayoutTests
             view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
             view.UpdateLayout();
 
-            foreach (var pair in new[] { ("Each warning", "Off CD"), ("Until recast", "Set time") })
+            foreach (var pair in new[] { ("Each warning", "Off CD") })
             {
                 var first = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item1) && NotCollapsed(b));
                 var second = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item2) && NotCollapsed(b));
