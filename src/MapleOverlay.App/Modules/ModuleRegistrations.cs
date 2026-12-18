@@ -9,5 +9,6 @@ internal static class ModuleRegistrations
         registry.Register(new MapleOverlay.Features.Fatal.FatalModule());
         registry.Register(new MapleOverlay.Features.SkillNotifier.SkillNotifierModule());
         registry.Register(new MapleOverlay.Features.Summons.SummonTimersModule());
+        registry.Register(new MapleOverlay.Features.BossBind.BossBindModule());
     }
 }

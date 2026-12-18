@@ -47,6 +47,11 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The character detection note's banner: its own spot (edit layout) and fixed time and size, no settings.</summary>
     public IBannerService CharacterBanner => _characterBanner ?? Banner;
 
+    private IBannerService? _bossBindBanner;
+
+    /// <summary>The boss bind warning's banner: its own spot (edit layout) and fixed time and size, no settings.</summary>
+    public IBannerService BossBindBanner => _bossBindBanner ?? Banner;
+
     public IFlashService Flash { get; } = flash ?? throw new ArgumentNullException(nameof(flash));
 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
@@ -93,6 +98,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The character detection banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
     public IEditLayoutItem? CharacterBannerEditItem { get; private init; }
 
+    /// <summary>The boss bind banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
+    public IEditLayoutItem? BossBindBannerEditItem { get; private init; }
+
     /// <summary>The burst and mini burst banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
     public IEditLayoutItem? BurstBannerEditItem { get; private init; }
 
@@ -121,6 +129,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         // Low in the middle, clear of the others, until dragged.
         var characterPosition = new BannerPosition(
             settings, layout, BannerPosition.CharacterLayoutKey, BannerPlacement.BottomCenter, BannerKind.Character);
+        // Above the middle, clear of the others, until dragged.
+        var bossBindPosition = new BannerPosition(
+            settings, layout, BannerPosition.BossBindLayoutKey, BannerPlacement.TopCenter, BannerKind.BossBind);
         // First load after banners got settings per source: the summon and burst banners start from the shared values.
         var saved = settings.Get<AlertSettings>();
         var split = saved.SplitBannerSources();
@@ -150,9 +161,11 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             SummonBannerEditItem = new BannerEditItem(summonPosition, "Summon banner", "Summon ending"),
             BurstBannerEditItem = new BannerEditItem(burstPosition, "Burst banner", "Burst ready"),
             CharacterBannerEditItem = new BannerEditItem(characterPosition, "Character detection banner", "Switched to your character"),
+            BossBindBannerEditItem = new BannerEditItem(bossBindPosition, "Boss bind banner", "Boss bind ending in 3s"),
         };
         services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus, BannerKind.Burst);
         services._characterBanner = new BannerService(settings, Area, dispatcher, characterPosition, gameFocus, BannerKind.Character);
+        services._bossBindBanner = new BannerService(settings, Area, dispatcher, bossBindPosition, gameFocus, BannerKind.BossBind);
         services._summonBanner = new BannerService(settings, Area, dispatcher, summonPosition, gameFocus, BannerKind.Summon);
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;

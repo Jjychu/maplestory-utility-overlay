@@ -174,3 +174,27 @@ public class PixelConversionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => PixelConversion.ToPixels(1, double.NaN));
     }
 }
+
+public class OffByDefaultModuleTests
+{
+    [Fact]
+    public void The_boss_bind_module_starts_off_and_stays_on_once_turned_on()
+    {
+        var section = new InMemorySettingsSection(ModuleEnablement.SectionKey);
+        var enablement = new ModuleEnablement(section);
+
+        Assert.False(enablement.IsEnabled("boss-bind"));
+        Assert.True(enablement.IsEnabled("fatal"));
+
+        enablement.SetEnabled("boss-bind", true);
+        enablement.SetEnabled("boss-bind", true);
+        Assert.True(enablement.IsEnabled("boss-bind"));
+        Assert.Equal(new[] { "boss-bind" }, section.Get<ModuleEnablement.ModuleStates>().Enabled);
+        Assert.Empty(section.Get<ModuleEnablement.ModuleStates>().Disabled);
+        Assert.Equal(1, section.SaveCount);
+
+        enablement.SetEnabled("boss-bind", false);
+        Assert.False(enablement.IsEnabled("boss-bind"));
+        Assert.Empty(section.Get<ModuleEnablement.ModuleStates>().Enabled);
+    }
+}

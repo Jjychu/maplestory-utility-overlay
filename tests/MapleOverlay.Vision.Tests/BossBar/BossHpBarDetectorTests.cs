@@ -61,7 +61,7 @@ public class BossHpBarDetectorTests
         foreach (var path in Directory.GetFiles(FixtureDir(), "*.png"))
         {
             var name = Path.GetFileName(path);
-            if (name.Contains("_boss-bar", StringComparison.Ordinal))
+            if (name.Contains("_boss-bar", StringComparison.Ordinal) || name.Contains("_boss-bind", StringComparison.Ordinal))
             {
                 continue;
             }

@@ -1,0 +1,334 @@
+using System.Collections.ObjectModel;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.Core.Events;
+using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.BossBind;
+using MapleOverlay.TestSupport;
+
+namespace MapleOverlay.Features.Tests.BossBind;
+
+public class BossBindModuleTests
+{
+    private readonly FakeClock _clock = new(TimeSpan.FromSeconds(100));
+    private readonly ManualUiDispatcher _dispatcher = new();
+    private readonly EventBus _bus;
+    private readonly ManualTicker _ticker = new();
+    private readonly FakeAlertServices _alerts = new();
+    private readonly InMemorySettingsSection _section = new("boss-bind");
+    private readonly BossBindSettings _settings = new();
+    private readonly BossBindModule _module;
+
+    public BossBindModuleTests()
+    {
+        _bus = new EventBus(_dispatcher);
+        _module = new BossBindModule(_settings, () => _ticker);
+    }
+
+    [Fact]
+    public void Asks_for_the_bind_icon_to_be_boxed_anywhere_and_needs_no_region()
+    {
+        var requirements = _module.CalibrationRequirements;
+
+        Assert.Equal("boss-bind", _module.Id);
+        Assert.Empty(requirements.Regions);
+        var icon = Assert.Single(requirements.Icons);
+        Assert.Equal(BossBindModule.IconId, icon.IconId);
+        Assert.True(icon.Anywhere);
+        Assert.False(icon.IsOptional);
+    }
+
+    [Fact]
+    public void Alerts_once_at_each_early_warning_time_with_all_three_alerts()
+    {
+        Start(warn: [10, 3]);
+        Bind(remaining: 20);
+
+        _clock.AdvanceSeconds(9.9); // 10.1 s left by the estimate (the number read)
+        Tick();
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(0.2);
+        Tick();
+        Tick();
+        Assert.Equal(["Boss bind ending in 10s"], _alerts.BossBindBanner.Banners);
+        Assert.Equal(1, _alerts.Sounds);
+        Assert.Single(_alerts.Borders);
+
+        _clock.AdvanceSeconds(7);
+        Tick();
+        Assert.Equal(["Boss bind ending in 10s", "Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+        Assert.Equal(2, _alerts.Sounds);
+        Assert.Equal(2, _alerts.Borders.Count);
+    }
+
+    [Fact]
+    public void Alerts_when_the_time_runs_out_and_not_again_when_the_icon_goes()
+    {
+        Start(warn: [3]);
+        Bind(remaining: 5); // ends 5 s on
+
+        _clock.AdvanceSeconds(5);
+        Tick();
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+
+        // The icon still shows (the number is gone while it flashes): the end comes once the estimate is a little past.
+        _clock.AdvanceSeconds(1.6);
+        Tick();
+        Assert.Equal(["Boss bind ending in 3s", "Boss bind ended"], _alerts.BossBindBanner.Banners);
+
+        Publish(new BossBindEnded(_clock.Now));
+        Assert.Equal(2, _alerts.BossBindBanner.Banners.Count);
+    }
+
+    [Fact]
+    public void The_number_going_before_the_end_does_not_alert_the_end_early()
+    {
+        // The last number (2) is read, then the number is gone while the icon flashes: nothing alerts the end until the
+        // icon goes, or the estimate is well past.
+        Start(warn: [3]);
+        Bind(remaining: 2); // ends 2 s on
+        _clock.AdvanceSeconds(1);
+        Tick();
+        Assert.Empty(_alerts.BossBindBanner.Banners); // 3 is past at the first read: skipped, not alerted late
+
+        _clock.AdvanceSeconds(1.5); // 0.5 s past the estimate
+        Tick();
+        _clock.AdvanceSeconds(0.5); // 1 s past it
+        Tick();
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+
+        Publish(new BossBindEnded(_clock.Now));
+        Assert.Equal(["Boss bind ended"], _alerts.BossBindBanner.Banners);
+    }
+
+    [Fact]
+    public void The_icon_going_early_alerts_the_end_but_a_lost_bar_does_not()
+    {
+        Start(warn: []);
+        Bind(remaining: 20);
+        Publish(new BossBindEnded(_clock.Now));
+        Assert.Equal(["Boss bind ended"], _alerts.BossBindBanner.Banners);
+
+        Bind(remaining: 20);
+        Publish(new BossBindEnded(_clock.Now, BarLost: true));
+        Assert.Single(_alerts.BossBindBanner.Banners);
+    }
+
+    [Fact]
+    public void The_end_can_be_left_out()
+    {
+        Start(warn: [3]);
+        _settings.AlertAtEnd = false;
+        Bind(remaining: 5);
+
+        _clock.AdvanceSeconds(8);
+        Tick();
+        Publish(new BossBindEnded(_clock.Now));
+
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+    }
+
+    [Fact]
+    public void A_warning_already_past_at_the_first_read_is_skipped_not_alerted_late()
+    {
+        Start(warn: [10, 3]);
+
+        Bind(remaining: 5);
+        Tick();
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(3.2);
+        Tick();
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+    }
+
+    [Fact]
+    public void A_later_read_corrects_the_end_time()
+    {
+        Start(warn: [3]);
+        Bind(remaining: 10);
+
+        _clock.AdvanceSeconds(3);
+        Publish(new BossBindTimerRead(TimeSpan.FromSeconds(9), _clock.Now)); // the bind was refreshed to nearly its full length
+        _clock.AdvanceSeconds(5);
+        Tick();
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(2.1);
+        Tick();
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+    }
+
+    [Fact]
+    public void Each_alert_has_its_own_switch()
+    {
+        Start(warn: [3]);
+        _settings.ShowBanner = false;
+        _settings.ScreenGlow = false;
+        Bind(remaining: 5);
+
+        _clock.AdvanceSeconds(3.2);
+        Tick();
+
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+        Assert.Empty(_alerts.Borders);
+        Assert.Equal(1, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void The_sound_and_glow_use_the_chosen_file_volume_and_colour()
+    {
+        Start(warn: [3]);
+        _settings.SoundPath = "bind.wav";
+        _settings.SoundVolume = 0.8;
+        _settings.GlowColor = "#112233";
+        Bind(remaining: 5);
+
+        _clock.AdvanceSeconds(3.2);
+        Tick();
+
+        Assert.Equal(("bind.wav", 0.8), Assert.Single(_alerts.PlayedSounds));
+        Assert.Equal("#112233", Assert.Single(_alerts.Borders).Color.ToHex());
+    }
+
+    [Fact]
+    public void A_fight_ending_or_detection_pausing_forgets_the_bind()
+    {
+        Start(warn: [3]);
+        Bind(remaining: 5);
+        Publish(new BossFightEnded(_clock.Now));
+        _clock.AdvanceSeconds(10);
+        Tick();
+        Publish(new BossBindEnded(_clock.Now));
+
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+        Assert.False(_module.BindShowing);
+    }
+
+    [Fact]
+    public void Stopped_it_alerts_nothing()
+    {
+        Start(warn: [3]);
+        Bind(remaining: 5);
+        _module.Stop();
+
+        Publish(new BossBindEnded(_clock.Now));
+
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+        Assert.False(_ticker.IsRunning);
+    }
+
+    [Fact]
+    public void Test_shows_the_alerts_that_are_on()
+    {
+        Start(warn: [3]);
+        _settings.PlaySound = false;
+
+        _module.Test();
+
+        Assert.Single(_alerts.BossBindBanner.Banners);
+        Assert.Single(_alerts.Borders);
+        Assert.Equal(0, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void Settings_default_to_a_3_second_warning_with_every_alert_on_and_save_globally()
+    {
+        var fresh = new BossBindSettings();
+        Assert.Equal([3], fresh.WarnSeconds);
+        Assert.True(fresh.ShowBanner && fresh.PlaySound && fresh.ScreenGlow && fresh.AlertAtEnd);
+
+        Start(warn: [3]);
+        _settings.AddWarning(8);
+
+        var saved = _section.Get<BossBindSettings>();
+        Assert.Equal([8, 3], saved.WarnSeconds);
+    }
+
+    [Fact]
+    public void Times_are_kept_sorted_in_range_and_at_most_four()
+    {
+        var settings = new BossBindSettings { WarnSeconds = new ObservableCollection<int>([2, 0, 99, 5, 5, 30, 1, 4]) };
+
+        Assert.Equal([30, 5, 4, 2], settings.WarnSeconds);
+        Assert.False(settings.AddWarning(10));
+        Assert.True(settings.RemoveWarning(5));
+        Assert.True(settings.AddWarning(10));
+        Assert.False(settings.AddWarning(10));
+        Assert.Equal([30, 10, 4, 2], settings.WarnSeconds);
+    }
+
+    [Fact]
+    public void A_bad_colour_loads_as_the_default()
+    {
+        var settings = new BossBindSettings { GlowColor = "nope" };
+
+        Assert.Equal(BossBindSettings.DefaultGlowColor, settings.GlowColor);
+    }
+
+    private void Start(int[] warn)
+    {
+        var section = new InMemorySettingsSection("boss-bind");
+        section.Set(new BossBindSettings { WarnSeconds = new ObservableCollection<int>(warn) });
+        _module.Initialize(new TestContext(_bus, _clock, _section.Seed(section.Get<BossBindSettings>()), _alerts));
+        _module.Start();
+    }
+
+    // A bind showing with this much time read on its icon, now.
+    private void Bind(int remaining)
+    {
+        Publish(new BossBindAppeared(_clock.Now));
+        Publish(new BossBindTimerRead(TimeSpan.FromSeconds(remaining), _clock.Now));
+    }
+
+    private void Publish(IOverlayEvent evt)
+    {
+        _bus.Publish(evt);
+        _dispatcher.RunPending();
+    }
+
+    private void Tick() => _ticker.Fire();
+
+    private sealed class TestContext(IEventSubscriber events, IClock clock, ISettingsSection settings, FakeAlertServices alerts) : IModuleContext
+    {
+        public IEventSubscriber Events { get; } = events;
+
+        public IClock Clock { get; } = clock;
+
+        public ISettingsSection Settings { get; } = settings;
+
+        public IAlertServices Alerts { get; } = alerts;
+
+        public ITemplateImages TemplateImages { get; } = new FakeTemplateImages();
+    }
+
+    private sealed class ManualTicker : IBindTicker
+    {
+        private Action? _onTick;
+
+        public bool IsRunning => _onTick is not null;
+
+        public IDisposable Start(Action onTick)
+        {
+            _onTick = onTick;
+            return new Stopper(this);
+        }
+
+        public void Fire() => _onTick?.Invoke();
+
+        private sealed class Stopper(ManualTicker owner) : IDisposable
+        {
+            public void Dispose() => owner._onTick = null;
+        }
+    }
+}
+
+internal static class SectionExtensions
+{
+    public static InMemorySettingsSection Seed(this InMemorySettingsSection section, BossBindSettings settings)
+    {
+        section.Set(settings);
+        return section;
+    }
+}

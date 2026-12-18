@@ -1,0 +1,37 @@
+# Manual test checklist: Boss Bind
+
+Run in game by the maintainer at 720p on 2026-12-18 (placement, timing, end alert, movable banner and the At the end tag looked right; the checkboxes below were not ticked one by one, and of the minimap case only the one direction was tried: an icon calibrated without the map over it, against the map covering its top, with no result recorded; other game sizes not checked). The detector was built and checked on the maintainer's 720p frames (see [../briefs/boss-bind-detection.md](../briefs/boss-bind-detection.md)). Run in the real game, windowed or borderless, with a character that can bind the boss. Turn on **Debug view** (General > Troubleshooting): it draws the "boss bind search" box.
+
+Record the result of each line (pass / fail / notes), and note the game size and UI size.
+
+## Setup
+
+- [ ] Boss Bind is listed in the Features group, directly under Summons, with its own switch.
+- [ ] Edit layout shows a "Boss bind banner" placeholder; drag it, and the alert banner appears there.
+
+- [ ] Boss Bind starts off in the sidebar. Turn it on: Home or the calibration checklist asks for the **Bind icon**.
+- [ ] Calibrate: while you have the boss bound, box the bind icon under the boss HP bar (leave the number out of the box or not; note which works). The icon is saved and the page's "isn't calibrated" warning goes away.
+- [ ] The debug view's "boss bind search" box covers the place the icon shows (note where it really is against the box).
+
+## Detection
+
+- [ ] Bind the boss: within about half a second the debug view shows the icon matched, and the page's Test alerts look right.
+- [ ] The number on the icon is read (the debug view shows the bind's time left); it goes at 2 and the icon flashes: note whether the end alert comes with the end of the flash, and whether the flash ever makes the bind show as ended early (a second "appeared").
+- [ ] Early warning (default 3 s): one banner, sound and screen glow about 3 s before the bind ends (the number is read as "at least that many seconds left", so it should come when the 2 shows). Note how many tenths of a second early or late.
+- [ ] **Minimap over the icon (720p):** open the map window so its title bar covers the top of the bind icon (as in the maintainer's frames), calibrate the icon that way, then bind the boss: the icon is still found, the number is read, and the alerts come on time. Try with the map window closed too, and note whether the calibration made with one still finds the other.
+- [ ] "Boss bind ended" does not come when the number goes and the flash starts, only when the flash ends (or, if the icon outlasts the estimate, 1.5 s after it).
+- [ ] "At the end" fires when the bind ends, and only once (not again when the icon goes).
+- [ ] Break the bind early (the boss is freed): "Bind ended" fires once.
+- [ ] A phase change or cutscene while bound (the bar goes): no end alert.
+- [ ] No boss bar on screen but a similar icon (other debuffs near your buffs): nothing fires.
+- [ ] Two or more early times: each fires once, longest first; a time longer than the bind itself doesn't fire.
+
+## Page
+
+- [ ] Banner, Sound and Screen glow each switch off on their own; their options show only while on; Test follows them.
+- [ ] Times: "+ Time" adds up to four; clicking a time opens the slider; × removes; "At the end" is a tag with a × (removing it stops the end alert; "+ At the end" brings it back). Undo all goes back to how the page was opened.
+- [ ] The settings are the same for every character. "Recalibrate icon" opens the calibration on the bind icon.
+
+## Cost
+
+- [ ] With the Debug view's per-detector times: the bind detector costs well under 1 ms a frame during a fight at 1440p and nothing outside one.
