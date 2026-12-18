@@ -29,6 +29,10 @@ Two independent settings on General's Appearance card, both saved in the `appear
 - **General:** folding sections with a one-line summary each: **Appearance** (open: UI style, UI theme, highlight colour, "Hide overlay when the game isn't in focus"), Quick menu (close after choosing, hotkey, at startup, restart as admin), Character detection (keybind, banner after, Detected names tags), Calibration prompt (switch, suggestion, calibrated and silenced sizes), Updates (check at start, Check now), Troubleshooting (debug view, Save debug screenshot, Open settings folder; closed).
 - Boss Bind stays in the Features group after Summons; Boss fights and Banners stay App pages beside General.
 
+### Fatal tracker and Banners (Normal)
+- **Fatal tracker:** header with "Edit layout" and "Undo all". One card with the live preview, Show (Always, While active, and "Only in boss fights" as today), digit size with Reset, and the amber "Icon not calibrated" line with Calibrate. A Sound card: on/off, Test, "Play at" tags ("At 0", "5 s before", "+ Time"), built-in or file, volume with play.
+- **Banners:** one tab per source (Skill Notifier, Summons, Burst / Mini, Boss Bind) instead of folded cards. Each tab: the banner preview, position (a preset or Custom) with Edit, time, how several banners combine, "Test 3 banners", "Reset banner"; the Skill Notifier tab also has what a repeated skill does and "Test skill repeat". Saved at once, as today.
+
 ### Compact style (settings window only)
 - **Sidebar:** a narrow icon rail that a click expands to labels with the ON / OFF pills (the pills the maintainer likes stay in the expanded rail). Tooltips name each icon. The character picker moves into the rail or the page header.
 - **Skill notifier:** a header with preset, Defaults and "+ Add skill"; below it a mini quickslot grid above a scrolling list of small skill rows (icon, name, status dot), with Burst and Mini burst as rows in the same list; the selected skill's editor sits on the right with tabs Banner, Sound, Glow, Screen glow. The page is one screen at any number of skills. Clicking a grid cell or a row selects the skill.
