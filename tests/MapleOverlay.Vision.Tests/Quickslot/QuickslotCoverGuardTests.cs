@@ -102,6 +102,30 @@ public class QuickslotCoverGuardTests
     }
 
     [Fact]
+    public void A_fade_out_a_long_black_and_a_slow_fade_in_does_not_count_a_ready_skill_as_used()
+    {
+        // As at a map change in game: the bar fades out, is gone for 3.1 s (no frame looked at), then fades in over
+        // about 1.5 s from a third of its level.
+        Feed(Rest, 3);
+        Feed(FlashR, 1);
+        Feed(Rest, 5);
+        for (var i = 1; i <= 4; i++)
+        {
+            Feed(Faded(GoldenFrames.Load(Rest), 1 - i * 0.2), 1);
+        }
+        _seconds += 3.1;
+        for (var i = 0; i <= 22; i++)
+        {
+            Feed(Faded(GoldenFrames.Load(Rest), 0.35 + i * 0.03), 1);
+        }
+        Feed(Rest, 5);
+
+        Assert.IsType<SkillReady>(Assert.Single(Published));
+        Feed(CoolingR, 5);
+        Assert.IsType<SkillUsed>(Published[^1]); // still ready: its use is seen
+    }
+
+    [Fact]
     public void Several_skills_used_together_still_count_as_used()
     {
         Feed(Rest, 3);
