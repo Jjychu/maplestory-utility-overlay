@@ -397,6 +397,46 @@ public class BossBindModuleTests
     }
 
     // A bind showing with this much time read on its icon, now.
+    [Fact]
+    public void A_bind_extended_while_counting_down_alerts_again()
+    {
+        Start(warn: [3]);
+        Bind(remaining: 5);
+        _clock.AdvanceSeconds(2);
+        Publish(new BossBindTimerRead(TimeSpan.FromSeconds(3), _clock.Now)); // the number follows the clock: same bind
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+
+        // Bound again with the icon still up: the number jumps to 10.
+        _clock.AdvanceSeconds(1);
+        Publish(new BossBindTimerRead(TimeSpan.FromSeconds(10), _clock.Now));
+        Tick();
+        Assert.Single(_alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(7);
+        Publish(new BossBindTimerRead(TimeSpan.FromSeconds(3), _clock.Now));
+        Assert.Equal(["Boss bind ending in 3s", "Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(3.2);
+        Tick();
+        Assert.Equal(3, _alerts.BossBindBanner.Banners.Count);
+        Assert.Equal("Boss bind ended", _alerts.BossBindBanner.Banners[^1]);
+    }
+
+    [Fact]
+    public void A_bind_extended_after_its_end_alert_alerts_the_new_end()
+    {
+        Start(warn: []);
+        Bind(remaining: 2);
+        _clock.AdvanceSeconds(2.2);
+        Tick();
+        Assert.Equal(["Boss bind ended"], _alerts.BossBindBanner.Banners); // the icon still shows (it lingers)
+
+        Publish(new BossBindTimerRead(TimeSpan.FromSeconds(8), _clock.Now));
+        _clock.AdvanceSeconds(8.2);
+        Tick();
+        Assert.Equal(["Boss bind ended", "Boss bind ended"], _alerts.BossBindBanner.Banners);
+    }
+
     private void Bind(int remaining)
     {
         Publish(new BossBindAppeared(_clock.Now));

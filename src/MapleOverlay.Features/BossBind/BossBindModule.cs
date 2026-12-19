@@ -34,6 +34,13 @@ public sealed class BossBindModule : IFeatureModule
     /// </summary>
     internal static readonly TimeSpan EndGrace = TimeSpan.FromSeconds(0.1);
 
+    /// <summary>
+    /// A number read that puts the end this much later than before is a bind that was extended (bound again while the
+    /// icon still showed): the warnings and the end alert are armed again, as for a new bind. Reads of the same bind
+    /// move the end by a frame or two only.
+    /// </summary>
+    internal static readonly TimeSpan ExtensionJump = TimeSpan.FromSeconds(1);
+
     private static readonly CalibrationRequirements Requirements = new(
         [],
         [
@@ -143,7 +150,15 @@ public sealed class BossBindModule : IFeatureModule
             return;
         }
         var remaining = evt.Remaining;
-        _endsAt = evt.Timestamp + remaining + ReadOffset;
+        var endsAt = evt.Timestamp + remaining + ReadOffset;
+        if (_estimated && endsAt - _endsAt >= ExtensionJump)
+        {
+            // Extended: what already went off belongs to the old end. Warnings still ahead of the new one go off again.
+            _estimated = false;
+            _counted = null;
+            _fired.Clear();
+        }
+        _endsAt = endsAt;
         if (!_estimated)
         {
             // The first time left seen: a warning that was already past (a bind shorter than it) is skipped, not alerted late.
