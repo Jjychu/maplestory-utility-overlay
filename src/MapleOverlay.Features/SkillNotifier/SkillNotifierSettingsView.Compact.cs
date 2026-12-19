@@ -178,35 +178,6 @@ public partial class SkillNotifierSettingsView
         tabs.Padding = new Thickness(0, 0, 0, 6);
         stack.Orientation = Orientation.Horizontal;
         TightTabs(stack);
-        // The glow previews (the ready look's and the early warning's) sit at the right end of the tab strip, each shown with its own
-        // options.
-        var previews = Descendants(detail).OfType<Border>().Where(b => b is { Width: 64, Height: 64, ClipToBounds: true }).ToList();
-        if (previews.Count > 0 && tabs.Child is { } strip)
-        {
-            var corner = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-            foreach (var preview in previews)
-            {
-                var owner = Ancestors(preview).OfType<FrameworkElement>().FirstOrDefault(a => a.Name is "GlowOptions" or "GlowEarlyLook");
-                if (preview.Parent is Panel from)
-                {
-                    from.Children.Remove(preview);
-                }
-                preview.Margin = new Thickness(0);
-                preview.LayoutTransform = new ScaleTransform(0.6, 0.6);
-                if (owner is not null)
-                {
-                    preview.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding("IsVisible")
-                    {
-                        ElementName = owner.Name,
-                        Converter = new BooleanToVisibilityConverter(),
-                    });
-                }
-                corner.Children.Add(preview);
-            }
-            tabs.Child = null;
-            DockPanel.SetDock(corner, Dock.Right);
-            tabs.Child = new DockPanel { Children = { corner, strip } };
-        }
         // An alert's option rows go in two columns, so even the Screen glow tab fits.
         foreach (var name in new[] { "GlowOptions", "GlowEarlyLook", "BorderOptions", "BorderEarlyLook" })
         {
@@ -228,7 +199,7 @@ public partial class SkillNotifierSettingsView
                 }
             }
             TwoColumnPanel.LookThenTiming(two);
-            TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions", "Only during");
+            TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions");
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "BannerPanel") is StackPanel banner)
         {
@@ -412,8 +383,8 @@ public partial class SkillNotifierSettingsView
         if (hosts.Parent is Panel panel
             && panel.Children.OfType<FrameworkElement>().FirstOrDefault(c => c.Name.EndsWith("DuringRow", StringComparison.Ordinal)) is { } chips)
         {
-            chips.Visibility = Visibility.Collapsed;
-            TwoColumnPanel.SetFullWidth(hosts, true); // its own card under the two: "Only during"
+            chips.Visibility = Visibility.Collapsed; // each line has its own tick box instead
+            TwoColumnPanel.SetFullWidth(hosts, true); // goes under the timing rows, in the same card
         }
     }
 

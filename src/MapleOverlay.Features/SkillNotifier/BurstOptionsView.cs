@@ -124,9 +124,9 @@ internal sealed class BurstOptionsView : StackPanel
         Margin = new Thickness(0, 2, 0, 2);
         var box = new CheckBox
         {
-            Content = title,
+            Content = title == "Mini burst" ? "Mini" : title,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0),
+            Margin = new Thickness(0, 0, 4, 0),
             ToolTip = $"Glow only while {title.ToLowerInvariant()} is on. Where the icon comes from is shared by every skill.",
         };
         if (flagPath is not null)
@@ -134,7 +134,20 @@ internal sealed class BurstOptionsView : StackPanel
             box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(flagPath));
         }
         var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+        // Short choices so the whole line fits in half a card; the tooltips say what each means.
+        foreach (var item in _source.Items.OfType<ComboBoxItem>())
+        {
+            item.ToolTip = item.Content as string;
+            item.Content = item.Tag is BurstSource.BuffIcon ? "Icon" : "Button";
+        }
+        foreach (var item in _lasts.Items.OfType<ComboBoxItem>())
+        {
+            item.ToolTip = item.Content as string;
+            item.Content = item.Tag is BurstLength.WhileShown ? "Shown" : "Timer";
+        }
+        _source.ToolTip = "How the app tells this has started: Icon is the buff icon showing; Button is the quickslot button";
+        _lasts.ToolTip = "Shown lasts as long as the buff icon shows; Timer is a set time from when it is first seen";
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -152,7 +165,7 @@ internal sealed class BurstOptionsView : StackPanel
         row.Children.Add(_source);
         row.Children.Add(_lasts);
         row.Children.Add(_calibrate);
-        _timeRow.Margin = new Thickness(92, 4, 0, 0);
+        _timeRow.Margin = new Thickness(68, 4, 0, 0);
         Children.Add(row);
         Children.Add(_timeRow);
     }

@@ -103,7 +103,7 @@ internal sealed class TwoColumnPanel : Panel
     /// in the left card, the rest in the right one. The labels share one width, and a glow preview (if the rows hold one)
     /// goes at the bottom of the left card.
     /// </summary>
-    public static void ToCards(TwoColumnPanel two, string leftTitle, string rightTitle, string belowTitle = "")
+    public static void ToCards(TwoColumnPanel two, string leftTitle, string rightTitle)
     {
         if (two.Parent is not Panel holder)
         {
@@ -135,35 +135,44 @@ internal sealed class TwoColumnPanel : Panel
             AlignLabels(rows[i]);
             WideSpeedRows(rows[i]);
         }
-        if (preview is not null)
-        {
-            preview.Margin = new Thickness(0);
-            var caption = new TextBlock { Text = "Glow preview", VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
-            var panel = new DockPanel { Margin = new Thickness(0, 6, 0, 0), LastChildFill = false };
-            DockPanel.SetDock(preview, Dock.Right);
-            panel.Children.Add(preview);
-            panel.Children.Add(caption);
-            leftStack.Children.Add(panel);
-        }
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        left.Margin = new Thickness(0, 0, 6, 0);
-        right.Margin = new Thickness(6, 0, 0, 0);
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(left);
-        grid.Children.Add(right);
-        UIElement result = grid;
+        // The rows that were marked full width go under the others in the right card, behind a thin line.
         if (below.Count > 0)
         {
-            var bottom = Card(belowTitle, out var bottomStack);
-            bottom.Margin = new Thickness(0, 12, 0, 0);
+            var line = new Border { Height = 1, Margin = new Thickness(0, 6, 0, 8) };
+            line.SetResourceReference(Border.BackgroundProperty, "Theme.Line");
+            rightStack.Children.Add(line);
             foreach (var row in below)
             {
-                bottomStack.Children.Add(row);
+                rightStack.Children.Add(row);
             }
-            result = new StackPanel { Children = { grid, bottom } };
         }
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5, GridUnitType.Star) }); // timing needs a little more room
+        left.Margin = new Thickness(0, 0, 6, 0);
+        right.Margin = new Thickness(6, 0, 0, 0);
+        UIElement rightColumn = right;
+        if (preview is not null)
+        {
+            // The glow preview under the right card, its bottom level with the bottom of the left card.
+            preview.Margin = new Thickness(0, 8, 0, 0);
+            preview.HorizontalAlignment = HorizontalAlignment.Right;
+            preview.VerticalAlignment = VerticalAlignment.Bottom;
+            var caption = new TextBlock { Text = "Glow preview", VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(10, 0, 0, 6), FontWeight = FontWeights.SemiBold };
+            var host = new Grid { VerticalAlignment = VerticalAlignment.Stretch };
+            host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            Grid.SetRow(preview, 1);
+            Grid.SetRow(caption, 1);
+            host.Children.Add(right);
+            host.Children.Add(caption);
+            host.Children.Add(preview);
+            rightColumn = host;
+        }
+        Grid.SetColumn(rightColumn, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(rightColumn);
+        UIElement result = grid;
         var at = holder.Children.IndexOf(two);
         holder.Children.RemoveAt(at);
         holder.Children.Insert(at, result);
@@ -184,7 +193,7 @@ internal sealed class TwoColumnPanel : Panel
     {
         foreach (var dock in Descendants(row).OfType<DockPanel>().Where(d => d.Children.OfType<Slider>().Any(IsSpeedSlider)))
         {
-            dock.Width = 240;
+            dock.Width = 205;
             dock.Margin = new Thickness(0, 4, 0, 0);
             foreach (var slider in dock.Children.OfType<Slider>())
             {
