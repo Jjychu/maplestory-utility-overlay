@@ -15,7 +15,7 @@ namespace MapleOverlay.Features.SkillNotifier;
 public partial class SkillNotifierSettingsView
 {
     private const double ListWidth = 262;
-    private const double ListMaxHeight = 170;
+    private const double ListMaxHeight = 240;
 
     private bool Compact => _actions.CompactLayout;
 
@@ -32,20 +32,24 @@ public partial class SkillNotifierSettingsView
         AddButton.Margin = new Thickness(12, 0, 0, 0);
         PresetRow.Children.Insert(PresetRow.Children.IndexOf(DefaultsButton) + 1, AddButton);
 
-        // The bar's other buttons wrap under the grid's heading instead of sharing one line.
+        // The bar tools (alt view, + Alt skill, Realign) live in the "..." menu beside the preset, so the list card holds only the
+        // grid and the list. The bar's summary becomes the grid's tooltip.
         BarHeader.Children.Clear();
-        AltViewToggle.Margin = new Thickness(0, 0, 6, 4);
-        AddAltButton.Margin = new Thickness(0, 0, 6, 4);
-        RealignButton.Margin = new Thickness(0, 0, 0, 4);
-        var tools = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
-        tools.Children.Add(AltViewToggle);
-        tools.Children.Add(AddAltButton);
-        tools.Children.Add(RealignButton);
-        var at = BarStack.Children.IndexOf(BarHeader);
-        BarStack.Children.RemoveAt(at);
-        BarStack.Children.Insert(at, tools);
-        BarSummary.Margin = new Thickness(0, 0, 0, 6);
-        BarStack.Children.Insert(at + 1, BarSummary);
+        var menu = (StackPanel)((Border)MoreMenu.Child).Child;
+        menu.Children.Add(new Separator { Margin = new Thickness(4, 4, 4, 4) });
+        AltViewToggle.Margin = new Thickness(8, 4, 8, 4);
+        menu.Children.Add(AltViewToggle);
+        foreach (var tool in new[] { AddAltButton, RealignButton })
+        {
+            tool.Margin = new Thickness(0);
+            tool.Padding = new Thickness(8, 4, 8, 4);
+            tool.HorizontalContentAlignment = HorizontalAlignment.Left;
+            tool.SetResourceReference(StyleProperty, "Plain");
+            menu.Children.Add(tool);
+        }
+        BarStack.Children.Remove(BarHeader);
+        BarSummary.Visibility = Visibility.Collapsed;
+        GridBox.SetBinding(ToolTipProperty, new System.Windows.Data.Binding("Text") { Source = BarSummary });
 
         // Burst and Mini burst are rows of the list; the "ignore mini within" box stays under it.
         var rowAt = BarStack.Children.IndexOf(BurstRow);
