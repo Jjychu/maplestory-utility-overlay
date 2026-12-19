@@ -1,6 +1,6 @@
 # Quick menu refresh
 
-Agreed 2026-12-18 in a design thread with the maintainer. Built (unit-tested; checked by rendering it on Dark, Light and Warm, not yet in the running game). Boss Bind turned out to be in the toggle list already (the list is built from the registered modules, in registration order, so it follows Summons with its switch and gear); the build only added a test for it.
+Agreed 2026-12-18 in a design thread with the maintainer. Built (unit-tested; rendered on Dark, Light and Warm; checked in the running game by the maintainer). Boss Bind turned out to be in the toggle list already (the list is built from the registered modules, in registration order, so it follows Summons with its switch and gear); the build only added a test for it.
 
 - **Goal:** make the quick menu easier to read and act on at a glance, and add the missing Boss Bind toggle, keeping today's two-column design (the maintainer looked at other layouts and chose to stay with it).
 - **Approach:**
