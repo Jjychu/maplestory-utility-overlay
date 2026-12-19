@@ -76,13 +76,13 @@
 
                     <!-- The sections: a list on the left, the open one's settings on the right. -->
                     <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
-                        <Grid>
+                        <Grid x:Name="AlertGrid">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="92" />
                                 <ColumnDefinition />
                             </Grid.ColumnDefinitions>
-                            <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,1,0" Padding="0,0,6,0">
-                                <StackPanel>
+                            <Border x:Name="AlertTabs" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,1,0" Padding="0,0,6,0">
+                                <StackPanel x:Name="TabStack">
                                 <Grid Margin="0,0,0,2">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="24" />
@@ -133,17 +133,9 @@
                                 </Grid>
                                 </StackPanel>
                             </Border>
-                            <Grid Grid.Column="1" Margin="8,0,0,0">
+                            <Grid x:Name="AlertPages" Grid.Column="1" Margin="8,0,0,0">
                                 <StackPanel x:Name="WhenPanel">
-                                    <WrapPanel x:Name="WarningTags" />
-                                    <DockPanel x:Name="WarningEditor" Margin="0,2,0,6" Visibility="Collapsed">
-                                        <TextBlock x:Name="WarningText" DockPanel.Dock="Right" Width="76" TextAlignment="Right"
-                                                   VerticalAlignment="Center" />
-                                        <Slider x:Name="WarningSlider" Minimum="-30" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                SmallChange="1" LargeChange="5" IsDirectionReversed="True" VerticalAlignment="Center"
-                                                ValueChanged="OnWarningSliderChanged"
-                                                ToolTip="Left: before it runs out. Right: after it ran out, if you haven't recast." />
-                                    </DockPanel>
+                                    <StackPanel x:Name="WarningTags" />
                                     <DockPanel Margin="0,4,0,0" Visibility="{Binding IsClassSummon, Converter={StaticResource Visible}}">
                                         <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding OnlyInBossFights}"
                                                   ToolTip="Warnings, the countdown and the glow when ready only go off while the boss HP bar is on screen. What counts as a boss fight: App &gt; Boss fights. The Test button ignores this." />
@@ -330,13 +322,15 @@
             <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo all" VerticalAlignment="Center"
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="Every summon and preset back to how it was when you opened this window" />
+            <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,8,0" VerticalAlignment="Center"
+                    Click="OnEditLayoutClick" ToolTip="Move the banners and icons on the game" />
             <StackPanel>
                 <TextBlock Style="{DynamicResource PageTitle}" Text="Summon Notifier" Margin="0" />
                 <TextBlock x:Name="CharacterText" Style="{StaticResource Muted}" Visibility="Collapsed" />
             </StackPanel>
         </DockPanel>
 
-        <WrapPanel Margin="0,0,0,10">
+        <WrapPanel x:Name="PresetRow" Margin="0,0,0,10">
             <TextBlock Text="Preset" VerticalAlignment="Center" Margin="0,0,8,0" />
             <Grid Width="170" VerticalAlignment="Center">
                 <ComboBox x:Name="PresetBox" SelectionChanged="OnPresetSelected"
@@ -365,9 +359,9 @@
             </Popup>
         </WrapPanel>
 
-        <Grid>
+        <Grid x:Name="ListAndEditor">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="160" />
+                <ColumnDefinition x:Name="ListColumn" Width="160" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,10,0">

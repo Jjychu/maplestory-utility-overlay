@@ -47,9 +47,12 @@ internal static class SettingsUi
     }
 
     /// <summary>A page's heading.</summary>
+    /// <summary>What a page title carries in its Tag, so a page switch can find it.</summary>
+    public const string TitleTag = "PageTitle";
+
     public static TextBlock Title(string text)
     {
-        var title = new TextBlock { Text = text };
+        var title = new TextBlock { Text = text, Tag = TitleTag };
         title.SetResourceReference(FrameworkElement.StyleProperty, "PageTitle");
         return title;
     }

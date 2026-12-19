@@ -118,4 +118,43 @@ public sealed class CompactShellTests
         Assert.Equal(["Appearance", "Overlay", "Quick Menu", "Calibration Prompt", "Updates", "Troubleshooting"], sections.Select(s => (string)s.Header));
         Assert.Equal(["Appearance"], sections.Where(s => s.IsExpanded).Select(s => (string)s.Header));
     });
+
+    private static SettingsPage TitledPage(string title, PageSwitch? pageSwitch)
+    {
+        var content = new StackPanel();
+        content.Children.Add(SettingsUi.Title(title));
+        return new SettingsPage(title, content) { Switch = pageSwitch };
+    }
+
+    [Fact]
+    public void Compact_puts_a_checkbox_right_after_the_title_of_a_page_with_a_switch() => WithCompact(() =>
+    {
+        var on = true;
+        var home = TitledPage("Home", null);
+        var skills = TitledPage("Skill Notifier", new PageSwitch(() => on, v => on = v));
+        var window = Window(home, skills);
+        var list = (ListBox)window.FindName("PageList");
+        list.SelectedIndex = 0;
+        Assert.IsType<TextBlock>(((StackPanel)home.Content).Children[0]);
+        list.SelectedIndex = 1;
+        list.SelectedIndex = 0;
+        list.SelectedIndex = 1; // once only
+        var row = Assert.IsType<StackPanel>(((StackPanel)skills.Content).Children[0]);
+        Assert.IsType<TextBlock>(row.Children[0]);
+        var box = Assert.IsType<CheckBox>(row.Children[1]);
+        Assert.True(box.IsChecked);
+        box.IsChecked = false;
+        Assert.False(on);
+        window.Close();
+    });
+
+    [Fact]
+    public void Normal_adds_no_page_checkbox() => StaThread.Run(() =>
+    {
+        var skills = TitledPage("Skill Notifier", new PageSwitch(() => true, _ => { }));
+        var window = Window(TitledPage("Home", null), skills);
+        ((ListBox)window.FindName("PageList")).SelectedIndex = 1;
+        Assert.IsType<TextBlock>(((StackPanel)skills.Content).Children[0]);
+        window.Close();
+    });
 }

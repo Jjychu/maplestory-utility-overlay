@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using MapleOverlay.App.Tray;
+using MapleOverlay.App.Theme;
 using MapleOverlay.Core;
 
 namespace MapleOverlay.App.Settings;
@@ -43,6 +44,7 @@ public partial class SettingsWindow : Window
         {
             PageScroller.ScrollToTop();
             RefreshDetection();
+            ShowPageSwitch();
         };
         PageList.Loaded += (_, _) => RefreshDetection();
         // The page's margin on the right matches the left whether or not the (10 px) scroll bar takes some of it.
@@ -145,6 +147,54 @@ public partial class SettingsWindow : Window
     {
         _detectionOn = detectionOn ?? throw new ArgumentNullException(nameof(detectionOn));
         RefreshDetection();
+    }
+
+    /// <summary>
+    /// Compact: a page with an on/off switch gets a checkbox right after its title, in the same row, so it sits the same
+    /// way on every page. It is added once per page and stays with the page.
+    /// </summary>
+    private void ShowPageSwitch()
+    {
+        if (!AppTheme.IsCompact || PageList.SelectedItem is not SettingsPage { Switch: { } pageSwitch, Content: DependencyObject content })
+        {
+            return;
+        }
+        var style = TryFindResource("PageTitle");
+        var title = Logical(content).OfType<TextBlock>().FirstOrDefault(t => Equals(t.Tag, SettingsUi.TitleTag) || (style is not null && ReferenceEquals(t.Style, style)));
+        if (title?.Parent is not Panel parent || parent is { Tag: PageSwitchRowTag })
+        {
+            return;
+        }
+        // On the bottom of the title's line (just above where its letters' tails go), whatever size the page gives its title.
+        var box = new CheckBox
+        {
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(12, 0, 0, Math.Round(title.FontSize * 0.22)),
+            ToolTip = "This feature on or off",
+        };
+        box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new System.Windows.Data.Binding(nameof(PageSwitch.IsOn)) { Source = pageSwitch, Mode = System.Windows.Data.BindingMode.TwoWay });
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Tag = PageSwitchRowTag, Margin = title.Margin, VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(row, DockPanel.GetDock(title));
+        var at = parent.Children.IndexOf(title);
+        title.Margin = new Thickness(0);
+        parent.Children.RemoveAt(at);
+        row.Children.Add(title);
+        row.Children.Add(box);
+        parent.Children.Insert(at, row);
+    }
+
+    private const string PageSwitchRowTag = "PageSwitchRow";
+
+    private static IEnumerable<DependencyObject> Logical(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var deeper in Logical(child))
+            {
+                yield return deeper;
+            }
+        }
     }
 
     /// <summary>Detection was switched on or off: the features are greyed out (still editable) while it is off.</summary>

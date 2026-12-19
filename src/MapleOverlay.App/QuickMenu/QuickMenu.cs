@@ -23,6 +23,9 @@ internal sealed record QuickMenuEntry(
     /// <summary>A character's presets, one group per feature with two or more, shown to the left of its row.</summary>
     public IReadOnlyList<PresetGroup> Presets { get; init; } = [];
 
+    /// <summary>Drawn as a bordered button; consecutive ones sit side by side on one line.</summary>
+    public bool IsButton { get; init; }
+
     /// <summary>What the S key opens on this row (a feature's settings page); null for rows without one.</summary>
     public Action? OpenSettings { get; init; }
 }
@@ -96,6 +99,7 @@ internal static class QuickMenuContents
     public const string Toggles = "Toggle";
     public const string Open = "Open";
     public const string DetectText = "Detect character";
+    public const string DetectionText = "Detection";
 
     /// <summary>The key that detects the character from the game (1-9 pick a character, S opens settings).</summary>
     public const char DetectShortcut = 'D';
@@ -121,7 +125,12 @@ internal static class QuickMenuContents
             Presets = presetsFor?.Invoke(c.Id) ?? [],
         }));
 
-        entries.Add(new QuickMenuEntry(Toggles, "Detection", null, pipeline.ToggleDetection, pipeline.DetectionOn) { IsSwitch = true, KeepsOpen = true });
+        entries.Add(new QuickMenuEntry(Toggles, DetectionText, null, pipeline.ToggleDetection, pipeline.DetectionOn)
+        {
+            IsSwitch = true,
+            KeepsOpen = true,
+            OpenSettings = openSettings is null ? null : () => openSettings(DetectionText),
+        });
         foreach (var module in overlay.Modules)
         {
             var enabled = overlay.IsEnabled(module.Id);
@@ -135,21 +144,43 @@ internal static class QuickMenuContents
             });
         }
 
-        if (characters.Detect is { } detect)
-        {
-            entries.Add(new QuickMenuEntry(Open, DetectText, DetectShortcut, detect) { KeepsOpen = !closeAfterCharacter });
-        }
-        entries.Add(new QuickMenuEntry(Open, "Edit layout", null, editLayout));
+        entries.Add(new QuickMenuEntry(Open, "Edit layout", null, editLayout) { IsButton = true });
+        entries.Add(new QuickMenuEntry(Open, "Open MapleOverlay", null, openApp, ReturnsToGame: false) { IsButton = true });
         if (calibrate is null)
         {
             // When calibration is needed, the amber row at the top is the way in.
             entries.Add(new QuickMenuEntry(Open, "Calibrate", null, openCalibration, ReturnsToGame: false));
         }
-        entries.Add(new QuickMenuEntry(Open, "Open MapleOverlay", null, openApp, ReturnsToGame: false));
         if (saveScreenshot is not null)
         {
             entries.Add(new QuickMenuEntry(Open, "Save debug screenshot", null, saveScreenshot));
         }
+        if (characters.Detect is { } detect)
+        {
+            // Last, so the characters stand alone on the left and the list is not cut short by it.
+            entries.Add(new QuickMenuEntry(Open, DetectText, DetectShortcut, detect) { KeepsOpen = !closeAfterCharacter });
+        }
         return entries;
+    }
+
+    /// <summary>
+    /// The line at the top: the active character, its skill and summon presets (only for features with two or more) and
+    /// whether detection is on.
+    /// </summary>
+    public static string Status(
+        CharacterMenu characters, PipelineMenu pipeline, Func<string, IReadOnlyList<PresetGroup>>? presetsFor = null)
+    {
+        var name = characters.Characters.FirstOrDefault(c => c.Id == characters.ActiveId).Name;
+        var parts = new List<string> { string.IsNullOrEmpty(name) ? "No character" : name };
+        foreach (var group in presetsFor?.Invoke(characters.ActiveId) ?? [])
+        {
+            if (group.Active >= 0 && group.Active < group.Names.Count)
+            {
+                var kind = group.Title == PresetGroup.SkillTitle ? "Skills" : group.Title == PresetGroup.SummonTitle ? "Summons" : group.Title;
+                parts.Add($"{kind}: {group.Names[group.Active]}");
+            }
+        }
+        parts.Add(pipeline.DetectionOn ? "Watching" : "Not watching");
+        return string.Join("  ·  ", parts);
     }
 }

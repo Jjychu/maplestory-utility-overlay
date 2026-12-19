@@ -276,6 +276,78 @@ public class BossBindModuleTests
     }
 
     [Fact]
+    public void The_countdown_is_off_by_default_and_saved_with_the_settings()
+    {
+        var fresh = new BossBindSettings();
+        Assert.Equal(0, fresh.CountdownSeconds);
+        Assert.False(fresh.TickSound);
+
+        var a = new BossBindSettings { CountdownSeconds = 99, TickSound = true, TickSoundPath = " t.wav ", TickSoundVolume = 0.8 };
+        Assert.Equal(BossBindSettings.MaxCountdownSeconds, a.CountdownSeconds);
+        var b = new BossBindSettings();
+        Assert.False(b.SameAs(a));
+        b.CopyFrom(a);
+        Assert.True(b.SameAs(a));
+        Assert.Equal("t.wav", b.TickSoundOptions.SoundPath);
+        Assert.True(b.TickSoundOptions.IsTick);
+    }
+
+    [Fact]
+    public void The_countdown_shows_each_second_once_and_the_warning_inside_it_adds_no_banner_of_its_own()
+    {
+        Start(warn: [3], countdown: 5, tick: true);
+        Bind(remaining: 20);
+
+        _clock.AdvanceSeconds(14.5); // 5.5 s left: not yet
+        Tick();
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(0.6); // 4.9 s left: "5"
+        Tick();
+        Tick();
+        Assert.Equal(["Boss bind ending in 5s"], _alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(1); // 3.9 s: "4"
+        Tick();
+        _clock.AdvanceSeconds(1); // 2.9 s: "3", and the warning at 3 (a sound and glow, no second banner)
+        Tick();
+        Assert.Equal(["Boss bind ending in 5s", "Boss bind ending in 4s", "Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+        Assert.Equal(3, _alerts.PlayedSounds.Count(played => played.File == "tick.wav"));
+        Assert.Single(_alerts.Borders);
+
+        _clock.AdvanceSeconds(1);
+        Tick();
+        _clock.AdvanceSeconds(1);
+        Tick();
+        Assert.Equal(
+            ["Boss bind ending in 5s", "Boss bind ending in 4s", "Boss bind ending in 3s", "Boss bind ending in 2s", "Boss bind ending in 1s"],
+            _alerts.BossBindBanner.Banners);
+    }
+
+    [Fact]
+    public void The_countdown_starts_at_the_time_left_when_the_bind_is_first_read_with_less_than_it_and_has_no_ticks_when_off()
+    {
+        Start(warn: [], countdown: 10, tick: false);
+        Bind(remaining: 3);
+        Tick();
+
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+        Assert.Equal(0, _alerts.Sounds);
+    }
+
+    [Fact]
+    public void Without_a_countdown_nothing_counts_and_a_warning_shows_its_banner()
+    {
+        Start(warn: [3]);
+        Bind(remaining: 5);
+        _clock.AdvanceSeconds(2.5);
+        Tick();
+        Tick();
+
+        Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
+    }
+
+    [Fact]
     public void Settings_default_to_a_3_second_warning_with_every_alert_on_and_save_globally()
     {
         var fresh = new BossBindSettings();
@@ -310,10 +382,13 @@ public class BossBindModuleTests
         Assert.Equal(BossBindSettings.DefaultGlowColor, settings.GlowColor);
     }
 
-    private void Start(int[] warn)
+    private void Start(int[] warn, int countdown = 0, bool tick = false)
     {
         var section = new InMemorySettingsSection("boss-bind");
-        section.Set(new BossBindSettings { WarnSeconds = new ObservableCollection<int>(warn) });
+        section.Set(new BossBindSettings
+        {
+            WarnSeconds = new ObservableCollection<int>(warn), CountdownSeconds = countdown, TickSound = tick, TickSoundPath = "tick.wav",
+        });
         _module.Initialize(new TestContext(_bus, _clock, _section.Seed(section.Get<BossBindSettings>()), _alerts));
         _module.Start();
     }

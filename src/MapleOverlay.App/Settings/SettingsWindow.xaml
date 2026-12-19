@@ -14,9 +14,9 @@
             <DockPanel x:Name="SidebarPanel" Margin="8,10">
                 <StackPanel x:Name="RailHeader" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
                     <Button x:Name="RailToggle" HorizontalAlignment="Left" Style="{DynamicResource Plain}" Content="&#xE700;" FontFamily="Segoe MDL2 Assets"
-                            FontSize="16" Width="36" Height="32" ToolTip="Show or hide the page names" Click="OnRailToggleClick" />
-                    <Button x:Name="CharacterBadge" Style="{DynamicResource Plain}" Visibility="Collapsed" Width="36" Height="32" Margin="0,4,0,0" FontWeight="SemiBold"
-                            HorizontalAlignment="Left" Click="OnCharacterMoreClick" />
+                            FontSize="16" Width="34" Height="32" ToolTip="Show or hide the page names" Click="OnRailToggleClick" ToolTipService.Placement="Right" />
+                    <Button x:Name="CharacterBadge" Style="{DynamicResource Plain}" Visibility="Collapsed" Width="34" Height="32" Margin="0,4,0,0" FontWeight="SemiBold"
+                            HorizontalAlignment="Left" Click="OnCharacterMoreClick" ToolTipService.Placement="Right" />
                 </StackPanel>
                 <DockPanel x:Name="CharacterRow" DockPanel.Dock="Top" Margin="0,0,0,10" Visibility="Collapsed">
                     <Button x:Name="CharacterMore" DockPanel.Dock="Right" Content="⋯" Margin="6,0,0,0" ToolTip="New, rename or delete"
@@ -38,6 +38,7 @@
             </DockPanel>
         </Border>
         <Border Grid.Column="1" Style="{DynamicResource PagePanel}">
+        <Grid>
         <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ContentControl x:Name="PageHost" Margin="24,12" Focusable="False"
                             Content="{Binding SelectedItem.Content, ElementName=PageList}">
@@ -48,6 +49,7 @@
                 </ContentControl.Resources>
             </ContentControl>
         </ScrollViewer>
+        </Grid>
         </Border>
     </Grid>
 </Window>
