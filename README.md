@@ -27,8 +27,8 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Expanded UI:** if you drag the game window bigger than the game's resolution, you draw the game area once and everything lines up with it.
 - **Alternative looks:** a skill whose icon changes on the same slot (an upgrade or a stance) can have a second look with its own banner, sound, glow colours and screen glow; the one showing when the slot comes ready alerts. Add it with **+ Alt skill** on the Skill notifier page.
 - **Edit layout:** drag and resize the widgets and the alert banners where you want them.
-- **Banners page:** one page under **App > Banners** holds every banner setting (position, time, how banners stack and repeat, with Test and Reset), shared by skills, summons, Burst and Mini burst.
-- **Looks:** Dark, MapleStory light or MapleStory dark, under **General > Appearance**.
+- **Banners page:** one page under **App > Banners** holds the banner settings (position, time, how banners stack and repeat, with Test and Reset) separately for skills, summons and Burst / Mini burst. Each has its own placeholder in edit layout, and so do the Boss bind and character detection banners.
+- **Looks:** a UI theme (Dark, Light or Warm) and a UI style (Normal or Compact), under **General > Appearance**.
 
 <p align="center">
   <img src="docs/images/skill-notifier.png" width="49%" alt="The Skill notifier page in the MapleStory dark look: the quickslot bar with watched skills, burst and mini burst slots marked B and M.">
@@ -41,9 +41,7 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 ## Planned
 
-- **Character switch button:** a button that reads the character's name from the game and switches to that character in the app when you click it.
 - **Glow chosen icons on burst:** when you pop your burst, quickslot icons you choose glow.
-- **Glow through boss cutscenes:** a glow that is showing when a boss cutscene starts stops for the cutscene and comes back when it ends.
 
 ## Requirements
 
@@ -52,9 +50,9 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 ## Install
 
-The current version is a **beta**: some features may not work perfectly. Boss fight detection, scaling buff icons between resolutions and the redesigned settings window are the least tested in game so far.
+The current version is a **beta, a candidate for the first stable release (1.0.0)**: some features may not work perfectly. Boss fight detection, the boss bind warning (checked at 720p only), scaling buff icons between resolutions and the new themes and Compact style are the least tested in game so far.
 
-1. From [MapleOverlay 0.9.0-beta.6](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v0.9.0-beta.6), download `MapleOverlay-0.9.0-beta.6-win-x64.zip`.
+1. From [MapleOverlay 1.0.0-beta.1](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.1), download `MapleOverlay-1.0.0-beta.1-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
