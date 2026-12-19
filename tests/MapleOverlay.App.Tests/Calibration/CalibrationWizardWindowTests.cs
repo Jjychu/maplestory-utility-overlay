@@ -56,6 +56,55 @@ public sealed class CalibrationWizardWindowTests : IDisposable
     }
 
     [Fact]
+    public void Adjust_in_game_hides_the_wizard_and_coming_back_keeps_the_step_and_takes_a_new_screenshot()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new StreamingSource())
+                { Left = -20000, Top = 0, ShowInTaskbar = false, ShowActivated = false };
+            window.Show();
+            window.UseScreenshot(Screenshot(), "Test");
+            var session = window.Session!;
+            session.SetBox(new PixelRect(10, 10, 200, 30));
+            session.Next();
+            window.Refresh();
+            var adjust = (Button)window.FindName("AdjustButton");
+            Assert.True(adjust.IsEnabled);
+            Assert.False(window.IsAdjusting);
+
+            adjust.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Assert.True(window.IsAdjusting);
+            Assert.False(window.IsVisible); // shrunk to the small bar over the game
+            Assert.False(adjust.IsEnabled);
+
+            window.EndAdjust(); // "Back to wizard"
+
+            Assert.False(window.IsAdjusting);
+            Assert.True(window.IsVisible);
+            Assert.Equal(1, session.CurrentIndex); // the same step
+            Assert.Equal(new PixelRect(10, 10, 200, 30), session.BoxAt(0)); // what was drawn is kept
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void Adjust_in_game_is_off_when_the_source_cannot_bring_the_game_forward()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
+            window.UseScreenshot(Screenshot(), "Test");
+
+            Assert.False(((Button)window.FindName("AdjustButton")).IsEnabled);
+            window.BeginAdjust();
+            Assert.False(window.IsAdjusting);
+        });
+    }
+
+    [Fact]
     public void Record_then_stop_shows_the_scrubber_and_uses_the_recorded_frame_for_the_icon()
     {
         StaThread.Run(() =>
@@ -119,7 +168,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
                 new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
             window.UseScreenshot(Screenshot(), "Test");
             var session = window.Session!;
-            var checklist = (StackPanel)window.FindName("Checklist");
+            var checklist = (Panel)window.FindName("Checklist");
             session.SetBox(new PixelRect(10, 10, 200, 60));
             session.Next();
             window.Refresh();
@@ -172,7 +221,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
                 new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
             window.UseScreenshot(Screenshot(), "Test");
             var session = window.Session!;
-            var checklist = (StackPanel)window.FindName("Checklist");
+            var checklist = (Panel)window.FindName("Checklist");
 
             var review = Assert.IsType<Button>(((ContentControl)window.FindName("ReviewHost")).Content);
 
@@ -199,7 +248,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             var window = new CalibrationWizardWindow(store, new InMemorySettingsSection("calibration"), () => Needs, new FailingSource());
             window.UseScreenshot(Screenshot(), "Test");
             var session = window.Session!;
-            var checklist = (StackPanel)window.FindName("Checklist");
+            var checklist = (Panel)window.FindName("Checklist");
             session.SetBox(new PixelRect(10, 10, 200, 60));
             session.Next(); // passes over the scaled icon to the review
             window.Refresh();
@@ -218,7 +267,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
         });
     }
 
-    private static List<string> Rows(StackPanel checklist) => checklist.Children.OfType<Button>()
+    private static List<string> Rows(Panel checklist) => checklist.Children.OfType<Button>()
         .Select(b => b.Content is DockPanel row
             ? string.Join(": ", row.Children.OfType<TextBlock>().Reverse().Select(t => t.Text))
             : (string)b.Content)

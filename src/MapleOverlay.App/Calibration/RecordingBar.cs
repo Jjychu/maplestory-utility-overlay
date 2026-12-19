@@ -8,17 +8,17 @@ using MapleOverlay.App.Theme;
 namespace MapleOverlay.App.Calibration;
 
 /// <summary>
-/// Stands in for the calibration window while it records: a small window over the game with the status and Stop, so
-/// the player can see the game, trigger the icon and stop. Closing it stops too.
+/// Stands in for the calibration window while it records (Stop) or while the player adjusts something in the game (Back to
+/// wizard): a small window over the game with the status and one button. Closing it presses the button.
 /// </summary>
 internal sealed class RecordingBar : Window
 {
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private bool _done;
 
-    public RecordingBar(Action stop)
+    public RecordingBar(Action stop, string title = "Recording", string buttonText = "Stop")
     {
-        Title = "Recording";
+        Title = title;
         Width = 460;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -28,7 +28,7 @@ internal sealed class RecordingBar : Window
         ShowActivated = false; // the game keeps the keyboard
         DarkTheme.Apply(this);
 
-        var button = AppDialog.Button("Stop", "Primary");
+        var button = AppDialog.Button(buttonText, "Primary");
         button.Click += (_, _) => Close();
         DockPanel.SetDock(button, Dock.Right);
         Content = new DockPanel { Margin = new Thickness(12), Children = { button, _status } };
