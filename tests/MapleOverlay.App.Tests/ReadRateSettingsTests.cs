@@ -195,4 +195,19 @@ public class ReadRateSettingsTests
         Assert.Contains("CPU", (string)mark.ToolTip);
         Assert.Same(((System.Windows.Controls.DockPanel)view.MissingBuff.Parent), mark.Parent);
     });
+
+    [Fact]
+    public void A_search_at_the_cap_says_every_read_or_every_check_by_what_limits_it() => StaThread.Run(() =>
+    {
+        var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
+        var label = ((System.Windows.Controls.DockPanel)view.Fatal.Parent).Children
+            .OfType<System.Windows.Controls.TextBlock>().Last();
+        view.Fatal.Value = 30;
+
+        Assert.Equal("every read", label.Text); // the buff bar checks every read (15 of 15)
+
+        view.Rate.Value = 30;
+        view.BuffBar.Value = 10;
+        Assert.Equal("every check", label.Text); // limited by the buff bar's 10 a second, not the reads
+    });
 }

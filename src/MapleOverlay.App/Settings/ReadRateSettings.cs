@@ -211,7 +211,7 @@ internal sealed class ReadRateSettingsView : StackPanel
     private string Searches(double v) =>
         Rate is null || BuffBar is null || v < Math.Min(Rate.Value, BuffBar.Value)
             ? Fps(v, "/s")
-            : "every check";
+            : BuffBar.Value >= Rate.Value ? "every read" : "every check";
 
     private static string Fps(double v, string unit) => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} {unit}");
 
