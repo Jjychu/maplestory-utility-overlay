@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MapleOverlay.Calibration;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Detection;
+using MapleOverlay.Core.Diagnostics;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Vision.Quickslot;
 
@@ -182,6 +183,7 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
         foreach (var detector in detectors)
         {
             var detectorStart = Stopwatch.GetTimestamp();
+            var detectorCpu = PerfProbe.ThreadCpuTicks();
             try
             {
                 detector.Process(frame, _events);
@@ -207,6 +209,10 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
                 }
             }
             var took = Stopwatch.GetElapsedTime(detectorStart);
+            if (PerfProbe.Enabled)
+            {
+                PerfProbe.RecordWithCpu("detector " + detector.Id, took.Ticks, detectorCpu);
+            }
             lock (_detectorAverageTicks)
             {
                 _detectorAverageTicks[detector.Id] = _detectorAverageTicks.TryGetValue(detector.Id, out var average)
@@ -224,6 +230,7 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
         _slowestMilliseconds = slowest.TotalMilliseconds;
         var elapsed = Stopwatch.GetElapsedTime(start).Ticks;
         _lastMilliseconds = TimeSpan.FromTicks(elapsed).TotalMilliseconds;
+        PerfProbe.Record("detectors.all", elapsed);
         var previous = Interlocked.Read(ref _averageTicks);
         Interlocked.Exchange(ref _averageTicks, previous == 0 ? elapsed : previous + (elapsed - previous) / 8);
         Interlocked.Increment(ref _frames);

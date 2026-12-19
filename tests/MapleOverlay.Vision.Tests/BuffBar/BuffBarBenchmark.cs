@@ -44,7 +44,7 @@ public class BuffBarBenchmark(ITestOutputHelper output)
         {
             var detector = HighResolutionGoldenTests.Detector(new BuffBarDetectorOptions { AbsentSearchEveryFrames = every });
             var ms = Time(detector, _ => image);
-            output.WriteLine($"{screenshot[..2]}, absent searched every {every} frames: {ms:F2} ms/frame");
+            output.WriteLine($"{screenshot[..2]}, absent searched every {every} frames: {ms:F2} ms/frame, {_kilobytesPerFrame:F1} KB allocated per frame");
         }
     }
 
@@ -71,18 +71,28 @@ public class BuffBarBenchmark(ITestOutputHelper output)
         }
     }
 
-    private static double Time(BuffBarDetector detector, Func<int, Calibration.TemplateImage> frame)
+    private double _kilobytesPerFrame;
+
+    private double Time(BuffBarDetector detector, Func<int, Calibration.TemplateImage> frame)
     {
         var events = new RecordingPublisher();
         for (var i = 0; i < Warmup; i++)
         {
             detector.Process(Golden.Frame(frame(i), i / 15.0), events);
         }
-        var watch = Stopwatch.StartNew();
-        for (var i = Warmup; i < Warmup + Frames; i++)
+        var frames = new Core.Detection.CapturedFrame[Frames];
+        for (var i = 0; i < Frames; i++)
         {
-            detector.Process(Golden.Frame(frame(i), i / 15.0), events);
+            frames[i] = Golden.Frame(frame(Warmup + i), (Warmup + i) / 15.0); // built first, so only the detector is timed
         }
-        return watch.Elapsed.TotalMilliseconds / Frames;
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        var watch = Stopwatch.StartNew();
+        for (var i = 0; i < Frames; i++)
+        {
+            detector.Process(frames[i], events);
+        }
+        var ms = watch.Elapsed.TotalMilliseconds / Frames;
+        _kilobytesPerFrame = (GC.GetAllocatedBytesForCurrentThread() - allocatedBefore) / 1024.0 / Frames;
+        return ms;
     }
 }

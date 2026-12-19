@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MapleOverlay.Core.Diagnostics;
 using MapleOverlay.Core.Threading;
 
 namespace MapleOverlay.Core.Events;
@@ -40,10 +41,29 @@ public sealed class EventBus : IEventBus
     public void Publish(IOverlayEvent evt)
     {
         ArgumentNullException.ThrowIfNull(evt);
-        _dispatcher.Post(() => Deliver(evt));
+        var posted = PerfProbe.Start();
+        _dispatcher.Post(() => Deliver(evt, posted));
     }
 
-    private void Deliver(IOverlayEvent evt)
+    private void Deliver(IOverlayEvent evt, long posted)
+    {
+        // How long the event waited for the UI thread, then how long its handlers took.
+        PerfProbe.Stop("ui.event-wait", posted);
+        var handlersStart = PerfProbe.Start();
+        try
+        {
+            DeliverToHandlers(evt);
+        }
+        finally
+        {
+            if (handlersStart != 0)
+            {
+                PerfProbe.Stop("ui.event " + evt.GetType().Name, handlersStart);
+            }
+        }
+    }
+
+    private void DeliverToHandlers(IOverlayEvent evt)
     {
         Subscription[] targets;
         lock (_gate)

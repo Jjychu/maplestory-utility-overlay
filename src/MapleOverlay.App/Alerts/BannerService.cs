@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MapleOverlay.Core.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -152,7 +153,9 @@ internal sealed class BannerService : IBannerService, IDisposable
         {
             try
             {
+                var perf = PerfProbe.Start();
                 ShowCore(text, icon, key);
+                PerfProbe.Stop("banner.show", perf);
             }
             catch (Exception ex)
             {

@@ -58,6 +58,7 @@ public partial class App : Application
 
     /// <summary>The window to bring back once edit layout ends, if editing was started from it.</summary>
     private bool _restoreWindow;
+    private Diagnostics.PerfReporter? _profile;
 
     /// <summary>The settings file (global sections for the App, one section per module).</summary>
     internal SettingsStore? Settings { get; private set; }
@@ -105,6 +106,9 @@ public partial class App : Application
             Shutdown();
             return;
         }
+
+        // Opt-in timing (MAPLEOVERLAY_PROFILE=1 or a profile.on file in the settings folder), before anything runs.
+        _profile = Diagnostics.PerfReporter.StartIfRequested(Path.GetDirectoryName(SettingsStore.DefaultPath)!, Dispatcher);
 
         // Created on the UI thread, so the bus delivers events there.
         var ui = SynchronizationContextUiDispatcher.FromCurrent();
@@ -1009,6 +1013,7 @@ public partial class App : Application
         _quickslots?.Dispose();
         _overlayGate?.Dispose();
         _pipeline?.Dispose(); // stops capture and the game window tracker
+        _profile?.Dispose();
         _overlay?.Dispose(); // stops every module
         _instance?.Dispose(); // last, so a waiting copy starts once this one is done
         base.OnExit(e);

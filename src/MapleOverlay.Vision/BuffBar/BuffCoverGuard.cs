@@ -15,6 +15,7 @@ internal sealed class BuffCoverGuard
 
     private static readonly TimeSpan SampleEvery = TimeSpan.FromSeconds(0.5);
 
+    private readonly IconOutline.Scratch _scratch = new();
     private int _count;
     private TimeSpan? _sampled;
     private TimeSpan? _coveredSince;
@@ -74,7 +75,7 @@ internal sealed class BuffCoverGuard
     {
         if (_countedFor != (now, iconSize))
         {
-            _counted = IconOutline.Count(bgra, stride, area.X, area.Y, area.Width, area.Height, iconSize);
+            _counted = IconOutline.Count(bgra, stride, area.X, area.Y, area.Width, area.Height, iconSize, _scratch);
             _countedFor = (now, iconSize);
         }
         return _counted;
