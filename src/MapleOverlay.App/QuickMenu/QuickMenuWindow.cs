@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -18,6 +19,8 @@ internal sealed class QuickMenuWindow : Window
 {
     private readonly Func<IReadOnlyList<QuickMenuEntry>> _build;
     private readonly QuickMenuSettings _hotkey;
+    private readonly Func<string>? _status;
+    private TextBlock? _statusText;
     private readonly PixelRect _gameBounds;
     private readonly List<(QuickMenuEntry Entry, Button Button)> _rows = [];
     // The button last selected in each column, so ← → goes back to it.
@@ -80,9 +83,12 @@ internal sealed class QuickMenuWindow : Window
     }
 
     /// <param name="build">The entries, built again after one that leaves the menu open.</param>
-    public QuickMenuWindow(Func<IReadOnlyList<QuickMenuEntry>> build, QuickMenuSettings hotkey, PixelRect gameBounds)
+    /// <param name="status">The status line's text, read again when the menu is redrawn or a preset changes.</param>
+    public QuickMenuWindow(
+        Func<IReadOnlyList<QuickMenuEntry>> build, QuickMenuSettings hotkey, PixelRect gameBounds, Func<string>? status = null)
     {
         _build = build;
+        _status = status;
         _hotkey = hotkey;
         _gameBounds = gameBounds;
         Title = "MapleOverlay menu";
@@ -191,6 +197,22 @@ internal sealed class QuickMenuWindow : Window
             return;
         }
         var column = focused.Entry is null ? 0 : ColumnOf(focused.Entry);
+        if (key is Key.Left or Key.Right && focused.Entry is { IsButton: true })
+        {
+            // Two buttons side by side: → and ← move between them; ← on the first goes to the characters as usual.
+            var line = Column(column);
+            var at = line.FindIndex(r => r.Button == focused.Button);
+            var next = at + (key == Key.Right ? 1 : -1);
+            if (next >= 0 && next < line.Count && line[next].Entry.IsButton)
+            {
+                Select(line[next].Button);
+                return;
+            }
+            if (key == Key.Right)
+            {
+                return;
+            }
+        }
         if (key is Key.Left or Key.Right)
         {
             var to = key == Key.Left ? 0 : 1;
@@ -205,7 +227,18 @@ internal sealed class QuickMenuWindow : Window
         }
         var rows = Column(column);
         var from = rows.FindIndex(r => r.Button == focused.Button);
-        Select(rows[Move(from, key == Key.Down ? 1 : -1, rows.Count)].Button);
+        // A line of buttons counts as one stop: ← → move along it.
+        while (from >= 0 && rows[from].Entry.IsButton
+            && from + (key == Key.Down ? 1 : -1) is var beside and >= 0 && beside < rows.Count && rows[beside].Entry.IsButton)
+        {
+            from = beside;
+        }
+        var target = Move(from, key == Key.Down ? 1 : -1, rows.Count);
+        while (key == Key.Up && target > 0 && rows[target].Entry.IsButton && rows[target - 1].Entry.IsButton)
+        {
+            target--;
+        }
+        Select(rows[target].Button);
     }
 
     /// <summary>The row <paramref name="step"/> away from <paramref name="index"/>, wrapping round the ends.</summary>
@@ -304,6 +337,10 @@ internal sealed class QuickMenuWindow : Window
             groups = owner.Entry?.Presets ?? [];
         }
         UpdateFlyout(groups);
+        if (_statusText is not null && _status is not null)
+        {
+            _statusText.Text = _status();
+        }
         if (keyboard)
         {
             HighlightPreset(Math.Min(row, _flyoutRows.Count - 1));
@@ -572,13 +609,31 @@ internal sealed class QuickMenuWindow : Window
         var others = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
         foreach (var group in entries.Where(x => ColumnOf(x) == 1).GroupBy(x => x.Group))
         {
+            if (group.Key == QuickMenuContents.Open && others.Children.Count > 0)
+            {
+                // Toggles act on the spot, these open something: a stronger line between them than the headings give.
+                others.Children.Add(new Border { Height = 1, Background = Muted, Opacity = 0.55, Margin = new Thickness(4, 10, 4, 0) });
+            }
             if (group.Key.Length > 0)
             {
                 others.Children.Add(Header(group.Key));
             }
-            foreach (var entry in group)
+            var line = group.ToList();
+            for (var i = 0; i < line.Count; i++)
             {
-                others.Children.Add(AddRow(entry));
+                if (!line[i].IsButton)
+                {
+                    others.Children.Add(AddRow(line[i]));
+                    continue;
+                }
+                // Consecutive buttons share one line.
+                var pair = new UniformGrid { Rows = 1 };
+                for (; i < line.Count && line[i].IsButton; i++)
+                {
+                    pair.Children.Add(AddRow(line[i]));
+                }
+                i--;
+                others.Children.Add(pair);
             }
         }
 
@@ -591,6 +646,17 @@ internal sealed class QuickMenuWindow : Window
         columns.Children.Add(right);
 
         var panel = new StackPanel { Margin = new Thickness(10) };
+        _statusText = null;
+        if (_status is not null)
+        {
+            _statusText = new TextBlock
+            {
+                Text = _status(), Foreground = Fore, FontSize = 13, FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(4, 0, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            panel.Children.Add(_statusText);
+            panel.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 0, 0, 2) });
+        }
         panel.Children.Add(columns);
         panel.Children.Add(new TextBlock
         {
@@ -660,6 +726,8 @@ internal sealed class QuickMenuWindow : Window
     private Button AddRow(QuickMenuEntry entry)
     {
         var button = Row(entry, () => OpenSettings(entry));
+        var idle = entry.IsButton ? Line : Brushes.Transparent;
+        button.BorderBrush = idle;
         var column = ColumnOf(entry);
         var index = _rows.Count(r => ColumnOf(r.Entry) == column);
         // The row's entry is looked up each time: a character row's is swapped in place when a preset switches character.
@@ -691,7 +759,7 @@ internal sealed class QuickMenuWindow : Window
         button.LostKeyboardFocus += (_, _) =>
         {
             button.Background = Brushes.Transparent;
-            button.BorderBrush = Brushes.Transparent;
+            button.BorderBrush = idle;
         };
         _rows.Add((entry, button));
         return button;
@@ -700,6 +768,25 @@ internal sealed class QuickMenuWindow : Window
     /// <param name="gutter">Leaves room on the left for the number keys, so the menu's rows line up.</param>
     private static Button Row(QuickMenuEntry entry, Action openSettings, bool gutter = true)
     {
+        if (entry.IsButton)
+        {
+            return new Button
+            {
+                Tag = new RowText(new TextBlock(), null),
+                Content = new TextBlock
+                {
+                    Text = entry.Text, Foreground = Fore, TextAlignment = TextAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                },
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(6, 5, 6, 5),
+                Margin = new Thickness(0, 6, 4, 1),
+                Background = Brushes.Transparent,
+                BorderBrush = Line,
+                Foreground = Fore,
+                Template = RowTemplate(),
+            };
+        }
         var row = new DockPanel();
         if (gutter)
         {
