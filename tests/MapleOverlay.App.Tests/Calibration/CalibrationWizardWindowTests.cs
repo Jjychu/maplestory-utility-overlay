@@ -62,7 +62,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
         {
             var window = new CalibrationWizardWindow(
                 new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new StreamingSource())
-                { Left = -20000, Top = 0, ShowInTaskbar = false, ShowActivated = false };
+                { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowInTaskbar = false, ShowActivated = false, AskUnsaved = () => 0 }; // never centred on screen, and no "unsaved changes" prompt on Close
             window.Show();
             window.UseScreenshot(Screenshot(), "Test");
             var session = window.Session!;
