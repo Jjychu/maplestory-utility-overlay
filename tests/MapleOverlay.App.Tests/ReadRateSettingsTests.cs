@@ -162,17 +162,25 @@ public class ReadRateSettingsTests
     });
 
     [Fact]
-    public void The_tip_to_lower_the_check_rates_shows_while_a_part_checks_every_read() => StaThread.Run(() =>
+    public void The_tip_suggests_lowering_the_reads_when_every_part_checks_less_often() => StaThread.Run(() =>
     {
         var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
-        var tip = view.Children.OfType<System.Windows.Controls.TextBlock>().Single(t => t.Text.StartsWith("Tip:"));
-        Assert.Equal(System.Windows.Visibility.Visible, tip.Visibility); // 15 of 15
+        var tip = view.Children.OfType<System.Windows.Controls.TextBlock>().Single(t => t.Text.StartsWith("Tip:") || t.Text.Length == 0);
+        Assert.Equal(System.Windows.Visibility.Collapsed, tip.Visibility); // 15 reads, parts at 15
 
         view.Rate.Value = 30;
+        Assert.Equal(System.Windows.Visibility.Visible, tip.Visibility);
+        Assert.Contains("15", tip.Text);
+
+        view.Quickslots.Value = 30;
+        Assert.Equal(System.Windows.Visibility.Collapsed, tip.Visibility); // one part can use every read
+
         view.Quickslots.Value = 10;
         view.BuffBar.Value = 10;
         view.BossBar.Value = 10;
-
-        Assert.Equal(System.Windows.Visibility.Collapsed, tip.Visibility);
+        view.Rate.Value = 12;
+        Assert.Contains("10", tip.Text);
+        view.Rate.Value = 9;
+        Assert.Equal(System.Windows.Visibility.Collapsed, tip.Visibility); // reads can't go lower than the parts anyway
     });
 }

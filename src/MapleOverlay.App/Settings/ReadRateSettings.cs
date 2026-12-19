@@ -125,11 +125,10 @@ internal sealed class ReadRateSettingsView : StackPanel
         Rate = Add("Reads per second", ReadRate.Min, ReadRate.Max, 1, now.Rate, v => Fps(v, "reads/s"),
             (s, v) => s.FramesPerSecond = (int)Math.Round(v), ToolTipText, ReadRate.Default);
 
+        var tip = SettingsUi.Note("");
+        Children.Add(tip);
         var note = SettingsUi.Note("How often each part checks a read picture. It can never be more than Reads per second: set at or above it, a part checks every read (the label says so).");
         Children.Add(note);
-        var tip = SettingsUi.Note("Tip: a part set at the reads per second checks every picture. Lowering these (for example to 10 a second) saves CPU, "
-            + "but short flashes and the ends of countdowns are then seen later or missed.");
-        Children.Add(tip);
         Quickslots = Add("Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
             (s, v) => s.QuickslotChecksPerSecond = (int)Math.Round(v),
             "Skill ready flashes, uses and the burst cooldowns. Fewer checks save CPU but can miss a short flash.", ReadRateSettings.DefaultChecks);
@@ -154,8 +153,15 @@ internal sealed class ReadRateSettingsView : StackPanel
             shortestOnRight: true);
 
         Rate.ValueChanged += (_, _) => refreshers.ForEach(r => r());
-        refreshers.Add(() => tip.Visibility =
-            Quickslots.Value >= Rate.Value || BuffBar.Value >= Rate.Value || BossBar.Value >= Rate.Value ? Visibility.Visible : Visibility.Collapsed);
+        // Reads that no part uses cost CPU for the screen grab: say so when the reads are above what every part checks.
+        refreshers.Add(() =>
+        {
+            var most = (int)Math.Ceiling(Math.Max(Quickslots.Value, Math.Max(BuffBar.Value, BossBar.Value)));
+            var lowest = Math.Max((int)ReadRate.Min, most);
+            tip.Visibility = Rate.Value > lowest ? Visibility.Visible : Visibility.Collapsed;
+            tip.Text = string.Create(CultureInfo.InvariantCulture,
+                $"Tip: nothing checks more than {most} times a second, so reads above {lowest} a second only cost CPU. Lowering Reads per second to {lowest} saves it.");
+        });
         Quickslots.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         BossBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         refreshers.ForEach(r => r());
