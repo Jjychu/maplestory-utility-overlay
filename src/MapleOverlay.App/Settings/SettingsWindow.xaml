@@ -14,8 +14,8 @@
             <DockPanel x:Name="SidebarPanel" Margin="8,10">
                 <StackPanel x:Name="RailHeader" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
                     <Button x:Name="RailToggle" HorizontalAlignment="Left" Style="{DynamicResource Plain}" Content="&#xE700;" FontFamily="Segoe MDL2 Assets"
-                            FontSize="16" Width="36" Height="32" ToolTip="Show or hide the page names" Click="OnRailToggleClick" ToolTipService.Placement="Right" />
-                    <Button x:Name="CharacterBadge" Style="{DynamicResource Plain}" Visibility="Collapsed" Width="36" Height="32" Margin="0,4,0,0" FontWeight="SemiBold"
+                            FontSize="16" Width="34" Height="32" ToolTip="Show or hide the page names" Click="OnRailToggleClick" ToolTipService.Placement="Right" />
+                    <Button x:Name="CharacterBadge" Style="{DynamicResource Plain}" Visibility="Collapsed" Width="34" Height="32" Margin="0,4,0,0" FontWeight="SemiBold"
                             HorizontalAlignment="Left" Click="OnCharacterMoreClick" ToolTipService.Placement="Right" />
                 </StackPanel>
                 <DockPanel x:Name="CharacterRow" DockPanel.Dock="Top" Margin="0,0,0,10" Visibility="Collapsed">
@@ -49,10 +49,6 @@
                 </ContentControl.Resources>
             </ContentControl>
         </ScrollViewer>
-        <!-- Compact: the feature's on/off switch, since the rail has no room for it. -->
-        <CheckBox x:Name="PageSwitchBox" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top"
-                  Margin="0,18,0,0" ToolTip="This feature on or off" ToolTipService.Placement="Right"
-                  IsChecked="{Binding SelectedItem.Switch.IsOn, ElementName=PageList, Mode=TwoWay}" />
         </Grid>
         </Border>
     </Grid>

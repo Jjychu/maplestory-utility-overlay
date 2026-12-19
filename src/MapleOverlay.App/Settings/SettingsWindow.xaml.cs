@@ -47,7 +47,6 @@ public partial class SettingsWindow : Window
             ShowPageSwitch();
         };
         PageList.Loaded += (_, _) => RefreshDetection();
-        LayoutUpdated += (_, _) => PositionPageSwitch();
         // The page's margin on the right matches the left whether or not the (10 px) scroll bar takes some of it.
         PageScroller.ScrollChanged += (_, _) =>
         {
@@ -150,48 +149,42 @@ public partial class SettingsWindow : Window
         RefreshDetection();
     }
 
-    /// <summary>Compact: a page with an on/off switch shows it in its top right corner.</summary>
+    /// <summary>
+    /// Compact: a page with an on/off switch gets a checkbox right after its title, in the same row, so it sits the same
+    /// way on every page. It is added once per page and stays with the page.
+    /// </summary>
     private void ShowPageSwitch()
     {
-        PageSwitchBox.Visibility = AppTheme.IsCompact && PageList.SelectedItem is SettingsPage { Switch: not null }
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        PositionPageSwitch();
-    }
-
-    /// <summary>The box sits just right of the page's title, wherever the page puts it.</summary>
-    private void PositionPageSwitch()
-    {
-        if (PageSwitchBox.Visibility != Visibility.Visible)
+        if (!AppTheme.IsCompact || PageList.SelectedItem is not SettingsPage { Switch: { } pageSwitch, Content: DependencyObject content })
         {
             return;
         }
         var style = TryFindResource("PageTitle");
-        var title = Descendants(PageHost).OfType<TextBlock>().FirstOrDefault(t => ReferenceEquals(t.Style, style) && t.IsVisible);
-        if (title is null || !title.IsLoaded)
+        var title = Logical(content).OfType<TextBlock>().FirstOrDefault(t => Equals(t.Tag, SettingsUi.TitleTag) || (style is not null && ReferenceEquals(t.Style, style)));
+        if (title?.Parent is not Panel parent || parent is { Tag: PageSwitchRowTag })
         {
             return;
         }
-        // The title's box can be wider than its words, so the width of the words is measured.
-        var words = new System.Windows.Media.FormattedText(
-            title.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection,
-            new System.Windows.Media.Typeface(title.FontFamily, title.FontStyle, title.FontWeight, title.FontStretch),
-            title.FontSize, System.Windows.Media.Brushes.Black, System.Windows.Media.VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        var at = title.TransformToAncestor((System.Windows.Media.Visual)PageSwitchBox.Parent).Transform(new Point(words.WidthIncludingTrailingWhitespace, 0));
-        var margin = new Thickness(Math.Round(at.X) + 12, Math.Round(at.Y + (title.ActualHeight - 18) / 2), 0, 0);
-        if (PageSwitchBox.Margin != margin)
-        {
-            PageSwitchBox.Margin = margin;
-        }
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), ToolTip = "This feature on or off" };
+        box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new System.Windows.Data.Binding(nameof(PageSwitch.IsOn)) { Source = pageSwitch, Mode = System.Windows.Data.BindingMode.TwoWay });
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Tag = PageSwitchRowTag, Margin = title.Margin };
+        DockPanel.SetDock(row, DockPanel.GetDock(title));
+        var at = parent.Children.IndexOf(title);
+        title.Margin = new Thickness(0);
+        parent.Children.RemoveAt(at);
+        row.Children.Add(title);
+        row.Children.Add(box);
+        parent.Children.Insert(at, row);
     }
 
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    private const string PageSwitchRowTag = "PageSwitchRow";
+
+    private static IEnumerable<DependencyObject> Logical(DependencyObject root)
     {
-        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
         {
-            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
             yield return child;
-            foreach (var deeper in Descendants(child))
+            foreach (var deeper in Logical(child))
             {
                 yield return deeper;
             }

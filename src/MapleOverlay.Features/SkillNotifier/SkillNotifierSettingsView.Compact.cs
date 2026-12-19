@@ -17,7 +17,6 @@ namespace MapleOverlay.Features.SkillNotifier;
 public partial class SkillNotifierSettingsView
 {
     private const double IconSize = 32;
-    private const double PagesMaxHeight = 170;
     private const double BoxHeight = 340;
 
     private bool Compact => _actions.CompactLayout;
@@ -37,6 +36,40 @@ public partial class SkillNotifierSettingsView
         MiniGapRow.Margin = new Thickness(16, 0, 0, 0);
         MiniGapRow.VerticalAlignment = VerticalAlignment.Center;
         PresetRow.Children.Add(MiniGapRow);
+
+        // "Burst icons": the Burst and Mini burst icon settings (shared by every skill) in a popup.
+        var burstButton = new Button
+        {
+            Content = "Burst icons",
+            Margin = new Thickness(6, 0, 0, 0),
+            ToolTip = "The buff icons that tell when a Burst or Mini burst is running",
+        };
+        var burstPopup = new System.Windows.Controls.Primitives.Popup
+        {
+            PlacementTarget = burstButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            StaysOpen = false,
+            AllowsTransparency = true,
+        };
+        burstButton.Click += (_, _) =>
+        {
+            var both = new Grid { Width = 520 };
+            both.ColumnDefinitions.Add(new ColumnDefinition());
+            both.ColumnDefinitions.Add(new ColumnDefinition());
+            var burst = new BurstOptionsView("Burst", Settings.Burst, BurstSettings.IconId(_character, false), _icons, _actions) { Margin = new Thickness(0, 0, 8, 0) };
+            var mini = new BurstOptionsView("Mini burst", Settings.MiniBurst, BurstSettings.IconId(_character, true), _icons, _actions) { Margin = new Thickness(8, 0, 0, 0) };
+            Grid.SetColumn(mini, 1);
+            both.Children.Add(burst);
+            both.Children.Add(mini);
+            var card = new Border { Child = both, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10) };
+            card.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
+            card.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
+            card.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
+            burstPopup.Child = card;
+            burstPopup.IsOpen = true;
+        };
+        PresetRow.Children.Insert(PresetRow.Children.IndexOf(AddButton) + 1, burstButton);
+        PresetRow.Children.Add(burstPopup);
 
         // "+ Alt skill" is in the header; "Realign bar" is in the "..." menu beside the preset.
         var menu = (StackPanel)((Border)MoreMenu.Child).Child;
@@ -151,13 +184,16 @@ public partial class SkillNotifierSettingsView
         {
             if (LogicalTreeHelper.FindLogicalNode(detail, name) is StackPanel options)
             {
-                var two = new TwoColumnPanel();
-                foreach (var row in options.Children.Cast<UIElement>().ToList())
+                // The Burst and Mini burst icon settings are shared by every skill: they live in the header's "Burst icons" popup.
+                foreach (var host in options.Children.OfType<FrameworkElement>().Where(c => c.Name.EndsWith("BurstHosts", StringComparison.Ordinal)).ToList())
                 {
-                    options.Children.Remove(row);
-                    two.Children.Add(row);
+                    options.Children.Remove(host);
                 }
-                options.Children.Add(two);
+                var two = TwoColumnPanel.Split(options);
+                foreach (var row in two.Children.OfType<FrameworkElement>().Where(r => r.Name is "GlowResetRow" or "BorderResetRow"))
+                {
+                    TwoColumnPanel.SetWithPrevious(row, true); // "Can reset mid-cooldown" stays under "When"
+                }
             }
         }
 
@@ -167,7 +203,6 @@ public partial class SkillNotifierSettingsView
         var scroller = new ScrollViewer
         {
             Content = pages,
-            MaxHeight = PagesMaxHeight,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Margin = new Thickness(0, 10, 0, 0),

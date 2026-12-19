@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.Summons;
 
@@ -49,6 +50,10 @@ public partial class SummonSettingsView : UserControl
         _alerts = alerts;
         _actions = actions ?? NoAppActions.Instance;
         InitializeComponent();
+        if (_actions.CompactLayout)
+        {
+            ApplyCompactPage();
+        }
         DataContext = settings;
         RememberForUndo();
 
@@ -160,32 +165,6 @@ public partial class SummonSettingsView : UserControl
     // Built afresh only when the selection changes, so editing a summon doesn't rebuild the controls being used.
     private int _detailBuilt;
 
-    /// <summary>The Compact style: the editor's tabs go along its top instead of down its left side.</summary>
-    private static void TabsAlongTheTop(DependencyObject detail)
-    {
-        if (LogicalTreeHelper.FindLogicalNode(detail, "AlertGrid") is not Grid grid
-            || LogicalTreeHelper.FindLogicalNode(detail, "AlertTabs") is not Border tabs
-            || LogicalTreeHelper.FindLogicalNode(detail, "TabStack") is not StackPanel stack
-            || LogicalTreeHelper.FindLogicalNode(detail, "AlertPages") is not Grid pages)
-        {
-            return;
-        }
-        grid.ColumnDefinitions.Clear();
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition());
-        Grid.SetRow(tabs, 0);
-        Grid.SetRow(pages, 1);
-        Grid.SetColumn(pages, 0);
-        tabs.BorderThickness = new Thickness(0, 0, 0, 1);
-        tabs.Padding = new Thickness(0, 0, 0, 6);
-        stack.Orientation = Orientation.Horizontal;
-        foreach (var child in stack.Children.OfType<FrameworkElement>())
-        {
-            child.Margin = new Thickness(0, 0, 8, 0);
-        }
-        pages.Margin = new Thickness(0, 10, 0, 0);
-    }
-
     private void ShowDetail()
     {
         if ((DetailHost.Content as FrameworkElement)?.DataContext != _selected)
@@ -198,11 +177,11 @@ public partial class SummonSettingsView : UserControl
             }
             var built = (FrameworkElement)((DataTemplate)Resources["SummonDetail"]).LoadContent();
             RadioGroups.Scope(built, ++_detailBuilt);
+            built.DataContext = _selected;
             if (_actions.CompactLayout)
             {
-                TabsAlongTheTop(built);
+                ApplyCompactDetail(built);
             }
-            built.DataContext = _selected;
             DetailHost.Content = built;
             Part<RadioButton>(_tab + "Tab").IsChecked = true;
             ShowTab();
@@ -279,6 +258,10 @@ public partial class SummonSettingsView : UserControl
 
         DockPanel.SetDock(frame, Dock.Left);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, status } };
+        if (_actions.CompactLayout)
+        {
+            return CompactRow(summon, frame);
+        }
         var row = new Button
         {
             Style = (Style)Resources["SummonRow"],
@@ -678,6 +661,10 @@ public partial class SummonSettingsView : UserControl
         if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
         {
             host.Content = _alerts?.CreateScreenGlowOptions(summon.BorderGlowOptions, Settings);
+            if (_actions.CompactLayout && host.Content is StackPanel options)
+            {
+                TwoColumnPanel.Split(options);
+            }
         }
     }
 

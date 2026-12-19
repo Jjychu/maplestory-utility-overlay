@@ -119,32 +119,42 @@ public sealed class CompactShellTests
         Assert.Equal(["Appearance"], sections.Where(s => s.IsExpanded).Select(s => (string)s.Header));
     });
 
+    private static SettingsPage TitledPage(string title, PageSwitch? pageSwitch)
+    {
+        var content = new StackPanel();
+        content.Children.Add(SettingsUi.Title(title));
+        return new SettingsPage(title, content) { Switch = pageSwitch };
+    }
+
     [Fact]
-    public void Compact_shows_a_feature_page_switch_in_the_page_corner_and_normal_does_not() => StaThread.Run(() =>
+    public void Compact_puts_a_checkbox_right_after_the_title_of_a_page_with_a_switch() => WithCompact(() =>
     {
         var on = true;
-        var pages = new[]
-        {
-            new SettingsPage("Home", "text"),
-            new SettingsPage("Skill Notifier", "text") { Switch = new PageSwitch(() => on, v => on = v) },
-        };
-        var normal = Window(pages);
-        ((ListBox)normal.FindName("PageList")).SelectedIndex = 1;
-        Assert.Equal(Visibility.Collapsed, ((UIElement)normal.FindName("PageSwitchBox")).Visibility);
-        normal.Close();
+        var home = TitledPage("Home", null);
+        var skills = TitledPage("Skill Notifier", new PageSwitch(() => on, v => on = v));
+        var window = Window(home, skills);
+        var list = (ListBox)window.FindName("PageList");
+        list.SelectedIndex = 0;
+        Assert.IsType<TextBlock>(((StackPanel)home.Content).Children[0]);
+        list.SelectedIndex = 1;
+        list.SelectedIndex = 0;
+        list.SelectedIndex = 1; // once only
+        var row = Assert.IsType<StackPanel>(((StackPanel)skills.Content).Children[0]);
+        Assert.IsType<TextBlock>(row.Children[0]);
+        var box = Assert.IsType<CheckBox>(row.Children[1]);
+        Assert.True(box.IsChecked);
+        box.IsChecked = false;
+        Assert.False(on);
+        window.Close();
     });
 
     [Fact]
-    public void Compact_page_switch_follows_the_selected_page() => WithCompact(() =>
+    public void Normal_adds_no_page_checkbox() => StaThread.Run(() =>
     {
-        var on = true;
-        var window = Window(new SettingsPage("Home", "text"), new SettingsPage("Skill Notifier", "text") { Switch = new PageSwitch(() => on, v => on = v) });
-        var box = (CheckBox)window.FindName("PageSwitchBox");
-        var list = (ListBox)window.FindName("PageList");
-        list.SelectedIndex = 0;
-        Assert.Equal(Visibility.Collapsed, box.Visibility);
-        list.SelectedIndex = 1;
-        Assert.Equal(Visibility.Visible, box.Visibility);
+        var skills = TitledPage("Skill Notifier", new PageSwitch(() => true, _ => { }));
+        var window = Window(TitledPage("Home", null), skills);
+        ((ListBox)window.FindName("PageList")).SelectedIndex = 1;
+        Assert.IsType<TextBlock>(((StackPanel)skills.Content).Children[0]);
         window.Close();
     });
 }

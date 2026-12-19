@@ -336,7 +336,7 @@
             </StackPanel>
         </DockPanel>
 
-        <WrapPanel Margin="0,0,0,10">
+        <WrapPanel x:Name="PresetRow" Margin="0,0,0,10">
             <TextBlock Text="Preset" VerticalAlignment="Center" Margin="0,0,8,0" />
             <Grid Width="170" VerticalAlignment="Center">
                 <ComboBox x:Name="PresetBox" SelectionChanged="OnPresetSelected"
@@ -365,9 +365,9 @@
             </Popup>
         </WrapPanel>
 
-        <Grid>
+        <Grid x:Name="ListAndEditor">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="160" />
+                <ColumnDefinition x:Name="ListColumn" Width="160" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,10,0">
