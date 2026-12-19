@@ -15,7 +15,7 @@ namespace MapleOverlay.Features.SkillNotifier;
 public partial class SkillNotifierSettingsView
 {
     private const double ListWidth = 262;
-    private const double ListMaxHeight = 330;
+    private const double ListMaxHeight = 270;
 
     private bool Compact => _actions.CompactLayout;
 
