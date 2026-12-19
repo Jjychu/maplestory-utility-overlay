@@ -70,8 +70,8 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
     /// <summary>How late "Boss bind ended" can come after the estimated end, at most, in milliseconds.</summary>
     public const int MaxEndDelayMilliseconds = 1000;
 
-    /// <summary>The end delay a new setup starts with: 0.1 s was a touch early in game.</summary>
-    public const int DefaultEndDelayMilliseconds = 300;
+    /// <summary>The end delay a new setup starts with, and what the Reset button goes back to: 0.1 s and then 0.3 s were early in game.</summary>
+    public const int DefaultEndDelayMilliseconds = 700;
 
     /// <summary>
     /// How long after the estimated end "Boss bind ended" comes (0 to 1000 ms, steps of 50). The estimate is the last

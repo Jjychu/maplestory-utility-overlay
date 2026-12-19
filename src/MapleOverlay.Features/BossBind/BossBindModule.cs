@@ -28,7 +28,7 @@ public sealed class BossBindModule : IFeatureModule
 
     /// <summary>
     /// The end alert comes at the estimated end (the last number read plus its seconds), this much late by default
-    /// (<see cref="BossBindSettings.EndDelayMilliseconds"/>, set on the page; 0.1 s was a touch early in game), or
+    /// (<see cref="BossBindSettings.EndDelayMilliseconds"/>, set on the page; 0.1 s and then 0.3 s were early in game), or
     /// with the icon going if that is first. It does not wait for the icon: the game keeps the icon, flashing, on screen
     /// for 1 to 3 s after the bind has really ended (measured on the maintainer's 720p frames), and the number is gone for
     /// the last second, so the icon going is the later and less exact sign. Was 1.5 s, which put the alert 1.5 s late.

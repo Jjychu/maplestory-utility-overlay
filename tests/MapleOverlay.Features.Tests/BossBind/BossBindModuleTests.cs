@@ -394,6 +394,7 @@ public class BossBindModuleTests
         section.Set(new BossBindSettings
         {
             WarnSeconds = new ObservableCollection<int>(warn), CountdownSeconds = countdown, TickSound = tick, TickSoundPath = "tick.wav",
+            EndDelayMilliseconds = 300, // the tests below are timed for a 0.3 s delay; the default is tested on its own
         });
         _module.Initialize(new TestContext(_bus, _clock, _section.Seed(section.Get<BossBindSettings>()), _alerts));
         _module.Start();
@@ -441,10 +442,11 @@ public class BossBindModuleTests
     }
 
     [Fact]
-    public void The_end_delay_starts_at_0_3_s_stays_in_range_and_in_steps_of_50_ms()
+    public void The_end_delay_starts_at_0_7_s_stays_in_range_and_in_steps_of_50_ms()
     {
         var settings = new BossBindSettings();
-        Assert.Equal(300, settings.EndDelayMilliseconds);
+        Assert.Equal(700, settings.EndDelayMilliseconds);
+        Assert.Equal(700, BossBindSettings.DefaultEndDelayMilliseconds);
 
         settings.EndDelayMilliseconds = 5000;
         Assert.Equal(BossBindSettings.MaxEndDelayMilliseconds, settings.EndDelayMilliseconds);
@@ -466,13 +468,13 @@ public class BossBindModuleTests
 
         var json = System.Text.Json.JsonSerializer.Serialize(a);
         Assert.Equal(600, System.Text.Json.JsonSerializer.Deserialize<BossBindSettings>(json)!.EndDelayMilliseconds);
-        Assert.Equal(300, System.Text.Json.JsonSerializer.Deserialize<BossBindSettings>("{}")!.EndDelayMilliseconds);
+        Assert.Equal(700, System.Text.Json.JsonSerializer.Deserialize<BossBindSettings>("{}")!.EndDelayMilliseconds);
     }
 
     [Theory]
     [InlineData(0, 2.05)]
-    [InlineData(300, 2.35)]
-    [InlineData(800, 2.85)]
+    [InlineData(700, 2.75)]
+    [InlineData(1000, 3.05)]
     public void The_end_alert_comes_the_set_delay_after_the_estimated_end(int delayMilliseconds, double seconds)
     {
         Start(warn: []);

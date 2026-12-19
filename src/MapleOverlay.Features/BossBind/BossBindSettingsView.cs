@@ -260,6 +260,13 @@ public sealed class BossBindSettingsView : UserControl
         endRow.Children.Add(_endDelayText);
         endRow.Children.Add(_endDelay);
         endBody.Children.Add(endRow);
+        var endReset = new Button
+        {
+            Content = "Reset", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 8),
+            ToolTip = $"Back to {BossBindSettings.DefaultEndDelayMilliseconds / 1000.0:0.00} s",
+        };
+        endReset.Click += (_, _) => _settings.EndDelayMilliseconds = BossBindSettings.DefaultEndDelayMilliseconds;
+        endBody.Children.Add(endReset);
         var endHint = new TextBlock
         {
             Text = "How long after the bind's estimated end \"Boss bind ended\" comes. Raise it if it comes early, lower it if late.",
