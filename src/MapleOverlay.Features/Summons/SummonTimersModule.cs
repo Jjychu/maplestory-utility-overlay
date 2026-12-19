@@ -244,6 +244,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         cast.Remaining = evt.Remaining;
         cast.At = evt.Timestamp;
         cast.Quiet = false;
+        cast.HoldAtEnd = summon.EndsWithIcon;
 
         WarnIfDue(summon, cast, evt.Remaining, evt.Timestamp);
         CountDown(summon, cast, evt.Remaining);
@@ -328,6 +329,17 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         if (_casts.TryGetValue(evt.BuffId, out var cast) && cast.Left(evt.Timestamp) > DismissedMargin)
         {
             cast.Quiet = true;
+        }
+        else if (cast is { HoldAtEnd: true })
+        {
+            // The icon going is the end: the times after it count from now.
+            cast.Remaining = TimeSpan.Zero;
+            cast.At = evt.Timestamp;
+            cast.HoldAtEnd = false;
+            if (Settings.Find(evt.BuffId) is { Enabled: true } summon)
+            {
+                WarnIfDue(summon, cast, TimeSpan.Zero, evt.Timestamp);
+            }
         }
     }
 
@@ -613,7 +625,13 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         /// <summary>No counting on: dismissed, or detection paused since the last reading.</summary>
         public bool Quiet { get; set; }
 
+        /// <summary>The summon ends with its icon: the time left stops at 0 until the icon goes.</summary>
+        public bool HoldAtEnd { get; set; }
+
         /// <summary>The time left at <paramref name="now"/>, counted on from the last reading; below zero after the end.</summary>
-        public TimeSpan Left(TimeSpan now) => Remaining - (now - At);
+        public TimeSpan Left(TimeSpan now) => HoldAtEnd ? TimeSpan.FromTicks(Math.Max(HeldTicks, (Remaining - (now - At)).Ticks)) : Remaining - (now - At);
+
+        /// <summary>Held just above 0, so an "at 0" warning waits for the icon to go.</summary>
+        private const long HeldTicks = 1;
     }
 }
