@@ -85,6 +85,7 @@ internal sealed class BannerPosition(
     {
         BannerKind.Summon => settings.SummonBanner,
         BannerKind.Burst => settings.BurstBanner,
+        BannerKind.BossBind => settings.BossBindBanner,
         _ => null,
     };
 
@@ -104,7 +105,7 @@ internal sealed class BannerPosition(
     /// <summary>Picks this banner's placement (the character detection banner has none to pick, only its dragged spot).</summary>
     public void SetPlacement(BannerPlacement? placement)
     {
-        if (kind is BannerKind.Character or BannerKind.BossBind)
+        if (kind is BannerKind.Character)
         {
             return;
         }
@@ -123,6 +124,10 @@ internal sealed class BannerPosition(
         if (source.Placement != placement)
         {
             source.Placement = placement;
+            if (kind == BannerKind.BossBind)
+            {
+                settings.BossBindBanner = source;
+            }
             alerts.Set(settings);
         }
     }
@@ -130,7 +135,7 @@ internal sealed class BannerPosition(
     /// <summary>The banner's own placement choice as saved (null: none yet), for edit mode's Cancel.</summary>
     internal BannerPlacement? PickedPlacement =>
         kind == BannerKind.Skill ? alerts.Get<AlertSettings>().BannerPlacement
-        : kind is BannerKind.Character or BannerKind.BossBind ? null
+        : kind == BannerKind.Character ? null
         : Source(alerts.Get<AlertSettings>())?.Placement;
 
     /// <summary>Saves the dragged spot (top-left of the placeholder, client-area pixels) and switches to the custom placement.</summary>

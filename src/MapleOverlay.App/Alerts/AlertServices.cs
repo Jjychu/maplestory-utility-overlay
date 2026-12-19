@@ -49,7 +49,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     private IBannerService? _bossBindBanner;
 
-    /// <summary>The boss bind warning's banner: its own spot (edit layout) and fixed time and size, no settings.</summary>
+    /// <summary>The boss bind warning's banner: its own card on the Banners page (spot, time, how banners combine).</summary>
     public IBannerService BossBindBanner => _bossBindBanner ?? Banner;
 
     public IFlashService Flash { get; } = flash ?? throw new ArgumentNullException(nameof(flash));
@@ -66,9 +66,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The skill notifier's banner card (the first of <see cref="CreateBannerCards"/>).</summary>
     public object? CreateBannerSettingsView() => _bannerCard?.Invoke(BannerKind.Skill);
 
-    /// <summary>The Banners page's cards, one per source: Skill notifier, Summons, Burst and Mini burst.</summary>
+    /// <summary>The Banners page's cards, one per source: Skill notifier, Summons, Burst and Mini burst, Boss bind.</summary>
     public IReadOnlyList<System.Windows.Controls.Expander> CreateBannerCards() =>
-        _bannerCard is null ? [] : [.. new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst }.Select(k => (System.Windows.Controls.Expander)_bannerCard(k))];
+        _bannerCard is null ? [] : [.. new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst, BannerKind.BossBind }.Select(k => (System.Windows.Controls.Expander)_bannerCard(k))];
 
     public object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) =>
         _glowCard?.Invoke(skillDefaults, applyToAll);
@@ -148,6 +148,13 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             saved.BurstBanner.Placement = BannerPlacement.Custom;
             split = true;
         }
+        if (saved.BossBindBanner.Placement is null && layout.TryGetPosition(BannerPosition.BossBindLayoutKey, default) is not null)
+        {
+            var bind = saved.BossBindBanner;
+            bind.Placement = BannerPlacement.Custom;
+            saved.BossBindBanner = bind;
+            split = true;
+        }
         if (split)
         {
             settings.Set(saved);
@@ -173,7 +180,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
         services._bannerCard = kind => new BannerSettingsCard(
             settings,
-            kind switch { BannerKind.Summon => services.SummonBanner, BannerKind.Burst => services.BurstBanner, _ => services.Banner },
+            kind switch { BannerKind.Summon => services.SummonBanner, BannerKind.Burst => services.BurstBanner, BannerKind.BossBind => services.BossBindBanner, _ => services.Banner },
             () => services.EditLayoutRequested?.Invoke(),
             kind);
         services._glowCard = (skillDefaults, applyToAll) => new GlowSettingsCard(

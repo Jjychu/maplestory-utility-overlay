@@ -444,14 +444,14 @@ public class BannerPerSourceTests
         {
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             var fake = new FakeAlertServices();
-            var cards = new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst }
+            var cards = new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst, BannerKind.BossBind }
                 .Select(k => new BannerSettingsCard(settings, fake, () => { }, k)).ToArray();
             var page = new MapleOverlay.App.Settings.BannersSettingsView(cards);
 
             Assert.True(cards[0].IsExpanded);
             Assert.False(cards[1].IsExpanded);
             Assert.False(cards[2].IsExpanded);
-            Assert.Equal(["Skill Notifier", "Summons", "Burst / Mini burst"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
+            Assert.Equal(["Skill Notifier", "Summons", "Burst / Mini burst", "Boss bind"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
             Assert.NotNull(page);
 
             cards[1].Placement.SelectedItem = BannerPlacement.TopRight;
@@ -465,5 +465,56 @@ public class BannerPerSourceTests
             Assert.Equal(BannerPlacement.AboveCenter, saved.BannerPlacement);
             Assert.Equal(BannerCombine.Stacked, saved.BannerCombine);
         });
+    }
+
+    [Fact]
+    public void Boss_bind_card_starts_at_1_5_s_and_saves_Test_and_Reset_work()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            var fake = new FakeAlertServices();
+            var card = new BannerSettingsCard(settings, fake.BossBindBanner, () => { }, BannerKind.BossBind);
+
+            Assert.Equal(0, settings.SaveCount); // loading saves nothing
+            Assert.Equal(1.5, card.BannerSeconds.Value);
+            Assert.Equal(BannerPlacement.TopCenter, card.Placement.SelectedItem);
+            Assert.Equal(BannerCombine.OnTop, card.CombineBox.SelectedValue);
+            Assert.Equal("Top center, 1.5 s", card.Summary.Text);
+            Assert.Equal(1.5, settings.Get<AlertSettings>().BossBindBanner.Seconds);
+
+            card.Placement.SelectedItem = BannerPlacement.BottomRight;
+            card.CombineBox.SelectedValue = BannerCombine.Stacked;
+            Assert.True(card.BannerSeconds.TickFrequency <= 0.5); // 1.5 s is a step of the slider (the value saves when the slider rests)
+            var saved = settings.Get<AlertSettings>();
+            Assert.Equal(BannerPlacement.BottomRight, saved.BossBindBanner.Placement);
+            Assert.Equal(BannerCombine.Stacked, saved.BossBindBanner.Combine);
+            Assert.Equal(1.5, saved.BossBindBanner.Seconds);
+            Assert.Equal(1.5, saved.BannerSeconds); // the other sources are untouched
+            Assert.Equal(1.5, saved.SummonBanner.Seconds);
+
+            card.Test.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Single(fake.BossBindBanner.Banners);
+
+            card.Reset.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            var back = settings.Get<AlertSettings>().BossBindBanner;
+            Assert.Null(back.Placement);
+            Assert.Equal(1.5, back.Seconds);
+            Assert.Equal(BannerCombine.OnTop, back.Combine);
+        });
+    }
+
+    [Fact]
+    public void Boss_bind_banner_position_keeps_its_own_placement()
+    {
+        var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
+        var layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
+        var position = new BannerPosition(alerts, layout, BannerPosition.BossBindLayoutKey, BannerPlacement.TopCenter, BannerKind.BossBind);
+
+        Assert.Equal(BannerPlacement.TopCenter, position.Placement);
+        position.SetPlacement(BannerPlacement.BottomLeft);
+        Assert.Equal(BannerPlacement.BottomLeft, alerts.Get<AlertSettings>().BossBindBanner.Placement);
+        position.MoveTo(new PixelPoint(40, 50), Game);
+        Assert.Equal(BannerPlacement.Custom, position.Placement);
     }
 }

@@ -31,7 +31,7 @@ public enum BannerPlacement
 }
 
 /// <summary>
-/// One banner source's own settings on the Banners page (Summons, Burst and Mini burst; the Skill notifier's are the
+/// One banner source's own settings on the Banners page (Summons, Burst and Mini burst, Boss bind; the Skill notifier's are the
 /// flat <see cref="AlertSettings.BannerPlacement"/>, <see cref="AlertSettings.BannerSeconds"/>,
 /// <see cref="AlertSettings.BannerCombine"/> and <see cref="AlertSettings.BannerRepeat"/>). Size and the dragged spot
 /// are kept per banner in the overlay layout.
@@ -175,6 +175,27 @@ public sealed class AlertSettings
     {
         get => _burstBanner ?? new BannerSourceSettings { Seconds = BannerSeconds, Combine = BurstBannerCombine };
         set => _burstBanner = value;
+    }
+
+    private BannerSourceSettings? _bossBindBanner;
+
+    /// <summary>
+    /// The Boss bind banner's own settings: 1.5 s, and each new one takes the spot (the countdown replaces itself). Nothing is
+    /// saved until the player changes something on its card, so the defaults stay the defaults.
+    /// </summary>
+    [JsonIgnore]
+    public BannerSourceSettings BossBindBanner
+    {
+        get => _bossBindBanner ?? new BannerSourceSettings { Combine = BannerCombine.OnTop };
+        set => _bossBindBanner = value;
+    }
+
+    /// <summary>What is saved for the Boss bind banner (null until the player changes it).</summary>
+    [JsonPropertyName("bossBindBanner"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BannerSourceSettings? SavedBossBindBanner
+    {
+        get => _bossBindBanner;
+        set => _bossBindBanner = value;
     }
 
     /// <summary>What is saved for the summon banner (null until split), so saving never writes made-up starting values.</summary>
