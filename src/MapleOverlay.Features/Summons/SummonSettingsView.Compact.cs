@@ -128,7 +128,9 @@ public partial class SummonSettingsView
         {
             if (LogicalTreeHelper.FindLogicalNode(detail, name) is StackPanel options)
             {
-                TwoColumnPanel.LookThenTiming(TwoColumnPanel.Split(options));
+                var two = TwoColumnPanel.Split(options);
+                TwoColumnPanel.LookThenTiming(two);
+                TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions");
             }
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "BannerPanel") is StackPanel banner)

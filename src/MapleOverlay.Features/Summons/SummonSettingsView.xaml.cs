@@ -663,7 +663,9 @@ public partial class SummonSettingsView : UserControl
             host.Content = _alerts?.CreateScreenGlowOptions(summon.BorderGlowOptions, Settings);
             if (_actions.CompactLayout && host.Content is StackPanel options)
             {
-                TwoColumnPanel.LookThenTiming(TwoColumnPanel.Split(options));
+                var two = TwoColumnPanel.Split(options);
+                TwoColumnPanel.LookThenTiming(two);
+                TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions");
             }
         }
     }

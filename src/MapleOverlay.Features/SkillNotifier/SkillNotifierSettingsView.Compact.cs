@@ -33,9 +33,7 @@ public partial class SkillNotifierSettingsView
         AddButton.Margin = new Thickness(12, 0, 0, 0);
         PresetRow.Children.Insert(PresetRow.Children.IndexOf(DefaultsButton) + 1, AddButton);
         BurstRow.Children.Remove(MiniGapRow);
-        MiniGapRow.Margin = new Thickness(16, 0, 0, 0);
         MiniGapRow.VerticalAlignment = VerticalAlignment.Center;
-        PresetRow.Children.Add(MiniGapRow);
 
         // "+ Alt skill" is in the header; "Realign bar" is in the "..." menu beside the preset.
         var menu = (StackPanel)((Border)MoreMenu.Child).Child;
@@ -52,6 +50,26 @@ public partial class SkillNotifierSettingsView
 
         // The bar card (grid, burst chips, off-bar list) is not shown: every watched skill is an icon in the column.
         BarCard.Visibility = Visibility.Collapsed;
+
+        // The boss fight options and "Ignore mini within" sit together in one rounded strip under the preset row.
+        PresetRow.Children.Remove(MiniGapRow);
+        PresetRow.Children.Remove(BossFightRow);
+        BossFightRow.Margin = new Thickness(0);
+        MiniGapRow.Margin = new Thickness(12, 0, 0, 0);
+        var divider = new Border { Width = 1, Margin = new Thickness(12, 2, 0, 2) };
+        divider.SetResourceReference(Border.BackgroundProperty, "Theme.Line");
+        var strip = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 4, 10, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 10),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { BossFightRow, divider, MiniGapRow } },
+        };
+        strip.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+        var stripParent = (Panel)PresetRow.Parent;
+        stripParent.Children.Insert(stripParent.Children.IndexOf(PresetRow) + 1, strip);
 
         _iconPanel = new WrapPanel { Width = (IconSize + 4) * 3 };
         var scroll = new ScrollViewer
@@ -73,6 +91,13 @@ public partial class SkillNotifierSettingsView
             VerticalAlignment = VerticalAlignment.Stretch,
         };
         column.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+        var slotsHeading = new TextBlock { Text = "Skill slots", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
+        var slots = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(slotsHeading, Dock.Top);
+        slots.Children.Add(slotsHeading);
+        column.Child = null;
+        slots.Children.Add(scroll);
+        column.Child = slots;
 
         // One box: the icon column and the editor.
         SkillsSection.Children.Remove(DetailHost);
@@ -104,6 +129,17 @@ public partial class SkillNotifierSettingsView
             root.Background = Brushes.Transparent;
             root.BorderThickness = new Thickness(0);
             root.Padding = new Thickness(0);
+        }
+        // A larger picture and name at the top of the editor.
+        if (LogicalTreeHelper.FindLogicalNode(detail, "NameText") is TextBlock nameText)
+        {
+            nameText.FontSize = 17;
+            if (Ancestors(nameText).OfType<DockPanel>().FirstOrDefault() is { } head
+                && head.Children.OfType<Border>().FirstOrDefault(b => b is { Width: 30, Height: 30 }) is { } picture)
+            {
+                picture.Width = picture.Height = 48;
+                picture.Margin = new Thickness(0, 0, 12, 0);
+            }
         }
         // The Undo, Reset and Remove buttons form a bar along the bottom of the box, Remove at the right.
         if (detail is Border { Child: StackPanel content }
@@ -163,6 +199,7 @@ public partial class SkillNotifierSettingsView
                 }
             }
             TwoColumnPanel.LookThenTiming(two);
+            TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions");
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "BannerPanel") is StackPanel banner)
         {
@@ -364,6 +401,14 @@ public partial class SkillNotifierSettingsView
                     radio.Margin = new Thickness(2, 0, 0, 0);
                 }
             }
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Ancestors(DependencyObject node)
+    {
+        for (var parent = LogicalTreeHelper.GetParent(node); parent is not null; parent = LogicalTreeHelper.GetParent(parent))
+        {
+            yield return parent;
         }
     }
 }

@@ -96,6 +96,116 @@ internal sealed class TwoColumnPanel : Panel
         SetStartsRight(when, true);
     }
 
+    private const double LabelWidth = 80;
+
+    /// <summary>
+    /// Replaces the two column panel with two titled cards side by side: the rows before the one marked <see cref="SetStartsRight"/>
+    /// in the left card, the rest in the right one. The labels share one width, and a glow preview (if the rows hold one)
+    /// goes at the bottom of the left card.
+    /// </summary>
+    public static void ToCards(TwoColumnPanel two, string leftTitle, string rightTitle)
+    {
+        if (two.Parent is not Panel holder)
+        {
+            return;
+        }
+        var rows = two.Children.Cast<UIElement>().ToList();
+        var split = rows.FindIndex(GetStartsRight);
+        if (split <= 0)
+        {
+            split = (rows.Count + 1) / 2;
+        }
+        var preview = Descendants(two).OfType<Border>().FirstOrDefault(b => b is { Width: 64, Height: 64, ClipToBounds: true });
+        if (preview?.Parent is Panel previewHolder)
+        {
+            previewHolder.Children.Remove(preview);
+        }
+        else
+        {
+            preview = null;
+        }
+        two.Children.Clear();
+        var left = Card(leftTitle, out var leftStack);
+        var right = Card(rightTitle, out var rightStack);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            (i < split ? leftStack : rightStack).Children.Add(rows[i]);
+            AlignLabels(rows[i]);
+            WideSpeedRows(rows[i]);
+        }
+        if (preview is not null)
+        {
+            preview.Margin = new Thickness(0);
+            var caption = new TextBlock { Text = "Glow preview", VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
+            var panel = new DockPanel { Margin = new Thickness(0, 6, 0, 0), LastChildFill = false };
+            DockPanel.SetDock(preview, Dock.Right);
+            panel.Children.Add(preview);
+            panel.Children.Add(caption);
+            leftStack.Children.Add(panel);
+        }
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        left.Margin = new Thickness(0, 0, 6, 0);
+        right.Margin = new Thickness(6, 0, 0, 0);
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        var at = holder.Children.IndexOf(two);
+        holder.Children.RemoveAt(at);
+        holder.Children.Insert(at, grid);
+    }
+
+    private static Border Card(string title, out StackPanel stack)
+    {
+        stack = new StackPanel();
+        var heading = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
+        stack.Children.Insert(0, heading);
+        var card = new Border { Child = stack, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 6), VerticalAlignment = VerticalAlignment.Top };
+        card.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+        return card;
+    }
+
+    // A speed slider that wrapped under its style or motion becomes a row of its own: label, slider across the card, value.
+    private static void WideSpeedRows(UIElement row)
+    {
+        foreach (var dock in Descendants(row).OfType<DockPanel>().Where(d => d.Children.OfType<Slider>().Any(IsSpeedSlider)))
+        {
+            dock.Width = 240;
+            dock.Margin = new Thickness(0, 4, 0, 0);
+            foreach (var slider in dock.Children.OfType<Slider>())
+            {
+                slider.Width = double.NaN;
+            }
+            if (dock.Children.OfType<TextBlock>().FirstOrDefault(t => DockPanel.GetDock(t) == Dock.Left) is { } label)
+            {
+                label.Width = LabelWidth;
+                label.Margin = new Thickness(0);
+            }
+        }
+    }
+
+    // Every row's label takes the same width, so the controls line up in a column.
+    private static void AlignLabels(UIElement row)
+    {
+        var first = row is TextBlock own ? own : Descendants(row).OfType<TextBlock>().FirstOrDefault();
+        foreach (var node in new[] { row }.Concat(Descendants(row).OfType<UIElement>()))
+        {
+            switch (node)
+            {
+                case TextBlock { Width: >= 40 and <= 100 } label when ReferenceEquals(label, first):
+                    label.Width = LabelWidth;
+                    break;
+                case TextBlock { Style: not null } hint when hint.Margin.Left >= 60 && hint.Margin.Left <= 100:
+                    hint.Margin = new Thickness(LabelWidth, hint.Margin.Top, hint.Margin.Right, hint.Margin.Bottom);
+                    break;
+                case CheckBox { Margin.Left: >= 60 and <= 100 } box:
+                    box.Margin = new Thickness(LabelWidth, box.Margin.Top, box.Margin.Right, box.Margin.Bottom);
+                    break;
+            }
+        }
+    }
+
     /// <summary>Of a stack's first two rows, the first goes on the left and the second on the right; the rest run underneath.</summary>
     public static void FirstTwoSideBySide(StackPanel stack)
     {
@@ -136,7 +246,7 @@ internal sealed class TwoColumnPanel : Panel
     }
 
     private static bool IsSpeedSlider(Slider slider) =>
-        (!double.IsNaN(slider.Width) && slider.Width <= 70) || slider.Name.StartsWith("GlowSpeed", StringComparison.Ordinal);
+        (!double.IsNaN(slider.Width) && slider.Width <= 70) || slider.Name.Contains("Speed", StringComparison.Ordinal);
 
     // Turns the rows that hold a speed slider into wrapping rows.
     private static void Wrap(UIElement row, Slider slider, TwoColumnPanel two)
