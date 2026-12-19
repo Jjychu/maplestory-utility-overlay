@@ -15,7 +15,7 @@ namespace MapleOverlay.Features.SkillNotifier;
 public partial class SkillNotifierSettingsView
 {
     private const double ListWidth = 262;
-    private const double ListMaxHeight = 240;
+    private const double ListMaxHeight = 330;
 
     private bool Compact => _actions.CompactLayout;
 
@@ -37,8 +37,7 @@ public partial class SkillNotifierSettingsView
         BarHeader.Children.Clear();
         var menu = (StackPanel)((Border)MoreMenu.Child).Child;
         menu.Children.Add(new Separator { Margin = new Thickness(4, 4, 4, 4) });
-        AltViewToggle.Margin = new Thickness(8, 4, 8, 4);
-        menu.Children.Add(AltViewToggle);
+        GridBox.Visibility = Visibility.Collapsed; // the grid is not shown here: a skill's slot is picked with "Change slot"
         foreach (var tool in new[] { AddAltButton, RealignButton })
         {
             tool.Margin = new Thickness(0);
@@ -49,7 +48,6 @@ public partial class SkillNotifierSettingsView
         }
         BarStack.Children.Remove(BarHeader);
         BarSummary.Visibility = Visibility.Collapsed;
-        GridBox.SetBinding(ToolTipProperty, new System.Windows.Data.Binding("Text") { Source = BarSummary });
 
         // Burst and Mini burst are rows of the list; the "ignore mini within" box stays under it.
         var rowAt = BarStack.Children.IndexOf(BurstRow);
@@ -171,8 +169,22 @@ public partial class SkillNotifierSettingsView
         dot.SetResourceReference(Shape.FillProperty, !picked || !skill.Enabled ? "Theme.Control" : skill.IsCalibrated ? "Theme.Ok" : "Theme.Warn");
         var content = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(dot, Dock.Right);
-        DockPanel.SetDock(picture, Dock.Left);
         content.Children.Add(dot);
+        if (skill.Slot is { } slot)
+        {
+            // Where the skill sits on the bar: row, then column.
+            var where = new TextBlock
+            {
+                Text = $"{slot.Row + 1}·{slot.Column + 1}",
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}",
+            };
+            where.SetResourceReference(TextBlock.ForegroundProperty, "Theme.ButtonMuted");
+            DockPanel.SetDock(where, Dock.Right);
+            content.Children.Add(where);
+        }
+        DockPanel.SetDock(picture, Dock.Left);
         content.Children.Add(picture);
         content.Children.Add(name);
         var row = new Button
