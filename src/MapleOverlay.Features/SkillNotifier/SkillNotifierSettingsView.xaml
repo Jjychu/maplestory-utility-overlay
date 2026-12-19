@@ -54,7 +54,7 @@
                                   ToolTip="Alerts for this skill on or off. Its settings are kept." />
                         <Button DockPanel.Dock="Right" Content="Change slot" Tag="{Binding}" Click="OnPickSlotClick" Margin="6,0,0,0" VerticalAlignment="Center" />
                         <Button DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center"
-                                ToolTip="Try the open tab's alert now (on Burst and Mini burst, the open part of it)" />
+                                ToolTip="Try the open tab's alert now (on Burst and Mini burst, the open part of it). Shows nothing while that tab's switch is off." />
                         <!-- Only on a skill that has an alternative look: "Alt" on the main skill, "Main" on the alternative look. -->
                         <Button x:Name="LookSwitchButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,6,0" VerticalAlignment="Center"
                                 Click="OnLookSwitchClick" />

@@ -1558,8 +1558,12 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public WatchedSkill? Find(string id) =>
         _skills.FirstOrDefault(s => s.Id == id) ?? ReadyChecks.FirstOrDefault(s => s.Id == id);
 
-    /// <summary>Adds a skill called <paramref name="name"/> with the default alerts. Returns null when the list is full.</summary>
-    public WatchedSkill? AddSkill(string? name)
+    /// <summary>
+    /// Adds a skill called <paramref name="name"/>. With <paramref name="startOff"/> (what "+ Add skill" and "+ Alt skill" use) its
+    /// banner, sound, glow and screen glow all start off, so the player turns on what they want; the other options (sounds,
+    /// colours, style, lengths, times) come from the defaults either way. Returns null when the list is full.
+    /// </summary>
+    public WatchedSkill? AddSkill(string? name, bool startOff = false)
     {
         if (_skills.Count >= MaxSkills)
         {
@@ -1584,6 +1588,13 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             BorderInBurst = ScreenGlowInBurst,
             BorderInMiniBurst = ScreenGlowInMiniBurst,
         };
+        if (startOff)
+        {
+            skill.ShowBanner = false;
+            skill.PlaySound = false;
+            skill.Glow = false;
+            skill.BorderGlow = false;
+        }
         NextSkillNumber = number + 1;
         _skills.Add(skill);
         return skill;

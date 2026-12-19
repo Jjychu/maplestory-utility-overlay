@@ -1068,10 +1068,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     }
 
     /// <summary>Adds the picked slot as "Skill N".</summary>
-    internal void Add(PickedSlot picked)
+    public void Add(PickedSlot picked)
     {
         var main = Settings.OpenToAlternative(picked.Slot); // a slot with one skill takes this one as its alternative look
-        if (Settings.AddSkill(null) is not { } skill)
+        if (Settings.AddSkill(null, startOff: true) is not { } skill)
         {
             return;
         }
