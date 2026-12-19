@@ -20,7 +20,7 @@ internal sealed class GeneralSettingsView : StackPanel
 
     public GeneralSettingsView(OverlaySettingsView overlay, CalibrationPromptSettingsView calibrationPrompt, UpdatesSettingsView updates,
         QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null, AppearanceSettingsView? appearance = null,
-        CharacterDetectSettingsView? characterDetect = null)
+        CharacterDetectSettingsView? characterDetect = null, bool compact = false)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(calibrationPrompt);
@@ -28,33 +28,55 @@ internal sealed class GeneralSettingsView : StackPanel
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(Title));
 
-        // One column, in this order.
+        // One column, in this order. Compact folds each part into a section: Appearance open, the rest closed.
+        UIElement Part(string title, UIElement content) => compact
+            ? SettingsUi.Section(title, content, open: title == "Appearance")
+            : SettingsUi.Card(title, content);
         if (appearance is not null)
         {
-            Children.Add(SettingsUi.Card("Appearance", appearance));
+            Children.Add(Part("Appearance", appearance));
         }
-        Children.Add(SettingsUi.Card("Overlay", overlay));
+        Children.Add(Part("Overlay", overlay));
         if (quickMenu is not null)
         {
-            Children.Add(SettingsUi.Card("Quick Menu", quickMenu));
+            Children.Add(Part("Quick Menu", quickMenu));
         }
         if (characterDetect is not null)
         {
-            Children.Add(SettingsUi.Card("Character Detection", characterDetect));
+            Children.Add(Part("Character Detection", characterDetect));
         }
-        Children.Add(SettingsUi.Card("Calibration Prompt", calibrationPrompt));
-        Children.Add(SettingsUi.Card("Updates", updates));
+        Children.Add(Part("Calibration Prompt", calibrationPrompt));
+        Children.Add(Part("Updates", updates));
         if (troubleshooting is not null)
         {
-            Children.Add(Card(troubleshooting));
+            if (compact)
+            {
+                var body = TroubleshootingBody(troubleshooting, out var debugBox);
+                var section = SettingsUi.Section("Troubleshooting", body);
+                section.IsVisibleChanged += (_, _) => debugBox.IsChecked = troubleshooting.DebugViewOn();
+                Children.Add(section);
+            }
+            else
+            {
+                Children.Add(Card(troubleshooting));
+            }
         }
     }
 
     private static Expander Card(Troubleshooting actions)
     {
-        var debug = SettingsUi.Switch("Debug view", actions.DebugViewOn(), actions.SetDebugView);
+        var panel = TroubleshootingBody(actions, out var debug);
+        var card = new Expander { Header = "Troubleshooting", Content = panel };
+        card.SetResourceReference(StyleProperty, "CardExpander");
+        card.IsVisibleChanged += (_, _) => debug.IsChecked = actions.DebugViewOn();
+        return card;
+    }
+
+    private static StackPanel TroubleshootingBody(Troubleshooting actions, out CheckBox debug)
+    {
+        debug = SettingsUi.Switch("Debug view", actions.DebugViewOn(), actions.SetDebugView);
         debug.ToolTip = "Boxes and scores over the game";
-        var panel = new StackPanel
+        return new StackPanel
         {
             Children =
             {
@@ -65,9 +87,5 @@ internal sealed class GeneralSettingsView : StackPanel
                     SettingsUi.Button("Open settings folder", actions.OpenSettingsFolder)),
             },
         };
-        var card = new Expander { Header = "Troubleshooting", Content = panel };
-        card.SetResourceReference(StyleProperty, "CardExpander");
-        card.IsVisibleChanged += (_, _) => debug.IsChecked = actions.DebugViewOn();
-        return card;
     }
 }

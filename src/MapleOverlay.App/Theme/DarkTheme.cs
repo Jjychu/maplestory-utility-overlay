@@ -4,7 +4,7 @@ using System.Windows.Interop;
 
 namespace MapleOverlay.App.Theme;
 
-/// <summary>Gives every ordinary window (also the features' own) the dark look and a dark title bar.</summary>
+/// <summary>Gives every ordinary window (also the features' own) the theme and, unless the theme is light, a dark title bar.</summary>
 internal static class DarkTheme
 {
     private static bool _registered;
@@ -41,7 +41,7 @@ internal static class DarkTheme
         var handle = new WindowInteropHelper(window).Handle;
         if (handle != IntPtr.Zero)
         {
-            var on = 1;
+            var on = AppTheme.IsLight ? 0 : 1;
             _ = DwmSetWindowAttribute(handle, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref on, sizeof(int));
         }
     }
