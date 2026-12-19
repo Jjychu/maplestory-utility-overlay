@@ -21,6 +21,9 @@ public interface IAppActions
     /// </summary>
     bool Confirm(string title, string question, string action) => false;
 
+    /// <summary>The player picked the Compact UI style: pages arrange themselves as a list with an editor beside it, to stay one screen tall.</summary>
+    bool CompactLayout => false;
+
     /// <summary>Opens the App's settings window on the page with this title (see <see cref="AppPages"/>). Does nothing without an App.</summary>
     void OpenSettingsPage(string title)
     {

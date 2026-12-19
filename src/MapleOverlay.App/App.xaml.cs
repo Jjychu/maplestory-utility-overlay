@@ -243,6 +243,8 @@ public partial class App : Application
     {
         public void OpenSettingsPage(string title) => openPage(title);
 
+        public bool CompactLayout => AppTheme.IsCompact;
+
         public void Calibrate(string stepId, bool redraw) => calibrateAt(stepId, redraw);
 
         public bool Confirm(string title, string question, string action) =>
@@ -364,7 +366,7 @@ public partial class App : Application
     {
         var home = new HomeView(HomeState, new HomeActions(
             ShowCalibration, ShowBarSetup, StartEditLayout,
-            () => ShowSettings(GeneralSettingsView.Title)));
+            () => ShowSettings(GeneralSettingsView.Title)), AppTheme.IsCompact);
         var features = SettingsPage.FromModules(_modules!.Modules).Select((page, i) => page with
         {
             Group = i == 0 ? "Features" : null,
@@ -378,7 +380,7 @@ public partial class App : Application
         var app = new List<SettingsPage> { new(GeneralSettingsView.Title, GeneralPage()) { Group = "App" } };
         if (_alerts?.CreateBannerCards() is { Count: > 0 } banners)
         {
-            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView([.. banners])));
+            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView(AppTheme.IsCompact, [.. banners])));
         }
         app.Add(new SettingsPage(BossFightsPageView.Title, BossFightsPage()));
         return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];
@@ -407,7 +409,8 @@ public partial class App : Application
             new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
             new CharacterDetectSettingsView(
                 Settings.Global(CharacterDetectSettings.SectionKey),
-                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList()));
+                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList()),
+            AppTheme.IsCompact);
     }
 
     private BossFightsPageView BossFightsPage() => new(new BossFightSettingsView(
@@ -486,7 +489,8 @@ public partial class App : Application
                 closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter,
                 openSettings: title => ShowSettings(title),
                 presetsFor: CharacterPresets),
-            hotkey, _gameWindow.State.ClientBounds);
+            hotkey, _gameWindow.State.ClientBounds,
+            status: () => QuickMenuContents.Status(CharacterMenu(), PipelineMenu(), CharacterPresets));
         _quickMenu.Closed += (_, _) => _quickMenu = null;
         _quickMenu.Open();
     }

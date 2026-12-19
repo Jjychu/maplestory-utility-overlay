@@ -156,14 +156,27 @@ public sealed class AppThemeTests
     });
 
     [Fact]
-    public void The_style_is_its_own_setting_and_compact_cannot_be_picked_yet() => StaThread.Run(() =>
+    public void Picking_a_style_saves_it_applies_it_and_asks_for_the_window_to_reopen() => StaThread.Run(() =>
     {
         var section = new InMemorySettingsSection(AppearanceSettings.SectionKey);
-        var view = new AppearanceSettingsView(section);
+        var reopened = 0;
+        var view = new AppearanceSettingsView(section, () => reopened++);
+        try
+        {
+            Assert.Equal(["Normal", "Compact"], view.StyleBox.Items.Cast<ComboBoxItem>().Select(i => (string)i.Content));
+            Assert.Equal(nameof(StyleKind.Normal), section.Get<AppearanceSettings>().Style);
 
-        Assert.Equal(["Normal", "Compact"], view.StyleBox.Items.Cast<ComboBoxItem>().Select(i => (string)i.Content));
-        Assert.False(view.StyleBox.Items.Cast<ComboBoxItem>().Single(i => (StyleKind)i.Tag == StyleKind.Compact).IsEnabled);
-        Assert.Equal(nameof(StyleKind.Normal), section.Get<AppearanceSettings>().Style);
+            view.StyleBox.SelectedItem = view.StyleBox.Items.Cast<ComboBoxItem>().Single(i => (StyleKind)i.Tag == StyleKind.Compact);
+
+            Assert.Equal(nameof(StyleKind.Compact), section.Get<AppearanceSettings>().Style);
+            Assert.Equal(nameof(ThemeKind.Dark), section.Get<AppearanceSettings>().Theme); // the theme is untouched
+            Assert.True(AppTheme.IsCompact);
+            Assert.Equal(1, reopened);
+        }
+        finally
+        {
+            AppTheme.Apply(ThemeKind.Dark, AccentColor.Default);
+        }
     });
 
     private static ResourceDictionary Load(string file)

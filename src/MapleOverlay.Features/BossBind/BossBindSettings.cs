@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.BossBind;
@@ -27,6 +28,11 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
     private bool _playSound = true;
     private bool _screenGlow = true;
     private bool _alertAtEnd = true;
+    private int _countdownSeconds;
+    private bool _tickSound;
+    private string? _tickSoundPath;
+    private double _tickSoundVolume = SoundDefaults.Volume;
+    private TickChoice? _tickChoice;
     private string? _soundPath;
     private double _soundVolume = SoundDefaults.Volume;
     private readonly ScreenGlowOptions _look = new() { GlowColor = DefaultGlowColor };
@@ -59,6 +65,44 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
             }
         }
     }
+
+    /// <summary>The longest countdown that can be set, in seconds.</summary>
+    public const int MaxCountdownSeconds = 30;
+
+    /// <summary>
+    /// For this many seconds before the bind ends the banner counts down a second at a time ("Boss bind ending in 3s"),
+    /// with the tick sound if that is on (0: no countdown, the default).
+    /// </summary>
+    public int CountdownSeconds
+    {
+        get => _countdownSeconds;
+        set => Set(ref _countdownSeconds, Math.Clamp(value, 0, MaxCountdownSeconds));
+    }
+
+    /// <summary>A sound at each second of the countdown.</summary>
+    public bool TickSound
+    {
+        get => _tickSound;
+        set => Set(ref _tickSound, value);
+    }
+
+    /// <summary>A .wav or .mp3 for the countdown's ticks; null plays the built-in tick.</summary>
+    public string? TickSoundPath
+    {
+        get => _tickSoundPath;
+        set => Set(ref _tickSoundPath, string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    /// <summary>The countdown ticks' volume, 0 to 1.</summary>
+    public double TickSoundVolume
+    {
+        get => _tickSoundVolume;
+        set => Set(ref _tickSoundVolume, SoundDefaults.Clamp(value));
+    }
+
+    /// <summary>The tick sound as a choice the sound options can edit.</summary>
+    [JsonIgnore]
+    public ISoundChoice TickSoundOptions => _tickChoice ??= new TickChoice(this);
 
     /// <summary>Alert too at the moment the bind ends.</summary>
     public bool AlertAtEnd
@@ -204,6 +248,10 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         ArgumentNullException.ThrowIfNull(other);
         WarnSeconds = new ObservableCollection<int>(other.WarnSeconds);
         AlertAtEnd = other.AlertAtEnd;
+        CountdownSeconds = other.CountdownSeconds;
+        TickSound = other.TickSound;
+        TickSoundPath = other.TickSoundPath;
+        TickSoundVolume = other.TickSoundVolume;
         ShowBanner = other.ShowBanner;
         PlaySound = other.PlaySound;
         ScreenGlow = other.ScreenGlow;
@@ -216,7 +264,9 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
     public bool SameAs(BossBindSettings other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return WarnSeconds.SequenceEqual(other.WarnSeconds) && AlertAtEnd == other.AlertAtEnd && ShowBanner == other.ShowBanner
+        return WarnSeconds.SequenceEqual(other.WarnSeconds) && AlertAtEnd == other.AlertAtEnd
+            && CountdownSeconds == other.CountdownSeconds && TickSound == other.TickSound && TickSoundPath == other.TickSoundPath
+            && TickSoundVolume == other.TickSoundVolume && ShowBanner == other.ShowBanner
             && PlaySound == other.PlaySound && ScreenGlow == other.ScreenGlow && SoundPath == other.SoundPath
             && SoundVolume == other.SoundVolume && _look.SameAs(other);
     }
@@ -241,6 +291,43 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
             _replacing = false;
         }
         Raise(nameof(WarnSeconds));
+    }
+
+    private sealed class TickChoice : ISoundChoice
+    {
+        private readonly BossBindSettings _settings;
+
+        public TickChoice(BossBindSettings settings)
+        {
+            _settings = settings;
+            settings.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(TickSoundPath))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundPath)));
+                }
+                else if (e.PropertyName == nameof(TickSoundVolume))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundVolume)));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public bool IsTick => true;
+
+        public string? SoundPath
+        {
+            get => _settings.TickSoundPath;
+            set => _settings.TickSoundPath = value;
+        }
+
+        public double SoundVolume
+        {
+            get => _settings.TickSoundVolume;
+            set => _settings.TickSoundVolume = value;
+        }
     }
 
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

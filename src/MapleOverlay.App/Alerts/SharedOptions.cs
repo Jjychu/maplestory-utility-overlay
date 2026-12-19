@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using MapleOverlay.App.Theme;
 using MapleOverlay.Core.Alerts;
 using Button = System.Windows.Controls.Button;
 using Binding = System.Windows.Data.Binding;
@@ -63,8 +64,7 @@ internal sealed class SoundOptionsView : StackPanel
         var buttons = new WrapPanel { Children = { choose, builtIn, play } };
         var caption = new TextBlock { Text = "Sound", Width = 90, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(caption, Dock.Left);
-        Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 4), Children = { caption, name } });
-        Children.Add(buttons);
+        var fileRow = new DockPanel { Margin = new Thickness(0, 0, 0, 4), Children = { caption, name } };
 
         var percent = new TextBlock { Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         percent.SetBinding(TextBlock.TextProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { StringFormat = "P0" });
@@ -81,7 +81,28 @@ internal sealed class SoundOptionsView : StackPanel
         slider.SetBinding(RangeBase.ValueProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { Mode = BindingMode.TwoWay });
         var label = new TextBlock { Text = "Volume", Width = 90, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(label, Dock.Left);
-        Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { label, percent, slider } });
+        var volumeRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { label, percent, slider } };
+        if (!AppTheme.IsCompact)
+        {
+            Children.Add(fileRow);
+            Children.Add(buttons);
+            Children.Add(volumeRow);
+            return;
+        }
+
+        // Compact: what plays (the file and its buttons) on the left, the volume on the right, so the tab is two short rows.
+        caption.Width = 48;
+        label.Width = 56;
+        volumeRow.Margin = new Thickness(0, 4, 0, 0);
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var left = new StackPanel { Margin = new Thickness(0, 0, 12, 0), Children = { fileRow, buttons } };
+        Grid.SetColumn(volumeRow, 1);
+        volumeRow.Margin = new Thickness(12, 4, 0, 0);
+        grid.Children.Add(left);
+        grid.Children.Add(volumeRow);
+        Children.Add(grid);
     }
 
     private sealed class FileName : IValueConverter

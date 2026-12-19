@@ -9,6 +9,9 @@ internal sealed record SettingsPage(string Title, object Content)
     /// <summary>The group heading above this entry, for the first one of a group.</summary>
     public string? Group { get; init; }
 
+    /// <summary>The page's picture in the Compact rail.</summary>
+    public string Glyph => PageIcons.For(Title);
+
     /// <summary>The on/off switch beside a feature; null for pages without one.</summary>
     public PageSwitch? Switch { get; init; }
 

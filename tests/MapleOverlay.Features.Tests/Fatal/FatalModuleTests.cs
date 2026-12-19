@@ -5,6 +5,7 @@ using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.TestSupport;
 
@@ -514,7 +515,7 @@ public class FatalModuleTests
     }
 
     [Fact]
-    public void A_warning_time_stays_open_while_the_slider_moves_it_in_one_second_steps()
+    public void A_warning_time_is_picked_when_added_and_dragging_moves_it_in_one_second_steps()
     {
         RunOnSta(() =>
         {
@@ -522,24 +523,25 @@ public class FatalModuleTests
             _settings.PlaySound = true;
             _settings.PlaySoundAtZero = true;
             var view = Assert.IsType<FatalSettingsView>(_module.CreateSettingsView());
-            var tags = (System.Windows.Controls.WrapPanel)view.FindName("TimeTags");
-            var slider = (System.Windows.Controls.Slider)view.FindName("TimeSlider");
-            var editor = (FrameworkElement)view.FindName("TimeEditor");
+            var timeline = (TimelineEditor)((System.Windows.Controls.StackPanel)view.FindName("TimeHost")).Children[0];
 
-            tags.Children.OfType<System.Windows.Controls.Button>().Single()
-                .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); // "+ Time"
-            Assert.Equal(Visibility.Visible, editor.Visibility);
+            Click(timeline, "+ Time");
             Assert.Equal([5], _settings.LeadAlertSeconds);
+            Assert.Equal(5, timeline.Selected);
 
-            slider.Value = 6;
-            slider.Value = 7;
+            Assert.True(timeline.Move(5, 6));
+            Assert.True(timeline.Move(6, 7));
 
-            Assert.Equal(Visibility.Visible, editor.Visibility);
             Assert.Equal([7], _settings.LeadAlertSeconds);
+            Assert.Equal(7, timeline.Selected);
             Assert.True(_settings.PlaySoundAtZero);
-            Assert.Equal(1, slider.LargeChange);
+            Assert.False(timeline.Move(7, 0)); // the time at 0 is already there: tags never merge
         });
     }
+
+    private static void Click(TimelineEditor timeline, string text) =>
+        timeline.Children.OfType<System.Windows.Controls.StackPanel>().Single().Children.OfType<System.Windows.Controls.Button>()
+            .Single(b => Equals(b.Content, text)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     [Fact]
     public void Default_constructor_starts_and_stops()
