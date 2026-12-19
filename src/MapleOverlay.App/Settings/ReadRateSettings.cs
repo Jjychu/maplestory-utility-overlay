@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Settings;
 
@@ -86,7 +88,8 @@ internal sealed class ReadRateSettingsView : StackPanel
         var refreshers = new List<Action>();
 
         Slider Add(string label, double min, double max, double step, double value, Func<double, string> text,
-            Action<ReadRateSettings, double> set, string toolTip, double defaultValue, bool shortestOnRight = false)
+            Action<ReadRateSettings, double> set, string toolTip, double defaultValue, bool shortestOnRight = false,
+            string? warning = null)
         {
             var slider = new Slider
             {
@@ -112,6 +115,21 @@ internal sealed class ReadRateSettingsView : StackPanel
             resets.Add(() => slider.Value = defaultValue);
             refreshers.Add(() => shown.Text = text(slider.Value));
             var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), MinWidth = 150 };
+            if (warning is not null)
+            {
+                name.Margin = new Thickness(0, 0, 4, 0);
+                name.MinWidth = 134;
+                var mark = new TextBlock
+                {
+                    Text = "!", FontWeight = FontWeights.Bold, Foreground = Brushes.Red, MinWidth = 12, TextAlignment = TextAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Help, ToolTip = warning,
+                };
+                ToolTipService.SetInitialShowDelay(mark, 0);
+                ToolTipService.SetShowDuration(mark, 30000);
+                DockPanel.SetDock(mark, Dock.Left);
+                row.Children.Add(mark);
+                MissingBuffWarning = mark;
+            }
             DockPanel.SetDock(name, Dock.Left);
             DockPanel.SetDock(shown, Dock.Right);
             row.Children.Add(name);
@@ -142,7 +160,8 @@ internal sealed class ReadRateSettingsView : StackPanel
         Children.Add(SettingsUi.Note("Timing of a few searches. They can't go above the checks the buff bar gets, so a value at or over that means every check."));
         MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, Searches,
             (s, v) => s.MissingBuffSearchesPerSecond = v,
-            "How often a buff that isn't showing is looked for (default 2.5 a second). Higher shows a new buff sooner but is most of the CPU use.", ReadRateSettings.DefaultMissingBuffSearches);
+            "How often a buff that isn't showing is looked for (default 2.5 a second). Higher shows a new buff sooner but is most of the CPU use.", ReadRateSettings.DefaultMissingBuffSearches,
+            warning: MissingBuffWarningText);
         Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, Searches,
             (s, v) => s.FatalSearchesPerSecond = v,
             "How often the Fatal icon is looked for (default 7.5 a second), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
@@ -173,6 +192,12 @@ internal sealed class ReadRateSettingsView : StackPanel
     public const string ToolTipText =
         "How often the game picture is read. 15 is the default. Higher catches short flashes and the ends of countdowns "
         + "sooner but uses more CPU; lower saves CPU and reacts later. Applies at once.";
+
+    public const string MissingBuffWarningText =
+        "Uses a lot of CPU. Looking for a buff that isn't showing is the costliest part of the buff bar, and most of the app's CPU use. "
+        + "The higher this is, the more CPU the app takes.";
+
+    internal TextBlock? MissingBuffWarning { get; private set; }
 
     internal Slider Rate { get; }
     internal Slider Quickslots { get; }

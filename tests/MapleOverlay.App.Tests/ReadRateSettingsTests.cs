@@ -183,4 +183,16 @@ public class ReadRateSettingsTests
         view.Rate.Value = 9;
         Assert.Equal(System.Windows.Visibility.Collapsed, tip.Visibility); // reads can't go lower than the parts anyway
     });
+
+    [Fact]
+    public void Missing_buff_search_has_a_red_exclamation_mark_that_warns_about_cpu() => StaThread.Run(() =>
+    {
+        var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
+
+        var mark = Assert.IsType<System.Windows.Controls.TextBlock>(view.MissingBuffWarning);
+        Assert.Equal("!", mark.Text);
+        Assert.Equal(System.Windows.Media.Brushes.Red, mark.Foreground);
+        Assert.Contains("CPU", (string)mark.ToolTip);
+        Assert.Same(((System.Windows.Controls.DockPanel)view.MissingBuff.Parent), mark.Parent);
+    });
 }
