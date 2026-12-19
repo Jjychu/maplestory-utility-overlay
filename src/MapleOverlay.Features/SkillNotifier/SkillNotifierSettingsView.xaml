@@ -289,7 +289,7 @@
                                             <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
                                             <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                        Text="{Binding Value, ElementName=SGlowMilliseconds1, Converter={StaticResource SecondsLabel}}" />
-                                            <Slider x:Name="SGlowMilliseconds1" Minimum="100" Maximum="30000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                            <Slider x:Name="SGlowMilliseconds1" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
                                                     Value="{Binding GlowMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,4">
@@ -369,7 +369,7 @@
                                         <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value, ElementName=SGlowMilliseconds2, Converter={StaticResource SecondsLabel}}" />
-                                        <Slider x:Name="SGlowMilliseconds2" Minimum="100" Maximum="30000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                        <Slider x:Name="SGlowMilliseconds2" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
                                                 Value="{Binding GlowMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{DynamicResource Muted}" />
@@ -469,7 +469,7 @@
                                             <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
                                             <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                        Text="{Binding Value, ElementName=SBorderMilliseconds1, Converter={StaticResource SecondsLabel}}" />
-                                            <Slider x:Name="SBorderMilliseconds1" Minimum="200" Maximum="30000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                            <Slider x:Name="SBorderMilliseconds1" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
                                                     Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,4">
@@ -575,7 +575,7 @@
                                         <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value, ElementName=SBorderMilliseconds2, Converter={StaticResource SecondsLabel}}" />
-                                        <Slider x:Name="SBorderMilliseconds2" Minimum="200" Maximum="30000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                        <Slider x:Name="SBorderMilliseconds2" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
                                                 Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{DynamicResource Muted}" />
