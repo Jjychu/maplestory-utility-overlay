@@ -302,6 +302,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Refresh();
     }
 
+    private void OnEditLayoutClick(object sender, RoutedEventArgs e) => _actions.EditLayout();
+
     private void OnUndoClick(object sender, RoutedEventArgs e)
     {
         if (_actions.Confirm("Undo all changes",

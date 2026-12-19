@@ -680,6 +680,8 @@
             <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo all since opening Skill notifier" VerticalAlignment="Center"
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="Every skill, preset and default back to how they were when you opened this Skill notifier window" />
+            <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,8,0" VerticalAlignment="Center"
+                    Click="OnEditLayoutClick" ToolTip="Move the banners and icons on the game" />
             <StackPanel>
                 <TextBlock x:Name="PageHeading" Style="{DynamicResource PageTitle}" Text="Skill Notifier" Margin="0" />
                 <TextBlock x:Name="CharacterText" Style="{StaticResource Muted}" Visibility="Collapsed" />

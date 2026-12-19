@@ -92,9 +92,17 @@ public sealed class BossBindSettingsView : UserControl
             Refresh();
         };
         DockPanel.SetDock(_undo, Dock.Right);
+        var editLayout = new Button
+        {
+            Content = "Edit layout", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
+            ToolTip = "Move the banner on the game",
+        };
+        editLayout.Click += (_, _) => _context?.Actions.EditLayout();
+        DockPanel.SetDock(editLayout, Dock.Right);
         var title = new TextBlock { Text = "Boss Bind", Margin = new Thickness(0) };
         title.SetResourceReference(StyleProperty, "PageTitle");
         header.Children.Add(_undo);
+        header.Children.Add(editLayout);
         header.Children.Add(title);
         page.Children.Add(header);
 

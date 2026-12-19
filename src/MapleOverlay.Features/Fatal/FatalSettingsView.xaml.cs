@@ -47,10 +47,8 @@ public partial class FatalSettingsView : UserControl
             _modes[option.Mode] = choice;
             ModeChoices.Children.Add(choice);
         }
-        if (context?.Actions.CompactLayout == true)
-        {
-            ApplyCompact();
-        }
+        ApplyCompact(); // one card in both styles
+
         DataContextChanged += (_, e) =>
         {
             Watch(e.OldValue as FatalSettings, false);

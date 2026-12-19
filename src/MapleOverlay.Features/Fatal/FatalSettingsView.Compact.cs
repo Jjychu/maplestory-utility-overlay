@@ -6,7 +6,7 @@ namespace MapleOverlay.Features.Fatal;
 public partial class FatalSettingsView
 {
     /// <summary>
-    /// The Compact arrangement: one small card, the preview at the left with Show and the digit size beside it, then the
+    /// The one-card arrangement (both styles): one small card, the preview at the left with Show and the digit size beside it, then the
     /// sound under a thin rule with its "play at" tags. The same controls as the Normal page, only moved.
     /// </summary>
     private void ApplyCompact()
