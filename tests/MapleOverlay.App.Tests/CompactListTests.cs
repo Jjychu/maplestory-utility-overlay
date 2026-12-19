@@ -64,4 +64,26 @@ public sealed class CompactListTests
         Assert.Equal(1, page.Shown);
         Assert.True(cards[1].IsExpanded);
     });
+
+    [Fact]
+    public void An_alternative_look_is_drawn_inside_its_main_skills_icon_not_as_an_icon_of_its_own() => StaThread.Run(() =>
+    {
+        var settings = new SkillNotifierSettings();
+        var main = settings.AddSkill("Stance")!;
+        main.Slot = new QuickslotSlot(0, 1);
+        var look = settings.AddSkill("Stance alt")!;
+        look.Slot = main.Slot;
+        look.AlternativeOf = main.Id;
+        var quickslots = new FakeQuickslots();
+        quickslots.SetUp(8);
+        var view = new SkillNotifierSettingsView(settings, _ => { }, quickslots, actions: new Compact());
+
+        var rows = Rows(view).ToList();
+        Assert.DoesNotContain(rows, r => ReferenceEquals(r.Tag, look));
+        var icon = rows.Single(r => ReferenceEquals(r.Tag, main));
+        var corner = ((Grid)icon.Content).Children.OfType<Button>().Single();
+        Assert.Same(look, corner.Tag);
+        corner.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Same(look, view.Selected);
+    });
 }

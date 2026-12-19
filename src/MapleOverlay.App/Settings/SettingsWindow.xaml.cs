@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using MapleOverlay.App.Tray;
+using MapleOverlay.App.Theme;
 using MapleOverlay.Core;
 
 namespace MapleOverlay.App.Settings;
@@ -43,6 +44,7 @@ public partial class SettingsWindow : Window
         {
             PageScroller.ScrollToTop();
             RefreshDetection();
+            ShowPageSwitch();
         };
         PageList.Loaded += (_, _) => RefreshDetection();
         // The page's margin on the right matches the left whether or not the (10 px) scroll bar takes some of it.
@@ -146,6 +148,12 @@ public partial class SettingsWindow : Window
         _detectionOn = detectionOn ?? throw new ArgumentNullException(nameof(detectionOn));
         RefreshDetection();
     }
+
+    /// <summary>Compact: a page with an on/off switch shows it in its top right corner.</summary>
+    private void ShowPageSwitch() =>
+        PageSwitchBox.Visibility = AppTheme.IsCompact && PageList.SelectedItem is SettingsPage { Switch: not null }
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     /// <summary>Detection was switched on or off: the features are greyed out (still editable) while it is off.</summary>
     internal void RefreshDetection()

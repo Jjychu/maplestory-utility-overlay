@@ -38,6 +38,7 @@
             </DockPanel>
         </Border>
         <Border Grid.Column="1" Style="{DynamicResource PagePanel}">
+        <Grid>
         <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ContentControl x:Name="PageHost" Margin="24,12" Focusable="False"
                             Content="{Binding SelectedItem.Content, ElementName=PageList}">
@@ -48,6 +49,11 @@
                 </ContentControl.Resources>
             </ContentControl>
         </ScrollViewer>
+        <!-- Compact: the feature's on/off switch, since the rail has no room for it. -->
+        <CheckBox x:Name="PageSwitchBox" Style="{DynamicResource Switch}" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  Margin="0,18,104,0" ToolTip="This feature on or off"
+                  IsChecked="{Binding SelectedItem.Switch.IsOn, ElementName=PageList, Mode=TwoWay}" />
+        </Grid>
         </Border>
     </Grid>
 </Window>

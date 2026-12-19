@@ -118,4 +118,33 @@ public sealed class CompactShellTests
         Assert.Equal(["Appearance", "Overlay", "Quick Menu", "Calibration Prompt", "Updates", "Troubleshooting"], sections.Select(s => (string)s.Header));
         Assert.Equal(["Appearance"], sections.Where(s => s.IsExpanded).Select(s => (string)s.Header));
     });
+
+    [Fact]
+    public void Compact_shows_a_feature_page_switch_in_the_page_corner_and_normal_does_not() => StaThread.Run(() =>
+    {
+        var on = true;
+        var pages = new[]
+        {
+            new SettingsPage("Home", "text"),
+            new SettingsPage("Skill Notifier", "text") { Switch = new PageSwitch(() => on, v => on = v) },
+        };
+        var normal = Window(pages);
+        ((ListBox)normal.FindName("PageList")).SelectedIndex = 1;
+        Assert.Equal(Visibility.Collapsed, ((UIElement)normal.FindName("PageSwitchBox")).Visibility);
+        normal.Close();
+    });
+
+    [Fact]
+    public void Compact_page_switch_follows_the_selected_page() => WithCompact(() =>
+    {
+        var on = true;
+        var window = Window(new SettingsPage("Home", "text"), new SettingsPage("Skill Notifier", "text") { Switch = new PageSwitch(() => on, v => on = v) });
+        var box = (CheckBox)window.FindName("PageSwitchBox");
+        var list = (ListBox)window.FindName("PageList");
+        list.SelectedIndex = 0;
+        Assert.Equal(Visibility.Collapsed, box.Visibility);
+        list.SelectedIndex = 1;
+        Assert.Equal(Visibility.Visible, box.Visibility);
+        window.Close();
+    });
 }

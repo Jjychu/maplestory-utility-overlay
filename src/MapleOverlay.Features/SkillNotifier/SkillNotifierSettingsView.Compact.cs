@@ -16,7 +16,8 @@ namespace MapleOverlay.Features.SkillNotifier;
 public partial class SkillNotifierSettingsView
 {
     private const double IconSize = 32;
-    private const double PagesMaxHeight = 190;
+    private const double PagesMaxHeight = 170;
+    private const double BoxHeight = 340;
 
     private bool Compact => _actions.CompactLayout;
 
@@ -27,7 +28,7 @@ public partial class SkillNotifierSettingsView
         UndoButton.Content = "Undo all";
         PageHeading.FontSize = 16;
 
-        // Header row: "+ Add skill" beside Defaults, and "Ignore mini within" after the boss fight checkboxes.
+        // Header row: "+ Add skill" and "+ Alt skill" beside Defaults, and "Ignore mini within" after the boss fight checkboxes.
         BarHeader.Children.Remove(AddButton);
         AddButton.Margin = new Thickness(12, 0, 0, 0);
         PresetRow.Children.Insert(PresetRow.Children.IndexOf(DefaultsButton) + 1, AddButton);
@@ -36,18 +37,18 @@ public partial class SkillNotifierSettingsView
         MiniGapRow.VerticalAlignment = VerticalAlignment.Center;
         PresetRow.Children.Add(MiniGapRow);
 
-        // The bar tools live in the "..." menu beside the preset.
+        // "+ Alt skill" is in the header; "Realign bar" is in the "..." menu beside the preset.
         var menu = (StackPanel)((Border)MoreMenu.Child).Child;
         menu.Children.Add(new Separator { Margin = new Thickness(4, 4, 4, 4) });
-        foreach (var tool in new[] { AddAltButton, RealignButton })
-        {
-            BarHeader.Children.Remove(tool);
-            tool.Margin = new Thickness(0);
-            tool.Padding = new Thickness(8, 4, 8, 4);
-            tool.HorizontalContentAlignment = HorizontalAlignment.Left;
-            tool.SetResourceReference(StyleProperty, "Plain");
-            menu.Children.Add(tool);
-        }
+        BarHeader.Children.Remove(AddAltButton);
+        AddAltButton.Margin = new Thickness(6, 0, 0, 0);
+        PresetRow.Children.Insert(PresetRow.Children.IndexOf(AddButton) + 1, AddAltButton);
+        BarHeader.Children.Remove(RealignButton);
+        RealignButton.Margin = new Thickness(0);
+        RealignButton.Padding = new Thickness(8, 4, 8, 4);
+        RealignButton.HorizontalContentAlignment = HorizontalAlignment.Left;
+        RealignButton.SetResourceReference(StyleProperty, "Plain");
+        menu.Children.Add(RealignButton);
 
         // The bar card (grid, burst chips, off-bar list) is not shown: every watched skill is an icon in the column.
         BarCard.Visibility = Visibility.Collapsed;
@@ -75,7 +76,7 @@ public partial class SkillNotifierSettingsView
 
         // One box: the icon column and the editor.
         SkillsSection.Children.Remove(DetailHost);
-        DetailHost.VerticalAlignment = VerticalAlignment.Top;
+        DetailHost.VerticalAlignment = VerticalAlignment.Stretch;
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -88,6 +89,7 @@ public partial class SkillNotifierSettingsView
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(10),
+            MinHeight = BoxHeight,
         };
         box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
         box.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
@@ -97,11 +99,31 @@ public partial class SkillNotifierSettingsView
     /// <summary>The editor's tabs go along its top instead of down its left side, and it shares the page box instead of having its own.</summary>
     private static void ApplyCompactDetail(DependencyObject detail)
     {
-        if (detail is Border root)
+        var root = (Border)detail;
         {
             root.Background = Brushes.Transparent;
             root.BorderThickness = new Thickness(0);
             root.Padding = new Thickness(0);
+        }
+        // The Undo, Reset and Remove buttons form a bar along the bottom of the box, Remove at the right.
+        if (detail is Border { Child: StackPanel content }
+            && LogicalTreeHelper.FindLogicalNode(detail, "RemoveButton") is Button remove
+            && remove.Parent is WrapPanel bar)
+        {
+            bar.Children.Remove(remove);
+            content.Children.Remove(bar);
+            remove.Margin = new Thickness(6, 0, 0, 4);
+            bar.Margin = new Thickness(0);
+            DockPanel.SetDock(remove, Dock.Right);
+            var dock = new DockPanel { Margin = new Thickness(0, 6, 0, 0), LastChildFill = true };
+            DockPanel.SetDock(dock, Dock.Bottom);
+            dock.Children.Add(remove);
+            dock.Children.Add(bar);
+            root.Child = null;
+            var frame = new DockPanel { LastChildFill = true };
+            frame.Children.Add(dock);
+            frame.Children.Add(content);
+            root.Child = frame;
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "AlertGrid") is not Grid grid
             || LogicalTreeHelper.FindLogicalNode(detail, "AlertTabs") is not Border tabs
@@ -150,9 +172,9 @@ public partial class SkillNotifierSettingsView
         {
             shown.Add(main);
             yield return main;
-            if (Settings.AlternativeLookOf(main) is { } look && shown.Add(look))
+            if (Settings.AlternativeLookOf(main) is { } look)
             {
-                yield return look;
+                shown.Add(look); // drawn small in its main skill's icon
             }
         }
         foreach (var rest in Settings.Skills.Where(s => !shown.Contains(s)))
@@ -208,6 +230,37 @@ public partial class SkillNotifierSettingsView
             };
         }
         var content = new Grid { Children = { picture } };
+        var look = skill.IsReadyCheck ? null : Settings.AlternativeLookOf(skill);
+        selected |= look is not null && look == _selected;
+        if (look is not null)
+        {
+            // Its alternative look: a smaller icon in the bottom right corner, its own button.
+            var corner = new Button
+            {
+                Tag = look,
+                Width = 14,
+                Height = 14,
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Opacity = look.Enabled ? 1 : 0.5,
+                BorderThickness = new Thickness(look == _selected ? 2 : 1),
+                ToolTip = $"{look.Name} (alternative look)",
+                Content = new SkillIconConverter().Convert(look.Icon, typeof(ImageSource), null, CultureInfo.InvariantCulture) is ImageSource lookPicture
+                    ? new Image { Source = lookPicture }
+                    : new TextBlock { Text = "A", FontSize = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            System.Windows.Automation.AutomationProperties.SetName(corner, (string)corner.ToolTip);
+            corner.SetResourceReference(StyleProperty, "Plain");
+            corner.SetResourceReference(BackgroundProperty, "Theme.Bg");
+            corner.SetResourceReference(BorderBrushProperty, look == _selected ? "Theme.Accent" : "Theme.Control");
+            corner.Click += (_, e) =>
+            {
+                e.Handled = true; // the click must not also reach the main skill's icon
+                Select(look);
+            };
+            content.Children.Add(corner);
+        }
         if (skill.IsAlternative)
         {
             // An alternative look: a small "alt" mark in the corner.
@@ -233,6 +286,8 @@ public partial class SkillNotifierSettingsView
             Width = IconSize,
             Height = IconSize,
             Padding = new Thickness(0),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
             Margin = new Thickness(2),
             BorderThickness = new Thickness(selected ? 2 : 1),
             Opacity = skill.Enabled || !picked ? 1 : 0.4,

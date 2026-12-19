@@ -9,13 +9,13 @@ internal static class PageIcons
     {
         ["Home"] = "\uE80F",
         ["Detection"] = "\uE7B3",
-        ["Skill Notifier"] = "\uE945",
-        ["Summon Notifier"] = "\uE716",
+        ["Skill Notifier"] = "\uE945", // lightning
+        ["Summon Notifier"] = "\uE77B", // person
         ["Fatal Tracker"] = "\uE916",
-        ["Boss Bind"] = "\uE71B",
+        ["Boss Bind"] = "\uE72E", // lock
         ["General"] = "\uE713",
-        ["Banners"] = "\uE7C1",
-        ["Boss fights"] = "\uE7BA",
+        ["Banners"] = "\uE8EC", // tag
+        ["Boss fights"] = "\uE7C1", // flag
     };
 
     public static string For(string title) =>
