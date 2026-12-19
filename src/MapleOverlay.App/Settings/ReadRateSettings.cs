@@ -17,6 +17,12 @@ internal sealed class ReadRateSettings
     /// <summary>Checks per second that mean every captured frame.</summary>
     public const int EveryFrame = (int)ReadRate.Max;
 
+    /// <summary>
+    /// Checks a second a group starts with: 15, what the default read rate gave before. At fewer reads a second a group
+    /// checks every read. A saved value that is out of range counts as <see cref="EveryFrame"/>, the whole read rate.
+    /// </summary>
+    public const int DefaultChecks = 15;
+
     public const double DefaultMissingBuffSearches = 2.5;
     public const double DefaultFatalSearches = 7.5;
     public const double DefaultBindEndWait = 0.4;
@@ -29,13 +35,13 @@ internal sealed class ReadRateSettings
     public int FramesPerSecond { get; set; } = (int)ReadRate.Default;
 
     /// <summary>Checks a second of the quickslot detectors (ready flash, used, burst cooldowns).</summary>
-    public int QuickslotChecksPerSecond { get; set; } = EveryFrame;
+    public int QuickslotChecksPerSecond { get; set; } = DefaultChecks;
 
     /// <summary>Checks a second of the buff bar (buffs, Fatal, summon timers).</summary>
-    public int BuffBarChecksPerSecond { get; set; } = EveryFrame;
+    public int BuffBarChecksPerSecond { get; set; } = DefaultChecks;
 
     /// <summary>Checks a second of the boss bar and the bind icon.</summary>
-    public int BossBarChecksPerSecond { get; set; } = EveryFrame;
+    public int BossBarChecksPerSecond { get; set; } = DefaultChecks;
 
     /// <summary>How often a buff that isn't showing is looked for, per second (the default is every 6th frame at 15 fps).</summary>
     public double MissingBuffSearchesPerSecond { get; set; } = DefaultMissingBuffSearches;
@@ -121,15 +127,18 @@ internal sealed class ReadRateSettingsView : StackPanel
 
         var note = SettingsUi.Note("How often each part checks a read picture. It can never be more than Reads per second: set at or above it, a part checks every read (the label says so).");
         Children.Add(note);
+        var tip = SettingsUi.Note("Tip: a part set at the reads per second checks every picture. Lowering these (for example to 10 a second) saves CPU, "
+            + "but short flashes and the ends of countdowns are then seen later or missed.");
+        Children.Add(tip);
         Quickslots = Add("Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
             (s, v) => s.QuickslotChecksPerSecond = (int)Math.Round(v),
-            "Skill ready flashes, uses and the burst cooldowns. Fewer checks save CPU but can miss a short flash.", ReadRateSettings.EveryFrame);
+            "Skill ready flashes, uses and the burst cooldowns. Fewer checks save CPU but can miss a short flash.", ReadRateSettings.DefaultChecks);
         BuffBar = Add("Buff bar", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BuffBarChecks, Checks,
             (s, v) => s.BuffBarChecksPerSecond = (int)Math.Round(v),
-            "Buff icons and countdowns, for Fatal and the summon timers. Fewer checks save CPU and read countdowns later.", ReadRateSettings.EveryFrame);
+            "Buff icons and countdowns, for Fatal and the summon timers. Fewer checks save CPU and read countdowns later.", ReadRateSettings.DefaultChecks);
         BossBar = Add("Boss bar and bind", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BossBarChecks, Checks,
             (s, v) => s.BossBarChecksPerSecond = (int)Math.Round(v),
-            "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.", ReadRateSettings.EveryFrame);
+            "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.", ReadRateSettings.DefaultChecks);
 
         Children.Add(SettingsUi.Note("Timing of a few searches. They can't go above the checks the buff bar gets, so a value at or over that means every check."));
         MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, Searches,
@@ -145,6 +154,10 @@ internal sealed class ReadRateSettingsView : StackPanel
             shortestOnRight: true);
 
         Rate.ValueChanged += (_, _) => refreshers.ForEach(r => r());
+        refreshers.Add(() => tip.Visibility =
+            Quickslots.Value >= Rate.Value || BuffBar.Value >= Rate.Value || BossBar.Value >= Rate.Value ? Visibility.Visible : Visibility.Collapsed);
+        Quickslots.ValueChanged += (_, _) => refreshers.ForEach(r => r());
+        BossBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         refreshers.ForEach(r => r());
         BuffBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         Children.Add(SettingsUi.Button("Reset all", () => { foreach (var reset in resets) { reset(); } },

@@ -56,7 +56,8 @@ public sealed class ReadRateAppliedTests : IDisposable
         Assert.Equal(30, pipeline.Capture.FramesPerSecond);
         Assert.Equal(3, pipeline.Rates.Every(DetectorFamily.BuffBar));
         Assert.Equal(10, pipeline.Rates.For(DetectorFamily.BuffBar).FramesPerSecond);
-        Assert.Equal(30, pipeline.Rates.For(DetectorFamily.BossBar).FramesPerSecond);
+        Assert.Equal(15, pipeline.Rates.For(DetectorFamily.BossBar).FramesPerSecond); // the default 15 a second
+        Assert.Equal(2, pipeline.Rates.Every(DetectorFamily.BossBar));
     }
 
     [Fact]

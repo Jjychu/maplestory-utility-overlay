@@ -57,16 +57,16 @@ public class ReadRateSettingsTests
         var saved = new InMemorySettingsSection(ReadRateSettings.SectionKey).Get<ReadRateSettings>();
 
         Assert.Equal(ReadRate.Default, saved.Rate);
-        Assert.Equal(30, saved.QuickslotChecks);
-        Assert.Equal(30, saved.BuffBarChecks);
-        Assert.Equal(30, saved.BossBarChecks);
+        Assert.Equal(15, saved.QuickslotChecks);
+        Assert.Equal(15, saved.BuffBarChecks);
+        Assert.Equal(15, saved.BossBarChecks);
         Assert.Equal(2.5, saved.MissingBuffSearches);
         Assert.Equal(7.5, saved.FatalSearches);
         Assert.Equal(0.4, saved.BindEndWait);
     }
 
     [Fact]
-    public void Other_saved_values_out_of_range_mean_their_default()
+    public void Other_saved_values_out_of_range_mean_every_read_or_their_default()
     {
         var saved = new ReadRateSettings
         {
@@ -97,7 +97,7 @@ public class ReadRateSettingsTests
 
         var saved = section.Get<ReadRateSettings>();
         Assert.Equal(15, saved.FramesPerSecond);
-        Assert.Equal(30, saved.QuickslotChecksPerSecond);
+        Assert.Equal(15, saved.QuickslotChecksPerSecond);
         Assert.Equal(2.5, saved.MissingBuffSearchesPerSecond);
         Assert.Equal(0.4, saved.BindEndWaitSeconds);
         Assert.Equal(15, view.Rate.Value);
@@ -159,5 +159,20 @@ public class ReadRateSettingsTests
 
         view.BindWait.Value = 0.1; // the right end
         Assert.Equal(0.1, section.Get<ReadRateSettings>().BindEndWaitSeconds);
+    });
+
+    [Fact]
+    public void The_tip_to_lower_the_check_rates_shows_while_a_part_checks_every_read() => StaThread.Run(() =>
+    {
+        var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
+        var tip = view.Children.OfType<System.Windows.Controls.TextBlock>().Single(t => t.Text.StartsWith("Tip:"));
+        Assert.Equal(System.Windows.Visibility.Visible, tip.Visibility); // 15 of 15
+
+        view.Rate.Value = 30;
+        view.Quickslots.Value = 10;
+        view.BuffBar.Value = 10;
+        view.BossBar.Value = 10;
+
+        Assert.Equal(System.Windows.Visibility.Collapsed, tip.Visibility);
     });
 }
