@@ -130,4 +130,34 @@ public class ReadRateSettingsTests
         view.MissingBuff.Value = 30;
         Assert.Equal(30, new ReadRateSettings { MissingBuffSearchesPerSecond = 30 }.MissingBuffSearches);
     });
+
+    [Fact]
+    public void A_group_set_above_the_read_rate_is_labelled_every_read() => StaThread.Run(() =>
+    {
+        var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
+        view.Rate.Value = 10;
+        view.Quickslots.Value = 20;
+        var label = ((System.Windows.Controls.DockPanel)view.Quickslots.Parent).Children
+            .OfType<System.Windows.Controls.TextBlock>().Last();
+
+        Assert.Equal("every read", label.Text);
+
+        view.Rate.Value = 30;
+        Assert.Equal("20 /s", label.Text);
+    });
+
+    [Fact]
+    public void The_bind_end_wait_slider_has_the_shortest_wait_on_the_right() => StaThread.Run(() =>
+    {
+        var section = new InMemorySettingsSection(ReadRateSettings.SectionKey);
+        var view = new ReadRateSettingsView(section);
+
+        Assert.True(view.BindWait.IsDirectionReversed);
+        Assert.Equal(0.1, view.BindWait.Minimum);
+        Assert.Equal(2, view.BindWait.Maximum);
+        Assert.False(view.BuffBar.IsDirectionReversed);
+
+        view.BindWait.Value = 0.1; // the right end
+        Assert.Equal(0.1, section.Get<ReadRateSettings>().BindEndWaitSeconds);
+    });
 }

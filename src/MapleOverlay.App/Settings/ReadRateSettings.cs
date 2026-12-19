@@ -80,12 +80,13 @@ internal sealed class ReadRateSettingsView : StackPanel
         var refreshers = new List<Action>();
 
         Slider Add(string label, double min, double max, double step, double value, Func<double, string> text,
-            Action<ReadRateSettings, double> set, string toolTip, double defaultValue)
+            Action<ReadRateSettings, double> set, string toolTip, double defaultValue, bool shortestOnRight = false)
         {
             var slider = new Slider
             {
                 Minimum = min, Maximum = max, SmallChange = step, LargeChange = step * 5, TickFrequency = step,
                 IsSnapToTickEnabled = true, Value = value, VerticalAlignment = VerticalAlignment.Center,
+                IsDirectionReversed = shortestOnRight,
             };
             var shown = new TextBlock { MinWidth = 64, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = text(value) };
             slider.ValueChanged += (_, e) =>
@@ -118,7 +119,7 @@ internal sealed class ReadRateSettingsView : StackPanel
         Rate = Add("Reads per second", ReadRate.Min, ReadRate.Max, 1, now.Rate, v => Fps(v, "reads/s"),
             (s, v) => s.FramesPerSecond = (int)Math.Round(v), ToolTipText, ReadRate.Default);
 
-        var note = SettingsUi.Note("How often each part checks a read picture. At most the reads per second; the right end means every picture.");
+        var note = SettingsUi.Note("How often each part checks a read picture. It can never be more than Reads per second: set at or above it, a part checks every read (the label says so).");
         Children.Add(note);
         Quickslots = Add("Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
             (s, v) => s.QuickslotChecksPerSecond = (int)Math.Round(v),
@@ -140,9 +141,11 @@ internal sealed class ReadRateSettingsView : StackPanel
         BindWait = Add("Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.00} s"),
             (s, v) => s.BindEndWaitSeconds = Math.Round(v, 2),
-            "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early.", ReadRateSettings.DefaultBindEndWait);
+            "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early. Right is the shortest wait, left the longest.", ReadRateSettings.DefaultBindEndWait,
+            shortestOnRight: true);
 
         Rate.ValueChanged += (_, _) => refreshers.ForEach(r => r());
+        refreshers.ForEach(r => r());
         BuffBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         Children.Add(SettingsUi.Button("Reset all", () => { foreach (var reset in resets) { reset(); } },
             "Puts every Screen Reading setting back to its default"));
@@ -168,6 +171,9 @@ internal sealed class ReadRateSettingsView : StackPanel
 
     private static string Fps(double v, string unit) => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} {unit}");
 
-    private static string Checks(double v) =>
-        v >= ReadRateSettings.EveryFrame ? "every read" : string.Create(CultureInfo.InvariantCulture, $"{v:0} /s");
+    // A group can't check more often than the screen is read: at or above the reads per second it is every read.
+    private string Checks(double v) =>
+        v >= ReadRateSettings.EveryFrame || (Rate is not null && v >= Rate.Value)
+            ? "every read"
+            : string.Create(CultureInfo.InvariantCulture, $"{v:0} /s");
 }
