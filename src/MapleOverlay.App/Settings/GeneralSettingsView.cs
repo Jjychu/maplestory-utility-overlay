@@ -20,7 +20,7 @@ internal sealed class GeneralSettingsView : StackPanel
 
     public GeneralSettingsView(OverlaySettingsView overlay, CalibrationPromptSettingsView calibrationPrompt, UpdatesSettingsView updates,
         QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null, AppearanceSettingsView? appearance = null,
-        CharacterDetectSettingsView? characterDetect = null, bool compact = false)
+        CharacterDetectSettingsView? characterDetect = null, bool compact = false, ReadRateSettingsView? readRate = null)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(calibrationPrompt);
@@ -44,6 +44,10 @@ internal sealed class GeneralSettingsView : StackPanel
         if (characterDetect is not null)
         {
             Children.Add(Part("Character Detection", characterDetect));
+        }
+        if (readRate is not null)
+        {
+            Children.Add(Part("Screen Reading", readRate));
         }
         Children.Add(Part("Calibration Prompt", calibrationPrompt));
         Children.Add(Part("Updates", updates));

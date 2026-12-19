@@ -93,7 +93,6 @@ public sealed class BuffBarDetector : IDetector
                 tracked.Add(new Tracked(template.Id, new PreparedTemplate(template), searchIn)
                 {
                     Countdown = template.HasCountdown ? new CountdownReader() : null,
-                    SearchEvery = _options.AbsentSearchEveryFramesFor(template.Id),
                 });
             }
         }
@@ -167,7 +166,7 @@ public sealed class BuffBarDetector : IDetector
                 }
             }
             if (!found && (!tracked.Present || tracked.Held) && tracked.LastPosition.Count == 0
-                && (_frameNumber - 1 + i) % tracked.SearchEvery != 0)
+                && (_frameNumber - 1 + i) % _options.AbsentSearchEveryFramesFor(tracked.Id) != 0)
             {
                 // Not showing (or held under a cover), and not this buff's turn to be looked for: nothing changes this
                 // frame. A cover over the bar used to search for every held buff, and count the icons, on every frame.
@@ -283,7 +282,7 @@ public sealed class BuffBarDetector : IDetector
             {
                 tracked.FirstMiss = timestamp;
             }
-            if (tracked.Misses >= _options.FramesToDisappear)
+            if (tracked.Misses >= _options.FramesToDisappearNow)
             {
                 tracked.Present = false;
                 tracked.Misses = 0;
@@ -410,9 +409,6 @@ public sealed class BuffBarDetector : IDetector
         public TimeSpan FirstHit { get; set; }
 
         public TimeSpan FirstMiss { get; set; }
-
-        /// <summary>Searched for while absent (or held) on every this-many-th frame (<see cref="BuffBarDetectorOptions.AbsentSearchEveryFramesFor"/>).</summary>
-        public int SearchEvery { get; init; } = 1;
 
         /// <summary>Set only for a template with a countdown.</summary>
         public CountdownReader? Countdown { get; init; }

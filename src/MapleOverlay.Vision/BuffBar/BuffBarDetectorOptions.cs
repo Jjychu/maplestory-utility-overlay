@@ -1,3 +1,5 @@
+using MapleOverlay.Core.Detection;
+
 namespace MapleOverlay.Vision.BuffBar;
 
 /// <summary>Tuning for <see cref="BuffBarDetector"/>. The defaults were measured on the golden screenshots.</summary>
@@ -46,9 +48,19 @@ public sealed record BuffBarDetectorOptions
     /// </summary>
     public IReadOnlyDictionary<string, int> AbsentSearchEveryFramesById { get; init; } = new Dictionary<string, int>();
 
-    /// <summary>The search interval of the icon with this template id.</summary>
+    /// <summary>
+    /// The app's read rate. <see cref="FramesToDisappear"/> and the search intervals are counts tuned at 15 fps for a span of
+    /// time (an icon blinking out of the match; a search throttle that spares CPU), so they are scaled to this rate. Null
+    /// counts them as they are. <see cref="FramesToAppear"/> and <see cref="FramesToConfirmCountdown"/> stay in frames.
+    /// </summary>
+    public ReadRate? Rate { get; init; }
+
+    /// <summary>The search interval of the icon with this template id, in frames at the current rate.</summary>
     internal int AbsentSearchEveryFramesFor(string id) =>
-        AbsentSearchEveryFramesById.TryGetValue(id, out var every) ? every : AbsentSearchEveryFrames;
+        ReadRate.Scale(Rate, AbsentSearchEveryFramesById.TryGetValue(id, out var every) ? every : AbsentSearchEveryFrames);
+
+    /// <summary><see cref="FramesToDisappear"/> in frames at the current rate.</summary>
+    internal int FramesToDisappearNow => ReadRate.Scale(Rate, FramesToDisappear);
 
     internal void Validate()
     {

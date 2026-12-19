@@ -139,7 +139,8 @@ public partial class App : Application
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
             () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current,
-            weakMatch: OnScaledIconWeak);
+            weakMatch: OnScaledIconWeak,
+            rate: new MapleOverlay.Core.Detection.ReadRate(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>().Rate));
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
@@ -414,7 +415,8 @@ public partial class App : Application
             new CharacterDetectSettingsView(
                 Settings.Global(CharacterDetectSettings.SectionKey),
                 () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList()),
-            AppTheme.IsCompact);
+            AppTheme.IsCompact,
+            new ReadRateSettingsView(Settings.Global(ReadRateSettings.SectionKey), fps => _pipeline!.SetReadRate(fps)));
     }
 
     private BossFightsPageView BossFightsPage() => new(new BossFightSettingsView(

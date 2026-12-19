@@ -116,6 +116,16 @@ internal sealed class LivePipeline : IDisposable
     /// <summary>Whether the quickslot bar is showing, kept across rebuilt detectors (read on any thread).</summary>
     public QuickslotBarTracker QuickslotBar { get; }
 
+    /// <summary>How often the screen is read; the detectors' time-based counts follow it.</summary>
+    public ReadRate Rate { get; private init; } = new();
+
+    /// <summary>Changes the read rate while running: the next frame is due at the new interval, the detectors follow at once.</summary>
+    public void SetReadRate(double framesPerSecond)
+    {
+        Rate.FramesPerSecond = framesPerSecond;
+        _capture.Service.FramesPerSecond = Rate.FramesPerSecond;
+    }
+
     /// <summary>The capture service, for its timings (the debug view).</summary>
     public CaptureService Capture => _capture.Service;
 
@@ -132,7 +142,7 @@ internal sealed class LivePipeline : IDisposable
     public static LivePipeline Create(
         IClock clock, IEventPublisher events, IUiDispatcher ui, CalibrationProfileStore profiles, ISettingsSection calibrationSettings,
         Func<QuickslotBarSetup?>? quickslotBar = null, Func<IReadOnlyList<QuickslotWatch>>? quickslotWatches = null,
-        Func<CountdownIcons>? countdowns = null, Func<GameArea?>? gameArea = null, Action<string>? weakMatch = null)
+        Func<CountdownIcons>? countdowns = null, Func<GameArea?>? gameArea = null, Action<string>? weakMatch = null, ReadRate? rate = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(events);
@@ -140,7 +150,8 @@ internal sealed class LivePipeline : IDisposable
         ArgumentNullException.ThrowIfNull(profiles);
         ArgumentNullException.ThrowIfNull(calibrationSettings);
 
-        var capture = new GameCapture(new CaptureOptions(), clock, gameArea);
+        rate ??= new ReadRate();
+        var capture = new GameCapture(new CaptureOptions { FramesPerSecond = rate.FramesPerSecond }, clock, gameArea);
         var gameWindow = new CaptureGameWindowTracker(capture.Tracker, ui);
         var log = QuickslotLog.FromEnvironment(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MapleOverlay"));
@@ -154,11 +165,11 @@ internal sealed class LivePipeline : IDisposable
             new ProfileDetectorLoader(
                 profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches,
                 size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles), countdowns, bossFight, weakMatch,
-                quickslotBarState),
+                quickslotBarState, rate),
             pipeline,
             // An uncalibrated UI size still has to be watched, or switching to the calibrated one goes unnoticed.
             size => UiLayout.UiScalesDiffer(size) && quickslotBar?.Invoke() is not null);
-        return new LivePipeline(capture, gameWindow, controller, bossFight, quickslotBarState) { _log = log };
+        return new LivePipeline(capture, gameWindow, controller, bossFight, quickslotBarState) { _log = log, Rate = rate };
     }
 
     /// <summary>Starts polling for the game window; capture starts once the game is visible and calibrated.</summary>
