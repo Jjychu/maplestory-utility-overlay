@@ -141,34 +141,6 @@ public partial class SkillNotifierSettingsView
                 picture.Margin = new Thickness(0, 0, 12, 0);
             }
         }
-        // The glow preview sits under the on/off switch at the top right, shown while the Glow tab is open.
-        if (LogicalTreeHelper.FindLogicalNode(detail, "NameText") is TextBlock headName
-            && Ancestors(headName).OfType<DockPanel>().FirstOrDefault() is { } header
-            && Descendants(detail).OfType<Border>().FirstOrDefault(b => b is { Width: 64, Height: 64, ClipToBounds: true }) is { } preview
-            && preview.Parent is Panel previewParent)
-        {
-            var rights = header.Children.Cast<UIElement>().Where(c => DockPanel.GetDock(c) == Dock.Right).ToList();
-            var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            foreach (var right in rights)
-            {
-                header.Children.Remove(right);
-            }
-            for (var i = rights.Count - 1; i >= 0; i--)
-            {
-                line.Children.Add(rights[i]);
-            }
-            previewParent.Children.Remove(preview);
-            preview.Margin = new Thickness(0, 6, 0, 0);
-            preview.HorizontalAlignment = HorizontalAlignment.Right;
-            preview.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding("IsChecked")
-            {
-                ElementName = "GlowTab",
-                Converter = new BooleanToVisibilityConverter(),
-            });
-            var column = new StackPanel { Children = { line, preview } };
-            DockPanel.SetDock(column, Dock.Right);
-            header.Children.Insert(0, column);
-        }
         // The Undo, Reset and Remove buttons form a bar along the bottom of the box, Remove at the right.
         if (detail is Border { Child: StackPanel content }
             && LogicalTreeHelper.FindLogicalNode(detail, "RemoveButton") is Button remove
@@ -206,6 +178,35 @@ public partial class SkillNotifierSettingsView
         tabs.Padding = new Thickness(0, 0, 0, 6);
         stack.Orientation = Orientation.Horizontal;
         TightTabs(stack);
+        // The glow previews (the ready look's and the early warning's) sit at the right end of the tab strip, each shown with its own
+        // options.
+        var previews = Descendants(detail).OfType<Border>().Where(b => b is { Width: 64, Height: 64, ClipToBounds: true }).ToList();
+        if (previews.Count > 0 && tabs.Child is { } strip)
+        {
+            var corner = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            foreach (var preview in previews)
+            {
+                var owner = Ancestors(preview).OfType<FrameworkElement>().FirstOrDefault(a => a.Name is "GlowOptions" or "GlowEarlyLook");
+                if (preview.Parent is Panel from)
+                {
+                    from.Children.Remove(preview);
+                }
+                preview.Margin = new Thickness(0);
+                preview.LayoutTransform = new ScaleTransform(0.6, 0.6);
+                if (owner is not null)
+                {
+                    preview.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding("IsVisible")
+                    {
+                        ElementName = owner.Name,
+                        Converter = new BooleanToVisibilityConverter(),
+                    });
+                }
+                corner.Children.Add(preview);
+            }
+            tabs.Child = null;
+            DockPanel.SetDock(corner, Dock.Right);
+            tabs.Child = new DockPanel { Children = { corner, strip } };
+        }
         // An alert's option rows go in two columns, so even the Screen glow tab fits.
         foreach (var name in new[] { "GlowOptions", "GlowEarlyLook", "BorderOptions", "BorderEarlyLook" })
         {
