@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using MapleOverlay.Core.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -149,7 +150,9 @@ internal sealed class FlashService : IFlashService
         {
             try
             {
+                var perf = PerfProbe.Start();
                 FlashCore(target, color, style, skillId, length, tuning);
+                PerfProbe.Stop("glow.start", perf);
             }
             catch (Exception ex)
             {
@@ -169,7 +172,9 @@ internal sealed class FlashService : IFlashService
                 {
                     return;
                 }
+                var perf = PerfProbe.Start();
                 FlashCore(target, color, style, skillId, length, tuning);
+                PerfProbe.Stop("glow.start", perf);
             }
             catch (Exception ex)
             {
@@ -190,7 +195,9 @@ internal sealed class FlashService : IFlashService
         {
             try
             {
+                var perf = PerfProbe.Start();
                 FlashCore(target, color, style, skillId, length, tuning, layered: true);
+                PerfProbe.Stop("glow.start", perf);
             }
             catch (Exception ex)
             {
@@ -206,7 +213,9 @@ internal sealed class FlashService : IFlashService
         {
             try
             {
+                var perf = PerfProbe.Start();
                 CancelCore(skillId);
+                PerfProbe.Stop("glow.stop", perf);
             }
             catch (Exception ex)
             {
@@ -224,7 +233,9 @@ internal sealed class FlashService : IFlashService
         {
             try
             {
+                var perf = PerfProbe.Start();
                 FlashBorderCore(color, intensity, length, look);
+                PerfProbe.Stop("screen-glow.start", perf);
             }
             catch (Exception ex)
             {
@@ -239,7 +250,9 @@ internal sealed class FlashService : IFlashService
         {
             try
             {
+                var perf = PerfProbe.Start();
                 CancelBorderCore();
+                PerfProbe.Stop("screen-glow.stop", perf);
             }
             catch (Exception ex)
             {
@@ -410,11 +423,13 @@ internal sealed class FlashService : IFlashService
             return;
         }
 
+        var windowStart = PerfProbe.Start();
         var root = new Grid { Opacity = 0 };
         var window = new AlertWindow { Content = root, Tag = tuning?.StopFadeMilliseconds };
         window.PlaceInPixels(glow.Bounds);
         window.Show();
         window.PlaceInPixels(glow.Bounds); // again after Show, in case the DPI change resized it
+        PerfProbe.Stop("glow.window-create-show", windowStart);
         _followers[window] = b => GlowLayout.For(b, target, style)?.Bounds;
         if (layered && skillId is not null)
         {
@@ -434,7 +449,9 @@ internal sealed class FlashService : IFlashService
         }
 
         var scale = window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
+        var visualStart = PerfProbe.Start();
         root.Children.Add(BuildVisual(style, color, glow, target, scale, (tuning?.SpeedPercent ?? current.GlowSpeedPercent) / 100.0));
+        PerfProbe.Stop("glow.build-visual", visualStart);
 
         var intensity = tuning?.Intensity ?? current.FlashIntensity;
         // Unfocused (another app in front): the normal fixed length, so an "until used" glow can't linger over it.

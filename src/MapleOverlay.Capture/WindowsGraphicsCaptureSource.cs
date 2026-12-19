@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MapleOverlay.Capture.Interop;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Detection;
+using MapleOverlay.Core.Diagnostics;
 
 namespace MapleOverlay.Capture;
 
@@ -116,7 +117,9 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
 
     private CapturedFrame? ReadLatestFrame(GraphicsCaptureSession session, D3D11Device device)
     {
+        var latestStart = PerfProbe.Start();
         var frame = session.TryGetLatestFrame();
+        PerfProbe.Stop("grab.latest-frame", latestStart);
         if (frame == 0)
         {
             return null;
@@ -133,8 +136,10 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
                 return null;
             }
 
+            var boundsStart = PerfProbe.Start();
             var visible = _windows.GetVisibleBounds(session.Handle);
             var client = _windows.GetClientBounds(session.Handle);
+            PerfProbe.Stop("grab.window-bounds", boundsStart);
             if (visible is null || client is null)
             {
                 return null;
@@ -147,6 +152,7 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
                 return null;
             }
 
+            var readStart = PerfProbe.Start();
             texture = GraphicsCaptureSession.GetTexture(frame);
             var regions = Volatile.Read(ref _regions);
             var stride = region.Width * CapturedFrame.BytesPerPixel;
@@ -177,6 +183,7 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
                 }
                 device.ReadRegions(texture, region, _layout!, _buffer, stride);
             }
+            PerfProbe.Stop("grab.readback", readStart);
             return new CapturedFrame(region.Width, region.Height, stride, _buffer, _clock.Now, regions);
         }
         finally

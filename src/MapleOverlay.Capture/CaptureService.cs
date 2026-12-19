@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MapleOverlay.Core.Detection;
+using MapleOverlay.Core.Diagnostics;
 
 namespace MapleOverlay.Capture;
 
@@ -139,6 +140,7 @@ public sealed class CaptureService : IDisposable
     public bool CaptureOnce()
     {
         CapturedFrame? frame;
+        var cpuStart = PerfProbe.ThreadCpuTicks();
         var grabStart = Stopwatch.GetTimestamp();
         try
         {
@@ -156,11 +158,13 @@ public sealed class CaptureService : IDisposable
 
         var deliverStart = Stopwatch.GetTimestamp();
         var grab = Stopwatch.GetElapsedTime(grabStart, deliverStart);
+        PerfProbe.RecordWithCpu("capture.grab", grab.Ticks, cpuStart);
         Average(ref _grabTicks, grab.Ticks);
         if (FrameCaptured is { } handlers)
         {
             foreach (EventHandler<CapturedFrame> handler in handlers.GetInvocationList())
             {
+                var handlerStart = PerfProbe.Start();
                 try
                 {
                     handler(this, frame);
@@ -169,10 +173,16 @@ public sealed class CaptureService : IDisposable
                 {
                     CaptureFailed?.Invoke(this, ex); // one bad consumer must not starve the others
                 }
+                if (handlerStart != 0)
+                {
+                    PerfProbe.Stop("capture.listener " + (handler.Target?.GetType().Name ?? handler.Method.Name), handlerStart);
+                }
             }
         }
         var deliver = Stopwatch.GetElapsedTime(deliverStart);
         Average(ref _deliverTicks, deliver.Ticks);
+        PerfProbe.Record("capture.deliver", deliver.Ticks);
+        PerfProbe.RecordWithCpu("capture.frame", (grab + deliver).Ticks, cpuStart);
         Interlocked.Increment(ref _framesDelivered);
         if ((grab + deliver).TotalMilliseconds >= SlowFrameMilliseconds && SlowFrameDetected is { } slow)
         {
@@ -208,6 +218,7 @@ public sealed class CaptureService : IDisposable
 
     private void Run()
     {
+        PerfProbe.NameThread("capture");
         long? lastStart = null;
         while (!_stopRequested)
         {
