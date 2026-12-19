@@ -440,6 +440,54 @@ public class BossBindModuleTests
         Assert.Equal(["Boss bind ended", "Boss bind ended"], _alerts.BossBindBanner.Banners);
     }
 
+    [Fact]
+    public void The_end_delay_starts_at_0_3_s_stays_in_range_and_in_steps_of_50_ms()
+    {
+        var settings = new BossBindSettings();
+        Assert.Equal(300, settings.EndDelayMilliseconds);
+
+        settings.EndDelayMilliseconds = 5000;
+        Assert.Equal(BossBindSettings.MaxEndDelayMilliseconds, settings.EndDelayMilliseconds);
+        settings.EndDelayMilliseconds = -20;
+        Assert.Equal(0, settings.EndDelayMilliseconds);
+        settings.EndDelayMilliseconds = 130;
+        Assert.Equal(150, settings.EndDelayMilliseconds);
+    }
+
+    [Fact]
+    public void The_end_delay_is_copied_compared_and_saved()
+    {
+        var a = new BossBindSettings { EndDelayMilliseconds = 600 };
+        var b = new BossBindSettings();
+        Assert.False(b.SameAs(a));
+        b.CopyFrom(a);
+        Assert.Equal(600, b.EndDelayMilliseconds);
+        Assert.True(b.SameAs(a));
+
+        var json = System.Text.Json.JsonSerializer.Serialize(a);
+        Assert.Equal(600, System.Text.Json.JsonSerializer.Deserialize<BossBindSettings>(json)!.EndDelayMilliseconds);
+        Assert.Equal(300, System.Text.Json.JsonSerializer.Deserialize<BossBindSettings>("{}")!.EndDelayMilliseconds);
+    }
+
+    [Theory]
+    [InlineData(0, 2.05)]
+    [InlineData(300, 2.35)]
+    [InlineData(800, 2.85)]
+    public void The_end_alert_comes_the_set_delay_after_the_estimated_end(int delayMilliseconds, double seconds)
+    {
+        Start(warn: []);
+        _settings.EndDelayMilliseconds = delayMilliseconds;
+        Bind(remaining: 2); // ends 2 s on
+
+        _clock.AdvanceSeconds(seconds - 0.1);
+        Tick();
+        Assert.Empty(_alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(0.15);
+        Tick();
+        Assert.Equal(["Boss bind ended"], _alerts.BossBindBanner.Banners);
+    }
+
     private void Bind(int remaining)
     {
         Publish(new BossBindAppeared(_clock.Now));

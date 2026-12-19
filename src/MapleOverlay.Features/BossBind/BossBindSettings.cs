@@ -28,6 +28,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
     private bool _playSound = true;
     private bool _screenGlow = true;
     private bool _alertAtEnd = true;
+    private int _endDelayMilliseconds = DefaultEndDelayMilliseconds;
     private int _countdownSeconds;
     private bool _tickSound;
     private string? _tickSoundPath;
@@ -64,6 +65,22 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
                 Replace(cleaned);
             }
         }
+    }
+
+    /// <summary>How late "Boss bind ended" can come after the estimated end, at most, in milliseconds.</summary>
+    public const int MaxEndDelayMilliseconds = 1000;
+
+    /// <summary>The end delay a new setup starts with: 0.1 s was a touch early in game.</summary>
+    public const int DefaultEndDelayMilliseconds = 300;
+
+    /// <summary>
+    /// How long after the estimated end "Boss bind ended" comes (0 to 1000 ms, steps of 50). The estimate is the last
+    /// number read plus its seconds, which is accurate to a frame or two; raise this if the alert comes early, lower it if late.
+    /// </summary>
+    public int EndDelayMilliseconds
+    {
+        get => _endDelayMilliseconds;
+        set => Set(ref _endDelayMilliseconds, (int)(Math.Round(Math.Clamp(value, 0, MaxEndDelayMilliseconds) / 50.0) * 50));
     }
 
     /// <summary>The longest countdown that can be set, in seconds.</summary>
@@ -248,6 +265,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         ArgumentNullException.ThrowIfNull(other);
         WarnSeconds = new ObservableCollection<int>(other.WarnSeconds);
         AlertAtEnd = other.AlertAtEnd;
+        EndDelayMilliseconds = other.EndDelayMilliseconds;
         CountdownSeconds = other.CountdownSeconds;
         TickSound = other.TickSound;
         TickSoundPath = other.TickSoundPath;
@@ -265,7 +283,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
     {
         ArgumentNullException.ThrowIfNull(other);
         return WarnSeconds.SequenceEqual(other.WarnSeconds) && AlertAtEnd == other.AlertAtEnd
-            && CountdownSeconds == other.CountdownSeconds && TickSound == other.TickSound && TickSoundPath == other.TickSoundPath
+            && EndDelayMilliseconds == other.EndDelayMilliseconds && CountdownSeconds == other.CountdownSeconds && TickSound == other.TickSound && TickSoundPath == other.TickSoundPath
             && TickSoundVolume == other.TickSoundVolume && ShowBanner == other.ShowBanner
             && PlaySound == other.PlaySound && ScreenGlow == other.ScreenGlow && SoundPath == other.SoundPath
             && SoundVolume == other.SoundVolume && _look.SameAs(other);

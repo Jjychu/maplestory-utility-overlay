@@ -27,12 +27,13 @@ public sealed class BossBindModule : IFeatureModule
     internal static readonly TimeSpan ReadOffset = TimeSpan.Zero;
 
     /// <summary>
-    /// The end alert comes at the estimated end (the last number read plus its seconds), this much late (0.3 s: 0.1 s was a touch early in game), or
+    /// The end alert comes at the estimated end (the last number read plus its seconds), this much late by default
+    /// (<see cref="BossBindSettings.EndDelayMilliseconds"/>, set on the page; 0.1 s was a touch early in game), or
     /// with the icon going if that is first. It does not wait for the icon: the game keeps the icon, flashing, on screen
     /// for 1 to 3 s after the bind has really ended (measured on the maintainer's 720p frames), and the number is gone for
     /// the last second, so the icon going is the later and less exact sign. Was 1.5 s, which put the alert 1.5 s late.
     /// </summary>
-    internal static readonly TimeSpan EndGrace = TimeSpan.FromSeconds(0.3);
+    internal static readonly TimeSpan EndGrace = TimeSpan.FromMilliseconds(BossBindSettings.DefaultEndDelayMilliseconds);
 
     /// <summary>
     /// A number read that puts the end this much later than before is a bind that was extended (bound again while the
@@ -200,7 +201,7 @@ public sealed class BossBindModule : IFeatureModule
             // Inside the countdown the banner shows each second itself, so a warning's banner would be shown twice.
             Alert($"Boss bind ending in {due.Min()}s", banner: !InCountdown(due.Min()));
         }
-        if (left <= -EndGrace && _fired.Add(0) && Settings.AlertAtEnd)
+        if (left <= -TimeSpan.FromMilliseconds(Settings.EndDelayMilliseconds) && _fired.Add(0) && Settings.AlertAtEnd)
         {
             Alert("Boss bind ended");
         }

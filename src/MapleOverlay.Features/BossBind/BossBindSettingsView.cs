@@ -40,6 +40,12 @@ public sealed class BossBindSettingsView : UserControl
         SmallChange = 1, LargeChange = 5, VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock _countdownText = new() { Width = 60, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _endDelay = new()
+    {
+        Minimum = 0, Maximum = BossBindSettings.MaxEndDelayMilliseconds, TickFrequency = 50, IsSnapToTickEnabled = true,
+        SmallChange = 50, LargeChange = 100, VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly TextBlock _endDelayText = new() { Width = 60, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _bannerOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
     private readonly TextBlock _soundOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
     private readonly TextBlock _glowOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
@@ -232,6 +238,38 @@ public sealed class BossBindSettingsView : UserControl
         card.Child = body;
         page.Children.Add(card);
 
+        // How late "Boss bind ended" comes after the estimated end: its own card, as it is tuned by feel.
+        var endCard = new Border();
+        endCard.SetResourceReference(StyleProperty, "Card");
+        var endBody = new StackPanel();
+        endBody.Children.Add(new TextBlock { Text = "End alert timing", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        _endDelay.ValueChanged += (_, e) =>
+        {
+            if (!_filling)
+            {
+                _settings.EndDelayMilliseconds = (int)Math.Round(e.NewValue);
+            }
+        };
+        var endRow = new DockPanel
+        {
+            Margin = new Thickness(0, 0, 0, 4),
+            ToolTip = "How long after the bind's estimated end \"Boss bind ended\" comes. Raise it if the alert comes early, lower it if it comes late.",
+        };
+        DockPanel.SetDock(_endDelayText, Dock.Right);
+        endRow.Children.Add(new TextBlock { Text = "Delay", Width = 76, VerticalAlignment = VerticalAlignment.Center });
+        endRow.Children.Add(_endDelayText);
+        endRow.Children.Add(_endDelay);
+        endBody.Children.Add(endRow);
+        var endHint = new TextBlock
+        {
+            Text = "How long after the bind's estimated end \"Boss bind ended\" comes. Raise it if it comes early, lower it if late.",
+            TextWrapping = TextWrapping.Wrap,
+        };
+        endHint.SetResourceReference(StyleProperty, "Muted");
+        endBody.Children.Add(endHint);
+        endCard.Child = endBody;
+        page.Children.Add(endCard);
+
         _soundHost.Content = _context?.Alerts.CreateSoundOptions(_settings);
         _tickHost.Content = _context?.Alerts.CreateSoundOptions(_settings.TickSoundOptions);
         _glowHost.Content = _context?.Alerts.CreateScreenGlowOptions(_settings, _settings);
@@ -290,7 +328,9 @@ public sealed class BossBindSettingsView : UserControl
         _tickHost.Visibility = _settings.TickSound && _tickHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         _filling = true;
         _countdown.Value = _settings.CountdownSeconds;
+        _endDelay.Value = _settings.EndDelayMilliseconds;
         _filling = false;
+        _endDelayText.Text = $"{_settings.EndDelayMilliseconds / 1000.0:0.00} s";
         _countdownText.Text = _settings.CountdownSeconds == 0 ? "Off" : $"{_settings.CountdownSeconds} s";
         ShowTags();
     }
