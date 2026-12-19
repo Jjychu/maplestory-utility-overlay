@@ -135,15 +135,7 @@
                             </Border>
                             <Grid x:Name="AlertPages" Grid.Column="1" Margin="8,0,0,0">
                                 <StackPanel x:Name="WhenPanel">
-                                    <WrapPanel x:Name="WarningTags" />
-                                    <DockPanel x:Name="WarningEditor" Margin="0,2,0,6" Visibility="Collapsed">
-                                        <TextBlock x:Name="WarningText" DockPanel.Dock="Right" Width="76" TextAlignment="Right"
-                                                   VerticalAlignment="Center" />
-                                        <Slider x:Name="WarningSlider" Minimum="-30" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                SmallChange="1" LargeChange="5" IsDirectionReversed="True" VerticalAlignment="Center"
-                                                ValueChanged="OnWarningSliderChanged"
-                                                ToolTip="Left: before it runs out. Right: after it ran out, if you haven't recast." />
-                                    </DockPanel>
+                                    <StackPanel x:Name="WarningTags" />
                                     <DockPanel Margin="0,4,0,0" Visibility="{Binding IsClassSummon, Converter={StaticResource Visible}}">
                                         <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding OnlyInBossFights}"
                                                   ToolTip="Warnings, the countdown and the glow when ready only go off while the boss HP bar is on screen. What counts as a boss fight: App &gt; Boss fights. The Test button ignores this." />

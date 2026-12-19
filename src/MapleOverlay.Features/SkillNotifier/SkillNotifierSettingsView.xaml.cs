@@ -10,6 +10,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using MapleOverlay.Core;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.SkillNotifier;
@@ -453,8 +454,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     block.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
                 }
             }
-            _leadEditing["Banner"] = 0;
-            _leadEditing["Sound"] = 0;
             ShowLeads(detail, "Banner");
             ShowLeads(detail, "Sound");
             if (LogicalTreeHelper.FindLogicalNode(detail, "RemoveButton") is Button remove)
@@ -1369,8 +1368,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     // ---- early warning times of the banner and the sound, as tags with one slider for the open one ----
 
-    private readonly Dictionary<string, int> _leadEditing = new() { ["Banner"] = 0, ["Sound"] = 0 }; // the open tag's seconds, 0: none
-    private bool _fillingLead;
+    private readonly Dictionary<string, WatchedSkill?> _leadOwner = new() { ["Banner"] = null, ["Sound"] = null };
 
     private static List<int> LeadsOf(WatchedSkill skill, string kind) => kind == "Banner" ? skill.BannerLeads : skill.SoundLeads;
 
@@ -1389,91 +1387,62 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private void ShowLeads(DependencyObject detail, string kind)
     {
         if (_selected is not { } skill
-            || LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadTags") is not WrapPanel tags)
+            || LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadTags") is not StackPanel host)
         {
             return;
         }
-        tags.Children.Clear();
+        var timeline = host.Children.OfType<TimelineEditor>().FirstOrDefault() ?? LeadTimeline(host, kind);
+        if (!ReferenceEquals(_leadOwner[kind], skill))
+        {
+            _leadOwner[kind] = skill;
+            timeline.Select(null);
+        }
         var leads = LeadsOf(skill, kind);
-        if (!leads.Contains(_leadEditing[kind]))
+        timeline.CanAdd = leads.Count < WatchedSkill.MaxBannerLeads;
+        timeline.SetTimes(leads);
+    }
+
+    private TimelineEditor LeadTimeline(StackPanel host, string kind)
+    {
+        var timeline = new TimelineEditor(0, WatchedSkill.MaxLeadSeconds, t => $"{t}s", $"{WatchedSkill.MaxLeadSeconds} s before", "ready") { DragMin = 1 };
+        timeline.AddRequested += () =>
         {
-            _leadEditing[kind] = 0;
-        }
-        foreach (var seconds in leads)
-        {
-            var tag = new Button { Content = $"{seconds} s before", Padding = new Thickness(10, 2, 10, 3), ToolTip = "Change this time" };
-            if (seconds == _leadEditing[kind])
+            if (_selected is not { } skill)
             {
-                tag.SetResourceReference(StyleProperty, "Primary");
-                tag.Padding = new Thickness(10, 2, 10, 3);
+                return;
             }
-            var at = seconds;
-            tag.Click += (_, _) =>
-            {
-                _leadEditing[kind] = _leadEditing[kind] == at ? 0 : at;
-                ShowLeads(detail, kind);
-            };
-            var remove = new Button { Content = "×", ToolTip = "Remove this time", Margin = new Thickness(2, 0, 0, 0) };
-            remove.SetResourceReference(StyleProperty, "Plain");
-            remove.Click += (_, _) =>
-            {
-                SetLeads(skill, kind, [.. LeadsOf(skill, kind).Where(t => t != at)]);
-                _leadEditing[kind] = 0;
-                ShowLeads(detail, kind);
-            };
-            tags.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { tag, remove },
-            });
-        }
-        var add = new Button
-        {
-            Content = "+ Time", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
-            IsEnabled = leads.Count < WatchedSkill.MaxBannerLeads,
-        };
-        add.Click += (_, _) =>
-        {
             var current = LeadsOf(skill, kind);
             var next = new[] { 30, 20, 10, 5, 3, 2, 1 }.FirstOrDefault(t => !current.Contains(t));
             next = next == 0 ? 1 : next;
             SetLeads(skill, kind, [.. current, next]);
-            _leadEditing[kind] = next;
-            ShowLeads(detail, kind);
+            RefreshLeads(kind);
+            timeline.Select(next);
         };
-        tags.Children.Add(add);
-
-        if (LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadEditor") is UIElement editor)
+        timeline.RemoveRequested += seconds =>
         {
-            editor.Visibility = _leadEditing[kind] == 0 ? Visibility.Collapsed : Visibility.Visible;
-        }
-        if (_leadEditing[kind] != 0
-            && LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadSlider") is Slider slider
-            && LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadText") is TextBlock text)
+            if (_selected is { } skill)
+            {
+                SetLeads(skill, kind, [.. LeadsOf(skill, kind).Where(t => t != seconds)]);
+                RefreshLeads(kind);
+            }
+        };
+        timeline.Moved += (from, to) =>
         {
-            _fillingLead = true;
-            slider.Value = _leadEditing[kind];
-            _fillingLead = false;
-            text.Text = $"{_leadEditing[kind]} s";
-        }
+            if (_selected is { } skill)
+            {
+                SetLeads(skill, kind, [.. LeadsOf(skill, kind).Select(t => t == from ? to : t)]);
+            }
+        };
+        host.Children.Add(timeline);
+        return timeline;
     }
 
-    private void OnLeadSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private void RefreshLeads(string kind)
     {
-        if (sender is not Slider { Tag: string kind } || _fillingLead || _selected is not { } skill
-            || _leadEditing[kind] == 0 || DetailHost.Content is not FrameworkElement detail)
+        if (DetailHost.Content is DependencyObject detail)
         {
-            return;
+            ShowLeads(detail, kind);
         }
-        var seconds = (int)e.NewValue;
-        var leads = LeadsOf(skill, kind);
-        if (seconds == _leadEditing[kind] || leads.Contains(seconds))
-        {
-            return; // another tag already has that time
-        }
-        var old = _leadEditing[kind];
-        SetLeads(skill, kind, [.. leads.Select(t => t == old ? seconds : t)]);
-        _leadEditing[kind] = seconds;
-        ShowLeads(detail, kind);
     }
 
     private void OnBorderColorHostLoaded(object sender, RoutedEventArgs e)

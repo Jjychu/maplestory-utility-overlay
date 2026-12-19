@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using MapleOverlay.Core;
+using MapleOverlay.Features.Common;
 using Microsoft.Win32;
 
 namespace MapleOverlay.Features.Fatal;
@@ -18,8 +19,7 @@ public partial class FatalSettingsView : UserControl
     private readonly Dictionary<FatalDisplayMode, RadioButton> _modes = [];
     // What "Undo all changes" goes back to: the settings as they were when this page was made.
     private FatalSettings? _opened;
-    // The time whose tag is open in the slider: seconds before 0 (0 is "at 0"), or null.
-    private int? _editing;
+    private readonly TimelineEditor _timeline = new(0, FatalSettings.MaxLeadSeconds, t => t == 0 ? "At 0" : $"{t}s", $"{FatalSettings.MaxLeadSeconds} s before", "At 0");
     private bool _filling;
 
     public FatalSettingsView(IModuleContext? context = null)
@@ -47,6 +47,18 @@ public partial class FatalSettingsView : UserControl
             _modes[option.Mode] = choice;
             ModeChoices.Children.Add(choice);
         }
+        TimeHost.Children.Add(_timeline);
+        _timeline.AddRequested += AddTime;
+        _timeline.RemoveRequested += RemoveTime;
+        _timeline.Moved += (from, to) =>
+        {
+            if (Settings is { } settings)
+            {
+                SetTime(settings, to, true);
+                SetTime(settings, from, false);
+            }
+        };
+        _timeline.CanRemove = _ => _timeline.Times.Count > 1; // the last one stays: the switch is how the sound is turned off
         ApplyCompact(); // one card in both styles
 
         DataContextChanged += (_, e) =>
@@ -59,7 +71,6 @@ public partial class FatalSettingsView : UserControl
                 _opened = new FatalSettings();
                 _opened.CopyFrom(settings);
             }
-            _editing = null;
             Refresh();
         };
         // Subscribed only while shown: the module and the profile images outlive every copy of this page.
@@ -148,56 +159,11 @@ public partial class FatalSettingsView : UserControl
         return times;
     }
 
-    private static string TimeName(int seconds) => seconds == 0 ? "At 0" : $"{seconds} s before";
-
     private void ShowTimes(FatalSettings settings)
     {
         var times = Times(settings);
-        if (_editing is { } open && !times.Contains(open))
-        {
-            _editing = null;
-        }
-        TimeTags.Children.Clear();
-        foreach (var seconds in times)
-        {
-            var tag = new Button { Content = TimeName(seconds), Padding = new Thickness(10, 2, 10, 3), ToolTip = "Change this time" };
-            if (seconds == _editing)
-            {
-                tag.SetResourceReference(StyleProperty, "Primary");
-                tag.Padding = new Thickness(10, 2, 10, 3);
-            }
-            tag.Click += (_, _) =>
-            {
-                _editing = _editing == seconds ? null : seconds;
-                Refresh();
-            };
-            var pair = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { tag } };
-            // The last one stays: the switch is how the sound is turned off.
-            if (times.Count > 1)
-            {
-                var remove = new Button { Content = "×", ToolTip = "Remove this time", Margin = new Thickness(2, 0, 0, 0) };
-                remove.SetResourceReference(StyleProperty, "Plain");
-                remove.Click += (_, _) => RemoveTime(seconds);
-                pair.Children.Add(remove);
-            }
-            TimeTags.Children.Add(pair);
-        }
-        var add = new Button
-        {
-            Content = "+ Time", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
-            IsEnabled = times.Count <= FatalSettings.MaxLeadSeconds,
-        };
-        add.Click += (_, _) => AddTime();
-        TimeTags.Children.Add(add);
-
-        TimeEditor.Visibility = _editing is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_editing is { } value)
-        {
-            _filling = true;
-            TimeSlider.Value = value;
-            _filling = false;
-            TimeText.Text = TimeName(value);
-        }
+        _timeline.CanAdd = times.Count <= FatalSettings.MaxLeadSeconds;
+        _timeline.SetTimes(times);
     }
 
     /// <summary>Adds "at 0" if it is missing, else the first free time from 5 s before upwards.</summary>
@@ -212,8 +178,8 @@ public partial class FatalSettingsView : UserControl
             .Where(s => !times.Contains(s)).Cast<int?>().FirstOrDefault();
         if (free is { } seconds)
         {
-            _editing = seconds;
             SetTime(settings, seconds, true);
+            _timeline.Select(seconds);
         }
     }
 
@@ -242,23 +208,6 @@ public partial class FatalSettingsView : UserControl
         Refresh();
     }
 
-    private void OnTimeSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_filling || Settings is not { } settings || _editing is not { } from)
-        {
-            return;
-        }
-        var to = (int)Math.Round(e.NewValue);
-        // Dragging past another tag leaves this one where it was, so two never merge into one.
-        if (to == from || Times(settings).Contains(to))
-        {
-            return;
-        }
-        _editing = to;
-        SetTime(settings, to, true);
-        SetTime(settings, from, false);
-    }
-
     private void OnSoundSwitchClick(object sender, RoutedEventArgs e)
     {
         if (Settings is not { } settings)
@@ -278,7 +227,6 @@ public partial class FatalSettingsView : UserControl
     {
         if (Settings is { } settings && _opened is not null)
         {
-            _editing = null;
             settings.CopyFrom(_opened);
             Refresh();
         }
