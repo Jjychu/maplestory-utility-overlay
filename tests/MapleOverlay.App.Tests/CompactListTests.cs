@@ -24,7 +24,7 @@ public sealed class CompactListTests
     }
 
     private static IEnumerable<Button> Rows(SkillNotifierSettingsView view) =>
-        ((StackPanel)((ScrollViewer)LogicalTreeHelper.FindLogicalNode(view, "SkillRows")!).Content).Children.OfType<Button>();
+        ((Panel)((ScrollViewer)LogicalTreeHelper.FindLogicalNode(view, "SkillRows")!).Content).Children.OfType<Button>();
 
     [Fact]
     public void Normal_keeps_the_page_as_it_was() => StaThread.Run(() =>

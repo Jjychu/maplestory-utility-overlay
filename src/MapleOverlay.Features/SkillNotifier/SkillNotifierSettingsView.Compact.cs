@@ -8,86 +8,101 @@ using MapleOverlay.Core;
 namespace MapleOverlay.Features.SkillNotifier;
 
 /// <summary>
-/// The Compact style of the Skill Notifier page: the mini quickslot grid above a scrolling list of small skill rows on the
-/// left, the selected skill's editor on the right with its tabs along the top, so the page stays one screen tall however
-/// many skills there are. It rearranges the same controls as the Normal page; nothing here changes what a setting does.
+/// The Compact style of the Skill Notifier page: one box with a slim column of skill icons on its left (Burst and Mini burst
+/// first, an alternative look right after its main skill) and the selected skill's editor beside it, its alert tabs along the
+/// top. The preset, boss fight checkboxes and "Ignore mini within" sit in one header row; the bar tools are in the "..." menu.
+/// It rearranges the same controls as the Normal page; nothing here changes what a setting does.
 /// </summary>
 public partial class SkillNotifierSettingsView
 {
-    private const double ListWidth = 262;
-    private const double ListMaxHeight = 270;
+    private const double IconSize = 32;
+    private const double PagesMaxHeight = 190;
 
     private bool Compact => _actions.CompactLayout;
 
-    private StackPanel? _rows;
-    private ScrollViewer? _rowScroll;
+    private WrapPanel? _iconPanel;
 
     private void ApplyCompactPage()
     {
         UndoButton.Content = "Undo all";
         PageHeading.FontSize = 16;
 
-        // "+ Add skill" sits in the header beside Defaults.
+        // Header row: "+ Add skill" beside Defaults, and "Ignore mini within" after the boss fight checkboxes.
         BarHeader.Children.Remove(AddButton);
         AddButton.Margin = new Thickness(12, 0, 0, 0);
         PresetRow.Children.Insert(PresetRow.Children.IndexOf(DefaultsButton) + 1, AddButton);
+        BurstRow.Children.Remove(MiniGapRow);
+        MiniGapRow.Margin = new Thickness(16, 0, 0, 0);
+        MiniGapRow.VerticalAlignment = VerticalAlignment.Center;
+        PresetRow.Children.Add(MiniGapRow);
 
-        // The bar tools (alt view, + Alt skill, Realign) live in the "..." menu beside the preset, so the list card holds only the
-        // grid and the list. The bar's summary becomes the grid's tooltip.
-        BarHeader.Children.Clear();
+        // The bar tools live in the "..." menu beside the preset.
         var menu = (StackPanel)((Border)MoreMenu.Child).Child;
         menu.Children.Add(new Separator { Margin = new Thickness(4, 4, 4, 4) });
-        GridBox.Visibility = Visibility.Collapsed; // the grid is not shown here: a skill's slot is picked with "Change slot"
         foreach (var tool in new[] { AddAltButton, RealignButton })
         {
+            BarHeader.Children.Remove(tool);
             tool.Margin = new Thickness(0);
             tool.Padding = new Thickness(8, 4, 8, 4);
             tool.HorizontalContentAlignment = HorizontalAlignment.Left;
             tool.SetResourceReference(StyleProperty, "Plain");
             menu.Children.Add(tool);
         }
-        BarStack.Children.Remove(BarHeader);
-        BarSummary.Visibility = Visibility.Collapsed;
 
-        // Burst and Mini burst are rows of the list; the "ignore mini within" box stays under it.
-        var rowAt = BarStack.Children.IndexOf(BurstRow);
-        BurstRow.Children.Clear();
-        MiniGapRow.Margin = new Thickness(0, 8, 0, 0);
-        MiniGapRow.HorizontalAlignment = HorizontalAlignment.Left;
-        BarStack.Children.RemoveAt(rowAt);
-        BarStack.Children.Insert(rowAt, MiniGapRow);
+        // The bar card (grid, burst chips, off-bar list) is not shown: every watched skill is an icon in the column.
+        BarCard.Visibility = Visibility.Collapsed;
 
-        _rows = new StackPanel();
-        _rowScroll = new ScrollViewer
+        _iconPanel = new WrapPanel { Width = (IconSize + 4) * 3 };
+        var scroll = new ScrollViewer
         {
             Name = "SkillRows",
-            Content = _rows,
-            MaxHeight = ListMaxHeight,
+            Content = _iconPanel,
+            MaxHeight = 330,
+            VerticalAlignment = VerticalAlignment.Top,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Margin = new Thickness(0, 8, 0, 0),
         };
-        RegisterName("SkillRows", _rowScroll);
-        BarStack.Children.Insert(BarStack.Children.IndexOf(GridBox) + 1, _rowScroll);
+        RegisterName("SkillRows", scroll);
+        var column = new Border
+        {
+            Child = scroll,
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Padding = new Thickness(0, 0, 4, 0),
+            Margin = new Thickness(0, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        column.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
 
-        // The list card on the left, the editor on the right.
-        SkillsSection.Children.Remove(BarCard);
+        // One box: the icon column and the editor.
         SkillsSection.Children.Remove(DetailHost);
-        BarCard.Margin = new Thickness(0, 0, 10, 0);
-        BarCard.VerticalAlignment = VerticalAlignment.Top;
         DetailHost.VerticalAlignment = VerticalAlignment.Top;
-        var columns = new Grid();
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ListWidth + 24) });
-        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
         Grid.SetColumn(DetailHost, 1);
-        columns.Children.Add(BarCard);
-        columns.Children.Add(DetailHost);
-        SkillsSection.Children.Add(columns);
+        grid.Children.Add(column);
+        grid.Children.Add(DetailHost);
+        var box = new Border
+        {
+            Child = grid,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(10),
+        };
+        box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
+        box.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+        SkillsSection.Children.Add(box);
     }
 
-    /// <summary>The editor's tabs go along its top instead of down its left side.</summary>
+    /// <summary>The editor's tabs go along its top instead of down its left side, and it shares the page box instead of having its own.</summary>
     private static void ApplyCompactDetail(DependencyObject detail)
     {
+        if (detail is Border root)
+        {
+            root.Background = Brushes.Transparent;
+            root.BorderThickness = new Thickness(0);
+            root.Padding = new Thickness(0);
+        }
         if (LogicalTreeHelper.FindLogicalNode(detail, "AlertGrid") is not Grid grid
             || LogicalTreeHelper.FindLogicalNode(detail, "AlertTabs") is not Border tabs
             || LogicalTreeHelper.FindLogicalNode(detail, "TabStack") is not StackPanel stack
@@ -108,45 +123,80 @@ public partial class SkillNotifierSettingsView
         {
             child.Margin = new Thickness(0, 0, 10, 0);
         }
-        pages.Margin = new Thickness(0, 10, 0, 0);
+        // The tabs and the buttons below stay in view; a long tab (Screen glow) scrolls inside its own area.
+        grid.Children.Remove(pages);
+        pages.Margin = new Thickness(0);
+        var scroller = new ScrollViewer
+        {
+            Content = pages,
+            MaxHeight = PagesMaxHeight,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Margin = new Thickness(0, 10, 0, 0),
+            Padding = new Thickness(0, 0, 8, 0),
+        };
+        Grid.SetRow(scroller, 1);
+        grid.Children.Add(scroller);
+    }
+
+    private IEnumerable<WatchedSkill> IconOrder()
+    {
+        foreach (var check in Settings.ReadyChecks)
+        {
+            yield return check;
+        }
+        var shown = new HashSet<WatchedSkill>();
+        foreach (var main in Settings.Skills.Where(s => !s.IsAlternative))
+        {
+            shown.Add(main);
+            yield return main;
+            if (Settings.AlternativeLookOf(main) is { } look && shown.Add(look))
+            {
+                yield return look;
+            }
+        }
+        foreach (var rest in Settings.Skills.Where(s => !shown.Contains(s)))
+        {
+            yield return rest;
+        }
     }
 
     private void DrawList()
     {
-        if (_rows is null)
+        if (_iconPanel is null)
         {
             return;
         }
-        OffBarSection.Visibility = Visibility.Collapsed; // every watched skill is in the list
-        _rows.Children.Clear();
-        Button? selectedRow = null;
-        foreach (var skill in Settings.ReadyChecks.Concat(Settings.Skills))
+        OffBarSection.Visibility = Visibility.Collapsed; // every watched skill is in the column
+        _iconPanel.Children.Clear();
+        Button? selectedIcon = null;
+        foreach (var skill in IconOrder())
         {
-            var row = Row(skill);
-            _rows.Children.Add(row);
+            var icon = Icon(skill);
+            _iconPanel.Children.Add(icon);
             if (skill == _selected)
             {
-                selectedRow = row;
+                selectedIcon = icon;
             }
         }
-        if (selectedRow is not null)
+        if (selectedIcon is not null)
         {
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => selectedRow.BringIntoView());
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => selectedIcon.BringIntoView());
         }
     }
 
-    private Button Row(WatchedSkill skill)
+    private Button Icon(WatchedSkill skill)
     {
         var picked = skill.Slot is not null || !skill.IsReadyCheck;
         var selected = skill == _selected;
         UIElement picture;
         if (skill.IsReadyCheck)
         {
-            picture = Badge(skill, 20);
+            picture = Badge(skill, IconSize - 8);
         }
         else if (new SkillIconConverter().Convert(skill.Icon, typeof(ImageSource), null, CultureInfo.InvariantCulture) is ImageSource source)
         {
-            picture = new Image { Source = source, Width = 20, Height = 20 };
+            picture = new Image { Source = source, Margin = new Thickness(3) };
         }
         else
         {
@@ -157,50 +207,44 @@ public partial class SkillNotifierSettingsView
                 VerticalAlignment = VerticalAlignment.Center,
             };
         }
-        var name = new TextBlock
+        var content = new Grid { Children = { picture } };
+        if (skill.IsAlternative)
         {
-            Text = picked ? skill.Name : $"{skill.Name} · pick slot",
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(skill.IsAlternative ? 20 : 8, 0, 6, 0),
-            Opacity = skill.Enabled || !picked ? 1 : 0.55,
-        };
-        var dot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-        dot.SetResourceReference(Shape.FillProperty, !picked || !skill.Enabled ? "Theme.Control" : skill.IsCalibrated ? "Theme.Ok" : "Theme.Warn");
-        var content = new DockPanel { LastChildFill = true };
-        DockPanel.SetDock(dot, Dock.Right);
-        content.Children.Add(dot);
-        if (skill.Slot is { } slot)
-        {
-            // Where the skill sits on the bar: row, then column.
-            var where = new TextBlock
+            // An alternative look: a small "alt" mark in the corner.
+            var mark = new Border
             {
-                Text = $"{slot.Row + 1}·{slot.Column + 1}",
-                Margin = new Thickness(0, 0, 8, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}",
+                Width = 11,
+                Height = 11,
+                CornerRadius = new CornerRadius(2),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Child = new TextBlock { Text = "A", FontSize = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
-            where.SetResourceReference(TextBlock.ForegroundProperty, "Theme.ButtonMuted");
-            DockPanel.SetDock(where, Dock.Right);
-            content.Children.Add(where);
+            mark.SetResourceReference(Border.BackgroundProperty, "Theme.Accent");
+            mark.SetResourceReference(Border.BorderBrushProperty, "Theme.Card");
+            ((TextBlock)mark.Child).Foreground = Brushes.White;
+            content.Children.Add(mark);
         }
-        DockPanel.SetDock(picture, Dock.Left);
-        content.Children.Add(picture);
-        content.Children.Add(name);
-        var row = new Button
+        var where = skill.Slot is { } slot ? $"row {slot.Row + 1}, column {slot.Column + 1}" : "no slot yet";
+        var button = new Button
         {
             Tag = skill,
             Content = content,
-            Padding = new Thickness(6, 3, 8, 3),
-            Margin = new Thickness(0, 1, 0, 1),
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            BorderThickness = new Thickness(2, 0, 0, 0),
-            ToolTip = picked ? skill.Status : "Pick the one button that runs its sequence. It alerts when its cooldown ends.",
+            Width = IconSize,
+            Height = IconSize,
+            Padding = new Thickness(0),
+            Margin = new Thickness(2),
+            BorderThickness = new Thickness(selected ? 2 : 1),
+            Opacity = skill.Enabled || !picked ? 1 : 0.4,
+            ToolTip = picked
+                ? $"{skill.Name}{(skill.IsAlternative ? " (alternative look)" : "")}: {where}"
+                : $"{skill.Name}: pick the one button that runs its sequence. It alerts when its cooldown ends.",
         };
-        row.SetResourceReference(StyleProperty, "Plain");
-        row.SetResourceReference(BackgroundProperty, selected ? "Theme.Hover" : "Theme.Card");
-        row.SetResourceReference(BorderBrushProperty, selected ? "Theme.Accent" : "Theme.Card");
-        row.Click += picked ? (_, _) => Select(skill) : OnPickSlotClick;
-        return row;
+        System.Windows.Automation.AutomationProperties.SetName(button, (string)button.ToolTip);
+        button.SetResourceReference(StyleProperty, "Plain");
+        button.SetResourceReference(BackgroundProperty, "Theme.Bg");
+        button.SetResourceReference(BorderBrushProperty, selected ? "Theme.Accent" : "Theme.Line");
+        button.Click += picked ? (_, _) => Select(skill) : OnPickSlotClick;
+        return button;
     }
 }
