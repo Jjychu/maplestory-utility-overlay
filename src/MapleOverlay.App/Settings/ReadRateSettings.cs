@@ -75,8 +75,11 @@ internal sealed class ReadRateSettingsView : StackPanel
         ArgumentNullException.ThrowIfNull(settings);
         var now = settings.Get<ReadRateSettings>();
 
+        var defaults = new ReadRateSettings();
+        var resets = new List<Action>();
+
         Slider Add(string label, double min, double max, double step, double value, Func<double, string> text,
-            Action<ReadRateSettings, double> set, string toolTip)
+            Action<ReadRateSettings, double> set, string toolTip, double defaultValue)
         {
             var slider = new Slider
             {
@@ -93,6 +96,12 @@ internal sealed class ReadRateSettingsView : StackPanel
                 changed?.Invoke(saved);
             };
             var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var reset = SettingsUi.Button("Reset", () => slider.Value = defaultValue, $"Back to the default, {text(defaultValue)}");
+            reset.Margin = new Thickness(8, 0, 0, 0);
+            reset.Padding = new Thickness(6, 1, 6, 1);
+            DockPanel.SetDock(reset, Dock.Right);
+            row.Children.Add(reset);
+            resets.Add(() => slider.Value = defaultValue);
             var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), MinWidth = 150 };
             DockPanel.SetDock(name, Dock.Left);
             DockPanel.SetDock(shown, Dock.Right);
@@ -105,31 +114,34 @@ internal sealed class ReadRateSettingsView : StackPanel
         }
 
         Rate = Add("Reads per second", ReadRate.Min, ReadRate.Max, 1, now.Rate, v => Fps(v, "reads/s"),
-            (s, v) => s.FramesPerSecond = (int)Math.Round(v), ToolTipText);
+            (s, v) => s.FramesPerSecond = (int)Math.Round(v), ToolTipText, ReadRate.Default);
 
         var note = SettingsUi.Note("How often each part checks a read picture. At most the reads per second; the right end means every picture.");
         Children.Add(note);
         Quickslots = Add("Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
             (s, v) => s.QuickslotChecksPerSecond = (int)Math.Round(v),
-            "Skill ready flashes, uses and the burst cooldowns. Fewer checks save CPU but can miss a short flash.");
+            "Skill ready flashes, uses and the burst cooldowns. Fewer checks save CPU but can miss a short flash.", ReadRateSettings.EveryFrame);
         BuffBar = Add("Buff bar", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BuffBarChecks, Checks,
             (s, v) => s.BuffBarChecksPerSecond = (int)Math.Round(v),
-            "Buff icons and countdowns, for Fatal and the summon timers. Fewer checks save CPU and read countdowns later.");
+            "Buff icons and countdowns, for Fatal and the summon timers. Fewer checks save CPU and read countdowns later.", ReadRateSettings.EveryFrame);
         BossBar = Add("Boss bar and bind", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BossBarChecks, Checks,
             (s, v) => s.BossBarChecksPerSecond = (int)Math.Round(v),
-            "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.");
+            "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.", ReadRateSettings.EveryFrame);
 
         Children.Add(SettingsUi.Note("Timing of a few searches."));
         MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, v => Fps(v, "/s"),
             (s, v) => s.MissingBuffSearchesPerSecond = v,
-            "How often a buff that isn't showing is looked for (default 2.5 a second). Higher shows a new buff sooner but is most of the CPU use.");
+            "How often a buff that isn't showing is looked for (default 2.5 a second). Higher shows a new buff sooner but is most of the CPU use.", ReadRateSettings.DefaultMissingBuffSearches);
         Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, v => Fps(v, "/s"),
             (s, v) => s.FatalSearchesPerSecond = v,
-            "How often the Fatal icon is looked for (default 7.5 a second), since seeing it starts its 30 s timer.");
+            "How often the Fatal icon is looked for (default 7.5 a second), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
         BindWait = Add("Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.00} s"),
             (s, v) => s.BindEndWaitSeconds = Math.Round(v, 2),
-            "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early.");
+            "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early.", ReadRateSettings.DefaultBindEndWait);
+
+        Children.Add(SettingsUi.Button("Reset all", () => { foreach (var reset in resets) { reset(); } },
+            "Puts every Screen Reading setting back to its default"));
     }
 
     public const string ToolTipText =

@@ -81,4 +81,42 @@ public class ReadRateSettingsTests
         Assert.Equal(7.5, saved.FatalSearches);
         Assert.Equal(0.4, saved.BindEndWait);
     }
+
+    [Fact]
+    public void Reset_all_puts_every_setting_back_to_its_default() => StaThread.Run(() =>
+    {
+        var section = new InMemorySettingsSection(ReadRateSettings.SectionKey);
+        var view = new ReadRateSettingsView(section);
+        view.Rate.Value = 30;
+        view.Quickslots.Value = 5;
+        view.MissingBuff.Value = 10;
+        view.BindWait.Value = 1;
+
+        var reset = view.Children.OfType<System.Windows.Controls.Button>().Single(b => (string)b.Content == "Reset all");
+        reset.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+        var saved = section.Get<ReadRateSettings>();
+        Assert.Equal(15, saved.FramesPerSecond);
+        Assert.Equal(30, saved.QuickslotChecksPerSecond);
+        Assert.Equal(2.5, saved.MissingBuffSearchesPerSecond);
+        Assert.Equal(0.4, saved.BindEndWaitSeconds);
+        Assert.Equal(15, view.Rate.Value);
+    });
+
+    [Fact]
+    public void A_rows_reset_button_resets_only_that_row() => StaThread.Run(() =>
+    {
+        var section = new InMemorySettingsSection(ReadRateSettings.SectionKey);
+        var view = new ReadRateSettingsView(section);
+        view.Rate.Value = 25;
+        view.Fatal.Value = 3;
+
+        var row = (System.Windows.Controls.DockPanel)view.Fatal.Parent;
+        var reset = row.Children.OfType<System.Windows.Controls.Button>().Single();
+        reset.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+        var saved = section.Get<ReadRateSettings>();
+        Assert.Equal(7.5, saved.FatalSearchesPerSecond);
+        Assert.Equal(25, saved.FramesPerSecond);
+    });
 }
