@@ -13,15 +13,16 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 ## Features
 
 - **Fatal tracker:** when the Fatal buff appears, shows a 30-second countdown to the next trigger, with optional sound alerts.
-- **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound, a glow around its quickslot and/or a glow around the edges of the screen, in many looks, colours and speeds. Each can be limited to cooldown skips.
+- **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound, a glow around its quickslot and/or a glow around the edges of the screen, in many looks, colours and speeds. Each can be limited to cooldown skips. A skill you add starts with every alert off, so you turn on only what you want for it.
 - **Burst and mini burst ready:** pick the quickslot with your burst or mini burst sequence and get the same alerts when it is ready. A skill's screen glow can also be limited to while your burst or mini burst buff is showing.
-- **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, and optional sound or glow on its quickslot. It works for any buff that shows a countdown number on its buff bar icon, not only summons (buffs with no number can't be timed).
+- **Summon notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon runs out, with a banner, and optional sound or glow on its quickslot. It works for any buff that shows a countdown number on its buff bar icon, not only summons (buffs with no number can't be timed). A buff whose icon stays on the bar after its number runs out can be set to end when the icon goes.
 - **Presets:** the skill notifier and summon notifier keep their own presets. Switch between them from the quick menu.
 - **Quiet off the game screen:** skill alerts stay quiet on the login screen, character select, the cash shop and in cutscenes, wherever the quickslot bar isn't showing. Nothing alerts for coming back; a skill that came off cooldown while you were away only glows on its cell.
 - **Glow through boss cutscenes:** a skill, burst or summon glow (or screen glow) that is showing when a cutscene hides the quickslot bar pauses and comes back for the time it had left once the bar is back (not after more than 30 seconds away).
 - **Boss fights:** the app can tell when a boss fight is on from the boss HP bar. When a fight starts, the app looks at your quickslot bar and every watched skill that is up glows around its quickslot again, so you see what's up as the fight begins. The skill notifier can limit its alerts, its burst alerts or just its screen glow to boss fights, and Fatal can be set to show only during them.
 - **Boss bind warning** *(new, checked in game at 720p; off until you turn it on)*: when you bind a boss, the bind icon under the boss HP bar is read and you get a banner, a sound and/or a screen glow at the times you choose before it ends and when it ends. You box the bind icon once in the calibration while bound.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu. Drag characters into the order you want in the window's picker (or Alt + ↑ / ↓); the tray and the quick menu follow it. **Detect character** reads the name from the game and switches to that character: press D in the quick menu, click the ◎ button next to the picker, or set a keybind on the General page (off until you set one). The first time a name is new, a small chooser asks which character it is (or lets you create one, or not be asked again). Windows' built-in text recognition does the reading, only when you ask.
+- **Screen reading rates:** under **Detection**, choose how many times a second the screen is read (8 to 30, 15 by default) and how often the quickslots, the buff bar and the boss bar and bind each check a read, to trade speed against CPU.
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
 - **Little calibration:** the app finds your quickslot bar and works out where its slots are at other resolutions. For buff icons you draw a few boxes on a screenshot of your game once per resolution, and the icons you have already boxed at another resolution are scaled to the new one, so only the regions need drawing again.
 - **Expanded UI:** if you drag the game window bigger than the game's resolution, you draw the game area once and everything lines up with it.
@@ -31,8 +32,8 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Looks:** a UI theme (Dark, Light or Warm) and a UI style (Normal or Compact), under **General > Appearance**.
 
 <p align="center">
-  <img src="docs/images/skill-notifier.png" width="49%" alt="The Skill notifier page in the MapleStory dark look: the quickslot bar with watched skills, burst and mini burst slots marked B and M.">
-  <img src="docs/images/screen-glow.png" width="49%" alt="A skill's Screen glow settings: pattern, motion, colour, when it shows, how long it lasts, strength, fade and only during burst or mini burst.">
+  <img src="docs/images/skill-notifier.png" width="49%" alt="The Skill notifier page in the Normal style: the quickslot bar with watched skills, burst and mini burst slots marked B and M, and the selected skill's Banner, Sound and Glow options.">
+  <img src="docs/images/screen-glow.png" width="49%" alt="The Skill notifier page in the Compact style: a slim sidebar, the skill slots in a list and the selected skill's glow settings (style, speed, colour, strength, fade, when it shows and its maximum duration).">
 </p>
 
 ### Administrator rights (optional)
@@ -63,7 +64,7 @@ The app tells you about new stable releases when it starts, but not about new be
 1. Start the game in windowed or borderless mode, then start `MapleOverlay.exe`. Its icon appears in the system tray.
 2. Click the tray icon to open MapleOverlay. **Home** shows what still needs doing; press **Calibrate** and follow the wizard, drawing boxes on the screenshot of your game. If you can't capture something right now, you can save with boxes missing and add them later. If your game window is bigger than the game's resolution (expanded UI), the app first asks you to draw the game area.
 
-   <img src="docs/images/home.png" width="600" alt="The Home page in the MapleStory dark look, showing the game found, calibration ready, the quickslot bar, edit layout and the quick menu key.">
+   <img src="docs/images/home.png" width="600" alt="The Home page: the game status, calibration, the quickslot bar, edit layout and the quick menu key, with the feature switches in the sidebar.">
 
 3. Turn features on or off with the switches in the sidebar.
 4. For the skill notifier, open **Skill notifier**, set up the quickslot bar there (check that the boxes over the game sit on your quickslots), then **+ Add skill**. Press **Burst** or **Mini burst** to pick those slots.
