@@ -173,6 +173,7 @@ internal sealed class BannerSettingsCard : AlertCard
     {
         BannerKind.Summon => "Summons",
         BannerKind.Burst => "Burst / Mini burst",
+        BannerKind.BossBind => "Boss bind",
         _ => "Skill Notifier",
     };
 
@@ -242,11 +243,12 @@ internal sealed class BannerSettingsCard : AlertCard
                 }
                 else
                 {
-                    s.SplitBannerSources();
-                    var source = SourceOf(s);
-                    source.Placement = null;
-                    source.Combine = kind == BannerKind.Burst ? BannerCombine.OnTop : BannerCombine.Stacked;
-                    source.Seconds = defaults.BannerSeconds;
+                    EditSource(s, source =>
+                    {
+                        source.Placement = null;
+                        source.Combine = kind is BannerKind.Burst or BannerKind.BossBind ? BannerCombine.OnTop : BannerCombine.Stacked;
+                        source.Seconds = defaults.BannerSeconds;
+                    });
                 }
             }),
             "The choices here go back to their defaults. The spot you dragged the banner to (Custom) and its size stay saved.");
@@ -281,11 +283,29 @@ internal sealed class BannerSettingsCard : AlertCard
     {
         BannerKind.Summon => "Summon ending in 5s: this is a test alert",
         BannerKind.Burst => "Burst ready: this is a test alert",
+        BannerKind.BossBind => "Boss bind ending in 3s: this is a test alert",
         _ => "Skill ready: this is a test alert",
     };
 
     /// <summary>This card's source: the summon or burst settings (the skill banner keeps the flat ones).</summary>
-    private BannerSourceSettings SourceOf(AlertSettings s) => _kind == BannerKind.Burst ? s.BurstBanner : s.SummonBanner;
+    private BannerSourceSettings SourceOf(AlertSettings s) => _kind switch
+    {
+        BannerKind.Burst => s.BurstBanner,
+        BannerKind.BossBind => s.BossBindBanner,
+        _ => s.SummonBanner,
+    };
+
+    /// <summary>Changes this card's (non-skill) source and keeps the change; the Boss bind banner's defaults are only saved once changed.</summary>
+    private void EditSource(AlertSettings s, Action<BannerSourceSettings> change)
+    {
+        s.SplitBannerSources();
+        var source = SourceOf(s);
+        change(source);
+        if (_kind == BannerKind.BossBind)
+        {
+            s.BossBindBanner = source;
+        }
+    }
 
     private void SetPlacement(AlertSettings s, BannerPlacement value)
     {
@@ -294,8 +314,7 @@ internal sealed class BannerSettingsCard : AlertCard
             s.BannerPlacement = value;
             return;
         }
-        s.SplitBannerSources();
-        SourceOf(s).Placement = value;
+        EditSource(s, source => source.Placement = value);
     }
 
     private void SetSeconds(AlertSettings s, double value)
@@ -305,8 +324,7 @@ internal sealed class BannerSettingsCard : AlertCard
             s.BannerSeconds = value;
             return;
         }
-        s.SplitBannerSources();
-        SourceOf(s).Seconds = value;
+        EditSource(s, source => source.Seconds = value);
     }
 
     private void SetCombine(AlertSettings s, BannerCombine value)
@@ -316,8 +334,7 @@ internal sealed class BannerSettingsCard : AlertCard
             s.BannerCombine = value;
             return;
         }
-        s.SplitBannerSources();
-        SourceOf(s).Combine = value;
+        EditSource(s, source => source.Combine = value);
     }
 
     internal ComboBox Placement { get; }
@@ -345,6 +362,7 @@ internal sealed class BannerSettingsCard : AlertCard
     {
         BannerKind.Skill => value.BannerPlacement,
         BannerKind.Burst => value.BurstBanner.Placement ?? BannerPlacement.TopCenter,
+        BannerKind.BossBind => value.BossBindBanner.Placement ?? BannerPlacement.TopCenter,
         _ => value.SummonBanner.Placement ?? BannerPlacement.BelowCenter,
     };
 

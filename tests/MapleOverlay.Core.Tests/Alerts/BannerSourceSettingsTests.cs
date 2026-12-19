@@ -54,4 +54,24 @@ public class BannerSourceSettingsTests
         Assert.Equal(AlertSettings.MinBannerSeconds, loaded.BurstBanner.Seconds);
         Assert.Equal(BannerPlacement.BottomRight, loaded.BurstBanner.Placement);
     }
+
+    [Fact]
+    public void Boss_bind_banner_defaults_to_1_5_s_on_top_and_saves_only_once_changed()
+    {
+        var fresh = new AlertSettings();
+        Assert.Equal(1.5, fresh.BossBindBanner.Seconds);
+        Assert.Equal(BannerCombine.OnTop, fresh.BossBindBanner.Combine);
+        Assert.Null(fresh.BossBindBanner.Placement);
+        Assert.DoesNotContain("bossBindBanner", JsonSerializer.Serialize(fresh, SettingsJson.Options));
+
+        var old = JsonSerializer.Deserialize<AlertSettings>("""{"bannerSeconds":4}""", SettingsJson.Options)!;
+        Assert.Equal(1.5, old.BossBindBanner.Seconds); // not the skill banner's time
+
+        var edited = new AlertSettings();
+        var source = edited.BossBindBanner;
+        source.Seconds = 2.5;
+        edited.BossBindBanner = source;
+        var back = JsonSerializer.Deserialize<AlertSettings>(JsonSerializer.Serialize(edited, SettingsJson.Options), SettingsJson.Options)!;
+        Assert.Equal(2.5, back.BossBindBanner.Seconds);
+    }
 }
