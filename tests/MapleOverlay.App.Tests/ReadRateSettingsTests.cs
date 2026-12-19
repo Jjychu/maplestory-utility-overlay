@@ -119,4 +119,15 @@ public class ReadRateSettingsTests
         Assert.Equal(7.5, saved.FatalSearchesPerSecond);
         Assert.Equal(25, saved.FramesPerSecond);
     });
+
+    [Fact]
+    public void The_search_sliders_reach_the_most_the_read_rate_allows() => StaThread.Run(() =>
+    {
+        var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
+
+        Assert.Equal(30, view.MissingBuff.Maximum);
+        Assert.Equal(30, view.Fatal.Maximum);
+        view.MissingBuff.Value = 30;
+        Assert.Equal(30, new ReadRateSettings { MissingBuffSearchesPerSecond = 30 }.MissingBuffSearches);
+    });
 }

@@ -21,7 +21,7 @@ internal sealed class ReadRateSettings
     public const double DefaultFatalSearches = 7.5;
     public const double DefaultBindEndWait = 0.4;
     public const double MinSearches = 0.5;
-    public const double MaxSearches = 15;
+    public const double MaxSearches = ReadRate.Max;
     public const double MinBindEndWait = 0.1;
     public const double MaxBindEndWait = 2;
 
@@ -77,6 +77,7 @@ internal sealed class ReadRateSettingsView : StackPanel
 
         var defaults = new ReadRateSettings();
         var resets = new List<Action>();
+        var refreshers = new List<Action>();
 
         Slider Add(string label, double min, double max, double step, double value, Func<double, string> text,
             Action<ReadRateSettings, double> set, string toolTip, double defaultValue)
@@ -102,6 +103,7 @@ internal sealed class ReadRateSettingsView : StackPanel
             DockPanel.SetDock(reset, Dock.Right);
             row.Children.Add(reset);
             resets.Add(() => slider.Value = defaultValue);
+            refreshers.Add(() => shown.Text = text(slider.Value));
             var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), MinWidth = 150 };
             DockPanel.SetDock(name, Dock.Left);
             DockPanel.SetDock(shown, Dock.Right);
@@ -128,11 +130,11 @@ internal sealed class ReadRateSettingsView : StackPanel
             (s, v) => s.BossBarChecksPerSecond = (int)Math.Round(v),
             "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.", ReadRateSettings.EveryFrame);
 
-        Children.Add(SettingsUi.Note("Timing of a few searches."));
-        MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, v => Fps(v, "/s"),
+        Children.Add(SettingsUi.Note("Timing of a few searches. They can't go above the checks the buff bar gets, so a value at or over that means every check."));
+        MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, Searches,
             (s, v) => s.MissingBuffSearchesPerSecond = v,
             "How often a buff that isn't showing is looked for (default 2.5 a second). Higher shows a new buff sooner but is most of the CPU use.", ReadRateSettings.DefaultMissingBuffSearches);
-        Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, v => Fps(v, "/s"),
+        Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, Searches,
             (s, v) => s.FatalSearchesPerSecond = v,
             "How often the Fatal icon is looked for (default 7.5 a second), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
         BindWait = Add("Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
@@ -140,6 +142,8 @@ internal sealed class ReadRateSettingsView : StackPanel
             (s, v) => s.BindEndWaitSeconds = Math.Round(v, 2),
             "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early.", ReadRateSettings.DefaultBindEndWait);
 
+        Rate.ValueChanged += (_, _) => refreshers.ForEach(r => r());
+        BuffBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         Children.Add(SettingsUi.Button("Reset all", () => { foreach (var reset in resets) { reset(); } },
             "Puts every Screen Reading setting back to its default"));
     }
@@ -155,6 +159,12 @@ internal sealed class ReadRateSettingsView : StackPanel
     internal Slider MissingBuff { get; }
     internal Slider Fatal { get; }
     internal Slider BindWait { get; }
+
+    // The most a search can happen: once for every check the buff bar gets, which is at most the reads per second.
+    private string Searches(double v) =>
+        Rate is null || BuffBar is null || v < Math.Min(Rate.Value, BuffBar.Value)
+            ? Fps(v, "/s")
+            : "every check";
 
     private static string Fps(double v, string unit) => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} {unit}");
 
