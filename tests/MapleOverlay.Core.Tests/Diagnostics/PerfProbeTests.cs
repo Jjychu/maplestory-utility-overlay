@@ -5,6 +5,9 @@ namespace MapleOverlay.Core.Tests.Diagnostics;
 [Collection("PerfProbe")] // static state: not in parallel with other tests that touch it
 public class PerfProbeTests
 {
+    // Other tests in this assembly publish events while the probe is on, so look only at the part under test.
+    private static List<PerfSummary> Mine(string part) => [.. PerfProbe.Drain().Where(p => p.Part == part)];
+
     private static long Ms(double ms) => (long)(ms * TimeSpan.TicksPerMillisecond);
 
     [Fact]
@@ -14,7 +17,7 @@ public class PerfProbeTests
         PerfProbe.Enabled = false;
         PerfProbe.Record("a", Ms(5));
         Assert.Equal(0, PerfProbe.Start());
-        Assert.Empty(PerfProbe.Drain());
+        Assert.Empty(Mine("a"));
     }
 
     [Fact]
@@ -28,13 +31,13 @@ public class PerfProbeTests
             {
                 PerfProbe.Record("part", Ms(i));
             }
-            var summary = Assert.Single(PerfProbe.Drain());
+            var summary = Assert.Single(Mine("part"));
             Assert.Equal("part", summary.Part);
             Assert.Equal(100, summary.Count);
             Assert.Equal(50.5, summary.MeanMs, 3);
             Assert.Equal(95, summary.P95Ms, 3);
             Assert.Equal(100, summary.MaxMs, 3);
-            Assert.Empty(PerfProbe.Drain());
+            Assert.Empty(Mine("part"));
         }
         finally
         {
@@ -55,7 +58,7 @@ public class PerfProbeTests
             {
                 PerfProbe.Record("busy", Ms(i == n - 1 ? 90 : 1));
             }
-            var summary = Assert.Single(PerfProbe.Drain());
+            var summary = Assert.Single(Mine("busy"));
             Assert.Equal(n, summary.Count);
             Assert.Equal(90, summary.MaxMs, 3);
         }
@@ -76,7 +79,7 @@ public class PerfProbeTests
             var ran = 0;
             PerfProbe.Time("timed", () => ran++);
             Assert.Equal(1, ran);
-            Assert.Equal(1, Assert.Single(PerfProbe.Drain()).Count);
+            Assert.Equal(1, Assert.Single(Mine("timed")).Count);
         }
         finally
         {
