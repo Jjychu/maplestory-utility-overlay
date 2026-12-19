@@ -15,7 +15,7 @@ public sealed class BossBindModule : IFeatureModule
     public const string ModuleId = "boss-bind";
 
     /// <summary>Template id of the bind icon; the detector looks for it under the boss HP bar.</summary>
-    public const string IconId = "boss-bind";
+    public const string IconId = KnownIcons.BossBind;
 
     /// <summary>How often the end time is checked.</summary>
     public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(100);

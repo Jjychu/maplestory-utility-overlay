@@ -18,7 +18,9 @@ public sealed record CompletedProfile(CalibrationProfile Profile, IReadOnlyList<
 /// from one set of art scaled by the UI scale (<see cref="UiLayout.Scale"/>: Ideal at 2560x1440 is exactly the 1280x720
 /// art doubled), at <c>round(32 x scale)</c> pixels square, so an icon boxed at one size predicts how it looks at
 /// another. Measured on screenshots at 1024x768 to 2560x1440 (both UI sizes), a scaled buff-bar icon matches the real
-/// one at 0.8-1.0 (the matcher accepts 0.75). Only icons searched in the buff bar or the buff favorites are scaled; the
+/// one at 0.8-1.0 (the matcher accepts 0.75). Only icons searched in the buff bar or the buff favorites are scaled, and the boss bind icon
+/// (<see cref="KnownIcons.BossBind"/>; the debuff icons under the boss HP bar are the same 32 px art times the UI scale: 32 px
+/// at 720p and at 1080p Ideal, 64 px at 1440p Ideal in the maintainer's frames, 60 px at 1440p Default); the
 /// regions themselves are never guessed, so a size still needs its own calibration for those.
 /// </summary>
 public static class TemplateScaling
@@ -29,7 +31,7 @@ public static class TemplateScaling
     private static readonly string[] BuffRegions = [KnownRegions.BuffBar, KnownRegions.BuffFavorites];
 
     /// <summary>
-    /// <paramref name="target"/> with every buff icon it lacks that <paramref name="sources"/> have, scaled to
+    /// <paramref name="target"/> with every buff icon (and the boss bind icon) it lacks that <paramref name="sources"/> have, scaled to
     /// <paramref name="target"/>'s UI scale. Where several sources have an icon, the closest scale wins: the same
     /// scale (copied), then exactly double or half (a pixel doubling), then the nearest by ratio. A size whose UI scale
     /// isn't known gets nothing.
@@ -139,7 +141,7 @@ public static class TemplateScaling
     private static IconTemplate? Scale(
         IconTemplate template, PixelSize sourceClient, PixelSize clientSize, IReadOnlyList<string> regions, double ratio)
     {
-        if (regions.Count == 0)
+        if (regions.Count == 0 && !IsBossBind(template))
         {
             return null;
         }
@@ -158,8 +160,11 @@ public static class TemplateScaling
         return new IconTemplate(template.Id, template.Name, regions, rect, image);
     }
 
+    // Its box under the boss bar is worked out by its detector, so it has no region of its own to keep.
+    private static bool IsBossBind(IconTemplate template) => template.Id == KnownIcons.BossBind;
+
     private static bool IsBuffIcon(IconTemplate template) =>
-        template.SearchRegionIds.Any(BuffRegions.Contains) && !template.SearchRegionIds.Contains(KnownRegions.Quickslots);
+        IsBossBind(template) || template.SearchRegionIds.Any(BuffRegions.Contains) && !template.SearchRegionIds.Contains(KnownRegions.Quickslots);
 
     /// <summary>Lower is a better source: the same scale, then a pixel doubling either way, then the closest ratio.</summary>
     private static double Rank(double ratio)

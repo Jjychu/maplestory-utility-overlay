@@ -32,6 +32,14 @@ Record the result of each line (pass / fail / notes), and note the game size and
 - [ ] Times: "+ Time" adds up to four; clicking a time opens the slider; × removes; "At the end" is a tag with a × (removing it stops the end alert; "+ At the end" brings it back). Undo all goes back to how the page was opened.
 - [ ] The settings are the same for every character. "Recalibrate icon" opens the calibration on the bind icon.
 
+## Scaled icon (2026-12-19; not yet run in game)
+
+Needs a calibration with the bind icon boxed at one size (say 720p) and then the game at another size with its own regions but no bind icon.
+
+- [ ] At the second size Home shows "Boss bind icon" as "Scaled" and the wizard marks the bind step "Scaled" (skippable) with the size it came from; saving the second size's regions without the bind box keeps Boss Bind working.
+- [ ] In a fight with the boss bound, the bind is found (Debug view's "boss bind search" box is drawn) and the alerts go off as at the first size. Note the size and UI size, and whether it was found at once.
+- [ ] If the app asks to calibrate the bind icon at this size (barely recognised), note it: the scaled picture's best score was under 0.85. Boxing it yourself replaces the scaled one.
+
 ## Cost
 
 - [ ] With the Debug view's per-detector times: the bind detector costs well under 1 ms a frame during a fight at 1440p and nothing outside one.

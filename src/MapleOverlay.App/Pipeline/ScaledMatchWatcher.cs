@@ -3,6 +3,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
 
 namespace MapleOverlay.App.Pipeline;
@@ -15,8 +16,18 @@ namespace MapleOverlay.App.Pipeline;
 /// <see cref="TemplateScaling.WeakScore"/>; the best score of the stay is used so an icon darkening (Fatal) isn't
 /// held against the scaling. Each icon is reported once.
 /// </summary>
-internal sealed class ScaledMatchWatcher(BuffBarDetector buffBar, IEnumerable<string> scaledIds, Action<string> weak) : IDetector
+internal sealed class ScaledMatchWatcher(Func<IReadOnlyList<BuffMatch>> matches, IEnumerable<string> scaledIds, Action<string> weak) : IDetector
 {
+    public ScaledMatchWatcher(BuffBarDetector buffBar, IEnumerable<string> scaledIds, Action<string> weak)
+        : this(() => buffBar.LastMatches, scaledIds, weak)
+    {
+    }
+
+    public ScaledMatchWatcher(BossBindDetector bind, IEnumerable<string> scaledIds, Action<string> weak)
+        : this(() => bind.LastMatches, scaledIds, weak)
+    {
+    }
+
     /// <summary>How long an icon must stay in view before its best score is judged.</summary>
     public static readonly TimeSpan InView = TimeSpan.FromSeconds(2);
 
@@ -34,7 +45,7 @@ internal sealed class ScaledMatchWatcher(BuffBarDetector buffBar, IEnumerable<st
     public void Process(CapturedFrame frame, IEventPublisher events)
     {
         var present = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var match in buffBar.LastMatches)
+        foreach (var match in matches())
         {
             if (!match.Present || !_ids.Contains(match.BuffId) || _reported.Contains(match.BuffId))
             {

@@ -352,6 +352,11 @@ internal sealed class ProfileDetectorLoader(
                 if (profile is not null && DetectorFactory.CreateBossBind(profile, boss, clientSize, requested.UiScale) is { } bind)
                 {
                     detectors.Add(bind);
+                    if (weakMatch is not null && completed!.Scaled.Any(i => i.IconId == BossBindDetector.IconId))
+                    {
+                        // After the bind detector, whose matches it reads; the bind icon is the one scaled icon looked for under the boss bar.
+                        detectors.Add(new ScaledMatchWatcher(bind, [BossBindDetector.IconId], weakMatch));
+                    }
                     regions.Add(new RegionBox("boss bind search", bind.Box.X, bind.Box.Y, bind.Box.Width, bind.Box.Height));
                 }
             }

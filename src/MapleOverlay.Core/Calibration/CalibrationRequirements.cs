@@ -12,6 +12,13 @@ public static class KnownRegions
     public const string BossHpBar = "boss-hp-bar";
 }
 
+/// <summary>Well-known ids for icon templates that more than one project has to agree on.</summary>
+public static class KnownIcons
+{
+    /// <summary>The boss bind icon under the boss HP bar. It has no search region (the detector works out its own box), but scales with the UI like a buff icon.</summary>
+    public const string BossBind = "boss-bind";
+}
+
 /// <summary>A screen region the player must box during calibration.</summary>
 /// <param name="RegionId">e.g. <see cref="KnownRegions.BuffBar"/>.</param>
 /// <param name="DisplayName">Shown in the calibration wizard.</param>
