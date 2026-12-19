@@ -674,6 +674,23 @@ public class AlertWindowAndSettingsViewTests
         });
     }
 
+    [Fact]
+    public void Glow_max_duration_slider_moves_in_half_seconds_and_keeps_a_saved_in_between_value()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            settings.Set(new AlertSettings { FlashMilliseconds = 2250 });
+            var saves = settings.SaveCount;
+            var view = new GlowSettingsCard(settings, new FakeAlertServices(), () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
+            var slider = view.FlashMilliseconds;
+            Assert.Equal((500.0, 500.0, 500.0, true), (slider.Minimum, slider.SmallChange, slider.TickFrequency, slider.IsSnapToTickEnabled));
+
+            PumpUntilSlidersRest();
+            Assert.Equal(("2.25 s", saves, 2250), (view.GlowLengthValue.Text, settings.SaveCount, settings.Get<AlertSettings>().FlashMilliseconds));
+        });
+    }
+
     /// <summary>Lets the dispatcher run for a moment, so the sliders' delayed saves (250 ms after the last step) happen.</summary>
     private static void PumpUntilSlidersRest()
     {

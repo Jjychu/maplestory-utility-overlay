@@ -225,6 +225,8 @@ public sealed class AlertSettings
     public const double MinBannerSeconds = 0.1;
     public const double MaxBannerSeconds = 5;
 
+    /// <summary>The glow's max duration is set in steps of this, half a second (its slider starts at one step; saved shorter lengths still load).</summary>
+    public const int GlowDurationStepMilliseconds = 500;
     public const int MinFlashMilliseconds = 100;
     public const int MaxFlashMilliseconds = 30000;
     public const int DefaultFlashMilliseconds = 2000;

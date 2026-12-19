@@ -56,8 +56,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
     /// <summary>The screen glow that stays until the skill is used ends at the latest after this many seconds (own setting, 1 s steps).</summary>
 
-    /// <summary>The screen glow's length is set in steps of this, a tenth of a second.</summary>
-    public const int BorderStepMilliseconds = 100;
+    /// <summary>The screen glow's length is set in steps of this, half a second (the slider starts at one step; saved shorter lengths still load).</summary>
+    public const int BorderStepMilliseconds = 500;
 
     private string _id = "";
     private string _name = DefaultName;

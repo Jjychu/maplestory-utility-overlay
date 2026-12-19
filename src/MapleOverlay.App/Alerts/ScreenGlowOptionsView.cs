@@ -18,7 +18,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly ComboBox _pattern = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBox _motion = new() { Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Slider _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
-    private readonly Slider _duration = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 100);
+    private readonly Slider _duration = Slide(AlertSettings.GlowDurationStepMilliseconds, ScreenGlowLimits.MaxMilliseconds, AlertSettings.GlowDurationStepMilliseconds);
     private readonly Slider _fade = Slide(0, ScreenGlowLimits.MaxFadeMilliseconds, 10);
     private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
     private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);

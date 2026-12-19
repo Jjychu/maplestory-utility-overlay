@@ -36,7 +36,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private readonly CheckBox _inMiniBurst = Chip("Mini burst");
     private readonly Slider _length = new()
     {
-        Minimum = WatchedSkill.MinBorderMilliseconds, Maximum = WatchedSkill.MaxBorderMilliseconds,
+        Minimum = WatchedSkill.BorderStepMilliseconds, Maximum = WatchedSkill.MaxBorderMilliseconds,
         TickFrequency = WatchedSkill.BorderStepMilliseconds, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly Slider _strength = new()
