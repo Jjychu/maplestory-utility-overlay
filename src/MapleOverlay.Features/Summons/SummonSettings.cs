@@ -91,6 +91,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     private int _repeatSeconds = DefaultRepeatSeconds;
     private int _countdownSeconds;
     private bool _onlyInBossFights;
+    private bool _endsWithIcon;
     private bool _borderGlow;
     private string _borderColor = AlertColor.DefaultGlow.ToHex();
     private ScreenGlowPattern _borderPattern;
@@ -196,6 +197,17 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     {
         get => _onlyInBossFights;
         set => Set(ref _onlyInBossFights, value);
+    }
+
+    /// <summary>
+    /// The end is when the icon goes, not when the counted-on timer reaches 0: for a buff whose icon lingers after its
+    /// number has run out. The time left stops at 0 until the icon is gone, and the times after the end count from then.
+    /// Off (the default): the end is the time the number gave.
+    /// </summary>
+    public bool EndsWithIcon
+    {
+        get => _endsWithIcon;
+        set => Set(ref _endsWithIcon, value);
     }
 
     /// <summary>The summon's alerts wait for a boss fight to start.</summary>
@@ -674,6 +686,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         GlowSpeedPercent = from.GlowSpeedPercent;
         HasOwnGlow = from.HasOwnGlow;
         OnlyInBossFights = from.OnlyInBossFights;
+        EndsWithIcon = from.EndsWithIcon;
         RepeatUntilRecast = from.RepeatUntilRecast;
         RepeatSeconds = from.RepeatSeconds;
         CountdownSeconds = from.CountdownSeconds;
@@ -720,6 +733,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         GlowSpeedPercent = GlowSpeedPercent,
         HasOwnGlow = HasOwnGlow,
         OnlyInBossFights = OnlyInBossFights,
+        EndsWithIcon = EndsWithIcon,
         RepeatUntilRecast = RepeatUntilRecast,
         RepeatSeconds = RepeatSeconds,
         CountdownSeconds = CountdownSeconds,

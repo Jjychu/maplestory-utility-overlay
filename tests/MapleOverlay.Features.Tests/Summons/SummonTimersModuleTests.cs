@@ -515,6 +515,31 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void A_buff_that_ends_with_its_icon_is_not_ended_while_the_icon_lingers_and_counts_from_when_it_goes()
+    {
+        Start();
+        Enable(Janus);
+        Find(Janus).EndsWithIcon = true;
+        Find(Janus).WarnSeconds = 2;
+        AddWarnings(Janus, -5);
+
+        Read(Janus, 6, 5);
+        for (var i = 0; i < 30; i++)
+        {
+            Wait(1);
+        }
+        Assert.Equal(["Janus ending in 2s"], _alerts.Banners);
+
+        Publish(new BuffDisappeared(Janus, Now));
+        for (var i = 0; i < 10; i++)
+        {
+            Wait(1);
+        }
+
+        Assert.Equal(["Janus ending in 2s", "Janus ended 5s ago"], _alerts.Banners);
+    }
+
+    [Fact]
     public void It_repeats_at_the_interval_until_recast()
     {
         Start();
