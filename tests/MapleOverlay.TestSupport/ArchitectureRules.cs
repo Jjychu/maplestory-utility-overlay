@@ -36,7 +36,14 @@ public static class ArchitectureRules
     }
 
     /// <summary>
-    /// Each direct child namespace of <paramref name="featuresRoot"/> is one feature. Returns
+    /// The one folder under the features root that is not a feature: UI helpers every feature may use (such as the two
+    /// column page arrangement). It is still checked as a feature, so it may not depend on any real feature.
+    /// </summary>
+    public const string SharedFolder = "Common";
+
+    /// <summary>
+    /// Each direct child namespace of <paramref name="featuresRoot"/> is one feature, except <see cref="SharedFolder"/>
+    /// (which features may use). Returns
     /// "Feature -> OtherFeature: TypeName" for every type that depends on another feature. Empty means the rule holds.
     /// </summary>
     public static IReadOnlyList<string> CrossFeatureDependencies(Assembly assembly, string featuresRoot)
@@ -46,7 +53,7 @@ public static class ArchitectureRules
 
         foreach (var feature in features)
         {
-            var others = features.Where(f => f != feature).Select(f => $"{featuresRoot}.{f}").ToArray();
+            var others = features.Where(f => f != feature && f != SharedFolder).Select(f => $"{featuresRoot}.{f}").ToArray();
             if (others.Length == 0)
             {
                 continue;
