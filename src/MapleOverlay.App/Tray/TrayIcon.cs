@@ -25,11 +25,13 @@ internal sealed class TrayIcon : IDisposable
 
         _menu = new ContextMenuStrip
         {
-            Renderer = new DarkMenuRenderer(),
-            ForeColor = Color.FromArgb(0xE8, 0xE9, 0xEC),
+            Renderer = new ThemedMenuRenderer(),
         };
         _menu.Opening += (_, e) =>
         {
+            // The menu takes the UI theme in use when it opens (flat: the hover is a plain fill, no outline).
+            _menu.Renderer = new ThemedMenuRenderer();
+            _menu.ForeColor = ThemedMenuRenderer.Text;
             Fill(_menu.Items, _buildMenu());
             e.Cancel = false;
         };
@@ -143,45 +145,52 @@ internal sealed class TrayIcon : IDisposable
         return path;
     }
 
-    /// <summary>The app's dark colours for the WinForms menu.</summary>
-    private sealed class DarkMenuRenderer() : ToolStripProfessionalRenderer(new DarkColors())
+    /// <summary>The UI theme's colours (Dark, Light or Warm) for the WinForms menu, read when the renderer is made.</summary>
+    internal sealed class ThemedMenuRenderer() : ToolStripProfessionalRenderer(new ThemedColors())
     {
+        private static Color Of(string key)
+        {
+            var c = Theme.AppTheme.Palette(Theme.AppTheme.Kind)[key];
+            return Color.FromArgb(c.R, c.G, c.B);
+        }
+
+        public static Color Text => Of("Theme.Text");
+
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            e.TextColor = Color.FromArgb(0xE8, 0xE9, 0xEC);
+            e.TextColor = Text;
             base.OnRenderItemText(e);
         }
 
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
         {
-            e.ArrowColor = Color.FromArgb(0xA2, 0xA8, 0xB5);
+            e.ArrowColor = Of("Theme.Muted");
             base.OnRenderArrow(e);
         }
-    }
 
-    private sealed class DarkColors : ProfessionalColorTable
-    {
-        private static readonly Color Panel = Color.FromArgb(0x1E, 0x21, 0x28);
-        private static readonly Color Line = Color.FromArgb(0x34, 0x38, 0x42);
-        private static readonly Color Hover = Color.FromArgb(0x33, 0x29, 0x1F);
-        private static readonly Color Accent = Color.FromArgb(0x8A, 0x5A, 0x2A);
+        internal sealed class ThemedColors : ProfessionalColorTable
+        {
+            private readonly Color _panel = Of("Theme.Panel");
+            private readonly Color _line = Of("Theme.Line");
+            private readonly Color _hover = Of("Theme.Hover");
 
-        public override Color ToolStripDropDownBackground => Panel;
-        public override Color ImageMarginGradientBegin => Panel;
-        public override Color ImageMarginGradientMiddle => Panel;
-        public override Color ImageMarginGradientEnd => Panel;
-        public override Color MenuBorder => Line;
-        public override Color MenuItemBorder => Accent;
-        public override Color MenuItemSelected => Hover;
-        public override Color MenuItemSelectedGradientBegin => Hover;
-        public override Color MenuItemSelectedGradientEnd => Hover;
-        public override Color MenuItemPressedGradientBegin => Hover;
-        public override Color MenuItemPressedGradientEnd => Hover;
-        public override Color SeparatorDark => Line;
-        public override Color SeparatorLight => Panel;
-        public override Color CheckBackground => Hover;
-        public override Color CheckSelectedBackground => Hover;
-        public override Color CheckPressedBackground => Hover;
+            public override Color ToolStripDropDownBackground => _panel;
+            public override Color ImageMarginGradientBegin => _panel;
+            public override Color ImageMarginGradientMiddle => _panel;
+            public override Color ImageMarginGradientEnd => _panel;
+            public override Color MenuBorder => _line;
+            public override Color MenuItemBorder => _hover;
+            public override Color MenuItemSelected => _hover;
+            public override Color MenuItemSelectedGradientBegin => _hover;
+            public override Color MenuItemSelectedGradientEnd => _hover;
+            public override Color MenuItemPressedGradientBegin => _hover;
+            public override Color MenuItemPressedGradientEnd => _hover;
+            public override Color SeparatorDark => _line;
+            public override Color SeparatorLight => _panel;
+            public override Color CheckBackground => _hover;
+            public override Color CheckSelectedBackground => _hover;
+            public override Color CheckPressedBackground => _hover;
+        }
     }
 
     [DllImport("user32.dll")]

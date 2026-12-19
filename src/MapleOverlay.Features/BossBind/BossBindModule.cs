@@ -47,6 +47,7 @@ public sealed class BossBindModule : IFeatureModule
     private IModuleContext? _context;
     private bool _showing;
     private bool _estimated;
+    private int? _counted;
     private TimeSpan _endsAt;
 
     public BossBindModule()
@@ -123,6 +124,7 @@ public sealed class BossBindModule : IFeatureModule
     {
         _showing = false;
         _estimated = false;
+        _counted = null;
         _fired.Clear();
     }
 
@@ -169,6 +171,7 @@ public sealed class BossBindModule : IFeatureModule
             return;
         }
         var left = _endsAt - _context.Clock.Now;
+        CountDown(left);
         var due = Settings.WarnSeconds.Where(s => !_fired.Contains(s) && left.TotalSeconds <= s).ToList();
         foreach (var lead in due)
         {
@@ -177,7 +180,8 @@ public sealed class BossBindModule : IFeatureModule
         if (due.Count > 0)
         {
             // Several at once (a late first read) are one alert, for the nearest.
-            Alert($"Boss bind ending in {due.Min()}s");
+            // Inside the countdown the banner shows each second itself, so a warning's banner would be shown twice.
+            Alert($"Boss bind ending in {due.Min()}s", banner: !InCountdown(due.Min()));
         }
         if (left <= -EndGrace && _fired.Add(0) && Settings.AlertAtEnd)
         {
@@ -185,13 +189,37 @@ public sealed class BossBindModule : IFeatureModule
         }
     }
 
-    private void Alert(string text)
+    private bool InCountdown(int seconds) => Settings.CountdownSeconds > 0 && seconds >= 1 && seconds <= Settings.CountdownSeconds;
+
+    /// <summary>
+    /// For the last <see cref="BossBindSettings.CountdownSeconds"/> the banner counts down a second at a time, each with
+    /// the tick sound if it is on. Each second shows once, however often it is looked at.
+    /// </summary>
+    private void CountDown(TimeSpan left)
+    {
+        var seconds = (int)Math.Ceiling(left.TotalSeconds);
+        if (!InCountdown(seconds) || (_counted is { } last && seconds >= last) || _context?.Alerts is not { } alerts)
+        {
+            return;
+        }
+        _counted = seconds;
+        if (Settings.ShowBanner)
+        {
+            alerts.BossBindBanner.Show($"Boss bind ending in {seconds}s", _context.TemplateImages.Get(IconId), ModuleId);
+        }
+        if (Settings.TickSound)
+        {
+            alerts.Sound.PlayTick(Settings.TickSoundPath, Settings.TickSoundVolume);
+        }
+    }
+
+    private void Alert(string text, bool banner = true)
     {
         if (_context?.Alerts is not { } alerts)
         {
             return;
         }
-        if (Settings.ShowBanner)
+        if (banner && Settings.ShowBanner)
         {
             alerts.BossBindBanner.Show(text, _context.TemplateImages.Get(IconId), ModuleId);
         }

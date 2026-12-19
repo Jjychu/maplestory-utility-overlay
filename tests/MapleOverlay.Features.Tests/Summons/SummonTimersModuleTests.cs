@@ -6,6 +6,7 @@ using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Features.Summons;
 using MapleOverlay.TestSupport;
 
@@ -849,7 +850,7 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
-    public void Warning_times_are_tags_that_can_be_added_and_removed_and_the_last_one_stays()
+    public void Warning_times_are_tags_on_one_timeline_that_can_be_added_and_removed_and_the_last_one_stays()
     {
         OnSta(() =>
         {
@@ -858,15 +859,18 @@ public class SummonTimersModuleTests
             janus.AddWarning();
             janus.ExtraWarnings[0].Seconds = -5;
             var view = new SummonSettingsView(settings, _ => { });
+            var timeline = Timeline(view);
 
-            Assert.Equal(["10 s before", "5 s after", "+ Time"], Tags(view));
+            Assert.Equal([10, -5], timeline.Times);
 
-            Click(TagButtons(view).Single(b => Equals(b.Content, "×") && b.Parent is StackPanel { Children: [Button { Content: "10 s before" }, ..] }));
+            timeline.Select(10);
+            ClickButton(timeline, "Remove");
 
             Assert.Equal(-5, janus.WarnSeconds); // the extra one took its place
             Assert.Empty(janus.ExtraWarnings);
-            Assert.Equal(["5 s after", "+ Time"], Tags(view));
-            Assert.DoesNotContain(TagButtons(view), b => Equals(b.Content, "×"));
+            Assert.Equal([-5], timeline.Times);
+            timeline.Select(-5);
+            Assert.False(timeline.CanRemove(-5)); // the last one stays
         });
     }
 
@@ -914,17 +918,15 @@ public class SummonTimersModuleTests
         });
     }
 
-    private static List<Button> TagButtons(SummonSettingsView view)
+    private static TimelineEditor Timeline(SummonSettingsView view)
     {
         var host = (ContentControl)view.FindName("DetailHost");
-        var tags = (WrapPanel)LogicalTreeHelper.FindLogicalNode((DependencyObject)host.Content, "WarningTags");
-        return tags.Children.OfType<FrameworkElement>()
-            .SelectMany(c => c is StackPanel pair ? pair.Children.OfType<Button>() : [(Button)c])
-            .ToList();
+        var tags = (StackPanel)LogicalTreeHelper.FindLogicalNode((DependencyObject)host.Content, "WarningTags");
+        return (TimelineEditor)tags.Children[0];
     }
 
-    private static List<string> Tags(SummonSettingsView view) =>
-        TagButtons(view).Select(b => (string)b.Content).Where(c => c != "×").ToList();
+    private static void ClickButton(TimelineEditor timeline, string text) =>
+        Click(timeline.Children.OfType<StackPanel>().Single().Children.OfType<Button>().Single(b => Equals(b.Content, text)));
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 

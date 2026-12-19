@@ -113,6 +113,8 @@ internal sealed partial class CalibrationWizardWindow : Window
             _grab?.Cancel();
             _recordingBar?.Dismiss();
             _recordingBar = null;
+            _adjustBar?.Dismiss();
+            _adjustBar = null;
             StopStream();
             ReleaseRecording();
         };
@@ -263,21 +265,26 @@ internal sealed partial class CalibrationWizardWindow : Window
             return;
         }
         _recordingBar = new RecordingBar(() => OnStopRecording(this, new RoutedEventArgs()));
+        ShowBarOverGame(_recordingBar, _screenshots as IFrameStreamSource);
+    }
+
+    private void ShowBarOverGame(RecordingBar bar, IFrameStreamSource? source)
+    {
         var area = WindowState == WindowState.Maximized
             ? SystemParameters.WorkArea
             : new Rect(Left, Top, ActualWidth, ActualHeight);
-        _recordingBar.Left = area.Left + ((area.Width - _recordingBar.Width) / 2);
-        _recordingBar.Top = area.Top;
+        bar.Left = area.Left + ((area.Width - bar.Width) / 2);
+        bar.Top = area.Top;
         // While this window is still in front, so Windows lets it hand the game the focus.
-        var game = (_screenshots as IFrameStreamSource)?.BringGameToFront();
+        var game = source?.BringGameToFront();
         Hide();
         if (game is { ClientBounds: { IsEmpty: false } bounds })
         {
-            _recordingBar.ShowCenteredOver(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+            bar.ShowCenteredOver(bounds.X, bounds.Y, bounds.Width, bounds.Height);
         }
         else
         {
-            _recordingBar.Show(); // no game window: at the top of where this one was
+            bar.Show(); // no game window: at the top of where this one was
         }
     }
 
@@ -503,6 +510,51 @@ internal sealed partial class CalibrationWizardWindow : Window
     }
 
     private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.IsOpen = true;
+
+    private void OnTipsClick(object sender, RoutedEventArgs e) => TipsPopup.IsOpen = true;
+
+    private void OnFineTuneClick(object sender, RoutedEventArgs e) => FineTunePopup.IsOpen = true;
+
+    // "Adjust in game": this window shrinks to a small bar over the game (as while recording) and the game comes to the front, so
+    // the player can change something there. "Back to wizard" brings this window back at the same step with a new screenshot.
+    private RecordingBar? _adjustBar;
+
+    /// <summary>Test hook: true from "Adjust in game" until "Back to wizard".</summary>
+    internal bool IsAdjusting => _adjustBar is not null;
+
+    private void OnAdjustInGame(object sender, RoutedEventArgs e) => BeginAdjust();
+
+    internal void BeginAdjust()
+    {
+        if (_adjustBar is not null || IsRecording || _screenshots is not IFrameStreamSource source)
+        {
+            return;
+        }
+        _adjustBar = new RecordingBar(EndAdjust, "Adjust in game", "Back to wizard")
+        {
+            Status = "Change what you need in the game, then press Back to wizard. A new screenshot is taken when you come back.",
+        };
+        if (IsVisible)
+        {
+            ShowBarOverGame(_adjustBar, source);
+        }
+        Refresh();
+    }
+
+    /// <summary>Brings this window back from "Adjust in game" and takes a new screenshot at the step the player left.</summary>
+    internal void EndAdjust()
+    {
+        if (_adjustBar is not { } bar)
+        {
+            return;
+        }
+        _adjustBar = null;
+        bar.Dismiss();
+        Show();
+        Activate();
+        Refresh();
+        OnCapture(this, new RoutedEventArgs());
+    }
 
     private void OnLoadPng(object sender, RoutedEventArgs e)
     {
@@ -843,6 +895,11 @@ internal sealed partial class CalibrationWizardWindow : Window
         UndoStepButton.Visibility = session.IsReview ? Visibility.Collapsed : Visibility.Visible;
         ClearButton.Visibility = UndoStepButton.Visibility;
         BackButton.IsEnabled = session.CurrentIndex > 0 && !IsRecording;
+        AdjustButton.IsEnabled = _screenshots is IFrameStreamSource && !IsRecording && _adjustBar is null;
+        // On the review the one button that saves is "Save" beside Back; the instruction and the list are in the overlay.
+        NextButton.Visibility = session.IsReview ? Visibility.Collapsed : Visibility.Visible;
+        ReviewOverlay.Visibility = session.IsReview ? Visibility.Visible : Visibility.Collapsed;
+        StepTitle.Visibility = StepText.Visibility = session.IsReview ? Visibility.Collapsed : Visibility.Visible;
         ShowImage(session.CurrentImage);
         RefreshChecklist(session);
         RefreshRecordPanel(session);
@@ -867,6 +924,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
 
         RecordPanel.Visibility = Visibility.Collapsed;
+        TipsPopup.IsOpen = FineTunePopup.IsOpen = false;
         TipsBox.Visibility = Visibility.Collapsed;
         FineTune.Visibility = Visibility.Collapsed;
         MagnifierBorder.Visibility = Visibility.Collapsed;
@@ -892,6 +950,8 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
         ErrorText.Text = string.Join(Environment.NewLine, problems);
         ClearButton.IsEnabled = false;
+        ReviewTitle.Text = StepTitle.Text;
+        ReviewText.Text = StepText.Text;
         NextButton.Content = "Save";
         NextButton.IsEnabled = session.CanSave && !IsRecording;
     }
@@ -907,59 +967,71 @@ internal sealed partial class CalibrationWizardWindow : Window
     private void RefreshChecklist(CalibrationSession session)
     {
         Checklist.Children.Clear();
-        CalibrationStepKind? group = null;
+        ReviewList.Children.Clear();
         for (var i = 0; i < session.Steps.Count; i++)
         {
-            var step = session.Steps[i];
-            if (step.Kind != group)
+            Checklist.Children.Add(ChecklistItem(session, i, chip: true));
+            if (session.IsReview)
             {
-                group = step.Kind;
-                var header = new System.Windows.Controls.TextBlock
-                {
-                    Text = group == CalibrationStepKind.Region ? "Areas" : "Icons",
-                    Margin = new Thickness(8, i == 0 ? 0 : 8, 0, 2),
-                };
-                header.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Theme.Muted");
-                Checklist.Children.Add(header);
+                ReviewList.Children.Add(ChecklistItem(session, i, chip: false));
             }
-            var (word, colour) = session.BoxAt(i) is not null ? ("Ready", "Theme.Ok")
-                : session.KeepsSaved(i) ? ("Saved", "Theme.Muted")
-                : session.IsScaled(i) ? ("Scaled", "Theme.Accent")
-                : session.IsSkipped(i) ? ("Skipped", "Theme.Muted")
-                : step.IsOptional ? ("Optional", "Theme.Muted")
-                : ("Missing", "Theme.Warn");
-            var status = new System.Windows.Controls.TextBlock { Text = word, Margin = new Thickness(8, 0, 0, 0) };
-            status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, colour);
-            System.Windows.Controls.DockPanel.SetDock(status, System.Windows.Controls.Dock.Right);
-            var row = new System.Windows.Controls.DockPanel
-            {
-                Children =
-                {
-                    status,
-                    new System.Windows.Controls.TextBlock { Text = step.Title, TextTrimming = TextTrimming.CharacterEllipsis },
-                },
-            };
-            var item = ChecklistButton(session, i, row, "Plain");
-            item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
-            item.Padding = new Thickness(7, 2, 7, 2);
-            item.ToolTip = session.IsScaled(i) && _scaledFrom.TryGetValue(step.Id, out var scaledFrom)
-                ? $"{step.Title}: scaled from your {Describe(scaledFrom.From)} calibration. Click to box it here for an exact match."
-                : step.Title;
-            if (i == session.CurrentIndex)
-            {
-                item.SetResourceReference(BackgroundProperty, "Theme.AccentSoft");
-                item.SetResourceReference(BorderBrushProperty, "Theme.AccentLine");
-            }
-            Checklist.Children.Add(item);
         }
-        // Not in the scrolling list: with many items it would be scrolled out of view.
-        // One click opens the review; on the review the same button saves, so the corner button isn't needed.
+        // Not among the chips: with many items it would be pushed out of view.
+        // One click opens the review; on the review the same button saves.
         var review = ChecklistButton(session, session.Steps.Count, session.IsReview ? "Save" : "Review and save", session.IsReview ? "Primary" : null);
         if (session.IsReview)
         {
             review.IsEnabled = session.CanSave && !IsRecording;
         }
         ReviewHost.Content = review;
+    }
+
+    /// <summary>One item of the checklist: a chip along the top, or a row of the review. Its word says where it stands.</summary>
+    private System.Windows.Controls.Button ChecklistItem(CalibrationSession session, int i, bool chip)
+    {
+        var step = session.Steps[i];
+        var (word, colour) = session.BoxAt(i) is not null ? ("Ready", "Theme.Ok")
+            : session.KeepsSaved(i) ? ("Saved", "Theme.Muted")
+            : session.IsScaled(i) ? ("Scaled", "Theme.Accent")
+            : session.IsSkipped(i) ? ("Skipped", "Theme.Muted")
+            : step.IsOptional ? ("Optional", "Theme.Muted")
+            : ("Missing", "Theme.Warn");
+        var status = new System.Windows.Controls.TextBlock
+        {
+            Text = word, Margin = new Thickness(chip ? 6 : 8, 0, 0, 0), FontSize = chip ? 11 : 12,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, colour);
+        System.Windows.Controls.DockPanel.SetDock(status, System.Windows.Controls.Dock.Right);
+        var row = new System.Windows.Controls.DockPanel
+        {
+            Children =
+            {
+                status,
+                new System.Windows.Controls.TextBlock { Text = step.Title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
+        var item = ChecklistButton(session, i, row, "Plain");
+        item.Padding = chip ? new Thickness(8, 2, 8, 2) : new Thickness(7, 2, 7, 2);
+        item.Margin = chip ? new Thickness(0, 0, 4, 4) : new Thickness(0);
+        if (!chip)
+        {
+            item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
+        }
+        item.ToolTip = session.IsScaled(i) && _scaledFrom.TryGetValue(step.Id, out var scaledFrom)
+            ? $"{step.Title}: scaled from your {Describe(scaledFrom.From)} calibration. Click to box it here for an exact match."
+            : step.Title;
+        if (chip)
+        {
+            item.BorderThickness = new Thickness(1);
+            item.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "Theme.Line");
+        }
+        if (i == session.CurrentIndex)
+        {
+            item.SetResourceReference(BackgroundProperty, "Theme.AccentSoft");
+            item.SetResourceReference(BorderBrushProperty, "Theme.AccentLine");
+        }
+        return item;
     }
 
     private System.Windows.Controls.Button ChecklistButton(CalibrationSession session, int index, object content, string? style)

@@ -31,8 +31,7 @@ public partial class SummonSettingsView : UserControl
     private string _tab = "When";
 
     // The warning whose tag is open in the slider: -1 none, 0 the first one, n the nth extra one.
-    private int _editing = -1;
-    private bool _fillingWarning;
+    private Summon? _timelineOwner;
 
     // What "Undo" goes back to: the settings as they were when this page was made (or the character switched).
     private (List<SummonPreset> Presets, int Active, List<Summon> Summons) _opened;
@@ -169,7 +168,6 @@ public partial class SummonSettingsView : UserControl
     {
         if ((DetailHost.Content as FrameworkElement)?.DataContext != _selected)
         {
-            _editing = -1;
             if (_selected is null)
             {
                 DetailHost.Content = null;
@@ -275,91 +273,75 @@ public partial class SummonSettingsView : UserControl
         return row;
     }
 
-    // ---- warning times, as tags with one slider for the open one ----
+    // ---- warning times, on one timeline ----
 
-    private static string Time(int seconds) =>
-        seconds > 0 ? $"{seconds} s before" : seconds < 0 ? $"{-seconds} s after" : "at 0";
+    private static string Time(int seconds) => seconds > 0 ? $"{seconds}s" : seconds < 0 ? $"+{-seconds}s" : "0";
 
     private static int SecondsOf(Summon summon, int index) =>
         index == 0 ? summon.WarnSeconds : summon.ExtraWarnings[index - 1].Seconds;
 
+    private static int IndexOf(Summon summon, int seconds) =>
+        Enumerable.Range(0, summon.ExtraWarnings.Count + 1).First(i => SecondsOf(summon, i) == seconds);
+
+    private TimelineEditor WarningTimeline()
+    {
+        var host = Part<StackPanel>("WarningTags");
+        if (host.Children.Count > 0)
+        {
+            return (TimelineEditor)host.Children[0];
+        }
+        var timeline = new TimelineEditor(-30, 30, Time, "30 s before it runs out", "30 s after")
+        {
+            ToolTip = "Left: before it runs out. Right: after it ran out, if you haven't recast.",
+        };
+        timeline.AddRequested += () =>
+        {
+            if (_selected is { } summon)
+            {
+                summon.AddWarning();
+                ShowWarnings();
+                timeline.Select(SecondsOf(summon, summon.ExtraWarnings.Count));
+            }
+        };
+        timeline.RemoveRequested += seconds =>
+        {
+            if (_selected is { } summon)
+            {
+                RemoveWarning(IndexOf(summon, seconds));
+            }
+        };
+        timeline.Moved += (from, to) =>
+        {
+            if (_selected is not { } summon)
+            {
+                return;
+            }
+            var index = IndexOf(summon, from);
+            if (index == 0)
+            {
+                summon.WarnSeconds = to;
+            }
+            else
+            {
+                summon.ExtraWarnings[index - 1].Seconds = to;
+            }
+        };
+        timeline.CanRemove = _ => _selected is { } summon && summon.ExtraWarnings.Count > 0;
+        host.Children.Add(timeline);
+        return timeline;
+    }
+
     private void ShowWarnings()
     {
         var summon = _selected!;
-        var count = summon.ExtraWarnings.Count + 1;
-        if (_editing >= count)
+        var timeline = WarningTimeline();
+        if (!ReferenceEquals(_timelineOwner, summon))
         {
-            _editing = -1;
+            _timelineOwner = summon;
+            timeline.Select(null);
         }
-        var tags = Part<WrapPanel>("WarningTags");
-        tags.Children.Clear();
-        foreach (var index in Enumerable.Range(0, count).OrderByDescending(i => SecondsOf(summon, i)))
-        {
-            var tag = new Button { Content = Time(SecondsOf(summon, index)), Tag = index, Padding = new Thickness(10, 2, 10, 3) };
-            if (index == _editing)
-            {
-                tag.SetResourceReference(StyleProperty, "Primary");
-                tag.Padding = new Thickness(10, 2, 10, 3);
-            }
-            tag.ToolTip = "Change this warning";
-            tag.Click += (_, _) =>
-            {
-                _editing = _editing == index ? -1 : index;
-                ShowWarnings();
-            };
-            var pair = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4), Children = { tag } };
-            if (count > 1)
-            {
-                var remove = new Button { Content = "×", ToolTip = "Remove this warning", Margin = new Thickness(2, 0, 0, 0) };
-                remove.SetResourceReference(StyleProperty, "Plain");
-                remove.Click += (_, _) => RemoveWarning(index);
-                pair.Children.Add(remove);
-            }
-            tags.Children.Add(pair);
-        }
-        var add = new Button
-        {
-            Content = "+ Time", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
-            IsEnabled = summon.CanAddWarning,
-        };
-        add.Click += (_, _) =>
-        {
-            summon.AddWarning();
-            _editing = summon.ExtraWarnings.Count;
-            ShowWarnings();
-        };
-        tags.Children.Add(add);
-
-        Part<FrameworkElement>("WarningEditor").Visibility = _editing < 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (_editing >= 0)
-        {
-            _fillingWarning = true;
-            Part<Slider>("WarningSlider").Value = SecondsOf(summon, _editing);
-            _fillingWarning = false;
-            Part<TextBlock>("WarningText").Text = Time(SecondsOf(summon, _editing));
-        }
-    }
-
-    // Only the open tag's text follows the slider: the tags are put back in order when another is opened.
-    private void OnWarningSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_fillingWarning || _selected is not { } summon || _editing < 0 || _editing > summon.ExtraWarnings.Count)
-        {
-            return;
-        }
-        var seconds = (int)e.NewValue;
-        if (_editing == 0)
-        {
-            summon.WarnSeconds = seconds;
-        }
-        else
-        {
-            summon.ExtraWarnings[_editing - 1].Seconds = seconds;
-        }
-        Part<TextBlock>("WarningText").Text = Time(seconds);
-        var tag = Part<WrapPanel>("WarningTags").Children.OfType<StackPanel>()
-            .Select(p => (Button)p.Children[0]).Single(b => (int)b.Tag == _editing);
-        tag.Content = Time(seconds);
+        timeline.CanAdd = summon.CanAddWarning;
+        timeline.SetTimes(Enumerable.Range(0, summon.ExtraWarnings.Count + 1).Select(i => SecondsOf(summon, i)));
     }
 
     private void RemoveWarning(int index)
@@ -371,7 +353,6 @@ public partial class SummonSettingsView : UserControl
             index = 1;
         }
         summon.ExtraWarnings.RemoveAt(index - 1);
-        _editing = -1;
         ShowWarnings();
     }
 
@@ -440,10 +421,11 @@ public partial class SummonSettingsView : UserControl
         if (_selected is { } summon && _openedSummons.TryGetValue(UndoKey(summon), out var was))
         {
             summon.Restore(was.Copy());
-            _editing = -1;
             Refresh();
         }
     }
+
+    private void OnEditLayoutClick(object sender, RoutedEventArgs e) => _actions.EditLayout();
 
     private void OnUndoClick(object sender, RoutedEventArgs e)
     {

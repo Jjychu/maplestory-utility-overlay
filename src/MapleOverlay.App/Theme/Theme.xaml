@@ -110,7 +110,7 @@
                             <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Switch.IsOn}" Value="True">
-                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.Ok}" />
+                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.Accent}" />
                         </DataTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />

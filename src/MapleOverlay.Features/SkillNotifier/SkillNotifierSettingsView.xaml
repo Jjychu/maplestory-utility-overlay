@@ -198,13 +198,7 @@
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,4" ToolTip="Also show the banner when this much is left, up to four times. None: only when it is ready.">
                                             <TextBlock Text="Early warning" Width="96" VerticalAlignment="Top" Margin="0,3,0,0" />
-                                            <WrapPanel x:Name="BannerLeadTags" />
-                                        </DockPanel>
-                                        <DockPanel x:Name="BannerLeadEditor" Margin="0,0,0,4" Visibility="Collapsed">
-                                            <TextBlock Width="96" />
-                                            <TextBlock x:Name="BannerLeadText" DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center" />
-                                            <Slider x:Name="BannerLeadSlider" Tag="Banner" Minimum="1" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                    VerticalAlignment="Center" ValueChanged="OnLeadSliderChanged" />
+                                            <StackPanel x:Name="BannerLeadTags" />
                                         </DockPanel>
                                     </StackPanel>
                                     <TextBlock Margin="0,8,0,0" Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
@@ -231,13 +225,7 @@
                                         <ContentControl Focusable="False" Loaded="OnWarnHostLoaded" />
                                         <DockPanel Margin="0,6,0,4">
                                             <TextBlock Text="Times" Width="48" VerticalAlignment="Top" Margin="0,3,0,0" />
-                                            <WrapPanel x:Name="SoundLeadTags" />
-                                        </DockPanel>
-                                        <DockPanel x:Name="SoundLeadEditor" Margin="0,0,0,4" Visibility="Collapsed">
-                                            <TextBlock Width="48" />
-                                            <TextBlock x:Name="SoundLeadText" DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center" />
-                                            <Slider x:Name="SoundLeadSlider" Tag="Sound" Minimum="1" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                    VerticalAlignment="Center" ValueChanged="OnLeadSliderChanged" />
+                                            <StackPanel x:Name="SoundLeadTags" />
                                         </DockPanel>
                                     </StackPanel>
                                     <StackPanel x:Name="TickRow" Visibility="Collapsed">
@@ -680,6 +668,8 @@
             <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo all since opening Skill notifier" VerticalAlignment="Center"
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="Every skill, preset and default back to how they were when you opened this Skill notifier window" />
+            <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,8,0" VerticalAlignment="Center"
+                    Click="OnEditLayoutClick" ToolTip="Move the banners and icons on the game" />
             <StackPanel>
                 <TextBlock x:Name="PageHeading" Style="{DynamicResource PageTitle}" Text="Skill Notifier" Margin="0" />
                 <TextBlock x:Name="CharacterText" Style="{StaticResource Muted}" Visibility="Collapsed" />

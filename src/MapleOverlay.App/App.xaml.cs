@@ -489,7 +489,8 @@ public partial class App : Application
                 closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter,
                 openSettings: title => ShowSettings(title),
                 presetsFor: CharacterPresets),
-            hotkey, _gameWindow.State.ClientBounds);
+            hotkey, _gameWindow.State.ClientBounds,
+            status: () => QuickMenuContents.Status(CharacterMenu(), PipelineMenu(), CharacterPresets));
         _quickMenu.Closed += (_, _) => _quickMenu = null;
         _quickMenu.Open();
     }
