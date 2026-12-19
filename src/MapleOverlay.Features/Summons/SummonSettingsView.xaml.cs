@@ -665,7 +665,7 @@ public partial class SummonSettingsView : UserControl
             {
                 var two = TwoColumnPanel.Split(options);
                 TwoColumnPanel.LookThenTiming(two);
-                TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions");
+                TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions", previewUnderLeft: true);
             }
         }
     }
