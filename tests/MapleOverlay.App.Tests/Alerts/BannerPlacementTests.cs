@@ -438,7 +438,7 @@ public class BannerPerSourceTests
     }
 
     [Fact]
-    public void The_banners_page_has_one_short_card_per_source_with_the_first_open_and_each_saving_on_its_own()
+    public void The_banners_page_has_one_card_per_source_listed_with_the_first_shown_and_each_saving_on_its_own()
     {
         StaThread.Run(() =>
         {
@@ -449,8 +449,7 @@ public class BannerPerSourceTests
             var page = new MapleOverlay.App.Settings.BannersSettingsView(cards);
 
             Assert.True(cards[0].IsExpanded);
-            Assert.False(cards[1].IsExpanded);
-            Assert.False(cards[2].IsExpanded);
+            Assert.Equal(0, page.Shown);
             Assert.Equal(["Skill Notifier", "Summons", "Burst / Mini burst"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
             Assert.NotNull(page);
 

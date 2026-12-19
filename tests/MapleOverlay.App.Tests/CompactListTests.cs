@@ -55,10 +55,10 @@ public sealed class CompactListTests
     });
 
     [Fact]
-    public void Compact_banners_page_shows_one_source_at_a_time() => StaThread.Run(() =>
+    public void Banners_page_shows_one_source_at_a_time_in_both_styles() => StaThread.Run(() =>
     {
         var cards = new[] { new Expander { Header = "A" }, new Expander { Header = "B" } };
-        var page = new BannersSettingsView(true, cards);
+        var page = new BannersSettingsView(cards);
         Assert.Equal(0, page.Shown);
         page.Show(1);
         Assert.Equal(1, page.Shown);

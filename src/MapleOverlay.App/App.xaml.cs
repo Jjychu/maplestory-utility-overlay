@@ -384,7 +384,7 @@ public partial class App : Application
         var app = new List<SettingsPage> { new(GeneralSettingsView.Title, GeneralPage()) { Group = "App" } };
         if (_alerts?.CreateBannerCards() is { Count: > 0 } banners)
         {
-            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView(AppTheme.IsCompact, [.. banners])));
+            app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView([.. banners])));
         }
         app.Add(new SettingsPage(BossFightsPageView.Title, BossFightsPage()));
         return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];
