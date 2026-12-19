@@ -68,7 +68,35 @@ internal static class IconOutline
     /// so each position costs a few lookups instead of reading its whole frame. A dark or black area passes the
     /// first test almost everywhere, and reading every frame there took up to 70 ms over a 1440p buff bar.
     /// </remarks>
-    public static int Count(ReadOnlySpan<byte> bgra, int stride, int left, int top, int width, int height, int size)
+    /// <summary>
+    /// Four running-sum tables as big as the area (about 3 MB for a whole 1440p buff bar). A caller that counts again and
+    /// again keeps one of these so they aren't allocated, and collected from the large object heap, on every count.
+    /// </summary>
+    internal sealed class Scratch
+    {
+        public int[] RowGrey = [];
+        public int[] RowDark = [];
+        public int[] ColumnGrey = [];
+        public int[] ColumnDark = [];
+
+        public void Fit(int width, int height)
+        {
+            Grow(ref RowGrey, height * (width + 1));
+            Grow(ref RowDark, height * (width + 1));
+            Grow(ref ColumnGrey, (height + 1) * width);
+            Grow(ref ColumnDark, (height + 1) * width);
+        }
+
+        private static void Grow(ref int[] array, int length)
+        {
+            if (array.Length < length)
+            {
+                array = new int[length];
+            }
+        }
+    }
+
+    public static int Count(ReadOnlySpan<byte> bgra, int stride, int left, int top, int width, int height, int size, Scratch? scratch = null)
     {
         var found = new List<(int X, int Y)>();
         if (width < size || height < size)
@@ -84,15 +112,23 @@ internal static class IconOutline
 
         // Running sums of grey and of dark pixels along each row (the first x pixels of row y at [y, x]) and each
         // column (the first y pixels of column x at [y, x]), both stored row by row.
-        var rowGrey = new int[height * (width + 1)];
-        var rowDark = new int[height * (width + 1)];
-        var columnGrey = new int[(height + 1) * width];
-        var columnDark = new int[(height + 1) * width];
+        // A reused table holds the last count's sums: every cell is written below except the first of each row and the
+        // first row of each column, which are the zeros the sums start from.
+        scratch ??= new Scratch();
+        scratch.Fit(width, height);
+        var rowGrey = scratch.RowGrey;
+        var rowDark = scratch.RowDark;
+        var columnGrey = scratch.ColumnGrey;
+        var columnDark = scratch.ColumnDark;
+        Array.Clear(columnGrey, 0, width);
+        Array.Clear(columnDark, 0, width);
         for (var y = 0; y < height; y++)
         {
             var source = bgra.Slice((top + y) * stride + left * 4, width * 4);
             var r = y * (width + 1);
             var c = y * width;
+            rowGrey[r] = 0;
+            rowDark[r] = 0;
             for (var x = 0; x < width; x++)
             {
                 var grey = (source[x * 4] * 114 + source[x * 4 + 1] * 587 + source[x * 4 + 2] * 299) / 1000;

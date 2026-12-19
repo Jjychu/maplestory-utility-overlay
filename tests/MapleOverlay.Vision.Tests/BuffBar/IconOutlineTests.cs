@@ -44,6 +44,28 @@ public class IconOutlineTests
     }
 
     [Fact]
+    public void A_reused_scratch_gives_the_counts_a_fresh_one_does_whatever_it_held_before()
+    {
+        var frame = GoldenFrames.Load(CountdownReaderTests.ScreenshotName("09"));
+        var span = frame.Pixels.Span;
+        var scratch = new IconOutline.Scratch();
+        // A big area first fills the tables with other sums, then smaller and shifted ones must not see them.
+        var areas = new[]
+        {
+            (Left: frame.Width / 2, Top: 0, Width: frame.Width / 2, Height: frame.Height / 4),
+            (Left: frame.Width / 2 + 7, Top: 3, Width: 300, Height: 120),
+            (Left: frame.Width / 2, Top: 0, Width: frame.Width / 2, Height: frame.Height / 4),
+            (Left: frame.Width - 500, Top: 0, Width: 500, Height: 90),
+        };
+        foreach (var a in areas)
+        {
+            Assert.Equal(
+                IconOutline.Count(span, frame.Stride, a.Left, a.Top, a.Width, a.Height, 64),
+                IconOutline.Count(span, frame.Stride, a.Left, a.Top, a.Width, a.Height, 64, scratch));
+        }
+    }
+
+    [Fact]
     public void A_black_area_has_no_icons()
     {
         const int width = 400, height = 100;
