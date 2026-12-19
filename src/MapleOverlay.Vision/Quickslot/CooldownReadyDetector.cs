@@ -38,15 +38,16 @@ public sealed class CooldownReadyDetector : IDetector
     private readonly IQuickslotWatchSource _source;
     private readonly QuickslotBarDetector? _bar;
     private readonly Dictionary<string, CellState> _states = new(StringComparer.Ordinal);
-    private readonly QuickslotCoverGuard _guard = new();
+    private readonly QuickslotCoverGuard _guard;
     private QuickslotWatchConfig? _config;
     private IReadOnlyList<QuickslotBox> _barCells = [];
     private int _shownSeen;
 
     /// <param name="source">The cells to watch.</param>
     /// <param name="bar">Tells whether the bar is showing at all and when it comes back; null always counts it as showing.</param>
-    public CooldownReadyDetector(IQuickslotWatchSource source, QuickslotBarDetector? bar = null)
+    public CooldownReadyDetector(IQuickslotWatchSource source, QuickslotBarDetector? bar = null, ReadRate? rate = null)
     {
+        _guard = new QuickslotCoverGuard(rate: rate);
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _bar = bar;
         _shownSeen = bar?.Tracker.ShownCount ?? 0;

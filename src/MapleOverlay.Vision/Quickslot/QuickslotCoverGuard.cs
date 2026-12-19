@@ -8,7 +8,8 @@ namespace MapleOverlay.Vision.Quickslot;
 /// covered while <see cref="CoveredShare"/> of them have lost it.
 /// </summary>
 /// <param name="giveUpAfter">How long a cover lasts at most; <see cref="GiveUpAfter"/> if null.</param>
-internal sealed class QuickslotCoverGuard(TimeSpan? giveUpAfter = null)
+/// <param name="rate">The read rate; <see cref="SettleFrames"/> is a span of time (a fading window) and scales with it. Null: 15 fps.</param>
+internal sealed class QuickslotCoverGuard(TimeSpan? giveUpAfter = null, ReadRate? rate = null)
 {
     /// <summary>Share of the icons that must be gone. Skills flashing ready together lose their frames too, so not low.</summary>
     public const double CoveredShare = 0.4;
@@ -52,7 +53,7 @@ internal sealed class QuickslotCoverGuard(TimeSpan? giveUpAfter = null)
             _coveredSince ??= frame.Timestamp;
             if (frame.Timestamp - _coveredSince < _giveUpAfter)
             {
-                _settle = SettleFrames;
+                _settle = ReadRate.Scale(rate, SettleFrames);
                 return true;
             }
             _icons.Clear();

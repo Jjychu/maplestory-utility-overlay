@@ -31,12 +31,18 @@ public sealed class BossBindDetector : IDetector
     private const double BoxWidth = 400;
     private const double BoxBottom = 58 + 80;
 
-    private static readonly BuffBarDetectorOptions Options = new()
+    /// <summary>
+    /// The icon flashes in its last second and may drop out of the match for a moment, so six frames missing at 15 fps
+    /// (0.4 s) are waited out; that is a span of time and scales with the read rate, as does the search throttle.
+    /// Two frames to appear stay two frames.
+    /// </summary>
+    private static BuffBarDetectorOptions OptionsFor(ReadRate? rate, Func<double?>? endWaitFramesAt15) => new()
     {
         FramesToAppear = 2,
-        // The icon flashes in its last second and may drop out of the match for a moment (to be checked on frames).
         FramesToDisappear = 6,
         AbsentSearchEveryFrames = 6,
+        Rate = rate,
+        DisappearFramesAt15 = endWaitFramesAt15,
     };
 
     private readonly BossHpBarDetector _boss;
@@ -53,15 +59,19 @@ public sealed class BossBindDetector : IDetector
     /// <param name="iconWidth">The calibrated bind icon's size.</param>
     /// <param name="iconHeight">The calibrated bind icon's size.</param>
     /// <param name="iconBgra">The calibrated bind icon, 32-bit BGRA, tightly packed.</param>
+    /// <param name="rate">The rate this detector sees frames at; null counts frames as at 15 fps.</param>
+    /// <param name="endWaitFramesAt15">The player's wait before the icon counts as gone, in frames at 15 fps, read at every frame; null: 6.</param>
     public BossBindDetector(
-        BossHpBarDetector boss, int clientWidth, int clientHeight, double scale, int iconWidth, int iconHeight, ReadOnlySpan<byte> iconBgra)
+        BossHpBarDetector boss, int clientWidth, int clientHeight, double scale, int iconWidth, int iconHeight, ReadOnlySpan<byte> iconBgra,
+        ReadRate? rate = null, Func<double?>? endWaitFramesAt15 = null)
     {
         ArgumentNullException.ThrowIfNull(boss);
         _boss = boss;
         Box = SearchBox(clientWidth, clientHeight, scale);
         var template = BuffIconTemplate.FromBgra(IconId, [KnownRegions.BuffBar], iconWidth, iconHeight, iconBgra, hasCountdown: true, countdownLayout: CountdownLayout.BottomLeft);
+        var options = OptionsFor(rate, endWaitFramesAt15);
         var box = new BuffSearchRegion(Box.X, Box.Y, Box.Width, Box.Height);
-        _create = () => new BuffBarDetector(clientWidth, clientHeight, box, null, [template], Options);
+        _create = () => new BuffBarDetector(clientWidth, clientHeight, box, null, [template], options);
         _inner = _create();
     }
 
