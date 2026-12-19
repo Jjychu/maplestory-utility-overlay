@@ -13,11 +13,17 @@ public sealed class ReadRate
     public const double Min = 8;
     public const double Max = 30;
 
+    /// <summary>
+    /// The lowest rate a detector can be given: a detector may be set to check only a few times a second, and then it
+    /// sees frames at that rate. The screen read rate itself is kept within <see cref="Min"/> and <see cref="Max"/>.
+    /// </summary>
+    public const double MinEffective = 1;
+
     private double _fps = Default;
 
     public ReadRate(double framesPerSecond = Default) => FramesPerSecond = framesPerSecond;
 
-    /// <summary>The rate; read on any thread. Set with a value outside the range, it becomes the nearest limit.</summary>
+    /// <summary>The rate; read on any thread. Set outside <see cref="MinEffective"/> to <see cref="Max"/>, it becomes the nearest limit.</summary>
     public double FramesPerSecond
     {
         get => Volatile.Read(ref _fps);
@@ -28,15 +34,16 @@ public sealed class ReadRate
     public static double Valid(double? saved) =>
         saved is { } v && !double.IsNaN(v) && v >= Min && v <= Max ? Math.Round(v) : Default;
 
-    private static double Clamp(double v) => double.IsNaN(v) ? Default : Math.Clamp(v, Min, Max);
+    private static double Clamp(double v) => double.IsNaN(v) ? Default : Math.Clamp(v, MinEffective, Max);
 
     /// <summary>
     /// <paramref name="framesAt15"/> frames at the default rate, as frames at this one (at least 1). Exactly the same
     /// number at the default rate.
     /// </summary>
-    public int Frames(int framesAt15) =>
+    public int Frames(double framesAt15) =>
         Math.Max(1, (int)Math.Round(framesAt15 * FramesPerSecond / Default, MidpointRounding.AwayFromZero));
 
     /// <summary><see cref="Frames"/> for a possibly missing rate (the default rate when null).</summary>
-    public static int Scale(ReadRate? rate, int framesAt15) => rate is null ? framesAt15 : rate.Frames(framesAt15);
+    public static int Scale(ReadRate? rate, double framesAt15) =>
+        rate is null ? Math.Max(1, (int)Math.Round(framesAt15, MidpointRounding.AwayFromZero)) : rate.Frames(framesAt15);
 }

@@ -38,8 +38,8 @@ public class ReadRateTests
 
         rate.FramesPerSecond = 100;
         Assert.Equal(ReadRate.Max, rate.FramesPerSecond);
-        rate.FramesPerSecond = 1;
-        Assert.Equal(ReadRate.Min, rate.FramesPerSecond);
+        rate.FramesPerSecond = 0.2;
+        Assert.Equal(ReadRate.MinEffective, rate.FramesPerSecond);
         rate.FramesPerSecond = double.NaN;
         Assert.Equal(ReadRate.Default, rate.FramesPerSecond);
     }

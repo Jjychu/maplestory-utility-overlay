@@ -6,54 +6,130 @@ using MapleOverlay.Core.Settings;
 
 namespace MapleOverlay.App.Settings;
 
-/// <summary>How often the app reads the screen, saved in the global <see cref="SectionKey"/> section.</summary>
+/// <summary>
+/// How often the screen is read and how often each group of detectors checks, saved in the global
+/// <see cref="SectionKey"/> section. A missing, hand-edited or out-of-range value means its default, which is today's behaviour.
+/// </summary>
 internal sealed class ReadRateSettings
 {
     public const string SectionKey = "read-rate";
 
-    /// <summary>Frames read per second. A missing, hand-edited or out-of-range value means <see cref="ReadRate.Default"/>.</summary>
+    /// <summary>Checks per second that mean every captured frame.</summary>
+    public const int EveryFrame = (int)ReadRate.Max;
+
+    public const double DefaultMissingBuffSearches = 2.5;
+    public const double DefaultFatalSearches = 7.5;
+    public const double DefaultBindEndWait = 0.4;
+    public const double MinSearches = 0.5;
+    public const double MaxSearches = 15;
+    public const double MinBindEndWait = 0.1;
+    public const double MaxBindEndWait = 2;
+
+    /// <summary>Frames read per second.</summary>
     public int FramesPerSecond { get; set; } = (int)ReadRate.Default;
+
+    /// <summary>Checks a second of the quickslot detectors (ready flash, used, burst cooldowns).</summary>
+    public int QuickslotChecksPerSecond { get; set; } = EveryFrame;
+
+    /// <summary>Checks a second of the buff bar (buffs, Fatal, summon timers).</summary>
+    public int BuffBarChecksPerSecond { get; set; } = EveryFrame;
+
+    /// <summary>Checks a second of the boss bar and the bind icon.</summary>
+    public int BossBarChecksPerSecond { get; set; } = EveryFrame;
+
+    /// <summary>How often a buff that isn't showing is looked for, per second (the default is every 6th frame at 15 fps).</summary>
+    public double MissingBuffSearchesPerSecond { get; set; } = DefaultMissingBuffSearches;
+
+    /// <summary>The same for Fatal, whose first sighting starts its timer (every 2nd frame at 15 fps).</summary>
+    public double FatalSearchesPerSecond { get; set; } = DefaultFatalSearches;
+
+    /// <summary>Seconds the bind icon may be missing before the bind counts as ended (6 frames at 15 fps).</summary>
+    public double BindEndWaitSeconds { get; set; } = DefaultBindEndWait;
 
     /// <summary><see cref="FramesPerSecond"/> within <see cref="ReadRate.Min"/> and <see cref="ReadRate.Max"/>, else the default.</summary>
     public double Rate => ReadRate.Valid(FramesPerSecond);
+
+    public double QuickslotChecks => Checks(QuickslotChecksPerSecond);
+
+    public double BuffBarChecks => Checks(BuffBarChecksPerSecond);
+
+    public double BossBarChecks => Checks(BossBarChecksPerSecond);
+
+    public double MissingBuffSearches => InRange(MissingBuffSearchesPerSecond, MinSearches, MaxSearches, DefaultMissingBuffSearches);
+
+    public double FatalSearches => InRange(FatalSearchesPerSecond, MinSearches, MaxSearches, DefaultFatalSearches);
+
+    public double BindEndWait => InRange(BindEndWaitSeconds, MinBindEndWait, MaxBindEndWait, DefaultBindEndWait);
+
+    private static double Checks(int saved) => saved is >= (int)ReadRate.MinEffective and <= EveryFrame ? saved : EveryFrame;
+
+    private static double InRange(double v, double min, double max, double fallback) =>
+        !double.IsNaN(v) && v >= min && v <= max ? v : fallback;
 }
 
-/// <summary>The "Screen Reading" card on the General page: a slider for how often the screen is read, applied at once.</summary>
+/// <summary>The "Screen Reading" card on the Detection page: sliders for how often the screen is read and each detector checks, applied at once.</summary>
 internal sealed class ReadRateSettingsView : StackPanel
 {
-    public ReadRateSettingsView(ISettingsSection settings, Action<double>? changed = null)
+    public ReadRateSettingsView(ISettingsSection settings, Action<ReadRateSettings>? changed = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var fps = settings.Get<ReadRateSettings>().Rate;
-        Rate = new Slider
+        var now = settings.Get<ReadRateSettings>();
+
+        Slider Add(string label, double min, double max, double step, double value, Func<double, string> text,
+            Action<ReadRateSettings, double> set, string toolTip)
         {
-            Minimum = ReadRate.Min,
-            Maximum = ReadRate.Max,
-            SmallChange = 1,
-            LargeChange = 5,
-            TickFrequency = 1,
-            IsSnapToTickEnabled = true,
-            Value = fps,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var value = new TextBlock { MinWidth = 48, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = Text(fps) };
-        Rate.ValueChanged += (_, e) =>
-        {
-            value.Text = Text(e.NewValue);
-            var saved = settings.Get<ReadRateSettings>();
-            saved.FramesPerSecond = (int)Math.Round(e.NewValue);
-            settings.Set(saved);
-            changed?.Invoke(saved.Rate);
-        };
-        var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
-        var label = new TextBlock { Text = "Reads per second", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-        DockPanel.SetDock(label, Dock.Left);
-        DockPanel.SetDock(value, Dock.Right);
-        row.Children.Add(label);
-        row.Children.Add(value);
-        row.Children.Add(Rate);
-        row.ToolTip = ToolTipText;
-        Children.Add(row);
+            var slider = new Slider
+            {
+                Minimum = min, Maximum = max, SmallChange = step, LargeChange = step * 5, TickFrequency = step,
+                IsSnapToTickEnabled = true, Value = value, VerticalAlignment = VerticalAlignment.Center,
+            };
+            var shown = new TextBlock { MinWidth = 64, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = text(value) };
+            slider.ValueChanged += (_, e) =>
+            {
+                shown.Text = text(e.NewValue);
+                var saved = settings.Get<ReadRateSettings>();
+                set(saved, e.NewValue);
+                settings.Set(saved);
+                changed?.Invoke(saved);
+            };
+            var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), MinWidth = 150 };
+            DockPanel.SetDock(name, Dock.Left);
+            DockPanel.SetDock(shown, Dock.Right);
+            row.Children.Add(name);
+            row.Children.Add(shown);
+            row.Children.Add(slider);
+            row.ToolTip = toolTip;
+            Children.Add(row);
+            return slider;
+        }
+
+        Rate = Add("Reads per second", ReadRate.Min, ReadRate.Max, 1, now.Rate, v => Fps(v, "reads/s"),
+            (s, v) => s.FramesPerSecond = (int)Math.Round(v), ToolTipText);
+
+        var note = SettingsUi.Note("How often each part checks a read picture. At most the reads per second; the right end means every picture.");
+        Children.Add(note);
+        Quickslots = Add("Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
+            (s, v) => s.QuickslotChecksPerSecond = (int)Math.Round(v),
+            "Skill ready flashes, uses and the burst cooldowns. Fewer checks save CPU but can miss a short flash.");
+        BuffBar = Add("Buff bar", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BuffBarChecks, Checks,
+            (s, v) => s.BuffBarChecksPerSecond = (int)Math.Round(v),
+            "Buff icons and countdowns, for Fatal and the summon timers. Fewer checks save CPU and read countdowns later.");
+        BossBar = Add("Boss bar and bind", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BossBarChecks, Checks,
+            (s, v) => s.BossBarChecksPerSecond = (int)Math.Round(v),
+            "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.");
+
+        Children.Add(SettingsUi.Note("Timing of a few searches."));
+        MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, v => Fps(v, "/s"),
+            (s, v) => s.MissingBuffSearchesPerSecond = v,
+            "How often a buff that isn't showing is looked for (default 2.5 a second). Higher shows a new buff sooner but is most of the CPU use.");
+        Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, v => Fps(v, "/s"),
+            (s, v) => s.FatalSearchesPerSecond = v,
+            "How often the Fatal icon is looked for (default 7.5 a second), since seeing it starts its 30 s timer.");
+        BindWait = Add("Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
+            v => string.Create(CultureInfo.InvariantCulture, $"{v:0.00} s"),
+            (s, v) => s.BindEndWaitSeconds = Math.Round(v, 2),
+            "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early.");
     }
 
     public const string ToolTipText =
@@ -61,6 +137,15 @@ internal sealed class ReadRateSettingsView : StackPanel
         + "sooner but uses more CPU; lower saves CPU and reacts later. Applies at once.";
 
     internal Slider Rate { get; }
+    internal Slider Quickslots { get; }
+    internal Slider BuffBar { get; }
+    internal Slider BossBar { get; }
+    internal Slider MissingBuff { get; }
+    internal Slider Fatal { get; }
+    internal Slider BindWait { get; }
 
-    private static string Text(double fps) => string.Create(CultureInfo.InvariantCulture, $"{fps:0} fps");
+    private static string Fps(double v, string unit) => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} {unit}");
+
+    private static string Checks(double v) =>
+        v >= ReadRateSettings.EveryFrame ? "every read" : string.Create(CultureInfo.InvariantCulture, $"{v:0} /s");
 }

@@ -60,10 +60,15 @@ internal static class DetectorFactory
     /// buff region (quickslot skills) are ignored by the detector itself.
     /// </summary>
     public static BuffBarDetector? CreateBuffBar(
-        CalibrationProfile profile, BuffBarDetectorOptions? options = null, CountdownIcons? countdowns = null, ReadRate? rate = null)
+        CalibrationProfile profile, BuffBarDetectorOptions? options = null, CountdownIcons? countdowns = null, ReadRate? rate = null,
+        DetectionRates? rates = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        options ??= LiveBuffBarOptions with { Rate = rate };
+        options ??= LiveBuffBarOptions with
+        {
+            Rate = rate,
+            SearchEveryFramesAt15 = rates is null ? null : rates.SearchEveryFramesAt15,
+        };
         if (!profile.TryGetRegion(KnownRegions.BuffBar, out var bar))
         {
             return null;
@@ -243,7 +248,8 @@ internal static class DetectorFactory
     /// didn't box one) or it doesn't fit the search box. It must run right after <paramref name="boss"/>.
     /// </summary>
     public static BossBindDetector? CreateBossBind(
-        CalibrationProfile profile, BossHpBarDetector boss, PixelSize client, string uiScale, ReadRate? rate = null)
+        CalibrationProfile profile, BossHpBarDetector boss, PixelSize client, string uiScale, ReadRate? rate = null,
+        Func<double?>? endWaitFramesAt15 = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(boss);
@@ -258,7 +264,7 @@ internal static class DetectorFactory
         {
             return null;
         }
-        return new BossBindDetector(boss, client.Width, client.Height, scale, icon.Image.Width, icon.Image.Height, icon.Image.Pixels.Span, rate);
+        return new BossBindDetector(boss, client.Width, client.Height, scale, icon.Image.Width, icon.Image.Height, icon.Image.Pixels.Span, rate, endWaitFramesAt15);
     }
 
     private static BuffSearchRegion ToRegion(CalibrationRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
@@ -292,7 +298,7 @@ internal sealed class ProfileDetectorLoader(
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
     BossFightTracker? bossFight = null, Action<string>? weakMatch = null, QuickslotBarTracker? quickslotBar = null,
-    ReadRate? rate = null) : IDetectorLoader
+    DetectionRates? rates = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -306,7 +312,7 @@ internal sealed class ProfileDetectorLoader(
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))
                 .ToList();
             var detectors = new List<IDetector>();
-            if (profile is not null && DetectorFactory.CreateBuffBar(profile, countdowns: countdowns?.Invoke(), rate: rate) is { } buffBar)
+            if (profile is not null && DetectorFactory.CreateBuffBar(profile, countdowns: countdowns?.Invoke(), rate: rates?.For(DetectorFamily.BuffBar), rates: rates) is { } buffBar)
             {
                 detectors.Add(buffBar);
                 if (weakMatch is not null && completed!.Scaled.Count > 0)
@@ -317,7 +323,7 @@ internal sealed class ProfileDetectorLoader(
 
             var thresholds = QuickslotThresholds.Load(store.RootDirectory);
             var barGrid = QuickslotGrids.For(clientSize, requested.UiScale, bar?.Invoke(), profile);
-            var barDetector = quickslotBar is null ? null : DetectorFactory.CreateQuickslotBar(clientSize, barGrid, quickslotBar, rate);
+            var barDetector = quickslotBar is null ? null : DetectorFactory.CreateQuickslotBar(clientSize, barGrid, quickslotBar, rates?.For(DetectorFamily.Quickslots));
             QuickslotWatchConfig config;
             if (watches is null)
             {
@@ -333,7 +339,7 @@ internal sealed class ProfileDetectorLoader(
                 var cooldown = DetectorFactory.QuickslotConfig(key, profile, grid, [.. asked.Where(w => w.NoFlash)], thresholds);
                 if (cooldown.Cells.Count > 0)
                 {
-                    detectors.Add(new CooldownReadyDetector(new QuickslotWatchSource(cooldown), barDetector, rate));
+                    detectors.Add(new CooldownReadyDetector(new QuickslotWatchSource(cooldown), barDetector, rates?.For(DetectorFamily.Quickslots)));
                 }
                 if (grid is not null && config.Cells.Count > 0)
                 {
@@ -343,17 +349,17 @@ internal sealed class ProfileDetectorLoader(
             }
             if (config.Cells.Count > 0)
             {
-                detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config), barDetector, bossFight, rate));
+                detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config), barDetector, bossFight, rates?.For(DetectorFamily.Quickslots)));
             }
 
             if (bossFight is not null && detectors.Count > 0)
             {
-                var boss = DetectorFactory.CreateBossBar(clientSize, requested.UiScale, barGrid, bossFight, rate);
+                var boss = DetectorFactory.CreateBossBar(clientSize, requested.UiScale, barGrid, bossFight, rates?.For(DetectorFamily.BossBar));
                 detectors.Add(boss);
                 var area = boss.SearchArea;
                 regions.Add(new RegionBox("boss bar search", area.X, area.Y, area.Width, area.Height));
                 // The bind icon is looked for under the bar the boss detector just saw, so it runs right after it.
-                if (profile is not null && DetectorFactory.CreateBossBind(profile, boss, clientSize, requested.UiScale, rate) is { } bind)
+                if (profile is not null && DetectorFactory.CreateBossBind(profile, boss, clientSize, requested.UiScale, rates?.For(DetectorFamily.BossBar), rates is null ? null : rates.BindEndWaitFramesAt15) is { } bind)
                 {
                     detectors.Add(bind);
                     if (weakMatch is not null && completed!.Scaled.Any(i => i.IconId == BossBindDetector.IconId))

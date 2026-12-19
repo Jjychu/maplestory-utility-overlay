@@ -20,14 +20,20 @@ public class ReadRateSettingsTests
     public void Moving_the_slider_saves_the_value_and_reports_it_at_once() => StaThread.Run(() =>
     {
         var section = new InMemorySettingsSection(ReadRateSettings.SectionKey);
-        double? reported = null;
-        var view = new ReadRateSettingsView(section, fps => reported = fps);
+        ReadRateSettings? reported = null;
+        var view = new ReadRateSettingsView(section, saved => reported = saved);
 
         view.Rate.Value = 24;
+        view.BuffBar.Value = 10;
+        view.BindWait.Value = 0.25;
 
-        Assert.Equal(24, section.Get<ReadRateSettings>().FramesPerSecond);
-        Assert.Equal(24, reported);
+        var saved = section.Get<ReadRateSettings>();
+        Assert.Equal(24, saved.FramesPerSecond);
+        Assert.Equal(10, saved.BuffBarChecksPerSecond);
+        Assert.Equal(0.25, saved.BindEndWaitSeconds);
+        Assert.Equal(24, reported!.Rate);
         Assert.Equal(24, new ReadRateSettingsView(section).Rate.Value);
+        Assert.Equal(10, new ReadRateSettingsView(section).BuffBar.Value);
     });
 
     [Theory]
@@ -46,6 +52,33 @@ public class ReadRateSettingsTests
     }
 
     [Fact]
-    public void Nothing_saved_means_15() =>
-        Assert.Equal(ReadRate.Default, new InMemorySettingsSection(ReadRateSettings.SectionKey).Get<ReadRateSettings>().Rate);
+    public void Nothing_saved_means_todays_behaviour()
+    {
+        var saved = new InMemorySettingsSection(ReadRateSettings.SectionKey).Get<ReadRateSettings>();
+
+        Assert.Equal(ReadRate.Default, saved.Rate);
+        Assert.Equal(30, saved.QuickslotChecks);
+        Assert.Equal(30, saved.BuffBarChecks);
+        Assert.Equal(30, saved.BossBarChecks);
+        Assert.Equal(2.5, saved.MissingBuffSearches);
+        Assert.Equal(7.5, saved.FatalSearches);
+        Assert.Equal(0.4, saved.BindEndWait);
+    }
+
+    [Fact]
+    public void Other_saved_values_out_of_range_mean_their_default()
+    {
+        var saved = new ReadRateSettings
+        {
+            QuickslotChecksPerSecond = 0, BuffBarChecksPerSecond = 99, BossBarChecksPerSecond = -1,
+            MissingBuffSearchesPerSecond = 0, FatalSearchesPerSecond = double.NaN, BindEndWaitSeconds = 50,
+        };
+
+        Assert.Equal(30, saved.QuickslotChecks);
+        Assert.Equal(30, saved.BuffBarChecks);
+        Assert.Equal(30, saved.BossBarChecks);
+        Assert.Equal(2.5, saved.MissingBuffSearches);
+        Assert.Equal(7.5, saved.FatalSearches);
+        Assert.Equal(0.4, saved.BindEndWait);
+    }
 }

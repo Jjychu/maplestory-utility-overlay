@@ -55,12 +55,22 @@ public sealed record BuffBarDetectorOptions
     /// </summary>
     public ReadRate? Rate { get; init; }
 
+    /// <summary>
+    /// The player's own search interval for an icon, as frames at 15 fps (a time: 15 divided by the searches a second),
+    /// read at every frame so a change applies at once. Null, or null for an icon, uses the counts above.
+    /// </summary>
+    public Func<string, double?>? SearchEveryFramesAt15 { get; init; }
+
+    /// <summary>The player's own wait before an icon counts as gone, as frames at 15 fps; read at every frame. Null uses <see cref="FramesToDisappear"/>.</summary>
+    public Func<double?>? DisappearFramesAt15 { get; init; }
+
     /// <summary>The search interval of the icon with this template id, in frames at the current rate.</summary>
     internal int AbsentSearchEveryFramesFor(string id) =>
-        ReadRate.Scale(Rate, AbsentSearchEveryFramesById.TryGetValue(id, out var every) ? every : AbsentSearchEveryFrames);
+        ReadRate.Scale(Rate, SearchEveryFramesAt15?.Invoke(id)
+            ?? (AbsentSearchEveryFramesById.TryGetValue(id, out var every) ? every : AbsentSearchEveryFrames));
 
     /// <summary><see cref="FramesToDisappear"/> in frames at the current rate.</summary>
-    internal int FramesToDisappearNow => ReadRate.Scale(Rate, FramesToDisappear);
+    internal int FramesToDisappearNow => ReadRate.Scale(Rate, DisappearFramesAt15?.Invoke() ?? FramesToDisappear);
 
     internal void Validate()
     {

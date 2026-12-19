@@ -24,12 +24,19 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     private PixelSize? _client;
     private Func<PixelSize, IReadOnlyList<ClientRect>>? _extraRegions;
     private long _frames;
+    private long _frameIndex;
     private long _averageTicks;
     private long _lastFrameTicks;
     private string? _slowestId;
     private double _slowestMilliseconds;
     private double _lastMilliseconds;
     private readonly Dictionary<string, long> _detectorAverageTicks = [];
+
+    /// <summary>
+    /// How many captured frames pass between two checks of a detector (1: every frame), asked at each frame. A detector set
+    /// to check less often sees every n-th frame; detectors that share a group get the same n and run on the same frames.
+    /// </summary>
+    public Func<string, int>? CheckEvery { get; set; }
 
     /// <summary>The detectors and the client-area rectangles to read for them, swapped together.</summary>
     private sealed record Plan(IDetector[] Detectors, IReadOnlyList<ClientRect>? Regions);
@@ -180,8 +187,13 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
         var start = Stopwatch.GetTimestamp();
         string? slowestId = null;
         var slowest = TimeSpan.Zero;
+        var index = _frameIndex++;
         foreach (var detector in detectors)
         {
+            if (CheckEvery?.Invoke(detector.Id) is > 1 and var every && index % every != 0)
+            {
+                continue;
+            }
             var detectorStart = Stopwatch.GetTimestamp();
             var detectorCpu = PerfProbe.ThreadCpuTicks();
             try
