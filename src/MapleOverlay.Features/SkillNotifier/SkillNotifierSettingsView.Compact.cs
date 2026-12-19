@@ -37,40 +37,6 @@ public partial class SkillNotifierSettingsView
         MiniGapRow.VerticalAlignment = VerticalAlignment.Center;
         PresetRow.Children.Add(MiniGapRow);
 
-        // "Burst icons": the Burst and Mini burst icon settings (shared by every skill) in a popup.
-        var burstButton = new Button
-        {
-            Content = "Burst icons",
-            Margin = new Thickness(6, 0, 0, 0),
-            ToolTip = "The buff icons that tell when a Burst or Mini burst is running",
-        };
-        var burstPopup = new System.Windows.Controls.Primitives.Popup
-        {
-            PlacementTarget = burstButton,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
-            StaysOpen = false,
-            AllowsTransparency = true,
-        };
-        burstButton.Click += (_, _) =>
-        {
-            var both = new Grid { Width = 520 };
-            both.ColumnDefinitions.Add(new ColumnDefinition());
-            both.ColumnDefinitions.Add(new ColumnDefinition());
-            var burst = new BurstOptionsView("Burst", Settings.Burst, BurstSettings.IconId(_character, false), _icons, _actions) { Margin = new Thickness(0, 0, 8, 0) };
-            var mini = new BurstOptionsView("Mini burst", Settings.MiniBurst, BurstSettings.IconId(_character, true), _icons, _actions) { Margin = new Thickness(8, 0, 0, 0) };
-            Grid.SetColumn(mini, 1);
-            both.Children.Add(burst);
-            both.Children.Add(mini);
-            var card = new Border { Child = both, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10) };
-            card.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
-            card.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
-            card.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
-            burstPopup.Child = card;
-            burstPopup.IsOpen = true;
-        };
-        PresetRow.Children.Insert(PresetRow.Children.IndexOf(AddButton) + 1, burstButton);
-        PresetRow.Children.Add(burstPopup);
-
         // "+ Alt skill" is in the header; "Realign bar" is in the "..." menu beside the preset.
         var menu = (StackPanel)((Border)MoreMenu.Child).Child;
         menu.Children.Add(new Separator { Margin = new Thickness(4, 4, 4, 4) });
@@ -175,24 +141,29 @@ public partial class SkillNotifierSettingsView
         tabs.BorderThickness = new Thickness(0, 0, 0, 1);
         tabs.Padding = new Thickness(0, 0, 0, 6);
         stack.Orientation = Orientation.Horizontal;
-        foreach (var child in stack.Children.OfType<FrameworkElement>())
-        {
-            child.Margin = new Thickness(0, 0, 10, 0);
-        }
+        TightTabs(stack);
         // An alert's option rows go in two columns, so even the Screen glow tab fits.
         foreach (var name in new[] { "GlowOptions", "GlowEarlyLook", "BorderOptions", "BorderEarlyLook" })
         {
-            if (LogicalTreeHelper.FindLogicalNode(detail, name) is StackPanel options)
+            if (LogicalTreeHelper.FindLogicalNode(detail, name) is not StackPanel options)
             {
-                // The Burst and Mini burst icon settings are shared by every skill: they live in the header's "Burst icons" popup.
-                foreach (var host in options.Children.OfType<FrameworkElement>().Where(c => c.Name.EndsWith("BurstHosts", StringComparison.Ordinal)).ToList())
-                {
-                    options.Children.Remove(host);
-                }
-                var two = TwoColumnPanel.Split(options);
-                foreach (var row in two.Children.OfType<FrameworkElement>().Where(r => r.Name is "GlowResetRow" or "BorderResetRow"))
+                continue;
+            }
+            // The Burst and Mini burst settings stack (hidden ones take no room) instead of sharing a line.
+            if (options.Children.OfType<Grid>().FirstOrDefault(c => c.Name.EndsWith("BurstHosts", StringComparison.Ordinal)) is { } hosts)
+            {
+                StackBurstHosts(hosts);
+            }
+            var two = TwoColumnPanel.Split(options);
+            foreach (var row in two.Children.OfType<FrameworkElement>())
+            {
+                if (row.Name is "GlowResetRow" or "BorderResetRow")
                 {
                     TwoColumnPanel.SetWithPrevious(row, true); // "Can reset mid-cooldown" stays under "When"
+                }
+                else if (Descendants(row).OfType<Slider>().Any(s => s.Name is "SGlowMilliseconds1" or "SGlowMilliseconds2" or "SBorderMilliseconds1" or "SBorderMilliseconds2"))
+                {
+                    TwoColumnPanel.SetStartsRight(row, true); // the length, strength and fade go on the right
                 }
             }
         }
@@ -352,5 +323,58 @@ public partial class SkillNotifierSettingsView
         button.SetResourceReference(BorderBrushProperty, selected ? "Theme.Accent" : "Theme.Line");
         button.Click += picked ? (_, _) => Select(skill) : OnPickSlotClick;
         return button;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var deeper in Descendants(child))
+            {
+                yield return deeper;
+            }
+        }
+    }
+
+    /// <summary>The two burst boxes one under the other, each taking room only while it shows.</summary>
+    private static void StackBurstHosts(Grid hosts)
+    {
+        hosts.ColumnDefinitions.Clear();
+        hosts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        hosts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var inBurst = new[] { "BorderInBurst", "BorderInMiniBurst" };
+        var boxes = hosts.Children.OfType<ContentControl>().ToList();
+        for (var i = 0; i < boxes.Count && i < 2; i++)
+        {
+            var box = boxes[i];
+            Grid.SetRow(box, i);
+            Grid.SetColumn(box, 0);
+            box.Margin = new Thickness(0);
+            var shown = new Style(typeof(ContentControl));
+            shown.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+            var when = new DataTrigger { Binding = new System.Windows.Data.Binding(inBurst[i]), Value = true };
+            when.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
+            shown.Triggers.Add(when);
+            box.Style = shown;
+        }
+    }
+
+    /// <summary>The tabs sit side by side, each name right beside its on/off box.</summary>
+    internal static void TightTabs(StackPanel stack)
+    {
+        foreach (var child in stack.Children.OfType<FrameworkElement>())
+        {
+            child.Margin = new Thickness(0, 0, 8, 0);
+            if (child is Grid tab)
+            {
+                tab.ColumnDefinitions[0].Width = GridLength.Auto;
+                foreach (var radio in tab.Children.OfType<RadioButton>())
+                {
+                    radio.Padding = new Thickness(2, 0, 4, 0);
+                    radio.Margin = new Thickness(2, 0, 0, 0);
+                }
+            }
+        }
     }
 }

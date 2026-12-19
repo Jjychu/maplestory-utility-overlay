@@ -30,6 +30,14 @@ internal sealed class TwoColumnPanel : Panel
 
     public static void SetWithPrevious(DependencyObject element, bool value) => element.SetValue(WithPreviousProperty, value);
 
+    /// <summary>A child that starts the second column of its block (the settings that go on the right).</summary>
+    public static readonly DependencyProperty StartsRightProperty =
+        DependencyProperty.RegisterAttached("StartsRight", typeof(bool), typeof(TwoColumnPanel), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
+
+    public static bool GetStartsRight(DependencyObject element) => (bool)element.GetValue(StartsRightProperty);
+
+    public static void SetStartsRight(DependencyObject element, bool value) => element.SetValue(StartsRightProperty, value);
+
     /// <summary>Moves a stack's rows into a two column panel inside it, so its own visibility and bindings stay as they were.</summary>
     public static TwoColumnPanel Split(StackPanel stack)
     {
@@ -41,20 +49,84 @@ internal sealed class TwoColumnPanel : Panel
         }
         stack.Children.Add(two);
 
-        // A row with a short slider (a speed beside a style or motion) is too cramped in half the width: it gets the whole width and a usable slider.
-        foreach (UIElement row in two.Children)
+        // A speed slider beside a style or motion is too cramped in half the width: the row wraps (the speed under the style)
+        // and the slider gets a usable length.
+        foreach (var row in two.Children.Cast<UIElement>().ToList())
         {
-            var cramped = Sliders(row).Where(slider => !double.IsNaN(slider.Width) && slider.Width <= 70).ToList();
-            if (cramped.Count > 0)
+            var cramped = Sliders(row).Where(IsSpeedSlider).ToList();
+            foreach (var slider in cramped)
             {
-                SetFullWidth(row, true);
-                foreach (var slider in cramped)
-                {
-                    slider.Width = 140;
-                }
+                slider.Width = 120;
+                Wrap(row, slider, two);
             }
         }
         return two;
+    }
+
+    private static bool IsSpeedSlider(Slider slider) =>
+        (!double.IsNaN(slider.Width) && slider.Width <= 70) || slider.Name.StartsWith("GlowSpeed", StringComparison.Ordinal);
+
+    // Turns the rows that hold a speed slider into wrapping rows.
+    private static void Wrap(UIElement row, Slider slider, TwoColumnPanel two)
+    {
+        var immediate = LogicalTreeHelper.GetParent(slider);
+        var chain = new List<DependencyObject>();
+        for (var node = LogicalTreeHelper.GetParent(immediate); node is not null; node = LogicalTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, two))
+            {
+                break; // never above the panel (the row may already have been replaced by an earlier slider)
+            }
+            chain.Add(node);
+            if (ReferenceEquals(node, row))
+            {
+                break;
+            }
+        }
+        foreach (var node in chain)
+        {
+            if (node is not Panel panel || panel.Parent is not Panel holder)
+            {
+                continue;
+            }
+            var wrappable = node switch
+            {
+                StackPanel { Orientation: Orientation.Horizontal, Style: null } => true,
+                Grid or DockPanel => panel.Children.Count >= 3
+                    && panel.Children.Cast<UIElement>().All(c => DockPanel.GetDock(c) != Dock.Right),
+                _ => false,
+            };
+            if (!wrappable)
+            {
+                continue;
+            }
+            var wrapped = Replace(holder, panel);
+            if (wrapped.Children.OfType<TextBlock>().FirstOrDefault() is { } label && double.IsNaN(label.Width))
+            {
+                label.Width = 64;
+            }
+        }
+    }
+
+    private static WrapPanel Replace(Panel holder, Panel old)
+    {
+        var wrap = new WrapPanel
+        {
+            Margin = old.Margin,
+            VerticalAlignment = old.VerticalAlignment,
+            HorizontalAlignment = old.HorizontalAlignment,
+            ToolTip = old.ToolTip,
+        };
+        DockPanel.SetDock(wrap, DockPanel.GetDock(old));
+        foreach (UIElement child in old.Children.Cast<UIElement>().ToList())
+        {
+            old.Children.Remove(child);
+            wrap.Children.Add(child);
+        }
+        var at = holder.Children.IndexOf(old);
+        holder.Children.RemoveAt(at);
+        holder.Children.Insert(at, wrap);
+        return wrap;
     }
 
     private static IEnumerable<Slider> Sliders(DependencyObject parent)
@@ -95,7 +167,8 @@ internal sealed class TwoColumnPanel : Panel
             var total = heights.Sum();
             double best = double.MaxValue, before = 0;
             var split = 0;
-            for (var k = 0; k <= block.Count; k++)
+            var forced = block.FindIndex(1, c => GetStartsRight(c));
+            for (var k = 0; k <= block.Count && forced < 0; k++)
             {
                 var allowed = k == 0 || k == block.Count || !GetWithPrevious(block[k]);
                 var tallest = Math.Max(before, total - before);
@@ -108,6 +181,12 @@ internal sealed class TwoColumnPanel : Panel
                 {
                     before += heights[k];
                 }
+            }
+            if (forced >= 0)
+            {
+                split = forced;
+                before = heights.Take(forced).Sum();
+                best = Math.Max(before, total - before);
             }
             for (var i = 0; i < block.Count; i++)
             {

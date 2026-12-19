@@ -165,9 +165,11 @@ public partial class SettingsWindow : Window
         {
             return;
         }
-        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), ToolTip = "This feature on or off" };
+        // 18 px high, centred on the title's own line whatever size the page gives its title.
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Top, Height = 18, Margin = new Thickness(12, 0, 0, 0), ToolTip = "This feature on or off" };
+        title.SizeChanged += (_, e) => box.Margin = new Thickness(12, Math.Max(0, Math.Round((e.NewSize.Height - 18) / 2)), 0, 0);
         box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new System.Windows.Data.Binding(nameof(PageSwitch.IsOn)) { Source = pageSwitch, Mode = System.Windows.Data.BindingMode.TwoWay });
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Tag = PageSwitchRowTag, Margin = title.Margin };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Tag = PageSwitchRowTag, Margin = title.Margin, VerticalAlignment = VerticalAlignment.Top };
         DockPanel.SetDock(row, DockPanel.GetDock(title));
         var at = parent.Children.IndexOf(title);
         title.Margin = new Thickness(0);

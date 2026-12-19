@@ -28,12 +28,12 @@ public partial class SummonSettingsView
 
         var list = (Panel)SummonList.Parent;
         ListColumn.Width = GridLength.Auto;
-        list.Margin = new Thickness(0, 0, 12, 0);
+        list.Margin = new Thickness(0);
         var column = new Border
         {
             BorderThickness = new Thickness(0, 0, 1, 0),
             Padding = new Thickness(0, 0, 4, 0),
-            Margin = new Thickness(0, 0, 0, 0),
+            Margin = new Thickness(0, 0, 12, 0),
         };
         column.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         var grid = ListAndEditor;
@@ -148,10 +148,24 @@ public partial class SummonSettingsView
         tabs.BorderThickness = new Thickness(0, 0, 0, 1);
         tabs.Padding = new Thickness(0, 0, 0, 6);
         stack.Orientation = Orientation.Horizontal;
+        TightTabs(stack);
+        pages.Margin = new Thickness(0, 10, 0, 0);
+    }
+
+    private static void TightTabs(StackPanel stack)
+    {
         foreach (var child in stack.Children.OfType<FrameworkElement>())
         {
-            child.Margin = new Thickness(0, 0, 10, 0);
+            child.Margin = new Thickness(0, 0, 8, 0);
+            if (child is Grid tab)
+            {
+                tab.ColumnDefinitions[0].Width = GridLength.Auto;
+                foreach (var radio in tab.Children.OfType<RadioButton>())
+                {
+                    radio.Padding = new Thickness(2, 0, 4, 0);
+                    radio.Margin = new Thickness(2, 0, 0, 0);
+                }
+            }
         }
-        pages.Margin = new Thickness(0, 10, 0, 0);
     }
 }

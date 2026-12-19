@@ -29,7 +29,7 @@ internal sealed class BurstOptionsView : StackPanel
     private bool _filling;
 
     public BurstOptionsView(
-        string title, BurstSettings burst, string iconId, ITemplateImages? icons, IAppActions actions)
+        string title, BurstSettings burst, string iconId, ITemplateImages? icons, IAppActions actions, bool compact = false)
     {
         (_burst, _iconId, _icons, _actions) = (burst, iconId, icons, actions);
         Margin = new Thickness(0, 4, 0, 4);
@@ -81,6 +81,21 @@ internal sealed class BurstOptionsView : StackPanel
         _state.ToolTip = "No picture of this buff icon yet, so the app can't tell when this burst starts";
         _iconRow.Children.Add(_state);
         _iconRow.Children.Add(_lasts);
+        if (compact)
+        {
+            // Smaller: the calibrate button and how long it lasts share one line.
+            _iconRow.RowDefinitions.RemoveAt(1);
+            _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetRow(_lasts, 0);
+            Grid.SetColumn(_lasts, 2);
+            _lasts.Margin = new Thickness(6, 0, 0, 0);
+            _lasts.MinWidth = 96;
+            _lasts.HorizontalAlignment = HorizontalAlignment.Right;
+            _calibrate.Margin = new Thickness(0);
+            Margin = new Thickness(0, 2, 0, 2);
+            _iconRow.Margin = new Thickness(0, 2, 0, 0);
+            _timeRow.Margin = new Thickness(0, 2, 0, 0);
+        }
         Children.Add(_iconRow);
 
         var seconds = new TextBlock { Width = 46, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };

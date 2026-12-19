@@ -1494,7 +1494,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             host.Content = new BurstOptionsView(
                 mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
-                BurstSettings.IconId(_character, mini), _icons, _actions);
+                BurstSettings.IconId(_character, mini), _icons, _actions, _actions.CompactLayout);
         }
     }
 
