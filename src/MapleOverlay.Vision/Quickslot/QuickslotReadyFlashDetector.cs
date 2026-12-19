@@ -123,7 +123,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
     // Only for cells that hold two skills (see WatchedQuickslotCell.Looks); a cell with one skill has no entry.
     private readonly Dictionary<string, QuickslotLookMatcher> _matchers = new(StringComparer.Ordinal);
-    private readonly QuickslotCoverGuard _guard = new();
+    private readonly QuickslotCoverGuard _guard;
     private readonly QuickslotFadeGuard _fade = new();
     private QuickslotWatchConfig? _config;
     private IReadOnlyList<QuickslotBox> _barCells = [];
@@ -138,8 +138,10 @@ public sealed class QuickslotReadyFlashDetector : IDetector
     /// <param name="source">The cells to watch.</param>
     /// <param name="bar">Tells whether the bar is showing at all and when it comes back; null always counts it as showing.</param>
     /// <param name="fight">Tells when a boss fight starts, to look at every cell then; null never looks.</param>
-    public QuickslotReadyFlashDetector(IQuickslotWatchSource source, QuickslotBarDetector? bar = null, BossFightTracker? fight = null)
+    public QuickslotReadyFlashDetector(IQuickslotWatchSource source, QuickslotBarDetector? bar = null, BossFightTracker? fight = null,
+        ReadRate? rate = null)
     {
+        _guard = new QuickslotCoverGuard(rate: rate);
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _bar = bar;
         _fight = fight;

@@ -23,7 +23,7 @@ public sealed class BossHpBarDetector : IDetector
     private readonly BossFightTracker _tracker;
     private readonly QuickslotBox[] _barCells;
     // A cutscene can be long; a bar hidden this long is taken as rearranged instead, so a fight can still end.
-    private readonly QuickslotCoverGuard _guard = new(UiHiddenGiveUpAfter);
+    private readonly QuickslotCoverGuard _guard;
     private readonly IReadOnlyList<ClientRect> _regions;
     private volatile Seen? _last;
     private volatile bool _uiHidden;
@@ -34,8 +34,10 @@ public sealed class BossHpBarDetector : IDetector
     /// <param name="barCells">Every cell of the quickslot bar, to tell a hidden UI; none to always count it as showing.</param>
     /// <param name="tracker">The app's fight state, kept across rebuilt detectors; a new one if null.</param>
     public BossHpBarDetector(
-        int clientWidth, int clientHeight, double scale, IEnumerable<QuickslotBox>? barCells = null, BossFightTracker? tracker = null)
+        int clientWidth, int clientHeight, double scale, IEnumerable<QuickslotBox>? barCells = null, BossFightTracker? tracker = null,
+        ReadRate? rate = null)
     {
+        _guard = new QuickslotCoverGuard(UiHiddenGiveUpAfter, rate);
         _finder = new BossBarFinder(clientWidth, clientHeight, scale);
         _tracker = tracker ?? new BossFightTracker();
         _barCells = [.. barCells ?? []];

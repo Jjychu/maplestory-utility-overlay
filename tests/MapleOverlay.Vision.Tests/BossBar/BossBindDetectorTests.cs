@@ -69,6 +69,36 @@ public class BossBindDetectorTests
         Assert.False(detector.BindShowing);
     }
 
+    [Theory]
+    [InlineData(30, 8, true)]   // 8 frames at 30 fps is 0.27 s: inside the 0.4 s grace, still showing
+    [InlineData(30, 14, false)] // 14 frames is 0.47 s: ended
+    [InlineData(8, 2, true)]    // at 8 fps the grace is 3 frames (0.375 s)
+    [InlineData(8, 4, false)]
+    [InlineData(15, 5, true)]
+    [InlineData(15, 7, false)]
+    public void The_grace_before_an_icon_is_called_gone_is_the_same_time_at_any_read_rate(int fps, int goneFrames, bool stillShowing)
+    {
+        var frame = GoldenFrames.Load(Bar720);
+        var boss = new BossHpBarDetector(frame.Width, frame.Height, 1);
+        var (icon, size) = Icon(1, null);
+        var bind = new BossBindDetector(boss, frame.Width, frame.Height, 1, size, size, icon, new ReadRate(fps));
+        var events = new RecordingPublisher();
+        var dt = 1.0 / fps;
+        var t = 0.0;
+        for (var i = 0; i < 2 * fps; i++, t += dt)
+        {
+            Run(boss, bind, WithIcon(Bar720, 1, 20, t), events);
+        }
+        Assert.True(bind.BindShowing);
+
+        for (var i = 0; i < goneFrames; i++, t += dt)
+        {
+            Run(boss, bind, GoldenFrames.Load(Bar720, TimeSpan.FromSeconds(t)), events);
+        }
+
+        Assert.Equal(stillShowing, bind.BindShowing);
+    }
+
     [Fact]
     public void Nothing_is_looked_for_without_a_boss_bar()
     {

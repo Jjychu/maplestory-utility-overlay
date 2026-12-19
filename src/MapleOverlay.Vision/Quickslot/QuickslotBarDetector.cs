@@ -32,6 +32,7 @@ public sealed class QuickslotBarDetector : IDetector
     /// <summary>How long the bar must be missing before it is called gone.</summary>
     public static readonly TimeSpan GoneAfter = TimeSpan.FromSeconds(0.5);
 
+    private readonly ReadRate? _rate;
     private readonly QuickslotBox[] _cells;
     private readonly int _width;
     private readonly int _height;
@@ -48,8 +49,11 @@ public sealed class QuickslotBarDetector : IDetector
     /// <param name="clientHeight">The game area's height.</param>
     /// <param name="barCells">Every cell of the quickslot bar; none to always count the bar as showing.</param>
     /// <param name="tracker">The app's bar state, kept across rebuilt detectors; a new one if null.</param>
-    public QuickslotBarDetector(int clientWidth, int clientHeight, IEnumerable<QuickslotBox>? barCells, QuickslotBarTracker? tracker = null)
+    /// <param name="rate">The read rate, which <see cref="SettleFrames"/> follows (a span of time); null: 15 fps.</param>
+    public QuickslotBarDetector(int clientWidth, int clientHeight, IEnumerable<QuickslotBox>? barCells, QuickslotBarTracker? tracker = null,
+        ReadRate? rate = null)
     {
+        _rate = rate;
         _width = clientWidth;
         _height = clientHeight;
         _cells = [.. barCells ?? []];
@@ -131,7 +135,7 @@ public sealed class QuickslotBarDetector : IDetector
         if (count >= MinIcons)
         {
             _goneSince = null;
-            if (!Tracker.Visible && ++_shownFrames >= SettleFrames)
+            if (!Tracker.Visible && ++_shownFrames >= ReadRate.Scale(_rate, SettleFrames))
             {
                 Tracker.SetVisible(true);
             }

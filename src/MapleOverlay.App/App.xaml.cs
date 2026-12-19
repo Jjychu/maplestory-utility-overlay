@@ -139,7 +139,8 @@ public partial class App : Application
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
             () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current,
-            weakMatch: OnScaledIconWeak);
+            weakMatch: OnScaledIconWeak,
+            rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()));
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
@@ -377,7 +378,9 @@ public partial class App : Application
             Switch = new PageSwitch(
                 () => _overlay!.IsEnabled(page.ModuleId!), on => _overlay!.SetModuleEnabled(page.ModuleId!, on)),
         });
-        var detection = new SettingsPage("Detection", new DetectionView(() => _pipeline!.Controller.StatusText))
+        var detection = new SettingsPage("Detection", new DetectionView(
+            () => _pipeline!.Controller.StatusText,
+            new ReadRateSettingsView(Settings!.Global(ReadRateSettings.SectionKey), s => _pipeline!.SetRates(s)), AppTheme.IsCompact))
         {
             Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
         };

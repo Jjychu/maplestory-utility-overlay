@@ -364,6 +364,9 @@
             </Popup>
         </WrapPanel>
 
+        <TextBlock x:Name="BuffHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Works for any buff with a countdown number on the buff bar, not only summons: add it here and box its icon." />
+
         <Grid x:Name="ListAndEditor">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="ListColumn" Width="160" />
@@ -372,7 +375,8 @@
             <StackPanel Margin="0,0,10,0">
                 <StackPanel x:Name="SummonList" />
                 <Button x:Name="AddButton" Content="+ Add class summon" Style="{DynamicResource Primary}" Margin="0,4,0,0"
-                        Click="OnAddClick" />
+                        Click="OnAddClick"
+                        ToolTip="Add a class summon, or any other buff that shows a countdown number on its buff bar icon. Buffs with no number can't be timed." />
                 <Button x:Name="CalibrateButton" Content="Calibrate the icons" Margin="0,6,0,0" Click="OnCalibrateClick"
                         ToolTip="Opens calibration at the summon icons. Take them while the summons are out." />
             </StackPanel>
