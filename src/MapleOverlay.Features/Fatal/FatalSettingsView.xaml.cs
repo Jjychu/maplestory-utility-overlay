@@ -47,6 +47,10 @@ public partial class FatalSettingsView : UserControl
             _modes[option.Mode] = choice;
             ModeChoices.Children.Add(choice);
         }
+        if (context?.Actions.CompactLayout == true)
+        {
+            ApplyCompact();
+        }
         DataContextChanged += (_, e) =>
         {
             Watch(e.OldValue as FatalSettings, false);
@@ -146,7 +150,7 @@ public partial class FatalSettingsView : UserControl
         return times;
     }
 
-    private static string TimeName(int seconds) => seconds == 0 ? "at 0" : $"{seconds} s before";
+    private static string TimeName(int seconds) => seconds == 0 ? "At 0" : $"{seconds} s before";
 
     private void ShowTimes(FatalSettings settings)
     {

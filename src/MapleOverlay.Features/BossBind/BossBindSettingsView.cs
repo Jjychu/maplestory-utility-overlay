@@ -30,6 +30,19 @@ public sealed class BossBindSettingsView : UserControl
     private readonly Dictionary<string, CheckBox> _switches = [];
     private readonly ContentControl _soundHost = new();
     private readonly ContentControl _glowHost = new();
+    private readonly ContentControl _tickHost = new() { Margin = new Thickness(0, 4, 0, 0), Focusable = false };
+    private readonly CheckBox _tickBox = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Slider _countdown = new()
+    {
+        Minimum = 0, Maximum = BossBindSettings.MaxCountdownSeconds, TickFrequency = 1, IsSnapToTickEnabled = true,
+        SmallChange = 1, LargeChange = 5, VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly TextBlock _countdownText = new() { Width = 60, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _bannerOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
+    private readonly TextBlock _soundOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
+    private readonly TextBlock _glowOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
+    private readonly StackPanel _bannerBody = new();
+    private readonly Dictionary<string, UIElement> _pages = [];
     private int? _editing;
     private bool _filling;
 
@@ -111,21 +124,69 @@ public sealed class BossBindSettingsView : UserControl
             Text = "Alerts when the boss's bind is almost off",
             FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8),
         });
-        body.Children.Add(new TextBlock { Text = "Times", Margin = new Thickness(0, 0, 0, 4) });
-        body.Children.Add(_tags);
         _slider.ValueChanged += OnSliderChanged;
         DockPanel.SetDock(_sliderText, Dock.Right);
         _editor.Children.Add(_sliderText);
         _editor.Children.Add(_slider);
-        body.Children.Add(_editor);
 
-        body.Children.Add(Row("banner", "Banner", on => _settings.ShowBanner = on, "A banner with the time left (move it in Edit layout, style it on the Banners page)"));
-        body.Children.Add(Row("sound", "Sound", on => _settings.PlaySound = on, "A sound at each time"));
+        // The times first, then one tab for each alert with its own box: banner, sound and screen glow.
+        var timesPage = new StackPanel();
+        timesPage.Children.Add(new TextBlock { Text = "Times", Margin = new Thickness(0, 0, 0, 4) });
+        timesPage.Children.Add(_tags);
+        timesPage.Children.Add(_editor);
+        UIElement times = timesPage;
+
+        _countdown.ValueChanged += (_, e) =>
+        {
+            if (!_filling)
+            {
+                _settings.CountdownSeconds = (int)Math.Round(e.NewValue);
+            }
+        };
+        var countdownRow = new DockPanel
+        {
+            Margin = new Thickness(0, 0, 0, 8),
+            ToolTip = "For this long before the bind ends the banner counts down a second at a time. Off: no countdown.",
+        };
+        DockPanel.SetDock(_countdownText, Dock.Right);
+        countdownRow.Children.Add(new TextBlock { Text = "Countdown", Width = 76, VerticalAlignment = VerticalAlignment.Center });
+        countdownRow.Children.Add(_countdownText);
+        countdownRow.Children.Add(_countdown);
+        var muted = (Style)Application.Current.FindResource("Muted");
+        _bannerBody.Children.Add(countdownRow);
+        _bannerBody.Children.Add(new TextBlock
+        {
+            Text = "Move the banner in Edit layout, and style it on the Banners page.", Style = muted, TextWrapping = TextWrapping.Wrap,
+        });
+        _bannerOff.Style = muted;
+        _soundOff.Style = muted;
+        _glowOff.Style = muted;
+        var bannerPage = new StackPanel { Children = { _bannerOff, _bannerBody } };
+
         _soundHost.Margin = new Thickness(0, 0, 0, 4);
-        body.Children.Add(_soundHost);
-        body.Children.Add(Row("glow", "Screen glow", on => _settings.ScreenGlow = on, "A glow around the edges of the game screen at each time"));
+        _tickBox.SetResourceReference(StyleProperty, "FillBox");
+        _tickBox.Click += (_, _) => _settings.TickSound = _tickBox.IsChecked == true;
+        var tickRow = new DockPanel();
+        tickRow.Children.Add(_tickBox);
+        tickRow.Children.Add(new TextBlock { Text = "Tick at each second of the countdown", VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+        var tickSection = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        tickSection.Children.Add(new TextBlock { Text = "Countdown Tick", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        tickSection.Children.Add(tickRow);
+        tickSection.Children.Add(_tickHost);
+        var soundPage = new StackPanel { Children = { _soundOff, _soundHost, tickSection } };
+
         _glowHost.Margin = new Thickness(0, 0, 0, 4);
-        body.Children.Add(_glowHost);
+        var screenPage = new StackPanel { Children = { _glowOff, _glowHost } };
+
+        var tabs = new WrapPanel { Margin = new Thickness(0, 4, 0, 8) };
+        var pages = new Grid();
+        AddTab(tabs, pages, "times", "Times", null, times, null);
+        AddTab(tabs, pages, "banner", "Banner", "banner", bannerPage, on => _settings.ShowBanner = on);
+        AddTab(tabs, pages, "sound", "Sound", "sound", soundPage, on => _settings.PlaySound = on);
+        AddTab(tabs, pages, "glow", "Screen glow", "glow", screenPage, on => _settings.ScreenGlow = on);
+        body.Children.Add(tabs);
+        body.Children.Add(pages);
+        ShowPage("times");
 
         var test = new Button { Content = "Test", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         test.ToolTip = "Shows the alerts that are on, as if the bind were ending";
@@ -145,21 +206,42 @@ public sealed class BossBindSettingsView : UserControl
         page.Children.Add(card);
 
         _soundHost.Content = _context?.Alerts.CreateSoundOptions(_settings);
+        _tickHost.Content = _context?.Alerts.CreateSoundOptions(_settings.TickSoundOptions);
         _glowHost.Content = _context?.Alerts.CreateScreenGlowOptions(_settings, _settings);
         return page;
     }
 
-    private UIElement Row(string key, string label, Action<bool> set, string tip)
+    private void AddTab(WrapPanel tabs, Grid pages, string name, string text, string? switchKey, UIElement page, Action<bool>? set)
     {
-        var box = new CheckBox { ToolTip = tip, VerticalAlignment = VerticalAlignment.Center };
-        box.SetResourceReference(StyleProperty, "Switch");
-        box.Click += (_, _) => set(box.IsChecked == true);
-        _switches[key] = box;
-        DockPanel.SetDock(box, Dock.Right);
-        var row = new DockPanel { Margin = new Thickness(0, 8, 0, 4) };
-        row.Children.Add(box);
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-        return row;
+        var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 4) };
+        if (switchKey is not null && set is not null)
+        {
+            var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = $"{text} on or off" };
+            box.SetResourceReference(StyleProperty, "FillBox");
+            box.Click += (_, _) => set(box.IsChecked == true);
+            _switches[switchKey] = box;
+            item.Children.Add(box);
+        }
+        var tab = new RadioButton { Content = text, GroupName = "boss-bind-tab", Tag = name };
+        tab.SetResourceReference(StyleProperty, "AlertTab");
+        tab.Checked += (_, _) => ShowPage(name);
+        item.Children.Add(tab);
+        tabs.Children.Add(item);
+        page.Visibility = Visibility.Collapsed;
+        _pages[name] = page;
+        pages.Children.Add(page);
+        if (name == "times")
+        {
+            tab.IsChecked = true;
+        }
+    }
+
+    private void ShowPage(string name)
+    {
+        foreach (var (key, page) in _pages)
+        {
+            page.Visibility = key == name ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private static string TimeName(int seconds) => $"{seconds} s before";
@@ -173,8 +255,18 @@ public sealed class BossBindSettingsView : UserControl
         _switches["banner"].IsChecked = _settings.ShowBanner;
         _switches["sound"].IsChecked = _settings.PlaySound;
         _switches["glow"].IsChecked = _settings.ScreenGlow;
+        _bannerOff.Visibility = _settings.ShowBanner ? Visibility.Collapsed : Visibility.Visible;
+        _bannerBody.Visibility = _settings.ShowBanner ? Visibility.Visible : Visibility.Collapsed;
+        _soundOff.Visibility = _settings.PlaySound ? Visibility.Collapsed : Visibility.Visible;
+        _glowOff.Visibility = _settings.ScreenGlow ? Visibility.Collapsed : Visibility.Visible;
         _soundHost.Visibility = _settings.PlaySound && _soundHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         _glowHost.Visibility = _settings.ScreenGlow && _glowHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
+        _tickBox.IsChecked = _settings.TickSound;
+        _tickHost.Visibility = _settings.TickSound && _tickHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
+        _filling = true;
+        _countdown.Value = _settings.CountdownSeconds;
+        _filling = false;
+        _countdownText.Text = _settings.CountdownSeconds == 0 ? "Off" : $"{_settings.CountdownSeconds} s";
         ShowTags();
     }
 
