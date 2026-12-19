@@ -52,7 +52,7 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 The current version is a **beta, a candidate for the first stable release (1.0.0)**: some features may not work perfectly. Boss fight detection, the boss bind warning (checked at 720p only), scaling buff icons between resolutions and the new themes and Compact style are the least tested in game so far.
 
-1. From [MapleOverlay 1.0.0-beta.1](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.1), download `MapleOverlay-1.0.0-beta.1-win-x64.zip`.
+1. From [MapleOverlay 1.0.0-beta.2](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.2), download `MapleOverlay-1.0.0-beta.2-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
