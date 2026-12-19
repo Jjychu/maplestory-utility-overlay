@@ -27,10 +27,20 @@ public sealed class BossBindModule : IFeatureModule
     internal static readonly TimeSpan ReadOffset = TimeSpan.Zero;
 
     /// <summary>
-    /// The end alert comes with the icon going. If the time has run out by this long and the icon still shows (the
-    /// estimate was short, as the number is gone for the last seconds while the icon flashes), it comes then.
+    /// The end alert comes at the estimated end (the last number read plus its seconds), this much late by default
+    /// (<see cref="BossBindSettings.EndDelayMilliseconds"/>, set on the page; 0.1 s and then 0.3 s were early in game), or
+    /// with the icon going if that is first. It does not wait for the icon: the game keeps the icon, flashing, on screen
+    /// for 1 to 3 s after the bind has really ended (measured on the maintainer's 720p frames), and the number is gone for
+    /// the last second, so the icon going is the later and less exact sign. Was 1.5 s, which put the alert 1.5 s late.
     /// </summary>
-    internal static readonly TimeSpan EndGrace = TimeSpan.FromSeconds(1.5);
+    internal static readonly TimeSpan EndGrace = TimeSpan.FromMilliseconds(BossBindSettings.DefaultEndDelayMilliseconds);
+
+    /// <summary>
+    /// A number read that puts the end this much later than before is a bind that was extended (bound again while the
+    /// icon still showed): the warnings and the end alert are armed again, as for a new bind. Reads of the same bind
+    /// move the end by a frame or two only.
+    /// </summary>
+    internal static readonly TimeSpan ExtensionJump = TimeSpan.FromSeconds(1);
 
     private static readonly CalibrationRequirements Requirements = new(
         [],
@@ -141,7 +151,15 @@ public sealed class BossBindModule : IFeatureModule
             return;
         }
         var remaining = evt.Remaining;
-        _endsAt = evt.Timestamp + remaining + ReadOffset;
+        var endsAt = evt.Timestamp + remaining + ReadOffset;
+        if (_estimated && endsAt - _endsAt >= ExtensionJump)
+        {
+            // Extended: what already went off belongs to the old end. Warnings still ahead of the new one go off again.
+            _estimated = false;
+            _counted = null;
+            _fired.Clear();
+        }
+        _endsAt = endsAt;
         if (!_estimated)
         {
             // The first time left seen: a warning that was already past (a bind shorter than it) is skipped, not alerted late.
@@ -183,7 +201,7 @@ public sealed class BossBindModule : IFeatureModule
             // Inside the countdown the banner shows each second itself, so a warning's banner would be shown twice.
             Alert($"Boss bind ending in {due.Min()}s", banner: !InCountdown(due.Min()));
         }
-        if (left <= -EndGrace && _fired.Add(0) && Settings.AlertAtEnd)
+        if (left <= -TimeSpan.FromMilliseconds(Settings.EndDelayMilliseconds) && _fired.Add(0) && Settings.AlertAtEnd)
         {
             Alert("Boss bind ended");
         }
