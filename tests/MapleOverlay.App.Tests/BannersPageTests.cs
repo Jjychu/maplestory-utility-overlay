@@ -13,7 +13,7 @@ namespace MapleOverlay.App.Tests;
 public class BannersPageTests
 {
     [Fact]
-    public void Banners_page_holds_the_banner_card_open_with_its_buttons()
+    public void Banners_page_shows_the_banner_card_with_its_buttons()
     {
         StaThread.Run(() =>
         {
@@ -21,7 +21,8 @@ public class BannersPageTests
             var card = new BannerSettingsCard(settings, new FakeAlertServices(), () => { });
             var page = new BannersSettingsView(card);
 
-            Assert.Contains(card, page.Children.Cast<object>());
+            Assert.Equal(0, page.Shown);
+            Assert.Same(card, ((ContentControl)((Grid)page.Children[2]).Children[1]).Content);
             Assert.True(card.IsExpanded);
             Assert.NotNull(card.Reset);
             Assert.NotNull(card.Test);
