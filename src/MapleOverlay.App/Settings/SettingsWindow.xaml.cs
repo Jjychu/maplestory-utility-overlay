@@ -47,6 +47,7 @@ public partial class SettingsWindow : Window
             ShowPageSwitch();
         };
         PageList.Loaded += (_, _) => RefreshDetection();
+        LayoutUpdated += (_, _) => PositionPageSwitch();
         // The page's margin on the right matches the left whether or not the (10 px) scroll bar takes some of it.
         PageScroller.ScrollChanged += (_, _) =>
         {
@@ -150,10 +151,52 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Compact: a page with an on/off switch shows it in its top right corner.</summary>
-    private void ShowPageSwitch() =>
+    private void ShowPageSwitch()
+    {
         PageSwitchBox.Visibility = AppTheme.IsCompact && PageList.SelectedItem is SettingsPage { Switch: not null }
             ? Visibility.Visible
             : Visibility.Collapsed;
+        PositionPageSwitch();
+    }
+
+    /// <summary>The box sits just right of the page's title, wherever the page puts it.</summary>
+    private void PositionPageSwitch()
+    {
+        if (PageSwitchBox.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        var style = TryFindResource("PageTitle");
+        var title = Descendants(PageHost).OfType<TextBlock>().FirstOrDefault(t => ReferenceEquals(t.Style, style) && t.IsVisible);
+        if (title is null || !title.IsLoaded)
+        {
+            return;
+        }
+        // The title's box can be wider than its words, so the width of the words is measured.
+        var words = new System.Windows.Media.FormattedText(
+            title.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection,
+            new System.Windows.Media.Typeface(title.FontFamily, title.FontStyle, title.FontWeight, title.FontStretch),
+            title.FontSize, System.Windows.Media.Brushes.Black, System.Windows.Media.VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var at = title.TransformToAncestor((System.Windows.Media.Visual)PageSwitchBox.Parent).Transform(new Point(words.WidthIncludingTrailingWhitespace, 0));
+        var margin = new Thickness(Math.Round(at.X) + 12, Math.Round(at.Y + (title.ActualHeight - 18) / 2), 0, 0);
+        if (PageSwitchBox.Margin != margin)
+        {
+            PageSwitchBox.Margin = margin;
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var deeper in Descendants(child))
+            {
+                yield return deeper;
+            }
+        }
+    }
 
     /// <summary>Detection was switched on or off: the features are greyed out (still editable) while it is off.</summary>
     internal void RefreshDetection()

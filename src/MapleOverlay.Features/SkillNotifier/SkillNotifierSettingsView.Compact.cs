@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using MapleOverlay.Core;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
@@ -145,6 +146,21 @@ public partial class SkillNotifierSettingsView
         {
             child.Margin = new Thickness(0, 0, 10, 0);
         }
+        // An alert's option rows go in two columns, so even the Screen glow tab fits.
+        foreach (var name in new[] { "GlowOptions", "GlowEarlyLook", "BorderOptions", "BorderEarlyLook" })
+        {
+            if (LogicalTreeHelper.FindLogicalNode(detail, name) is StackPanel options)
+            {
+                var two = new TwoColumnPanel();
+                foreach (var row in options.Children.Cast<UIElement>().ToList())
+                {
+                    options.Children.Remove(row);
+                    two.Children.Add(row);
+                }
+                options.Children.Add(two);
+            }
+        }
+
         // The tabs and the buttons below stay in view; a long tab (Screen glow) scrolls inside its own area.
         grid.Children.Remove(pages);
         pages.Margin = new Thickness(0);

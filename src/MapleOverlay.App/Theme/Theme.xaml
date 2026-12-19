@@ -85,6 +85,7 @@
     <Style x:Key="RailItemCollapsed" TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
         <Setter Property="ToolTip" Value="{Binding Title}" />
+        <Setter Property="ToolTipService.Placement" Value="Right" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
