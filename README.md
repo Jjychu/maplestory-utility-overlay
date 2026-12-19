@@ -27,7 +27,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Expanded UI:** if you drag the game window bigger than the game's resolution, you draw the game area once and everything lines up with it.
 - **Alternative looks:** a skill whose icon changes on the same slot (an upgrade or a stance) can have a second look with its own banner, sound, glow colours and screen glow; the one showing when the slot comes ready alerts. Add it with **+ Alt skill** on the Skill notifier page.
 - **Edit layout:** drag and resize the widgets and the alert banners where you want them.
-- **Banners page:** one page under **App > Banners** holds the banner settings (position, time, how banners stack and repeat, with Test and Reset) separately for skills, summons and Burst / Mini burst. Each has its own placeholder in edit layout, and so do the Boss bind and character detection banners.
+- **Banners page:** one page under **App > Banners** holds the banner settings (position, time, how banners stack and repeat, with Test and Reset) separately for skills, summons, Burst / Mini burst and Boss bind (1.5 s by default). Each has its own placeholder in edit layout, and so does the character detection banner.
 - **Looks:** a UI theme (Dark, Light or Warm) and a UI style (Normal or Compact), under **General > Appearance**.
 
 <p align="center">

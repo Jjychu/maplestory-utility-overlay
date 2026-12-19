@@ -7,7 +7,8 @@ Record the result of each line (pass / fail / notes), and note the game size and
 ## Setup
 
 - [ ] Boss Bind is listed in the Features group, directly under Summons, with its own switch.
-- [ ] Edit layout shows a "Boss bind banner" placeholder; drag it, and the alert banner appears there.
+- [ ] Edit layout shows a "Boss bind banner" placeholder; drag it, and the alert banner appears there (the card on App > Banners then shows Custom).
+- [ ] App > Banners has a "Boss bind" card: its time starts at 1.5 s, and the banner stays that long; Test shows a banner, changing position, time and "when several banners show" takes effect at once, and Reset banner puts them back (1.5 s, top centre, On top).
 
 - [ ] Boss Bind starts off in the sidebar. Turn it on: Home or the calibration checklist asks for the **Bind icon**.
 - [ ] Calibrate: while you have the boss bound, box the bind icon under the boss HP bar (leave the number out of the box or not; note which works). The icon is saved and the page's "isn't calibrated" warning goes away.

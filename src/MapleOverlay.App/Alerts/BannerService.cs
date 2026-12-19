@@ -38,7 +38,7 @@ internal enum BannerKind
     /// <summary>The character detection note: no settings of its own, fixed time and look.</summary>
     Character,
 
-    /// <summary>The boss bind warning: its own spot (edit layout), fixed time and look, no settings.</summary>
+    /// <summary>The boss bind warning: its own card on the Banners page (spot, time, how banners combine); 1.5 s by default.</summary>
     BossBind,
 }
 
@@ -65,7 +65,8 @@ internal sealed class BannerService : IBannerService, IDisposable
     {
         BannerKind.Burst => s.BurstBanner.Combine,
         BannerKind.Summon => s.SummonBanner.Combine,
-        BannerKind.Character or BannerKind.BossBind => BannerCombine.OnTop,
+        BannerKind.BossBind => s.BossBindBanner.Combine,
+        BannerKind.Character => BannerCombine.OnTop,
         _ => s.BannerCombine,
     };
 
@@ -73,7 +74,8 @@ internal sealed class BannerService : IBannerService, IDisposable
     {
         BannerKind.Burst => s.BurstBanner.Seconds,
         BannerKind.Summon => s.SummonBanner.Seconds,
-        BannerKind.Character or BannerKind.BossBind => CharacterSeconds,
+        BannerKind.BossBind => s.BossBindBanner.Seconds,
+        BannerKind.Character => CharacterSeconds,
         _ => s.BannerSeconds,
     };
 
