@@ -521,7 +521,7 @@ public class SummonTimersModuleTests
         Enable(Janus);
         Find(Janus).EndsWithIcon = true;
         Find(Janus).WarnSeconds = 2;
-        AddWarnings(Janus, -5);
+        AddWarnings(Janus, 0, -5);
 
         Read(Janus, 6, 5);
         for (var i = 0; i < 30; i++)
@@ -536,7 +536,7 @@ public class SummonTimersModuleTests
             Wait(1);
         }
 
-        Assert.Equal(["Janus ending in 2s", "Janus ended 5s ago"], _alerts.Banners);
+        Assert.Equal(["Janus ending in 2s", "Janus has ended", "Janus ended 5s ago"], _alerts.Banners);
     }
 
     [Fact]

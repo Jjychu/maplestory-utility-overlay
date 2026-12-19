@@ -336,6 +336,10 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             cast.Remaining = TimeSpan.Zero;
             cast.At = evt.Timestamp;
             cast.HoldAtEnd = false;
+            if (Settings.Find(evt.BuffId) is { Enabled: true } summon)
+            {
+                WarnIfDue(summon, cast, TimeSpan.Zero, evt.Timestamp);
+            }
         }
     }
 
@@ -625,6 +629,9 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         public bool HoldAtEnd { get; set; }
 
         /// <summary>The time left at <paramref name="now"/>, counted on from the last reading; below zero after the end.</summary>
-        public TimeSpan Left(TimeSpan now) => HoldAtEnd ? TimeSpan.FromTicks(Math.Max(0, (Remaining - (now - At)).Ticks)) : Remaining - (now - At);
+        public TimeSpan Left(TimeSpan now) => HoldAtEnd ? TimeSpan.FromTicks(Math.Max(HeldTicks, (Remaining - (now - At)).Ticks)) : Remaining - (now - At);
+
+        /// <summary>Held just above 0, so an "at 0" warning waits for the icon to go.</summary>
+        private const long HeldTicks = 1;
     }
 }
