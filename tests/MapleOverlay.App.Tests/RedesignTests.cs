@@ -278,7 +278,7 @@ public class RedesignedQuickMenuTests
         var entries = Build();
 
         Assert.Equal(
-            ["Main", "Detection", "Fatal Tracker", "Skill Notifier", "Summon Notifier", "Boss Bind", "Edit layout", "Calibrate", "Open MapleOverlay"],
+            ["Main", "Detection", "Fatal Tracker", "Skill Notifier", "Summon Notifier", "Boss Bind", "Edit layout", "Open MapleOverlay", "Calibrate"],
             entries.Select(e => e.Text));
         Assert.Equal([true, true, true, true, true], entries.Where(e => e.Group == QuickMenuContents.Toggles).Select(e => e.IsSwitch));
         Assert.False(entries.Single(e => e.Text == "Edit layout").IsSwitch);
