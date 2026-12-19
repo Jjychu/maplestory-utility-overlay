@@ -72,8 +72,8 @@ public class BossBindModuleTests
         Tick();
         Assert.Equal(["Boss bind ending in 3s"], _alerts.BossBindBanner.Banners);
 
-        // The icon still shows (the number is gone while it flashes): the end comes once the estimate is a little past.
-        _clock.AdvanceSeconds(1.6);
+        // The icon still shows (the game keeps it flashing after the bind ends): the end comes at the estimate, one tick on.
+        _clock.AdvanceSeconds(0.2);
         Tick();
         Assert.Equal(["Boss bind ending in 3s", "Boss bind ended"], _alerts.BossBindBanner.Banners);
 
@@ -84,22 +84,25 @@ public class BossBindModuleTests
     [Fact]
     public void The_number_going_before_the_end_does_not_alert_the_end_early()
     {
-        // The last number (2) is read, then the number is gone while the icon flashes: nothing alerts the end until the
-        // icon goes, or the estimate is well past.
+        // The last number (2) is read, then the number is gone while the icon flashes (its last second): nothing alerts the
+        // end before the estimated end, at which it comes, though the icon is still showing.
         Start(warn: [3]);
         Bind(remaining: 2); // ends 2 s on
         _clock.AdvanceSeconds(1);
         Tick();
         Assert.Empty(_alerts.BossBindBanner.Banners); // 3 is past at the first read: skipped, not alerted late
 
-        _clock.AdvanceSeconds(1.5); // 0.5 s past the estimate
-        Tick();
-        _clock.AdvanceSeconds(0.5); // 1 s past it
+        _clock.AdvanceSeconds(0.95); // the flash has started, 0.05 s before the end
         Tick();
         Assert.Empty(_alerts.BossBindBanner.Banners);
 
-        Publish(new BossBindEnded(_clock.Now));
+        _clock.AdvanceSeconds(0.2); // 0.15 s past the estimated end, the icon still showing
+        Tick();
         Assert.Equal(["Boss bind ended"], _alerts.BossBindBanner.Banners);
+
+        _clock.AdvanceSeconds(1.5); // the icon goes later: no second alert
+        Publish(new BossBindEnded(_clock.Now));
+        Assert.Single(_alerts.BossBindBanner.Banners);
     }
 
     [Fact]

@@ -27,10 +27,12 @@ public sealed class BossBindModule : IFeatureModule
     internal static readonly TimeSpan ReadOffset = TimeSpan.Zero;
 
     /// <summary>
-    /// The end alert comes with the icon going. If the time has run out by this long and the icon still shows (the
-    /// estimate was short, as the number is gone for the last seconds while the icon flashes), it comes then.
+    /// The end alert comes at the estimated end (the last number read plus its seconds), this much late for one tick, or
+    /// with the icon going if that is first. It does not wait for the icon: the game keeps the icon, flashing, on screen
+    /// for 1 to 3 s after the bind has really ended (measured on the maintainer's 720p frames), and the number is gone for
+    /// the last second, so the icon going is the later and less exact sign. Was 1.5 s, which put the alert 1.5 s late.
     /// </summary>
-    internal static readonly TimeSpan EndGrace = TimeSpan.FromSeconds(1.5);
+    internal static readonly TimeSpan EndGrace = TimeSpan.FromSeconds(0.1);
 
     private static readonly CalibrationRequirements Requirements = new(
         [],
