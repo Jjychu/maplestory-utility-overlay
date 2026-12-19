@@ -141,6 +141,34 @@ public partial class SkillNotifierSettingsView
                 picture.Margin = new Thickness(0, 0, 12, 0);
             }
         }
+        // The glow preview sits under the on/off switch at the top right, shown while the Glow tab is open.
+        if (LogicalTreeHelper.FindLogicalNode(detail, "NameText") is TextBlock headName
+            && Ancestors(headName).OfType<DockPanel>().FirstOrDefault() is { } header
+            && Descendants(detail).OfType<Border>().FirstOrDefault(b => b is { Width: 64, Height: 64, ClipToBounds: true }) is { } preview
+            && preview.Parent is Panel previewParent)
+        {
+            var rights = header.Children.Cast<UIElement>().Where(c => DockPanel.GetDock(c) == Dock.Right).ToList();
+            var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            foreach (var right in rights)
+            {
+                header.Children.Remove(right);
+            }
+            for (var i = rights.Count - 1; i >= 0; i--)
+            {
+                line.Children.Add(rights[i]);
+            }
+            previewParent.Children.Remove(preview);
+            preview.Margin = new Thickness(0, 6, 0, 0);
+            preview.HorizontalAlignment = HorizontalAlignment.Right;
+            preview.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding("IsChecked")
+            {
+                ElementName = "GlowTab",
+                Converter = new BooleanToVisibilityConverter(),
+            });
+            var column = new StackPanel { Children = { line, preview } };
+            DockPanel.SetDock(column, Dock.Right);
+            header.Children.Insert(0, column);
+        }
         // The Undo, Reset and Remove buttons form a bar along the bottom of the box, Remove at the right.
         if (detail is Border { Child: StackPanel content }
             && LogicalTreeHelper.FindLogicalNode(detail, "RemoveButton") is Button remove
@@ -199,7 +227,7 @@ public partial class SkillNotifierSettingsView
                 }
             }
             TwoColumnPanel.LookThenTiming(two);
-            TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions");
+            TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions", "Only during");
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "BannerPanel") is StackPanel banner)
         {
@@ -363,26 +391,40 @@ public partial class SkillNotifierSettingsView
         return button;
     }
 
-    /// <summary>The two burst boxes one under the other, each taking room only while it shows.</summary>
+    /// <summary>The two burst lines one under the other, always shown; each line's tick box replaces the "Only during" chips.</summary>
     private static void StackBurstHosts(Grid hosts)
     {
+        hosts.Style = null;
+        hosts.Visibility = Visibility.Visible;
         hosts.ColumnDefinitions.Clear();
         hosts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         hosts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var inBurst = new[] { "BorderInBurst", "BorderInMiniBurst" };
         var boxes = hosts.Children.OfType<ContentControl>().ToList();
         for (var i = 0; i < boxes.Count && i < 2; i++)
         {
-            var box = boxes[i];
-            Grid.SetRow(box, i);
-            Grid.SetColumn(box, 0);
-            box.Margin = new Thickness(0);
-            var shown = new Style(typeof(ContentControl));
-            shown.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
-            var when = new DataTrigger { Binding = new System.Windows.Data.Binding(inBurst[i]), Value = true };
-            when.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
-            shown.Triggers.Add(when);
-            box.Style = shown;
+            Grid.SetRow(boxes[i], i);
+            Grid.SetColumn(boxes[i], 0);
+            boxes[i].Margin = new Thickness(0);
+            boxes[i].Style = null;
+            boxes[i].Visibility = Visibility.Visible;
+        }
+        if (hosts.Parent is Panel panel
+            && panel.Children.OfType<FrameworkElement>().FirstOrDefault(c => c.Name.EndsWith("DuringRow", StringComparison.Ordinal)) is { } chips)
+        {
+            chips.Visibility = Visibility.Collapsed;
+            TwoColumnPanel.SetFullWidth(hosts, true); // its own card under the two: "Only during"
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var deeper in Descendants(child))
+            {
+                yield return deeper;
+            }
         }
     }
 

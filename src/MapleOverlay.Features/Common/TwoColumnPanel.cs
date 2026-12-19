@@ -96,20 +96,22 @@ internal sealed class TwoColumnPanel : Panel
         SetStartsRight(when, true);
     }
 
-    private const double LabelWidth = 72;
+    private const double LabelWidth = 74;
 
     /// <summary>
     /// Replaces the two column panel with two titled cards side by side: the rows before the one marked <see cref="SetStartsRight"/>
     /// in the left card, the rest in the right one. The labels share one width, and a glow preview (if the rows hold one)
     /// goes at the bottom of the left card.
     /// </summary>
-    public static void ToCards(TwoColumnPanel two, string leftTitle, string rightTitle)
+    public static void ToCards(TwoColumnPanel two, string leftTitle, string rightTitle, string belowTitle = "")
     {
         if (two.Parent is not Panel holder)
         {
             return;
         }
-        var rows = two.Children.Cast<UIElement>().ToList();
+        var all = two.Children.Cast<UIElement>().ToList();
+        var below = all.Where(GetFullWidth).ToList(); // rows that get a card of their own under the two
+        var rows = all.Except(below).ToList();
         var split = rows.FindIndex(GetStartsRight);
         if (split <= 0)
         {
@@ -151,9 +153,20 @@ internal sealed class TwoColumnPanel : Panel
         Grid.SetColumn(right, 1);
         grid.Children.Add(left);
         grid.Children.Add(right);
+        UIElement result = grid;
+        if (below.Count > 0)
+        {
+            var bottom = Card(belowTitle, out var bottomStack);
+            bottom.Margin = new Thickness(0, 12, 0, 0);
+            foreach (var row in below)
+            {
+                bottomStack.Children.Add(row);
+            }
+            result = new StackPanel { Children = { grid, bottom } };
+        }
         var at = holder.Children.IndexOf(two);
         holder.Children.RemoveAt(at);
-        holder.Children.Insert(at, grid);
+        holder.Children.Insert(at, result);
     }
 
     private static Border Card(string title, out StackPanel stack)
@@ -161,7 +174,7 @@ internal sealed class TwoColumnPanel : Panel
         stack = new StackPanel();
         var heading = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         stack.Children.Insert(0, heading);
-        var card = new Border { Child = stack, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 6), VerticalAlignment = VerticalAlignment.Top };
+        var card = new Border { Child = stack, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 10, 10, 6), VerticalAlignment = VerticalAlignment.Top };
         card.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         return card;
     }

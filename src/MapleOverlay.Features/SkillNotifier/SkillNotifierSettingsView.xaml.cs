@@ -1492,9 +1492,18 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null } host)
         {
+            // The tick box of the compact row is this skill's "only during" switch of the options the host is in (Border or Glow).
+            string? flag = null;
+            for (DependencyObject? up = host; up is not null && flag is null; up = LogicalTreeHelper.GetParent(up))
+            {
+                if (up is FrameworkElement { Name: { Length: > 0 } hostName } && hostName.EndsWith("BurstHosts", StringComparison.Ordinal))
+                {
+                    flag = hostName[..^"BurstHosts".Length] + (mini ? "InMiniBurst" : "InBurst");
+                }
+            }
             host.Content = new BurstOptionsView(
                 mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
-                BurstSettings.IconId(_character, mini), _icons, _actions, _actions.CompactLayout);
+                BurstSettings.IconId(_character, mini), _icons, _actions, _actions.CompactLayout, flag);
         }
     }
 

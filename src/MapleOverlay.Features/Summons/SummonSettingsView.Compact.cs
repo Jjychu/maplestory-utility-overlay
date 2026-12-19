@@ -124,6 +124,24 @@ public partial class SummonSettingsView
             root.Child = frame;
         }
 
+        // Where the glow's slot is: the picture's place, then Change and Remove beside it on the same line.
+        if (LogicalTreeHelper.FindLogicalNode(detail, "PickSlotButton") is Button pick
+            && pick.Parent is WrapPanel slotButtons && slotButtons.Parent is StackPanel slotColumn)
+        {
+            slotColumn.Orientation = Orientation.Horizontal;
+            foreach (var text in slotColumn.Children.OfType<TextBlock>())
+            {
+                text.Margin = new Thickness(0, 0, 12, 0);
+                text.VerticalAlignment = VerticalAlignment.Center;
+            }
+            slotButtons.VerticalAlignment = VerticalAlignment.Center;
+            if (slotColumn.Parent is Grid slotGrid && slotGrid.ColumnDefinitions.Count > 0)
+            {
+                slotGrid.ColumnDefinitions[0].Width = new GridLength(72);
+                slotGrid.VerticalAlignment = VerticalAlignment.Center;
+            }
+        }
+
         foreach (var name in new[] { "GlowOptions" })
         {
             if (LogicalTreeHelper.FindLogicalNode(detail, name) is StackPanel options)

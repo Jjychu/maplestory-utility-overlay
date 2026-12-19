@@ -27,10 +27,12 @@ internal sealed class BurstOptionsView : StackPanel
     private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0) };
     private const double NameWidth = 62;
     private bool _filling;
+    private readonly bool _compact;
 
     public BurstOptionsView(
-        string title, BurstSettings burst, string iconId, ITemplateImages? icons, IAppActions actions, bool compact = false)
+        string title, BurstSettings burst, string iconId, ITemplateImages? icons, IAppActions actions, bool compact = false, string? flagPath = null)
     {
+        _compact = compact;
         (_burst, _iconId, _icons, _actions) = (burst, iconId, icons, actions);
         Margin = new Thickness(0, 4, 0, 4);
 
@@ -81,21 +83,6 @@ internal sealed class BurstOptionsView : StackPanel
         _state.ToolTip = "No picture of this buff icon yet, so the app can't tell when this burst starts";
         _iconRow.Children.Add(_state);
         _iconRow.Children.Add(_lasts);
-        if (compact)
-        {
-            // Smaller: the calibrate button and how long it lasts share one line.
-            _iconRow.RowDefinitions.RemoveAt(1);
-            _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetRow(_lasts, 0);
-            Grid.SetColumn(_lasts, 2);
-            _lasts.Margin = new Thickness(6, 0, 0, 0);
-            _lasts.MinWidth = 96;
-            _lasts.HorizontalAlignment = HorizontalAlignment.Right;
-            _calibrate.Margin = new Thickness(0);
-            Margin = new Thickness(0, 2, 0, 2);
-            _iconRow.Margin = new Thickness(0, 2, 0, 0);
-            _timeRow.Margin = new Thickness(0, 2, 0, 0);
-        }
         Children.Add(_iconRow);
 
         var seconds = new TextBlock { Width = 46, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
@@ -111,6 +98,11 @@ internal sealed class BurstOptionsView : StackPanel
         _timeRow.Children.Add(slider);
         Children.Add(_timeRow);
 
+        if (compact)
+        {
+            BuildCompactRow(title, flagPath, head, name);
+        }
+
         // Subscribed only while shown: the settings and the calibration outlive this view.
         Loaded += (_, _) =>
         {
@@ -120,6 +112,49 @@ internal sealed class BurstOptionsView : StackPanel
         };
         Unloaded += (_, _) => Subscribe(false);
         Refresh();
+    }
+
+    // One line: the tick box (does this skill glow only during it) as the name, where the icon comes from, how long it lasts,
+    // and a small calibrate button that turns amber while there is no picture of the icon yet.
+    private void BuildCompactRow(string title, string? flagPath, DockPanel head, TextBlock name)
+    {
+        head.Children.Remove(_source);
+        _iconRow.Children.Clear();
+        Children.Clear();
+        Margin = new Thickness(0, 2, 0, 2);
+        var box = new CheckBox
+        {
+            Content = title,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+            ToolTip = $"Glow only while {title.ToLowerInvariant()} is on. Where the icon comes from is shared by every skill.",
+        };
+        if (flagPath is not null)
+        {
+            box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(flagPath));
+        }
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _source.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _lasts.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _lasts.Margin = new Thickness(4, 0, 0, 0);
+        _source.Margin = new Thickness(0);
+        _calibrate.Margin = new Thickness(4, 0, 0, 0);
+        _calibrate.Padding = new Thickness(7, 2, 7, 3);
+        _calibrate.HorizontalAlignment = HorizontalAlignment.Right;
+        Grid.SetColumn(_source, 1);
+        Grid.SetColumn(_lasts, 2);
+        Grid.SetColumn(_calibrate, 3);
+        row.Children.Add(box);
+        row.Children.Add(_source);
+        row.Children.Add(_lasts);
+        row.Children.Add(_calibrate);
+        _timeRow.Margin = new Thickness(92, 4, 0, 0);
+        Children.Add(row);
+        Children.Add(_timeRow);
     }
 
     private bool HasIcon => _icons?.Get(_iconId) is not null;
@@ -154,8 +189,26 @@ internal sealed class BurstOptionsView : StackPanel
         _lasts.SelectedIndex = _burst.Lasts == BurstLength.Timer ? 1 : 0;
         _filling = false;
         _iconRow.Visibility = fromSlot ? Visibility.Collapsed : Visibility.Visible;
+        if (_compact)
+        {
+            _lasts.Visibility = fromSlot ? Visibility.Collapsed : Visibility.Visible;
+            _calibrate.Visibility = fromSlot ? Visibility.Collapsed : Visibility.Visible;
+            _calibrateText.Text = "⌖";
+            _calibrate.ToolTip = HasIcon ? "Recalibrate the icon" : "Calibrate the icon: no picture of it yet, so the app can't tell when this starts";
+            if (HasIcon)
+            {
+                _calibrate.ClearValue(Control.ForegroundProperty);
+            }
+            else
+            {
+                _calibrate.SetResourceReference(Control.ForegroundProperty, "Theme.Warn");
+            }
+        }
         _timeRow.Visibility = fromSlot || _burst.Lasts == BurstLength.Timer ? Visibility.Visible : Visibility.Collapsed;
-        _calibrateText.Text = HasIcon ? "Recalibrate icon" : "Calibrate icon";
+        if (!_compact)
+        {
+            _calibrateText.Text = HasIcon ? "Recalibrate icon" : "Calibrate icon";
+        }
         _state.Text = HasIcon ? "" : "Not set";
     }
 }
