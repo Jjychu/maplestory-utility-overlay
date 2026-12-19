@@ -145,7 +145,7 @@ internal sealed class ReadRateSettingsView : StackPanel
 
         var tip = SettingsUi.Note("");
         Children.Add(tip);
-        var note = SettingsUi.Note("How often each part checks a read picture. It can never be more than Reads per second: set at or above it, a part checks every read (the label says so).");
+        var note = SettingsUi.Note("How often each part checks a read picture. Set below Reads per second, a part skips some reads; set at or above it, a part checks every read, since it can never check more often than the screen is read.");
         Children.Add(note);
         Quickslots = Add("Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
             (s, v) => s.QuickslotChecksPerSecond = (int)Math.Round(v),
