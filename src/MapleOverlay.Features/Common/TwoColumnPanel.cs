@@ -63,6 +63,78 @@ internal sealed class TwoColumnPanel : Panel
         return two;
     }
 
+    /// <summary>
+    /// What an alert looks like goes on the left (pattern, motion, colour, strength, fade) and when it fires and for how long
+    /// on the right (when, its length, the burst settings). Does nothing to a panel without those rows.
+    /// </summary>
+    public static void LookThenTiming(TwoColumnPanel two)
+    {
+        var rows = two.Children.Cast<UIElement>().ToList();
+        UIElement? Find(Func<DependencyObject, bool> match) =>
+            rows.FirstOrDefault(r => match(r) || Descendants(r).Any(match));
+        var when = Find(d => d is FrameworkElement { Name: { } n } && n.EndsWith("WhenRow", StringComparison.Ordinal));
+        var strength = Find(d => d is Slider { Name: { } n } && n.Contains("Intensity", StringComparison.Ordinal));
+        var fade = Find(d => d is Slider { Name: { } n } && (n.Contains("StopFade", StringComparison.Ordinal) || n.Contains("FadeMilliseconds", StringComparison.Ordinal)));
+        if (when is null)
+        {
+            return;
+        }
+        foreach (var row in rows)
+        {
+            SetStartsRight(row, false);
+        }
+        var at = two.Children.IndexOf(when);
+        foreach (var look in new[] { strength, fade })
+        {
+            if (look is null || two.Children.IndexOf(look) < at)
+            {
+                continue;
+            }
+            two.Children.Remove(look);
+            two.Children.Insert(at++, look);
+        }
+        SetStartsRight(when, true);
+    }
+
+    /// <summary>Of a stack's first two rows, the first goes on the left and the second on the right; the rest run underneath.</summary>
+    public static void FirstTwoSideBySide(StackPanel stack)
+    {
+        var rows = stack.Children.Cast<UIElement>().ToList();
+        if (rows.Count < 2)
+        {
+            return;
+        }
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        stack.Children.Clear();
+        if (rows[1] is FrameworkElement right)
+        {
+            right.Margin = new Thickness(12, right.Margin.Top, 0, right.Margin.Bottom);
+        }
+        Grid.SetColumn(rows[1], 1);
+        grid.Children.Add(rows[0]);
+        grid.Children.Add(rows[1]);
+        stack.Children.Add(grid);
+        foreach (var rest in rows.Skip(2))
+        {
+            stack.Children.Add(rest);
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var deeper in Descendants(child))
+            {
+                yield return deeper;
+            }
+        }
+    }
+
     private static bool IsSpeedSlider(Slider slider) =>
         (!double.IsNaN(slider.Width) && slider.Width <= 70) || slider.Name.StartsWith("GlowSpeed", StringComparison.Ordinal);
 
@@ -101,6 +173,10 @@ internal sealed class TwoColumnPanel : Panel
                 continue;
             }
             var wrapped = Replace(holder, panel);
+            foreach (var box in wrapped.Children.OfType<ComboBox>())
+            {
+                box.MinWidth = 130; // the column that held its width is gone
+            }
             if (wrapped.Children.OfType<TextBlock>().FirstOrDefault() is { } label && double.IsNaN(label.Width))
             {
                 label.Width = 64;

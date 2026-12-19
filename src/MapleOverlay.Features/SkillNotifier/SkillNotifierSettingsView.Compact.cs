@@ -161,11 +161,12 @@ public partial class SkillNotifierSettingsView
                 {
                     TwoColumnPanel.SetWithPrevious(row, true); // "Can reset mid-cooldown" stays under "When"
                 }
-                else if (Descendants(row).OfType<Slider>().Any(s => s.Name is "SGlowMilliseconds1" or "SGlowMilliseconds2" or "SBorderMilliseconds1" or "SBorderMilliseconds2"))
-                {
-                    TwoColumnPanel.SetStartsRight(row, true); // the length, strength and fade go on the right
-                }
             }
+            TwoColumnPanel.LookThenTiming(two);
+        }
+        if (LogicalTreeHelper.FindLogicalNode(detail, "BannerPanel") is StackPanel banner)
+        {
+            TwoColumnPanel.FirstTwoSideBySide(banner);
         }
 
         // The tabs and the buttons below stay in view; a long tab (Screen glow) scrolls inside its own area.
@@ -323,18 +324,6 @@ public partial class SkillNotifierSettingsView
         button.SetResourceReference(BorderBrushProperty, selected ? "Theme.Accent" : "Theme.Line");
         button.Click += picked ? (_, _) => Select(skill) : OnPickSlotClick;
         return button;
-    }
-
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var deeper in Descendants(child))
-            {
-                yield return deeper;
-            }
-        }
     }
 
     /// <summary>The two burst boxes one under the other, each taking room only while it shows.</summary>
