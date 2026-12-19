@@ -96,7 +96,7 @@ internal sealed class TwoColumnPanel : Panel
         SetStartsRight(when, true);
     }
 
-    private const double LabelWidth = 80;
+    private const double LabelWidth = 72;
 
     /// <summary>
     /// Replaces the two column panel with two titled cards side by side: the rows before the one marked <see cref="SetStartsRight"/>
