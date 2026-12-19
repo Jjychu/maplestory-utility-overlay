@@ -198,6 +198,20 @@ public class SettingsLayoutTests
         });
     }
 
+    [Fact]
+    public void Summon_notifier_page_hints_that_buffs_work_too()
+    {
+        StaThread.Run(() =>
+        {
+            var view = new SummonSettingsView(new SummonSettings(), _ => { }, alerts: new CardAlerts());
+            view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+            view.Arrange(new Rect(view.DesiredSize));
+            view.UpdateLayout();
+            Assert.Contains("any buff", ((TextBlock)Find(view, "BuffHint")).Text);
+            Assert.Contains("any other buff", (string)((Button)Find(view, "AddButton")).ToolTip);
+        });
+    }
+
     private static bool NotCollapsed(DependencyObject element)
     {
         for (var e = element; e is not null; e = System.Windows.Media.VisualTreeHelper.GetParent(e))
