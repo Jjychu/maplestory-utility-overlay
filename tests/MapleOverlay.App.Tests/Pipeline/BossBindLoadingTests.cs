@@ -37,4 +37,20 @@ public class BossBindLoadingTests
         Assert.Null(DetectorFactory.CreateBossBind(Profile(), Boss(), Client, "default"));
         Assert.Null(DetectorFactory.CreateBossBind(Profile(Icon("boss-bind", 600)), Boss(), Client, "default"));
     }
+
+    [Fact]
+    public void A_bind_icon_scaled_from_another_size_gives_a_detector_at_this_one()
+    {
+        var big = new PixelSize(2560, 1440);
+        var source = Profile(Icon("boss-bind", 32));
+        var target = new CalibrationProfile(new ProfileKey(big, "ideal"), new PixelSize(64, 64), new Dictionary<string, PixelRect>(), []);
+
+        var completed = MapleOverlay.Calibration.Wizard.TemplateScaling.Complete(target, [source]);
+        var boss = DetectorFactory.CreateBossBar(big, "ideal", null, new BossFightTracker());
+        var bind = DetectorFactory.CreateBossBind(completed.Profile, boss, big, "ideal");
+
+        Assert.NotNull(bind);
+        Assert.Equal(64, completed.Profile.FindTemplate("boss-bind")!.Image.Width);
+        Assert.Equal("boss-bind", Assert.Single(completed.Scaled).IconId);
+    }
 }

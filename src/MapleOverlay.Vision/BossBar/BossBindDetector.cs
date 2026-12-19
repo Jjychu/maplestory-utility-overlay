@@ -22,7 +22,7 @@ public sealed class BossBindDetector : IDetector
     public const string DetectorId = "boss-bind";
 
     /// <summary>Template id of the bind icon in the calibration profile.</summary>
-    public const string IconId = "boss-bind";
+    public const string IconId = KnownIcons.BossBind;
 
     /// <summary>A bar seen again within this long keeps a showing bind; gone longer, the bind is reported ended (<see cref="BossBindEnded.BarLost"/>).</summary>
     public static readonly TimeSpan BarLostAfter = TimeSpan.FromSeconds(2);
@@ -73,6 +73,9 @@ public sealed class BossBindDetector : IDetector
     public ClientRect Box { get; }
 
     public IReadOnlyList<ClientRect>? RegionsOfInterest => _inner.RegionsOfInterest;
+
+    /// <summary>The matcher's last result for the icon (its score is what <c>ScaledMatchWatcher</c> judges a scaled icon by).</summary>
+    public IReadOnlyList<BuffMatch> LastMatches => _inner.LastMatches;
 
     /// <summary>True while the bind icon counts as showing.</summary>
     public bool BindShowing => _translator.Showing;

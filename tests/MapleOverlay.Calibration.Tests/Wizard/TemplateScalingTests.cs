@@ -90,6 +90,42 @@ public class TemplateScalingTests
     }
 
     [Fact]
+    public void The_boss_bind_icon_has_no_region_and_is_scaled_like_a_buff_icon()
+    {
+        var target = Profile(P1440, "ideal", 64);
+        var source = Profile(P720, "default", 32, new IconTemplate(
+            KnownIcons.BossBind, "Bind icon", [], new PixelRect(279, 20, 32, 32), Solid(32, 80)));
+
+        var completed = TemplateScaling.Complete(target, [source]);
+
+        var bind = Assert.IsType<IconTemplate>(completed.Profile.FindTemplate(KnownIcons.BossBind));
+        Assert.Equal((64, 64), (bind.Image.Width, bind.Image.Height));
+        Assert.Empty(bind.SearchRegionIds);
+        Assert.Equal(new ScaledIcon(KnownIcons.BossBind, source.Key, 2), Assert.Single(completed.Scaled));
+        Assert.Equal(KnownIcons.BossBind, Assert.Single(TemplateScaling.Available(target.Key, [source])).IconId);
+        Assert.Equal((64, 64), (TemplateScaling.ScaleTo(target.Key, KnownIcons.BossBind, [source])!.Image.Width, 64));
+    }
+
+    [Fact]
+    public void The_boss_bind_icon_is_scaled_at_a_size_with_no_buff_regions_too()
+    {
+        var target = new CalibrationProfile(new ProfileKey(P1440, "ideal"), new PixelSize(64, 64), new Dictionary<string, PixelRect>(), []);
+        var source = Profile(P720, "default", 32, new IconTemplate(
+            KnownIcons.BossBind, "Bind icon", [], new PixelRect(279, 20, 32, 32), Solid(32, 80)));
+
+        Assert.NotNull(TemplateScaling.Complete(target, [source]).Profile.FindTemplate(KnownIcons.BossBind));
+    }
+
+    [Fact]
+    public void An_icon_with_no_region_that_is_not_the_bind_icon_is_not_scaled()
+    {
+        var target = Profile(P1440, "ideal", 64);
+        var source = Profile(P720, "default", 32, new IconTemplate("anything", "Anything", [], new PixelRect(0, 0, 32, 32), Solid(32, 5)));
+
+        Assert.Empty(TemplateScaling.Complete(target, [source]).Scaled);
+    }
+
+    [Fact]
     public void Quickslot_icons_are_not_scaled()
     {
         var target = Profile(P1440, "ideal", 64);

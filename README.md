@@ -73,7 +73,7 @@ The app tells you about new stable releases when it starts, but not about new be
 5. With more than one character, add them with the **⋯** button above the sidebar.
 6. Use **Edit layout** (Home, tray or quick menu) to move and resize the widgets and the banners.
 
-Calibration is needed again if you change resolution or UI scale (watched skills keep working), but only for the regions: a buff icon you boxed at another size is scaled to the new one. If the app only barely recognises a scaled icon, it asks whether to box that icon at your size. Boxing an icon yourself always replaces the scaled one. If you change your quickslot bar's alignment or length, run the quickslot bar setup again.
+Calibration is needed again if you change resolution or UI scale (watched skills keep working), but only for the regions: a buff icon (and the Boss Bind icon) you boxed at another size is scaled to the new one. If the app only barely recognises a scaled icon, it asks whether to box that icon at your size. Boxing an icon yourself always replaces the scaled one. If you change your quickslot bar's alignment or length, run the quickslot bar setup again.
 
 ## If something goes wrong
 
