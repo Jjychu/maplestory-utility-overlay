@@ -1,6 +1,6 @@
 # MapleStory Utility Overlay
 
-A small Windows overlay for MapleStory (GMS, PC). It provides information on top of the game window, such as a Fatal timer and better notifiers for when a skill is off-cooldown.
+A small Windows overlay for MapleStory (GMS, PC). It provides information on top of the game window, such as a Fatal timer, burst/mini reminders, boss coming off bind reminder, and better notifiers for skills.
 
 > This is an unofficial fan project. It is not made by, endorsed by or affiliated with Nexon. MapleStory is Nexon's game. Use it at your own risk. The app only reads the screen, but no promises it won't affect your account.
 
