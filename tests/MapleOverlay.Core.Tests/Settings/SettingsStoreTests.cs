@@ -223,6 +223,8 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.Single(_errors);
         Assert.Equal(7, store.Module("fatal").Get<TestSettings>().Size);
+        Directory.Delete(SettingsPath);
+        Assert.True(store.Flush()); // nothing left to retry after the test
     }
 
     [Theory]
