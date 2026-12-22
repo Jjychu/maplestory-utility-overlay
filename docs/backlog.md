@@ -25,47 +25,31 @@ Potential additions and problems noted for later. Nothing here is agreed, design
 
 ## Code review findings (2026-12-14)
 
-From a read-only review of the whole code base. Nothing was fixed, built or run, and none of these is reproduced in the running app. **Checked** means the finding was confirmed a second time by reading the code; **Reported** means only the first review pass traced it. Paths are under `src/MapleOverlay.*` unless shown otherwise.
+From a read-only review of the whole code base. Nothing was fixed, built or run, and none of these is reproduced in the running app. **Checked** means the finding was confirmed a second time by reading the code; **Reported** means only the first review pass traced it. Paths are under `src/MapleOverlay.*` unless shown otherwise. Rows fixed since then have been removed (checked against the code on 2026-12-22, not in the running app).
 
 ### Bugs to fix first
 
-| Status | Area | Problem | Where |
-|--------|------|---------|-------|
-| Checked | Skill notifier | "Undo all changes" can remove every skill in the active preset after a character switch or rename with the page open: the undo starting point is saved while the list is empty | `Features/SkillNotifier/SkillNotifierSettingsView.xaml.cs` (`ShowUndo`, `RememberForUndo`) |
-| Checked | Buff detection | The cover guard isn't reset when a covered buff is found again, so a later cover may not be held. This can restart Fatal's countdown | `Vision/BuffBar/BuffCoverGuard.cs` |
-| Checked | Bar setup | Changing only Default/Ideal doesn't rebuild the detectors, so they keep looking at the old positions | `App/App.xaml.cs` (`ReloadWhenCellsChange`) |
-| Checked | Summon timers | Renaming or deleting any character clears running summon timers | `Features/Summons/SummonTimersModule.cs` (`OnCharacterChanged`) |
-| Checked | Capture | Stopping detection doesn't close the screen capture session. Reported, not checked: the first frame after resuming may be out of date | `Capture/CaptureService.cs`, `WindowsGraphicsCaptureSource.cs` |
-| Checked | Fatal | If the game closes or detection restarts while the buff is showing, the countdown and sound repeat every 30 s until Fatal is seen to appear and disappear again. Wanted: the current countdown finishes, then stops unless the icon is seen again | `Features/Fatal/FatalTracker.cs` (`Update`), `FatalModule.cs` |
+None open.
 
 ### Other bugs
 
 | Status | Area | Problem | Where |
 |--------|------|---------|-------|
-| Reported | Summon timers | A skill notifier change that rebuilds the detectors (preset switch, skill toggle) can lose a summon's last warnings; a summon change can likewise stop "until used" glows | `Features/Summons/SummonTimersModule.cs`, `App/App.xaml.cs` |
-| Reported | Summon timers | "Undo this summon's changes" stops working after a preset switch | `Features/Summons/SummonSettingsView.xaml.cs`, `SummonSettings.cs` |
-| Reported | Calibration | An already open wizard doesn't gain new summon icon steps; after Retake at another size an old recording can remain and throw when scrubbed | `App/Calibration/CalibrationWizardWindow.xaml.cs` |
-| Reported | Settings window | Each window opened leaves a Fatal page subscribed to the settings (leak) | `Features/Fatal/FatalSettingsView.xaml.cs` |
-| Reported | Alerts | A custom sound file that fails to decode is silent instead of falling back to the built-in sound | `App/Alerts/SoundService.cs` |
-| Reported | Edit layout | Stays on after the game closes, so the next launch opens in edit mode and blocks clicks until Done | `App/Overlay/OverlayController.cs`, `App.xaml.cs` |
-| Reported | Dialogs | Update and calibration prompts may take focus and accept an Enter typed during play (focus not tested) | `App/Updates/UpdateCheck.cs`, `Theme/AppDialog.cs`, `Calibration/CalibrationPromptDialog.cs` |
+| Reported | Summon timers | A summon change that rebuilds the detectors (switched on or off, its slot, a preset switch) stops the skill notifier's glows | `Features/SkillNotifier/SkillNotifierModule.cs` (`OnDetectionPaused`), `App/App.xaml.cs` |
+| Reported | Calibration | An already open wizard with drawn boxes, or one reopened with "Calibrate", doesn't gain new summon icon steps | `App/Calibration/CalibrationWizardWindow.xaml.cs` (`StartAt`), `App/App.xaml.cs` |
+| Reported | Dialogs | The update prompt may take focus and accept an Enter typed during play, which opens the download page (focus not tested) | `App/Updates/UpdateCheck.cs`, `Theme/AppDialog.cs` |
 | Reported | Admin restart | From a standard Windows account the elevated copy reads another user's settings | `App/QuickMenu/Elevation.cs` |
 | Reported | UI ratio | With the game minimized, icons can resolve against the wrong ratio's profile and show as missing; the logic is duplicated in three places | `App/App.xaml.cs`, `Quickslots/QuickslotService.cs`, `Modules/ProfileTemplateImages.cs` |
 | Reported | Skill notifier | A detector reload with unlucky timing can leave a "Glow until used" glow on until its limit | `App/Pipeline/PipelineController.cs` |
-| Reported | Game window | A splash or launcher window matched by process name can be kept instead of the game window | `Capture/GameWindow/GameWindowTracker.cs` |
 | Reported | Settings file | A duplicated key in a hand-edited `settings.json` could stop the app starting | `Core/Settings/SettingsStore.cs` |
-| Reported | Logging | The detection log isn't closed on quit (last rows can be lost); window polling errors aren't logged | `App/Pipeline/LivePipeline.cs`, `Capture/GameWindow/GameWindowTracker.cs` |
 
 ### Project health
 
 | Status | Area | Problem | Where |
 |--------|------|---------|-------|
 | Checked | Privacy | Most commits record a local time zone offset in a public repo. New commits can use UTC; old ones would need a history rewrite | Git history |
-| Checked | Docs | The Status section still calls finished work "in progress", "designed, not built" or unused | `docs/decisions.md` (Status) |
-| Reported | Docs | Two Known issues entries are out of date (turned-off modules' settings; debug view quickslot cells) | `docs/decisions.md` (Known issues) |
 | Reported | Tests | Nothing launches the app or tests its startup wiring, so a startup crash could be released | `App/App.xaml.cs`, `.github/workflows/` |
-| Reported | Release | The release job has write access during build and tests, and doesn't check the tagged commit passed CI | `.github/workflows/release.yml` |
-| Reported | Release | No time limit or hang detection, unlike CI | `.github/workflows/release.yml` |
+| Reported | Release | The release workflow doesn't check that the tagged commit passed CI | `.github/workflows/release.yml` |
 
 ### Cleanup
 
