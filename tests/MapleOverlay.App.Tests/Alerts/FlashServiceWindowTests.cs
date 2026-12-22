@@ -100,4 +100,18 @@ public class FlashServiceWindowTests
 
         Assert.Equal(new FlashHoldings(Glows: 1, Tagged: 1, LayeredSkills: 0, LayeredGlows: 0, ScreenGlows: 1, Followers: 2), flash.Holdings);
     });
+
+    [Fact]
+    public void Stopping_a_skill_ends_its_layered_glow_after_the_one_under_it_ran_out() => With(flash =>
+    {
+        flash.Flash(Cell(0), Color, null, "a", Short);
+        flash.FlashLayered(Cell(0), Color, null, "a", Long);
+        Pump(() => flash.Holdings.Glows == 0);
+        Assert.Equal((0, 1), (flash.Holdings.Glows, flash.Holdings.LayeredGlows));
+
+        flash.Cancel("a");
+        Pump(() => true);
+
+        Assert.Equal(default, flash.Holdings);
+    });
 }

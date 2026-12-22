@@ -373,17 +373,17 @@ internal sealed class FlashService : IFlashService
 
     /// <summary>
     /// Fades the glow tagged <paramref name="skillId"/> out over <see cref="GlowCancelFade"/> from wherever it is, then
-    /// closes it. It leaves the box's slot at once, so a new glow there isn't affected.
+    /// closes it. It leaves the box's slot at once, so a new glow there isn't affected. The glows layered over it end
+    /// too, also when it has already gone itself (ran out, or another skill took the box).
     /// </summary>
     private void CancelCore(string skillId)
     {
-        if (!_tagged.Remove(skillId, out var tagged)
-            || !_windows.TryGetValue(tagged.Target, out var shown) || !ReferenceEquals(shown, tagged.Window))
+        if (_tagged.Remove(skillId, out var tagged)
+            && _windows.TryGetValue(tagged.Target, out var shown) && ReferenceEquals(shown, tagged.Window))
         {
-            return;
+            _windows.Remove(tagged.Target);
+            FadeAndClose(tagged.Window);
         }
-        _windows.Remove(tagged.Target);
-        FadeAndClose(tagged.Window);
         EndLayered(skillId);
     }
 
