@@ -6,6 +6,7 @@ namespace MapleOverlay.Capture;
 
 /// <summary>One frame that took long: how long getting it took and how long everything that listens for frames took.</summary>
 /// <param name="Timestamp">The frame's capture time (the clock used for events).</param>
+/// <param name="Grab">Without the time spent asleep until a fresh frame arrived.</param>
 public sealed record SlowFrame(TimeSpan Timestamp, TimeSpan Grab, TimeSpan Deliver);
 
 /// <summary>
@@ -80,8 +81,8 @@ public sealed class CaptureService : IDisposable
     public long FramesDelivered => Interlocked.Read(ref _framesDelivered);
 
     /// <summary>
-    /// Moving average of the time spent getting a frame from the source (with the readback from the GPU), in
-    /// milliseconds, over the frames that came through (for the debug view).
+    /// Moving average of the time spent getting a frame from the source (with the readback from the GPU, without the
+    /// sleep until a fresh frame arrives), in milliseconds, over the frames that came through (for the debug view).
     /// </summary>
     public double AverageGrabMilliseconds => TimeSpan.FromTicks(Interlocked.Read(ref _grabTicks)).TotalMilliseconds;
 
@@ -137,14 +138,17 @@ public sealed class CaptureService : IDisposable
     /// Grabs one frame now and delivers it on the calling thread. Returns true if a frame was delivered.
     /// Meant for tests and tools; don't call it while the service is running.
     /// </summary>
-    public bool CaptureOnce()
+    public bool CaptureOnce() => CaptureOnce(behind: false);
+
+    private bool CaptureOnce(bool behind)
     {
+        var waited = TimeSpan.Zero;
         CapturedFrame? frame;
         var cpuStart = PerfProbe.ThreadCpuTicks();
         var grabStart = Stopwatch.GetTimestamp();
         try
         {
-            frame = _source.TryGetFrame();
+            frame = _source is IPacedFrameSource paced ? paced.TryGetFrame(behind, out waited) : _source.TryGetFrame();
         }
         catch (Exception ex)
         {
@@ -157,7 +161,7 @@ public sealed class CaptureService : IDisposable
         }
 
         var deliverStart = Stopwatch.GetTimestamp();
-        var grab = Stopwatch.GetElapsedTime(grabStart, deliverStart);
+        var grab = Stopwatch.GetElapsedTime(grabStart, deliverStart) - waited;
         PerfProbe.RecordWithCpu("capture.grab", grab.Ticks, cpuStart);
         Average(ref _grabTicks, grab.Ticks);
         if (FrameCaptured is { } handlers)
@@ -220,6 +224,7 @@ public sealed class CaptureService : IDisposable
     {
         PerfProbe.NameThread("capture");
         long? lastStart = null;
+        var behind = false; // the last frame ran past this one's time
         while (!_stopRequested)
         {
             if (lastStart is { } last)
@@ -230,21 +235,23 @@ public sealed class CaptureService : IDisposable
                 var wait = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), due);
                 if (wait > TimeSpan.Zero)
                 {
+                    behind = false;
                     _wake.WaitOne(wait);
                     continue;
                 }
             }
 
-            lastStart = Stopwatch.GetTimestamp();
+            lastStart = Stopwatch.GetTimestamp(); // before any wait for a fresh frame, so that wait doesn't slow the rate
             try
             {
-                CaptureOnce();
+                CaptureOnce(behind);
             }
             catch (Exception ex)
             {
                 // CaptureOnce already catches source and subscriber errors; this guards the error handlers themselves.
                 Debug.WriteLine($"Capture loop error: {ex}");
             }
+            behind = true; // unless the next pass finds time left to wait
         }
 
         try

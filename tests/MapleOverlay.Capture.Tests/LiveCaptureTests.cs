@@ -23,6 +23,18 @@ public sealed class LiveFactAttribute : FactAttribute
     }
 }
 
+/// <summary>A theory that only runs when an environment variable is set to 1 (needs a real desktop).</summary>
+public sealed class LiveTheoryAttribute : TheoryAttribute
+{
+    public LiveTheoryAttribute(string variable)
+    {
+        if (Environment.GetEnvironmentVariable(variable) != "1")
+        {
+            Skip = $"Live capture test; set {variable}=1 to run it on a real desktop.";
+        }
+    }
+}
+
 /// <summary>
 /// Tests against real windows with Windows Graphics Capture. Skipped by default (and in CI): they need an
 /// interactive desktop and a GPU or WARP.
