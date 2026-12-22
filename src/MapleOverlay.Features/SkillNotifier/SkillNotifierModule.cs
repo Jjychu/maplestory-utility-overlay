@@ -857,9 +857,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                     _glows.FlashBorder(
                         evt.Timestamp, AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
                         new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
+                    _borderSkill = skill.Id; // stopped by a use, a pause and the rest, whatever the ready alert does with it
                     if (carry)
                     {
-                        _borderSkill = skill.Id;
                         _earlyBorder.Add(skill.Id);
                     }
                     break;
