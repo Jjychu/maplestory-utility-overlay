@@ -89,6 +89,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 ## Running and problems
 
 - Only one copy runs at a time: starting it again says it is already running.
+- **Settings file held by another program:** at start the app retries for about 1.5 s. If `settings.json` still can't be read, the app starts with empty settings and never renames or overwrites that file: changes made in that run go to `settings.json.unsaved-<time>.bak` beside it, and the player's own settings are back at the next start that can read them. A file that is really corrupt is put aside as a `.bak` as before. A save that is refused is retried in the background until it works, and once more when the app closes.
 - Errors and warnings go to `log.txt` in `%AppData%\MapleOverlay` (one older file is kept), for bug reports. Nothing is sent anywhere.
 - An unexpected error is shown once, with where the log is; the app keeps running unless it was still starting.
 
