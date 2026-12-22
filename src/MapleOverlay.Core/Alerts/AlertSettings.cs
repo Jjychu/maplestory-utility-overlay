@@ -30,6 +30,9 @@ public enum BannerPlacement
     BelowCenter,
 }
 
+/// <summary>Reads <see cref="BannerPlacement"/> leniently: an unknown value loads as <see cref="BannerPlacement.AboveCenter"/>, the default.</summary>
+public sealed class LenientBannerPlacementConverter() : LenientEnumConverter<BannerPlacement>(BannerPlacement.AboveCenter);
+
 /// <summary>
 /// One banner source's own settings on the Banners page (Summons, Burst and Mini burst, Boss bind; the Skill notifier's are the
 /// flat <see cref="AlertSettings.BannerPlacement"/>, <see cref="AlertSettings.BannerSeconds"/>,
@@ -120,6 +123,7 @@ public sealed class AlertSettings
     private BannerRepeat _bannerRepeat = BannerRepeat.Counter;
     private BannerCombine _burstBannerCombine = BannerCombine.Stacked;
 
+    [JsonConverter(typeof(LenientBannerPlacementConverter))]
     public BannerPlacement BannerPlacement { get; set; } = BannerPlacement.AboveCenter;
 
     /// <summary>
