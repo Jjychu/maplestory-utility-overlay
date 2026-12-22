@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Media;
 using System.Windows.Media;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Settings;
@@ -18,6 +17,9 @@ internal interface ISoundBackend
 
     /// <summary>Plays the file at <paramref name="volume"/>, an amplitude (0-1). Throws if it can't be played.</summary>
     void PlayFile(string path, double volume);
+
+    /// <summary><see cref="PlayFile"/> for a countdown tick: it doesn't stop an alert's file, and falls back to the tick.</summary>
+    void PlayTickFile(string path, double volume) => PlayFile(path, volume);
 }
 
 /// <summary>
@@ -47,7 +49,14 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
             {
                 try
                 {
-                    backend.PlayFile(file, amplitude);
+                    if (tick)
+                    {
+                        backend.PlayTickFile(file, amplitude);
+                    }
+                    else
+                    {
+                        backend.PlayFile(file, amplitude);
+                    }
                     return;
                 }
                 catch (Exception ex)
@@ -72,40 +81,82 @@ internal sealed class SoundService(ISoundBackend backend, Func<string, bool>? fi
 }
 
 /// <summary>
-/// Real playback. The default is a generated WAV played with <see cref="SoundPlayer"/> (async, no window);
-/// custom files (wav/mp3) use WPF's <see cref="MediaPlayer"/>, which has a volume. Call on the UI thread.
+/// Real playback. Alerts and countdown ticks have players of their own, so neither cuts the other off: a new sound
+/// replaces only the one of its own kind. The built-in sounds are generated WAVs (<see cref="WaveSound"/>); custom
+/// files (wav/mp3) use WPF's <see cref="MediaPlayer"/>, which has a volume. Every player is closed once its sound has
+/// ended or been replaced. Call on the UI thread.
 /// </summary>
 internal sealed class SystemSoundBackend : ISoundBackend
 {
-    private MediaPlayer? _player;
-    private SoundPlayer? _defaultPlayer;
+    /// <summary>Starts a custom file, calling <c>failed</c> if it turns out not to play.</summary>
+    internal delegate IDisposable FilePlayer(string path, double volume, Action<Exception?> failed);
 
-    public void PlayDefault(double volume)
+    private readonly Func<byte[], IDisposable> _playWav;
+    private readonly FilePlayer _playFile;
+    private IDisposable? _chime;
+    private IDisposable? _tick;
+    private IDisposable? _alertFile;
+    private IDisposable? _tickFile;
+
+    public SystemSoundBackend()
+        : this(WaveSound.Play, PlayMedia)
     {
-        _defaultPlayer?.Dispose();
-        _defaultPlayer = new SoundPlayer(new MemoryStream(DefaultSound.CreateWav(volume)));
-        _defaultPlayer.Play();
     }
 
-    public void PlayTick(double volume)
+    internal SystemSoundBackend(Func<byte[], IDisposable> playWav, FilePlayer playFile)
     {
-        _defaultPlayer?.Dispose();
-        _defaultPlayer = new SoundPlayer(new MemoryStream(DefaultSound.CreateTickWav(volume)));
-        _defaultPlayer.Play();
+        _playWav = playWav;
+        _playFile = playFile;
     }
 
-    public void PlayFile(string path, double volume)
+    public void PlayDefault(double volume) => Replace(ref _chime, () => _playWav(DefaultSound.CreateWav(volume)));
+
+    public void PlayTick(double volume) => Replace(ref _tick, () => _playWav(DefaultSound.CreateTickWav(volume)));
+
+    public void PlayFile(string path, double volume) =>
+        Replace(ref _alertFile, () => _playFile(path, volume, e => FallBack(e, () => PlayDefault(volume))));
+
+    public void PlayTickFile(string path, double volume) =>
+        Replace(ref _tickFile, () => _playFile(path, volume, e => FallBack(e, () => PlayTick(volume))));
+
+    private static void Replace(ref IDisposable? playing, Func<IDisposable> start)
     {
-        _player?.Close();
+        playing?.Dispose();
+        playing = null;
+        playing = start();
+    }
+
+    /// <summary>A custom file that opens but can't be decoded is only found out later, away from <see cref="SoundService"/>.</summary>
+    private static void FallBack(Exception? failure, Action builtIn)
+    {
+        Trace.TraceWarning($"Custom alert sound failed, using the default: {failure?.Message}");
+        try
+        {
+            builtIn();
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Alert sound failed: {ex.Message}");
+        }
+    }
+
+    private static IDisposable PlayMedia(string path, double volume, Action<Exception?> failed)
+    {
         var player = new MediaPlayer();
+        player.MediaEnded += (_, _) => player.Close();
         player.MediaFailed += (_, e) =>
         {
-            Trace.TraceWarning($"Custom alert sound failed, using the default: {e.ErrorException?.Message}");
-            PlayDefault(volume);
+            player.Close();
+            failed(e.ErrorException);
         };
         player.Open(new Uri(Path.GetFullPath(path)));
         player.Volume = Math.Clamp(volume, 0, 1);
         player.Play();
-        _player = player;
+        return new ClosingPlayer(player);
+    }
+
+    private sealed class ClosingPlayer(MediaPlayer player) : IDisposable
+    {
+        public void Dispose() => player.Close();
     }
 }
