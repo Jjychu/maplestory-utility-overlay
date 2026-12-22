@@ -1,4 +1,11 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Overlay;
@@ -11,17 +18,183 @@ using Xunit.Abstractions;
 namespace MapleOverlay.App.Tests.Alerts;
 
 /// <summary>
-/// What starting and showing glows costs this process: the UI-thread time to build each glow, then the process's CPU
-/// while they animate against idle, with the game area at 2560x1440. Opt-in (it shows real click-through windows for a few
-/// seconds) and only meaningful in Release:
+/// What showing glows costs: the CPU of the process, its UI thread and WPF's render thread while each glow is up (the
+/// steady part, not its start), and the UI thread time to start one, with the game area at 2560x1440. Every scene is
+/// measured in several rounds, one after the other, and printed as the median with the lowest and highest. The number of pictures WPF hands over and of pixels changed don't depend on what else runs. Opt-in (it
+/// shows real click-through windows over the primary screen), only meaningful in Release and best with the game closed:
 /// <c>MAPLEOVERLAY_BENCH=1 dotnet test tests/MapleOverlay.App.Tests -c Release --filter "FullyQualifiedName~GlowCostBenchmark" --logger "console;verbosity=detailed"</c>.
+/// <c>MAPLEOVERLAY_BENCH_ONLY</c> (parts of scenes' names, with <c>;</c> between them) and <c>MAPLEOVERLAY_BENCH_ROUNDS</c> make a run shorter or steadier.
 /// </summary>
 public class GlowCostBenchmark(ITestOutputHelper output)
 {
-    private static bool Enabled => Environment.GetEnvironmentVariable("MAPLEOVERLAY_BENCH") == "1";
+    private const int MeasureMilliseconds = 1200;
+    private const int SettleMilliseconds = 900; // past the opening flash some styles have
 
+    private static bool Enabled => Environment.GetEnvironmentVariable("MAPLEOVERLAY_BENCH") == "1";
+    private static string Only => Environment.GetEnvironmentVariable("MAPLEOVERLAY_BENCH_ONLY") ?? "";
+    private static int Rounds => int.TryParse(Environment.GetEnvironmentVariable("MAPLEOVERLAY_BENCH_ROUNDS"), out var n) && n > 0 ? n : 3;
+
+    private static readonly PixelRect Screen = new(0, 0, 2560, 1440);
+    private static readonly AlertColor Gold = new(255, 200, 0);
+    private static readonly TimeSpan Long = TimeSpan.FromMinutes(1);
+
+    /// <summary>Something to show and measure: <paramref name="Show"/> puts it up and returns how to take it down.</summary>
+    private sealed record Scene(string Name, Func<Action> Show, string? StartPart = null);
+
+    /// <summary>The glows as the app shows them.</summary>
     [Fact]
-    public void Starting_four_glows_and_a_screen_glow()
+    public void Glows() => Run((flash, _) =>
+    {
+        var scenes = new List<Scene>
+        {
+            new("nothing", () => () => { }),
+            new("idle layered window 2560x1440", () => Still(Screen)),
+        };
+        foreach (var (style, _) in GlowStyles.All)
+        {
+            scenes.Add(Cells(flash, style, 1));
+        }
+        foreach (var style in new[] { GlowStyle.SoftGlow, GlowStyle.Radiate, GlowStyle.Orbit })
+        {
+            scenes.Add(Cells(flash, style, 4));
+        }
+        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>())
+        {
+            scenes.Add(ScreenGlow(flash, pattern, ScreenGlowMotion.Steady));
+        }
+        foreach (var motion in Enum.GetValues<ScreenGlowMotion>().Except([ScreenGlowMotion.Steady]))
+        {
+            scenes.Add(ScreenGlow(flash, ScreenGlowPattern.Edges, motion));
+        }
+        scenes.Add(ScreenGlow(flash, ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse));
+        scenes.Add(ScreenGlow(flash, ScreenGlowPattern.SparkleEdge, ScreenGlowMotion.Pulse));
+        return scenes;
+    });
+
+    /// <summary>What the cost follows: the window's area and the frame rate, changed separately, drawn by the graphics card and by the CPU.</summary>
+    [Fact]
+    public void Area_and_frame_rate() => Run((_, _) =>
+    {
+        var scenes = new List<Scene>();
+        foreach (var mode in new[] { RenderMode.Default, RenderMode.SoftwareOnly })
+        {
+            foreach (var (w, h) in new[] { (2560, 1440), (2560, 720), (1280, 720), (640, 360), (112, 112) })
+            {
+                scenes.Add(new($"area {w}x{h} at 20 fps, {mode}", () => Pulsing(new PixelRect(0, 0, w, h), 20, mode)));
+            }
+            foreach (var fps in new[] { 10, 40, 60 })
+            {
+                scenes.Add(new($"rate {fps} fps at 2560x1440, {mode}", () => Pulsing(Screen, fps, mode)));
+            }
+        }
+        return scenes;
+    });
+
+    /// <summary>Whether the CPU profile's own frame counter (<see cref="CompositionTarget.Rendering"/>) adds to what it measures.</summary>
+    [Fact]
+    public void The_profilers_frame_counter() => Run((flash, _) =>
+    {
+        EventHandler count = (_, _) => { };
+        Scene Counted(Scene scene) => new(scene.Name + ", with the profiler's frame counter", () =>
+        {
+            CompositionTarget.Rendering += count;
+            var stop = scene.Show();
+            return () =>
+            {
+                stop();
+                CompositionTarget.Rendering -= count;
+            };
+        });
+        Scene[] scenes =
+        [
+            new("counter: nothing", () => () => { }), Cells(flash, GlowStyle.Radiate, 1), ScreenGlow(flash, ScreenGlowPattern.Edges, ScreenGlowMotion.Pulse),
+            ScreenGlow(flash, ScreenGlowPattern.Orbit, ScreenGlowMotion.Steady),
+        ];
+        return [.. scenes, .. scenes.Select(Counted)];
+    });
+
+    /// <summary>Whether the cost follows the window or only the part of it that changes: one part costs its own size, two apart cost the whole window.</summary>
+    [Fact]
+    public void Changed_part() => Run((_, _) =>
+    [
+        Changing("all of it", new Rect(0, 0, 2560, 1440)),
+        Changing("112x112 in a corner", new Rect(0, 0, 112, 112)),
+        Changing("112x112 in two corners", new Rect(0, 0, 112, 112), new Rect(2448, 1328, 112, 112)),
+        Changing("a band along the top", new Rect(0, 0, 2560, 100)),
+        Changing("a band along the top and one along the bottom", new Rect(0, 0, 2560, 100), new Rect(0, 1340, 2560, 100)),
+        Changing("half of it", new Rect(0, 0, 2560, 720)),
+    ]);
+
+    private static Scene Changing(string name, params Rect[] parts) => new($"changing at 20 fps in a 2560x1440 window: {name}", () =>
+    {
+        var canvas = new Canvas();
+        var window = new AlertWindow { Content = canvas };
+        window.PlaceInPixels(Screen);
+        window.Show();
+        window.PlaceInPixels(Screen);
+        canvas.LayoutTransform = new ScaleTransform(1 / window.PixelScale, 1 / window.PixelScale); // the parts are in pixels
+        foreach (var part in parts)
+        {
+            var fill = new Rectangle { Width = part.Width, Height = part.Height, Fill = Brushes.Gold };
+            Canvas.SetLeft(fill, part.X);
+            Canvas.SetTop(fill, part.Y);
+            canvas.Children.Add(fill);
+            var breathe = new DoubleAnimation(0.1, 0.3, TimeSpan.FromMilliseconds(800)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+            Timeline.SetDesiredFrameRate(breathe, 20);
+            fill.BeginAnimation(UIElement.OpacityProperty, breathe);
+        }
+        return window.Close;
+    });
+
+    private static Scene Cells(FlashService flash, GlowStyle style, int count) => new($"{count} cell glow{(count > 1 ? "s" : "")}, {style}", () =>
+    {
+        for (var i = 0; i < count; i++)
+        {
+            flash.Flash(new ClientRect(1500 + i * 70, 1300, 56, 56), Gold, style, $"skill-{i}", Long);
+        }
+        return () =>
+        {
+            for (var i = 0; i < count; i++)
+            {
+                flash.Cancel($"skill-{i}");
+            }
+        };
+    }, "glow.start");
+
+    private static Scene ScreenGlow(FlashService flash, ScreenGlowPattern pattern, ScreenGlowMotion motion) => new($"screen glow, {pattern}, {motion}", () =>
+    {
+        flash.FlashBorder(Gold, 0.7, Long, new ScreenGlowLook(pattern, motion, FadeMilliseconds: 500, RampMilliseconds: motion == ScreenGlowMotion.Ramp ? 10000 : null));
+        return flash.CancelBorder;
+    }, "screen-glow.start");
+
+    private static Action Still(PixelRect bounds)
+    {
+        var window = Window(bounds, RenderMode.Default, out _);
+        return window.Close;
+    }
+
+    /// <summary>A plain see-through colour over the whole window, breathing at <paramref name="fps"/>.</summary>
+    private static Action Pulsing(PixelRect bounds, int fps, RenderMode mode)
+    {
+        var window = Window(bounds, mode, out var fill);
+        var breathe = new DoubleAnimation(0.1, 0.3, TimeSpan.FromMilliseconds(800)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(breathe, fps);
+        fill.BeginAnimation(UIElement.OpacityProperty, breathe);
+        return window.Close;
+    }
+
+    private static AlertWindow Window(PixelRect bounds, RenderMode mode, out Rectangle fill)
+    {
+        fill = new Rectangle { Fill = Brushes.Gold, Opacity = 0.1 };
+        var window = new AlertWindow { Content = fill };
+        window.PlaceInPixels(bounds);
+        HwndSource.FromHwnd(window.EnsureHandle())!.CompositionTarget.RenderMode = mode;
+        window.Show();
+        window.PlaceInPixels(bounds);
+        return window;
+    }
+
+    private void Run(Func<FlashService, GlowCpuMeter, IReadOnlyList<Scene>> build)
     {
         if (!Enabled)
         {
@@ -31,72 +204,56 @@ public class GlowCostBenchmark(ITestOutputHelper output)
         {
             var dispatcher = Dispatcher.CurrentDispatcher;
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
-            var flash = new FlashService(settings, () => new PixelRect(0, 0, 2560, 1440), dispatcher);
+            var flash = new FlashService(settings, () => Screen, dispatcher);
+            using var meter = new GlowCpuMeter(dispatcher);
             PerfProbe.Reset();
             PerfProbe.Enabled = true;
             try
             {
-                Pump(dispatcher, 1000); // warm up WPF
-                var idle = Cpu(() => Pump(dispatcher, 2000));
-                output.WriteLine($"idle (a message pump, no windows): {idle:F1}% of one core");
-
-                foreach (var style in new GlowStyle?[] { null, GlowStyle.SoftGlow, GlowStyle.Radiate, GlowStyle.Orbit, GlowStyle.RadiateSquarePulse })
+                var game = Process.GetProcessesByName("MapleStory").Length > 0;
+                output.WriteLine($"rendering tier {RenderCapability.Tier >> 16} (2 is a full graphics card), {Rounds} rounds{(game ? ". The game is running: the CPU numbers are noisier" : "")}");
+                var scenes = build(flash, meter).Where(s => Only.Split(';').Any(part => s.Name.Contains(part, StringComparison.OrdinalIgnoreCase))).ToList();
+                var results = scenes.ToDictionary(s => s.Name, _ => new List<GlowCpu>());
+                var starts = scenes.ToDictionary(s => s.Name, _ => new List<double>());
+                Still(Screen)(); // the first window of all is much slower
+                meter.Pump(1000);
+                for (var round = 0; round < Rounds; round++)
                 {
-                    var before = PerfProbe.Drain();
-                    var cpu = Cpu(() =>
+                    foreach (var scene in scenes)
                     {
-                        for (var i = 0; i < 4; i++)
+                        PerfProbe.Drain();
+                        var stop = scene.Show();
+                        meter.Pump(SettleMilliseconds);
+                        results[scene.Name].Add(meter.Measure(MeasureMilliseconds));
+                        stop();
+                        meter.Pump(150);
+                        if (PerfProbe.Drain().FirstOrDefault(p => p.Part == scene.StartPart) is { Count: > 0 } start)
                         {
-                            flash.Flash(new ClientRect(1500 + i * 70, 1300, 56, 56), new AlertColor(255, 200, 0), style, $"skill-{i}", TimeSpan.FromSeconds(3));
+                            starts[scene.Name].Add(start.TotalMs);
                         }
-                        Pump(dispatcher, 3500);
-                    });
-                    var drained = PerfProbe.Drain();
-                    var start = drained.FirstOrDefault(p => p.Part == "glow.start");
-                    var windowPart = drained.FirstOrDefault(p => p.Part == "glow.window-create-show");
-                    var visualPart = drained.FirstOrDefault(p => p.Part == "glow.build-visual");
-                    output.WriteLine($"   of which window create+show mean {windowPart.MeanMs:F1} ms, building the visual mean {visualPart.MeanMs:F1} ms");
-                    output.WriteLine(
-                        $"4 glows, style {style?.ToString() ?? "(settings default)"}, 3 s: process {cpu:F1}% of one core while up (idle was {idle:F1}%); "
-                        + $"building one glow on the UI thread: mean {start.MeanMs:F1} ms, max {start.MaxMs:F1} ms");
+                    }
                 }
-
-                var screenCpu = Cpu(() =>
+                output.WriteLine("| Scene | Process % | UI thread % | Render thread % | dwm % | WPF passes/s | Pictures/s | Million pixels/s | Strength changes/s | Start ms |");
+                output.WriteLine("|---|---|---|---|---|---|---|---|---|---|");
+                foreach (var scene in scenes)
                 {
-                    flash.FlashBorder(new AlertColor(255, 0, 0), 1, TimeSpan.FromSeconds(3));
-                    Pump(dispatcher, 3500);
-                });
-                var screen = PerfProbe.Drain().FirstOrDefault(p => p.Part == "screen-glow.start");
-                output.WriteLine($"one screen glow 2560x1440, 3 s: process {screenCpu:F1}% of one core; building it: {screen.MaxMs:F1} ms");
+                    var r = results[scene.Name];
+                    output.WriteLine($"| {scene.Name} | {Spread(r.Select(x => x.Process))} | {Spread(r.Select(x => x.Ui))} | {Spread(r.Select(x => x.Render))} "
+                        + $"| {Spread(r.Select(x => x.Compositor))} | {Spread(r.Select(x => x.Passes))} | {Spread(r.Select(x => x.Pictures))} | {Spread(r.Select(x => x.Pixels))} | {Spread(r.Select(x => x.Strengths))} | {Spread(starts[scene.Name])} |");
+                }
             }
             finally
             {
                 PerfProbe.Enabled = false;
                 PerfProbe.Reset();
+                dispatcher.InvokeShutdown();
             }
         });
     }
 
-    private static double Cpu(Action action)
+    private static string Spread(IEnumerable<double> values)
     {
-        using var process = Process.GetCurrentProcess();
-        var before = process.TotalProcessorTime;
-        var watch = Stopwatch.StartNew();
-        action();
-        process.Refresh();
-        return (process.TotalProcessorTime - before).TotalSeconds / watch.Elapsed.TotalSeconds * 100;
-    }
-
-    private static void Pump(Dispatcher dispatcher, int milliseconds)
-    {
-        var frame = new DispatcherFrame();
-        var timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromMilliseconds(milliseconds) };
-        timer.Tick += (_, _) =>
-        {
-            timer.Stop();
-            frame.Continue = false;
-        };
-        timer.Start();
-        Dispatcher.PushFrame(frame);
+        var sorted = values.Where(double.IsFinite).Order().ToList();
+        return sorted.Count == 0 ? "-" : string.Create(CultureInfo.InvariantCulture, $"{sorted[sorted.Count / 2]:0.0} ({sorted[0]:0.0}-{sorted[^1]:0.0})");
     }
 }

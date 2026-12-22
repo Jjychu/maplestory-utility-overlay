@@ -835,7 +835,7 @@ internal sealed class GlowPreview : Canvas
             Width = glow.Bounds.Width,
             Height = glow.Bounds.Height,
             Opacity = intensity,
-            Children = { FlashService.BuildVisual(style, color, glow, cell, 1, speed) },
+            Children = { FlashService.BuildVisual(style, color, glow with { Detail = VisualTreeHelper.GetDpi(canvas).DpiScaleX }, cell, 1, speed) },
         };
         Canvas.SetLeft(visual, glow.Bounds.X);
         Canvas.SetTop(visual, glow.Bounds.Y);
