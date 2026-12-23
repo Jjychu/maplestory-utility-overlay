@@ -6,15 +6,15 @@ namespace MapleOverlay.Vision.Tests.CharacterName;
 public sealed class CharacterNameReaderTests
 {
     [Theory]
-    [InlineData("Lv.294 Kasmos", "Kasmos")]
-    [InlineData("LV. 294 Kasmos", "Kasmos")]
-    [InlineData("LV.ZS4 Kasmos", "Kasmos")]
-    [InlineData("LV. AnimaStar", "AnimaStar")]
-    [InlineData("Lv.280 AnimaStar;.", "AnimaStar")]
-    [InlineData("AnimaStar", "AnimaStar")]
+    [InlineData("Lv.294 Pebbleton", "Pebbleton")]
+    [InlineData("LV. 294 Pebbleton", "Pebbleton")]
+    [InlineData("LV.ZS4 Pebbleton", "Pebbleton")]
+    [InlineData("LV. SunPetal", "SunPetal")]
+    [InlineData("Lv.280 SunPetal;.", "SunPetal")]
+    [InlineData("SunPetal", "SunPetal")]
     [InlineData("Lv.280", null)]
-    [InlineData("Lv.Zl I SpectreSaint", "SpectreSaint")]
-    [InlineData("Lv.280 Animastary O 26", "Animastary")]
+    [InlineData("Lv.Zl I CopperKettle", "CopperKettle")]
+    [InlineData("Lv.280 Sunpetaly O 26", "Sunpetaly")]
     public void The_name_is_the_word_after_the_level(string line, string? expected) =>
         Assert.Equal(expected, CharacterNameReader.Guess(line));
 
@@ -55,6 +55,34 @@ public sealed class CharacterNameReaderTests
     [Fact]
     public void Two_equally_close_characters_match_neither() =>
         Assert.Null(CharacterNameMatcher.Match(new NameReading([], ["Moonbeaz"]), [("a", "Moonbeam"), ("b", "Moonbeas")]));
+
+    [Theory]
+    [InlineData("Lumos", "Lurnos")]
+    [InlineData("Pimlet", "Pirnlet")]
+    [InlineData("Hornet", "Homet")]
+    [InlineData("Barn", "Bam")]
+    public void Rn_and_m_count_as_the_same(string known, string read) =>
+        Assert.Equal("k", CharacterNameMatcher.Match(new NameReading([], [read]), [("k", known)]));
+
+    [Theory]
+    [InlineData("a", "Barn", "Barn", "Bam")]
+    [InlineData("b", "Bam", "Bam", "Bam")]
+    [InlineData(null, "Barn", "Bam")]
+    public void Names_that_differ_only_by_rn_go_by_the_commoner_spelling(string? expected, params string[] guesses) =>
+        Assert.Equal(expected, CharacterNameMatcher.Match(new NameReading([], guesses), [("a", "Barn"), ("b", "Bam")]));
+
+    [Fact]
+    public void A_name_inside_the_one_read_is_someone_else()
+    {
+        var reading = new NameReading(["Lv.200 SunPetal"], ["SunPetal"]);
+
+        Assert.Null(CharacterNameMatcher.Match(reading, [("k", "Petal")]));
+        Assert.Equal("full", CharacterNameMatcher.Match(reading, [("k", "Petal"), ("full", "SunPetal")]));
+    }
+
+    [Fact]
+    public void A_name_stuck_to_the_level_is_found() =>
+        Assert.Equal("k", CharacterNameMatcher.Match(new NameReading([], ["Lv294SunPetal"]), [("k", "SunPetal")]));
 
     private sealed class Sequence(params string[] lines) : ITextRecognizer
     {

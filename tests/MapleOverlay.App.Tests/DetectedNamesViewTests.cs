@@ -12,7 +12,7 @@ public sealed class DetectedNamesViewTests
     {
         var section = new InMemorySettingsSection(CharacterDetectSettings.SectionKey);
         var settings = new CharacterDetectSettings();
-        settings.Remember("Kasmos", "c1");
+        settings.Remember("Pebbleton", "c1");
         settings.Remember("Spooky", CharacterDetectSettings.Ignored);
         section.Set(settings);
 
@@ -23,7 +23,7 @@ public sealed class DetectedNamesViewTests
         Assert.Equal(2, view.Tags.Children.Count);
         var texts = view.Tags.Children.Cast<StackPanel>()
             .Select(p => (string)((Button)((Border)p.Children[0]).Child).Content).ToList();
-        Assert.Equal(["Kasmos \u2192 Khali", "Spooky \u2192 Ignore"], texts);
+        Assert.Equal(["Pebbleton \u2192 Khali", "Spooky \u2192 Ignore"], texts);
 
         var remove = (Button)((StackPanel)view.Tags.Children[0]).Children[1];
         remove.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));

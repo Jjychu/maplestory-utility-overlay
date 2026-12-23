@@ -25,14 +25,14 @@ public sealed record NameReading(IReadOnlyList<string> Lines, IReadOnlyList<stri
 /// <summary>
 /// Reads the character's name from the game's bottom-left status bar ("Lv. 294  Name"). The name is drawn in one
 /// light blue-grey over a translucent bar, so the picture is first reduced to just the pixels of that colour
-/// (dark text on white), then enlarged and read at a few sizes. Windows' OCR reads the raw bar unreliably over bright
+/// (dark text on white), then enlarged smoothly and read at a few sizes. Windows' OCR reads the raw bar unreliably over bright
 /// backgrounds; with the colour isolated it found the name in every frame measured (see docs/decisions.md).
 /// Only runs when asked, never per frame.
 /// </summary>
 public sealed class CharacterNameReader(ITextRecognizer recognizer)
 {
     /// <summary>The enlargements tried; the guesses of all of them are pooled.</summary>
-    internal static readonly int[] Enlargements = [2, 3, 4];
+    internal static readonly int[] Enlargements = [1, 2, 3];
 
     // The area is 1440p-based, scaled by height: the bar's left end to well past a long name, and a band tall
     // enough for every UI size.
@@ -181,7 +181,7 @@ public sealed class CharacterNameReader(ITextRecognizer recognizer)
         return false;
     }
 
-    // Nearest-neighbour enlargement with a white margin, as BGRA.
+    // Smooth (bilinear) enlargement with a white margin, as BGRA. Blocky enlargement read worse, "rn" for "m" above all.
     private static byte[] Enlarge(byte[] mask, int w, int h, int factor, out int pw, out int ph)
     {
         const int margin = 8;
@@ -191,11 +191,18 @@ public sealed class CharacterNameReader(ITextRecognizer recognizer)
         Array.Fill(picture, (byte)255);
         for (var y = 0; y < h * factor; y++)
         {
-            var source = y / factor * w;
+            var sy = Math.Clamp((y + 0.5) / factor - 0.5, 0, h - 1);
+            var (y0, fy) = ((int)sy, sy - (int)sy);
+            var (top, bottom) = (y0 * w, Math.Min(h - 1, y0 + 1) * w);
             var row = ((y + margin) * pw + margin) * 4;
             for (var x = 0; x < w * factor; x++)
             {
-                var v = mask[source + x / factor];
+                var sx = Math.Clamp((x + 0.5) / factor - 0.5, 0, w - 1);
+                var (x0, fx) = ((int)sx, sx - (int)sx);
+                var x1 = Math.Min(w - 1, x0 + 1);
+                var v = (byte)Math.Round(
+                    (mask[top + x0] * (1 - fx) + mask[top + x1] * fx) * (1 - fy)
+                    + (mask[bottom + x0] * (1 - fx) + mask[bottom + x1] * fx) * fy);
                 var i = row + x * 4;
                 picture[i] = picture[i + 1] = picture[i + 2] = v;
             }
