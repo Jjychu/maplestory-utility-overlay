@@ -80,10 +80,13 @@ internal static class ScreenBorder
         }
     }
 
-    /// <summary>How far the Corners glow reaches along each edge, as a share of the screen's width and height.</summary>
-    public const double CornerWidthShare = 0.2, CornerHeightShare = 0.32;
+    /// <summary>How far the Corners glow reaches along each edge, as a share of the screen's width and height (about the same length on 16:9).</summary>
+    public const double CornerWidthShare = 0.18, CornerHeightShare = 0.32;
 
-    /// <summary>A soft glow in each corner, fading out before the middle of any edge.</summary>
+    /// <summary>How far the Corners glow's inner edge bends toward its corner: 0.5 would be a straight line.</summary>
+    private const double CornerBend = 0.35;
+
+    /// <summary>A soft wedge of light in each corner, its inner edge only slightly curved inward.</summary>
     private static Grid Corners(AlertColor color)
     {
         var root = new Grid();
@@ -97,11 +100,16 @@ internal static class ScreenBorder
         }
         foreach (var (x, y) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
         {
-            var brush = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = 1, RadiusY = 1 };
+            // A unit square stretched over the cell; (x, y) is the screen corner in it.
+            Point At(double u, double v) => new(x == 0 ? u : 1 - u, y == 0 ? v : 1 - v);
+            var wedge = new PathFigure { StartPoint = At(0, 0), IsClosed = true };
+            wedge.Segments.Add(new LineSegment(At(1, 0), isStroked: false));
+            wedge.Segments.Add(new QuadraticBezierSegment(At(CornerBend, CornerBend), At(0, 1), isStroked: false));
+            var brush = new LinearGradientBrush { StartPoint = At(0, 0), EndPoint = At(0.5, 0.5) };
             brush.GradientStops.Add(new GradientStop(Color.FromRgb(color.R, color.G, color.B), 0));
-            brush.GradientStops.Add(new GradientStop(Color.FromArgb(110, color.R, color.G, color.B), 0.45));
-            brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 1));
-            var corner = new Rectangle { Fill = brush };
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb(150, color.R, color.G, color.B), 0.5));
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 0.88));
+            var corner = new System.Windows.Shapes.Path { Data = new PathGeometry([wedge]), Fill = brush, Stretch = Stretch.Fill };
             Grid.SetColumn(corner, x * 2);
             Grid.SetRow(corner, y * 2);
             root.Children.Add(corner);
