@@ -27,7 +27,7 @@ public sealed class AccentColorTests
         Assert.Equal(white, AccentColor.Shades(color)["Theme.AccentText"] == Colors.White);
 
     [Fact]
-    public void A_picked_colour_is_saved_and_the_last_three_from_the_wheel_are_kept() => StaThread.Run(() =>
+    public void A_picked_colour_is_saved_and_the_last_three_from_the_picker_are_kept() => StaThread.Run(() =>
     {
         var section = new InMemorySettingsSection("appearance");
         var view = new AppearanceSettingsView(section);
