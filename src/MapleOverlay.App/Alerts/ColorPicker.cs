@@ -92,7 +92,7 @@ internal sealed class ColorPicker : StackPanel
         {
             _saturation = Math.Clamp(at.X / Square, 0, 1);
             _value = 1 - Math.Clamp(at.Y / Square, 0, 1) * (1 - MinValue);
-            Publish();
+            Preview();
         });
 
         var rainbow = new LinearGradientBrush { EndPoint = new Point(1, 0) };
@@ -106,7 +106,7 @@ internal sealed class ColorPicker : StackPanel
         Drag(_bar, at =>
         {
             _hue = Math.Clamp(at.X / Square, 0, 1) * 359.9;
-            Publish();
+            Preview();
         });
 
         _hex.KeyDown += (_, e) =>
@@ -160,12 +160,11 @@ internal sealed class ColorPicker : StackPanel
         Update(color.ToHex());
     }
 
-    private void Publish()
+    /// <summary>Shows the colour under the mouse in the picker only.</summary>
+    private void Preview()
     {
         var (r, g, b) = FromHsv(_hue, _saturation, _value);
-        var hex = $"#{r:X2}{g:X2}{b:X2}";
-        Update(hex);
-        Picked?.Invoke(hex);
+        Update($"#{r:X2}{g:X2}{b:X2}");
     }
 
     private void Update(string hex)
@@ -182,8 +181,13 @@ internal sealed class ColorPicker : StackPanel
         Canvas.SetTop(_thumb, (BarHeight - _thumb.Height) / 2);
         foreach (var swatch in _swatches)
         {
-            // A thin edge keeps white in sight on a light theme; the chosen one gets the heavy ring.
+            // Setting the ring again costs, and dragging comes through here on every movement.
             var chosen = (string)swatch.Tag == hex;
+            if (swatch.ReadLocalValue(Control.BorderThicknessProperty) is Thickness edge && edge.Left == (chosen ? 2 : 1))
+            {
+                continue;
+            }
+            // A thin edge keeps white in sight on a light theme; the chosen one gets the heavy ring.
             swatch.BorderThickness = new Thickness(chosen ? 2 : 1);
             swatch.SetResourceReference(Control.BorderBrushProperty, chosen ? "Theme.Text" : "Theme.Control");
         }
@@ -229,11 +233,16 @@ internal sealed class ColorPicker : StackPanel
     private static System.Windows.Data.Binding Templated(string path) =>
         new(path) { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent };
 
-    /// <summary>Calls <paramref name="at"/> while the left button is held on <paramref name="surface"/>.</summary>
-    private static void Drag(Canvas surface, Action<Point> at)
+    /// <summary>
+    /// Calls <paramref name="at"/> while the left button is held on <paramref name="surface"/>, and picks the colour
+    /// once it is let go. Not on every movement: each pick is saved to the settings file, which costs too much then.
+    /// </summary>
+    private void Drag(Canvas surface, Action<Point> at)
     {
+        var before = "";
         surface.MouseLeftButtonDown += (_, e) =>
         {
+            before = _shown;
             surface.CaptureMouse();
             at(e.GetPosition(surface));
         };
@@ -245,6 +254,15 @@ internal sealed class ColorPicker : StackPanel
             }
         };
         surface.MouseLeftButtonUp += (_, _) => surface.ReleaseMouseCapture();
+        // Also when the capture is taken away, as by the pop-up closing.
+        surface.LostMouseCapture += (_, _) =>
+        {
+            if (_shown != before)
+            {
+                before = _shown;
+                Picked?.Invoke(_shown);
+            }
+        };
     }
 
     private static Rectangle Shade(Color from, Color to, Point end) =>
