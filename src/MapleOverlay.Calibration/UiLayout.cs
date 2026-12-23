@@ -33,7 +33,7 @@ public sealed record QuickslotGrid(double Scale, double OriginX, double OriginY,
 
     /// <summary>
     /// The grid inside a tight box around all cells (both rows), e.g. one the player drew. Null when the box can't be
-    /// a quickslot bar (too small, or wider than 15 columns).
+    /// a quickslot bar (too small, or wider than 16 columns).
     /// </summary>
     public static QuickslotGrid? FromBounds(PixelRect bounds)
     {
@@ -75,7 +75,7 @@ public static class UiLayout
     public const string IdealUi = "ideal";
 
     public const int QuickslotRows = 2;
-    public const int MaxQuickslotColumns = 15;
+    public const int MaxQuickslotColumns = 16;
 
     /// <summary>1x size of a quickslot cell.</summary>
     public const int CellSize = 32;
@@ -108,7 +108,7 @@ public static class UiLayout
 
     /// <summary>
     /// The quickslot grid for a resolution, UI size and bar setup. Null when the rules don't cover it: an unknown
-    /// UI size, a column count outside 1-15, or cells that would fall outside the client area.
+    /// UI size, a column count outside 1-16, or cells that would fall outside the client area.
     /// </summary>
     public static QuickslotGrid? Quickslots(PixelSize client, string uiScale, QuickslotBarSetup bar)
     {
