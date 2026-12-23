@@ -462,7 +462,6 @@ internal static partial class Sketches
     /// <summary>The face flashes and fades where it is, and blades of light fan out.</summary>
     private static void Breaking(DrawingContext x, double go, Paint c)
     {
-        const double r = DialRadius;
         var f = go / 0.98;
         var left = 1 - Soft(0.35, 0.95, f);
         var cool = Turn(c, 180);
