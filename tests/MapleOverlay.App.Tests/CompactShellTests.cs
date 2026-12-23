@@ -92,13 +92,13 @@ public sealed class CompactShellTests
     [Fact]
     public void Compact_home_has_the_same_rows_as_the_normal_one() => StaThread.Run(() =>
     {
-        HomeState State() => new("Found", false, "Missing: Buff bar", true, [], "15 columns", true, true, "On", "Ctrl + /");
-        var actions = new HomeActions(() => { }, () => { }, () => { }, () => { });
+        HomeState State() => new("Found", false, "Missing: Buff bar", true, [], "15 columns", true, true, "On", "Ctrl + /", false);
+        var actions = new HomeActions(() => { }, () => { }, () => { }, () => { }, () => { });
 
         var normal = new HomeView(State, actions);
         var compact = new HomeView(State, actions, compact: true);
 
-        Assert.Equal(6, normal.Children.Count);
+        Assert.Equal(7, normal.Children.Count);
         Assert.Equal(normal.Children.Count, compact.Children.Count);
     });
 
