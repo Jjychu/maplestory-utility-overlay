@@ -437,7 +437,8 @@ internal sealed class GlowSettingsCard : AlertCard
         GlowStyleBox = Choice<GlowStyle>(
             GlowStyles.All.Select(s => new KeyValuePair<GlowStyle, string>(s.Style, s.Label)).ToList(),
             "How the glow around a ready skill's quickslot cell looks.");
-        EffectFilter.Attach(GlowStyleBox, item => item is KeyValuePair<GlowStyle, string> choice && HiddenEffects.IsHidden(choice.Key));
+        EffectFilter.Attach(GlowStyleBox, item => item is KeyValuePair<GlowStyle, string> choice && HiddenEffects.IsHidden(choice.Key),
+            item => item is KeyValuePair<GlowStyle, string> choice ? GlowStyles.Group(choice.Key) : "");
         GlowStyleBox.SelectionChanged += (_, _) => Save(s => s.GlowStyle = GlowStyleBox.SelectedValue is GlowStyle g ? g : s.GlowStyle);
 
         FlashMilliseconds = Slider(AlertSettings.GlowDurationStepMilliseconds, AlertSettings.MaxFlashMilliseconds, AlertSettings.GlowDurationStepMilliseconds, "How long a glow lasts.");

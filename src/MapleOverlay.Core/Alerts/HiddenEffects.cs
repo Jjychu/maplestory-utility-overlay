@@ -8,6 +8,9 @@ public sealed class HiddenEffectList
     public List<string> Patterns { get; set; } = [];
 
     public List<string> GlowStyles { get; set; } = [];
+
+    /// <summary>The dropdowns list everything in one run, without headings.</summary>
+    public bool PlainList { get; set; }
 }
 
 /// <summary>
@@ -30,10 +33,23 @@ public static class HiddenEffects
 
     public static void Set(GlowStyle style, bool hidden) => Change(l => l.GlowStyles, style.ToString(), hidden);
 
-    public static void ShowAll() => _section?.Set(new HiddenEffectList());
+    /// <summary>Whether the dropdowns list effects under headings (they do until the player chooses one plain list).</summary>
+    public static bool Grouped
+    {
+        get => !Read().PlainList;
+        set
+        {
+            var list = Read();
+            list.PlainList = !value;
+            _section?.Set(list);
+        }
+    }
+
+    public static void ShowAll() => _section?.Set(new HiddenEffectList { PlainList = !Grouped });
 
     public static void HideAll() => _section?.Set(new HiddenEffectList
     {
+        PlainList = !Grouped,
         Patterns = [.. Enum.GetNames<ScreenGlowPattern>()],
         GlowStyles = [.. Enum.GetNames<GlowStyle>()],
     });

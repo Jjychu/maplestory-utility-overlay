@@ -485,56 +485,13 @@ internal static partial class Sketches
             x.DrawImage(picture.Value, PaperPicture);
             foreach (var (width, color) in new[]
             {
-                (74.0, Color.FromArgb(89, 110, 58, 14)), (48.0, Color.FromArgb(153, 60, 26, 6)), (28.0, Color.FromArgb(242, 16, 8, 4)),
-                (14.0, fire[1, 0.05]), (6.0, fire[1, 0.75]),
+                (44.0, Color.FromArgb(120, 60, 26, 6)), (24.0, Color.FromArgb(235, 22, 10, 5)), // light char
+                (16.0, fire[0.45, 0]), (8.0, fire[1, 0.15]), (3.0, fire[1, 0.8]), // the glowing edge
             })
             {
                 x.DrawGeometry(null, Line(color, width), edge);
             }
             x.Pop();
-        }
-
-        var hot = Turn(c, 46);
-        var die = 1 - Soft(0.88, 1.12, f);
-        const int tongues = 40;
-        if (die > 0)
-        {
-            foreach (var (z, color) in new[] { (1.0, fire[0.8, -0.02]), (0.7, hot[0.9, 0.05]), (0.4, hot[0.95, 0.7]) })
-            {
-                x.DrawGeometry(Brush(color), null, Shape(s =>
-                {
-                    for (var i = 0; i < tongues; i++) // flames stand on the burning edge and flicker
-                    {
-                        var r = Rng(i * 7 + 1);
-                        var e = hole[(int)Math.Floor((i + r() * 0.7) / tongues * 72)];
-                        double a = Clamp(e.X, -w / 2, w / 2), b = Clamp(e.Y, -h / 2, h / 2);
-                        var beat = 0.62 + 0.38 * Math.Sin(age * (13 + r() * 9) + i * 2.4);
-                        var tall = w * (0.13 + r() * 0.2) * beat * die * z * Soft(0, 0.12, f);
-                        var wide = w * (0.034 + r() * 0.03) * z * die;
-                        var lean = Math.Sin(age * 7 + i * 1.3) * wide * 1.3;
-                        s.BeginFigure(new Point(a - wide, b + wide * 0.3), isFilled: true, isClosed: true);
-                        s.BezierTo(new Point(a - wide * 1.25, b - tall * 0.35), new Point(a - wide * 0.1 + lean * 0.2, b - tall * 0.5), new Point(a + lean, b - tall), isStroked: false, isSmoothJoin: false);
-                        s.BezierTo(new Point(a + wide * 0.55 + lean * 0.4, b - tall * 0.55), new Point(a + wide * 1.3, b - tall * 0.3), new Point(a + wide, b + wide * 0.3), isStroked: false, isSmoothJoin: false);
-                        s.QuadraticBezierTo(new Point(a, b + wide * 1.1), new Point(a - wide, b + wide * 0.3), isStroked: false, isSmoothJoin: false);
-                    }
-                }));
-            }
-        }
-
-        for (var i = 0; i < 60; i++) // sparks and ash rising
-        {
-            var r = Rng(i * 11 + 2);
-            var born = r() * 0.9;
-            var a = (f - born) * length / (0.7 + r() * 0.5);
-            if (a is <= 0 or >= 1) continue;
-            double g = r() * Tau, reach = far * 0.8 * born;
-            var px = Clamp(Math.Cos(g) * reach, -w / 2, w / 2) + Math.Sin(a * 6 + i) * w * 0.08;
-            var py = y0 + Clamp(Math.Sin(g) * reach, -h / 2, h / 2) - a * w * (0.6 + r() * 0.9);
-            var z = w * (0.008 + r() * 0.013);
-            var color = i % 3 != 0 ? fire[1 - a, 0.4 + r() * 0.5] : Color.FromArgb((byte)Math.Round(230 * (1 - a)), 24, 16, 12);
-            Move(x, px, py, a * 7 + i);
-            x.DrawRectangle(Brush(color), null, new Rect(-z, -z * 0.6, z * 2, z * 1.2));
-            Back(x);
         }
     }
 }

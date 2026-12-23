@@ -18,6 +18,7 @@ namespace MapleOverlay.App.Alerts;
 /// <summary>
 /// When each layer of a screen glow is up, as a row of flat blocks each: the darker a block, the stronger the glow then.
 /// The strengths come from the same curve the glow itself is drawn with. Clicking a row picks its layer.
+/// While the glow is showing (a Test, say), a line runs along the rows in real time.
 /// </summary>
 internal sealed class ScreenGlowTimeline : FrameworkElement
 {
@@ -28,6 +29,10 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
     private const int Shades = 5;
     private const int MostBlocks = 64;
     private const double ShortestBlock = 0.25;
+
+    /// <summary>Where the running line is, in seconds from the left edge; below 0 there is none.</summary>
+    internal static readonly DependencyProperty PlayheadProperty = DependencyProperty.Register(
+        nameof(Playhead), typeof(double), typeof(ScreenGlowTimeline), new FrameworkPropertyMetadata(-1.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
     private IReadOnlyList<IScreenGlowChoice?> _layers = [null, null, null];
     private bool _hasLead;
@@ -44,6 +49,28 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
     {
         (_layers, _hasLead) = (layers, hasLead);
         InvalidateVisual();
+    }
+
+    internal double Playhead => (double)GetValue(PlayheadProperty);
+
+    /// <summary>Seconds before "ready", and after it, that the rows span.</summary>
+    internal (double Before, double After) Span => (
+        _hasLead ? _layers.Max(l => l?.LeadSeconds ?? 0) : 0,
+        _layers.Max(l => (l?.Milliseconds ?? 0) / 1000.0));
+
+    /// <summary>Runs the line to the end, starting at a layer that begins <paramref name="leadSeconds"/> before "ready".</summary>
+    public void Play(int leadSeconds)
+    {
+        var (before, after) = Span;
+        var from = Math.Max(0, before - leadSeconds);
+        var to = before + after;
+        if (to <= from)
+        {
+            return;
+        }
+        var run = new DoubleAnimation(from, to, TimeSpan.FromSeconds(to - from)) { FillBehavior = FillBehavior.Stop };
+        Timeline.SetDesiredFrameRate(run, 30);
+        BeginAnimation(PlayheadProperty, run);
     }
 
     /// <summary>The strength of each block of one layer, from its start: 0 to 1, in steps of a fifth.</summary>
@@ -87,8 +114,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight)); // clickable all over
 
         var layers = _layers;
-        var before = _hasLead ? layers.Max(l => l?.LeadSeconds ?? 0) : 0;
-        var after = layers.Max(l => (l?.Milliseconds ?? 0) / 1000.0);
+        var (before, after) = Span;
         var total = before + after;
         var block = Math.Max(ShortestBlock, total / MostBlocks);
         for (var row = 0; row < Rows; row++)
@@ -120,6 +146,11 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         {
             dc.DrawLine(new Pen(text, 1) { DashStyle = DashStyles.Dash }, new Point(ready, 0), new Point(ready, bottom));
             dc.DrawText(Words($"{before} s before", muted, 11), new Point(0, bottom));
+        }
+        if (Playhead >= 0 && total > 0)
+        {
+            var at = Math.Min(1, Playhead / total) * width;
+            dc.DrawLine(new Pen(text, 2), new Point(at, 0), new Point(at, bottom));
         }
         var end = Words($"{after.ToString("0.#", CultureInfo.CurrentCulture)} s", muted, 11);
         dc.DrawText(end, new Point(ActualWidth - end.Width, bottom));

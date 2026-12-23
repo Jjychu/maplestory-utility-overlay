@@ -69,6 +69,9 @@ internal static partial class Sketches
             ScreenGlowPattern.RavenFlock => (x, h, t) => RavenScreen(x, h, t, c),
             ScreenGlowPattern.TalismanBurst => TalismanScreen(c, burn: false),
             ScreenGlowPattern.TalismanBurn => TalismanScreen(c, burn: true),
+            ScreenGlowPattern.CollapsingStar => (x, h, t) => StarScreen(x, h, t, c),
+            ScreenGlowPattern.SpellCircle => (x, h, t) => SpellScreen(x, h, t, c),
+            ScreenGlowPattern.LastSecond => ClockScreen(c),
             _ => throw new ArgumentOutOfRangeException(nameof(pattern)),
         };
         return new SketchElement(
@@ -99,6 +102,8 @@ internal static partial class Sketches
             GlowStyle.Vortex => InCells(cell, (x, t) => VortexIcon(x, t, c)),
             GlowStyle.ChaosBurst => InCells(cell, (x, t) => BurstIcon(x, t, c)),
             GlowStyle.InkCircle => InCells(cell, (x, t) => EnsoIcon(x, t, c)),
+            GlowStyle.CollapsingStar => InCells(cell, (x, t) => StarIcon(x, t, c)),
+            GlowStyle.SpellCircle => InCells(cell, (x, t) => SpellIcon(x, t, c)),
             _ => throw new ArgumentOutOfRangeException(nameof(style)),
         };
         double? settle = style switch { GlowStyle.BladeCuts => 0.5, GlowStyle.Constellation => 0.6, _ => null };

@@ -37,6 +37,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly TextBlock _off = new() { Text = "Off. Tick its box to use it.", Margin = new Thickness(0, 0, 0, 6) };
     private readonly WrapPanel _cells = new();
     private readonly ComboBox _pattern = new() { Width = 134 };
+    private readonly System.Collections.ObjectModel.ObservableCollection<PatternChoice> _patterns = [];
     private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Slider _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
     private readonly CheckBox _repeat = new() { Content = "Loop", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -88,6 +89,13 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _tab = ScreenGlowLimits.IsBasic(choice.Pattern) ? GlowTab : 0;
 
         _timeline.Picked += Pick;
+        // Only while on screen: the event outlives this view.
+        Loaded += (_, _) =>
+        {
+            FlashService.BorderShown -= OnBorderShown;
+            FlashService.BorderShown += OnBorderShown;
+        };
+        Unloaded += (_, _) => FlashService.BorderShown -= OnBorderShown;
         for (var i = 0; i < _tabs.Length; i++)
         {
             var tab = i;
@@ -110,10 +118,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             _motion.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Motion(motion), Tag = motion });
         }
         _motion.ToolTip = "How its transparency changes while it is up: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
-        EffectFilter.Attach(_pattern, item => item is ComboBoxItem { Tag: ScreenGlowPattern p } && HiddenEffects.IsHidden(p));
+        _pattern.ItemsSource = _patterns;
+        EffectFilter.Attach(_pattern, item => item is PatternChoice c && HiddenEffects.IsHidden(c.Pattern),
+            item => item is PatternChoice c ? ScreenGlowNames.Group(c.Pattern) : "");
         _pattern.SelectionChanged += (_, _) =>
         {
-            if (!_filling && Layer is { } layer && _pattern.SelectedItem is ComboBoxItem { Tag: ScreenGlowPattern chosen })
+            if (!_filling && Layer is { } layer && _pattern.SelectedItem is PatternChoice { Pattern: var chosen })
             {
                 layer.Pattern = chosen;
                 Refresh();
@@ -548,7 +558,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             return;
         }
         FillPatterns();
-        _pattern.SelectedItem = _pattern.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ScreenGlowPattern p && p == layer.Pattern);
+        _pattern.SelectedItem = _pattern.Items.OfType<PatternChoice>().FirstOrDefault(c => c.Pattern == layer.Pattern);
         _motion.SelectedIndex = Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(layer.Motion));
         if (!ReferenceEquals(_colourOf, layer))
         {
@@ -589,6 +599,23 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _repeat.Visibility = ScreenGlowLimits.CanRepeat(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Runs the timeline's line when one of the layers shown here starts, from where that layer starts.</summary>
+    internal void OnBorderShown(AlertColor color, ScreenGlowPattern pattern)
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+        foreach (var layer in new[] { LayerOf(0), LayerOf(1), LayerOf(GlowTab) })
+        {
+            if (layer is not null && layer.Pattern == pattern && AlertColor.ParseOr(layer.GlowColor, AlertColor.DefaultGlow) == color)
+            {
+                _timeline.Play(_choice.HasLead ? layer.LeadSeconds : 0);
+                return;
+            }
+        }
+    }
+
     private void FillPatterns()
     {
         var basics = _tab == GlowTab;
@@ -597,12 +624,18 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             return;
         }
         _listsBasics = basics;
-        _pattern.Items.Clear();
+        _patterns.Clear();
         // A screen glow with no second layer to set has one list of everything.
         foreach (var pattern in ScreenGlowNames.Patterns.Where(p => _second is null || ScreenGlowLimits.IsBasic(p) == basics))
         {
-            _pattern.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Pattern(pattern), Tag = pattern });
+            _patterns.Add(new PatternChoice(pattern, ScreenGlowNames.Pattern(pattern)));
         }
+    }
+
+    // A row of data, not a ready-made ComboBoxItem: a list only puts headings over data.
+    internal sealed record PatternChoice(ScreenGlowPattern Pattern, string Name)
+    {
+        public override string ToString() => Name;
     }
 
     private void Show(Slider slider, double value, TextBlock text, string shown)

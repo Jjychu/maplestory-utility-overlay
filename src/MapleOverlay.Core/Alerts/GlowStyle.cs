@@ -97,6 +97,12 @@ public enum GlowStyle
 
     /// <summary>A brush paints a Zen circle round the cell, again and again.</summary>
     InkCircle = 28,
+
+    /// <summary>Specks of light are pulled into the icon, then it flares.</summary>
+    CollapsingStar = 29,
+
+    /// <summary>Runes are written round the icon, spin up and scatter.</summary>
+    SpellCircle = 30,
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -130,7 +136,24 @@ public static class GlowStyles
         (GlowStyle.Vortex, "Vortex"),
         (GlowStyle.ChaosBurst, "Chaos burst"),
         (GlowStyle.InkCircle, "Ink circle"),
+        (GlowStyle.CollapsingStar, "Collapsing star"),
+        (GlowStyle.SpellCircle, "Spell circle"),
     ];
+
+    /// <summary>The heading the lists show a style under.</summary>
+    public static string Group(GlowStyle style) => style switch
+    {
+        GlowStyle.SoftGlow or GlowStyle.Radiate or GlowStyle.RadiateSquarePulse or GlowStyle.ThinRipples
+            or GlowStyle.NeonFlicker or GlowStyle.LockOn or GlowStyle.InkCircle => "Borders and pulses",
+        GlowStyle.Orbit or GlowStyle.OrbitTwin or GlowStyle.ShineSweep or GlowStyle.RadarSweep or GlowStyle.ScanLine
+            or GlowStyle.Vortex => "Moving lights",
+        GlowStyle.BladeCuts or GlowStyle.BladeFlurry or GlowStyle.SpeedLines or GlowStyle.ClashingSteel
+            or GlowStyle.ChaosBurst => "Slashes and streaks",
+        GlowStyle.Sparkle or GlowStyle.ConfettiBurst or GlowStyle.FallingPetals or GlowStyle.Butterfly
+            or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.FrozenOver => "Scenes and particles",
+        GlowStyle.CollapsingStar or GlowStyle.SpellCircle => "Build and burst",
+        _ => "Other",
+    };
 
     /// <summary>The label for <paramref name="style"/>.</summary>
     public static string Label(GlowStyle style) => All.FirstOrDefault(s => s.Style == style).Label ?? style.ToString();
