@@ -77,7 +77,7 @@ public class ReadRateSettingsTests
         Assert.Equal(15, saved.BuffBarChecks);
         Assert.Equal(15, saved.BossBarChecks);
         Assert.Equal(2.5, saved.MissingBuffSearches);
-        Assert.Equal(7.5, saved.FatalSearches);
+        Assert.Equal(30, saved.FatalSearches);
         Assert.Equal(0.4, saved.BindEndWait);
     }
 
@@ -94,7 +94,7 @@ public class ReadRateSettingsTests
         Assert.Equal(30, saved.BuffBarChecks);
         Assert.Equal(30, saved.BossBarChecks);
         Assert.Equal(2.5, saved.MissingBuffSearches);
-        Assert.Equal(7.5, saved.FatalSearches);
+        Assert.Equal(30, saved.FatalSearches);
         Assert.Equal(0.4, saved.BindEndWait);
     }
 
@@ -132,7 +132,7 @@ public class ReadRateSettingsTests
         reset.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
         var saved = section.Get<ReadRateSettings>();
-        Assert.Equal(7.5, saved.FatalSearchesPerSecond);
+        Assert.Equal(30, saved.FatalSearchesPerSecond);
         Assert.Equal(25, saved.FramesPerSecond);
     });
 

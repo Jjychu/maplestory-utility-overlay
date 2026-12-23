@@ -26,7 +26,7 @@ internal sealed class ReadRateSettings
     public const int DefaultChecks = 15;
 
     public const double DefaultMissingBuffSearches = 2.5;
-    public const double DefaultFatalSearches = 7.5;
+    public const double DefaultFatalSearches = ReadRate.Max; // every read
     public const double DefaultBindEndWait = 0.4;
     public const double MinSearches = 0.5;
     public const double MaxSearches = ReadRate.Max;
@@ -51,7 +51,7 @@ internal sealed class ReadRateSettings
     /// <summary>How often a buff that isn't showing is looked for, per second (the default is every 6th frame at 15 fps).</summary>
     public double MissingBuffSearchesPerSecond { get; set; } = DefaultMissingBuffSearches;
 
-    /// <summary>The same for Fatal, whose first sighting starts its timer (every 2nd frame at 15 fps).</summary>
+    /// <summary>The same for Fatal, whose first sighting starts its timer (every read by default).</summary>
     public double FatalSearchesPerSecond { get; set; } = DefaultFatalSearches;
 
     /// <summary>Seconds the bind icon may be missing before the bind counts as ended (6 frames at 15 fps).</summary>
@@ -172,7 +172,7 @@ internal sealed class ReadRateSettingsView : StackPanel
             warning: MissingBuffWarningText);
         Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, Searches,
             (s, v) => s.FatalSearchesPerSecond = v,
-            "How often the Fatal icon is looked for (default 7.5 a second), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
+            "How often the Fatal icon is looked for (default every read), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
         BindWait = Add("Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.00} s"),
             (s, v) => s.BindEndWaitSeconds = Math.Round(v, 2),
