@@ -11,7 +11,7 @@ namespace MapleOverlay.App.Tests.Alerts;
 
 public class SketchLookTests
 {
-    public static TheoryData<ScreenGlowPattern> Screens => new(Enum.GetValues<ScreenGlowPattern>().Where(p => p is >= ScreenGlowPattern.BladeCuts and not ScreenGlowPattern.WholeScreen)); // Whole screen is a flat tint, not a sketch
+    public static TheoryData<ScreenGlowPattern> Screens => new(Enum.GetValues<ScreenGlowPattern>().Where(p => p is >= ScreenGlowPattern.BladeCuts && !ScreenGlowLimits.IsBasic(p))); // the plain glows aren't sketches
 
     [Theory]
     [MemberData(nameof(Screens))]

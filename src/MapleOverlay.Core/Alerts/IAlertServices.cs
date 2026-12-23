@@ -207,6 +207,15 @@ public enum ScreenGlowPattern
 
     /// <summary>One flat tint over the whole screen.</summary>
     WholeScreen = 28,
+
+    /// <summary>A crisp flat line round the screen. Added last so saved numbers keep their meaning.</summary>
+    SolidFrame,
+
+    /// <summary>A thin bright line with a soft halo round the screen. Added last so saved numbers keep their meaning.</summary>
+    NeonFrame,
+
+    /// <summary>An L-shaped mark in each corner. Added last so saved numbers keep their meaning.</summary>
+    CornerMarks,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>
@@ -257,7 +266,7 @@ public static class ScreenGlowMotions
 /// <param name="RampMilliseconds">For the ramp motions: how long the climb to full strength (or the drop from it) takes; unset, it runs over the whole glow.</param>
 /// <param name="Speed">How fast the repeating motions go, as a multiple of their normal speed (1 is normal); the glow's length and fade are unaffected.</param>
 /// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, bool Bare = false, int? FadeInMilliseconds = null, double PatternSpeed = 1, int Corners = (int)ScreenCorners.All);
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, bool Bare = false, int? FadeInMilliseconds = null, double PatternSpeed = 1, int Corners = (int)ScreenCorners.All, int? SizePercent = null, int Sides = (int)ScreenSides.All);
 
 /// <summary>The second layer of a screen glow, shown along with the first (<see cref="ScreenGlowLimits.Combine"/>).</summary>
 public sealed record ScreenGlowSecond(AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look);

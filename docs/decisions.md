@@ -2,6 +2,7 @@
 
 ## Status
 
+- **Built (2026-12-23, unit-tested; the Windows tests not yet run; not checked in the running app or in game):** a Size slider for the plain screen effects, a side chooser for Edges and Solid frame, and the Solid frame, Neon frame and Corner marks patterns (2026-12-23 row).
 - **Built (2026-12-22, unit-tested, not checked in the running app):** the "Alerts" tab on the Skill and Summon notifier pages (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, CPU not measured):** a second screen glow layer (frame plus effect), on the Skill notifier (each skill and the defaults), Summons and Boss Bind.
 - **Built (2026-12-22, unit-tested, not checked in game, CPU not measured):** the "Fresh glow looks" screen and quickslot looks, with Constellation drift.
@@ -122,6 +123,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-23 | Plain screen effects get a Size slider (25-250%, default 100%); Edges and Solid frame get a Top / Bottom / Left / Right chooser; new plain patterns Solid frame, Neon frame and Corner marks (which uses the corner chooser). The new ones count as plain glows, so a screen effect still has at most one of the six. Quickslot glow styles are unchanged | Maintainer's choice from moving previews: screen effects only, sides chosen like the corners | A double line; separate Side glow and Top glow patterns (the chooser covers them); size and new designs for the quickslot ring |
 | 2026-12-22 | Ordinary skills have no timeline or "Alert times" on their Alerts tab; only Burst and Mini burst do | Maintainer's request: ordinary skills alert only when ready | A line with just "Ready" on it |
 | 2026-12-22 | The Alerts timeline is labelled "Alert times"; Boss Bind uses the same Alerts and Screen effect layout; Burst and Mini burst split their sound into "Early warning" (with the countdown tick) and "Ready" | Maintainer's request | All sounds in one long column; keeping Boss Bind's Times, Banner and Sound tabs |
 | 2026-12-22 | On the Skill and Summon notifier pages, When, Banner and Sound are one "Alerts" tab: a timeline, then banner and sound side by side, with one box that switches both and each keeping its own. Burst and Mini burst show one timeline for the banner's and the sound's early warnings; a new or moved time applies to both, and a time only one had stays with that one | Maintainer's request: the separate pages were messy; approved from mockups in both UI styles | Keeping separate tabs; two timeline rows for banner and sound; early warnings on ordinary skills (they have no cooldown to count down) |
