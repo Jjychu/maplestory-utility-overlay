@@ -31,7 +31,8 @@ internal static class ScreenBorder
     public static bool IsStill(ScreenGlowPattern pattern) => pattern is not (
         ScreenGlowPattern.Orbit or ScreenGlowPattern.OrbitTwin or ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
         or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline
-        or ScreenGlowPattern.PetalSides or ScreenGlowPattern.PetalFall);
+        or ScreenGlowPattern.PetalSides or ScreenGlowPattern.PetalFall
+        or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
     public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges) => pattern switch
@@ -46,6 +47,9 @@ internal static class ScreenBorder
         ScreenGlowPattern.Scanline => Scanline(color),
         ScreenGlowPattern.PetalSides => Petals(color, sidesOnly: true),
         ScreenGlowPattern.PetalFall => Petals(color, sidesOnly: false),
+        ScreenGlowPattern.Fireflies => Fireflies(color),
+        ScreenGlowPattern.Fireworks => Fireworks(color),
+        ScreenGlowPattern.CinemaBars => CinemaBars(color),
         _ => Edges(color),
     };
 
@@ -445,6 +449,110 @@ internal static class ScreenBorder
         };
         return root;
     }
+
+    /// <summary>A canvas that <paramref name="fill"/> lays out once the screen's size is known (and again if it changes).</summary>
+    private static Grid Sized(Action<Canvas, double, double> fill)
+    {
+        var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
+        var root = new Grid { Children = { canvas } };
+        root.SizeChanged += (_, _) =>
+        {
+            AlertAnimations.Stop(canvas);
+            canvas.Children.Clear();
+            if (root.ActualWidth >= 50 && root.ActualHeight >= 50)
+            {
+                fill(canvas, root.ActualWidth, root.ActualHeight);
+            }
+        };
+        return root;
+    }
+
+    /// <summary>Animates <paramref name="property"/> at the screen glow's frame rate, from <paramref name="value"/> over one period (0 to 1), starting <paramref name="offset"/> of the way in.</summary>
+    private static void Loop(IAnimatable on, DependencyProperty property, double seconds, double offset, Func<double, double> value)
+    {
+        var period = TimeSpan.FromSeconds(seconds);
+        var animation = GlowVisuals.Sampled(period, 36, t => value(t / period), -period * offset);
+        Timeline.SetDesiredFrameRate(animation, FrameRate);
+        on.BeginAnimation(property, animation);
+    }
+
+    /// <summary>How many fireflies there are, how many sparks each firework has, and how many fireworks take turns.</summary>
+    internal const int FireflyCount = 40, FireworkSparks = 16, FireworkCount = 4;
+
+    /// <summary>How long one firework takes. The four are spread evenly over it: under three bursts a second.</summary>
+    internal const double FireworkSeconds = 1.5;
+
+    /// <summary>Small lights wandering and glimmering in a band round the edge of the screen.</summary>
+    private static Grid Fireflies(AlertColor color) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var random = new Random(23);
+        for (var i = 0; i < FireflyCount; i++)
+        {
+            var (x, y) = BorderBandPoint(random.NextDouble() * 2 * (width + height), height * (0.02 + 0.13 * random.NextDouble()), width, height);
+            var size = height * (0.018 + 0.02 * random.NextDouble());
+            var dot = GlowVisuals.SoftDot(c, size);
+            var move = new TranslateTransform();
+            dot.RenderTransform = move;
+            canvas.Children.Add(dot);
+            double a = random.NextDouble(), b = random.NextDouble(), seconds = 2.5 + random.NextDouble() * 2;
+            Loop(move, TranslateTransform.XProperty, seconds, 0, p => x - size / 2 + Math.Sin(2 * Math.PI * (p + a)) * height * 0.03);
+            Loop(move, TranslateTransform.YProperty, seconds, 0, p => y - size / 2 + Math.Sin(2 * Math.PI * (2 * p + b)) * height * 0.02);
+            Loop(dot, UIElement.OpacityProperty, seconds, 0, p => 0.55 + 0.45 * Math.Sin(2 * Math.PI * (p + b)));
+        }
+    });
+
+    /// <summary>A small firework near each corner, one after another: sparks fly out, sag a little and fade.</summary>
+    private static Grid Fireworks(AlertColor color) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        Point[] centres = [new(width * 0.11, height * 0.2), new(width * 0.89, height * 0.76), new(width * 0.89, height * 0.2), new(width * 0.11, height * 0.76)];
+        var size = height * 0.028;
+        for (var k = 0; k < FireworkCount; k++)
+        {
+            var centre = centres[k];
+            var offset = (double)(FireworkCount - k) / FireworkCount % 1;
+            for (var i = 0; i < FireworkSparks; i++)
+            {
+                var angle = (double)i / FireworkSparks * 2 * Math.PI;
+                var dot = GlowVisuals.SoftDot(c, size);
+                var move = new TranslateTransform();
+                dot.RenderTransform = move;
+                dot.Opacity = 0;
+                canvas.Children.Add(dot);
+                double Out(double l) => height * 0.13 * (1 - (1 - l) * (1 - l));
+                Loop(move, TranslateTransform.XProperty, FireworkSeconds, offset, l => centre.X - size / 2 + Math.Cos(angle) * Out(l));
+                Loop(move, TranslateTransform.YProperty, FireworkSeconds, offset, l => centre.Y - size / 2 + Math.Sin(angle) * Out(l) + height * 0.05 * l * l);
+                Loop(dot, UIElement.OpacityProperty, FireworkSeconds, offset, l => Math.Max(0, 1 - l / 0.75));
+            }
+        }
+    });
+
+    /// <summary>A cinema bar's height as a share of the screen's height.</summary>
+    internal const double CinemaBarShare = 0.055;
+
+    /// <summary>Dark bars with a coloured inner edge that slide in at the top and bottom, hold, and slide out again.</summary>
+    private static Grid CinemaBars(AlertColor color) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var tall = height * CinemaBarShare;
+        var line = height * 0.008;
+        foreach (var top in new[] { true, false })
+        {
+            var slide = new TranslateTransform();
+            var group = new Canvas { RenderTransform = slide };
+            var bar = new Rectangle { Width = width, Height = tall, Fill = new SolidColorBrush(Color.FromArgb(215, 0, 0, 0)) };
+            var edge = new Rectangle { Width = width, Height = line, Fill = new SolidColorBrush(GlowVisuals.Lighten(c, 0.2)) };
+            Canvas.SetTop(bar, top ? 0 : height - tall);
+            Canvas.SetTop(edge, top ? tall : height - tall - line);
+            group.Children.Add(bar);
+            group.Children.Add(edge);
+            canvas.Children.Add(group);
+            var away = (top ? -1 : 1) * (tall + line);
+            double Ease(double p) => p * p * (3 - 2 * p);
+            Loop(slide, TranslateTransform.YProperty, 3, 0, p => away * (p < 0.15 ? 1 - Ease(p / 0.15) : p > 0.85 ? Ease((p - 0.85) / 0.15) : 0));
+        }
+    });
 
     /// <summary>How many stars the Sparkle edge pattern has.</summary>
     internal const int StarCount = 46;

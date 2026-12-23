@@ -167,6 +167,15 @@ public enum ScreenGlowPattern
 
     /// <summary>Petals drifting down over the whole screen. Added last so saved numbers keep their meaning.</summary>
     PetalFall = 11,
+
+    /// <summary>Small lights wandering and glimmering round the edge of the screen. Added last so saved numbers keep their meaning.</summary>
+    Fireflies = 12,
+
+    /// <summary>Small fireworks bursting near the four corners, one after another. Added last so saved numbers keep their meaning.</summary>
+    Fireworks = 13,
+
+    /// <summary>Dark bars with a coloured edge sliding in at the top and bottom. Added last so saved numbers keep their meaning.</summary>
+    CinemaBars = 14,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>

@@ -2,6 +2,7 @@
 
 ## Status
 
+- **Built (2026-12-22, unit-tested, not checked in game, CPU not measured):** "Butterfly" quickslot glow and "Fireflies", "Corner fireworks" and "Cinema bars" screen patterns (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, CPU not measured):** "Falling petals" quickslot glow and two "Petal drift" screen patterns (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game):** screen glow motion "Ramp down", Ramp up backwards (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, measured on a live test window; checked in game by the maintainer):** capture takes a fresh frame at each read instead of one that waited, and stamps it with its capture time (2026-12-22 row).
@@ -112,6 +113,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-22 | Second picks from the previews: quickslot style "Butterfly" (17) and screen patterns "Fireflies" (12), "Corner fireworks" (13) and "Cinema bars" (14). Fireworks burst in turn, under three a second; Cinema bars are dark strips with a coloured edge and cover the game's UI there while showing. CPU not yet measured | Maintainer's pick | See-through bars (would not read as cinema bars) |
 | 2026-12-22 | New looks the maintainer picked from moving previews: quickslot style "Falling petals" (number 16) and screen patterns "Petal drift (sides)" (10) and "Petal drift (whole screen)" (11; 9 stays reserved for the removed Searchlights). They take the chosen colour; screen petals run at 20 fps without blur or shadow. The whole-screen one does put small petals over the middle of the game, as Rain does, because the maintainer asked for it. CPU not yet measured (the game was running) | Maintainer's pick | One pattern with a width option; the other previewed ideas (not picked so far) |
 | 2026-12-22 | Screen glow motion "Ramp down" (number 7): Ramp up backwards. It starts at full strength, drops to 15 % in the chosen time (the same "Time" slider and saved value as Ramp up), holds there, then fades as usual. Offered wherever Ramp up is | The maintainer asked for it | A separate time setting for the drop; dropping all the way to nothing (the glow would be invisible while still "on") |
 | 2026-12-17 | A slot can hold two skills: the main skill and one alternative look of it, each a whole skill (own picture, own alerts) linked by `AlternativeOf`. Added with "+ Alt skill" (only slots with a skill and no alternative yet; "+ Add skill" stays for empty slots), seen through an "Alt skills" switch that swaps the grid to the second set. Burst and Mini burst take none | Some skills change their icon on one slot; the player wants different colours and alerts per look, and everything else the detector reads (flash, cooldown number, use, skips) belongs to the slot | Changing the look inside one skill (alerts would not be whole per look); a third or more looks (one is the agreed limit); letting "+ Add skill" add the alternative too (the maintainer asked for a separate button) |

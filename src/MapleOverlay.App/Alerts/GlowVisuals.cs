@@ -1031,6 +1031,71 @@ internal static class GlowVisuals
         return canvas;
     }
 
+    // ----- Butterfly -----
+
+    /// <summary>How long one lap round the cell and one wing beat take.</summary>
+    internal static readonly TimeSpan ButterflyLap = TimeSpan.FromSeconds(3), WingBeat = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>A wing's length: it follows the ring, but never more than half the margin, so the butterfly stays in the window.</summary>
+    internal static double WingSize(double margin, double ring) => Math.Min(ring * 1.5, margin * 0.5);
+
+    /// <summary>
+    /// Where the butterfly's body is <paramref name="phase"/> (0 to 1) of the way round a cell <paramref name="width"/> by
+    /// <paramref name="height"/>, from the glow window's corner: round the cell's edge, bobbing as it goes.
+    /// </summary>
+    internal static Point ButterflyAt(double phase, double width, double height, double margin, double ring)
+    {
+        var angle = phase * 2 * Math.PI;
+        return new Point(
+            margin + width / 2 + Math.Cos(angle) * (width / 2 + margin * 0.25),
+            margin + height / 2 + Math.Sin(angle) * (height / 2 + margin * 0.1) + Math.Sin(angle * 4) * ring * 0.5);
+    }
+
+    /// <summary>Butterfly: a ring on the cell and a butterfly beating its wings as it circles.</summary>
+    public static FrameworkElement BuildButterfly(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.6, 0.75), m, m);
+
+        var size = WingSize(m, ring);
+        var light = Lighten(c, 0.35);
+        var fill = new SolidColorBrush(Color.FromArgb(235, light.R, light.G, light.B));
+        var beat = new ScaleTransform(1, 1);
+        var fly = new TranslateTransform();
+        var body = new Canvas { IsHitTestVisible = false, RenderTransform = fly };
+        foreach (var side in new[] { -1, 1 })
+        {
+            var figure = new PathFigure { StartPoint = new Point(0, 0), IsClosed = true };
+            figure.Segments.Add(new BezierSegment(new Point(side * size * 1.6, -size * 1.6), new Point(side * size * 1.7, 0), new Point(0, 0), true));
+            figure.Segments.Add(new BezierSegment(new Point(side * size * 1.3, size * 0.3), new Point(side * size * 0.7, size * 1.3), new Point(0, 0), true));
+            var geometry = new PathGeometry();
+            geometry.Figures.Add(figure);
+            geometry.Freeze();
+            body.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Fill = fill, Stroke = Brushes.White, StrokeThickness = 0.8, RenderTransform = beat });
+        }
+        canvas.Children.Add(body);
+        beat.BeginAnimation(ScaleTransform.ScaleXProperty, Sampled(WingBeat, 10, t => 0.3 + 0.7 * Math.Abs(Math.Cos(t / WingBeat * Math.PI)), speed: speed));
+        fly.BeginAnimation(TranslateTransform.XProperty, Sampled(ButterflyLap, 48, t => ButterflyAt(t / ButterflyLap, w, h, m, ring).X, speed: speed));
+        fly.BeginAnimation(TranslateTransform.YProperty, Sampled(ButterflyLap, 48, t => ButterflyAt(t / ButterflyLap, w, h, m, ring).Y, speed: speed));
+        return canvas;
+    }
+
+    /// <summary>A soft dot: nearly white in the middle, then the colour, then nothing, so it needs no blur.</summary>
+    internal static System.Windows.Shapes.Ellipse SoftDot(Color c, double size)
+    {
+        var brush = new RadialGradientBrush();
+        brush.GradientStops.Add(new GradientStop(Lighten(c, 0.85), 0));
+        brush.GradientStops.Add(new GradientStop(Lighten(c, 0.2), 0.45));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
+        brush.Freeze();
+        return new System.Windows.Shapes.Ellipse { Width = size, Height = size, Fill = brush };
+    }
+
     /// <summary>A repeating key-frame animation sampled from <paramref name="value"/> over one <paramref name="period"/>.</summary>
     internal static DoubleAnimationUsingKeyFrames Sampled(TimeSpan period, int samples, Func<TimeSpan, double> value, TimeSpan? begin = null, double speed = 1)
     {

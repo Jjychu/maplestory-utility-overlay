@@ -421,6 +421,9 @@
                                                 <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
                                                 <ComboBoxItem Content="Petal drift (sides)" Tag="{x:Static ca:ScreenGlowPattern.PetalSides}" />
                                                 <ComboBoxItem Content="Petal drift (whole screen)" Tag="{x:Static ca:ScreenGlowPattern.PetalFall}" />
+                                                <ComboBoxItem Content="Fireflies" Tag="{x:Static ca:ScreenGlowPattern.Fireflies}" />
+                                                <ComboBoxItem Content="Corner fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
+                                                <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                             </ComboBox>
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,6">
@@ -511,6 +514,9 @@
                                             <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
                                             <ComboBoxItem Content="Petal drift (sides)" Tag="{x:Static ca:ScreenGlowPattern.PetalSides}" />
                                             <ComboBoxItem Content="Petal drift (whole screen)" Tag="{x:Static ca:ScreenGlowPattern.PetalFall}" />
+                                            <ComboBoxItem Content="Fireflies" Tag="{x:Static ca:ScreenGlowPattern.Fireflies}" />
+                                            <ComboBoxItem Content="Corner fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
+                                            <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                         </ComboBox>
                                     </DockPanel>
                                     <DockPanel Margin="0,0,0,6">

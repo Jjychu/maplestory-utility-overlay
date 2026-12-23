@@ -231,6 +231,9 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         ScreenGlowPattern.Scanline => "Scanline",
         ScreenGlowPattern.PetalSides => "Petal drift (sides)",
         ScreenGlowPattern.PetalFall => "Petal drift (whole screen)",
+        ScreenGlowPattern.Fireflies => "Fireflies",
+        ScreenGlowPattern.Fireworks => "Corner fireworks",
+        ScreenGlowPattern.CinemaBars => "Cinema bars",
         _ => "Edges",
     };
 

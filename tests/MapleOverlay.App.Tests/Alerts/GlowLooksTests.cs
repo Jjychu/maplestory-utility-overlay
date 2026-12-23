@@ -203,6 +203,7 @@ public class GlowLooksTests
     [InlineData(GlowStyle.NeonFlicker)]
     [InlineData(GlowStyle.ConfettiBurst)]
     [InlineData(GlowStyle.FallingPetals)]
+    [InlineData(GlowStyle.Butterfly)]
     public void Every_moving_style_builds_at_other_speeds(GlowStyle style)
     {
         var area = new PixelRect(0, 0, 1280, 720);
@@ -228,6 +229,7 @@ public class GlowLooksTests
     [InlineData(GlowStyle.NeonFlicker)]
     [InlineData(GlowStyle.ConfettiBurst)]
     [InlineData(GlowStyle.FallingPetals)]
+    [InlineData(GlowStyle.Butterfly)]
     public void The_new_styles_build_inside_their_window(GlowStyle style)
     {
         var area = new PixelRect(0, 0, 1280, 720);
@@ -252,6 +254,29 @@ public class GlowLooksTests
         Assert.Equal(10, (int)ScreenGlowPattern.PetalSides);
         Assert.Equal(11, (int)ScreenGlowPattern.PetalFall);
         Assert.False(Enum.IsDefined((ScreenGlowPattern)9));
+        Assert.Equal(17, (int)GlowStyle.Butterfly);
+        Assert.Equal((12, 13, 14), ((int)ScreenGlowPattern.Fireflies, (int)ScreenGlowPattern.Fireworks, (int)ScreenGlowPattern.CinemaBars));
+    }
+
+    [Theory]
+    [InlineData(24)]
+    [InlineData(40)]
+    [InlineData(56)]
+    [InlineData(100)]
+    public void The_butterfly_stays_inside_its_window(int side)
+    {
+        var cell = new ClientRect(1000, 600, side, side);
+        var glow = GlowLayout.For(new PixelRect(0, 0, 1920, 1080), cell, GlowStyle.Butterfly)!.Value;
+        // A wing reaches at most 1.3 of its length from the body.
+        var reach = GlowVisuals.WingSize(glow.Spread, glow.Ring) * 1.3;
+
+        for (var i = 0; i <= 200; i++)
+        {
+            var at = GlowVisuals.ButterflyAt(i / 200.0, side, side, glow.Spread, glow.Ring);
+
+            Assert.InRange(at.X, reach, side + 2 * glow.Spread - reach);
+            Assert.InRange(at.Y, reach, side + 2 * glow.Spread - reach);
+        }
     }
 
     [Theory]
@@ -261,6 +286,9 @@ public class GlowLooksTests
     [InlineData(ScreenGlowPattern.Scanline, 1)]
     [InlineData(ScreenGlowPattern.PetalSides, ScreenBorder.SidePetalCount)]
     [InlineData(ScreenGlowPattern.PetalFall, ScreenBorder.ScreenPetalCount)]
+    [InlineData(ScreenGlowPattern.Fireflies, ScreenBorder.FireflyCount)]
+    [InlineData(ScreenGlowPattern.Fireworks, ScreenBorder.FireworkCount * ScreenBorder.FireworkSparks)]
+    [InlineData(ScreenGlowPattern.CinemaBars, 2)]
     public void The_new_screen_patterns_lay_themselves_out_once_they_have_a_size(ScreenGlowPattern pattern, int pieces)
     {
         StaThread.Run(() =>
