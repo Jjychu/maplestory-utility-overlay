@@ -6,4 +6,9 @@
     <RootNamespace>MapleOverlay.Core</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The ready-made screen effect presets (ScreenEffectPresets.LoadReadyMade). -->
+    <EmbeddedResource Include="Alerts\ready-made-screen-effects.json" />
+  </ItemGroup>
+
 </Project>

@@ -9,7 +9,7 @@ internal sealed class NameDialog : Window
 {
     private readonly TextBox _name;
 
-    private NameDialog(string title, string initial)
+    private NameDialog(string title, string initial, int maxLength)
     {
         Title = title;
         Width = 340;
@@ -19,7 +19,7 @@ internal sealed class NameDialog : Window
         Topmost = true;
         DarkTheme.Apply(this);
 
-        _name = new TextBox { Text = initial, MaxLength = CharacterStore.MaxNameLength };
+        _name = new TextBox { Text = initial, MaxLength = maxLength };
         var save = AppDialog.Button("Save", "Primary");
         save.IsDefault = true;
         save.Click += (_, _) => DialogResult = true;
@@ -44,9 +44,9 @@ internal sealed class NameDialog : Window
     }
 
     /// <summary>The typed name, or null if cancelled or left empty.</summary>
-    public static string? Ask(string title, string initial)
+    public static string? Ask(string title, string initial, int maxLength = CharacterStore.MaxNameLength)
     {
-        var dialog = new NameDialog(title, initial);
+        var dialog = new NameDialog(title, initial, maxLength);
         return dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog._name.Text) ? dialog._name.Text : null;
     }
 }

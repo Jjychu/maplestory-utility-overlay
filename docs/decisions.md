@@ -2,6 +2,8 @@
 
 ## Status
 
+- **Next:** the maintainer makes screen effect presets in game; the ones to ship are copied from the `screen-effect-presets` section of `%APPDATA%\MapleOverlay\settings.json` into `src/MapleOverlay.Core/Alerts/ready-made-screen-effects.json`.
+- **Built (2026-12-23, unit-tested; the Windows tests not yet run; not checked in the running app or in game):** screen effect presets: a "Preset" row on every screen effect panel (2026-12-23 row). No ready-made ones yet.
 - **Built (2026-12-23, not checked in game or in the running app, CPU not measured):** four more screen glow frames, five more screen effects and five more quickslot glow styles, from the previews in `dev/glow-previews/` (2026-12-23 row). The drawing was compared with the previews by replaying its drawing calls in a browser, not through WPF.
 - **Built (2026-12-23, unit-tested; the Windows tests not yet run; not checked in the running app or in game):** a Size slider for the plain screen effects, a side chooser for Edges and Solid frame, and the Solid frame, Neon frame and Corner marks patterns (2026-12-23 row).
 - **Built (2026-12-22, unit-tested, not checked in the running app):** the "Alerts" tab on the Skill and Summon notifier pages (2026-12-22 row).
@@ -124,6 +126,8 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-23 | Screen effect presets: a "Preset" row at the top of the shared screen effect panel. A preset holds every setting of all three layers, timing included; picking one copies it, with no link afterwards. The player's presets are shared across characters. Ready-made ones are a JSON file in Core with the same shape as the settings section, empty until the maintainer makes them in game. On/off, "When", "Only during", sound and banner are not part of a preset | Maintainer's choice; one shared panel means every page gets it, and the maintainer picks the ready-made looks by eye in game | Shipping a set designed from browser previews; presets per character; a link that changes every user of a preset when it is edited; keeping the current timing when picking one; a row only on the Defaults page |
+| 2026-12-23 | Fixed: Boss Bind did not load its second and third screen effect layers after a restart, and its "Undo" ignored them | Found while adding presets, which set those layers | |
 | 2026-12-23 | Plain screen effects get a Size slider (25-250%, default 100%); Edges and Solid frame get a Top / Bottom / Left / Right chooser; new plain patterns Solid frame, Neon frame and Corner marks (which uses the corner chooser). The new ones count as plain glows, so a screen effect still has at most one of the six. Quickslot glow styles are unchanged | Maintainer's choice from moving previews: screen effects only, sides chosen like the corners | A double line; separate Side glow and Top glow patterns (the chooser covers them); size and new designs for the quickslot ring |
 | 2026-12-22 | Ordinary skills have no timeline or "Alert times" on their Alerts tab; only Burst and Mini burst do | Maintainer's request: ordinary skills alert only when ready | A line with just "Ready" on it |
 | 2026-12-22 | The Alerts timeline is labelled "Alert times"; Boss Bind uses the same Alerts and Screen effect layout; Burst and Mini burst split their sound into "Early warning" (with the countdown tick) and "Ready" | Maintainer's request | All sounds in one long column; keeping Boss Bind's Times, Banner and Sound tabs |

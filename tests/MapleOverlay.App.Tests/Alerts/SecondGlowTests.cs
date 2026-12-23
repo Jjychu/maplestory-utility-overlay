@@ -120,6 +120,25 @@ public class SecondGlowTests
     }
 
     [Fact]
+    public void Applying_a_preset_fills_the_panel_and_names_it()
+    {
+        StaThread.Run(() =>
+        {
+            var presets = new ScreenEffectPresets(new MapleOverlay.TestSupport.InMemorySettingsSection(), []);
+            var saved = new Glow { Pattern = ScreenGlowPattern.Aurora, Milliseconds = 4500 };
+            saved.Layer.Enabled = true;
+            presets.Save("Mine", saved);
+            var glow = new Glow();
+            var view = new ScreenGlowOptionsView(glow, new Recent(), presets);
+
+            view.ApplyPreset(presets.Own[0]);
+
+            Assert.Equal((ScreenGlowPattern.Aurora, 4500, true), (glow.Pattern, glow.Milliseconds, glow.Layer.Enabled));
+            Assert.True(presets.Own[0].Matches(glow));
+        });
+    }
+
+    [Fact]
     public void Dropping_the_first_layer_moves_another_into_its_place()
     {
         StaThread.Run(() =>

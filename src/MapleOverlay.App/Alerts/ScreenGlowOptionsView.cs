@@ -4,7 +4,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using MapleOverlay.App.Characters;
+using MapleOverlay.App.Theme;
 using MapleOverlay.Core.Alerts;
+using Button = System.Windows.Controls.Button;
+using ComboBox = System.Windows.Controls.ComboBox;
+using ContextMenu = System.Windows.Controls.ContextMenu;
+using MenuItem = System.Windows.Controls.MenuItem;
 using CheckBox = System.Windows.Controls.CheckBox;
 using Orientation = System.Windows.Controls.Orientation;
 using RadioButton = System.Windows.Controls.RadioButton;
@@ -68,10 +74,15 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private bool? _listsBasics;
     private bool _filling;
 
-    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent)
+    private readonly ScreenEffectPresets? _presets;
+    private readonly ComboBox _preset = new() { MinWidth = 160, Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _presetMenu = new() { Content = "\u22ef", Margin = new Thickness(6, 0, 0, 0), ToolTip = "Update, rename or delete your presets" };
+
+    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, ScreenEffectPresets? presets = null)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
+        _presets = presets;
         _second = choice.Second;
         _tab = ScreenGlowLimits.IsBasic(choice.Pattern) ? GlowTab : 0;
 
@@ -152,6 +163,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel
                 Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 4, ScreenGlowTimeline.Gap),
                 Children = { _uses[i], _tabs[i] },
             });
+        }
+        if (_presets is not null)
+        {
+            Children.Add(PresetRow());
         }
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         DockPanel.SetDock(names, Dock.Left);
@@ -241,6 +256,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Loaded += (_, _) =>
         {
             Subscribe(true);
+            FillPresets(); // another panel may have saved or removed one
             Refresh();
         };
         Unloaded += (_, _) => Subscribe(false);
@@ -309,6 +325,125 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         }
         Refresh();
     }
+
+    private DockPanel PresetRow()
+    {
+        System.Windows.Automation.AutomationProperties.SetName(_preset, "Screen effect preset");
+        System.Windows.Automation.AutomationProperties.SetName(_presetMenu, "Manage screen effect presets");
+        _preset.ToolTip = "Pick a preset to copy all of its settings here. Changing them afterwards leaves the preset as it is.";
+        _preset.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _preset.SelectedItem is ComboBoxItem { Tag: ScreenEffectPreset chosen })
+            {
+                ApplyPreset(chosen);
+            }
+        };
+        var save = new Button { Content = "Save as\u2026", ToolTip = "Save these settings as a preset of your own." };
+        save.Click += (_, _) =>
+        {
+            CommitTyped();
+            if (NameDialog.Ask("Save screen effect preset", "", ScreenEffectPreset.MaxNameLength) is { } name)
+            {
+                SavePreset(name);
+            }
+        };
+        _presetMenu.Click += (_, _) => OpenPresetMenu();
+        FillPresets();
+        return Row("Preset", new WrapPanel { Children = { _preset, save, _presetMenu } }, null);
+    }
+
+    /// <summary>Copies <paramref name="preset"/> into the choice and shows its first layer.</summary>
+    internal void ApplyPreset(ScreenEffectPreset preset)
+    {
+        CommitTyped();
+        _filling = true; // one change at a time would show a half-applied preset
+        preset.ApplyTo(_choice);
+        _filling = false;
+        _tab = ScreenGlowLimits.IsBasic(_choice.Pattern) ? GlowTab : 0;
+        Refresh();
+    }
+
+    private void SavePreset(string name)
+    {
+        if (_presets!.Save(name, _choice))
+        {
+            FillPresets();
+            return;
+        }
+        var why = _presets.ReadyMade.Any(p => string.Equals(p.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
+            ? "A ready-made preset has that name. Choose another."
+            : $"You can keep {ScreenEffectPresets.MaxOwn} presets. Delete one first.";
+        AppDialog.Tell("Save screen effect preset", why);
+    }
+
+    private void OpenPresetMenu()
+    {
+        CommitTyped();
+        var menu = new ContextMenu { PlacementTarget = _presetMenu, Placement = PlacementMode.Bottom };
+        foreach (var preset in _presets!.Own)
+        {
+            var name = preset.Name;
+            var item = new MenuItem { Header = new TextBlock { Text = name } }; // as text, so an underscore stays
+            item.Items.Add(Entry("Save these settings over it", () =>
+            {
+                if (AppDialog.Ask("Update preset", $"Replace the preset \"{name}\" with these settings?", "Replace", "Cancel"))
+                {
+                    SavePreset(name);
+                }
+            }));
+            item.Items.Add(Entry("Rename\u2026", () =>
+            {
+                if (NameDialog.Ask("Rename preset", name, ScreenEffectPreset.MaxNameLength) is { } renamed && !_presets.Rename(name, renamed))
+                {
+                    AppDialog.Tell("Rename preset", "Another preset has that name.");
+                }
+                FillPresets();
+            }));
+            item.Items.Add(Entry("Delete", () =>
+            {
+                if (AppDialog.Ask("Delete preset", $"Delete the preset \"{name}\"? Effects already set from it stay as they are.", "Delete", "Cancel", danger: true))
+                {
+                    _presets.Delete(name);
+                    FillPresets();
+                }
+            }));
+            menu.Items.Add(item);
+        }
+        if (menu.Items.Count == 0)
+        {
+            menu.Items.Add(new MenuItem { Header = "No presets of your own yet", IsEnabled = false });
+        }
+        menu.IsOpen = true;
+
+        static MenuItem Entry(string text, Action run)
+        {
+            var entry = new MenuItem { Header = text };
+            entry.Click += (_, _) => run();
+            return entry;
+        }
+    }
+
+    private void FillPresets()
+    {
+        if (_presets is null)
+        {
+            return;
+        }
+        var filling = _filling;
+        _filling = true;
+        _preset.Items.Clear();
+        foreach (var preset in _presets.ReadyMade.Concat(_presets.Own))
+        {
+            _preset.Items.Add(new ComboBoxItem { Content = new TextBlock { Text = preset.Name }, Tag = preset });
+        }
+        _preset.IsEnabled = _preset.Items.Count > 0;
+        SelectPreset();
+        _filling = filling;
+    }
+
+    // The box names the preset the settings match, and nothing once they differ from every one.
+    private void SelectPreset() => _preset.SelectedItem =
+        _preset.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ScreenEffectPreset preset && preset.Matches(_choice));
 
     private void Subscribe(bool on)
     {
@@ -408,6 +543,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private void Refresh()
     {
         _filling = true;
+        SelectPreset();
         var layer = Layer;
         for (var i = 0; i < _tabs.Length; i++)
         {
