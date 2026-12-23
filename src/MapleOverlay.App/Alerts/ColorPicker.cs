@@ -55,6 +55,14 @@ internal sealed class ColorPicker : StackPanel
     private readonly Border _marker = Ring(12, 12, 6);
     private readonly Border _thumb = Ring(8, BarHeight + 4, 3);
     private readonly TextBox _hex = new() { Width = 90, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _preview = new()
+    {
+        Height = 24,
+        Margin = new Thickness(8, 0, 8, 0),
+        CornerRadius = new CornerRadius(5),
+        BorderThickness = new Thickness(1),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
     private double _hue;
     private double _saturation;
     private double _value = 1;
@@ -110,10 +118,19 @@ internal sealed class ColorPicker : StackPanel
             }
         };
         _hex.LostKeyboardFocus += (_, _) => TakeHex();
-        var done = new Button { Content = "Done", HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
+        // The label is scaled to the button's box, so it can't be cut off whatever font it ends up with.
+        var done = new Button
+        {
+            Content = new Viewbox { Child = new TextBlock { Text = "Done" } },
+            Padding = new Thickness(12, 5, 12, 5),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+        };
         done.Click += (_, _) => Done?.Invoke();
         DockPanel.SetDock(_hex, Dock.Left);
-        var row = new DockPanel { Width = Square, Height = RowHeight, LastChildFill = true, Children = { _hex, done } };
+        DockPanel.SetDock(done, Dock.Right);
+        _preview.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
+        // The preview comes last, so it takes the room between the hex box and Done.
+        var row = new DockPanel { Width = Square, Height = RowHeight, Children = { _hex, done, _preview } };
 
         Children.Add(grid);
         Children.Add(new StackPanel { Children = { _square, _bar, row } });
@@ -155,6 +172,8 @@ internal sealed class ColorPicker : StackPanel
     {
         _shown = hex;
         _hex.Text = hex;
+        AlertColor.TryParse(hex, out var chosenColor);
+        _preview.Background = new SolidColorBrush(Color.FromRgb(chosenColor.R, chosenColor.G, chosenColor.B));
         var (r, g, b) = FromHsv(_hue, 1, 1);
         _hueLayer.Fill = new SolidColorBrush(Color.FromRgb(r, g, b));
         Canvas.SetLeft(_marker, _saturation * Square - _marker.Width / 2);
