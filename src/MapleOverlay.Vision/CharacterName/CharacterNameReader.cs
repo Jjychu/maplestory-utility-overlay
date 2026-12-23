@@ -60,13 +60,40 @@ public sealed class CharacterNameReader(ITextRecognizer recognizer)
             return NameReading.Empty;
         }
         var (rx, ry, rw, rh) = Region(width, height);
+        return ReadArea(width, bgra.Span, rx, ry, rw, rh);
+    }
+
+    /// <summary>Reads a picture of just the <see cref="Region"/> of a client of this size, tightly packed BGRA.</summary>
+    public NameReading ReadRegion(int clientWidth, int clientHeight, byte[] area)
+    {
+        ArgumentNullException.ThrowIfNull(area);
+        var (_, _, w, h) = Region(clientWidth, clientHeight);
+        return area.Length == w * h * 4 ? ReadArea(w, area, 0, 0, w, h) : NameReading.Empty;
+    }
+
+    /// <summary>Which pixels of a tightly packed BGRA picture are the name's colour.</summary>
+    internal static bool[] NamePixels(ReadOnlySpan<byte> bgra)
+    {
+        var result = new bool[bgra.Length / 4];
+        for (var i = 0; i < result.Length; i++)
+        {
+            result[i] = IsNameColour(bgra[i * 4], bgra[i * 4 + 1], bgra[i * 4 + 2]);
+        }
+        return result;
+    }
+
+    private static bool IsNameColour(int b, int g, int r) =>
+        Math.Abs(b - NameB) <= 10 && Math.Abs(g - NameG) <= 10 && Math.Abs(r - NameR) <= 10;
+
+    private NameReading ReadArea(int stride, ReadOnlySpan<byte> bgra, int rx, int ry, int rw, int rh)
+    {
         var lines = new List<string>();
         var guesses = new List<string>();
         // First only the name's exact colour (the bar's other text and the map's bluish stones drop out); if that finds
         // nothing, the looser tint test, which survives a different shade.
         foreach (var exact in new[] { true, false })
         {
-            var mask = Mask(width, bgra.Span, rx, ry, rw, rh, exact);
+            var mask = Mask(stride, bgra, rx, ry, rw, rh, exact);
             foreach (var factor in Enlargements)
             {
                 var picture = Enlarge(mask, rw, rh, factor, out var pw, out var ph);
@@ -144,7 +171,7 @@ public sealed class CharacterNameReader(ITextRecognizer recognizer)
                 var i = y * rw + x;
                 if (exact)
                 {
-                    core[i] = Math.Abs(b - NameB) <= 10 && Math.Abs(g - NameG) <= 10 && Math.Abs(r - NameR) <= 10;
+                    core[i] = IsNameColour(b, g, r);
                     edge[i] = !core[i] && Math.Abs(b - NameB) <= 60 && Math.Abs(g - NameG) <= 60 && Math.Abs(r - NameR) <= 60;
                 }
                 else

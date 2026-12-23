@@ -27,6 +27,12 @@ public sealed class CharacterDetectSettings
 
     public DetectFeedback Feedback { get; set; } = DetectFeedback.Banner;
 
+    /// <summary>Switch by itself when the name in game changes, while detection is on. Off by default.</summary>
+    public bool Automatic { get; set; }
+
+    /// <summary>Whether an automatic switch shows "Switched to ...".</summary>
+    public bool AutomaticMessage { get; set; } = true;
+
     /// <summary>
     /// The chooser's remembered answers, by name as the player or the game wrote it: the id of the
     /// character it is, or <see cref="Ignored"/> for "don't ask again".

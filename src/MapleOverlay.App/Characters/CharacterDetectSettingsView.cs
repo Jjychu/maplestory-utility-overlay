@@ -17,7 +17,8 @@ internal sealed class CharacterDetectSettingsView : StackPanel
     private readonly WrapPanel _names = new();
 
     /// <param name="characters">The app's characters now (the list changes while the page is open).</param>
-    public CharacterDetectSettingsView(ISettingsSection section, Func<IReadOnlyList<(string Id, string Name)>>? characters = null)
+    public CharacterDetectSettingsView(ISettingsSection section, Func<IReadOnlyList<(string Id, string Name)>>? characters = null,
+        Action? automaticChanged = null)
     {
         _section = section ?? throw new ArgumentNullException(nameof(section));
         _characters = characters ?? (() => []);
@@ -62,6 +63,24 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         Feedback.SelectionChanged += (_, _) => Change(s => s.Feedback = Feedback.SelectedIndex == 0 ? DetectFeedback.Banner : DetectFeedback.Nothing);
         Children.Add(Feedback);
         Children.Add(SettingsUi.Note("The banner has its own spot: move it with Edit layout."));
+
+        AutomaticMessage = SettingsUi.Switch(
+            "Show a banner after an automatic switch", Settings().AutomaticMessage,
+            on => Change(s => s.AutomaticMessage = on));
+        AutomaticMessage.IsEnabled = Settings().Automatic;
+        Automatic = SettingsUi.Switch("Detect automatically", Settings().Automatic, on =>
+        {
+            Change(s => s.Automatic = on);
+            AutomaticMessage.IsEnabled = on;
+            automaticChanged?.Invoke();
+        });
+        Automatic.Margin = new Thickness(0, 10, 0, 0);
+        Children.Add(Automatic);
+        Children.Add(SettingsUi.Note(
+            "Switches by itself when the character's name in game changes, while detection is on. "
+            + "A character you pick by hand stays until then, and a name it doesn't know does nothing."));
+        AutomaticMessage.Margin = new Thickness(0, 6, 0, 0);
+        Children.Add(AutomaticMessage);
 
         var inside = new StackPanel();
         inside.Children.Add(SettingsUi.Note(
@@ -201,6 +220,10 @@ internal sealed class CharacterDetectSettingsView : StackPanel
     internal TextBox KeyBox { get; }
 
     internal ComboBox Feedback { get; }
+
+    internal CheckBox Automatic { get; }
+
+    internal CheckBox AutomaticMessage { get; }
 
     internal void Choose(Key key, ModifierKeys modifiers)
     {

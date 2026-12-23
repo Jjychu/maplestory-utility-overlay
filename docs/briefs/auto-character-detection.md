@@ -1,6 +1,6 @@
 # Feature Brief: automatic character detection
 
-Agreed 2026-12-22. Not built. Replaces part 2 of [transition-guard-and-auto-switch.md](transition-guard-and-auto-switch.md), dropped 2026-12-13.
+Agreed and built 2026-12-22 (not checked in game). Built as a frame watcher rather than a pipeline detector (see decisions.md). Replaces part 2 of [transition-guard-and-auto-switch.md](transition-guard-and-auto-switch.md), dropped 2026-12-13.
 
 ## Goal
 The right character's settings load after the player changes characters in game, without pressing anything.

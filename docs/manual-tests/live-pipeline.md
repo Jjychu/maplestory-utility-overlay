@@ -372,3 +372,7 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 - [ ] Set "After a detection" to "Show nothing": detection still switches, with no banner.
 - [ ] Fatal's countdown and running summon timers keep going across a switch; no new alert for a skill that was already ready.
 - [ ] Try at 720p, 1080p and 1440p and both UI sizes, and with the expanded UI.
+- [ ] General > Character detection > "Detect automatically" on: change between two characters and each switches within a few seconds, with a banner.
+- [ ] Pick another character by hand, then change map and channel: the pick stays.
+- [ ] Open the chat box, watch a cutscene, visit the cash shop and walk around a bright map: nothing switches by itself (`log.txt` shows few "Automatic character detection" lines).
+- [ ] A character the app doesn't know: nothing happens and no window opens.
