@@ -94,6 +94,9 @@ public enum GlowStyle
     ChaosBurst = 26,
 
     // Number 27 was Chaos rend, removed before release; it stays unused.
+
+    /// <summary>A brush paints a Zen circle round the cell, again and again.</summary>
+    InkCircle = 28,
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -126,6 +129,7 @@ public static class GlowStyles
         (GlowStyle.ClashingSteel, "Clashing steel"),
         (GlowStyle.Vortex, "Vortex"),
         (GlowStyle.ChaosBurst, "Chaos burst"),
+        (GlowStyle.InkCircle, "Ink circle"),
     ];
 
     /// <summary>The label for <paramref name="style"/>.</summary>

@@ -247,6 +247,12 @@ public enum ScreenGlowPattern
 
     /// <summary>An L-shaped mark in each corner. Added last so saved numbers keep their meaning.</summary>
     CornerMarks = 40,
+
+    /// <summary>A paper talisman is painted with a star, then blows apart; again and again.</summary>
+    TalismanBurst = 41,
+
+    /// <summary>The same talisman catches fire at the star and burns away.</summary>
+    TalismanBurn = 42,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>
