@@ -15,6 +15,17 @@ public enum ScreenCorners
     All = 15,
 }
 
+/// <summary>The screen's sides, for the patterns that can be shown along only some of them.</summary>
+[Flags]
+public enum ScreenSides
+{
+    Top = 1,
+    Right = 2,
+    Bottom = 4,
+    Left = 8,
+    All = 15,
+}
+
 /// <summary>Something that keeps its own screen glow look; raises a change for each property.</summary>
 public interface IScreenGlowChoice : IGlowColorChoice
 {
@@ -53,6 +64,20 @@ public interface IScreenGlowChoice : IGlowColorChoice
     int Corners
     {
         get => (int)ScreenCorners.All;
+        set { }
+    }
+
+    /// <summary>For the patterns that have a size (<see cref="ScreenGlowLimits.HasSize"/>): how thick or deep, in percent of normal.</summary>
+    int SizePercent
+    {
+        get => ScreenGlowLimits.DefaultSizePercent;
+        set { }
+    }
+
+    /// <summary>For the patterns drawn along the sides (<see cref="ScreenGlowLimits.HasSides"/>): which of them, as <see cref="ScreenSides"/>.</summary>
+    int Sides
+    {
+        get => (int)ScreenSides.All;
         set { }
     }
 
@@ -109,7 +134,24 @@ public static class ScreenGlowLimits
     public static int? BarPercentFor(ScreenGlowPattern pattern, int percent) => pattern == ScreenGlowPattern.CinemaBars ? percent : null;
 
     /// <summary>The patterns drawn only in the corners, so the corners can be picked.</summary>
-    public static bool HasCorners(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CornerBlooms or ScreenGlowPattern.Bloom;
+    public static bool HasCorners(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CornerBlooms or ScreenGlowPattern.Bloom or ScreenGlowPattern.CornerMarks;
+
+    public const int MinSizePercent = 25;
+    public const int MaxSizePercent = 250;
+    public const int DefaultSizePercent = 100;
+
+    /// <summary>The patterns whose thickness or depth can be set.</summary>
+    public static bool HasSize(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette
+        or ScreenGlowPattern.SolidFrame or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks;
+
+    /// <summary>The size to put in a look: null is normal size.</summary>
+    public static int? SizePercentFor(ScreenGlowPattern pattern, int percent) => HasSize(pattern) && percent != DefaultSizePercent ? percent : null;
+
+    /// <summary>The patterns drawn along the sides, so the sides can be picked.</summary>
+    public static bool HasSides(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.Edges or ScreenGlowPattern.SolidFrame;
+
+    /// <summary>A saved choice of sides; none at all means all of them.</summary>
+    public static int ValidSides(int sides) => (sides & (int)ScreenSides.All) is var picked and not 0 ? picked : (int)ScreenSides.All;
 
     /// <summary>A saved choice of corners; none at all means all of them.</summary>
     public static int ValidCorners(int corners) => (corners & (int)ScreenCorners.All) is var picked and not 0 ? picked : (int)ScreenCorners.All;
@@ -124,10 +166,12 @@ public static class ScreenGlowLimits
     /// have one of each.
     /// </summary>
     public static bool IsFrame(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette
-        or ScreenGlowPattern.WholeScreen or ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation;
+        or ScreenGlowPattern.WholeScreen or ScreenGlowPattern.SolidFrame or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks
+        or ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation;
 
     /// <summary>The plain glows: a still tint, with no shape or movement of its own. A screen glow can have one besides its two layers.</summary>
-    public static bool IsBasic(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette or ScreenGlowPattern.WholeScreen;
+    public static bool IsBasic(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette or ScreenGlowPattern.WholeScreen
+        or ScreenGlowPattern.SolidFrame or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks;
 
     /// <summary>The order layers are drawn in: a plain glow at the bottom, effects over it, frames on top.</summary>
     public static int DrawOrder(ScreenGlowPattern pattern) => IsBasic(pattern) ? 0 : IsFrame(pattern) ? 2 : 1;
@@ -191,7 +235,7 @@ public static class ScreenGlowLimits
         ArgumentNullException.ThrowIfNull(choice);
         var look = new ScreenGlowLook(
             choice.Pattern, choice.Motion, Hold: false, NoFade: choice.FadeMilliseconds <= 0, FadeMilliseconds: choice.FadeMilliseconds,
-            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat, FadeInMilliseconds: choice.FadeInMilliseconds, PatternSpeed: choice.PatternSpeed / 100.0, Corners: choice.Corners);
+            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat, FadeInMilliseconds: choice.FadeInMilliseconds, PatternSpeed: choice.PatternSpeed / 100.0, Corners: choice.Corners, SizePercent: SizePercentFor(choice.Pattern, choice.SizePercent), Sides: choice.Sides);
         return Combine(look, choice.Milliseconds, TimeSpan.FromMilliseconds(choice.Milliseconds), choice.Second);
     }
 
@@ -213,6 +257,8 @@ public static class ScreenGlowLimits
         to.BarPercent = from.BarPercent;
         to.Repeat = from.Repeat;
         to.Corners = from.Corners;
+        to.SizePercent = from.SizePercent;
+        to.Sides = from.Sides;
         to.LeadSeconds = from.LeadSeconds;
     }
 
@@ -244,6 +290,8 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _barPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _repeat;
     private int _corners = (int)ScreenCorners.All;
+    private int _sizePercent = ScreenGlowLimits.DefaultSizePercent;
+    private int _sides = (int)ScreenSides.All;
     private bool _enabled;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -342,6 +390,18 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         set => Set(ref _corners, ScreenGlowLimits.ValidCorners(value));
     }
 
+    public int SizePercent
+    {
+        get => _sizePercent;
+        set => Set(ref _sizePercent, Math.Clamp(value, ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent));
+    }
+
+    public int Sides
+    {
+        get => _sides;
+        set => Set(ref _sides, ScreenGlowLimits.ValidSides(value));
+    }
+
     /// <summary>As a second layer: whether there is one.</summary>
     public bool Enabled
     {
@@ -385,7 +445,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
 
     /// <summary>Every value as one text, to compare two looks.</summary>
     public string Signature() => string.Join(
-        ",", Enabled, PatternSpeed, LeadSeconds, FadeInMilliseconds, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, RampMilliseconds, BarPercent, Repeat, Corners, _third is { Enabled: true } ? _third.Signature() : "");
+        ",", Enabled, PatternSpeed, LeadSeconds, FadeInMilliseconds, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, RampMilliseconds, BarPercent, Repeat, Corners, SizePercent, Sides, _third is { Enabled: true } ? _third.Signature() : "");
 
     public void CopyFrom(IScreenGlowChoice other)
     {
@@ -416,6 +476,8 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         BarPercent = other.BarPercent;
         Repeat = other.Repeat;
         Corners = other.Corners;
+        SizePercent = other.SizePercent;
+        Sides = other.Sides;
     }
 
     public bool SameAs(IScreenGlowChoice other)
@@ -423,7 +485,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         ArgumentNullException.ThrowIfNull(other);
         return GlowColor == other.GlowColor && Pattern == other.Pattern && Motion == other.Motion && Intensity == other.Intensity
             && Milliseconds == other.Milliseconds && FadeMilliseconds == other.FadeMilliseconds && FadeInMilliseconds == other.FadeInMilliseconds && PatternSpeed == other.PatternSpeed
-            && MotionSpeed == other.MotionSpeed && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent && Repeat == other.Repeat && Corners == other.Corners;
+            && MotionSpeed == other.MotionSpeed && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent && Repeat == other.Repeat && Corners == other.Corners && SizePercent == other.SizePercent && Sides == other.Sides;
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
@@ -443,7 +505,7 @@ public static class ScreenGlowNames
     /// <summary>Every pattern in the order the lists show them: like ones side by side.</summary>
     public static IReadOnlyList<ScreenGlowPattern> Patterns { get; } =
     [
-        ScreenGlowPattern.Edges, ScreenGlowPattern.Vignette, ScreenGlowPattern.WholeScreen, // plain
+        ScreenGlowPattern.Edges, ScreenGlowPattern.Vignette, ScreenGlowPattern.WholeScreen, ScreenGlowPattern.SolidFrame, ScreenGlowPattern.NeonFrame, ScreenGlowPattern.CornerMarks, // plain
         ScreenGlowPattern.BladeCuts, ScreenGlowPattern.BladeFlurry, ScreenGlowPattern.SpeedLines, // blades and streaks
         ScreenGlowPattern.ChaosClaws, ScreenGlowPattern.ChaosRend, ScreenGlowPattern.ChaosBurst, // chaos slashes
         ScreenGlowPattern.Constellation, ScreenGlowPattern.ConstellationDrift, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Fireworks, ScreenGlowPattern.DiamondDust, // stars and sparks
@@ -456,6 +518,9 @@ public static class ScreenGlowNames
     public static string Pattern(ScreenGlowPattern pattern) => pattern switch
     {
         ScreenGlowPattern.Vignette => "Vignette",
+        ScreenGlowPattern.SolidFrame => "Solid frame",
+        ScreenGlowPattern.NeonFrame => "Neon frame",
+        ScreenGlowPattern.CornerMarks => "Corner marks",
         ScreenGlowPattern.Rain => "Rain",
         ScreenGlowPattern.Embers => "Embers",
         ScreenGlowPattern.Aurora => "Aurora",

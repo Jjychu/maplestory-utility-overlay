@@ -38,6 +38,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
     private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
     private readonly TextBlock _barText = Value(40);
+    private readonly Slider _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 5);
+    private readonly TextBlock _sizeText = Value(40);
+    private readonly DockPanel _sizeRow;
+    private readonly CheckBox[] _sides = [Corner("Top", "Top side"), Corner("Right", "Right side"), Corner("Bottom", "Bottom side"), Corner("Left", "Left side")];
+    private readonly DockPanel _sideRow;
     private readonly TextBlock _paceText = Value(40);
     private readonly TextBlock _strengthText = Value(40);
     private readonly TextBlock _speedText = Value(40);
@@ -115,6 +120,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Rested(_ramp, (l, v) => l.RampMilliseconds = (int)v, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
         Rested(_bar, (l, v) => l.BarPercent = (int)v, () => _barText.Text = Percent(_bar.Value));
         _pace.ToolTip = "How fast the pattern itself moves or builds up.";
+        Rested(_size, (l, v) => l.SizePercent = (int)v, () => _sizeText.Text = Percent(_size.Value));
+        _size.ToolTip = "How thick or deep it is.";
         _speed.ToolTip = "How fast the transparency change repeats.";
         _ramp.ToolTip = "How long the ramp takes.";
         _repeat.ToolTip = "Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.";
@@ -178,6 +185,24 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         }
         _cornerRow = Row("Corners", corners, null);
         _cells.Children.Add(_cornerRow);
+        var sides = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var i in new[] { 0, 2, 3, 1 }) // Top, Bottom, Left, Right
+        {
+            var bit = 1 << i;
+            _sides[i].Click += (_, _) =>
+            {
+                if (Layer is { } layer)
+                {
+                    layer.Sides ^= bit;
+                    Refresh(); // the last one stays ticked
+                }
+            };
+            sides.Children.Add(_sides[i]);
+        }
+        _sideRow = Row("Sides", sides, null);
+        _cells.Children.Add(_sideRow);
+        _sizeRow = Row("Size", _size, _sizeText);
+        _cells.Children.Add(_sizeRow);
         _paceRow = Row("Speed", _pace, _paceText);
         _cells.Children.Add(_paceRow);
         _cells.Children.Add(_colourHost);
@@ -422,6 +447,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Show(_speed, layer.MotionSpeed, _speedText, Percent(layer.MotionSpeed));
         Show(_ramp, layer.RampMilliseconds, _rampText, $"{layer.RampMilliseconds / 1000.0:0.0} s");
         Show(_bar, layer.BarPercent, _barText, Percent(layer.BarPercent));
+        Show(_size, layer.SizePercent, _sizeText, Percent(layer.SizePercent));
+        for (var i = 0; i < _sides.Length; i++)
+        {
+            _sides[i].IsChecked = (layer.Sides & (1 << i)) != 0;
+        }
         _lead.Text = layer.LeadSeconds.ToString(CultureInfo.CurrentCulture);
         _stays.Text = (layer.Milliseconds / 1000.0).ToString("0.###", CultureInfo.CurrentCulture);
         _fadeIn.Text = layer.FadeInMilliseconds.ToString(CultureInfo.CurrentCulture);
@@ -438,6 +468,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _speedRow.Visibility = ScreenGlowMotions.Repeats(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _rampRow.Visibility = ScreenGlowMotions.IsRamp(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _cornerRow.Visibility = ScreenGlowLimits.HasCorners(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+        _sideRow.Visibility = ScreenGlowLimits.HasSides(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+        _sizeRow.Visibility = ScreenGlowLimits.HasSize(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
         _barBox.Visibility = layer.Pattern == ScreenGlowPattern.CinemaBars ? Visibility.Visible : Visibility.Collapsed;
         _repeat.Visibility = ScreenGlowLimits.CanRepeat(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
     }

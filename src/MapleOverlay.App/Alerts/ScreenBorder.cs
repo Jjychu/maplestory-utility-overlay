@@ -38,10 +38,10 @@ internal static class ScreenBorder
         or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
-    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, bool bare = false, double speed = 1, int corners = (int)ScreenCorners.All)
+    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, bool bare = false, double speed = 1, int corners = (int)ScreenCorners.All, int? sizePercent = null, int sides = (int)ScreenSides.All)
     {
         _pace = speed is > 0 and <= 4 ? speed : 1;
-        var root = Picture(color, pattern, barPercent, repeat, bare, corners);
+        var root = Picture(color, pattern, barPercent, repeat, bare, corners, (sizePercent ?? ScreenGlowLimits.DefaultSizePercent) / 100.0, sides);
         _pace = 1;
         if (bare)
         {
@@ -65,9 +65,11 @@ internal static class ScreenBorder
     /// <summary>Marks an effect's own edge tint, left out when it is shown with a frame.</summary>
     private const string WashTag = "wash";
 
-    private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, bool bare, int corners) => pattern switch
+    private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, bool bare, int corners, double size, int sides) => pattern switch
     {
-        ScreenGlowPattern.Vignette => Vignette(color),
+        ScreenGlowPattern.Vignette => Vignette(color, size),
+        ScreenGlowPattern.SolidFrame or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks =>
+            new Grid { Children = { new PlainFrame(color, pattern, size, sides, corners) } },
         ScreenGlowPattern.WholeScreen => WholeScreen(color),
         ScreenGlowPattern.Rain => Rain(color),
         ScreenGlowPattern.Embers => Embers(color),
@@ -83,7 +85,7 @@ internal static class ScreenBorder
             or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines
             or ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove or ScreenGlowPattern.GildedDeco
             or ScreenGlowPattern.ChaosClaws or ScreenGlowPattern.ChaosRend or ScreenGlowPattern.ChaosBurst or ScreenGlowPattern.DiamondDust or ScreenGlowPattern.RavenFlock => new Grid { Children = { Sketches.Screen(color, pattern, repeat, bare, _pace, corners) } },
-        _ => Edges(color),
+        _ => Edges(color, size, sides),
     };
 
     /// <summary>How solid the whole-screen tint is at full strength: the game has to stay readable through it.</summary>
@@ -95,25 +97,30 @@ internal static class ScreenBorder
         Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * WholeScreenShare), color.R, color.G, color.B)),
     };
 
-    /// <summary>Washes in from the four edges; they overlap, so the corners are strongest.</summary>
-    private static Grid Edges(AlertColor color)
+    /// <summary>Washes in from the picked edges; they overlap, so the corners are strongest.</summary>
+    private static Grid Edges(AlertColor color, double size = 1, int sides = (int)ScreenSides.All)
     {
         var full = Color.FromRgb(color.R, color.G, color.B);
+        var (tall, wide) = (TopShare * size, SideShare * size);
         var root = new Grid();
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(TopShare, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1 - 2 * TopShare, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(TopShare, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(SideShare, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - 2 * SideShare, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(SideShare, GridUnitType.Star) });
-        Add(row: 0, column: 0, rows: 1, columns: 3, from: new Point(0, 0), to: new Point(0, 1));
-        Add(row: 2, column: 0, rows: 1, columns: 3, from: new Point(0, 1), to: new Point(0, 0));
-        Add(row: 0, column: 0, rows: 3, columns: 1, from: new Point(0, 0), to: new Point(1, 0));
-        Add(row: 0, column: 2, rows: 3, columns: 1, from: new Point(1, 0), to: new Point(0, 0));
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(tall, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1 - 2 * tall, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(tall, GridUnitType.Star) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(wide, GridUnitType.Star) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - 2 * wide, GridUnitType.Star) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(wide, GridUnitType.Star) });
+        Add(ScreenSides.Top, row: 0, column: 0, rows: 1, columns: 3, from: new Point(0, 0), to: new Point(0, 1));
+        Add(ScreenSides.Bottom, row: 2, column: 0, rows: 1, columns: 3, from: new Point(0, 1), to: new Point(0, 0));
+        Add(ScreenSides.Left, row: 0, column: 0, rows: 3, columns: 1, from: new Point(0, 0), to: new Point(1, 0));
+        Add(ScreenSides.Right, row: 0, column: 2, rows: 3, columns: 1, from: new Point(1, 0), to: new Point(0, 0));
         return root;
 
-        void Add(int row, int column, int rows, int columns, Point from, Point to)
+        void Add(ScreenSides side, int row, int column, int rows, int columns, Point from, Point to)
         {
+            if ((sides & (int)side) == 0)
+            {
+                return;
+            }
             var brush = new LinearGradientBrush { StartPoint = from, EndPoint = to };
             brush.GradientStops.Add(new GradientStop(full, 0));
             brush.GradientStops.Add(new GradientStop(Color.FromArgb(70, color.R, color.G, color.B), 0.4));
@@ -127,12 +134,13 @@ internal static class ScreenBorder
         }
     }
 
-    /// <summary>A soft wash all round, the middle clear.</summary>
-    private static Grid Vignette(AlertColor color)
+    /// <summary>A soft wash all round, the middle clear; a bigger size reaches further in.</summary>
+    private static Grid Vignette(AlertColor color, double size)
     {
+        var inner = Math.Max(0, 1 - 0.55 * size);
         var brush = new RadialGradientBrush { Center = new Point(0.5, 0.5), GradientOrigin = new Point(0.5, 0.5), RadiusX = 0.75, RadiusY = 0.78 };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 0.45));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(90, color.R, color.G, color.B), 0.75));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), inner));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(90, color.R, color.G, color.B), inner + (1 - inner) * (0.3 / 0.55)));
         brush.GradientStops.Add(new GradientStop(Color.FromRgb(color.R, color.G, color.B), 1));
         return new Grid { Children = { new Rectangle { Fill = brush } } };
     }
