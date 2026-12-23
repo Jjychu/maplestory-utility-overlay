@@ -965,6 +965,137 @@ internal static class GlowVisuals
         return canvas;
     }
 
+    // ----- Falling petals -----
+
+    /// <summary>How many petals the icon style has.</summary>
+    internal const int PetalCount = 9;
+
+    /// <summary>A petal of about twice <paramref name="size"/> long, centred on its own origin.</summary>
+    internal static System.Windows.Shapes.Path Petal(Color c, double size)
+    {
+        var figure = new PathFigure { StartPoint = new Point(0, -size), IsClosed = true };
+        figure.Segments.Add(new QuadraticBezierSegment(new Point(size * 0.9, -size * 0.1), new Point(0, size), true));
+        figure.Segments.Add(new QuadraticBezierSegment(new Point(-size * 0.9, -size * 0.1), new Point(0, -size), true));
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        var light = Lighten(c, 0.3);
+        return new System.Windows.Shapes.Path
+        {
+            Data = geometry,
+            Fill = new SolidColorBrush(Color.FromArgb(235, light.R, light.G, light.B)),
+            Stroke = new SolidColorBrush(Lighten(c, 0.7)),
+            StrokeThickness = Math.Max(0.6, size * 0.12),
+        };
+    }
+
+    /// <summary>A petal's opacity <paramref name="life"/> (0 to 1) of the way down: it fades in and out over a sixth at each end.</summary>
+    internal static double PetalOpacity(double life) => Math.Clamp(6 * Math.Min(life, 1 - life), 0, 1);
+
+    /// <summary>
+    /// Falling petals: a ring on the cell, petals tumbling down its two sides and a few dropping over its top edge; the
+    /// middle of the icon stays clear.
+    /// </summary>
+    public static FrameworkElement BuildFallingPetals(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.85), m, m);
+        var random = new Random(5);
+        for (var i = 0; i < PetalCount; i++)
+        {
+            // Every third petal falls over the top edge and fades a quarter of the way down; the others go down a side.
+            var top = i % 3 == 0;
+            var side = i % 2 == 0 ? m - ring : m + w + ring;
+            var x = top ? m + w * random.NextDouble() : side + (random.NextDouble() - 0.5) * m * 0.6;
+            var fall = top ? m + h * 0.25 : h + m * 1.6;
+            var petal = Petal(c, ring * (0.8 + 0.5 * random.NextDouble()));
+            var spin = new RotateTransform();
+            var move = new TranslateTransform();
+            petal.RenderTransform = new TransformGroup { Children = { spin, move } };
+            petal.Opacity = 0;
+            canvas.Children.Add(petal);
+            var period = TimeSpan.FromSeconds(1.8 + random.NextDouble());
+            // Each starts part way down: begun in the past, so no key frame pair straddles the jump back to the top.
+            var begin = -period * random.NextDouble();
+            DoubleAnimationUsingKeyFrames Falling(Func<double, double> value) => Sampled(period, 24, t => value(t / period), begin, speed);
+            move.BeginAnimation(TranslateTransform.XProperty, Falling(l => x + Math.Sin(l * 8) * ring));
+            move.BeginAnimation(TranslateTransform.YProperty, Falling(l => m * 0.2 + fall * l));
+            spin.BeginAnimation(RotateTransform.AngleProperty, Falling(l => 540 * l));
+            petal.BeginAnimation(UIElement.OpacityProperty, Falling(PetalOpacity));
+        }
+        return canvas;
+    }
+
+    // ----- Butterfly -----
+
+    /// <summary>How long one lap round the cell and one wing beat take.</summary>
+    internal static readonly TimeSpan ButterflyLap = TimeSpan.FromSeconds(3), WingBeat = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>A wing's length: it follows the ring, but never more than half the margin, so the butterfly stays in the window.</summary>
+    internal static double WingSize(double margin, double ring) => Math.Min(ring * 1.5, margin * 0.5);
+
+    /// <summary>
+    /// Where the butterfly's body is <paramref name="phase"/> (0 to 1) of the way round a cell <paramref name="width"/> by
+    /// <paramref name="height"/>, from the glow window's corner: round the cell's edge, bobbing as it goes.
+    /// </summary>
+    internal static Point ButterflyAt(double phase, double width, double height, double margin, double ring)
+    {
+        var angle = phase * 2 * Math.PI;
+        return new Point(
+            margin + width / 2 + Math.Cos(angle) * (width / 2 + margin * 0.25),
+            margin + height / 2 + Math.Sin(angle) * (height / 2 + margin * 0.1) + Math.Sin(angle * 4) * ring * 0.5);
+    }
+
+    /// <summary>Butterfly: a ring on the cell and a butterfly beating its wings as it circles.</summary>
+    public static FrameworkElement BuildButterfly(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.6, 0.75), m, m);
+
+        var size = WingSize(m, ring);
+        var light = Lighten(c, 0.35);
+        var fill = new SolidColorBrush(Color.FromArgb(235, light.R, light.G, light.B));
+        var beat = new ScaleTransform(1, 1);
+        var fly = new TranslateTransform();
+        var body = new Canvas { IsHitTestVisible = false, RenderTransform = fly };
+        foreach (var side in new[] { -1, 1 })
+        {
+            var figure = new PathFigure { StartPoint = new Point(0, 0), IsClosed = true };
+            figure.Segments.Add(new BezierSegment(new Point(side * size * 1.6, -size * 1.6), new Point(side * size * 1.7, 0), new Point(0, 0), true));
+            figure.Segments.Add(new BezierSegment(new Point(side * size * 1.3, size * 0.3), new Point(side * size * 0.7, size * 1.3), new Point(0, 0), true));
+            var geometry = new PathGeometry();
+            geometry.Figures.Add(figure);
+            geometry.Freeze();
+            body.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Fill = fill, Stroke = Brushes.White, StrokeThickness = 0.8, RenderTransform = beat });
+        }
+        canvas.Children.Add(body);
+        beat.BeginAnimation(ScaleTransform.ScaleXProperty, Sampled(WingBeat, 10, t => 0.3 + 0.7 * Math.Abs(Math.Cos(t / WingBeat * Math.PI)), speed: speed));
+        fly.BeginAnimation(TranslateTransform.XProperty, Sampled(ButterflyLap, 48, t => ButterflyAt(t / ButterflyLap, w, h, m, ring).X, speed: speed));
+        fly.BeginAnimation(TranslateTransform.YProperty, Sampled(ButterflyLap, 48, t => ButterflyAt(t / ButterflyLap, w, h, m, ring).Y, speed: speed));
+        return canvas;
+    }
+
+    /// <summary>A soft dot: nearly white in the middle, then the colour, then nothing, so it needs no blur.</summary>
+    internal static System.Windows.Shapes.Ellipse SoftDot(Color c, double size)
+    {
+        var brush = new RadialGradientBrush();
+        brush.GradientStops.Add(new GradientStop(Lighten(c, 0.85), 0));
+        brush.GradientStops.Add(new GradientStop(Lighten(c, 0.2), 0.45));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
+        brush.Freeze();
+        return new System.Windows.Shapes.Ellipse { Width = size, Height = size, Fill = brush };
+    }
+
     /// <summary>A repeating key-frame animation sampled from <paramref name="value"/> over one <paramref name="period"/>.</summary>
     internal static DoubleAnimationUsingKeyFrames Sampled(TimeSpan period, int samples, Func<TimeSpan, double> value, TimeSpan? begin = null, double speed = 1)
     {

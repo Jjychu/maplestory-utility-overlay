@@ -41,10 +41,31 @@ public class ScreenBorderLookTests
     }
 
     [Theory]
+    [InlineData(ScreenGlowPattern.CinemaBars, true)]
+    [InlineData(ScreenGlowPattern.CornerBlooms, true)]
+    [InlineData(ScreenGlowPattern.Rain, false)]
+    public void Only_the_patterns_that_build_up_can_repeat_and_they_hold_by_default(ScreenGlowPattern pattern, bool canRepeat)
+    {
+        var choice = new ScreenGlowOptions { Pattern = pattern };
+        Assert.False(ScreenGlowLimits.LookOf(choice).Repeat);
+
+        choice.Repeat = true;
+        Assert.Equal(canRepeat, ScreenGlowLimits.LookOf(choice).Repeat);
+    }
+
+    [Fact]
+    public void Only_cinema_bars_carry_a_size_and_it_is_kept_in_range()
+    {
+        var choice = new ScreenGlowOptions { Pattern = ScreenGlowPattern.CinemaBars, BarPercent = 99 };
+        Assert.Equal(ScreenGlowLimits.MaxBarPercent, ScreenGlowLimits.LookOf(choice).BarPercent);
+
+        choice.Pattern = ScreenGlowPattern.Edges;
+        Assert.Null(ScreenGlowLimits.LookOf(choice).BarPercent);
+    }
+
+    [Theory]
     [InlineData(ScreenGlowPattern.Edges, 4)]
     [InlineData(ScreenGlowPattern.Vignette, 1)]
-    [InlineData(ScreenGlowPattern.Orbit, 1)]
-    [InlineData(ScreenGlowPattern.OrbitTwin, 1)]
     [InlineData(ScreenGlowPattern.Rain, 2)]
     public void Each_pattern_is_built(ScreenGlowPattern pattern, int washes)
     {
@@ -151,6 +172,20 @@ public class ScreenBorderLookTests
         var full = frames.First(f => f.Value >= 0.99).At;
         Assert.InRange(full.TotalSeconds, 3, 3.5);
         Assert.All(frames.Where(f => f.At >= full && f.At < TimeSpan.FromSeconds(19)), f => Assert.True(f.Value >= 0.99));
+    }
+
+    [Fact]
+    public void A_ramp_down_starts_at_full_strength_drops_in_the_time_chosen_and_then_holds_faint()
+    {
+        var frames = Frames(ScreenBorder.Animation(
+            1, TimeSpan.FromSeconds(20), new ScreenGlowLook(Motion: ScreenGlowMotion.RampDown, Hold: true, RampMilliseconds: 3000)));
+        var held = frames.Where(f => f.At > TimeSpan.Zero && f.At < TimeSpan.FromSeconds(19)).ToList();
+
+        Assert.Equal(held.Select(f => f.Value).OrderDescending(), held.Select(f => f.Value));
+        Assert.True(held[0].Value >= 0.99);
+        var faint = held.First(f => f.Value <= ScreenBorder.RampLow + 0.001).At;
+        Assert.InRange(faint.TotalSeconds, 3, 3.5);
+        Assert.Equal(0, frames[^1].Value);
     }
 
     [Fact]

@@ -533,12 +533,10 @@ public class BurstReadyTests
         foreach (var skill in new[] { Burst, Mini })
         {
             Assert.Equal(ReadyWithEarly.Replace, skill.GlowWithEarly);
-            Assert.Equal(ReadyWithEarly.Replace, skill.BorderWithEarly);
         }
 
         var fresh = new SkillNotifierSettings();
         Assert.Equal(ReadyWithEarly.Replace, fresh.BurstReady.GlowWithEarly);
-        Assert.Equal(ReadyWithEarly.Replace, fresh.MiniBurstReady.BorderWithEarly);
     }
 
     [Fact]
@@ -546,12 +544,10 @@ public class BurstReadyTests
     {
         var none = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{}", SettingsJson.Options)!;
         Assert.Equal(ReadyWithEarly.Replace, none.GlowWithEarly);
-        Assert.Equal(ReadyWithEarly.Replace, none.BorderWithEarly);
 
         var skip = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(
             "{\"glowWithEarly\":\"skip\",\"borderWithEarly\":\"skip\"}", SettingsJson.Options)!;
         Assert.Equal(ReadyWithEarly.Skip, skip.GlowWithEarly);
-        Assert.Equal(ReadyWithEarly.Skip, skip.BorderWithEarly);
 
         var bad = new WatchedSkill { GlowWithEarly = (ReadyWithEarly)99 };
         Assert.Equal(ReadyWithEarly.Replace, bad.GlowWithEarly);
@@ -592,43 +588,96 @@ public class BurstReadyTests
         Assert.Equal(0, _alerts.Flashes);
     }
 
-    [Fact]
-    public void An_early_screen_glow_goes_on_into_the_ready_one_without_starting_over()
+    private void SetUpTwoLayers(int frameLead, int effectLead)
     {
         Mini.Enabled = true;
         Mini.Slot = new QuickslotSlot(0, 6);
         Mini.BorderGlow = true;
-        Mini.BorderWithEarly = ReadyWithEarly.Skip;
-        Mini.BorderLeadSeconds = 5;
+        Mini.BorderPattern = ScreenGlowPattern.Edges;
         Mini.BorderMilliseconds = 2000;
+        Mini.BorderLeadSeconds = frameLead;
+        Mini.BorderSecond.Pattern = ScreenGlowPattern.Rain;
+        Mini.BorderSecond.Milliseconds = 3000;
+        Mini.BorderSecond.LeadSeconds = effectLead;
+        Mini.BorderSecond.Enabled = true;
+    }
+
+    [Theory]
+    [InlineData(0, 5, ScreenGlowPattern.Rain, 8, ScreenGlowPattern.Edges, 2)]
+    [InlineData(5, 0, ScreenGlowPattern.Edges, 7, ScreenGlowPattern.Rain, 3)]
+    public void Either_layer_can_start_early_and_the_other_joins_it_at_ready(
+        int frameLead, int effectLead, ScreenGlowPattern first, int firstSeconds, ScreenGlowPattern then, int thenSeconds)
+    {
+        SetUpTwoLayers(frameLead, effectLead);
 
         Cooldown(Mini, 5);
+        Assert.Equal(first, Assert.Single(_alerts.BorderLooks).Pattern);
         Ready(Mini);
 
-        Assert.Equal(2, _alerts.Borders.Count);
-        Assert.False(_alerts.BorderLooks[0].KeepIfShowing);
-        Assert.True(_alerts.BorderLooks[0].Hold);
-        Assert.Equal(TimeSpan.FromSeconds(7), _alerts.Borders[0].Length); // the time left plus the ready glow
-        Assert.True(_alerts.BorderLooks[1].KeepIfShowing);
+        Assert.Equal([first, then], _alerts.BorderLooks.Select(l => l.Pattern));
+        Assert.Equal([TimeSpan.FromSeconds(firstSeconds), TimeSpan.FromSeconds(thenSeconds)], _alerts.Borders.Select(b => b.Length));
+        Assert.True(_alerts.BorderLooks[1].Layer);
     }
 
     [Fact]
-    public void An_early_screen_glow_that_does_not_carry_over_ends_on_its_own_and_the_ready_one_starts_afresh()
+    public void Two_layers_that_both_started_early_are_not_started_again_at_ready()
     {
-        Mini.Enabled = true;
-        Mini.Slot = new QuickslotSlot(0, 6);
-        Mini.BorderGlow = true;
-        Mini.BorderLeadSeconds = 5;
-        Mini.BorderMilliseconds = 2000;
-        Mini.BorderWithEarly = ReadyWithEarly.Replace;
-        Mini.EarlyLook!.BorderMilliseconds = 2000;
+        SetUpTwoLayers(3, 5);
 
         Cooldown(Mini, 5);
+        Cooldown(Mini, 3);
         Ready(Mini);
 
-        Assert.Equal(TimeSpan.FromSeconds(2), _alerts.Borders[0].Length);
-        Assert.False(_alerts.BorderLooks[0].Hold);
-        Assert.False(_alerts.BorderLooks[1].KeepIfShowing);
+        Assert.Equal([ScreenGlowPattern.Rain, ScreenGlowPattern.Edges], _alerts.BorderLooks.Select(l => l.Pattern));
+        Assert.Equal([false, true], _alerts.BorderLooks.Select(l => l.Layer));
+    }
+
+    [Fact]
+    public void A_saved_early_screen_glow_of_the_other_kind_becomes_a_layer_that_starts_early()
+    {
+        const string json = """{"borderWithEarly":"replace","borderPattern":"Edges","borderLeadSeconds":5,"earlyLook":{"borderPattern":"Rain","borderIntensity":0.9}}""";
+
+        var skill = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(json, SettingsJson.Options)!;
+
+        Assert.True(skill.BorderSecond.Enabled);
+        Assert.Equal(ScreenGlowPattern.Rain, skill.BorderSecond.Pattern);
+        Assert.Equal(0.9, skill.BorderSecond.Intensity);
+        Assert.Equal(5, skill.BorderSecond.LeadSeconds);
+        Assert.Equal(0, skill.BorderLeadSeconds);
+        Assert.DoesNotContain("borderWithEarly", System.Text.Json.JsonSerializer.Serialize(skill, SettingsJson.Options), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_saved_early_screen_glow_of_the_same_kind_leaves_the_ready_look_starting_early()
+    {
+        const string json = """{"borderWithEarly":"skip","borderLeadSeconds":5,"earlyLook":{"borderPattern":"Vignette"}}""";
+
+        var skill = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(json, SettingsJson.Options)!;
+
+        Assert.False(skill.BorderSecond.Enabled);
+        Assert.Equal(5, skill.BorderLeadSeconds);
+    }
+
+    [Fact]
+    public void The_test_button_brings_the_layers_in_their_timed_order()
+    {
+        SetUpTwoLayers(2, 5);
+        var waits = new List<(TimeSpan Wait, Action Action)>();
+        _module.Later = (wait, action) =>
+        {
+            waits.Add((wait, action));
+            return new CancellationTokenSource();
+        };
+
+        _module.TestPart(Mini, "Border", "Ready");
+
+        Assert.Equal([ScreenGlowPattern.Rain], _alerts.BorderLooks.Select(l => l.Pattern));
+        var (wait, then) = Assert.Single(waits);
+        Assert.Equal(TimeSpan.FromSeconds(3), wait);
+        then();
+        Assert.Equal([ScreenGlowPattern.Rain, ScreenGlowPattern.Edges], _alerts.BorderLooks.Select(l => l.Pattern));
+        Assert.Equal([TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(4)], _alerts.Borders.Select(b => b.Length));
+        Assert.True(_alerts.BorderLooks[1].Layer);
     }
 
     [Theory]
@@ -636,7 +685,7 @@ public class BurstReadyTests
     [InlineData("detection paused")]
     [InlineData("module stopped")]
     [InlineData("fight ended")]
-    public void An_early_screen_glow_that_does_not_carry_over_is_stopped_like_any_other(string how)
+    public void A_screen_glow_that_started_early_is_stopped_like_any_other(string how)
     {
         Mini.Enabled = true;
         Mini.Slot = new QuickslotSlot(0, 6);
@@ -647,7 +696,6 @@ public class BurstReadyTests
         {
             Publish(new BossFightStarted(_clock.Now));
         }
-        Assert.Equal(ReadyWithEarly.Replace, Mini.BorderWithEarly); // the default
         Cooldown(Mini, 5);
         Assert.Single(_alerts.Borders);
         Assert.Equal(0, _alerts.CancelledBorders);
@@ -672,26 +720,6 @@ public class BurstReadyTests
     }
 
     [Fact]
-    public void The_early_warning_uses_its_own_look_and_the_ready_alert_its_own()
-    {
-        Mini.Enabled = true;
-        Mini.Slot = new QuickslotSlot(0, 6);
-        Mini.BorderGlow = true;
-        Mini.BorderLeadSeconds = 5;
-        Mini.BorderWithEarly = ReadyWithEarly.Replace;
-        Mini.BorderIntensity = 0.5;
-        Mini.EarlyLook!.BorderIntensity = 0.9;
-        Mini.EarlyLook.BorderPattern = ScreenGlowPattern.Rain;
-
-        Cooldown(Mini, 5);
-        Ready(Mini);
-
-        Assert.Equal([0.9, 0.5], _alerts.Borders.Select(b => b.Intensity));
-        Assert.Equal(ScreenGlowPattern.Rain, _alerts.BorderLooks[0].Pattern);
-        Assert.NotEqual(ScreenGlowPattern.Rain, _alerts.BorderLooks[1].Pattern);
-    }
-
-    [Fact]
     public void The_early_look_is_saved_with_the_burst_and_restored_with_it()
     {
         Mini.EarlyLook!.BorderIntensity = 0.9;
@@ -709,14 +737,10 @@ public class BurstReadyTests
         Mini.ShowBanner = true;
         Mini.PlaySound = true;
         Mini.BorderGlow = true;
-        Mini.EarlyLook!.BorderIntensity = 0.9;
         Mini.BorderIntensity = 0.4;
 
-        _module.TestPart(Mini, "Border", "Warn");
-        Assert.Equal([0.9], _alerts.Borders.Select(b => b.Intensity));
-
         _module.TestPart(Mini, "Border", "Ready");
-        Assert.Equal([0.9, 0.4], _alerts.Borders.Select(b => b.Intensity));
+        Assert.Equal([0.4], _alerts.Borders.Select(b => b.Intensity));
         Assert.Empty(_alerts.BurstBanner.Banners);
         Assert.Empty(_alerts.PlayedSounds);
         Assert.Equal(0, _alerts.Flashes);
@@ -726,7 +750,7 @@ public class BurstReadyTests
     }
 
     [Fact]
-    public void The_ready_glow_can_show_over_the_early_one_and_the_ready_screen_glow_can_layer_too()
+    public void The_ready_glow_can_show_over_the_early_one()
     {
         _images.Set(Mini.Id, FakeTemplateImages.Solid(10, 10, 1, 2, 3) with { Source = new ClientRect(100, 100, 10, 10) });
         Mini.Enabled = true;
@@ -734,40 +758,11 @@ public class BurstReadyTests
         Mini.Glow = true;
         Mini.GlowLeadSeconds = 5;
         Mini.GlowWithEarly = ReadyWithEarly.Overlap;
-        Mini.BorderGlow = true;
-        Mini.BorderLeadSeconds = 5;
-        Mini.BorderWithEarly = ReadyWithEarly.Overlap;
 
         Cooldown(Mini, 5);
         Ready(Mini);
 
         Assert.Equal([Mini.Id], _alerts.LayeredGlows);
-        Assert.Equal(2, _alerts.Borders.Count);
-        Assert.False(_alerts.BorderLooks[0].Layer);
-        Assert.True(_alerts.BorderLooks[0].Hold); // the early one goes on through ready
-        Assert.True(_alerts.BorderLooks[1].Layer);
-        Assert.False(_alerts.BorderLooks[1].KeepIfShowing);
-    }
-
-    [Fact]
-    public void Testing_the_ready_side_with_overlap_shows_the_early_glow_and_the_ready_one_over_it()
-    {
-        Mini.Enabled = true;
-        Mini.BorderGlow = true;
-        Mini.BorderWithEarly = ReadyWithEarly.Overlap;
-        Mini.EarlyLook!.BorderIntensity = 0.9;
-        Mini.BorderIntensity = 0.4;
-
-        _module.TestPart(Mini, "Border", "Ready");
-
-        Assert.Equal([0.9, 0.4], _alerts.Borders.Select(b => b.Intensity));
-        Assert.Equal([false, true], _alerts.BorderLooks.Select(l => l.Layer));
-
-        _alerts.Borders.Clear();
-        _alerts.BorderLooks.Clear();
-        Mini.BorderWithEarly = ReadyWithEarly.Replace;
-        _module.TestPart(Mini, "Border", "Ready");
-        Assert.Equal([0.4], _alerts.Borders.Select(b => b.Intensity));
     }
 
     [Fact]

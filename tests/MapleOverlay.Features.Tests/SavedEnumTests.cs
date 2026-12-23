@@ -105,6 +105,5 @@ public class SavedEnumTests
 
         Assert.Equal("Kept", skill.Name);
         Assert.Equal(ReadyWithEarly.Replace, skill.GlowWithEarly);
-        Assert.Equal(ReadyWithEarly.Replace, skill.BorderWithEarly);
     }
 }

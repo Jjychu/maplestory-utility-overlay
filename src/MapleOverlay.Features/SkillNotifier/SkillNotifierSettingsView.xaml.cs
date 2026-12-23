@@ -25,7 +25,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly Action<WatchedSkill, string, string>? _testPart;
 
     /// <summary>The part open on each of the tabs that have parts: "Warn", "Tick" or "Ready".</summary>
-    private readonly Dictionary<string, string> _parts = new() { ["Sound"] = "Ready", ["Glow"] = "Ready", ["Border"] = "Ready" };
+    private readonly Dictionary<string, string> _parts = new() { ["Alerts"] = "Ready", ["Glow"] = "Ready", ["Border"] = "Ready" };
     private readonly IQuickslots _quickslots;
     private readonly IAlertServices? _alerts;
     private readonly ICharacterData? _character;
@@ -34,10 +34,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private bool _fillingPresets;
     private bool _realigning;
     private bool _showingDefaults;
+    private bool _showingBurst;
     private WatchedSkill? _selected;
 
     // Which alert's settings are open: kept when another skill is picked.
-    private string _tab = "Banner";
+    private string _tab = "Alerts";
 
     // What "Undo changes" goes back to: the settings as they were when this page was made (or the character switched).
     private SkillNotifierSettings _opened = new();
@@ -112,7 +113,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (section == ISectionedSettingsView.QuickslotBarSection)
         {
-            (_realigning, _showingDefaults) = (true, false);
+            (_realigning, _showingDefaults, _showingBurst) = (true, false, false);
             Refresh();
             BarSection.BringIntoView();
         }
@@ -225,6 +226,12 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowMotion,
         Settings.ScreenGlowMotionSpeed,
         Settings.ScreenGlowRampMilliseconds,
+        Settings.ScreenGlowBarPercent,
+        Settings.ScreenGlowRepeat,
+        Settings.ScreenGlowCorners,
+        SecondGlow = Settings.ScreenGlowSecond.Signature(),
+        Settings.ScreenGlowFadeInMilliseconds,
+        Settings.ScreenGlowPatternSpeed,
         Settings.ScreenGlowInBurst,
         Settings.ScreenGlowInMiniBurst,
         Settings.Burst,
@@ -331,9 +338,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
 
         var setup = BarHost.Content is not null && (_realigning || !_quickslots.IsSetUp);
-        BarSection.Visibility = setup && !_showingDefaults ? Visibility.Visible : Visibility.Collapsed;
+        var elsewhere = _showingDefaults || _showingBurst;
+        BarSection.Visibility = setup && !elsewhere ? Visibility.Visible : Visibility.Collapsed;
         BarDoneButton.Visibility = _quickslots.IsSetUp ? Visibility.Visible : Visibility.Collapsed;
-        SkillsSection.Visibility = _showingDefaults ? Visibility.Collapsed : Visibility.Visible;
+        SkillsSection.Visibility = elsewhere ? Visibility.Collapsed : Visibility.Visible;
+        BurstSection.Visibility = _showingBurst ? Visibility.Visible : Visibility.Collapsed;
         SharedSection.Visibility = _showingDefaults ? Visibility.Visible : Visibility.Collapsed;
 
         if (_selected is null || !(Settings.Skills.Contains(_selected) || Settings.ReadyChecks.Contains(_selected)))
@@ -431,7 +440,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (_selected.IsReadyCheck)
         {
             // Fixed entries: no rename or remove, and nothing to skip or to limit to a burst.
-            foreach (var name in new[] { "RenameButton", "GlowWhenRow", "BorderWhenRow", "GlowResetRow", "BorderResetRow", "BorderDuringRow", "BorderBurstHosts" })
+            foreach (var name in new[] { "RenameButton", "GlowWhenRow", "BorderWhenRow", "GlowResetRow", "BorderResetRow", "BorderDuringRow" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -439,7 +448,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
-            foreach (var name in new[] { "BannerLeadRow", "SoundSubTabs", "GlowSubTabs", "BorderSubTabs" })
+            foreach (var name in new[] { "LeadBlock", "BannerLeadRow", "AlertsSubTabs", "GlowSubTabs" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -447,15 +456,13 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // They open on the ready alert (the last of the early warning, countdown tick and ready tabs).
-            foreach (var (name, shown) in new[] { ("ReadySoundBlock", true), ("SoundLeadRow", false), ("GlowReady", true), ("BorderReady", true), ("GlowLeadRow", false), ("BorderLeadRow", false), ("GlowAtReadyRow", true), ("BorderAtReadyRow", true), ("GlowEarlyLook", false), ("BorderEarlyLook", false) })
+            foreach (var (name, shown) in new[] { ("GlowReady", true), ("GlowLeadRow", false), ("GlowAtReadyRow", true), ("GlowEarlyLook", false) })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
                 {
                     block.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
                 }
             }
-            ShowLeads(detail, "Banner");
-            ShowLeads(detail, "Sound");
             if (LogicalTreeHelper.FindLogicalNode(detail, "RemoveButton") is Button remove)
             {
                 remove.ToolTip = "Lets go of its slot and turns it off. Its other settings stay for when you pick it again.";
@@ -465,6 +472,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 edit.ToolTip = "Move and resize the burst banner (burst and mini burst share it)";
             }
         }
+        ShowLeads(detail);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepAlertBoxHeight(detail));
     }
 
@@ -489,7 +497,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         var tallest = 0.0;
         void Show(string tab)
         {
-            foreach (var name in new[] { "Banner", "Sound", "Glow", "Border" })
+            foreach (var name in new[] { "Alerts", "Glow", "Border" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name + "Panel") is UIElement panel)
                 {
@@ -497,7 +505,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
         }
-        foreach (var tab in new[] { "Banner", "Sound", "Glow", "Border" })
+        foreach (var tab in new[] { "Alerts", "Glow", "Border" })
         {
             Show(tab);
             tallest = Math.Max(tallest, Measured());
@@ -536,7 +544,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void ShowTab(DependencyObject detail)
     {
-        foreach (var name in new[] { "Banner", "Sound", "Glow", "Border" })
+        foreach (var name in new[] { "Alerts", "Glow", "Border" })
         {
             if (LogicalTreeHelper.FindLogicalNode(detail, name + "Panel") is UIElement panel)
             {
@@ -549,26 +557,21 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             _tabBaselines[_tab] = open.Clone();
         }
-        var tabName = _tab switch { "Banner" => "banner", "Sound" => "sound", "Glow" => "glow", _ => "screen glow" };
-        // An ordinary skill's banner has nothing of its own to undo or reset.
-        var hasOptions = !(_tab == "Banner" && _selected is { IsReadyCheck: false });
+        var tabName = _tab switch { "Alerts" => "alerts", "Glow" => "glow", _ => "screen effect" };
         if (LogicalTreeHelper.FindLogicalNode(detail, "ResetTabButton") is Button reset)
         {
             reset.Content = $"Reset {tabName}";
             reset.ToolTip = _tab switch
             {
-                "Banner" => "This skill's early warning times and countdown back to none",
-                "Sound" => "This skill's sound settings back to their starting values (the on/off box stays)",
+                "Alerts" => "This skill's early warning times, countdown and sounds back to their starting values (the on/off boxes stay)",
                 "Glow" => "This skill's glow settings back to the glow defaults on the defaults page (the on/off box stays)",
-                _ => "This skill's screen glow settings back to the screen glow defaults on the defaults page (the on/off box stays)",
+                _ => "This skill's screen effect settings back to the screen effect defaults on the defaults page (the on/off box stays)",
             };
-            reset.Visibility = hasOptions ? Visibility.Visible : Visibility.Collapsed;
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "UndoTabButton") is Button undo)
         {
             undo.Content = $"Undo {tabName}";
             undo.ToolTip = $"Puts this skill's {tabName} settings back as they were when you first opened the {tabName} tab for it";
-            undo.Visibility = hasOptions ? Visibility.Visible : Visibility.Collapsed;
         }
         ShowUndo();
     }
@@ -583,8 +586,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             skill.RestoreTab(_tab, was);
             if (DetailHost.Content is DependencyObject detail)
             {
-                ShowLeads(detail, "Banner");
-                ShowLeads(detail, "Sound");
+                ShowLeads(detail);
             }
             ShowUndo();
         }
@@ -610,10 +612,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
         switch (_tab)
         {
-            case "Banner":
+            case "Alerts":
                 Settings.ResetBanner(skill);
-                break;
-            case "Sound":
                 Settings.ResetSound(skill);
                 break;
             case "Glow":
@@ -625,8 +625,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
         if (DetailHost.Content is DependencyObject detail)
         {
-            ShowLeads(detail, "Banner");
-            ShowLeads(detail, "Sound");
+            ShowLeads(detail);
         }
         ShowUndo();
     }
@@ -886,13 +885,26 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnDefaultsClick(object sender, RoutedEventArgs e)
     {
-        _showingDefaults = true;
+        (_showingDefaults, _showingBurst) = (true, false);
+        Refresh();
+    }
+
+    private void OnBurstSetupClick(object sender, RoutedEventArgs e)
+    {
+        BurstSetupList.Children.Clear(); // fresh: the character's icons may have changed
+        foreach (var mini in new[] { false, true })
+        {
+            BurstSetupList.Children.Add(new BurstOptionsView(
+                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
+                BurstSettings.IconId(_character, mini), _icons, _actions));
+        }
+        (_showingDefaults, _showingBurst) = (false, true);
         Refresh();
     }
 
     private void OnBackClick(object sender, RoutedEventArgs e)
     {
-        _showingDefaults = false;
+        (_showingDefaults, _showingBurst) = (false, false);
         Refresh();
     }
 
@@ -983,7 +995,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     skill.BorderColor = Settings.ScreenGlowColor;
                     break;
                 case ScreenGlowSetting.Look:
-                    (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds);
+                    (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds, skill.BorderBarPercent, skill.BorderRepeat) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds, Settings.ScreenGlowBarPercent, Settings.ScreenGlowRepeat);
+                    skill.BorderSecond.CopyFrom(Settings.ScreenGlowSecond);
+                    skill.BorderPatternSpeed = Settings.ScreenGlowPatternSpeed;
+                    skill.BorderCorners = Settings.ScreenGlowCorners;
                     break;
                 case ScreenGlowSetting.When:
                     skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;
@@ -995,6 +1010,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     skill.BorderIntensity = Settings.ScreenGlowIntensity;
                     break;
                 case ScreenGlowSetting.Fade:
+                    skill.BorderFadeInMilliseconds = Settings.ScreenGlowFadeInMilliseconds;
                     skill.BorderFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds;
                     break;
                 case ScreenGlowSetting.During:
@@ -1311,13 +1327,24 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    // Burst and Mini burst only: the sound tab is long, so its three parts take turns.
+    private void OnAlertColumnsSized(object sender, SizeChangedEventArgs e) => AlertColumns.Size(sender, e);
+
+    private void OnAlertsSwitchClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.CheckBox { DataContext: WatchedSkill skill } box)
+        {
+            var on = box.IsChecked == true;
+            (skill.ShowBanner, skill.PlaySound) = (on, on);
+        }
+    }
+
+    // Burst and Mini burst: the sound splits into the ready sound and the early warning's (with the countdown tick).
     private void OnSoundSubChecked(object sender, RoutedEventArgs e)
     {
         if (sender is RadioButton { Tag: string part } && DetailHost.Content is DependencyObject detail)
         {
-            _parts["Sound"] = part;
-            foreach (var (name, shows) in new[] { ("ReadySoundBlock", "Ready"), ("SoundLeadRow", "Warn"), ("TickRow", "Tick") })
+            _parts["Alerts"] = part;
+            foreach (var (name, shows) in new[] { ("ReadySoundBlock", "Ready"), ("SoundLeadRow", "Warn"), ("TickRow", "Warn") })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
                 {
@@ -1349,15 +1376,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private void OnGoToBannerClick(object sender, RoutedEventArgs e)
-    {
-        if (DetailHost.Content is DependencyObject detail
-            && LogicalTreeHelper.FindLogicalNode(detail, "BannerTab") is RadioButton tab)
-        {
-            tab.IsChecked = true;
-        }
-    }
-
     private void OnWarnHostLoaded(object sender, RoutedEventArgs e)
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
@@ -1366,117 +1384,84 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    // ---- early warning times of the banner and the sound, as tags with one slider for the open one ----
+    // ---- the early warning times, one line for the banner and the sound; "Ready" is its fixed end ----
 
-    private readonly Dictionary<string, WatchedSkill?> _leadOwner = new() { ["Banner"] = null, ["Sound"] = null };
+    private WatchedSkill? _leadOwner;
 
-    private static List<int> LeadsOf(WatchedSkill skill, string kind) => kind == "Banner" ? skill.BannerLeads : skill.SoundLeads;
+    private static List<int> LeadsOf(WatchedSkill skill) => [.. skill.BannerLeads.Union(skill.SoundLeads).OrderDescending()];
 
-    private static void SetLeads(WatchedSkill skill, string kind, List<int> leads)
+    private void ShowLeads(DependencyObject detail)
     {
-        if (kind == "Banner")
-        {
-            skill.BannerLeads = leads;
-        }
-        else
-        {
-            skill.SoundLeads = leads;
-        }
-    }
-
-    private void ShowLeads(DependencyObject detail, string kind)
-    {
-        if (_selected is not { } skill
-            || LogicalTreeHelper.FindLogicalNode(detail, kind + "LeadTags") is not StackPanel host)
+        if (_selected is not { IsReadyCheck: true } skill || LogicalTreeHelper.FindLogicalNode(detail, "LeadTags") is not StackPanel host)
         {
             return;
         }
-        var timeline = host.Children.OfType<TimelineEditor>().FirstOrDefault() ?? LeadTimeline(host, kind);
-        if (!ReferenceEquals(_leadOwner[kind], skill))
+        var timeline = host.Children.OfType<TimelineEditor>().FirstOrDefault() ?? LeadTimeline(host);
+        if (!ReferenceEquals(_leadOwner, skill))
         {
-            _leadOwner[kind] = skill;
+            _leadOwner = skill;
             timeline.Select(null);
         }
-        var leads = LeadsOf(skill, kind);
+        var leads = LeadsOf(skill);
         timeline.CanAdd = leads.Count < WatchedSkill.MaxBannerLeads;
-        timeline.SetTimes(leads);
+        timeline.SetTimes([.. leads, 0]);
     }
 
-    private TimelineEditor LeadTimeline(StackPanel host, string kind)
+    // A time that only one of the two has keeps to that one: a change applies to whichever had it, a new time to both.
+    private TimelineEditor LeadTimeline(StackPanel host)
     {
-        var timeline = new TimelineEditor(0, WatchedSkill.MaxLeadSeconds, t => $"{t}s", $"{WatchedSkill.MaxLeadSeconds} s before", "ready") { DragMin = 1 };
+        var timeline = new TimelineEditor(
+            0, WatchedSkill.MaxLeadSeconds, t => t == 0 ? "Ready" : $"{t}s", $"{WatchedSkill.MaxLeadSeconds} s before", "ready")
+        {
+            DragMin = 1,
+            IsFixed = t => t == 0,
+            CanRemove = t => t != 0,
+        };
         timeline.AddRequested += () =>
         {
             if (_selected is not { } skill)
             {
                 return;
             }
-            var current = LeadsOf(skill, kind);
+            var current = LeadsOf(skill);
             var next = new[] { 30, 20, 10, 5, 3, 2, 1 }.FirstOrDefault(t => !current.Contains(t));
             next = next == 0 ? 1 : next;
-            SetLeads(skill, kind, [.. current, next]);
-            RefreshLeads(kind);
+            (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads, next], [.. skill.SoundLeads, next]);
+            ShowLeads(Detail);
             timeline.Select(next);
         };
         timeline.RemoveRequested += seconds =>
         {
             if (_selected is { } skill)
             {
-                SetLeads(skill, kind, [.. LeadsOf(skill, kind).Where(t => t != seconds)]);
-                RefreshLeads(kind);
+                (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads.Where(t => t != seconds)], [.. skill.SoundLeads.Where(t => t != seconds)]);
+                ShowLeads(Detail);
             }
         };
         timeline.Moved += (from, to) =>
         {
             if (_selected is { } skill)
             {
-                SetLeads(skill, kind, [.. LeadsOf(skill, kind).Select(t => t == from ? to : t)]);
+                (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads.Select(t => t == from ? to : t)], [.. skill.SoundLeads.Select(t => t == from ? to : t)]);
+                ShowLeads(Detail);
             }
         };
         host.Children.Add(timeline);
         return timeline;
     }
 
-    private void RefreshLeads(string kind)
-    {
-        if (DetailHost.Content is DependencyObject detail)
-        {
-            ShowLeads(detail, kind);
-        }
-    }
+    private DependencyObject Detail => (DependencyObject)DetailHost.Content;
 
-    private void OnBorderColorHostLoaded(object sender, RoutedEventArgs e)
+
+    private void OnBorderGlowHostLoaded(object sender, RoutedEventArgs e)
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateColorOptions(skill.BorderColorOptions, Settings);
+            host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings);
         }
     }
 
     private void OnEditBannerClick(object sender, RoutedEventArgs e) => _actions.EditLayout();
-
-    private void OnBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: false);
-
-    private void OnMiniBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: true);
-
-    private void FillBurstHost(object sender, bool mini)
-    {
-        if (sender is ContentControl { Content: null } host)
-        {
-            // The tick box of the compact row is this skill's "only during" switch of the options the host is in (Border or Glow).
-            string? flag = null;
-            for (DependencyObject? up = host; up is not null && flag is null; up = LogicalTreeHelper.GetParent(up))
-            {
-                if (up is FrameworkElement { Name: { Length: > 0 } hostName } && hostName.EndsWith("BurstHosts", StringComparison.Ordinal))
-                {
-                    flag = hostName[..^"BurstHosts".Length] + (mini ? "InMiniBurst" : "InBurst");
-                }
-            }
-            host.Content = new BurstOptionsView(
-                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
-                BurstSettings.IconId(_character, mini), _icons, _actions, _actions.CompactLayout, flag);
-        }
-    }
 
     private void OnColorHostLoaded(object sender, RoutedEventArgs e)
     {

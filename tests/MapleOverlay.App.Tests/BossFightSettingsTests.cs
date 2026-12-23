@@ -7,12 +7,12 @@ namespace MapleOverlay.App.Tests;
 public class BossFightSettingsTests
 {
     [Fact]
-    public void The_end_wait_starts_at_20_seconds_and_the_slider_saves_and_reports_a_change() => StaThread.Run(() =>
+    public void The_end_wait_starts_at_15_seconds_and_the_slider_saves_and_reports_a_change() => StaThread.Run(() =>
     {
         var section = new InMemorySettingsSection(BossFightSettings.SectionKey);
         TimeSpan? reported = null;
         var view = new BossFightSettingsView(section, endAfter => reported = endAfter);
-        Assert.Equal(20, view.EndAfter.Value);
+        Assert.Equal(15, view.EndAfter.Value);
 
         view.EndAfter.Value = 45;
 

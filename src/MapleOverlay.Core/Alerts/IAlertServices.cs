@@ -139,14 +139,11 @@ public enum ScreenGlowPattern
     /// <summary>A soft wash all round, the middle clear.</summary>
     Vignette,
 
-    /// <summary>One glowing orb with a fading tail circling the edge of the screen.</summary>
-    Orbit,
-
-    /// <summary>Two orbs, half a lap apart, circling the edge of the screen.</summary>
-    OrbitTwin,
+    // Numbers 2 and 3 were Orbit (one and two orbs round the screen), since removed; they stay unused so saved numbers keep
+    // their meaning (a saved one loads as Edges).
 
     /// <summary>Streaks falling down the whole screen, which takes a faint tint.</summary>
-    Rain,
+    Rain = 4,
 
     /// <summary>A warm glow along the bottom edge with sparks drifting up the screen. Added last so saved numbers keep their meaning.</summary>
     Embers,
@@ -160,6 +157,56 @@ public enum ScreenGlowPattern
     /// <summary>A bright band sweeping down the whole screen, over a faint edge wash. Added last so saved numbers keep their meaning.</summary>
     Scanline,
 
+    // Number 9 was Searchlights and 10 was Petal drift (sides), since removed; they stay unused (a saved one loads as Edges).
+
+    /// <summary>Petals drifting down over the whole screen. Added last so saved numbers keep their meaning.</summary>
+    PetalFall = 11,
+
+    /// <summary>Small lights wandering and glimmering round the edge of the screen. Added last so saved numbers keep their meaning.</summary>
+    Fireflies = 12,
+
+    /// <summary>Small fireworks bursting all over the screen, one after another. Added last so saved numbers keep their meaning.</summary>
+    Fireworks = 13,
+
+    /// <summary>Dark bars with a coloured edge that slide in at the top and bottom once and stay. Added last so saved numbers keep their meaning.</summary>
+    CinemaBars = 14,
+
+    // Number 15 was a Corners glow, removed before release; it stays unused.
+
+    /// <summary>Blossoms opening in the four corners, then fading and opening again.</summary>
+    CornerBlooms = 16,
+
+    /// <summary>Sword cuts slash along the edges one after another, then stay.</summary>
+    BladeCuts = 17,
+
+    /// <summary>Stars light up and join into a chain round the screen, then stay.</summary>
+    Constellation = 18,
+
+    /// <summary>The constellation that keeps moving: stars drift and twinkle and a brighter patch travels round.</summary>
+    ConstellationDrift = 19,
+
+    // Numbers 20 and 21 were Frost and Silk ribbon, removed before release; they stay unused.
+
+    /// <summary>Large layered flowers open in the corners, turn and breathe.</summary>
+    Bloom = 22,
+
+    /// <summary>A thin veil of blowing sand, faintest in the middle.</summary>
+    Sandstorm = 23,
+
+    /// <summary>Loose petals blow across the whole screen.</summary>
+    PetalGust = 24,
+
+    /// <summary>Soft mist rolls along the edges.</summary>
+    Mist = 25,
+
+    /// <summary>Blade cuts that never stop, flashing along each edge in turn.</summary>
+    BladeFlurry = 26,
+
+    /// <summary>Comic-book action lines burst inwards and flicker.</summary>
+    SpeedLines = 27,
+
+    /// <summary>One flat tint over the whole screen.</summary>
+    WholeScreen = 28,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>
@@ -184,11 +231,17 @@ public enum ScreenGlowMotion
 
     /// <summary>Drifts in strength slowly and irregularly, differently each time it starts. Added last so saved numbers keep their meaning.</summary>
     Wander = 6,
+
+    /// <summary>Starts at full strength and gets fainter: <see cref="Ramp"/> backwards. Added last so saved numbers keep their meaning.</summary>
+    RampDown = 7,
 }
 
 /// <summary>What the motions do, for the settings pages.</summary>
 public static class ScreenGlowMotions
 {
+    /// <summary>Ramp up or ramp down, so it has a ramp time.</summary>
+    public static bool IsRamp(ScreenGlowMotion motion) => motion is ScreenGlowMotion.Ramp or ScreenGlowMotion.RampDown;
+
     /// <summary>The motion repeats (pulse, heartbeat, swell and snap, wander), so it has a speed; steady and ramp up do not.</summary>
     public static bool Repeats(ScreenGlowMotion motion) =>
         motion is ScreenGlowMotion.Pulse or ScreenGlowMotion.Heartbeat or ScreenGlowMotion.Swell or ScreenGlowMotion.Wander;
@@ -201,10 +254,13 @@ public static class ScreenGlowMotions
 /// <param name="Hold">Stays at full strength until it is cancelled (a glow until used), the length being its safety limit.</param>
 /// <param name="FadeMilliseconds">How long it takes to fade out at the end or when cancelled; 0 is gone at once; unset (the default) the original fade.</param>
 /// <param name="Layer">Show it over the screen glow already showing instead of replacing it, so both are on screen (cancelling ends both).</param>
-/// <param name="RampMilliseconds">For the ramp motion: how long it takes to climb to full strength; unset, it climbs over the whole glow.</param>
+/// <param name="RampMilliseconds">For the ramp motions: how long the climb to full strength (or the drop from it) takes; unset, it runs over the whole glow.</param>
 /// <param name="Speed">How fast the repeating motions go, as a multiple of their normal speed (1 is normal); the glow's length and fade are unaffected.</param>
 /// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1);
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, bool Bare = false, int? FadeInMilliseconds = null, double PatternSpeed = 1, int Corners = (int)ScreenCorners.All);
+
+/// <summary>The second layer of a screen glow, shown along with the first (<see cref="ScreenGlowLimits.Combine"/>).</summary>
+public sealed record ScreenGlowSecond(AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look);
 
 /// <summary>
 /// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot

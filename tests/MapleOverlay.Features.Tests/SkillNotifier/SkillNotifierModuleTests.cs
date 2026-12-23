@@ -477,6 +477,29 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void Both_screen_glow_test_buttons_use_the_chosen_corners()
+    {
+        RunOnSta(() =>
+        {
+            StartModule();
+            var skill = _module.Settings.AddSkill("A")!;
+            _images.Set(skill.Id, Cell(CellR));
+            (skill.BorderGlow, skill.BorderPattern, skill.BorderCorners) = (true, ScreenGlowPattern.CornerBlooms, 5);
+            _module.Test(skill);
+
+            Assert.Equal(5, _alerts.BorderLooks[^1].Corners);
+
+            (_module.Settings.ScreenGlowPattern, _module.Settings.ScreenGlowCorners) = (ScreenGlowPattern.CornerBlooms, 9);
+            var view = new SkillNotifierSettingsView(_module.Settings, _ => { }, alerts: _alerts);
+            var card = (Expander)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
+            var test = ((System.Windows.Controls.Panel)card.Header).Children.OfType<System.Windows.Controls.Button>().Single();
+            test.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+            Assert.Equal(9, _alerts.BorderLooks[^1].Corners);
+        });
+    }
+
+    [Fact]
     public void Loads_saved_skills_and_saves_every_change()
     {
         var saved = new SkillNotifierSettings();
@@ -560,7 +583,7 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void The_glow_has_one_max_duration_slider_and_no_lasts_choice()
+    public void The_glow_has_no_lasts_choice()
     {
         RunOnSta(() =>
         {
@@ -570,7 +593,6 @@ public class SkillNotifierModuleTests
 
             Assert.DoesNotContain(Descendants(view).OfType<RadioButton>(), b => Equals(b.Content, "Until used") || Equals(b.Content, "Set time"));
             Assert.DoesNotContain(Descendants(view).OfType<TextBlock>(), t => t.Text is "At most" or "Lasts");
-            Assert.Equal(2, Descendants(view).OfType<TextBlock>().Count(t => t.Text == "Max duration")); // glow and screen glow
         });
     }
 
@@ -648,7 +670,7 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void The_screen_glow_defaults_card_lists_its_rows_like_a_skills_with_one_max_duration()
+    public void The_screen_glow_defaults_card_keeps_its_rows_around_the_shared_panel()
     {
         RunOnSta(() =>
         {
@@ -657,7 +679,7 @@ public class SkillNotifierModuleTests
             var card = (DependencyObject)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
             static IEnumerable<DependencyObject> Logical(DependencyObject root) =>
                 LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(c => Logical(c).Prepend(c));
-            string[] labels = ["Pattern", "Motion", "When", "Max duration", "Strength", "Fade"];
+            string[] labels = ["Give every skill", "When", "Only during"];
             var shown = Logical(card).OfType<System.Windows.Controls.TextBlock>()
                 .Where(t => labels.Contains(t.Text)).Select(t => t.Text).ToList();
             Assert.Equal(labels, shown);
@@ -831,7 +853,7 @@ public class SkillNotifierSettingsTests
         skill.GlowStyleChoice = "RadiateSquarePulse";
         Assert.Equal(GlowStyle.RadiateSquarePulse, skill.GlowStyle);
         Assert.Equal(
-            new[] { "SoftGlow", "Radiate", "RadiateSquarePulse", "Orbit", "OrbitTwin", "LockOn", "ShineSweep", "ThinRipples", "Sparkle", "RadarSweep", "ScanLine", "NeonFlicker", "ConfettiBurst" },
+            new[] { "SoftGlow", "Radiate", "RadiateSquarePulse", "Orbit", "OrbitTwin", "LockOn", "ShineSweep", "ThinRipples", "Sparkle", "RadarSweep", "ScanLine", "NeonFlicker", "ConfettiBurst", "FallingPetals", "Butterfly", "BladeCuts", "Constellation", "ConstellationDrift", "BladeFlurry", "SpeedLines" },
             WatchedSkill.GlowStyleOptions.Select(o => o.Value));
     }
 

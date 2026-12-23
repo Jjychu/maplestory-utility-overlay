@@ -38,7 +38,8 @@ internal static class GlowLayout
     /// <summary>The styles kept tight round the cell (the margin is <see cref="RadiateMarginShare"/> of it): everything that is drawn as a halo, brackets, rings or sparks close to the icon.</summary>
     public static bool IsCompact(GlowStyle style) => style is GlowStyle.Radiate or GlowStyle.RadiateSquarePulse
         or GlowStyle.LockOn or GlowStyle.ShineSweep or GlowStyle.ThinRipples or GlowStyle.Sparkle
-        or GlowStyle.RadarSweep or GlowStyle.ScanLine or GlowStyle.NeonFlicker or GlowStyle.ConfettiBurst;
+        or GlowStyle.RadarSweep or GlowStyle.ScanLine or GlowStyle.NeonFlicker or GlowStyle.ConfettiBurst or GlowStyle.FallingPetals or GlowStyle.Butterfly
+        or GlowStyle.BladeCuts or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.BladeFlurry or GlowStyle.SpeedLines;
 
     /// <summary>
     /// The glow for <paramref name="target"/> (client-area pixels) inside <paramref name="area"/> (the client area on
@@ -342,8 +343,22 @@ internal sealed class FlashService : IFlashService
         {
             return;
         }
+        List<(AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look)> layers = [(color, intensity, length, look)];
+        for (var next = look.Second; next is not null; next = next.Look.Second)
+        {
+            layers.Add((next.Color, next.Intensity, next.Length, next.Look));
+        }
+        // Each goes over those opened before it.
+        foreach (var layer in layers.OrderBy(l => ScreenGlowLimits.DrawOrder(l.Look.Pattern)))
+        {
+            ShowBorder(bounds, layer.Color, layer.Intensity, layer.Length, layer.Look);
+        }
+    }
+
+    private void ShowBorder(PixelRect bounds, AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
+    {
         // Its own fade is how fast it goes if the skill is used.
-        var window = Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern), look.FadeMilliseconds);
+        var window = Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent, look.Repeat, look.Bare, look.PatternSpeed, look.Corners), look.FadeMilliseconds);
         _borders.Add(window);
         Track(window, b => b);
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);
@@ -556,6 +571,10 @@ internal sealed class FlashService : IFlashService
         GlowStyle.ScanLine => GlowVisuals.BuildScanLine(color, glow, target, scale, speed),
         GlowStyle.NeonFlicker => GlowVisuals.BuildNeonFlicker(color, glow, target, scale, speed),
         GlowStyle.ConfettiBurst => GlowVisuals.BuildConfettiBurst(color, glow, target, scale, speed),
+        GlowStyle.FallingPetals => GlowVisuals.BuildFallingPetals(color, glow, target, scale, speed),
+        GlowStyle.Butterfly => GlowVisuals.BuildButterfly(color, glow, target, scale, speed),
+        GlowStyle.BladeCuts or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.BladeFlurry or GlowStyle.SpeedLines
+            => Sketches.Icon(style, color, target.Width / scale, glow.Spread / scale, speed),
         _ => BuildGlow(color, glow, scale),
     };
 

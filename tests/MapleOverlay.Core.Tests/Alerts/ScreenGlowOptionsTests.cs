@@ -5,6 +5,18 @@ namespace MapleOverlay.Core.Tests.Alerts;
 public class ScreenGlowOptionsTests
 {
     [Fact]
+    public void The_start_early_time_stops_at_30()
+    {
+        var glow = new ScreenGlowOptions { LeadSeconds = 40 };
+
+        Assert.Equal(30, glow.LeadSeconds);
+    }
+
+    [Fact]
+    public void The_pattern_list_has_every_pattern_once() =>
+        Assert.Equal(Enum.GetValues<ScreenGlowPattern>(), ScreenGlowNames.Patterns.Order());
+
+    [Fact]
     public void It_starts_at_the_shared_defaults()
     {
         var glow = new ScreenGlowOptions();
@@ -42,6 +54,9 @@ public class ScreenGlowOptionsTests
         Assert.Null(look.RampMilliseconds);
 
         glow.Motion = ScreenGlowMotion.Ramp;
+        Assert.Equal(2000, ScreenGlowLimits.LookOf(glow).RampMilliseconds);
+
+        glow.Motion = ScreenGlowMotion.RampDown;
         Assert.Equal(2000, ScreenGlowLimits.LookOf(glow).RampMilliseconds);
     }
 

@@ -464,6 +464,31 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- A Segment for a tight row, such as the screen effect's layer names: no padding above or below, so the text is never cut off. -->
+    <Style x:Key="SmallSegment" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Box" Background="Transparent" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
+                            CornerRadius="6" Padding="8,0" Margin="0,0,4,0">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.Accent}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Theme.AccentText}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.AccentBright}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <Style TargetType="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />

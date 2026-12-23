@@ -203,14 +203,13 @@ public sealed class ResumableGlows
                 }
             }
         }
-        var borders = _borders.Select(b => (Border: b, Left: b.Left(pausedAt))).Where(x => x.Left > TimeSpan.Zero).ToList();
+        var borders = _borders.Where(b => b.Left(pausedAt) > TimeSpan.Zero).Select(b => b.Rest(pausedAt, now)).ToList();
         _borders.Clear();
         for (var i = 0; i < borders.Count; i++)
         {
-            var (border, remaining) = borders[i];
-            var look = border.Look with { KeepIfShowing = false, Layer = i > 0 };
-            _borders.Add(border with { Look = look, Start = now, Length = remaining });
-            flash?.FlashBorder(border.Color, border.Intensity, remaining, look);
+            var look = borders[i].Look with { KeepIfShowing = false, Layer = i > 0 };
+            _borders.Add(borders[i] with { Look = look });
+            flash?.FlashBorder(borders[i].Color, borders[i].Intensity, borders[i].Length, look);
         }
         return resumed + (borders.Count > 0 ? 1 : 0);
     }
@@ -230,6 +229,18 @@ public sealed class ResumableGlows
 
     private sealed record BorderRecord(AlertColor Color, double Intensity, ScreenGlowLook Look, TimeSpan Start, TimeSpan Length)
     {
-        public TimeSpan Left(TimeSpan now) => Start + Length - now;
+        /// <summary>Until the longer of its two layers ends.</summary>
+        public TimeSpan Left(TimeSpan now) => Start + (Look.Second is { } second && second.Length > Length ? second.Length : Length) - now;
+
+        /// <summary>What is left of it, each layer by itself: a layer that had run out is dropped.</summary>
+        public BorderRecord Rest(TimeSpan pausedAt, TimeSpan now)
+        {
+            var elapsed = pausedAt - Start;
+            var first = Length - elapsed;
+            var second = Look.Second is { } s && s.Length > elapsed ? s with { Length = s.Length - elapsed } : null;
+            return first > TimeSpan.Zero || second is null
+                ? this with { Look = Look with { Second = second }, Start = now, Length = first }
+                : new BorderRecord(second.Color, second.Intensity, second.Look, now, second.Length);
+        }
     }
 }

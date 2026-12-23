@@ -30,6 +30,10 @@ internal static class AlertAnimations
             element.BeginAnimation(Canvas.TopProperty, null);
             StopTransform(element.RenderTransform);
         }
+        if (root is SketchElement sketch)
+        {
+            sketch.BeginAnimation(SketchElement.TimeProperty, null);
+        }
         if (root is Shape shape)
         {
             shape.BeginAnimation(Shape.StrokeDashOffsetProperty, null);
@@ -51,6 +55,9 @@ internal static class AlertAnimations
             case TranslateTransform move:
                 move.BeginAnimation(TranslateTransform.XProperty, null);
                 move.BeginAnimation(TranslateTransform.YProperty, null);
+                break;
+            case RotateTransform turn:
+                turn.BeginAnimation(RotateTransform.AngleProperty, null);
                 break;
             case TransformGroup group:
                 foreach (var each in group.Children)

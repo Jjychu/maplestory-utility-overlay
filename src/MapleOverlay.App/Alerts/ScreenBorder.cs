@@ -17,33 +17,78 @@ internal static class ScreenBorder
 
     /// <summary>
     /// A game-sized transparent window is redrawn on the CPU every frame, and what it costs follows the frame rate
-    /// (measured with the orbit: about 20% of a core at 60, 10% at 30, 6% at 20, 5% at 15), not the layers or the
-    /// window's size. 20 a second still moves the orbit smoothly (60 steps a lap).
+    /// (measured with a moving screen glow: about 20% of a core at 60, 10% at 30, 6% at 20, 5% at 15), not the layers or the
+    /// window's size. 20 a second still looks smooth.
     /// </summary>
     public const int FrameRate = 20;
-
-    /// <summary>The orbit is the one glow that visibly travels, so it may run faster than <see cref="FrameRate"/> (the maintainer's choice, about 4 points of a core dearer than 20).</summary>
-    public const int OrbitFrameRate = 30;
 
     public static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(60);
 
     /// <summary>Whether nothing in <paramref name="pattern"/> moves (its motion is only its strength), so it is one picture for as long as it is up.</summary>
     public static bool IsStill(ScreenGlowPattern pattern) => pattern is not (
-        ScreenGlowPattern.Orbit or ScreenGlowPattern.OrbitTwin or ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
-        or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline);
+        ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift
+        or ScreenGlowPattern.Bloom or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust
+        or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines or
+        ScreenGlowPattern.CornerBlooms or
+        ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
+        or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline
+        or ScreenGlowPattern.PetalFall
+        or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
-    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges) => pattern switch
+    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, bool bare = false, double speed = 1, int corners = (int)ScreenCorners.All)
+    {
+        _pace = speed is > 0 and <= 4 ? speed : 1;
+        var root = Picture(color, pattern, barPercent, repeat, bare, corners);
+        _pace = 1;
+        if (bare)
+        {
+            foreach (var wash in root.Children.OfType<FrameworkElement>().Where(c => c.Tag is WashTag).ToList())
+            {
+                root.Children.Remove(wash);
+            }
+        }
+        return root;
+    }
+
+    /// <summary>How fast the look being built moves; its animations are made on the UI thread, at once or when it gets its size.</summary>
+    private static double _pace = 1;
+
+    private static void Timed(Timeline animation)
+    {
+        Timeline.SetDesiredFrameRate(animation, FrameRate);
+        animation.SpeedRatio = _pace;
+    }
+
+    /// <summary>Marks an effect's own edge tint, left out when it is shown with a frame.</summary>
+    private const string WashTag = "wash";
+
+    private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, bool bare, int corners) => pattern switch
     {
         ScreenGlowPattern.Vignette => Vignette(color),
-        ScreenGlowPattern.Orbit => Orbit(color, 1),
-        ScreenGlowPattern.OrbitTwin => Orbit(color, 2),
+        ScreenGlowPattern.WholeScreen => WholeScreen(color),
         ScreenGlowPattern.Rain => Rain(color),
         ScreenGlowPattern.Embers => Embers(color),
         ScreenGlowPattern.Aurora => Aurora(color),
         ScreenGlowPattern.SparkleEdge => SparkleEdge(color),
         ScreenGlowPattern.Scanline => Scanline(color),
+        ScreenGlowPattern.PetalFall => Petals(color),
+        ScreenGlowPattern.Fireflies => Fireflies(color),
+        ScreenGlowPattern.Fireworks => Fireworks(color),
+        ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat),
+        ScreenGlowPattern.CornerBlooms => CornerBlooms(color, repeat, corners),
+        ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.Bloom
+            or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat, bare, _pace, corners) } },
         _ => Edges(color),
+    };
+
+    /// <summary>How solid the whole-screen tint is at full strength: the game has to stay readable through it.</summary>
+    internal const double WholeScreenShare = 0.45;
+
+    /// <summary>One flat tint over everything.</summary>
+    private static Grid WholeScreen(AlertColor color) => new()
+    {
+        Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * WholeScreenShare), color.R, color.G, color.B)),
     };
 
     /// <summary>Washes in from the four edges; they overlap, so the corners are strongest.</summary>
@@ -88,70 +133,6 @@ internal static class ScreenBorder
         return new Grid { Children = { new Rectangle { Fill = brush } } };
     }
 
-    /// <summary>How long an orb takes to go once round the screen.</summary>
-    public static readonly TimeSpan OrbitLap = TimeSpan.FromSeconds(3);
-
-    /// <summary>The orb's tail as a share of the way round.</summary>
-    private const double TailShare = 0.16;
-
-    /// <summary>How many outlines, each a little longer than the last, are stacked into the tail.</summary>
-    private const int TailLayers = 18;
-
-    /// <summary>
-    /// Like the quickslot glow's Orbit, but smooth: a faint ring round the screen and one or two orbs going round it. An
-    /// orb is a tail made of rounded outline segments that all end at the same point (the head) and
-    /// differ in length, so their overlap builds up the fade without any steps. Laid out once the size is known.
-    /// </summary>
-    private static Grid Orbit(AlertColor color, int orbs)
-    {
-        var c = Color.FromRgb(color.R, color.G, color.B);
-        var holder = new Grid { IsHitTestVisible = false };
-        var root = new Grid { Children = { holder } };
-        root.SizeChanged += (_, _) =>
-        {
-            AlertAnimations.Stop(holder); // the old outlines' loops would otherwise keep running
-            holder.Children.Clear();
-            var width = root.ActualWidth;
-            var height = root.ActualHeight;
-            if (width < 50 || height < 50)
-            {
-                return;
-            }
-            var thickness = Math.Max(5, Math.Min(width, height) * 0.011);
-            var inset = thickness * 2.5;
-            var radius = thickness * 4;
-            Rectangle Outline(Color colour, double opacity, double thick) => new()
-            {
-                Margin = new Thickness(inset), RadiusX = radius, RadiusY = radius, Stroke = new SolidColorBrush(colour),
-                StrokeThickness = thick, Opacity = opacity, StrokeDashCap = PenLineCap.Round,
-            };
-            holder.Children.Add(Outline(c, 0.3, thickness));
-
-            // The outline's length, in stroke widths (dash lengths count in them).
-            var path = new RoundedRectPath(0, 0, width - 2 * inset - thickness, height - 2 * inset - thickness, radius);
-            var lap = path.Perimeter / thickness;
-            var glow = new Grid { Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = thickness * 3, Opacity = 1 } };
-            holder.Children.Add(glow);
-            for (var orb = 0; orb < orbs; orb++)
-            {
-                var ahead = orb * lap / orbs;
-                for (var layer = 0; layer < TailLayers; layer++)
-                {
-                    var length = lap * TailShare * (layer + 1) / TailLayers;
-                    var outline = Outline(c, 0.13, thickness);
-                    outline.StrokeDashArray = [length, lap];
-                    glow.Children.Add(outline);
-                    // The segment's end is the head: it starts `length` behind it and goes once round per lap.
-                    var from = length - ahead;
-                    var run = new DoubleAnimation { From = from, To = from - lap, Duration = OrbitLap, RepeatBehavior = RepeatBehavior.Forever };
-                    Timeline.SetDesiredFrameRate(run, OrbitFrameRate);
-                    outline.BeginAnimation(Shape.StrokeDashOffsetProperty, run);
-                }
-            }
-        };
-        return root;
-    }
-
     /// <summary>
     /// Streaks of colour falling over the whole screen, which also takes a faint tint of the colour, well under the
     /// streaks. The streaks are laid out once the size is known and each falls on its own animation, starting part way
@@ -160,10 +141,12 @@ internal static class ScreenBorder
     private static Grid Rain(AlertColor color)
     {
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
-        var tint = new Rectangle { Fill = new SolidColorBrush(Color.FromArgb(34, color.R, color.G, color.B)), IsHitTestVisible = false };
+        var tint = new Rectangle { Tag = WashTag, Fill = new SolidColorBrush(Color.FromArgb(34, color.R, color.G, color.B)), IsHitTestVisible = false };
         var root = new Grid { Children = { tint, canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var random = new Random(7);
@@ -187,7 +170,7 @@ internal static class ScreenBorder
                     From = -length, To = height, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever,
                     BeginTime = TimeSpan.FromSeconds(-random.NextDouble() * seconds),
                 };
-                Timeline.SetDesiredFrameRate(drop, FrameRate);
+                Timed(drop);
                 fall.BeginAnimation(TranslateTransform.YProperty, drop);
             }
         };
@@ -202,8 +185,10 @@ internal static class ScreenBorder
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = 8, Opacity = 1 } };
         var wash = new Rectangle { VerticalAlignment = VerticalAlignment.Stretch, IsHitTestVisible = false };
         var root = new Grid { Children = { wash, canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             for (var k = root.Children.Count - 1; k >= 0; k--)
@@ -249,13 +234,13 @@ internal static class ScreenBorder
                 canvas.Children.Add(ember);
                 var begin = TimeSpan.FromSeconds(-random.NextDouble() * seconds);
                 var up = new DoubleAnimation { From = 0, To = -height * 0.85, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
-                Timeline.SetDesiredFrameRate(up, FrameRate);
+                Timed(up);
                 rise.BeginAnimation(TranslateTransform.YProperty, up);
                 var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
                 fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
                 fade.KeyFrames.Add(new LinearDoubleKeyFrame(0.9, KeyTime.FromPercent(0.08)));
                 fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
-                Timeline.SetDesiredFrameRate(fade, FrameRate);
+                Timed(fade);
                 ember.BeginAnimation(UIElement.OpacityProperty, fade);
             }
         };
@@ -294,8 +279,10 @@ internal static class ScreenBorder
         var c = Color.FromRgb(color.R, color.G, color.B);
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
         var root = new Grid { Children = { canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var width = root.ActualWidth;
@@ -323,7 +310,7 @@ internal static class ScreenBorder
                     RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
                     BeginTime = TimeSpan.FromSeconds(-random.NextDouble() * 4),
                 };
-                Timeline.SetDesiredFrameRate(sway, FrameRate);
+                Timed(sway);
                 drift.BeginAnimation(TranslateTransform.XProperty, sway);
             }
         };
@@ -354,10 +341,13 @@ internal static class ScreenBorder
         var c = Color.FromRgb(color.R, color.G, color.B);
         var wash = Edges(color);
         wash.Opacity = 0.3;
+        wash.Tag = WashTag;
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
         var root = new Grid { Children = { wash, canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var width = root.ActualWidth;
@@ -381,11 +371,281 @@ internal static class ScreenBorder
             var run = new DoubleAnimationUsingKeyFrames { Duration = ScanPass, RepeatBehavior = RepeatBehavior.Forever };
             run.KeyFrames.Add(new LinearDoubleKeyFrame(ScanBandTop(0, height), KeyTime.FromPercent(0)));
             run.KeyFrames.Add(new LinearDoubleKeyFrame(ScanBandTop(1 - 1e-9, height), KeyTime.FromPercent(1)));
-            Timeline.SetDesiredFrameRate(run, FrameRate);
+            Timed(run);
             move.BeginAnimation(TranslateTransform.YProperty, run);
         };
         return root;
     }
+
+    /// <summary>How many petals the petal drift has.</summary>
+    internal const int ScreenPetalCount = 60;
+
+    /// <summary>
+    /// Petals tumbling down over the whole screen, swaying as they go. They start part way down, so the screen is never empty.
+    /// </summary>
+    private static Grid Petals(AlertColor color)
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
+        var root = new Grid { Children = { canvas } };
+        var pace = _pace;
+        root.SizeChanged += (_, _) =>
+        {
+            _pace = pace;
+            AlertAnimations.Stop(canvas);
+            canvas.Children.Clear();
+            var width = root.ActualWidth;
+            var height = root.ActualHeight;
+            if (width < 50 || height < 50)
+            {
+                return;
+            }
+            var random = new Random(17);
+            for (var i = 0; i < ScreenPetalCount; i++)
+            {
+                var left = i % 2 == 0;
+                var x = random.NextDouble() * width;
+                var lean = (left ? 1 : -1) * width * 0.04;
+                var petal = GlowVisuals.Petal(c, height * (0.012 + 0.014 * random.NextDouble()));
+                var spin = new RotateTransform();
+                var move = new TranslateTransform();
+                petal.RenderTransform = new TransformGroup { Children = { spin, move } };
+                petal.Opacity = 0;
+                canvas.Children.Add(petal);
+                var period = TimeSpan.FromSeconds(3 + random.NextDouble() * 2.5);
+                var begin = -period * random.NextDouble();
+                void Animate(IAnimatable on, DependencyProperty property, Func<double, double> value)
+                {
+                    var animation = GlowVisuals.Sampled(period, 40, t => value(t / period), begin);
+                    Timed(animation);
+                    on.BeginAnimation(property, animation);
+                }
+                Animate(move, TranslateTransform.XProperty, l => x + lean * l + Math.Sin(l * 9) * height * 0.02);
+                Animate(move, TranslateTransform.YProperty, l => -height * 0.03 + height * 1.06 * l);
+                Animate(spin, RotateTransform.AngleProperty, l => 540 * l);
+                Animate(petal, UIElement.OpacityProperty, GlowVisuals.PetalOpacity);
+            }
+        };
+        return root;
+    }
+
+    /// <summary>A canvas that <paramref name="fill"/> lays out once the screen's size is known (and again if it changes).</summary>
+    private static Grid Sized(Action<Canvas, double, double> fill)
+    {
+        var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
+        var root = new Grid { Children = { canvas } };
+        var pace = _pace;
+        root.SizeChanged += (_, _) =>
+        {
+            _pace = pace;
+            AlertAnimations.Stop(canvas);
+            canvas.Children.Clear();
+            if (root.ActualWidth >= 50 && root.ActualHeight >= 50)
+            {
+                fill(canvas, root.ActualWidth, root.ActualHeight);
+            }
+        };
+        return root;
+    }
+
+    /// <summary>Animates <paramref name="property"/> at the screen glow's frame rate, from <paramref name="value"/> over one period (0 to 1), starting <paramref name="offset"/> of the way in.</summary>
+    private static void Loop(IAnimatable on, DependencyProperty property, double seconds, double offset, Func<double, double> value)
+    {
+        var period = TimeSpan.FromSeconds(seconds);
+        var animation = GlowVisuals.Sampled(period, 36, t => value(t / period), -period * offset);
+        Timed(animation);
+        on.BeginAnimation(property, animation);
+    }
+
+    /// <summary>Moves a value from <paramref name="from"/> to <paramref name="to"/> once, and leaves it there.</summary>
+    private static void Once(IAnimatable on, DependencyProperty property, double from, double to, TimeSpan wait, TimeSpan length)
+    {
+        var animation = new DoubleAnimation(from, to, length) { BeginTime = wait, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+        Timed(animation);
+        on.BeginAnimation(property, animation);
+    }
+
+    /// <summary>How many fireflies there are, how many sparks each firework has, and how many fireworks take turns.</summary>
+    internal const int FireflyCount = 40, FireworkSparks = 16, FireworkCount = 8;
+
+    /// <summary>How long until a firework bursts again. They take turns evenly over it: under three bursts a second.</summary>
+    internal const double FireworkSeconds = 3.2;
+
+    /// <summary>The share of <see cref="FireworkSeconds"/> one burst is in view.</summary>
+    private const double FireworkBurstShare = 0.4;
+
+    /// <summary>Small lights wandering and glimmering in a band round the edge of the screen.</summary>
+    private static Grid Fireflies(AlertColor color) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var random = new Random(23);
+        for (var i = 0; i < FireflyCount; i++)
+        {
+            var (x, y) = BorderBandPoint(random.NextDouble() * 2 * (width + height), height * (0.02 + 0.13 * random.NextDouble()), width, height);
+            var size = height * (0.018 + 0.02 * random.NextDouble());
+            var dot = GlowVisuals.SoftDot(c, size);
+            var move = new TranslateTransform();
+            dot.RenderTransform = move;
+            canvas.Children.Add(dot);
+            double a = random.NextDouble(), b = random.NextDouble(), seconds = 2.5 + random.NextDouble() * 2;
+            Loop(move, TranslateTransform.XProperty, seconds, 0, p => x - size / 2 + Math.Sin(2 * Math.PI * (p + a)) * height * 0.03);
+            Loop(move, TranslateTransform.YProperty, seconds, 0, p => y - size / 2 + Math.Sin(2 * Math.PI * (2 * p + b)) * height * 0.02);
+            Loop(dot, UIElement.OpacityProperty, seconds, 0, p => 0.55 + 0.45 * Math.Sin(2 * Math.PI * (p + b)));
+        }
+    });
+
+    /// <summary>How many blossoms open in each corner, and how long one opening and fading takes.</summary>
+    internal const int BloomsPerCorner = 6;
+
+    private const double BloomSeconds = 3.4;
+
+    /// <summary>Blossoms in the four corners: each opens with a turn, one after another, and stays; or, repeating, they all fade and start over.</summary>
+    private static Grid CornerBlooms(AlertColor color, bool repeat, int corners) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var random = new Random(2);
+        // Where each sits, in from its corner, and its size: all as shares of the height. The big one is in the corner itself.
+        (double In, double Down, double Radius)[] spots =
+            [(0.03, 0.03, 0.09), (0.14, 0.04, 0.055), (0.04, 0.15, 0.06), (0.25, 0.03, 0.035), (0.03, 0.27, 0.035), (0.13, 0.13, 0.04)];
+        var brushes = new[] { Blossom(c), Blossom(GlowVisuals.Lighten(c, 0.45)) };
+        var all = new[] { (false, false), (true, false), (true, true), (false, true) };
+        foreach (var (right, bottom) in all.Where((_, i) => (corners & (1 << i)) != 0))
+        {
+            for (var i = 0; i < BloomsPerCorner; i++)
+            {
+                var (inward, down, share) = spots[i];
+                var radius = height * share;
+                var at = new Point(right ? width - inward * height : inward * height, bottom ? height - down * height : down * height);
+                var flower = new System.Windows.Shapes.Path { Data = new EllipseGeometry(new Point(0, 0), radius, radius), Fill = brushes[i % 2] };
+                var grow = new ScaleTransform(0, 0);
+                var turn = new RotateTransform();
+                flower.RenderTransform = new TransformGroup { Children = { grow, turn, new TranslateTransform(at.X, at.Y) } };
+                canvas.Children.Add(flower);
+
+                var delay = i * 0.08 + random.NextDouble() * 0.05;
+                double Open(double p)
+                {
+                    var t = Math.Clamp((p - delay) / 0.35, 0, 1);
+                    return t * t * (3 - 2 * t);
+                }
+                if (repeat)
+                {
+                    Loop(grow, ScaleTransform.ScaleXProperty, BloomSeconds, 0, Open);
+                    Loop(grow, ScaleTransform.ScaleYProperty, BloomSeconds, 0, Open);
+                    Loop(turn, RotateTransform.AngleProperty, BloomSeconds, 0, p => -80 * (1 - Open(p)));
+                    Loop(flower, UIElement.OpacityProperty, BloomSeconds, 0, p => p < 0.88 ? 1 : Math.Max(0, 1 - (p - 0.88) / 0.12));
+                }
+                else
+                {
+                    var (wait, opening) = (TimeSpan.FromSeconds(delay * BloomSeconds), TimeSpan.FromSeconds(0.35 * BloomSeconds));
+                    turn.Angle = -80;
+                    Once(grow, ScaleTransform.ScaleXProperty, 0, 1, wait, opening);
+                    Once(grow, ScaleTransform.ScaleYProperty, 0, 1, wait, opening);
+                    Once(turn, RotateTransform.AngleProperty, -80, 0, wait, opening);
+                }
+            }
+        }
+    });
+
+    /// <summary>A five-petalled blossom in one brush, to stretch over a circle.</summary>
+    private static DrawingBrush Blossom(Color c)
+    {
+        const double r = 100;
+        var petals = new GeometryGroup { FillRule = FillRule.Nonzero };
+        for (var i = 0; i < 5; i++)
+        {
+            petals.Children.Add(new EllipseGeometry(new Point(0, -r * 0.55), r * 0.34, r * 0.55) { Transform = new RotateTransform(i * 72) });
+        }
+        var light = GlowVisuals.Lighten(c, 0.2);
+        var drawing = new DrawingGroup();
+        drawing.Children.Add(new GeometryDrawing(
+            new SolidColorBrush(Color.FromArgb(235, light.R, light.G, light.B)), new Pen(new SolidColorBrush(GlowVisuals.Lighten(c, 0.7)), r * 0.06), petals));
+        drawing.Children.Add(new GeometryDrawing(new SolidColorBrush(GlowVisuals.Lighten(c, 0.85)), null, new EllipseGeometry(new Point(0, 0), r * 0.24, r * 0.24)));
+        var brush = new DrawingBrush(drawing) { Viewbox = new Rect(-r, -r, 2 * r, 2 * r), ViewboxUnits = BrushMappingMode.Absolute };
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>Small fireworks all over the screen, one after another: rays shoot out, sag a little and fade.</summary>
+    private static Grid Fireworks(AlertColor color) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        // Spread over the whole screen, in an order that jumps about.
+        Point[] centres =
+        [
+            new(width * 0.14, height * 0.22), new(width * 0.7, height * 0.68), new(width * 0.86, height * 0.2), new(width * 0.3, height * 0.72),
+            new(width * 0.55, height * 0.18), new(width * 0.1, height * 0.6), new(width * 0.9, height * 0.55), new(width * 0.4, height * 0.4),
+        ];
+        var (length, thick) = (height * 0.075, Math.Max(2, height * 0.006));
+        // Clear at the inner end, the colour, then nearly white at the tip.
+        var fill = new LinearGradientBrush(
+        [
+            new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0), new GradientStop(c, 0.55), new GradientStop(GlowVisuals.Lighten(c, 0.8), 1),
+        ], 0);
+        fill.Freeze();
+        for (var k = 0; k < FireworkCount; k++)
+        {
+            var centre = centres[k];
+            var offset = (double)(FireworkCount - k) / FireworkCount % 1;
+            for (var i = 0; i < FireworkSparks; i++)
+            {
+                var angle = (double)i / FireworkSparks * 2 * Math.PI;
+                // Every other ray is shorter, so a burst has some depth.
+                var reach = i % 2 == 0 ? 1.0 : 0.65;
+                var ray = new Rectangle { Width = length * reach, Height = thick, RadiusX = thick / 2, RadiusY = thick / 2, Fill = fill, Opacity = 0 };
+                var stretch = new ScaleTransform(0, 1);
+                var move = new TranslateTransform();
+                ray.RenderTransform = new TransformGroup { Children = { stretch, new RotateTransform(angle * 180 / Math.PI), move } };
+                canvas.Children.Add(ray);
+                // In view for the first part of the period, then dark until its turn comes round again.
+                double Life(double l) => Math.Min(1, l / FireworkBurstShare);
+                // The ray's inner end leaves the centre behind it, and the ray draws out to its length early on.
+                double Out(double l) => height * 0.11 * reach * (1 - (1 - Life(l)) * (1 - Life(l)));
+                Loop(stretch, ScaleTransform.ScaleXProperty, FireworkSeconds, offset, l => Math.Min(1, 0.15 + Life(l) * 3));
+                Loop(move, TranslateTransform.XProperty, FireworkSeconds, offset, l => centre.X + Math.Cos(angle) * Out(l));
+                Loop(move, TranslateTransform.YProperty, FireworkSeconds, offset, l => centre.Y + Math.Sin(angle) * Out(l) + height * 0.05 * Life(l) * Life(l));
+                Loop(ray, UIElement.OpacityProperty, FireworkSeconds, offset, l => 1 - Life(l) * Life(l));
+            }
+        }
+    });
+
+    /// <summary>A cinema bar's height as a share of the screen's height.</summary>
+    /// <summary>How long the cinema bars take to slide into place.</summary>
+    internal static readonly TimeSpan CinemaSlide = TimeSpan.FromMilliseconds(450);
+
+    /// <summary>How long one slide in, hold and slide out takes when the bars repeat.</summary>
+    private const double CinemaSeconds = 3;
+
+    /// <summary>Dark bars with a coloured inner edge that slide in at the top and bottom, then stay; or, repeating, slide out again and come back.</summary>
+    private static Grid CinemaBars(AlertColor color, double share, bool repeat) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var tall = height * share;
+        var line = height * 0.008;
+        foreach (var top in new[] { true, false })
+        {
+            var slide = new TranslateTransform();
+            var group = new Canvas { RenderTransform = slide };
+            var bar = new Rectangle { Width = width, Height = tall, Fill = new SolidColorBrush(Color.FromArgb(215, 0, 0, 0)) };
+            var edge = new Rectangle { Width = width, Height = line, Fill = new SolidColorBrush(GlowVisuals.Lighten(c, 0.2)) };
+            Canvas.SetTop(bar, top ? 0 : height - tall);
+            Canvas.SetTop(edge, top ? tall : height - tall - line);
+            group.Children.Add(bar);
+            group.Children.Add(edge);
+            canvas.Children.Add(group);
+            var away = (top ? -1 : 1) * (tall + line);
+            slide.Y = away;
+            if (repeat)
+            {
+                double Ease(double p) => p * p * (3 - 2 * p);
+                Loop(slide, TranslateTransform.YProperty, CinemaSeconds, 0, p => away * (p < 0.15 ? 1 - Ease(p / 0.15) : p > 0.85 ? Ease((p - 0.85) / 0.15) : 0));
+            }
+            else
+            {
+                Once(slide, TranslateTransform.YProperty, away, 0, TimeSpan.Zero, CinemaSlide);
+            }
+        }
+    });
 
     /// <summary>How many stars the Sparkle edge pattern has.</summary>
     internal const int StarCount = 46;
@@ -397,10 +657,13 @@ internal static class ScreenBorder
         var star = GlowVisuals.Lighten(c, 0.6);
         var wash = Edges(color);
         wash.Opacity = 0.35;
+        wash.Tag = WashTag;
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = 8, Opacity = 1 } };
         var root = new Grid { Children = { wash, canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var width = root.ActualWidth;
@@ -427,7 +690,7 @@ internal static class ScreenBorder
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.3)));
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0.6)));
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
-                Timeline.SetDesiredFrameRate(twinkle, FrameRate);
+                Timed(twinkle);
                 sparkle.BeginAnimation(UIElement.OpacityProperty, twinkle);
             }
         };
@@ -552,6 +815,9 @@ internal static class ScreenBorder
     internal static double WanderLevel(double seconds, (double A, double B) phases) =>
         Math.Clamp(0.55 + 0.35 * Math.Sin(seconds * 1.3 + phases.A) + 0.1 * Math.Sin(seconds * 3.7 + phases.B), 0.1, 1);
 
+    /// <summary>The share of full strength Ramp up starts from and Ramp down ends at.</summary>
+    public const double RampLow = 0.15;
+
     /// <summary>The share of full strength a pulse dips to.</summary>
     public const double PulseLow = 0.25;
 
@@ -565,7 +831,8 @@ internal static class ScreenBorder
     public static DoubleAnimationUsingKeyFrames Animation(double intensity, TimeSpan length, ScreenGlowLook look = default, Random? random = null)
     {
         var speed = MotionSpeed(look.Speed);
-        var fadeIn = TimeSpan.FromTicks(Math.Min(FadeIn.Ticks, length.Ticks / 4));
+        var wanted = look.FadeInMilliseconds is { } inMs ? TimeSpan.FromMilliseconds(Math.Max(inMs, 1)) : FadeIn;
+        var fadeIn = TimeSpan.FromTicks(Math.Min(wanted.Ticks, length.Ticks / 4));
         var animation = new DoubleAnimationUsingKeyFrames { Duration = length };
         void At(TimeSpan time, double value) => animation.KeyFrames.Add(new LinearDoubleKeyFrame(value, KeyTime.FromTimeSpan(time)));
         Timeline.SetDesiredFrameRate(animation, FrameRate);
@@ -590,13 +857,25 @@ internal static class ScreenBorder
         At(TimeSpan.Zero, 0);
         if (look.Motion == ScreenGlowMotion.Ramp)
         {
-            At(fadeIn, intensity * 0.15);
+            At(fadeIn, intensity * RampLow);
             if (look.RampMilliseconds is { } rampMs && fadeIn + TimeSpan.FromMilliseconds(rampMs) is var rampEnd && rampEnd < holdUntil)
             {
                 At(rampEnd, intensity); // up to full in the time chosen, then held
             }
             At(holdUntil, intensity);
             End(intensity);
+            return animation;
+        }
+        if (look.Motion == ScreenGlowMotion.RampDown)
+        {
+            At(fadeIn, intensity);
+            var low = intensity * RampLow;
+            if (look.RampMilliseconds is { } rampMs && fadeIn + TimeSpan.FromMilliseconds(rampMs) is var rampEnd && rampEnd < holdUntil)
+            {
+                At(rampEnd, low); // down to faint in the time chosen, then held there
+            }
+            At(holdUntil, low);
+            End(low);
             return animation;
         }
         // The repeating motions: a period and its (offset in the period, share of the peak) points.

@@ -101,6 +101,9 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     private int _borderMilliseconds = 5000;
     private int _borderMotionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
     private int _borderRampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
+    private int _borderBarPercent = ScreenGlowLimits.DefaultBarPercent;
+    private bool _borderRepeat;
+    private int _borderCorners = (int)ScreenCorners.All;
     private BorderGlowChoice? _borderGlowChoice;
     private bool _tickSound;
     private string? _tickSoundPath;
@@ -251,7 +254,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     }
 
     public const int DefaultBorderFadeMilliseconds = 500;
-    public const int MaxBorderFadeMilliseconds = 1000;
+    public const int MaxBorderFadeMilliseconds = ScreenGlowLimits.MaxFadeMilliseconds;
     public const int MinBorderMilliseconds = 200;
     public const int MaxBorderMilliseconds = ScreenGlowLimits.MaxMilliseconds;
 
@@ -335,11 +338,69 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         set => Set(ref _borderRampMilliseconds, Math.Clamp(value, ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds));
     }
 
+    /// <summary>For Cinema bars: how far each bar reaches in, in percent of the screen's height.</summary>
+    public int BorderBarPercent
+    {
+        get => _borderBarPercent;
+        set => Set(ref _borderBarPercent, Math.Clamp(value, ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent));
+    }
+
+    /// <summary>For Cinema bars and Corner blooms: start over, rather than hold once built up.</summary>
+    public bool BorderRepeat
+    {
+        get => _borderRepeat;
+        set => Set(ref _borderRepeat, value);
+    }
+
+    public int BorderCorners
+    {
+        get => _borderCorners;
+        set => Set(ref _borderCorners, ScreenGlowLimits.ValidCorners(value));
+    }
+
     /// <summary>The most the screen glow lasts at each warning.</summary>
     public int BorderMilliseconds
     {
         get => _borderMilliseconds;
         set => Set(ref _borderMilliseconds, Math.Clamp(value, MinBorderMilliseconds, MaxBorderMilliseconds));
+    }
+
+    private int _borderFadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
+
+    /// <summary>How long the screen glow takes to come up, in ms.</summary>
+    public int BorderFadeInMilliseconds
+    {
+        get => _borderFadeInMilliseconds;
+        set => Set(ref _borderFadeInMilliseconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxFadeInMilliseconds));
+    }
+
+    private int _borderPatternSpeed = ScreenGlowLimits.DefaultPatternSpeed;
+
+    /// <summary>How fast the screen glow's pattern moves, in percent.</summary>
+    public int BorderPatternSpeed
+    {
+        get => _borderPatternSpeed;
+        set => Set(ref _borderPatternSpeed, Math.Clamp(value, ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed));
+    }
+
+    private ScreenGlowOptions? _borderSecond;
+
+    /// <summary>The second screen glow layer, from the other kind than <see cref="BorderPattern"/>; off until switched on.</summary>
+    public ScreenGlowOptions BorderSecond
+    {
+        get
+        {
+            if (_borderSecond is null)
+            {
+                BorderSecond = new ScreenGlowOptions();
+            }
+            return _borderSecond!;
+        }
+        set
+        {
+            _borderSecond = value ?? new ScreenGlowOptions();
+            _borderSecond.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BorderSecond)));
+        }
     }
 
     /// <summary>The screen glow as the shared screen glow options take it.</summary>
@@ -365,6 +426,11 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
                     nameof(BorderFadeMilliseconds) => nameof(FadeMilliseconds),
                     nameof(BorderMotionSpeed) => nameof(MotionSpeed),
                     nameof(BorderRampMilliseconds) => nameof(RampMilliseconds),
+                    nameof(BorderBarPercent) => nameof(BarPercent),
+                    nameof(BorderRepeat) => nameof(Repeat),
+                    nameof(BorderCorners) => nameof(Corners),
+                    nameof(BorderFadeInMilliseconds) => nameof(FadeInMilliseconds),
+                    nameof(BorderPatternSpeed) => nameof(PatternSpeed),
                     _ => null,
                 };
                 if (name is not null)
@@ -391,10 +457,19 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         public int MotionSpeed { get => _summon.BorderMotionSpeed; set => _summon.BorderMotionSpeed = value; }
 
         public int RampMilliseconds { get => _summon.BorderRampMilliseconds; set => _summon.BorderRampMilliseconds = value; }
+        public int BarPercent { get => _summon.BorderBarPercent; set => _summon.BorderBarPercent = value; }
+        public bool Repeat { get => _summon.BorderRepeat; set => _summon.BorderRepeat = value; }
+        public int Corners { get => _summon.BorderCorners; set => _summon.BorderCorners = value; }
+
+        public ScreenGlowOptions? Second => _summon.BorderSecond;
+
+        public int PatternSpeed { get => _summon.BorderPatternSpeed; set => _summon.BorderPatternSpeed = value; }
+
+        public int FadeInMilliseconds { get => _summon.BorderFadeInMilliseconds; set => _summon.BorderFadeInMilliseconds = value; }
     }
 
     /// <summary>The longest countdown that can be set, in seconds.</summary>
-    public const int MaxCountdownSeconds = 40;
+    public const int MaxCountdownSeconds = 30;
 
     /// <summary>
     /// For this many seconds before it runs out the banner counts down a second at a time ("ending in 3s"), with the
@@ -701,6 +776,12 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         BorderMilliseconds = from.BorderMilliseconds;
         BorderMotionSpeed = from.BorderMotionSpeed;
         BorderRampMilliseconds = from.BorderRampMilliseconds;
+        BorderBarPercent = from.BorderBarPercent;
+        BorderRepeat = from.BorderRepeat;
+        BorderCorners = from.BorderCorners;
+        BorderSecond.CopyFrom(from.BorderSecond);
+        BorderFadeInMilliseconds = from.BorderFadeInMilliseconds;
+        BorderPatternSpeed = from.BorderPatternSpeed;
         TickSound = from.TickSound;
         TickSoundPath = from.TickSoundPath;
         TickSoundVolume = from.TickSoundVolume;
@@ -748,6 +829,12 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         BorderMilliseconds = BorderMilliseconds,
         BorderMotionSpeed = BorderMotionSpeed,
         BorderRampMilliseconds = BorderRampMilliseconds,
+        BorderBarPercent = BorderBarPercent,
+        BorderRepeat = BorderRepeat,
+        BorderCorners = BorderCorners,
+        BorderSecond = BorderSecond.Clone(),
+        BorderFadeInMilliseconds = BorderFadeInMilliseconds,
+        BorderPatternSpeed = BorderPatternSpeed,
         TickSound = TickSound,
         TickSoundPath = TickSoundPath,
         TickSoundVolume = TickSoundVolume,

@@ -1,11 +1,13 @@
 <UserControl x:Class="MapleOverlay.Features.SkillNotifier.SkillNotifierSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:common="clr-namespace:MapleOverlay.Features.Common"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ca="clr-namespace:MapleOverlay.Core.Alerts;assembly=MapleOverlay.Core"
              xmlns:local="clr-namespace:MapleOverlay.Features.SkillNotifier">
     <!-- The skill notifier's page: the quickslot bar as the list, and the selected skill's settings under it.
          DataContext is SkillNotifierSettings. Theme keys are dynamic: the App provides them. -->
     <UserControl.Resources>
+        <common:AnyOnConverter x:Key="AnyOn" />
         <local:SkillIconConverter x:Key="Icon" />
         <local:NotConverter x:Key="Not" />
         <local:EnumIsConverter x:Key="EnumIs" />
@@ -143,19 +145,16 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
-                                              Margin="0,0,6,0" ToolTip="Show a banner when this skill is ready" />
-                                    <RadioButton x:Name="BannerTab" Grid.Column="1" GroupName="skill-alert" Tag="Banner" Content="Banner"
-                                                 Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
-                                </Grid>
-                                <Grid Margin="0,0,0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition />
-                                    </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
-                                              Margin="0,0,6,0" ToolTip="Play a sound when this skill is ready" />
-                                    <RadioButton x:Name="SoundTab" Grid.Column="1" GroupName="skill-alert" Tag="Sound" Content="Sound"
+                                    <CheckBox x:Name="AlertsSwitch" Style="{DynamicResource FillBox}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                              Click="OnAlertsSwitchClick" ToolTip="Banner and sound, both on or both off">
+                                        <CheckBox.IsChecked>
+                                            <MultiBinding Converter="{StaticResource AnyOn}" Mode="OneWay">
+                                                <Binding Path="ShowBanner" />
+                                                <Binding Path="PlaySound" />
+                                            </MultiBinding>
+                                        </CheckBox.IsChecked>
+                                    </CheckBox>
+                                    <RadioButton x:Name="AlertsTab" Grid.Column="1" GroupName="skill-alert" Tag="Alerts" Content="Alerts"
                                                  Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
                                 </Grid>
                                 <Grid Margin="0,0,0,2">
@@ -175,73 +174,74 @@
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
                                               Margin="0,0,6,0" ToolTip="Flash the edges of the whole game screen" />
-                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen glow"
+                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen effect"
                                                  Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
                                 </Grid>
                                 </StackPanel>
                             </Border>
                             <Grid x:Name="AlertPages" Grid.Column="1" Margin="12,0,0,0">
-                                <StackPanel x:Name="BannerPanel">
-                                    <StackPanel Orientation="Horizontal">
+                                <StackPanel x:Name="AlertsPanel">
+                                    <!-- Burst and Mini burst only: the others alert only when ready. -->
+                                    <StackPanel x:Name="LeadBlock" Margin="0,0,0,8" Visibility="Collapsed">
+                                        <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <StackPanel x:Name="LeadTags" />
+                                    </StackPanel>
+                                    <WrapPanel SizeChanged="OnAlertColumnsSized">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <CheckBox DockPanel.Dock="Left" x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
+                                                          Margin="0,0,6,0" ToolTip="Show a banner when this skill is ready" />
+                                                <TextBlock Text="Banner" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        <StackPanel x:Name="BannerPanel">
+                                            <StackPanel x:Name="BannerLeadRow" Margin="0,0,0,4" Visibility="Collapsed" IsEnabled="{Binding ShowBanner}">
+                                                <DockPanel Margin="0,0,0,8" ToolTip="For this long before it is ready the banner counts down a second at a time. Off: no countdown.">
+                                            <TextBlock Text="Countdown" Width="80" VerticalAlignment="Center" />
+                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                       Text="{Binding Value, ElementName=SCountdownSeconds1, Converter={StaticResource WaitLabel}}" />
+                                            <Slider x:Name="SCountdownSeconds1" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding CountdownSeconds, Delay=250}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal">
                                         <Button x:Name="EditBannerButton" Content="Edit layout"
                                                 Click="OnEditBannerClick" ToolTip="Move and resize the banner (all skills share it)" />
                                         <Button x:Name="BannerDefaultsButton" Content="Banner defaults" Margin="6,0,0,0"
                                                 Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave, for skills and for Burst and Mini burst" />
                                     </StackPanel>
-                                    <StackPanel x:Name="BannerLeadRow" Margin="0,8,0,4" Visibility="Collapsed" IsEnabled="{Binding ShowBanner}">
-                                        <DockPanel Margin="0,0,0,8" ToolTip="For this long before it is ready the banner counts down a second at a time. Off: no countdown.">
-                                            <TextBlock Text="Countdown" Width="96" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=SCountdownSeconds1, Converter={StaticResource WaitLabel}}" />
-                                            <Slider x:Name="SCountdownSeconds1" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                    Value="{Binding CountdownSeconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,4" ToolTip="Also show the banner when this much is left, up to four times. None: only when it is ready.">
-                                            <TextBlock Text="Early warning" Width="96" VerticalAlignment="Top" Margin="0,3,0,0" />
-                                            <StackPanel x:Name="BannerLeadTags" />
-                                        </DockPanel>
-                                    </StackPanel>
-                                    <TextBlock Margin="0,8,0,0" Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                               Visibility="{Binding ShowBanner, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
-                                </StackPanel>
-                                <StackPanel x:Name="SoundPanel">
-                                    <WrapPanel x:Name="SoundSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
-                                        <RadioButton GroupName="sound-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
-                                                     Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
-                                        <RadioButton GroupName="sound-sub" Tag="Tick" Content="Countdown Tick" Margin="0,0,6,4"
-                                                     Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
-                                        <RadioButton GroupName="sound-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
-                                                     Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
-                                    </WrapPanel>
-                                    <StackPanel x:Name="ReadySoundBlock">
-                                        <ContentControl Focusable="False" Loaded="OnSoundHostLoaded"
-                                                        Visibility="{Binding PlaySound, Converter={StaticResource Visible}}" />
-                                        <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                                   Visibility="{Binding PlaySound, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
-                                    </StackPanel>
-                                    <StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound}">
-                                        <TextBlock Text="Plays when this much time is left. None: only the ready sound."
-                                                   Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6" />
-                                        <ContentControl Focusable="False" Loaded="OnWarnHostLoaded" />
-                                        <DockPanel Margin="0,6,0,4">
-                                            <TextBlock Text="Times" Width="48" VerticalAlignment="Top" Margin="0,3,0,0" />
-                                            <StackPanel x:Name="SoundLeadTags" />
-                                        </DockPanel>
-                                    </StackPanel>
-                                    <StackPanel x:Name="TickRow" Visibility="Collapsed">
-                                        <DockPanel Margin="0,0,0,4">
-                                            <Button DockPanel.Dock="Right" Content="Set on Banner tab" Click="OnGoToBannerClick"
-                                                    ToolTip="The countdown's time is set on the Banner tab" />
-                                            <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}"
-                                                       Text="{Binding CountdownSeconds, StringFormat='Countdown: {0} s (0 = off)'}" />
-                                        </DockPanel>
-                                        <DockPanel>
+                                        </StackPanel>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <CheckBox DockPanel.Dock="Left" x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
+                                                          Margin="0,0,6,0" ToolTip="Play a sound when this skill is ready" />
+                                                <TextBlock Text="Sound" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        <StackPanel x:Name="SoundPanel">
+                                            <WrapPanel x:Name="AlertsSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
+                                                <RadioButton GroupName="sound-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
+                                                             Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
+                                                <RadioButton GroupName="sound-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
+                                                             Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
+                                            </WrapPanel>
+                                            <StackPanel x:Name="ReadySoundBlock">
+                                                <ContentControl Focusable="False" Loaded="OnSoundHostLoaded" IsEnabled="{Binding PlaySound}" />
+                                            </StackPanel>
+                                            <StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound}"
+                                                        ToolTip="Plays at each early warning time on the line above">
+                                                <ContentControl Focusable="False" Loaded="OnWarnHostLoaded" />
+                                            </StackPanel>
+                                            <StackPanel x:Name="TickRow" Visibility="Collapsed" Margin="0,8,0,0">
+                                                <DockPanel>
                                             <CheckBox DockPanel.Dock="Left" Style="{DynamicResource FillBox}" IsChecked="{Binding TickSound}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                             <TextBlock Text="Tick at each second of the countdown" VerticalAlignment="Center" TextWrapping="Wrap" />
                                         </DockPanel>
                                         <ContentControl Focusable="False" Loaded="OnTickHostLoaded" Margin="0,4,0,0"
                                                         Visibility="{Binding TickSound, Converter={StaticResource Visible}}" />
-                                    </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        </StackPanel>
+                                    </WrapPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="GlowPanel">
                                     <WrapPanel x:Name="GlowSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
@@ -256,7 +256,7 @@
                                         <TextBlock Text="Early warning" Width="96" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value, ElementName=SGlowLeadSeconds1, Converter={StaticResource WaitLabel}}" />
-                                        <Slider x:Name="SGlowLeadSeconds1" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        <Slider x:Name="SGlowLeadSeconds1" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
                                                 Value="{Binding GlowLeadSeconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <!-- The early warning's own look (Burst and Mini burst): the same options, kept apart from the ready glow's. -->
@@ -391,257 +391,34 @@
                                 </StackPanel></StackPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="BorderPanel">
-                                    <WrapPanel x:Name="BorderSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
-                                        <RadioButton GroupName="border-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
-                                                     Style="{DynamicResource AlertTab}" Checked="OnGlowSubChecked" />
-                                        <RadioButton GroupName="border-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
-                                                     Style="{DynamicResource AlertTab}" Checked="OnGlowSubChecked" />
-                                    </WrapPanel>
-                                    
-                                    <DockPanel x:Name="BorderLeadRow" Margin="0,8,0,4" Visibility="Collapsed" IsEnabled="{Binding BorderGlow}"
-                                               ToolTip="Also show the screen glow this long before it is ready. Off: only when it is ready.">
-                                        <TextBlock Text="Early warning" Width="96" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=SBorderLeadSeconds1, Converter={StaticResource WaitLabel}}" />
-                                        <Slider x:Name="SBorderLeadSeconds1" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Value="{Binding BorderLeadSeconds, Delay=250}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <StackPanel x:Name="BorderEarlyLook" DataContext="{Binding EarlyLook}" Visibility="Collapsed">
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Pattern" Width="64" VerticalAlignment="Center" />
-                                            <ComboBox Width="140" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderPattern}">
-                                                <ComboBoxItem Content="Edges" Tag="{x:Static ca:ScreenGlowPattern.Edges}" />
-                                                <ComboBoxItem Content="Vignette" Tag="{x:Static ca:ScreenGlowPattern.Vignette}" />
-                                                <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
-                                                <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
-                                                <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
-                                                <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
-                                                <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
-                                                <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
-                                                <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
-                                            </ComboBox>
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />
-                                            <ComboBox Width="120" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderMotion}">
-                                                <ComboBoxItem Content="Steady" Tag="{x:Static ca:ScreenGlowMotion.Steady}" />
-                                                <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
-                                                <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
-                                                <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
-                                                <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
-                                                <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
-                                            </ComboBox>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long it takes to reach full strength">
-                                                <StackPanel.Style>
-                                                    <Style TargetType="StackPanel">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding BorderMotion}" Value="{x:Static ca:ScreenGlowMotion.Ramp}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </StackPanel.Style>
-                                                <TextBlock Text="Time" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <Slider x:Name="SBorderRampMilliseconds1" Width="60" Minimum="200" Maximum="10000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                        Value="{Binding BorderRampMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                                <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                           Text="{Binding Value, ElementName=SBorderRampMilliseconds1, Converter={StaticResource SecondsLabel}}" />
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the motion repeats">
-                                                <StackPanel.Style>
-                                                    <Style TargetType="StackPanel">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding BorderMotionRepeats}" Value="True">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </StackPanel.Style>
-                                                <TextBlock Text="Speed" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <Slider x:Name="MotionSpeedEarly" Width="60" Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding BorderMotionSpeed, Delay=250}" VerticalAlignment="Center" />
-                                                <TextBlock Width="40" Margin="4,0,0,0" VerticalAlignment="Center" Text="{Binding Value, ElementName=MotionSpeedEarly, StringFormat='{}{0}%'}" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                        <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
-                                        <DockPanel Margin="0,0,0,4">
-                                            <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=SBorderMilliseconds1, Converter={StaticResource SecondsLabel}}" />
-                                            <Slider x:Name="SBorderMilliseconds1" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,4">
-                                            <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=SBorderIntensity1, StringFormat=P0}" />
-                                            <Slider x:Name="SBorderIntensity1" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderIntensity, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,4">
-                                            <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=SBorderFadeMilliseconds1, StringFormat='{}{0} ms'}" />
-                                            <Slider x:Name="SBorderFadeMilliseconds1" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                    </StackPanel>
                                     <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
                                                Visibility="{Binding BorderGlow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                 <StackPanel x:Name="BorderReady"><StackPanel x:Name="BorderOptions" Margin="0"
                                             Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Pattern" Width="64" VerticalAlignment="Center" />
-                                        <ComboBox Width="140" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderPattern}">
-                                            <ComboBoxItem Content="Edges" Tag="{x:Static ca:ScreenGlowPattern.Edges}" />
-                                            <ComboBoxItem Content="Vignette" Tag="{x:Static ca:ScreenGlowPattern.Vignette}" />
-                                            <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
-                                            <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
-                                            <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
-                                            <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
-                                            <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
-                                            <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
-                                            <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
-                                        </ComboBox>
-                                    </DockPanel>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />
-                                        <ComboBox Width="140" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderMotion}" ToolTip="How its strength moves: holding steady, breathing, beating, swelling and snapping, wandering or building up.">
-                                            <ComboBoxItem Content="Steady" Tag="{x:Static ca:ScreenGlowMotion.Steady}" />
-                                            <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
-                                            <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
-                                            <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
-                                            <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
-                                            <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
-                                        </ComboBox>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long it takes to reach full strength">
-                                                <StackPanel.Style>
-                                                    <Style TargetType="StackPanel">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding BorderMotion}" Value="{x:Static ca:ScreenGlowMotion.Ramp}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </StackPanel.Style>
-                                                <TextBlock Text="Time" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <Slider x:Name="SBorderRampMilliseconds2" Width="60" Minimum="200" Maximum="10000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                        Value="{Binding BorderRampMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                                <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                           Text="{Binding Value, ElementName=SBorderRampMilliseconds2, Converter={StaticResource SecondsLabel}}" />
+                                    <ContentControl Focusable="False" Loaded="OnBorderGlowHostLoaded" />
+                                    <WrapPanel Margin="0,0,0,4">
+                                        <StackPanel x:Name="BorderWhenRow" Orientation="Horizontal" Margin="0,0,28,4">
+                                            <TextBlock Text="When" Width="80" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                            <StackPanel>
+                                                <RadioButton Style="{DynamicResource Segment}" Content="Every time" Margin="0,0,0,4"
+                                                             IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
+                                                <RadioButton Style="{DynamicResource Segment}" Content="Skips only"
+                                                             IsChecked="{Binding BorderOnSkipOnly}" />
                                             </StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the motion repeats">
-                                                <StackPanel.Style>
-                                                    <Style TargetType="StackPanel">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding BorderMotionRepeats}" Value="True">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </StackPanel.Style>
-                                                <TextBlock Text="Speed" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <Slider x:Name="MotionSpeed" Width="60" Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding BorderMotionSpeed, Delay=250}" VerticalAlignment="Center" />
-                                                <TextBlock Width="40" Margin="4,0,0,0" VerticalAlignment="Center" Text="{Binding Value, ElementName=MotionSpeed, StringFormat='{}{0}%'}" />
+                                        </StackPanel>
+                                        <StackPanel x:Name="BorderDuringRow" Orientation="Horizontal" Margin="0,0,0,4">
+                                            <TextBlock Text="Only during" Width="80" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                            <StackPanel>
+                                                <CheckBox Style="{DynamicResource Chip}" Content="Burst" Margin="0,0,0,4" IsChecked="{Binding BorderInBurst}" />
+                                                <CheckBox Style="{DynamicResource Chip}" Content="Mini burst" IsChecked="{Binding BorderInMiniBurst}" />
                                             </StackPanel>
-                                    </DockPanel>
-                                    <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
-                                    <WrapPanel x:Name="BorderWhenRow" Margin="0,0,0,6">
-                                        <TextBlock Text="When" Width="64" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Every time"
-                                                     IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Skips only"
-                                                     IsChecked="{Binding BorderOnSkipOnly}" />
+                                        </StackPanel>
                                     </WrapPanel>
-                                    <CheckBox x:Name="BorderResetRow" Content="Can reset mid-cooldown" Margin="64,-2,0,8"
+                                    <CheckBox x:Name="BorderResetRow" Content="Can reset mid-cooldown" Margin="80,-2,0,8"
                                               IsChecked="{Binding ResetsMidCooldown}"
                                               Visibility="{Binding BorderOnSkipOnly, Converter={StaticResource Visible}}"
                                               ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it." />
-                                    <WrapPanel x:Name="BorderAtReadyRow" Margin="0,0,0,6" Visibility="Collapsed"
-                                               ToolTip="What the ready screen glow does if the early warning's screen glow is still showing when the skill is ready. Using the skill ends them either way.">
-                                        <TextBlock Text="Early" Width="64" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Skip" ToolTip="The early one goes on until the ready length is up or the skill is used, and the ready one is not shown"
-                                                     IsChecked="{Binding BorderWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Skip}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Replace" ToolTip="The ready one replaces the early one"
-                                                     IsChecked="{Binding BorderWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Replace}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Overlap" ToolTip="The ready one shows over the early one: both are on screen"
-                                                     IsChecked="{Binding BorderWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Overlap}" />
-                                    </WrapPanel>
-                                    <DockPanel Margin="0,0,0,2"
-                                               ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case the use wasn't seen).">
-                                        <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=SBorderMilliseconds2, Converter={StaticResource SecondsLabel}}" />
-                                        <Slider x:Name="SBorderMilliseconds2" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
-                                                Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{DynamicResource Muted}" />
-                                    <DockPanel Margin="0,0,0,4">
-                                        <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=SBorderIntensity2, StringFormat=P0}" />
-                                        <Slider x:Name="SBorderIntensity2" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                Value="{Binding BorderIntensity, Delay=250}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <DockPanel Margin="0,0,0,4" ToolTip="How long the screen glow takes to fade out at the end and when you use the skill">
-                                        <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=SBorderFadeMilliseconds2, StringFormat='{}{0} ms'}" />
-                                        <Slider x:Name="SBorderFadeMilliseconds2" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <WrapPanel x:Name="BorderDuringRow" Margin="0,4,0,4">
-                                        <TextBlock Text="Only during" Width="64" VerticalAlignment="Center" />
-                                        <CheckBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" />
-                                        <CheckBox Style="{DynamicResource Chip}" Content="Mini burst" IsChecked="{Binding BorderInMiniBurst}" />
-                                    </WrapPanel>
-                                    <!-- Only while a burst is chosen above; side by side, hidden (not collapsed) so the two keep their columns. -->
-                                    <Grid x:Name="BorderBurstHosts">
-                                    <Grid.Style>
-                                        <Style TargetType="Grid">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding BorderInBurst}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding BorderInMiniBurst}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Grid.Style>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ContentControl Focusable="False" Loaded="OnBurstHostLoaded" Margin="0,0,8,0">
-                                        <ContentControl.Style>
-                                            <Style TargetType="ContentControl">
-                                                <Setter Property="Visibility" Value="Hidden" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding BorderInBurst}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ContentControl.Style>
-                                    </ContentControl>
-                                    <ContentControl Grid.Column="1" Focusable="False" Loaded="OnMiniBurstHostLoaded" Margin="8,0,0,0">
-                                        <ContentControl.Style>
-                                            <Style TargetType="ContentControl">
-                                                <Setter Property="Visibility" Value="Hidden" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding BorderInMiniBurst}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ContentControl.Style>
-                                    </ContentControl>
-                                    </Grid>
+                                    <TextBlock Text="Using the skill always ends it." Margin="80,0,0,6" Style="{DynamicResource Muted}" />
                                 </StackPanel></StackPanel>
                                 </StackPanel>
                             </Grid>
@@ -687,14 +464,16 @@
             <Button x:Name="MoreButton" Content="⋯" Margin="6,0,0,0" Click="OnMoreClick"
                     ToolTip="Presets" />
             <Button x:Name="DefaultsButton" Content="Defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
+            <Button x:Name="BurstSetupButton" Content="Burst/Mini setup" Margin="6,0,0,0" Click="OnBurstSetupClick"
+                    ToolTip="How the app tells Burst and Mini burst are on, and their icons. Used by every skill of this character." />
             <StackPanel x:Name="BossFightRow" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"
                         ToolTip="Alert only while a boss HP bar is on screen. What came ready before the fight alerts once when it starts. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights.">
                 <TextBlock Text="Only in boss fights:" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <CheckBox x:Name="SkillsBossOnly" Content="Skills" IsChecked="{Binding SkillsOnlyInBossFights}" VerticalAlignment="Center" Margin="0,0,12,0"
-                          ToolTip="Every alert of the watched skills (banner, sound, glow and screen glow) waits for a boss fight. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
-                <CheckBox x:Name="ScreenGlowBossOnly" Content="Screen glow" IsChecked="{Binding ScreenGlowSwitch}" IsEnabled="{Binding ScreenGlowSwitchFree}"
+                          ToolTip="Every alert of the watched skills (banner, sound, glow and screen effect) waits for a boss fight. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
+                <CheckBox x:Name="ScreenGlowBossOnly" Content="Screen effect" IsChecked="{Binding ScreenGlowSwitch}" IsEnabled="{Binding ScreenGlowSwitchFree}"
                           VerticalAlignment="Center" Margin="0,0,12,0" ToolTipService.ShowOnDisabled="True"
-                          ToolTip="Only the watched skills' screen glows wait for a boss fight; their banner, sound and glow still go off anywhere. Always on while Skills is. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
+                          ToolTip="Only the watched skills' screen effects wait for a boss fight; their banner, sound and glow still go off anywhere. Always on while Skills is. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
                 <CheckBox x:Name="BurstBossOnly" Content="Burst/Mini" IsChecked="{Binding BurstOnlyInBossFights}" VerticalAlignment="Center"
                           ToolTip="Burst and Mini burst alert only while a boss HP bar is on screen. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights." />
             </StackPanel>
@@ -768,6 +547,17 @@
                 </StackPanel>
             </Border>
             <ContentControl x:Name="DetailHost" Focusable="False" />
+        </StackPanel>
+
+        <StackPanel x:Name="BurstSection" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="Back to skills" Click="OnBackClick" />
+                <TextBlock Text="Burst and Mini burst" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1"
+                    CornerRadius="10" Padding="14,10">
+                <StackPanel x:Name="BurstSetupList" />
+            </Border>
         </StackPanel>
 
         <StackPanel x:Name="SharedSection" Visibility="Collapsed">

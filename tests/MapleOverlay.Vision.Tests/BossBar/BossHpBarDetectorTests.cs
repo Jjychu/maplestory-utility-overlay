@@ -99,7 +99,7 @@ public class BossHpBarDetectorTests
     }
 
     [Fact]
-    public void A_cutscene_does_not_end_the_fight_but_20_seconds_of_play_without_the_bar_does()
+    public void A_cutscene_does_not_end_the_fight_but_15_seconds_of_play_without_the_bar_does()
     {
         var detector = Detector1080();
         var events = new RecordingPublisher();
@@ -118,16 +118,16 @@ public class BossHpBarDetectorTests
         Assert.True(detector.UiHidden);
         Assert.Single(events.Events);
 
-        // The UI is back but the next bar isn't yet: 19 s doesn't end the fight.
+        // The UI is back but the next bar isn't yet: 14 s doesn't end the fight.
         var uiBack = t;
-        for (; t < uiBack + 19; t += 0.1)
+        for (; t < uiBack + 14; t += 0.1)
         {
             detector.Process(At(AfterCutscene, t), events);
         }
         Assert.False(detector.UiHidden);
         Assert.Single(events.Events);
 
-        for (; t < uiBack + 21; t += 0.1)
+        for (; t < uiBack + 16; t += 0.1)
         {
             detector.Process(At(AfterCutscene, t), events);
         }
@@ -162,7 +162,7 @@ public class BossHpBarDetectorTests
         Assert.Equal(BossFightTracker.MinEndAfter, tracker.EndAfter);
         tracker.EndAfter = TimeSpan.FromHours(1);
         Assert.Equal(BossFightTracker.MaxEndAfter, tracker.EndAfter);
-        Assert.Equal(TimeSpan.FromSeconds(20), new BossFightTracker().EndAfter);
+        Assert.Equal(TimeSpan.FromSeconds(15), new BossFightTracker().EndAfter);
     }
 
     [Fact]
