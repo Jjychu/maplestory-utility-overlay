@@ -1,6 +1,6 @@
 # MapleStory Utility Overlay
 
-A small Windows overlay for MapleStory (GMS, PC). It provides information on top of the game window, such as a Fatal timer, burst/mini reminders, boss coming off bind reminder, and better notifiers for skills.
+A small Windows overlay for MapleStory (GMS, PC). It provides information on top of the game window, such as a Fatal timer, burst/mini reminders, boss coming off bind reminder, and better notifiers for skills. Make staring at your quickslots bar a little more fun.
 
 > This is an unofficial fan project. It is not made by, endorsed by or affiliated with Nexon. MapleStory is Nexon's game. Use it at your own risk. The app only reads the screen, but no promises it won't affect your account.
 
@@ -31,6 +31,14 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Edit layout:** drag and resize the widgets and the alert banners where you want them.
 - **Banners page:** one page under **App > Banners** holds the banner settings (position, time, how banners stack and repeat, with Test and Reset) separately for skills, summons, Burst / Mini burst and Boss bind (1.5 s by default). Each has its own placeholder in edit layout, and so does the character detection banner.
 - **Looks:** a UI theme (Dark, Light or Warm) and a UI style (Normal or Compact), under **General > Appearance**.
+
+### Screen effects in game
+
+<p align="center">
+  <img src="docs/images/effect-petals-bars.gif" width="32%" alt="Pink petals drift over the game, then cinema bars close in from the top and bottom.">
+  <img src="docs/images/effect-mist.gif" width="32%" alt="Mist rolls in from the edges of the screen with drifting green lights, then clears.">
+  <img src="docs/images/effect-talisman.gif" width="32%" alt="A frame of blossom branches grows around the screen while a talisman with a star in a circle is painted in the middle.">
+</p>
 
 <p align="center">
   <img src="docs/images/skill-notifier.png" width="49%" alt="The Skill notifier page in the Normal style: the quickslot bar with watched skills, burst and mini burst slots marked B and M, and the selected skill's Banner, Sound and Glow options.">
