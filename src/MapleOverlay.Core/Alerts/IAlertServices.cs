@@ -170,6 +170,9 @@ public enum ScreenGlowPattern
 
     /// <summary>Dark bars with a coloured edge that slide in at the top and bottom once and stay. Added last so saved numbers keep their meaning.</summary>
     CinemaBars = 14,
+
+    /// <summary>A soft glow in each of the four corners, nothing moving. Added last so saved numbers keep their meaning.</summary>
+    Corners = 15,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>

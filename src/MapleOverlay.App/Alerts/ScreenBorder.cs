@@ -44,6 +44,7 @@ internal static class ScreenBorder
         ScreenGlowPattern.Fireflies => Fireflies(color),
         ScreenGlowPattern.Fireworks => Fireworks(color),
         ScreenGlowPattern.CinemaBars => CinemaBars(color),
+        ScreenGlowPattern.Corners => Corners(color),
         _ => Edges(color),
     };
 
@@ -77,6 +78,35 @@ internal static class ScreenBorder
             Grid.SetColumnSpan(wash, columns);
             root.Children.Add(wash);
         }
+    }
+
+    /// <summary>How far the Corners glow reaches along each edge, as a share of the screen's width and height.</summary>
+    public const double CornerWidthShare = 0.2, CornerHeightShare = 0.32;
+
+    /// <summary>A soft glow in each corner, fading out before the middle of any edge.</summary>
+    private static Grid Corners(AlertColor color)
+    {
+        var root = new Grid();
+        foreach (var share in new[] { CornerWidthShare, 1 - 2 * CornerWidthShare, CornerWidthShare })
+        {
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
+        }
+        foreach (var share in new[] { CornerHeightShare, 1 - 2 * CornerHeightShare, CornerHeightShare })
+        {
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(share, GridUnitType.Star) });
+        }
+        foreach (var (x, y) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
+        {
+            var brush = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = 1, RadiusY = 1 };
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(color.R, color.G, color.B), 0));
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb(110, color.R, color.G, color.B), 0.45));
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 1));
+            var corner = new Rectangle { Fill = brush };
+            Grid.SetColumn(corner, x * 2);
+            Grid.SetRow(corner, y * 2);
+            root.Children.Add(corner);
+        }
+        return root;
     }
 
     /// <summary>A soft wash all round, the middle clear.</summary>
@@ -429,7 +459,7 @@ internal static class ScreenBorder
         }
     });
 
-    /// <summary>Small fireworks all over the screen, one after another: sparks fly out, sag a little and fade.</summary>
+    /// <summary>Small fireworks all over the screen, one after another: rays shoot out, sag a little and fade.</summary>
     private static Grid Fireworks(AlertColor color) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
@@ -439,7 +469,13 @@ internal static class ScreenBorder
             new(width * 0.14, height * 0.22), new(width * 0.7, height * 0.68), new(width * 0.86, height * 0.2), new(width * 0.3, height * 0.72),
             new(width * 0.55, height * 0.18), new(width * 0.1, height * 0.6), new(width * 0.9, height * 0.55), new(width * 0.4, height * 0.4),
         ];
-        var size = height * 0.028;
+        var (length, thick) = (height * 0.075, Math.Max(2, height * 0.006));
+        // Clear at the inner end, the colour, then nearly white at the tip.
+        var fill = new LinearGradientBrush(
+        [
+            new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0), new GradientStop(c, 0.55), new GradientStop(GlowVisuals.Lighten(c, 0.8), 1),
+        ], 0);
+        fill.Freeze();
         for (var k = 0; k < FireworkCount; k++)
         {
             var centre = centres[k];
@@ -447,17 +483,21 @@ internal static class ScreenBorder
             for (var i = 0; i < FireworkSparks; i++)
             {
                 var angle = (double)i / FireworkSparks * 2 * Math.PI;
-                var dot = GlowVisuals.SoftDot(c, size);
+                // Every other ray is shorter, so a burst has some depth.
+                var reach = i % 2 == 0 ? 1.0 : 0.65;
+                var ray = new Rectangle { Width = length * reach, Height = thick, RadiusX = thick / 2, RadiusY = thick / 2, Fill = fill, Opacity = 0 };
+                var stretch = new ScaleTransform(0, 1);
                 var move = new TranslateTransform();
-                dot.RenderTransform = move;
-                dot.Opacity = 0;
-                canvas.Children.Add(dot);
+                ray.RenderTransform = new TransformGroup { Children = { stretch, new RotateTransform(angle * 180 / Math.PI), move } };
+                canvas.Children.Add(ray);
                 // In view for the first part of the period, then dark until its turn comes round again.
                 double Life(double l) => Math.Min(1, l / FireworkBurstShare);
-                double Out(double l) => height * 0.13 * (1 - (1 - Life(l)) * (1 - Life(l)));
-                Loop(move, TranslateTransform.XProperty, FireworkSeconds, offset, l => centre.X - size / 2 + Math.Cos(angle) * Out(l));
-                Loop(move, TranslateTransform.YProperty, FireworkSeconds, offset, l => centre.Y - size / 2 + Math.Sin(angle) * Out(l) + height * 0.05 * Life(l) * Life(l));
-                Loop(dot, UIElement.OpacityProperty, FireworkSeconds, offset, l => 1 - Life(l));
+                // The ray's inner end leaves the centre behind it, and the ray draws out to its length early on.
+                double Out(double l) => height * 0.11 * reach * (1 - (1 - Life(l)) * (1 - Life(l)));
+                Loop(stretch, ScaleTransform.ScaleXProperty, FireworkSeconds, offset, l => Math.Min(1, 0.15 + Life(l) * 3));
+                Loop(move, TranslateTransform.XProperty, FireworkSeconds, offset, l => centre.X + Math.Cos(angle) * Out(l));
+                Loop(move, TranslateTransform.YProperty, FireworkSeconds, offset, l => centre.Y + Math.Sin(angle) * Out(l) + height * 0.05 * Life(l) * Life(l));
+                Loop(ray, UIElement.OpacityProperty, FireworkSeconds, offset, l => 1 - Life(l) * Life(l));
             }
         }
     });
