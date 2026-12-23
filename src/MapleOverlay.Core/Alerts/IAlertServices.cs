@@ -223,8 +223,7 @@ public enum ScreenGlowPattern
     /// <summary>Slashes tear round the edges, again and again.</summary>
     ChaosClaws = 33,
 
-    /// <summary>One giant claw swipe rips right across, again and again.</summary>
-    ChaosRend = 34,
+    // Number 34 was Chaos rend, removed before release; it stays unused.
 
     /// <summary>Six slashes pile up in the middle, then burn out.</summary>
     ChaosBurst = 35,

@@ -167,5 +167,6 @@ public class ScreenEffectPresetsTests
     }
 
     [Fact]
-    public void The_ready_made_list_ships_with_the_build() => Assert.Empty(ScreenEffectPresets.LoadReadyMade());
+    public void The_ready_made_list_ships_with_the_build() =>
+        Assert.Equal(["Final Showdown", "Haunted", "Twinkle Twinkle"], ScreenEffectPresets.LoadReadyMade().Select(p => p.Name));
 }

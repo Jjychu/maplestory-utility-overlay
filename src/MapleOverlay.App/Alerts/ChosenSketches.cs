@@ -520,13 +520,6 @@ internal static partial class Sketches
         });
     }
 
-    private static void RendScreen(DrawingContext x, double h, double t, Paint c)
-    {
-        Rounds(t, 1.9, 1.9, (n, now, r) => ChaosSlash(
-            x, ScreenWidth / 2 + (r() - 0.5) * 120, h / 2 + (r() - 0.5) * 60,
-            (n % 2 != 0 ? 1 : -1) * (0.44 + r() * 0.14) + (n % 4 > 1 ? Math.PI : 0), 1420, 215, now * 0.8, n + 1, c));
-    }
-
     // ----- ravens and diamond dust -----
 
     private static void Raven(DrawingContext x, double z, double flap, Color body, Color rim)
@@ -765,14 +758,6 @@ internal static partial class Sketches
                 ChaosSlash(x, 0.5 + u, 0.5 + v, g + (r() - 0.5) * 0.14 + (i % 2 != 0 ? Math.PI : 0), 1.45, 0.2, now - i * 0.1, i + n, c);
             }
         });
-    }
-
-    /// <summary>One claw swipe rips corner to corner.</summary>
-    private static void RendIcon(DrawingContext x, double t, Paint c)
-    {
-        Halo(x, 1, 0.3, c, 0.5 + 0.4 * Math.Exp(-Wrap(t, 1.3) * 2.5));
-        Ring(x, 1, c, 1, 0.06);
-        Rounds(t, 1.3, 1.5, (n, now, r) => ChaosSlash(x, 0.5, 0.5, (n % 2 != 0 ? 1 : -1) * (0.7 + r() * 0.16), 1.72, 0.4, now, n + 1, c));
     }
 
     /// <summary>Draws a look made in cell units on a cell of side <paramref name="s"/>.</summary>

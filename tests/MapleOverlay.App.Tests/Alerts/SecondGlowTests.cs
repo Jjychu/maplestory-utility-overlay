@@ -120,6 +120,24 @@ public class SecondGlowTests
     }
 
     [Fact]
+    public void The_players_presets_are_listed_newest_first_above_the_ready_made_ones_and_only_they_can_be_managed()
+    {
+        StaThread.Run(() =>
+        {
+            var presets = new ScreenEffectPresets(new MapleOverlay.TestSupport.InMemorySettingsSection(), [new ScreenEffectPreset { Name = "Shipped" }]);
+            presets.Save("Older", new Glow());
+            presets.Save("Newer", new Glow());
+
+            var view = new ScreenGlowOptionsView(new Glow(), new Recent(), presets);
+            var manager = new PresetManagerDialog(presets, _ => { });
+
+            Assert.Equal(["Newer", "Older", "Shipped"], view.PresetNames);
+            Assert.Equal(["Newer", "Older"], manager.Rows.Children.Cast<DockPanel>().Select(row => row.Children.OfType<TextBlock>().Single().Text));
+            manager.Close();
+        });
+    }
+
+    [Fact]
     public void Dropping_the_first_layer_moves_another_into_its_place()
     {
         StaThread.Run(() =>

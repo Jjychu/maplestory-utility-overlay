@@ -425,16 +425,19 @@
                         </Grid>
                     </Border>
 
-                    <WrapPanel Margin="0,10,0,0">
+                    <!-- Remove stays at the bottom right, level with the others' last line when they wrap. -->
+                    <DockPanel x:Name="SkillButtons" Margin="0,10,0,0">
+                        <Button x:Name="RemoveButton" DockPanel.Dock="Right" VerticalAlignment="Bottom" Content="Remove"
+                                Style="{DynamicResource DangerButton}" Margin="6,0,0,4" Tag="{Binding}" Click="OnRemoveClick" />
+                        <WrapPanel>
                             <Button x:Name="UndoSkillButton" Content="Undo this skill's changes" Click="OnUndoSkillClick" Margin="0,0,6,4"
                                     ToolTipService.ShowOnDisabled="True"
                                     ToolTip="Puts this skill back to its settings as they were when you last clicked on it" />
                             <Button x:Name="UndoTabButton" Content="Undo" Margin="0,0,6,4" Click="OnUndoTabClick"
                                     ToolTipService.ShowOnDisabled="True" />
                             <Button x:Name="ResetTabButton" Content="Reset" Margin="0,0,6,4" Click="OnResetTabClick" />
-                            <Button x:Name="RemoveButton" Content="Remove" Style="{DynamicResource DangerButton}" Margin="0,0,0,4"
-                                    Tag="{Binding}" Click="OnRemoveClick" />
-                    </WrapPanel>
+                        </WrapPanel>
+                    </DockPanel>
                 </StackPanel>
             </Border>
         </DataTemplate>

@@ -75,8 +75,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private bool _filling;
 
     private readonly ScreenEffectPresets? _presets;
-    private readonly ComboBox _preset = new() { MinWidth = 160, Margin = new Thickness(0, 0, 6, 0) };
-    private readonly Button _presetMenu = new() { Content = "\u22ef", Margin = new Thickness(6, 0, 0, 0), ToolTip = "Update, rename or delete your presets" };
+    private readonly ComboBox _preset = new() { Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _presetMenu = new() { Content = "Manage\u2026", Margin = new Thickness(6, 0, 0, 0), ToolTip = "Save over, rename or delete your presets" };
 
     public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, ScreenEffectPresets? presets = null)
     {
@@ -347,9 +347,18 @@ internal sealed class ScreenGlowOptionsView : StackPanel
                 SavePreset(name);
             }
         };
-        _presetMenu.Click += (_, _) => OpenPresetMenu();
+        _presetMenu.Click += (_, _) => ManagePresets();
         FillPresets();
-        return Row("Preset", new WrapPanel { Children = { _preset, save, _presetMenu } }, null);
+        // One line that never wraps: the box takes the room left, whatever the length of the names in it.
+        var line = new Grid();
+        foreach (var (control, width) in new (FrameworkElement, GridLength)[]
+                 { (_preset, new(1, GridUnitType.Star)), (save, GridLength.Auto), (_presetMenu, GridLength.Auto) })
+        {
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            Grid.SetColumn(control, line.ColumnDefinitions.Count - 1);
+            line.Children.Add(control);
+        }
+        return Row("Preset", line, null);
     }
 
     /// <summary>Copies <paramref name="preset"/> into the choice and shows its first layer.</summary>
@@ -376,51 +385,17 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         AppDialog.Tell("Save screen effect preset", why);
     }
 
-    private void OpenPresetMenu()
+    private void ManagePresets()
     {
         CommitTyped();
-        var menu = new ContextMenu { PlacementTarget = _presetMenu, Placement = PlacementMode.Bottom };
-        foreach (var preset in _presets!.Own)
+        var dialog = new PresetManagerDialog(_presets!, SavePreset);
+        if (Window.GetWindow(this) is { IsVisible: true } owner)
         {
-            var name = preset.Name;
-            var item = new MenuItem { Header = new TextBlock { Text = name } }; // as text, so an underscore stays
-            item.Items.Add(Entry("Save these settings over it", () =>
-            {
-                if (AppDialog.Ask("Update preset", $"Replace the preset \"{name}\" with these settings?", "Replace", "Cancel"))
-                {
-                    SavePreset(name);
-                }
-            }));
-            item.Items.Add(Entry("Rename\u2026", () =>
-            {
-                if (NameDialog.Ask("Rename preset", name, ScreenEffectPreset.MaxNameLength) is { } renamed && !_presets.Rename(name, renamed))
-                {
-                    AppDialog.Tell("Rename preset", "Another preset has that name.");
-                }
-                FillPresets();
-            }));
-            item.Items.Add(Entry("Delete", () =>
-            {
-                if (AppDialog.Ask("Delete preset", $"Delete the preset \"{name}\"? Effects already set from it stay as they are.", "Delete", "Cancel", danger: true))
-                {
-                    _presets.Delete(name);
-                    FillPresets();
-                }
-            }));
-            menu.Items.Add(item);
+            dialog.Owner = owner;
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
         }
-        if (menu.Items.Count == 0)
-        {
-            menu.Items.Add(new MenuItem { Header = "No presets of your own yet", IsEnabled = false });
-        }
-        menu.IsOpen = true;
-
-        static MenuItem Entry(string text, Action run)
-        {
-            var entry = new MenuItem { Header = text };
-            entry.Click += (_, _) => run();
-            return entry;
-        }
+        dialog.ShowDialog();
+        FillPresets();
     }
 
     private void FillPresets()
@@ -432,7 +407,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         var filling = _filling;
         _filling = true;
         _preset.Items.Clear();
-        foreach (var preset in _presets.ReadyMade.Concat(_presets.Own))
+        foreach (var preset in _presets.Own.Reverse().Concat(_presets.ReadyMade)) // the player's own first, newest on top
         {
             _preset.Items.Add(new ComboBoxItem { Content = new TextBlock { Text = preset.Name }, Tag = preset });
         }
@@ -440,6 +415,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         SelectPreset();
         _filling = filling;
     }
+
+    internal IReadOnlyList<string> PresetNames => [.. _preset.Items.OfType<ComboBoxItem>().Select(i => ((ScreenEffectPreset)i.Tag).Name)];
 
     // The box names the preset the settings match, and nothing once they differ from every one.
     private void SelectPreset() => _preset.SelectedItem =

@@ -93,8 +93,7 @@ public enum GlowStyle
     /// <summary>Six slashes tear across the icon, then clear.</summary>
     ChaosBurst = 26,
 
-    /// <summary>One claw swipe rips corner to corner.</summary>
-    ChaosRend = 27,
+    // Number 27 was Chaos rend, removed before release; it stays unused.
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -127,7 +126,6 @@ public static class GlowStyles
         (GlowStyle.ClashingSteel, "Clashing steel"),
         (GlowStyle.Vortex, "Vortex"),
         (GlowStyle.ChaosBurst, "Chaos burst"),
-        (GlowStyle.ChaosRend, "Chaos rend"),
     ];
 
     /// <summary>The label for <paramref name="style"/>.</summary>

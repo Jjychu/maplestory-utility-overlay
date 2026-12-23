@@ -64,7 +64,6 @@ internal static partial class Sketches
             ScreenGlowPattern.BambooGrove => (x, h, t) => BambooScreen(x, h, Clamp(t / 1.1), c),
             ScreenGlowPattern.GildedDeco => (x, h, t) => DecoScreen(x, h, Clamp(t / 0.9), c),
             ScreenGlowPattern.ChaosClaws => (x, h, t) => ChaosScreen(x, h, t, c),
-            ScreenGlowPattern.ChaosRend => (x, h, t) => RendScreen(x, h, t, c),
             ScreenGlowPattern.ChaosBurst => (x, h, t) => BurstScreen(x, h, t, c),
             ScreenGlowPattern.DiamondDust => (x, h, t) => DustScreen(x, h, t, c),
             ScreenGlowPattern.RavenFlock => (x, h, t) => RavenScreen(x, h, t, c),
@@ -97,7 +96,6 @@ internal static partial class Sketches
             GlowStyle.ClashingSteel => InCells(cell, (x, t) => ClashIcon(x, t, c)),
             GlowStyle.Vortex => InCells(cell, (x, t) => VortexIcon(x, t, c)),
             GlowStyle.ChaosBurst => InCells(cell, (x, t) => BurstIcon(x, t, c)),
-            GlowStyle.ChaosRend => InCells(cell, (x, t) => RendIcon(x, t, c)),
             _ => throw new ArgumentOutOfRangeException(nameof(style)),
         };
         double? settle = style switch { GlowStyle.BladeCuts => 0.5, GlowStyle.Constellation => 0.6, _ => null };

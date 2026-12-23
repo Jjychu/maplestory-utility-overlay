@@ -41,7 +41,6 @@ public class SketchLookTests
     [InlineData(GlowStyle.ClashingSteel)]
     [InlineData(GlowStyle.Vortex)]
     [InlineData(GlowStyle.ChaosBurst)]
-    [InlineData(GlowStyle.ChaosRend)]
     public void Each_drawn_icon_look_paints_round_the_cell(GlowStyle style)
     {
         StaThread.Run(() =>

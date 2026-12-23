@@ -43,7 +43,7 @@ internal static class GlowLayout
 
     /// <summary>The styles whose slashes, sparks or shards fly further out (<see cref="Sketches.ReachShare"/> of the cell).</summary>
     public static bool ReachesOut(GlowStyle style) => style is GlowStyle.FrozenOver or GlowStyle.ClashingSteel or GlowStyle.Vortex
-        or GlowStyle.ChaosBurst or GlowStyle.ChaosRend;
+        or GlowStyle.ChaosBurst;
 
     public const int MaxReachSpread = 96;
 
@@ -582,7 +582,7 @@ internal sealed class FlashService : IFlashService
         GlowStyle.FallingPetals => GlowVisuals.BuildFallingPetals(color, glow, target, scale, speed),
         GlowStyle.Butterfly => GlowVisuals.BuildButterfly(color, glow, target, scale, speed),
         GlowStyle.BladeCuts or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.BladeFlurry or GlowStyle.SpeedLines
-            or GlowStyle.FrozenOver or GlowStyle.ClashingSteel or GlowStyle.Vortex or GlowStyle.ChaosBurst or GlowStyle.ChaosRend
+            or GlowStyle.FrozenOver or GlowStyle.ClashingSteel or GlowStyle.Vortex or GlowStyle.ChaosBurst
             => Sketches.Icon(style, color, target.Width / scale, glow.Spread / scale, speed),
         _ => BuildGlow(color, glow, scale),
     };
