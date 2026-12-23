@@ -428,15 +428,19 @@
                                                 <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
                                                 <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
                                                 <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
+                                                <ComboBoxItem Content="Ramp down" Tag="{x:Static ca:ScreenGlowMotion.RampDown}" />
                                                 <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
                                                 <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
                                             </ComboBox>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long it takes to reach full strength">
+                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long the ramp takes">
                                                 <StackPanel.Style>
                                                     <Style TargetType="StackPanel">
                                                         <Setter Property="Visibility" Value="Collapsed" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding BorderMotion}" Value="{x:Static ca:ScreenGlowMotion.Ramp}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding BorderMotion}" Value="{x:Static ca:ScreenGlowMotion.RampDown}">
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
@@ -512,15 +516,19 @@
                                             <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
                                             <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
                                             <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
+                                            <ComboBoxItem Content="Ramp down" Tag="{x:Static ca:ScreenGlowMotion.RampDown}" />
                                             <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
                                             <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
                                         </ComboBox>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long it takes to reach full strength">
+                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long the ramp takes">
                                                 <StackPanel.Style>
                                                     <Style TargetType="StackPanel">
                                                         <Setter Property="Visibility" Value="Collapsed" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding BorderMotion}" Value="{x:Static ca:ScreenGlowMotion.Ramp}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding BorderMotion}" Value="{x:Static ca:ScreenGlowMotion.RampDown}">
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
                                                         </Style.Triggers>

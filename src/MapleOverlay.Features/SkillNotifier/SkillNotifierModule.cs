@@ -677,7 +677,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity,
             TimeSpan.FromMilliseconds(look.BorderMilliseconds),
             new ScreenGlowLook(look.BorderPattern, look.BorderMotion, false, !look.BorderFade, look.BorderFadeMilliseconds, false,
-                look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
+                ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
         _borderSkill = skill.Id;
     }
 
@@ -856,7 +856,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                         : TimeSpan.FromMilliseconds(look.BorderMilliseconds);
                     _glows.FlashBorder(
                         evt.Timestamp, AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
-                        new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, look.BorderMotion == ScreenGlowMotion.Ramp ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
+                        new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
                     _borderSkill = skill.Id; // stopped by a use, a pause and the rest, whatever the ready alert does with it
                     if (carry)
                     {
@@ -1122,7 +1122,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var hold = timestamp is not null;
             var borderColor = AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow);
             var borderFor = TimeSpan.FromMilliseconds(skill.BorderMilliseconds);
-            var borderLook = new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, skill.BorderMotion == ScreenGlowMotion.Ramp ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0);
+            var borderLook = new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, ScreenGlowMotions.IsRamp(skill.BorderMotion) ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0);
             if (timestamp is { } now)
             {
                 _glows.FlashBorder(now, borderColor, skill.BorderIntensity, borderFor, borderLook);

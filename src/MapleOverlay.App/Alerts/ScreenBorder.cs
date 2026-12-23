@@ -547,6 +547,9 @@ internal static class ScreenBorder
     internal static double WanderLevel(double seconds, (double A, double B) phases) =>
         Math.Clamp(0.55 + 0.35 * Math.Sin(seconds * 1.3 + phases.A) + 0.1 * Math.Sin(seconds * 3.7 + phases.B), 0.1, 1);
 
+    /// <summary>The share of full strength Ramp up starts from and Ramp down ends at.</summary>
+    public const double RampLow = 0.15;
+
     /// <summary>The share of full strength a pulse dips to.</summary>
     public const double PulseLow = 0.25;
 
@@ -585,13 +588,25 @@ internal static class ScreenBorder
         At(TimeSpan.Zero, 0);
         if (look.Motion == ScreenGlowMotion.Ramp)
         {
-            At(fadeIn, intensity * 0.15);
+            At(fadeIn, intensity * RampLow);
             if (look.RampMilliseconds is { } rampMs && fadeIn + TimeSpan.FromMilliseconds(rampMs) is var rampEnd && rampEnd < holdUntil)
             {
                 At(rampEnd, intensity); // up to full in the time chosen, then held
             }
             At(holdUntil, intensity);
             End(intensity);
+            return animation;
+        }
+        if (look.Motion == ScreenGlowMotion.RampDown)
+        {
+            At(fadeIn, intensity);
+            var low = intensity * RampLow;
+            if (look.RampMilliseconds is { } rampMs && fadeIn + TimeSpan.FromMilliseconds(rampMs) is var rampEnd && rampEnd < holdUntil)
+            {
+                At(rampEnd, low); // down to faint in the time chosen, then held there
+            }
+            At(holdUntil, low);
+            End(low);
             return animation;
         }
         // The repeating motions: a period and its (offset in the period, share of the peak) points.

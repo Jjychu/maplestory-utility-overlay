@@ -85,7 +85,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         test.Click += (_, _) => alerts?.Flash.FlashBorder(
             AlertColor.ParseOr(_settings.ScreenGlowColor, AlertColor.DefaultGlow), _settings.ScreenGlowIntensity,
             TimeSpan.FromMilliseconds(_settings.ScreenGlowMilliseconds),
-            new ScreenGlowLook(_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, FadeMilliseconds: _settings.ScreenGlowFadeMilliseconds, RampMilliseconds: _settings.ScreenGlowMotion == ScreenGlowMotion.Ramp ? _settings.ScreenGlowRampMilliseconds : null, Speed: _settings.ScreenGlowMotionSpeed / 100.0));
+            new ScreenGlowLook(_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, FadeMilliseconds: _settings.ScreenGlowFadeMilliseconds, RampMilliseconds: ScreenGlowMotions.IsRamp(_settings.ScreenGlowMotion) ? _settings.ScreenGlowRampMilliseconds : null, Speed: _settings.ScreenGlowMotionSpeed / 100.0));
         DockPanel.SetDock(test, Dock.Right);
         Header = new DockPanel
         {
@@ -109,7 +109,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
                 _settings.ScreenGlowPattern = chosen;
             }
         };
-        foreach (var motion in Enum.GetValues<ScreenGlowMotion>())
+        foreach (var motion in ScreenGlowNames.Motions)
         {
             _motion.Items.Add(new ComboBoxItem { Content = MotionName(motion), Tag = motion });
         }
@@ -120,7 +120,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
                 _settings.ScreenGlowMotion = chosen;
             }
         };
-        _motion.ToolTip = "How its strength moves: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
+        _motion.ToolTip = "How its strength moves: holding steady, breathing, beating, swelling and snapping, wandering, building up or dying down.";
         _speed.ToolTip = "How fast the motion repeats.";
         // Applied once the slider rests: every step would rewrite the settings file and redraw the skill bar.
         var applySpeed = new DelayedRedraw(() => _settings.ScreenGlowMotionSpeed = (int)_speed.Value);
@@ -133,9 +133,9 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             }
         };
         rows.Children.Add(Row("Pattern", _pattern, null, ScreenGlowSetting.Look, applyToAll));
-        _ramp.ToolTip = "How long it takes to reach full strength.";
+        _ramp.ToolTip = "How long the ramp takes.";
         _ramp.Rested(() => _settings.ScreenGlowRampMilliseconds = (int)_ramp.Value, () => _filling, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
-        // The slider for the chosen motion sits to the right of the motion box: its speed, or for Ramp up the time it takes.
+        // The slider for the chosen motion sits to the right of the motion box: its speed, or for the ramps the time they take.
         _motion.Width = 120;
         (_speed.Width, _ramp.Width) = (60, 60);
         (_speedText.Width, _rampText.Width) = (40, 40);
@@ -213,6 +213,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         ScreenGlowMotion.Pulse => "Pulse",
         ScreenGlowMotion.Heartbeat => "Heartbeat",
         ScreenGlowMotion.Ramp => "Ramp up",
+        ScreenGlowMotion.RampDown => "Ramp down",
         ScreenGlowMotion.Swell => "Swell and snap",
         ScreenGlowMotion.Wander => "Wander",
         _ => "Steady",
@@ -242,7 +243,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         if (_speedBox is not null && _rampBox is not null)
         {
             _speedBox.Visibility = ScreenGlowMotions.Repeats(_settings.ScreenGlowMotion) ? Visibility.Visible : Visibility.Collapsed;
-            _rampBox.Visibility = _settings.ScreenGlowMotion == ScreenGlowMotion.Ramp ? Visibility.Visible : Visibility.Collapsed;
+            _rampBox.Visibility = ScreenGlowMotions.IsRamp(_settings.ScreenGlowMotion) ? Visibility.Visible : Visibility.Collapsed;
         }
         _fade.Value = _settings.ScreenGlowFadeMilliseconds;
         (_inBurst.IsChecked, _inMiniBurst.IsChecked) = (_settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst);

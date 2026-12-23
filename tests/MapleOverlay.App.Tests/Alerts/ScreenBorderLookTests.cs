@@ -154,6 +154,20 @@ public class ScreenBorderLookTests
     }
 
     [Fact]
+    public void A_ramp_down_starts_at_full_strength_drops_in_the_time_chosen_and_then_holds_faint()
+    {
+        var frames = Frames(ScreenBorder.Animation(
+            1, TimeSpan.FromSeconds(20), new ScreenGlowLook(Motion: ScreenGlowMotion.RampDown, Hold: true, RampMilliseconds: 3000)));
+        var held = frames.Where(f => f.At > TimeSpan.Zero && f.At < TimeSpan.FromSeconds(19)).ToList();
+
+        Assert.Equal(held.Select(f => f.Value).OrderDescending(), held.Select(f => f.Value));
+        Assert.True(held[0].Value >= 0.99);
+        var faint = held.First(f => f.Value <= ScreenBorder.RampLow + 0.001).At;
+        Assert.InRange(faint.TotalSeconds, 3, 3.5);
+        Assert.Equal(0, frames[^1].Value);
+    }
+
+    [Fact]
     public void A_heartbeat_beats_twice_per_period_then_rests()
     {
         var frames = Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(1.3), new ScreenGlowLook(Motion: ScreenGlowMotion.Heartbeat, Hold: true)));

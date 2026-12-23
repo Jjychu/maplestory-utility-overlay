@@ -22,7 +22,7 @@ public interface IScreenGlowChoice : IGlowColorChoice
     /// <summary>How fast the repeating motions go, in percent of normal.</summary>
     int MotionSpeed { get; set; }
 
-    /// <summary>For the ramp motion: how long it takes to reach full strength, in ms.</summary>
+    /// <summary>For the ramp motions: how long the climb or the drop takes, in ms.</summary>
     int RampMilliseconds { get; set; }
 }
 
@@ -50,7 +50,7 @@ public static class ScreenGlowLimits
         ArgumentNullException.ThrowIfNull(choice);
         return new ScreenGlowLook(
             choice.Pattern, choice.Motion, Hold: false, NoFade: choice.FadeMilliseconds <= 0, FadeMilliseconds: choice.FadeMilliseconds,
-            RampMilliseconds: choice.Motion == ScreenGlowMotion.Ramp ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0);
+            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0);
     }
 
     /// <summary>Shows the screen glow <paramref name="choice"/> describes (the settings pages' Test button, and the alert itself).</summary>
@@ -186,6 +186,7 @@ public static class ScreenGlowNames
         ScreenGlowMotion.Pulse => "Pulse",
         ScreenGlowMotion.Heartbeat => "Heartbeat",
         ScreenGlowMotion.Ramp => "Ramp up",
+        ScreenGlowMotion.RampDown => "Ramp down",
         ScreenGlowMotion.Swell => "Swell and snap",
         ScreenGlowMotion.Wander => "Wander",
         _ => "Steady",
@@ -193,5 +194,5 @@ public static class ScreenGlowNames
 
     /// <summary>The motions the pages offer, in order (the removed numbers are left out).</summary>
     public static IReadOnlyList<ScreenGlowMotion> Motions { get; } =
-        [ScreenGlowMotion.Steady, ScreenGlowMotion.Pulse, ScreenGlowMotion.Heartbeat, ScreenGlowMotion.Ramp, ScreenGlowMotion.Swell, ScreenGlowMotion.Wander];
+        [ScreenGlowMotion.Steady, ScreenGlowMotion.Pulse, ScreenGlowMotion.Heartbeat, ScreenGlowMotion.Ramp, ScreenGlowMotion.RampDown, ScreenGlowMotion.Swell, ScreenGlowMotion.Wander];
 }

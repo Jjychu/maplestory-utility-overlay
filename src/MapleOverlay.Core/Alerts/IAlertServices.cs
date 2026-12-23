@@ -184,11 +184,17 @@ public enum ScreenGlowMotion
 
     /// <summary>Drifts in strength slowly and irregularly, differently each time it starts. Added last so saved numbers keep their meaning.</summary>
     Wander = 6,
+
+    /// <summary>Starts at full strength and gets fainter: <see cref="Ramp"/> backwards. Added last so saved numbers keep their meaning.</summary>
+    RampDown = 7,
 }
 
 /// <summary>What the motions do, for the settings pages.</summary>
 public static class ScreenGlowMotions
 {
+    /// <summary>Ramp up or ramp down, so it has a ramp time.</summary>
+    public static bool IsRamp(ScreenGlowMotion motion) => motion is ScreenGlowMotion.Ramp or ScreenGlowMotion.RampDown;
+
     /// <summary>The motion repeats (pulse, heartbeat, swell and snap, wander), so it has a speed; steady and ramp up do not.</summary>
     public static bool Repeats(ScreenGlowMotion motion) =>
         motion is ScreenGlowMotion.Pulse or ScreenGlowMotion.Heartbeat or ScreenGlowMotion.Swell or ScreenGlowMotion.Wander;
@@ -201,7 +207,7 @@ public static class ScreenGlowMotions
 /// <param name="Hold">Stays at full strength until it is cancelled (a glow until used), the length being its safety limit.</param>
 /// <param name="FadeMilliseconds">How long it takes to fade out at the end or when cancelled; 0 is gone at once; unset (the default) the original fade.</param>
 /// <param name="Layer">Show it over the screen glow already showing instead of replacing it, so both are on screen (cancelling ends both).</param>
-/// <param name="RampMilliseconds">For the ramp motion: how long it takes to climb to full strength; unset, it climbs over the whole glow.</param>
+/// <param name="RampMilliseconds">For the ramp motions: how long the climb to full strength (or the drop from it) takes; unset, it runs over the whole glow.</param>
 /// <param name="Speed">How fast the repeating motions go, as a multiple of their normal speed (1 is normal); the glow's length and fade are unaffected.</param>
 /// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
 public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1);

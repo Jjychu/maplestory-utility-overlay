@@ -43,6 +43,9 @@ public class ScreenGlowOptionsTests
 
         glow.Motion = ScreenGlowMotion.Ramp;
         Assert.Equal(2000, ScreenGlowLimits.LookOf(glow).RampMilliseconds);
+
+        glow.Motion = ScreenGlowMotion.RampDown;
+        Assert.Equal(2000, ScreenGlowLimits.LookOf(glow).RampMilliseconds);
     }
 
     [Fact]

@@ -7,7 +7,7 @@ using Orientation = System.Windows.Controls.Orientation;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// One thing's own screen glow: pattern, motion (with its speed, or for Ramp up the time it takes), colour, strength,
+/// One thing's own screen glow: pattern, motion (with its speed, or for the ramps the time they take), colour, strength,
 /// max duration and fade. The same controls and words on every page that has a screen glow.
 /// </summary>
 internal sealed class ScreenGlowOptionsView : StackPanel
@@ -169,6 +169,6 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Show(_ramp, _choice.RampMilliseconds, _rampText, $"{_choice.RampMilliseconds / 1000.0:0.0} s");
         _filling = false;
         _speedBox.Visibility = ScreenGlowMotions.Repeats(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
-        _rampBox.Visibility = _choice.Motion == ScreenGlowMotion.Ramp ? Visibility.Visible : Visibility.Collapsed;
+        _rampBox.Visibility = ScreenGlowMotions.IsRamp(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
     }
 }

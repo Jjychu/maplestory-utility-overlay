@@ -85,7 +85,7 @@ public class ScreenBorderTests
 
         foreach (var (motion, repeats) in new[]
         {
-            (ScreenGlowMotion.Steady, false), (ScreenGlowMotion.Ramp, false), (ScreenGlowMotion.Pulse, true),
+            (ScreenGlowMotion.Steady, false), (ScreenGlowMotion.Ramp, false), (ScreenGlowMotion.RampDown, false), (ScreenGlowMotion.Pulse, true),
             (ScreenGlowMotion.Heartbeat, true), (ScreenGlowMotion.Swell, true), (ScreenGlowMotion.Wander, true),
         })
         {
@@ -105,6 +105,7 @@ public class ScreenBorderTests
 
         Assert.Equal(4, (int)ScreenGlowMotion.Ramp);
         Assert.Equal(2, (int)ScreenGlowMotion.Heartbeat);
+        Assert.Equal(7, (int)ScreenGlowMotion.RampDown);
         Assert.False(Enum.IsDefined((ScreenGlowMotion)3));
     }
 
