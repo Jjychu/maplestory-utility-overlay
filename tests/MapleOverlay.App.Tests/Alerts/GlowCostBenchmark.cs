@@ -39,7 +39,11 @@ public class GlowCostBenchmark(ITestOutputHelper output)
     private static readonly TimeSpan Long = TimeSpan.FromMinutes(1);
 
     /// <summary>Something to show and measure: <paramref name="Show"/> puts it up and returns how to take it down.</summary>
-    private sealed record Scene(string Name, Func<Action> Show, string? StartPart = null);
+    private sealed record Scene(string Name, Func<Action> Show, string? StartPart = null)
+    {
+        public int Settle { get; init; } = SettleMilliseconds;
+        public int Length { get; init; } = MeasureMilliseconds;
+    }
 
     /// <summary>The glows as the app shows them.</summary>
     [Fact]
@@ -70,6 +74,13 @@ public class GlowCostBenchmark(ITestOutputHelper output)
         scenes.Add(ScreenGlow(flash, ScreenGlowPattern.SparkleEdge, ScreenGlowMotion.Pulse));
         return scenes;
     });
+
+    /// <summary>The first moments of a Radiate glow, with its white flash, clearing tint and ring fading in.</summary>
+    [Fact]
+    public void Openings() => Run((flash, _) =>
+    [
+        .. new[] { 1, 4 }.Select(count => Cells(flash, GlowStyle.Radiate, count)).Select(s => s with { Name = s.Name + ", opening", Settle = 0, Length = 800 }),
+    ]);
 
     /// <summary>What the cost follows: the window's area and the frame rate, changed separately, drawn by the graphics card and by the CPU.</summary>
     [Fact]
@@ -223,8 +234,11 @@ public class GlowCostBenchmark(ITestOutputHelper output)
                     {
                         PerfProbe.Drain();
                         var stop = scene.Show();
-                        meter.Pump(SettleMilliseconds);
-                        results[scene.Name].Add(meter.Measure(MeasureMilliseconds));
+                        if (scene.Settle > 0)
+                        {
+                            meter.Pump(scene.Settle);
+                        }
+                        results[scene.Name].Add(meter.Measure(scene.Length));
                         stop();
                         meter.Pump(150);
                         if (PerfProbe.Drain().FirstOrDefault(p => p.Part == scene.StartPart) is { Count: > 0 } start)

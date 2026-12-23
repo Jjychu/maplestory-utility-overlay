@@ -234,13 +234,13 @@ internal static class GlowVisuals
         Place(canvas, tint, m, m);
         var tintBegin = TimeSpan.FromMilliseconds(80);
         var tintLength = TimeSpan.FromMilliseconds(700);
-        clear.BeginAnimation(GradientStop.OffsetProperty, new DoubleAnimation(-0.3, 1, tintLength) { BeginTime = tintBegin });
-        tinted.BeginAnimation(GradientStop.OffsetProperty, new DoubleAnimation(0, 1.3, tintLength) { BeginTime = tintBegin });
+        clear.BeginAnimation(GradientStop.OffsetProperty, Once(-0.3, 1, tintLength, tintBegin));
+        tinted.BeginAnimation(GradientStop.OffsetProperty, Once(0, 1.3, tintLength, tintBegin));
 
         // The white flash on top of the tint.
         var flash = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(ring * 1.5), Background = Brushes.White };
         Place(canvas, flash, m, m);
-        flash.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.9, 0, TimeSpan.FromMilliseconds(220)));
+        flash.BeginAnimation(UIElement.OpacityProperty, Once(0.9, 0, TimeSpan.FromMilliseconds(220)));
 
         // The crisp bright border hugging the cell.
         var border = new Border
@@ -254,8 +254,16 @@ internal static class GlowVisuals
         };
         var rim = Drawn(border, m - ring, m - ring, glow, scale);
         canvas.Children.Add(rim);
-        rim.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
+        rim.BeginAnimation(UIElement.OpacityProperty, Once(0, 1, TimeSpan.FromMilliseconds(120)));
         return canvas;
+    }
+
+    /// <summary>A change that runs once, redrawn no more often than the looping ones: without a limit it follows the monitor, 164 times a second on a fast one.</summary>
+    private static DoubleAnimation Once(double from, double to, TimeSpan length, TimeSpan begin = default)
+    {
+        var animation = new DoubleAnimation(from, to, length) { BeginTime = begin };
+        Timeline.SetDesiredFrameRate(animation, AlertAnimations.FrameRate);
+        return animation;
     }
 
     /// <summary>
