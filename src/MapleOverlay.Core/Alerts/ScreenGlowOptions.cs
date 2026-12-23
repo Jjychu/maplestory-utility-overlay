@@ -58,7 +58,7 @@ public static class ScreenGlowLimits
 
     /// <summary>The patterns that build up on the screen, so they can either stay there or start over.</summary>
     public static bool CanRepeat(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms
-        or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.Frost;
+        or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation;
 
     /// <summary>The look to hand the flash service for <paramref name="choice"/>.</summary>
     public static ScreenGlowLook LookOf(IScreenGlowChoice choice)
@@ -216,8 +216,6 @@ public static class ScreenGlowNames
         ScreenGlowPattern.BladeCuts => "Blade cuts",
         ScreenGlowPattern.Constellation => "Constellation",
         ScreenGlowPattern.ConstellationDrift => "Constellation drift",
-        ScreenGlowPattern.Frost => "Frost",
-        ScreenGlowPattern.SilkRibbon => "Silk ribbon",
         ScreenGlowPattern.Bloom => "Bloom",
         ScreenGlowPattern.Sandstorm => "Sandstorm",
         ScreenGlowPattern.PetalGust => "Petal gust",

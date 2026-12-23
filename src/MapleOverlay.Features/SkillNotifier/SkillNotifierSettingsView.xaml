@@ -425,8 +425,6 @@
                                                 <ComboBoxItem Content="Blade cuts" Tag="{x:Static ca:ScreenGlowPattern.BladeCuts}" />
                                                 <ComboBoxItem Content="Constellation" Tag="{x:Static ca:ScreenGlowPattern.Constellation}" />
                                                 <ComboBoxItem Content="Constellation drift" Tag="{x:Static ca:ScreenGlowPattern.ConstellationDrift}" />
-                                                <ComboBoxItem Content="Frost" Tag="{x:Static ca:ScreenGlowPattern.Frost}" />
-                                                <ComboBoxItem Content="Silk ribbon" Tag="{x:Static ca:ScreenGlowPattern.SilkRibbon}" />
                                                 <ComboBoxItem Content="Bloom" Tag="{x:Static ca:ScreenGlowPattern.Bloom}" />
                                                 <ComboBoxItem Content="Sandstorm" Tag="{x:Static ca:ScreenGlowPattern.Sandstorm}" />
                                                 <ComboBoxItem Content="Petal gust" Tag="{x:Static ca:ScreenGlowPattern.PetalGust}" />
@@ -467,9 +465,6 @@
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Constellation}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Frost}">
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
@@ -570,8 +565,6 @@
                                             <ComboBoxItem Content="Blade cuts" Tag="{x:Static ca:ScreenGlowPattern.BladeCuts}" />
                                             <ComboBoxItem Content="Constellation" Tag="{x:Static ca:ScreenGlowPattern.Constellation}" />
                                             <ComboBoxItem Content="Constellation drift" Tag="{x:Static ca:ScreenGlowPattern.ConstellationDrift}" />
-                                            <ComboBoxItem Content="Frost" Tag="{x:Static ca:ScreenGlowPattern.Frost}" />
-                                            <ComboBoxItem Content="Silk ribbon" Tag="{x:Static ca:ScreenGlowPattern.SilkRibbon}" />
                                             <ComboBoxItem Content="Bloom" Tag="{x:Static ca:ScreenGlowPattern.Bloom}" />
                                             <ComboBoxItem Content="Sandstorm" Tag="{x:Static ca:ScreenGlowPattern.Sandstorm}" />
                                             <ComboBoxItem Content="Petal gust" Tag="{x:Static ca:ScreenGlowPattern.PetalGust}" />
@@ -612,9 +605,6 @@
                                                             <Setter Property="Visibility" Value="Visible" />
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Constellation}">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Frost}">
                                                             <Setter Property="Visibility" Value="Visible" />
                                                         </DataTrigger>
                                                     </Style.Triggers>

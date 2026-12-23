@@ -38,7 +38,6 @@ internal static class Sketches
     {
         ScreenGlowPattern.BladeCuts => 0.6,
         ScreenGlowPattern.Constellation => 0.9,
-        ScreenGlowPattern.Frost => 0.9,
         _ => null,
     };
 
@@ -51,8 +50,6 @@ internal static class Sketches
             ScreenGlowPattern.BladeCuts => (x, h, t) => CutScreen(x, h, t / 0.6, c),
             ScreenGlowPattern.Constellation => (x, h, t) => ConstellationScreen(x, h, t / 0.9, c),
             ScreenGlowPattern.ConstellationDrift => (x, h, t) => DriftScreen(x, h, t, c),
-            ScreenGlowPattern.Frost => FrostScreen(c),
-            ScreenGlowPattern.SilkRibbon => (x, h, t) => RibbonScreen(x, h, t, c),
             ScreenGlowPattern.Bloom => (x, h, t) => BloomScreen(x, h, t, c),
             ScreenGlowPattern.Sandstorm => SandScreen(c),
             ScreenGlowPattern.PetalGust => (x, h, t) => PetalGustScreen(x, h, t, c),
@@ -155,30 +152,6 @@ internal static class Sketches
         if (d < w) return (x0 + w - d, y0 + h, Tau / 2);
         d -= w;
         return (x0, y0 + h - d, -Tau / 4);
-    }
-
-    /// <summary>A point and outward angle on a box with rounded corners.</summary>
-    private static (double X, double Y, double Angle) Rounded(double d, double x0, double y0, double w, double h, double r)
-    {
-        double a = w - 2 * r, b = h - 2 * r, q = r * Tau / 4;
-        var v = Wrap(d, 1) * (2 * (a + b) + 4 * q);
-        ReadOnlySpan<(double Length, double X, double Y, double Tx, double Ty, double Angle)> sides =
-        [
-            (a, x0 + r, y0, 1, 0, -Tau / 4), (b, x0 + w, y0 + r, 0, 1, 0), (a, x0 + w - r, y0 + h, -1, 0, Tau / 4), (b, x0, y0 + h - r, 0, -1, Tau / 2),
-        ];
-        foreach (var (length, cx, cy, tx, ty, g) in sides)
-        {
-            if (v <= length) return (cx + tx * v, cy + ty * v, g);
-            v -= length;
-            if (v <= q)
-            {
-                var turn = g + v / r;
-                double ex = cx + tx * length - Math.Cos(g) * r, ey = cy + ty * length - Math.Sin(g) * r;
-                return (ex + Math.Cos(turn) * r, ey + Math.Sin(turn) * r, turn);
-            }
-            v -= q;
-        }
-        return (x0 + r, y0, -Tau / 4);
     }
 
     /// <summary>A soft wash of the colour in from all four edges.</summary>
@@ -442,107 +415,6 @@ internal static class Sketches
             stars[i] = (a, b, r * (0.85 + 0.3 * Math.Sin(t * 5 + i * 1.9)));
         }
         StarMap(x, stars, Clamp(t / 0.6), s * 0.045, c);
-    }
-
-    // ----- frost -----
-
-    private readonly record struct Ice(Point From, Point To, double When, double Thick);
-
-    private static List<Ice> Frost(double h)
-    {
-        var r = Rng(9);
-        var ice = new List<Ice>();
-        void Grow(double a, double b, double angle, double length, double when, double thick, int deep)
-        {
-            // The finest twigs are a few pixels long, so two pieces draw them as well as six.
-            var steps = deep < 2 ? 6 : 2;
-            double px = a, py = b;
-            for (var i = 0; i < steps; i++)
-            {
-                double q = length / steps, nx = px + Math.Cos(angle) * q, ny = py + Math.Sin(angle) * q;
-                var at = when + (double)i / steps * (deep > 0 ? 0.22 : 0.5);
-                ice.Add(new Ice(new Point(px, py), new Point(nx, ny), at, thick * (1 - (double)i / steps * 0.85)));
-                if (deep < 2 && i > 0)
-                {
-                    foreach (var d in new[] { 1, -1 })
-                    {
-                        Grow(nx, ny, angle + d * Tau / 6, length * (deep > 0 ? 0.3 : 0.2) * (1 - (double)i / steps * 0.75) * (0.6 + r() * 0.8), at + 0.05, thick * 0.6, deep + 1);
-                    }
-                }
-                (px, py) = (nx, ny);
-            }
-        }
-        for (var i = 0; i < 120; i++)
-        {
-            var (a, b, heading) = Around((i + r() * 0.7) / 120, 0, 0, ScreenWidth, h);
-            var corner = Math.Abs(a / ScreenWidth - 0.5) * 2 * Math.Abs(b / h - 0.5) * 2;
-            var angle = heading + Tau / 4 + (r() - 0.5) * 1.5;
-            Grow(a, b, angle, 170 * (0.22 + 0.8 * Math.Pow(corner, 3) + r() * 0.4), 0, 1, 0);
-        }
-        return ice;
-    }
-
-    private static Action<DrawingContext, double, double> FrostScreen(Paint c)
-    {
-        List<Ice>? ice = null;
-        var builtFor = 0.0;
-        return (x, h, t) =>
-        {
-            if (ice is null || builtFor != h)
-            {
-                (ice, builtFor) = (Frost(h), h);
-            }
-            var p = t / 0.9;
-            var upTo = p < 1 ? p : 2;
-            Wash(x, h, c, 0.85 * Clamp(upTo * 2), 0.16);
-            var sizes = new[] { 1, 0.6, 0.36 };
-            var layers = sizes.Select(_ => new StreamGeometry()).ToArray();
-            var open = layers.Select(g => g.Open()).ToArray();
-            foreach (var piece in ice)
-            {
-                if (piece.When > upTo) continue;
-                var size = piece.Thick > 0.8 ? 0 : piece.Thick > 0.45 ? 1 : 2;
-                open[size].BeginFigure(piece.From, isFilled: false, isClosed: false);
-                open[size].LineTo(piece.To, isStroked: true, isSmoothJoin: false);
-            }
-            foreach (var each in open)
-            {
-                each.Close();
-            }
-            foreach (var (light, alpha, wide) in new[] { (0.0, 0.4, 2.6), (0.7, 0.95, 1.0) })
-            {
-                for (var i = 0; i < sizes.Length; i++)
-                {
-                    x.DrawGeometry(null, Line(c[alpha, light], 2.6 * sizes[i] * wide, PenLineCap.Round), layers[i]);
-                }
-            }
-        };
-    }
-
-    // ----- silk ribbon -----
-
-    private static void RibbonScreen(DrawingContext x, double h, double t, Paint c)
-    {
-        Wash(x, h, c, 0.65);
-        const double wide = 17;
-        const int n = 360;
-        (Point Outer, Point Inner, double Turn) At(int i)
-        {
-            var d = (double)i / n;
-            var (a, b, g) = Rounded(d, 30, 30, ScreenWidth - 60, h - 60, 60);
-            double o = 11 * Math.Sin(d * Tau * 9 - t * 1.6), w = wide * Math.Sin(d * Tau * 11 + t * 1.1);
-            return (new Point(a + Math.Cos(g) * (o - w), b + Math.Sin(g) * (o - w)), new Point(a + Math.Cos(g) * (o + w), b + Math.Sin(g) * (o + w)), w / wide);
-        }
-        var p = At(0);
-        for (var i = 1; i <= n; i++)
-        {
-            var q = At(i);
-            var f = (p.Turn + q.Turn) / 2;
-            var color = c[0.92, f > 0 ? 0.1 + 0.6 * f * f * f : -0.35 - 0.15 * f];
-            var brush = Brush(color);
-            Polygon(x, brush, new Pen(brush, wide * 0.04), p.Outer, p.Inner, q.Inner, q.Outer);
-            p = q;
-        }
     }
 
     // ----- bloom -----

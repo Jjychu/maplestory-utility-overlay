@@ -185,11 +185,7 @@ public enum ScreenGlowPattern
     /// <summary>The constellation that keeps moving: stars drift and twinkle and a brighter patch travels round.</summary>
     ConstellationDrift = 19,
 
-    /// <summary>Ice grows in from the edges, then stays.</summary>
-    Frost = 20,
-
-    /// <summary>A twisting ribbon flows all the way round.</summary>
-    SilkRibbon = 21,
+    // Numbers 20 and 21 were Frost and Silk ribbon, removed before release; they stay unused.
 
     /// <summary>Large layered flowers open in the corners, turn and breathe.</summary>
     Bloom = 22,
