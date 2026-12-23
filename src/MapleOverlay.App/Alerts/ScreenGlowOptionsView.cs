@@ -138,7 +138,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         var names = new StackPanel();
         for (var i = 0; i < _tabs.Length; i++)
         {
-            _tabs[i].Width = 74;
+            _tabs[i].Width = 66;
             _tabs[i].Height = ScreenGlowTimeline.Row;
             names.Children.Add(new StackPanel
             {
@@ -146,7 +146,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
                 Children = { _uses[i], _tabs[i] },
             });
         }
-        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         DockPanel.SetDock(names, Dock.Left);
         top.Children.Add(names);
         top.Children.Add(_timeline);
@@ -471,7 +471,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private static RadioButton Tab(string text)
     {
         var tab = new RadioButton { Content = text };
-        tab.SetResourceReference(StyleProperty, "Segment");
+        tab.SetResourceReference(StyleProperty, "SmallSegment");
         return tab;
     }
 
