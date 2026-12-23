@@ -40,6 +40,16 @@ public class ScreenBorderLookTests
         Assert.Equal(frames.Select(f => f.At).Order(), frames.Select(f => f.At)); // frames in time order
     }
 
+    [Fact]
+    public void Only_cinema_bars_carry_a_size_and_it_is_kept_in_range()
+    {
+        var choice = new ScreenGlowOptions { Pattern = ScreenGlowPattern.CinemaBars, BarPercent = 99 };
+        Assert.Equal(ScreenGlowLimits.MaxBarPercent, ScreenGlowLimits.LookOf(choice).BarPercent);
+
+        choice.Pattern = ScreenGlowPattern.Edges;
+        Assert.Null(ScreenGlowLimits.LookOf(choice).BarPercent);
+    }
+
     [Theory]
     [InlineData(ScreenGlowPattern.Edges, 4)]
     [InlineData(ScreenGlowPattern.Vignette, 1)]

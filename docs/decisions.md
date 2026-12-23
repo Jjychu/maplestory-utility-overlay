@@ -2,6 +2,7 @@
 
 ## Status
 
+- **Built (2026-12-22, unit-tested, not checked in game):** a Size slider for Cinema bars.
 - **Built (2026-12-22, unit-tested, not checked in game, not measured):** ray fireworks and the "Corners" screen pattern (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, cost measured in a benchmark):** Fireworks over the whole screen, Cinema bars that stay, and the screen Orbit and side petal patterns removed (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, CPU measured in a benchmark):** "Butterfly" quickslot glow and "Fireflies", "Corner fireworks" and "Cinema bars" screen patterns (2026-12-22 row).
@@ -115,6 +116,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-22 | A pattern with its own option shows it beside the Pattern box, on every screen glow page: first, "Size" for Cinema bars (2-20% of the screen's height each, default 6%) | Maintainer's request | A fixed bar height; a slider shown for every pattern |
 | 2026-12-22 | "Petal drift (whole screen)" is renamed "Petal drift" (the side version is gone); the Fireworks are rays instead of round sparks (their cost has to be measured again); new still screen pattern "Corners" (number 15): a soft glow in the four corners | Maintainer's choice | Brackets drawn in the corners (the maintainer asked for a simple glow) |
 | 2026-12-22 | Screen patterns after the first build: Corner fireworks becomes "Fireworks", eight bursts spread over the whole screen (about 2.5 a second); Cinema bars slide in once and stay until the glow ends; the screen patterns Orbit (1 orb), Orbit (2 orbs) and Petal drift (sides) are removed (numbers 2, 3 and 10 stay reserved; a saved one loads as Edges). The quickslot Orbit styles are unchanged. Replaces the parts of the rows below about these; measured after the change: Fireworks 14.5 % of one core (Rain 14.6 in the same run), Cinema bars 1.8 % once in place | Maintainer's choice | Keeping the removed patterns as hidden options |
 | 2026-12-22 | Cost of the new looks (`GlowCostBenchmark.Glows`, Release, 3 rounds, 2560x1440, game closed; process CPU, % of one core, median). Icon, one cell: Falling petals 5.8, Butterfly 5.0 (Orbit 4.8, Confetti burst 5.9, soft glow 1.3). Screen: Petal drift sides 16.3, whole screen 19.0, Fireflies 14.3, Corner fireworks 14.9 (Rain 14.1, Embers 17.0, Orbit 19.0, Edges 1.7). Cinema bars 4.6 over its full 3 s cycle (1.9 while the bars hold still; re-measured with a 3 s window). Ramp down 0.8 (Ramp up 0.9). Kept as built: the moving ones sit within the range of the existing moving looks | Maintainer watches CPU use | Fewer petals or a lower frame rate (not needed to stay in range) |

@@ -101,6 +101,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     private int _borderMilliseconds = 5000;
     private int _borderMotionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
     private int _borderRampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
+    private int _borderBarPercent = ScreenGlowLimits.DefaultBarPercent;
     private BorderGlowChoice? _borderGlowChoice;
     private bool _tickSound;
     private string? _tickSoundPath;
@@ -335,6 +336,13 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         set => Set(ref _borderRampMilliseconds, Math.Clamp(value, ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds));
     }
 
+    /// <summary>For Cinema bars: how far each bar reaches in, in percent of the screen's height.</summary>
+    public int BorderBarPercent
+    {
+        get => _borderBarPercent;
+        set => Set(ref _borderBarPercent, Math.Clamp(value, ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent));
+    }
+
     /// <summary>The most the screen glow lasts at each warning.</summary>
     public int BorderMilliseconds
     {
@@ -365,6 +373,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
                     nameof(BorderFadeMilliseconds) => nameof(FadeMilliseconds),
                     nameof(BorderMotionSpeed) => nameof(MotionSpeed),
                     nameof(BorderRampMilliseconds) => nameof(RampMilliseconds),
+                    nameof(BorderBarPercent) => nameof(BarPercent),
                     _ => null,
                 };
                 if (name is not null)
@@ -391,6 +400,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         public int MotionSpeed { get => _summon.BorderMotionSpeed; set => _summon.BorderMotionSpeed = value; }
 
         public int RampMilliseconds { get => _summon.BorderRampMilliseconds; set => _summon.BorderRampMilliseconds = value; }
+        public int BarPercent { get => _summon.BorderBarPercent; set => _summon.BorderBarPercent = value; }
     }
 
     /// <summary>The longest countdown that can be set, in seconds.</summary>
@@ -701,6 +711,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         BorderMilliseconds = from.BorderMilliseconds;
         BorderMotionSpeed = from.BorderMotionSpeed;
         BorderRampMilliseconds = from.BorderRampMilliseconds;
+        BorderBarPercent = from.BorderBarPercent;
         TickSound = from.TickSound;
         TickSoundPath = from.TickSoundPath;
         TickSoundVolume = from.TickSoundVolume;
@@ -748,6 +759,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         BorderMilliseconds = BorderMilliseconds,
         BorderMotionSpeed = BorderMotionSpeed,
         BorderRampMilliseconds = BorderRampMilliseconds,
+        BorderBarPercent = BorderBarPercent,
         TickSound = TickSound,
         TickSoundPath = TickSoundPath,
         TickSoundVolume = TickSoundVolume,

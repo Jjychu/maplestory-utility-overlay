@@ -217,6 +217,12 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.RampMilliseconds = value;
     }
 
+    public int BarPercent
+    {
+        get => _look.BarPercent;
+        set => _look.BarPercent = value;
+    }
+
     /// <summary>The colours last picked on the colour wheel, newest first.</summary>
     public List<string> RecentColors
     {

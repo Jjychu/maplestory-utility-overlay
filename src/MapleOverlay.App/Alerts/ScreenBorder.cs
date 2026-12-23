@@ -32,7 +32,7 @@ internal static class ScreenBorder
         or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
-    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges) => pattern switch
+    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null) => pattern switch
     {
         ScreenGlowPattern.Vignette => Vignette(color),
         ScreenGlowPattern.Rain => Rain(color),
@@ -43,7 +43,7 @@ internal static class ScreenBorder
         ScreenGlowPattern.PetalFall => Petals(color),
         ScreenGlowPattern.Fireflies => Fireflies(color),
         ScreenGlowPattern.Fireworks => Fireworks(color),
-        ScreenGlowPattern.CinemaBars => CinemaBars(color),
+        ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0),
         ScreenGlowPattern.Corners => Corners(color),
         _ => Edges(color),
     };
@@ -503,16 +503,14 @@ internal static class ScreenBorder
     });
 
     /// <summary>A cinema bar's height as a share of the screen's height.</summary>
-    internal const double CinemaBarShare = 0.055;
-
     /// <summary>How long the cinema bars take to slide into place.</summary>
     internal static readonly TimeSpan CinemaSlide = TimeSpan.FromMilliseconds(450);
 
     /// <summary>Dark bars with a coloured inner edge that slide in at the top and bottom once, then stay.</summary>
-    private static Grid CinemaBars(AlertColor color) => Sized((canvas, width, height) =>
+    private static Grid CinemaBars(AlertColor color, double share) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
-        var tall = height * CinemaBarShare;
+        var tall = height * share;
         var line = height * 0.008;
         foreach (var top in new[] { true, false })
         {

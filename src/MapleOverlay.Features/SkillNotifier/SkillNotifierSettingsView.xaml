@@ -423,6 +423,22 @@
                                                 <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                                 <ComboBoxItem Content="Corners" Tag="{x:Static ca:ScreenGlowPattern.Corners}" />
                                             </ComboBox>
+                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
+                                                <StackPanel.Style>
+                                                    <Style TargetType="StackPanel">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CinemaBars}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
+                                                <TextBlock Text="Size" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                <Slider x:Name="SBorderBarPercent1" Width="60" Minimum="2" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                        Value="{Binding BorderBarPercent, Delay=250}" VerticalAlignment="Center" />
+                                                <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding Value, ElementName=SBorderBarPercent1, StringFormat={}{0:0}%}" />
+                                            </StackPanel>
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,6">
                                             <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />
@@ -514,6 +530,22 @@
                                             <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                             <ComboBoxItem Content="Corners" Tag="{x:Static ca:ScreenGlowPattern.Corners}" />
                                         </ComboBox>
+                                        <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CinemaBars}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <TextBlock Text="Size" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <Slider x:Name="SBorderBarPercent2" Width="60" Minimum="2" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding BorderBarPercent, Delay=250}" VerticalAlignment="Center" />
+                                            <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding Value, ElementName=SBorderBarPercent2, StringFormat={}{0:0}%}" />
+                                        </StackPanel>
                                     </DockPanel>
                                     <DockPanel Margin="0,0,0,6">
                                         <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />

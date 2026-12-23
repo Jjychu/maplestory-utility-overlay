@@ -677,7 +677,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity,
             TimeSpan.FromMilliseconds(look.BorderMilliseconds),
             new ScreenGlowLook(look.BorderPattern, look.BorderMotion, false, !look.BorderFade, look.BorderFadeMilliseconds, false,
-                ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
+                ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(look.BorderPattern, look.BorderBarPercent)));
         _borderSkill = skill.Id;
     }
 
@@ -856,7 +856,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                         : TimeSpan.FromMilliseconds(look.BorderMilliseconds);
                     _glows.FlashBorder(
                         evt.Timestamp, AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
-                        new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0));
+                        new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(look.BorderPattern, look.BorderBarPercent)));
                     _borderSkill = skill.Id; // stopped by a use, a pause and the rest, whatever the ready alert does with it
                     if (carry)
                     {
@@ -1122,7 +1122,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var hold = timestamp is not null;
             var borderColor = AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow);
             var borderFor = TimeSpan.FromMilliseconds(skill.BorderMilliseconds);
-            var borderLook = new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, ScreenGlowMotions.IsRamp(skill.BorderMotion) ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0);
+            var borderLook = new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, ScreenGlowMotions.IsRamp(skill.BorderMotion) ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(skill.BorderPattern, skill.BorderBarPercent));
             if (timestamp is { } now)
             {
                 _glows.FlashBorder(now, borderColor, skill.BorderIntensity, borderFor, borderLook);
@@ -1264,6 +1264,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowMotion = shared.ScreenGlowMotion,
                 ScreenGlowMotionSpeed = shared.ScreenGlowMotionSpeed,
                 ScreenGlowRampMilliseconds = shared.ScreenGlowRampMilliseconds,
+                ScreenGlowBarPercent = shared.ScreenGlowBarPercent,
                 ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
                 ScreenGlowInBurst = shared.ScreenGlowInBurst,
                 ScreenGlowInMiniBurst = shared.ScreenGlowInMiniBurst,
@@ -1312,6 +1313,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowMotion = Settings.ScreenGlowMotion,
             ScreenGlowMotionSpeed = Settings.ScreenGlowMotionSpeed,
             ScreenGlowRampMilliseconds = Settings.ScreenGlowRampMilliseconds,
+            ScreenGlowBarPercent = Settings.ScreenGlowBarPercent,
             ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
             ScreenGlowInBurst = Settings.ScreenGlowInBurst,
             ScreenGlowInMiniBurst = Settings.ScreenGlowInMiniBurst,

@@ -22,13 +22,16 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly Slider _fade = Slide(0, ScreenGlowLimits.MaxFadeMilliseconds, 10);
     private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
     private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
+    private readonly Slider _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
     private readonly TextBlock _strengthText = Value(60);
     private readonly TextBlock _durationText = Value(60);
     private readonly TextBlock _fadeText = Value(60);
     private readonly TextBlock _speedText = Value(44);
     private readonly TextBlock _rampText = Value(44);
+    private readonly TextBlock _barText = Value(44);
     private readonly StackPanel _speedBox;
     private readonly StackPanel _rampBox;
+    private readonly StackPanel _barBox;
     private readonly HashSet<Slider> _moving = [];
     private bool _filling;
 
@@ -65,10 +68,16 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Rested(_fade, () => _choice.FadeMilliseconds = (int)_fade.Value, () => _fadeText.Text = $"{(int)_fade.Value} ms");
         Rested(_speed, () => _choice.MotionSpeed = (int)_speed.Value, () => _speedText.Text = $"{(int)_speed.Value}%");
         Rested(_ramp, () => _choice.RampMilliseconds = (int)_ramp.Value, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
+        Rested(_bar, () => _choice.BarPercent = (int)_bar.Value, () => _barText.Text = $"{(int)_bar.Value}%");
         _duration.ToolTip = "How long the screen glow lasts at most. Where something can end it early (using the skill), that ends it.";
         _fade.ToolTip = "How long the screen glow takes to fade out at the end. 0: gone at once.";
 
-        _speed.Width = _ramp.Width = 60;
+        _speed.Width = _ramp.Width = _bar.Width = 60;
+        _barBox = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How far each bar reaches in, as a share of the screen's height",
+            Children = { new TextBlock { Text = "Size", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _bar, _barText },
+        };
         _speedBox = new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How fast the motion repeats",
@@ -80,7 +89,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             Children = { new TextBlock { Text = "Time", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _ramp, _rampText },
         };
 
-        Children.Add(Row("Pattern", _pattern, null));
+        Children.Add(Row("Pattern", new StackPanel { Orientation = Orientation.Horizontal, Children = { _pattern, _barBox } }, null));
         Children.Add(Row("Motion", new StackPanel { Orientation = Orientation.Horizontal, Children = { _motion, _speedBox, _rampBox } }, null));
         Children.Add(new ColorOptionsView(choice, recent, Label));
         Children.Add(Row("Strength", _strength, _strengthText));
@@ -167,8 +176,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Show(_fade, _choice.FadeMilliseconds, _fadeText, $"{_choice.FadeMilliseconds} ms");
         Show(_speed, _choice.MotionSpeed, _speedText, $"{_choice.MotionSpeed}%");
         Show(_ramp, _choice.RampMilliseconds, _rampText, $"{_choice.RampMilliseconds / 1000.0:0.0} s");
+        Show(_bar, _choice.BarPercent, _barText, $"{_choice.BarPercent}%");
         _filling = false;
         _speedBox.Visibility = ScreenGlowMotions.Repeats(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _rampBox.Visibility = ScreenGlowMotions.IsRamp(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
+        _barBox.Visibility = _choice.Pattern == ScreenGlowPattern.CinemaBars ? Visibility.Visible : Visibility.Collapsed;
     }
 }
