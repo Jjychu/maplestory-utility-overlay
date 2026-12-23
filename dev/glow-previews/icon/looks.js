@@ -1,0 +1,47 @@
+// The chosen icon glows. Drawn in cell units: the icon is the square from 0 to 1, and the space round it is about .3 wide.
+const unit = draw => (x, s, m, t, c) => { x.save(); x.scale(s, s); x.lineJoin = x.lineCap = 'round'; draw(x, t, c); x.restore(); };
+const flash = (x, c, a, l = .85) => { if (a <= 0) return; x.fillStyle = c(Math.min(1, a), l); x.beginPath(); x.roundRect(0, 0, 1, 1, .1); x.fill(); };
+const base = (x, c, a = .55, r = .9) => { halo(x, 1, .3, c, a); ring(x, 1, c, r, .06); };
+const kick = (t, cyc, k = 3) => Math.exp(-wrap(t, cyc) * k); // 1 at the start of each round, then dying away
+const squareEdge = g => .5 / Math.max(Math.abs(Math.cos(g)), Math.abs(Math.sin(g))); // from the middle to the icon's edge in this direction
+const ice = (() => { const r = rng(14), n = 10, P = [], out = [], at = (g, k) => { const R = squareEdge(g) * k; return [.5 + Math.cos(g) * R, .5 + Math.sin(g) * R]; }; for (let i = 0; i < n; i++) { const g = (i + r() * .6) / n * TAU; P.push([g, .42 + r() * .24]); } for (let i = 0; i < n; i++) { const [g, k] = P[i], [h0, q] = P[(i + 1) % n], h = h0 < g ? h0 + TAU : h0, corner = [1, 3, 5, 7, 9].map(j => j * TAU / 8).find(z => z > g + .02 && z < h - .02), rim = [at(g, 1), ...(corner ? [at(corner, 1)] : []), at(h, 1)]; out.push({ pts: [[.5, .5], at(g, k), at(h, q)], l: r(), far: .3, g: (g + h) / 2 }, { pts: [at(g, k), ...rim, at(h, q)], l: r(), far: .8 + r() * .2, g: (g + h) / 2 }); } return out; })();
+const freezeIcon = unit((x, t, c) => { // ices over from the rim, holds, then shatters
+  base(x, c, .6); const cyc = 2.8, age = wrap(t, cyc), hit = age - 1.45; for (const { pts, l, far, g } of ice) { const seen = hit > 0 ? 1 - soft(.15, .75, hit) : soft(0, .18, age - (1 - far) * .75); if (seen <= 0) continue; x.save(); x.globalAlpha = seen; if (hit > 0) { const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, d = ease(hit / .8) * (.25 + far * .4); x.translate(mx + Math.cos(g) * d, my + Math.sin(g) * d + hit * hit * .35); x.rotate((l - .5) * hit * 7); const k = 1 - .4 * clamp(hit); x.scale(k, k); x.translate(-mx, -my); }
+    poly(x, pts, c(.42 + l * .25, .25 + l * .6)); x.strokeStyle = c(.95, .9); x.lineWidth = .022; x.stroke(); poly(x, [pts[0], pts[1], pts[2]].map(([a, b], i) => [a * .8 + pts[1][0] * .2, b * .8 + pts[1][1] * .2]), 'rgba(255,255,255,.22)'); x.restore(); } if (hit > 0) flash(x, c, .8 * (1 - hit / .16), .95);
+});
+const clashIcon = unit((x, t, c) => { // blades strike the frame and throw sparks
+  base(x, c, .4 + .35 * kick(t, .42, 6)); burst(t + .01, 1 / .42, 4, (i, age, r) => { const [a, b, h] = around(i * .382 + r() * .06, -.03, -.03, 1.06, 1.06), out = h - TAU / 4, f = age / 1; if (f >= 1) return; for (let k = 0; k < 15; k++) { const g = out + (r() - .5) * 2.7, sp = .25 + r() * .42, z = .3 + r() * .7, q = u => [a + Math.cos(g) * sp * ease(u), b + Math.sin(g) * sp * ease(u) + u * u * .3]; const u = f / z; if (u >= 1) continue; x.strokeStyle = c(1 - u * u, .3 + .6 * r()); x.lineWidth = .05 * (1 - u * .7); line(x, [q(Math.max(0, u - .22)), q(u)]); } const k = 1 - age / .2; if (k > 0) { x.save(); x.translate(a, b); x.rotate(h + .4); star(x, 0, 0, .42 * k + .06, c); x.restore(); } });
+});
+const vortexIcon = unit((x, t, c) => { // streaks spiral in, then the icon lights up
+  const cyc = 1.3, u = wrap(t, cyc) / cyc; halo(x, 1, .3, c, .35 + .55 * Math.exp(-u * 5)); x.save(); outside(x, 1, .5); for (let i = 0; i < 16; i++) { const r = rng(i + 3), f = wrap(t / .8 + r(), 1), g0 = i / 16 * TAU + r() * .3, at = q => { const g = g0 + q * 2.1, R = squareEdge(g) * .5 + .3 + (1 - q) * .42; return [.5 + Math.cos(g) * R, .5 + Math.sin(g) * R]; }, pts = Array.from({ length: 10 }, (_, k) => at(Math.max(0, f - .36 + k * .04))); x.globalAlpha = Math.min(1, f * 5); taper(x, pts, 0, .13, c(.5, 0)); taper(x, pts, 0, .065, c(1, .75)); } x.restore(); x.globalAlpha = 1; ring(x, 1, c, 1, .06 + .05 * Math.exp(-u * 6)); flash(x, c, .55 * Math.exp(-u * 11), .9);
+});
+const gash = seed => { // one slash in its own units: length 1 along x, half width 1 across
+  const r = rng(seed), side = (n, pow, wild) => { const out = [[-.5, 0]]; let u = -.5; while ((u += (.35 + r() * 1.3) / n) < .47) { const e = Math.sin(Math.PI * (u + .5) ** .85) ** pow * (1 - wild + r() * wild); out.push([u, e]); if (r() < .4) out.push([u + .012 + r() * .02, e * (1.25 + r() * .5)], [u + .02 + r() * .012, e * .8]); } out.push([.5, 0]); return out.sort((p, q) => p[0] - q[0]); }; // uneven, with torn barbs
+  const shard = (mid, w, n, pow, wild, bend) => { const at = (u, v) => [u, mid + bend * (u * u * 4 - 1) + v * w]; return [...side(n, pow, wild).map(([u, e]) => at(u, -e)), ...side(n, pow, wild).reverse().map(([u, e]) => at(u, e))]; };
+  const sliver = (u, v, l, z) => [[u - l / 2, v], [u - l * .1, v - z], [u + l / 2, v + (r() - .5) * .04], [u + l * .05, v + z * .8]], many = (n, f) => Array.from({ length: n }, f);
+  return { mass: shard(0, .8, 15, .5, .45, .12), tongues: many(11, (_, i) => { const v = -.9 + i * .18, l = .3 + r() * .45 * (1.2 - Math.abs(v) * .6); return sliver(.28 + r() * .14, v, l, .05 + r() * .06); }), dark: many(13, () => sliver((r() - .5) * .6, (r() - .5) * 1.25, .18 + r() * .4, .025 + r() * .035)), pale: many(9, () => sliver((r() - .6) * .5, (r() - .5) * .8, .15 + r() * .4, .02 + r() * .03)), core: shard(.02, .3, 9, 1.1, .5, .1),
+    arms: [-.7, -.22, .28, .74].map((v, i) => ({ v, len: [.78, 1.08, 1, .7][i], pts: shard(v, [.17, .23, .2, .14][i], 17, .75, .55, .1) })), shreds: many(16, () => { const u = r() - .5, v = (r() - .5) * 2, z = .02 + r() * .035; return [[u - z, v], [u + z * .3, v - z * (2 + r() * 4)], [u + z * 1.4, v + z], [u, v + z * 3]]; }), specks: many(22, () => [(r() - .5) * 1.25, (r() - .5) * 2.6, .3 + r(), r()]) };
+};
+const gashes = Array.from({ length: 6 }, (_, i) => gash(i * 19 + 7));
+function chaosSlash(x, a, b, g, L, w, age, k, c) { // lands at once, a thick smear until about .3 s, scratches until about 1 s, black shreds after
+  if (age < 0 || age > 1.45) return; const q = gashes[k % 6], hot = (al, l = .72) => c.hex === '#f0141e' ? `rgba(255,${Math.round(150 + l * 105)},${Math.round(40 + l * 150)},${al})` : c(al, l), put = (pts, col, sx = 1, sy = 1, mid = 0) => poly(x, pts.map(([u, v]) => [u * L * sx, (mid + (v - mid) * sy) * w]), col);
+  x.save(); x.translate(a, b); x.rotate(g); if (k % 2) x.scale(1, -1); const reach = .35 + .65 * ease(age / .07), smear = 1 - soft(.16, .42, age), burn = soft(.45, 1.15, age);
+  if (smear > 0) { x.save(); x.scale(reach, .75 + .25 * smear); x.globalAlpha = smear; const flash = age < .05;
+    x.globalAlpha = smear * .9; x.fillStyle = c(1, -.94); x.beginPath(); x.moveTo(-L * .3, -w * .5); x.quadraticCurveTo(-L * .62, -w * .9, -L * .56, w * .5); x.quadraticCurveTo(-L * .47, w * .1, -L * .28, w * .55); x.fill(); // the dark hook behind the claw
+    for (const f of q.tongues) put(f, flash ? hot(1, .6) : c(1, 0)); put(q.mass, flash ? hot(1, .55) : c(.96, -.12)); if (!flash) { for (const f of q.dark) put(f, c(.8, -.8)); for (const f of q.pale) put(f, hot(.9, .5)); } put(q.core, hot(1, .55 + .4 * smear), .45 + .3 * smear); x.restore(); }
+  const arms = soft(.06, .25, age), fade = 1 - soft(.95, 1.45, age); if (arms > 0) { x.globalAlpha = arms * fade; for (const m of q.arms) { const thin = 1 - burn * .6; put(m.pts, c(.94, -.95), m.len, 1.25 * thin, m.v); if (burn < 1) put(m.pts, hot(1 - burn, .45), m.len * .965, .92 * thin, m.v); put(m.pts, c(1, -.04 - .55 * soft(.75, 1.4, age)), m.len * .95, .72 * thin * (1 - burn * .35), m.v); } }
+  if (age > .12) { x.globalAlpha = Math.min(1, (age - .12) * 6) * fade * .9; const d = 1 + (age - .12) * .3; for (const f of q.shreds) put(f, c(1, -.95), d, d); }
+  const fly = ease(age / .9); for (const [u, v, z, l] of q.specks) { x.globalAlpha = (1 - soft(.5, 1.3, age)) * .95; x.fillStyle = l > .6 ? hot(1, .8) : c(1, l > .3 ? 0 : -.5); const e = z * w * .055; x.fillRect(u * L * (.7 + .5 * fly), v * w * (.5 + .7 * fly), e * 1.6, e); }
+  x.restore();
+}
+const star5 = [[-.42, 0, .1], [.44, 0, .1], [-.05, 0, -.13], [.5, .02, -.02], [-.36, .02, 0], [1.5, -.02, -.04]]; // angle, then offset as a share of the length
+function starIcon(x, s, m, t, c) { halo(x, s, m, c, .5 + .4 * Math.exp(-wrap(t, 2.2) * 2)); ring(x, s, c, 1, .06); rounds(t, 2.2, 2, (n, now, r) => star5.forEach(([g, u, v], i) => chaosSlash(x, s * (.5 + u), s * (.5 + v), g + (r() - .5) * .14 + (i % 2 ? Math.PI : 0), s * 1.45, s * .2, now - i * .1, i + n, c))); }
+function rendIcon(x, s, m, t, c) { halo(x, s, m, c, .5 + .4 * Math.exp(-wrap(t, 1.3) * 2.5)); ring(x, s, c, 1, .06); rounds(t, 1.3, 1.5, (n, now, r) => chaosSlash(x, s / 2, s / 2, (n % 2 ? 1 : -1) * (.7 + r() * .16), s * 1.72, s * .4, now, n + 1, c)); }
+
+const LOOKS = [
+  { id: 'freeze', name: 'Frozen over', hex: '#69c4ff', icon: freezeIcon, i: 'The icon ices over, then the ice shatters. Goes with Frost.' },
+  { id: 'clash', name: 'Clashing steel', hex: '#ffa63c', icon: clashIcon, i: 'Unseen blades strike the frame and throw sparks.' },
+  { id: 'vortex', name: 'Vortex', hex: '#3fd8c8', icon: vortexIcon, i: 'Streaks spiral in and the icon lights up.' },
+  { id: 'star', name: 'Chaos burst', hex: '#f0141e', icon: starIcon, i: 'Six slashes tear across the icon, then clear.' },
+  { id: 'rend', name: 'Chaos rend', hex: '#f0141e', icon: rendIcon, i: 'One claw swipe rips corner to corner.' },
+];

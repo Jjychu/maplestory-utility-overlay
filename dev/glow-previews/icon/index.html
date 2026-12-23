@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Chosen icon glows</title>
+<meta name="claude:search" content="A live preview of five chosen glows for a MapleStory quickslot icon, each shown enlarged and at real size. Change colour, strength and speed. Dark maroon page with a large quickslot bar on top.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#241014;--up:#381b20;--line:#6b3d43;--ink:#fff3ea;--soft:#e2bfb6;--hot:#ff8a4c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1272px;margin:auto;padding:20px 16px 56px}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.1;margin:0}
+h1{font-size:34px}h2{font-size:27px;margin-top:40px}h3{font-size:19px}
+p{margin:6px 0 0;max-width:68ch;color:var(--soft)}
+canvas{display:block;width:100%}
+#top{margin-top:16px}
+#stage{aspect-ratio:1280/330;border-radius:10px}
+#bar{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;margin-top:14px}
+fieldset{border:0;margin:0;padding:0}legend,label{font-size:14px;font-weight:700;color:var(--soft);padding:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;align-items:center}
+button{font:700 15px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--up);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.sw{width:44px;padding:0;background:var(--c)}.sw[aria-pressed=true]{background:var(--c);box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+input[type=color]{width:52px;height:44px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--up)}
+input[type=range]{display:block;width:170px;height:44px;accent-color:var(--hot);margin:0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 16px;margin-top:16px}
+@media(min-width:901px){.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
+article{display:flex;flex-direction:column}
+article p{font-size:15px;line-height:1.4;margin-bottom:10px}
+.pic{display:block;width:100%;padding:0;overflow:hidden;border:0;border-radius:8px;margin-bottom:10px}
+.pic[aria-pressed=true]{background:none;box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--hot)}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){h1{font-size:30px}}
+.pic canvas{aspect-ratio:16/10}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:4px}.head h3{flex:1}.real{width:110px;height:56px;flex:none;border-radius:6px}
+@media(max-width:600px){#stage{aspect-ratio:640/300}.head{flex-wrap:wrap}}
+#now{font-size:18px;color:var(--ink);margin-top:12px}
+
+select{font:700 16px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--up);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;max-width:100%}select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+
+</style></head><body><main>
+<h1>Chosen icon glows</h1>
+<p>The five chosen glows for a skill that's ready. Click a picture to put it on the quickslot bar. The small picture beside each name shows it at its real size in a 1280 × 720 game.</p>
+<div id="top"><canvas id="stage" width="1280" height="330" role="img" aria-label="Quickslot bar with the chosen glow"></canvas><p id="now" aria-live="polite"></p></div>
+<div id="bar">
+<fieldset><legend>Scene</legend><div class="row" id="scene"></div></fieldset>
+<fieldset><legend>Skills ready</legend><div class="row" id="cells"></div></fieldset>
+<fieldset><legend>Colour</legend><div class="row" id="colour"></div></fieldset>
+<label>Strength <span id="sv"></span><input type="range" id="strength" min="10" max="100" step="5"></label>
+<label>Speed <span id="pv"></span><input type="range" id="speed" min="25" max="300" step="25"></label>
+<div class="row"><button id="replay">Replay from the start</button><button id="pause"></button></div>
+</div>
+<div class="grid three" id="looks" style="margin-top:36px"></div>
+</main><script src="helpers.js"></script><script src="looks.js"></script><script>
+{
+const $ = i => document.getElementById(i), SCENES = [['boss', 'Boss fight'], ['town', 'Bright town']], SW = ['#ffd54a', '#ff4a3d', '#4df0b4', '#5aa9ff', '#ffffff'];
+const CELL = 30, cellAt = (col, row) => [710 + 35 * col, 641 + 35 * row], LIT = [[9, 1], [7, 0], [13, 0], [2, 1]], SPOTS = [[7, 0], [11, 0], [13, 0], [10, 0], [12, 0], [2, 1], [5, 1], [9, 1]];
+let S = { icon: 'freeze', scene: 'boss', cells: 1, colour: '', strength: 85, speed: 100 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('chosen-icon-glows') || '{}')); } catch {}
+const by = id => LOOKS.find(l => l.id === id);
+let run = !matchMedia('(prefers-reduced-motion: reduce)').matches, clock = run ? 0 : .5, last = 0;
+const img = {}; for (const [k] of SCENES) { img[k] = new Image(); img[k].onload = () => paint(); img[k].src = k + '.jpg'; }
+const pal = {}, col = h => pal[h] ||= palette(h);
+
+const card = l => `<article><button class="pic" data-id="${l.id}" aria-label="Show ${l.name}"><canvas width="480" height="300"></canvas></button><div class="head"><h3>${l.name}</h3><canvas class="real" width="220" height="112" data-real="${l.id}" role="img" aria-label="${l.name} at real size"></canvas></div><p>${l.i}${l.still ? ' <b>Holds still.</b>' : ''}</p></article>`;
+$('looks').innerHTML = LOOKS.map(card).join('');
+for (const [k, list] of [['scene', SCENES], ['cells', [[1, '1'], [4, '4']]]]) $(k).innerHTML = list.map(([v, n]) => `<button data-set="${k}" data-v="${v}">${n}</button>`).join('');
+$('colour').innerHTML = `<button data-set="colour" data-v="">Suggested</button>` + SW.map(h => `<button class="sw" data-set="colour" data-v="${h}" style="--c:${h}" aria-label="Colour ${h}"></button>`).join('') + `<input type="color" id="own" aria-label="Your own colour" value="#ffd54a">`;
+
+const seen = new Set(), watch = new IntersectionObserver(es => { es.forEach(e => e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)); paint(); });
+document.querySelectorAll('canvas').forEach(c => watch.observe(c));
+
+const LOOP = 6, buffers = new Map(); // fades in and out as the app does, then starts again
+const timeNow = () => { const u = clock % LOOP; return [u * S.speed / 100, u, S.strength / 100 * Math.min(1, u / .06 + .01, Math.max(0, (LOOP - .3 - u) / .5))]; };
+function view(cv, look, spots, zoom, mx, my) { // part of the game, enlarged, with the glow on some cells
+  if (!seen.has(cv)) return; const pic = img[S.scene]; if (!pic.complete || !pic.naturalWidth) return; const [t, u, a] = timeNow(), W = cv.width, H = cv.height, w = W / zoom, h = H / zoom, ox = Math.min(1280 - w, mx - w / 2), oy = Math.min(720 - h, my - h / 2), x = cv.getContext('2d'), id = W + 'x' + H;
+  if (!buffers.has(id)) { const b = document.createElement('canvas'); b.width = W; b.height = H; buffers.set(id, b); } const b = buffers.get(id), y = b.getContext('2d'); y.setTransform(1, 0, 0, 1, 0, 0); y.globalAlpha = 1; y.clearRect(0, 0, W, H);
+  for (const q of spots) { const [cx, cy] = cellAt(...q); y.save(); y.scale(zoom, zoom); y.translate(cx - ox, cy - oy); look.icon(y, CELL, CELL * .3, look.still ? u : t, col(S.colour || look.hex)); y.restore(); }
+  x.globalAlpha = 1; x.imageSmoothingEnabled = zoom <= 2; x.drawImage(pic, ox, oy, w, h, 0, 0, W, H); x.globalAlpha = a; x.drawImage(b, 0, 0); x.globalAlpha = 1;
+}
+function paint() {
+  view($('stage'), by(S.icon), LIT.slice(0, S.cells), $('stage').width === 640 ? 2.1 : 2.35, 975, 655);
+  document.querySelectorAll('.pic').forEach((b, i) => { const q = SPOTS[i % 8], [a, c] = cellAt(...q); view(b.firstElementChild, by(b.dataset.id), [q], 5.6, a + 15, c + 15); });
+  document.querySelectorAll('.real').forEach((cv, i) => { const q = SPOTS[i % 8], [a, c] = cellAt(...q); view(cv, by(cv.dataset.real), [q], 2, a + 15, c + 15); });
+}
+function sync() {
+  if (!by(S.icon)) S.icon = LOOKS[0].id;
+  document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(S[b.dataset.set]) === b.dataset.v));
+  document.querySelectorAll('.pic').forEach(b => b.setAttribute('aria-pressed', S.icon === b.dataset.id));
+  $('now').textContent = by(S.icon).name;
+  $('strength').value = S.strength; $('speed').value = S.speed; $('sv').textContent = S.strength + '%'; $('pv').textContent = S.speed + '%'; $('pause').textContent = run ? 'Pause' : 'Play';
+  try { localStorage.setItem('chosen-icon-glows', JSON.stringify(S)); } catch {}
+  paint();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.set) S[d.set] = d.set === 'cells' ? +d.v : d.v;
+  else if (d.id) { S.icon = d.id; if (run) clock = 0; }
+  else if (b.id === 'replay') { clock = 0; run = true; }
+  else if (b.id === 'pause') run = !run;
+  sync();
+});
+$('own').addEventListener('input', e => { S.colour = e.target.value; sync(); });
+for (const k of ['strength', 'speed']) $(k).addEventListener('input', e => { S[k] = +e.target.value; sync(); });
+const narrow = matchMedia('(max-width: 600px)'), fit = () => { $('stage').width = narrow.matches ? 640 : 1280; $('stage').height = narrow.matches ? 300 : 330; paint(); }; narrow.addEventListener('change', fit); fit();
+const start = d => { if (d && d.icon) Object.assign(S, d); sync(); };
+window.claude?.hot?.snapshot?.(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
+function tick(now) { requestAnimationFrame(tick); const dt = now - last; if (dt < 32) return; last = now; if (run) { clock += Math.min(dt, 100) / 1000; paint(); } }
+requestAnimationFrame(tick);
+window.__at = v => { run = false; clock = v; sync(); };
+}
+</script></body></html>
