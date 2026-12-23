@@ -251,8 +251,17 @@ public enum ScreenGlowPattern
     /// <summary>A paper talisman is painted with a star, then blows apart; again and again.</summary>
     TalismanBurst = 41,
 
-    /// <summary>The same talisman catches fire at the star and burns away.</summary>
+    /// <summary>The same talisman burns through from the star, leaving a glowing ember edge.</summary>
     TalismanBurn = 42,
+
+    /// <summary>Dust spirals into a growing star, which shrinks to a dot and explodes; again and again.</summary>
+    CollapsingStar = 43,
+
+    /// <summary>A magic circle is written rune by rune, spins up, pulls tight and goes off.</summary>
+    SpellCircle = 44,
+
+    /// <summary>A clock's hand sweeps to twelve and the face breaks into slices.</summary>
+    LastSecond = 45,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>

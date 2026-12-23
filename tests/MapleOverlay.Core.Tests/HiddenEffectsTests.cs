@@ -26,7 +26,10 @@ public sealed class HiddenEffectsTests
             HiddenEffects.ShowAll();
             Assert.False(HiddenEffects.IsHidden(GlowStyle.Sparkle));
 
+            Assert.True(HiddenEffects.Grouped);
+            HiddenEffects.Grouped = false;
             HiddenEffects.HideAll();
+            Assert.False(HiddenEffects.Grouped); // hiding everything keeps the choice of list
             Assert.True(HiddenEffects.IsHidden(ScreenGlowPattern.Edges));
             Assert.True(HiddenEffects.IsHidden(GlowStyle.SoftGlow));
         }

@@ -33,6 +33,7 @@ internal static class ScreenBorder
         ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove or ScreenGlowPattern.GildedDeco or
         ScreenGlowPattern.ChaosClaws or ScreenGlowPattern.ChaosBurst or ScreenGlowPattern.DiamondDust or ScreenGlowPattern.RavenFlock or
         ScreenGlowPattern.TalismanBurst or ScreenGlowPattern.TalismanBurn or
+        ScreenGlowPattern.CollapsingStar or ScreenGlowPattern.SpellCircle or ScreenGlowPattern.LastSecond or
         ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
         or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline
         or ScreenGlowPattern.PetalFall
@@ -76,7 +77,8 @@ internal static class ScreenBorder
             or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines
             or ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove or ScreenGlowPattern.GildedDeco
             or ScreenGlowPattern.ChaosClaws or ScreenGlowPattern.ChaosBurst or ScreenGlowPattern.DiamondDust or ScreenGlowPattern.RavenFlock
-            or ScreenGlowPattern.TalismanBurst or ScreenGlowPattern.TalismanBurn => new Grid { Children = { Sketches.Screen(color, pattern, repeat, _pace, corners) } },
+            or ScreenGlowPattern.TalismanBurst or ScreenGlowPattern.TalismanBurn
+            or ScreenGlowPattern.CollapsingStar or ScreenGlowPattern.SpellCircle or ScreenGlowPattern.LastSecond => new Grid { Children = { Sketches.Screen(color, pattern, repeat, _pace, corners) } },
         _ => Edges(color, size, sides),
     };
 

@@ -498,15 +498,34 @@ public static class ScreenGlowNames
     public static IReadOnlyList<ScreenGlowPattern> Patterns { get; } =
     [
         ScreenGlowPattern.Edges, ScreenGlowPattern.Vignette, ScreenGlowPattern.WholeScreen, ScreenGlowPattern.SolidFrame, ScreenGlowPattern.NeonFrame, ScreenGlowPattern.CornerMarks, // plain
+        ScreenGlowPattern.BlossomBranch, ScreenGlowPattern.ThornBriar, ScreenGlowPattern.BambooGrove, ScreenGlowPattern.GildedDeco, ScreenGlowPattern.CornerBlooms, // drawn borders
         ScreenGlowPattern.BladeCuts, ScreenGlowPattern.BladeFlurry, ScreenGlowPattern.SpeedLines, // blades and streaks
         ScreenGlowPattern.ChaosClaws, ScreenGlowPattern.ChaosBurst, // chaos slashes
-        ScreenGlowPattern.TalismanBurst, ScreenGlowPattern.TalismanBurn, // brush and paper
+        ScreenGlowPattern.CollapsingStar, ScreenGlowPattern.SpellCircle, ScreenGlowPattern.LastSecond, ScreenGlowPattern.TalismanBurst, ScreenGlowPattern.TalismanBurn, // build and burst
         ScreenGlowPattern.Constellation, ScreenGlowPattern.ConstellationDrift, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Fireworks, ScreenGlowPattern.DiamondDust, // stars and sparks
-        ScreenGlowPattern.CornerBlooms, ScreenGlowPattern.Bloom, ScreenGlowPattern.PetalFall, ScreenGlowPattern.PetalGust, ScreenGlowPattern.BlossomBranch, // flowers and petals
-        ScreenGlowPattern.ThornBriar, ScreenGlowPattern.BambooGrove, ScreenGlowPattern.GildedDeco, ScreenGlowPattern.RavenFlock, // vines, lines and birds
+        ScreenGlowPattern.Bloom, ScreenGlowPattern.PetalFall, ScreenGlowPattern.PetalGust, ScreenGlowPattern.RavenFlock, // petals and birds
         ScreenGlowPattern.Rain, ScreenGlowPattern.Mist, ScreenGlowPattern.Sandstorm, ScreenGlowPattern.Embers, // weather
         ScreenGlowPattern.Aurora, ScreenGlowPattern.Scanline, ScreenGlowPattern.CinemaBars, // light and bars
     ];
+
+    /// <summary>The heading the lists show a pattern under.</summary>
+    public static string Group(ScreenGlowPattern pattern) => pattern switch
+    {
+        ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette or ScreenGlowPattern.WholeScreen or ScreenGlowPattern.SolidFrame
+            or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks => "Plain borders and washes",
+        ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove
+            or ScreenGlowPattern.GildedDeco or ScreenGlowPattern.CornerBlooms => "Drawn borders",
+        ScreenGlowPattern.BladeCuts or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines
+            or ScreenGlowPattern.ChaosClaws or ScreenGlowPattern.ChaosBurst => "Slashes and streaks",
+        ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.SparkleEdge
+            or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.DiamondDust => "Stars and sparks",
+        ScreenGlowPattern.CollapsingStar or ScreenGlowPattern.SpellCircle or ScreenGlowPattern.LastSecond
+            or ScreenGlowPattern.TalismanBurst or ScreenGlowPattern.TalismanBurn => "Build and burst",
+        ScreenGlowPattern.Bloom or ScreenGlowPattern.PetalFall or ScreenGlowPattern.PetalGust or ScreenGlowPattern.RavenFlock => "Petals and birds",
+        ScreenGlowPattern.Rain or ScreenGlowPattern.Mist or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.Embers => "Weather",
+        ScreenGlowPattern.Aurora or ScreenGlowPattern.Scanline or ScreenGlowPattern.CinemaBars => "Light and bars",
+        _ => "Other",
+    };
 
     public static string Pattern(ScreenGlowPattern pattern) => pattern switch
     {
@@ -544,6 +563,9 @@ public static class ScreenGlowNames
         ScreenGlowPattern.RavenFlock => "Raven flock",
         ScreenGlowPattern.TalismanBurst => "Talisman burst",
         ScreenGlowPattern.TalismanBurn => "Talisman burn",
+        ScreenGlowPattern.CollapsingStar => "Collapsing star",
+        ScreenGlowPattern.SpellCircle => "Spell circle",
+        ScreenGlowPattern.LastSecond => "Last second",
         _ => "Edges",
     };
 

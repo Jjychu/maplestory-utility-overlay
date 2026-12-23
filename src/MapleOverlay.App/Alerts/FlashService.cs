@@ -43,7 +43,7 @@ internal static class GlowLayout
 
     /// <summary>The styles whose slashes, sparks or shards fly further out (<see cref="Sketches.ReachShare"/> of the cell).</summary>
     public static bool ReachesOut(GlowStyle style) => style is GlowStyle.FrozenOver or GlowStyle.ClashingSteel or GlowStyle.Vortex
-        or GlowStyle.ChaosBurst or GlowStyle.InkCircle;
+        or GlowStyle.ChaosBurst or GlowStyle.InkCircle or GlowStyle.CollapsingStar or GlowStyle.SpellCircle;
 
     public const int MaxReachSpread = 96;
 
@@ -247,12 +247,16 @@ internal sealed class FlashService : IFlashService
     public void FlashBorder(AlertColor color, double intensity, TimeSpan length) =>
         FlashBorder(color, intensity, length, default);
 
+    /// <summary>A screen effect has just started (on the UI thread): a timeline showing that layer moves its line along.</summary>
+    internal static event Action<AlertColor, ScreenGlowPattern>? BorderShown;
+
     public void FlashBorder(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
     {
         dispatcher.InvokeAsync(() =>
         {
             try
             {
+                BorderShown?.Invoke(color, look.Pattern);
                 var perf = PerfProbe.Start();
                 FlashBorderCore(color, intensity, length, look);
                 PerfProbe.Stop("screen-glow.start", perf);
@@ -583,6 +587,7 @@ internal sealed class FlashService : IFlashService
         GlowStyle.Butterfly => GlowVisuals.BuildButterfly(color, glow, target, scale, speed),
         GlowStyle.BladeCuts or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.BladeFlurry or GlowStyle.SpeedLines
             or GlowStyle.FrozenOver or GlowStyle.ClashingSteel or GlowStyle.Vortex or GlowStyle.ChaosBurst or GlowStyle.InkCircle
+            or GlowStyle.CollapsingStar or GlowStyle.SpellCircle
             => Sketches.Icon(style, color, target.Width / scale, glow.Spread / scale, speed),
         _ => BuildGlow(color, glow, scale),
     };
