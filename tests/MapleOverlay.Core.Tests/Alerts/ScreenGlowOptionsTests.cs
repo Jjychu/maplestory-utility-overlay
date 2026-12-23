@@ -5,6 +5,10 @@ namespace MapleOverlay.Core.Tests.Alerts;
 public class ScreenGlowOptionsTests
 {
     [Fact]
+    public void The_pattern_list_has_every_pattern_once() =>
+        Assert.Equal(Enum.GetValues<ScreenGlowPattern>(), ScreenGlowNames.Patterns.Order());
+
+    [Fact]
     public void It_starts_at_the_shared_defaults()
     {
         var glow = new ScreenGlowOptions();

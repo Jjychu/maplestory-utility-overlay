@@ -409,7 +409,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _listsBasics = basics;
         _pattern.Items.Clear();
         // A screen glow with no second layer to set has one list of everything.
-        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>().Where(p => _second is null || ScreenGlowLimits.IsBasic(p) == basics))
+        foreach (var pattern in ScreenGlowNames.Patterns.Where(p => _second is null || ScreenGlowLimits.IsBasic(p) == basics))
         {
             _pattern.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Pattern(pattern), Tag = pattern });
         }

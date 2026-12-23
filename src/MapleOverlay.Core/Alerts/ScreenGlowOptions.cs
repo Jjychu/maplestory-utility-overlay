@@ -439,6 +439,17 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
 /// <summary>The names the settings pages show for the screen glow's patterns and motions.</summary>
 public static class ScreenGlowNames
 {
+    /// <summary>Every pattern in the order the lists show them: like ones side by side.</summary>
+    public static IReadOnlyList<ScreenGlowPattern> Patterns { get; } =
+    [
+        ScreenGlowPattern.Edges, ScreenGlowPattern.Vignette, ScreenGlowPattern.WholeScreen, // plain
+        ScreenGlowPattern.BladeCuts, ScreenGlowPattern.BladeFlurry, ScreenGlowPattern.SpeedLines, // blades and streaks
+        ScreenGlowPattern.Constellation, ScreenGlowPattern.ConstellationDrift, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Fireworks, // stars and sparks
+        ScreenGlowPattern.CornerBlooms, ScreenGlowPattern.Bloom, ScreenGlowPattern.PetalFall, ScreenGlowPattern.PetalGust, // flowers and petals
+        ScreenGlowPattern.Rain, ScreenGlowPattern.Mist, ScreenGlowPattern.Sandstorm, ScreenGlowPattern.Embers, // weather
+        ScreenGlowPattern.Aurora, ScreenGlowPattern.Scanline, ScreenGlowPattern.CinemaBars, // light and bars
+    ];
+
     public static string Pattern(ScreenGlowPattern pattern) => pattern switch
     {
         ScreenGlowPattern.Vignette => "Vignette",
