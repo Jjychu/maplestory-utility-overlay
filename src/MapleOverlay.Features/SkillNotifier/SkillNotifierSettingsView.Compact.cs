@@ -197,11 +197,6 @@ public partial class SkillNotifierSettingsView
             TwoColumnPanel.LookThenTiming(two);
             TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions");
         }
-        if (LogicalTreeHelper.FindLogicalNode(detail, "BannerPanel") is StackPanel banner)
-        {
-            TwoColumnPanel.FirstTwoSideBySide(banner);
-        }
-
         // The tabs and the buttons below stay in view; a long tab (Screen effect) scrolls inside its own area.
         grid.Children.Remove(pages);
         pages.Margin = new Thickness(0);

@@ -2,6 +2,7 @@
 
 ## Status
 
+- **Built (2026-12-22, unit-tested, not checked in the running app):** the "Alerts" tab on the Skill and Summon notifier pages (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, CPU not measured):** a second screen glow layer (frame plus effect), on the Skill notifier (each skill and the defaults), Summons and Boss Bind.
 - **Built (2026-12-22, unit-tested, not checked in game, CPU not measured):** the "Fresh glow looks" screen and quickslot looks, with Constellation drift.
 - **Built (2026-12-22, unit-tested, not checked in game):** a Size slider for Cinema bars, the "Corner blooms" screen pattern, and a Loop box for both.
@@ -121,6 +122,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-22 | On the Skill and Summon notifier pages, When, Banner and Sound are one "Alerts" tab: a timeline, then banner and sound side by side, with one box that switches both and each keeping its own. Burst and Mini burst show one timeline for the banner's and the sound's early warnings; a new or moved time applies to both, and a time only one had stays with that one | Maintainer's request: the separate pages were messy; approved from mockups in both UI styles | Keeping separate tabs; two timeline rows for banner and sound; early warnings on ordinary skills (they have no cooldown to count down) |
 | 2026-12-22 | The screen effect panel is condensed (timeline rows are the layer picker, settings two to a line, "When" and "Only during" stacked), and Burst / Mini burst setup moved off the skill pages to a "Burst/Mini setup" page beside Defaults | Maintainer's request: the page was long, and the setup is shared by every skill | Keeping the setup under "Only during" on each skill; hiding colour behind a popup |
 | 2026-12-22 | "Screen glow" is called "Screen effect" everywhere on screen; code names, saved settings and earlier docs keep the old words | Maintainer's choice: with patterns, layers and movement it is more than a glow | Renaming the code and saved setting names too (risk to saved files for no visible change) |
 | 2026-12-22 | A screen glow can be any two patterns plus a plain glow (Edges, Vignette, Whole screen), replacing the one-frame-one-effect rule and the Frame / Effect tabs with Layer 1, Layer 2 and Glow. Nothing is blocked; a note says when two moving layers use about twice the CPU (estimated from single looks, pairs not measured). The third layer is saved inside the second, so settings that copy the second take it along | Maintainer's request for more freedom; a plain glow is one still picture, so it costs little | Banning particular pairs; any two of three fixed Frame, Effect and Glow tabs |

@@ -27,6 +27,7 @@ public sealed class TimelineEditor : Grid
     private readonly Canvas _canvas = new() { Margin = new Thickness(0, 2, 0, 0) };
     private readonly Button _add = new() { Content = "+ Time", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _remove = new() { Content = "Remove", Padding = new Thickness(10, 2, 10, 3), ToolTip = "Remove the picked time" };
+    private StackPanel? _buttons;
     private List<int> _times = [];
     private int? _selected;
     private int? _dragging;
@@ -50,6 +51,7 @@ public sealed class TimelineEditor : Grid
         buttons.Children.Add(_add);
         buttons.Children.Add(_remove);
         SetRow(buttons, 1);
+        _buttons = buttons;
         Children.Add(buttons);
 
         _add.Click += (_, _) => AddRequested?.Invoke();
@@ -80,6 +82,12 @@ public sealed class TimelineEditor : Grid
     {
         get => _add.IsEnabled;
         set => _add.IsEnabled = value;
+    }
+
+    /// <summary>"+ Time" and "Remove"; off for a line that only shows.</summary>
+    public bool ShowButtons
+    {
+        set => _buttons!.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Which times may be removed (the last one stays on some pages).</summary>

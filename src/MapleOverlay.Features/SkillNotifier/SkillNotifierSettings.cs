@@ -927,6 +927,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     /// <summary>The values of the options on one alert tab ("Banner", "Sound", "Glow" or "Border"), as one text to compare.</summary>
     internal string TabSignature(string tab) => tab switch
     {
+        "Alerts" => TabSignature("Banner") + "|" + TabSignature("Sound"),
         "Banner" => string.Join("|", string.Join(",", BannerLeads), CountdownSeconds),
         "Sound" => string.Join("|", SoundPath, SoundVolume, string.Join(",", SoundLeads), WarnSoundPath, WarnSoundVolume,
             TickSound, TickSoundPath, TickSoundVolume),
@@ -943,6 +944,10 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     {
         switch (tab)
         {
+            case "Alerts":
+                RestoreTab("Banner", from);
+                RestoreTab("Sound", from);
+                break;
             case "Banner":
                 BannerLeads = from.BannerLeads;
                 CountdownSeconds = from.CountdownSeconds;

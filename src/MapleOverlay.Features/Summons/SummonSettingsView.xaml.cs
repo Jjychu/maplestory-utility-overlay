@@ -28,7 +28,7 @@ public partial class SummonSettingsView : UserControl
     private Summon? _selected;
 
     // Which section is open: kept when another summon is picked.
-    private string _tab = "When";
+    private string _tab = "Alerts";
 
     // The warning whose tag is open in the slider: -1 none, 0 the first one, n the nth extra one.
     private Summon? _timelineOwner;
@@ -197,7 +197,7 @@ public partial class SummonSettingsView : UserControl
     // Hidden, not collapsed: the box stays as tall as the tallest section, so switching doesn't move things.
     private void ShowTab()
     {
-        foreach (var name in new[] { "When", "Banner", "Sound", "Glow", "Border" })
+        foreach (var name in new[] { "Alerts", "Glow", "Border" })
         {
             Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
         }
@@ -629,12 +629,14 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    private void OnGoToBannerClick(object sender, RoutedEventArgs e)
+    private void OnAlertColumnsSized(object sender, SizeChangedEventArgs e) => MapleOverlay.Features.Common.AlertColumns.Size(sender, e);
+
+    private void OnAlertsSwitchClick(object sender, RoutedEventArgs e)
     {
-        if (DetailHost.Content is DependencyObject detail
-            && LogicalTreeHelper.FindLogicalNode(detail, "BannerTab") is RadioButton tab)
+        if (sender is System.Windows.Controls.CheckBox { DataContext: Summon summon } box)
         {
-            tab.IsChecked = true;
+            var on = box.IsChecked == true;
+            (summon.ShowBanner, summon.PlaySound) = (on, on);
         }
     }
 

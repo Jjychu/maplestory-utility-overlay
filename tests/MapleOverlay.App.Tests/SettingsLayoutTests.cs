@@ -82,7 +82,7 @@ public class SettingsLayoutTests
             view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
             view.Arrange(new Rect(view.DesiredSize));
             view.UpdateLayout();
-            foreach (var tab in new[] { "Banner", "Sound", "Glow", "Border" })
+            foreach (var tab in new[] { "Alerts", "Glow", "Border" })
             {
                 ((RadioButton)Find(view, tab + "Tab")).IsChecked = true;
                 Assert.True(AssertFits(view) > 20);
@@ -126,8 +126,8 @@ public class SettingsLayoutTests
             view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
             view.Arrange(new Rect(view.DesiredSize));
             view.UpdateLayout();
-            var rows = new[] { "BannerLeadRow", "SoundSubTabs", "GlowLeadRow" };
-            var tabs = new[] { "Banner", "Sound", "Glow", "Border" };
+            var rows = new[] { "BannerLeadRow", "SoundLeadRow", "GlowLeadRow" };
+            var tabs = new[] { "Alerts", "Glow", "Border" };
 
             view.Select(settings.Skills[0]);
             view.UpdateLayout();
@@ -140,7 +140,7 @@ public class SettingsLayoutTests
                 view.Arrange(new Rect(0, 0, NarrowestPage, view.DesiredSize.Height));
                 view.UpdateLayout();
                 // The glow tabs open on Ready, so their early-warning rows show once Early warning is picked.
-                Assert.All(new[] { "BannerLeadRow", "SoundSubTabs" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
+                Assert.All(new[] { "BannerLeadRow", "SoundLeadRow" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
                 Assert.Equal(Visibility.Collapsed, Find(view, "GlowLeadRow").Visibility);
                 foreach (var tabs2 in new[] { "GlowSubTabs" })
                 {
@@ -187,7 +187,7 @@ public class SettingsLayoutTests
             settings.Summons[0].PlaySound = true;
             settings.Summons[0].BorderGlow = true;
             var view = new SummonSettingsView(settings, _ => { }, alerts: new CardAlerts());
-            foreach (var tab in new[] { "When", "Banner", "Sound", "Glow", "Border" })
+            foreach (var tab in new[] { "Alerts", "Glow", "Border" })
             {
                 view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
                 view.Arrange(new Rect(view.DesiredSize));

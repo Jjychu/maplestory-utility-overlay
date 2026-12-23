@@ -1148,7 +1148,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             ForgetWarnings(skill.Id); // it is ready: the next cooldown warns afresh
         }
-        if (skill.ShowBanner && only is null or "Banner")
+        if (skill.ShowBanner && only is null or "Banner" or "Alerts")
         {
             // The player's own captured icon of the skill (none: text only); one banner per skill. The burst and mini
             // burst share a banner of their own, and say which of the two is up.
@@ -1215,7 +1215,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             _borderSkill = skill.Id;
         }
         // Several skills ready in the same frame play one sound, not a stack of identical ones.
-        if (skill.PlaySound && only is null or "Sound" && (timestamp is null || timestamp != _lastSoundAt))
+        if (skill.PlaySound && only is null or "Sound" or "Alerts" && (timestamp is null || timestamp != _lastSoundAt))
         {
             _lastSoundAt = timestamp;
             alerts.Sound.Play(skill.SoundPath, skill.SoundVolume);

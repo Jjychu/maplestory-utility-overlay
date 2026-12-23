@@ -151,11 +151,6 @@ public partial class SummonSettingsView
                 TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions", previewUnderLeft: true);
             }
         }
-        if (LogicalTreeHelper.FindLogicalNode(detail, "BannerPanel") is StackPanel banner)
-        {
-            TwoColumnPanel.FirstTwoSideBySide(banner);
-        }
-
         if (LogicalTreeHelper.FindLogicalNode(detail, "AlertGrid") is not Grid grid
             || LogicalTreeHelper.FindLogicalNode(detail, "AlertTabs") is not Border tabs
             || LogicalTreeHelper.FindLogicalNode(detail, "TabStack") is not StackPanel stack
