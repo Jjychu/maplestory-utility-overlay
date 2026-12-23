@@ -95,7 +95,7 @@ public sealed class ReadRateAppliedTests : IDisposable
         var rates = new DetectionRates();
         var buff = rates.For(DetectorFamily.BuffBar);
         Assert.Equal(6, buff.Frames(rates.SearchEveryFramesAt15("any")!.Value));
-        Assert.Equal(2, buff.Frames(rates.SearchEveryFramesAt15(MapleOverlay.Features.Fatal.FatalModule.FatalIconId)!.Value));
+        Assert.Equal(1, buff.Frames(rates.SearchEveryFramesAt15(MapleOverlay.Features.Fatal.FatalModule.FatalIconId)!.Value));
         Assert.Equal(6, rates.BindEndWaitFramesAt15());
     }
 

@@ -181,6 +181,99 @@ public sealed class CharacterDetectionTests : IDisposable
         Assert.Equal(0, settings.VirtualKey);
         Assert.Equal(DetectFeedback.Banner, settings.Feedback);
     }
+
+    // The automatic detection: the recognizer gives the same lines for every picture.
+    private async Task<(bool Done, List<string> Switched)> Change(CharacterDetection detection)
+    {
+        var switched = new List<string>();
+        var (_, _, w, h) = CharacterNameReader.Region(1280, 720);
+        var picture = new byte[w * h * 4];
+        var done = await detection.DetectChangeAsync(
+            new NameChange(1280, 720, picture, picture), r => switched.Add(r.Message!));
+        return (done, switched);
+    }
+
+    private sealed class Changing : ITextRecognizer
+    {
+        public string Line { get; set; } = "";
+
+        public IReadOnlyList<string> Recognize(int width, int height, byte[] bgra) => Line.Length > 0 ? [Line] : [];
+    }
+
+    private (CharacterDetection Detection, Changing Screen) Automatic()
+    {
+        var screen = new Changing();
+        var detection = new CharacterDetection(
+            _characters, _section, _ => Task.FromResult(_frame), new CharacterNameReader(screen),
+            name =>
+            {
+                _asked.Add(name);
+                return _answer;
+            });
+        return (detection, screen);
+    }
+
+    [Fact]
+    public async Task A_changed_name_switches_by_itself()
+    {
+        var (detection, screen) = Automatic();
+        screen.Line = "Starfall";
+
+        var (done, switched) = await Change(detection);
+
+        Assert.True(done);
+        Assert.Equal("Starfall", Active);
+        Assert.Equal(["Switched to Starfall"], switched);
+    }
+
+    [Fact]
+    public async Task A_manual_pick_stays_until_the_character_in_game_changes()
+    {
+        var (detection, screen) = Automatic();
+        screen.Line = "Starfall";
+        await Change(detection);
+        _characters.Select(_characters.Characters[0].Id);
+
+        await Change(detection);
+        Assert.Equal("Moonbeam", Active);
+
+        screen.Line = "Moonbeam";
+        await Change(detection);
+        _characters.Select(_characters.Characters[1].Id);
+        await Change(detection);
+        Assert.Equal("Starfall", Active);
+    }
+
+    [Fact]
+    public async Task An_unknown_name_is_silent_and_coming_back_from_it_switches()
+    {
+        var (detection, screen) = Automatic();
+        screen.Line = "Starfall";
+        await Change(detection);
+        screen.Line = "Zephyrine";
+        var (done, switched) = await Change(detection);
+        _characters.Select(_characters.Characters[0].Id);
+        screen.Line = "Starfall";
+
+        await Change(detection);
+
+        Assert.True(done);
+        Assert.Empty(switched);
+        Assert.Empty(_asked);
+        Assert.Equal("Starfall", Active);
+    }
+
+    [Fact]
+    public async Task An_unreadable_name_changes_nothing_and_asks_for_another_look()
+    {
+        var (detection, _) = Automatic();
+
+        var (done, switched) = await Change(detection);
+
+        Assert.False(done);
+        Assert.Empty(switched);
+        Assert.Equal("Moonbeam", Active);
+    }
 }
 
 public sealed class CharacterDetectNamesTests
