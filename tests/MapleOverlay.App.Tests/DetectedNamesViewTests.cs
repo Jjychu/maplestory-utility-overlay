@@ -16,7 +16,7 @@ public sealed class DetectedNamesViewTests
         settings.Remember("Spooky", CharacterDetectSettings.Ignored);
         section.Set(settings);
 
-        var view = new CharacterDetectSettingsView(section, () => [("c1", "Khali")]);
+        var view = new CharacterDetectSettingsView(section, () => [("c1", "Khali")], () => { });
 
         Assert.False(view.NamesCard.IsExpanded);
         Assert.Equal("Detected Names (2)", view.NamesCard.Header);
@@ -29,5 +29,19 @@ public sealed class DetectedNamesViewTests
         remove.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Detected Names (1)", view.NamesCard.Header);
         Assert.DoesNotContain("kasmos", section.Get<CharacterDetectSettings>().Answers.Keys);
+    });
+
+    [Fact]
+    public void Switching_automatic_detection_saves_it_and_tells_the_app() => StaThread.Run(() =>
+    {
+        var section = new InMemorySettingsSection(CharacterDetectSettings.SectionKey);
+        var told = new List<bool>();
+        var view = new CharacterDetectSettingsView(
+            section, null, () => told.Add(section.Get<CharacterDetectSettings>().Automatic));
+
+        view.Automatic.IsChecked = true;
+        view.Automatic.IsChecked = false;
+
+        Assert.Equal([true, false], told);
     });
 }

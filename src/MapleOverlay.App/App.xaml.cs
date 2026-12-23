@@ -417,7 +417,8 @@ public partial class App : Application
             new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
             new CharacterDetectSettingsView(
                 Settings.Global(CharacterDetectSettings.SectionKey),
-                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList()),
+                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList(),
+                ApplyAutomaticDetection),
             AppTheme.IsCompact);
     }
 
@@ -824,6 +825,7 @@ public partial class App : Application
         {
             _nameWatcher.Reset();
             Volatile.Write(ref _detectAutomatically, on);
+            Trace.TraceInformation($"Automatic character detection {(on ? "on" : "off")}");
         }
         _pipeline!.Controller.Pipeline.RefreshRegions();
     }

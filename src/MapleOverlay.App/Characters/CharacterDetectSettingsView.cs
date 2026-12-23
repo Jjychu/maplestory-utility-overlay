@@ -17,10 +17,12 @@ internal sealed class CharacterDetectSettingsView : StackPanel
     private readonly WrapPanel _names = new();
 
     /// <param name="characters">The app's characters now (the list changes while the page is open).</param>
-    public CharacterDetectSettingsView(ISettingsSection section, Func<IReadOnlyList<(string Id, string Name)>>? characters = null,
-        Action? automaticChanged = null)
+    /// <param name="automaticChanged">Called when "Detect automatically" is switched; required, as the switch does nothing without it.</param>
+    public CharacterDetectSettingsView(ISettingsSection section, Func<IReadOnlyList<(string Id, string Name)>>? characters,
+        Action automaticChanged)
     {
         _section = section ?? throw new ArgumentNullException(nameof(section));
+        ArgumentNullException.ThrowIfNull(automaticChanged);
         _characters = characters ?? (() => []);
         Children.Add(SettingsUi.Note(
             "Reads the character's name from the game and switches to that character. It also runs from the quick menu (D) and the ◎ button above the pages."));
@@ -72,7 +74,7 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         {
             Change(s => s.Automatic = on);
             AutomaticMessage.IsEnabled = on;
-            automaticChanged?.Invoke();
+            automaticChanged();
         });
         Automatic.Margin = new Thickness(0, 10, 0, 0);
         Children.Add(Automatic);
