@@ -24,6 +24,9 @@ public enum ReadyWithEarly
     Overlap,
 }
 
+/// <summary>Reads <see cref="ReadyWithEarly"/> leniently: an unknown value loads as <see cref="WatchedSkill.DefaultWithEarly"/>, not the enum's first value.</summary>
+internal sealed class ReadyWithEarlyConverter() : LenientEnumConverter<ReadyWithEarly>(WatchedSkill.DefaultWithEarly);
+
 /// <summary>
 /// One quickslot skill the player watches, and how to alert when it comes off cooldown. It is found by its
 /// <see cref="Slot"/> on the quickslot bar (skills added before slots existed have a cell boxed in the calibration
@@ -356,6 +359,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     }
 
     /// <summary>What the ready glow does if the early warning's glow is still showing when the skill becomes ready.</summary>
+    [JsonConverter(typeof(ReadyWithEarlyConverter))]
     public ReadyWithEarly GlowWithEarly
     {
         get => _glowWithEarly;
@@ -363,6 +367,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     }
 
     /// <summary>What the ready screen glow does if the early warning's screen glow is still showing.</summary>
+    [JsonConverter(typeof(ReadyWithEarlyConverter))]
     public ReadyWithEarly BorderWithEarly
     {
         get => _borderWithEarly;

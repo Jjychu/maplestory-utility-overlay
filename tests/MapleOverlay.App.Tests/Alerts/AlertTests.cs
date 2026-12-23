@@ -556,6 +556,14 @@ public class SoundServiceTests
 
         public void PlayDefault(double volume) => Calls.Add($"default {volume:0.###}");
 
+        public void PlayTick(double volume) => Calls.Add($"tick {volume:0.###}");
+
+        public void PlayTickFile(string path, double volume)
+        {
+            PlayFile(path, volume);
+            Calls[^1] = "tick " + Calls[^1];
+        }
+
         public void PlayFile(string path, double volume)
         {
             if (FailFile)
@@ -603,11 +611,93 @@ public class SoundServiceTests
     }
 
     [Fact]
+    public void A_countdown_tick_keeps_to_its_own_players()
+    {
+        var (service, backend) = Make();
+        service.PlayTick(volume: 1);
+        service.PlayTick("tick.wav", 1);
+        backend.FailFile = true;
+        service.PlayTick("bad.mp3", 1);
+        Assert.Equal(["tick 1", "tick file tick.wav 1", "tick 1"], backend.Calls);
+    }
+
+    [Fact]
     public void Silent_volume_plays_nothing()
     {
         var (service, backend) = Make();
         service.Play(volume: 0);
         Assert.Empty(backend.Calls);
+    }
+}
+
+public class SystemSoundBackendTests
+{
+    private sealed class Playing(string what, List<string> stopped) : IDisposable
+    {
+        public void Dispose() => stopped.Add(what);
+    }
+
+    private readonly List<string> _started = [];
+    private readonly List<string> _stopped = [];
+    private readonly List<Action<Exception?>> _fileFailures = [];
+    private readonly SystemSoundBackend _backend;
+
+    public SystemSoundBackendTests()
+    {
+        var chime = DefaultSound.CreateWav(1);
+        var tick = DefaultSound.CreateTickWav(1);
+        _backend = new SystemSoundBackend(
+            wav => Start(wav.SequenceEqual(chime) ? "chime" : wav.SequenceEqual(tick) ? "tick" : "?"),
+            (path, _, failed) =>
+            {
+                _fileFailures.Add(failed);
+                return Start(path);
+            });
+    }
+
+    private Playing Start(string what)
+    {
+        _started.Add(what);
+        return new Playing(what, _stopped);
+    }
+
+    [Fact]
+    public void Ticks_and_alerts_do_not_stop_each_other()
+    {
+        _backend.PlayDefault(1);
+        _backend.PlayTick(1);
+        _backend.PlayFile("alert.mp3", 1);
+        _backend.PlayTickFile("tick.mp3", 1);
+
+        Assert.Equal(["chime", "tick", "alert.mp3", "tick.mp3"], _started);
+        Assert.Empty(_stopped);
+    }
+
+    [Fact]
+    public void A_new_sound_stops_and_closes_the_one_of_its_own_kind()
+    {
+        _backend.PlayDefault(1);
+        _backend.PlayTick(1);
+        _backend.PlayFile("alert.mp3", 1);
+        _backend.PlayTickFile("tick.mp3", 1);
+
+        _backend.PlayDefault(1);
+        _backend.PlayTick(1);
+        _backend.PlayFile("alert2.mp3", 1);
+        _backend.PlayTickFile("tick2.mp3", 1);
+
+        Assert.Equal(["chime", "tick", "alert.mp3", "tick.mp3"], _stopped);
+    }
+
+    [Fact]
+    public void A_file_that_will_not_decode_falls_back_to_the_built_in_sound_of_its_kind()
+    {
+        _backend.PlayTickFile("bad-tick.mp3", 1);
+        _fileFailures[0](new InvalidOperationException("cannot decode"));
+        _backend.PlayFile("bad-alert.mp3", 1);
+        _fileFailures[1](null);
+
+        Assert.Equal(["bad-tick.mp3", "tick", "bad-alert.mp3", "chime"], _started);
     }
 }
 

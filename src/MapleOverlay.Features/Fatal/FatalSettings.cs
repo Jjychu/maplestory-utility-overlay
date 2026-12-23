@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.Fatal;
@@ -128,6 +129,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
     }
 
     /// <summary>When to show the icon. Files saved before this setting existed load with the default, <see cref="FatalDisplayMode.AlwaysOn"/>.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<FatalDisplayMode>))]
     public FatalDisplayMode DisplayMode
     {
         get => _displayMode;

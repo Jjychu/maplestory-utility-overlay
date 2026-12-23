@@ -276,6 +276,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     }
 
     /// <summary>Where the screen glow's colour sits.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowPattern>))]
     public ScreenGlowPattern BorderPattern
     {
         get => _borderPattern;
@@ -283,6 +284,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     }
 
     /// <summary>How the screen glow's strength moves.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowMotion>))]
     public ScreenGlowMotion BorderMotion
     {
         get => _borderMotion;
