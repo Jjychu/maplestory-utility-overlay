@@ -25,7 +25,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly Action<WatchedSkill, string, string>? _testPart;
 
     /// <summary>The part open on each of the tabs that have parts: "Warn", "Tick" or "Ready".</summary>
-    private readonly Dictionary<string, string> _parts = new() { ["Glow"] = "Ready", ["Border"] = "Ready" };
+    private readonly Dictionary<string, string> _parts = new() { ["Alerts"] = "Ready", ["Glow"] = "Ready", ["Border"] = "Ready" };
     private readonly IQuickslots _quickslots;
     private readonly IAlertServices? _alerts;
     private readonly ICharacterData? _character;
@@ -448,7 +448,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
-            foreach (var name in new[] { "BannerLeadRow", "ReadySoundTitle", "SoundLeadRow", "TickRow", "GlowSubTabs" })
+            foreach (var name in new[] { "BannerLeadRow", "AlertsSubTabs", "GlowSubTabs" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -1335,6 +1335,22 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             var on = box.IsChecked == true;
             (skill.ShowBanner, skill.PlaySound) = (on, on);
+        }
+    }
+
+    // Burst and Mini burst: the sound splits into the ready sound and the early warning's (with the countdown tick).
+    private void OnSoundSubChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string part } && DetailHost.Content is DependencyObject detail)
+        {
+            _parts["Alerts"] = part;
+            foreach (var (name, shows) in new[] { ("ReadySoundBlock", "Ready"), ("SoundLeadRow", "Warn"), ("TickRow", "Warn") })
+            {
+                if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
+                {
+                    block.Visibility = part == shows ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
         }
     }
 

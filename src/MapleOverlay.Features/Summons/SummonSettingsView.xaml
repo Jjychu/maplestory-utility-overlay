@@ -127,6 +127,7 @@
                             <Grid x:Name="AlertPages" Grid.Column="1" Margin="8,0,0,0">
                                 <StackPanel x:Name="AlertsPanel">
                                     <StackPanel x:Name="WhenPanel">
+                                        <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,0,4" />
                                         <StackPanel x:Name="WarningTags" />
                                         <WrapPanel Margin="0,6,0,0">
                                             <CheckBox Margin="0,0,16,4" IsChecked="{Binding OnlyInBossFights}"

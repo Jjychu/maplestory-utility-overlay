@@ -635,6 +635,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             alerts.Sound.Play(skill.WarnSoundPath, skill.WarnSoundVolume);
         }
+        else if (skill.IsReadyCheck && part == "Warn" && tab == "Alerts")
+        {
+            Alert(skill, timestamp: null, only: "Banner");
+            alerts.Sound.Play(skill.WarnSoundPath, skill.WarnSoundVolume);
+        }
         else if (skill.IsReadyCheck && part == "Warn" && tab == "Glow")
         {
             TestEarlyGlow(skill, alerts);

@@ -181,6 +181,7 @@
                             </Border>
                             <Grid x:Name="AlertPages" Grid.Column="1" Margin="12,0,0,0">
                                 <StackPanel x:Name="AlertsPanel">
+                                    <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,0,4" />
                                     <StackPanel x:Name="LeadTags" />
                                     <WrapPanel Margin="0,8,0,0" SizeChanged="OnAlertColumnsSized">
                                         <StackPanel>
@@ -214,12 +215,17 @@
                                                 <TextBlock Text="Sound" FontWeight="SemiBold" VerticalAlignment="Center" />
                                             </DockPanel>
                                         <StackPanel x:Name="SoundPanel">
+                                            <WrapPanel x:Name="AlertsSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
+                                                <RadioButton GroupName="sound-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
+                                                             Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
+                                                <RadioButton GroupName="sound-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
+                                                             Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
+                                            </WrapPanel>
                                             <StackPanel x:Name="ReadySoundBlock">
-                                                <TextBlock x:Name="ReadySoundTitle" Text="Ready" Visibility="Collapsed" Margin="0,0,0,4" />
                                                 <ContentControl Focusable="False" Loaded="OnSoundHostLoaded" IsEnabled="{Binding PlaySound}" />
                                             </StackPanel>
-                                            <StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound}" Margin="0,8,0,0">
-                                                <TextBlock Text="Early warning" Margin="0,0,0,4" ToolTip="Plays at each early warning time on the line above" />
+                                            <StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound}"
+                                                        ToolTip="Plays at each early warning time on the line above">
                                                 <ContentControl Focusable="False" Loaded="OnWarnHostLoaded" />
                                             </StackPanel>
                                             <StackPanel x:Name="TickRow" Visibility="Collapsed" Margin="0,8,0,0">

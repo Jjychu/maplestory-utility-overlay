@@ -8,8 +8,8 @@ using MapleOverlay.Features.Common;
 namespace MapleOverlay.Features.BossBind;
 
 /// <summary>
-/// The Boss Bind page: the times as tags with a slider for the open one, then one row per alert (banner, sound, screen
-/// glow) with its own switch, the sound and screen glow options under the switches that are on. Built in code to stay short.
+/// The Boss Bind page, laid out as the notifier pages: an Alerts tab (the times on a line, then the banner beside the
+/// sound) and a Screen effect tab, each with its own box. Built in code to stay short.
 /// DataContext is a <see cref="BossBindSettings"/>.
 /// </summary>
 public sealed class BossBindSettingsView : UserControl
@@ -18,7 +18,7 @@ public sealed class BossBindSettingsView : UserControl
     private readonly BossBindSettings _settings;
     private readonly Action _test;
     private readonly BossBindSettings _opened = new();
-    private readonly TimelineEditor _timeline = new(0, BossBindSettings.MaxWarnSeconds, t => t == 0 ? "End" : $"{t}s", $"{BossBindSettings.MaxWarnSeconds} s before", "")
+    private readonly TimelineEditor _timeline = new(0, BossBindSettings.MaxWarnSeconds, t => t == 0 ? "End" : $"{t}s", $"{BossBindSettings.MaxWarnSeconds} s before", "end")
     {
         IsFixed = t => t == 0, DragMin = 1,
     };
@@ -46,9 +46,9 @@ public sealed class BossBindSettingsView : UserControl
         SmallChange = 50, LargeChange = 100, VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock _endDelayText = new() { Width = 60, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _bannerOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
-    private readonly TextBlock _soundOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
     private readonly TextBlock _glowOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
+    private readonly StackPanel _soundBody = new();
+    private readonly CheckBox _alertsBox = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Banner and sound, both on or both off" };
     private readonly StackPanel _bannerBody = new();
     private readonly Dictionary<string, UIElement> _pages = [];
     private bool _filling;
@@ -139,9 +139,9 @@ public sealed class BossBindSettingsView : UserControl
             FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8),
         });
 
-        // The times first, then one tab for each alert with its own box: banner, sound and screen glow.
+        // Alerts (the times, then banner beside sound) and Screen effect, each tab with its own box.
         var timesPage = new StackPanel();
-        timesPage.Children.Add(new TextBlock { Text = "Times", Margin = new Thickness(0, 0, 0, 4) });
+        timesPage.Children.Add(new TextBlock { Text = "Alert times", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
         timesPage.Children.Add(_timeline);
         timesPage.Children.Add(_endAdd);
         _timeline.AddRequested += () =>
@@ -167,7 +167,6 @@ public sealed class BossBindSettingsView : UserControl
         _timeline.Moved += (from, to) =>
             _settings.WarnSeconds = new System.Collections.ObjectModel.ObservableCollection<int>(_settings.WarnSeconds.Select(t => t == from ? to : t));
         _endAdd.Click += (_, _) => _settings.AlertAtEnd = true;
-        UIElement times = timesPage;
 
         _countdown.ValueChanged += (_, e) =>
         {
@@ -191,10 +190,7 @@ public sealed class BossBindSettingsView : UserControl
             Text = "Move the banner in Edit layout, and style it on the Banners page.", TextWrapping = TextWrapping.Wrap,
         });
         ((TextBlock)_bannerBody.Children[1]).SetResourceReference(StyleProperty, "Muted");
-        _bannerOff.SetResourceReference(StyleProperty, "Muted");
-        _soundOff.SetResourceReference(StyleProperty, "Muted");
         _glowOff.SetResourceReference(StyleProperty, "Muted");
-        var bannerPage = new StackPanel { Children = { _bannerOff, _bannerBody } };
 
         _soundHost.Margin = new Thickness(0, 0, 0, 4);
         _tickBox.SetResourceReference(StyleProperty, "FillBox");
@@ -202,24 +198,50 @@ public sealed class BossBindSettingsView : UserControl
         var tickRow = new DockPanel();
         tickRow.Children.Add(_tickBox);
         tickRow.Children.Add(new TextBlock { Text = "Tick at each second of the countdown", VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
-        var tickSection = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-        tickSection.Children.Add(new TextBlock { Text = "Countdown Tick", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        var tickSection = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         tickSection.Children.Add(tickRow);
         tickSection.Children.Add(_tickHost);
-        var soundPage = new StackPanel { Children = { _soundOff, _soundHost, tickSection } };
+        _soundBody.Children.Add(_soundHost);
+        _soundBody.Children.Add(tickSection);
 
         _glowHost.Margin = new Thickness(0, 0, 0, 4);
         var screenPage = new StackPanel { Children = { _glowOff, _glowHost } };
 
-        var tabs = new WrapPanel { Margin = new Thickness(0, 4, 0, 8) };
-        var pages = new Grid();
-        AddTab(tabs, pages, "times", "Times", null, times, null);
-        AddTab(tabs, pages, "banner", "Banner", "banner", bannerPage, on => _settings.ShowBanner = on);
-        AddTab(tabs, pages, "sound", "Sound", "sound", soundPage, on => _settings.PlaySound = on);
-        AddTab(tabs, pages, "glow", "Screen effect", "glow", screenPage, on => _settings.ScreenGlow = on);
-        body.Children.Add(tabs);
-        body.Children.Add(pages);
-        ShowPage("times");
+        var columns = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        columns.SizeChanged += AlertColumns.Size;
+        columns.Children.Add(Column("banner", "Banner", "Show a banner at each time", on => _settings.ShowBanner = on, _bannerBody));
+        columns.Children.Add(Column("sound", "Sound", "Play a sound at each time", on => _settings.PlaySound = on, _soundBody));
+        var alertsPage = new StackPanel { Children = { timesPage, columns } };
+
+        _alertsBox.SetResourceReference(StyleProperty, "FillBox");
+        _alertsBox.Click += (_, _) =>
+        {
+            var on = _alertsBox.IsChecked == true;
+            (_settings.ShowBanner, _settings.PlaySound) = (on, on);
+        };
+        var glowBox = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Screen effect on or off" };
+        glowBox.SetResourceReference(StyleProperty, "FillBox");
+        glowBox.Click += (_, _) => _settings.ScreenGlow = glowBox.IsChecked == true;
+        _switches["glow"] = glowBox;
+
+        // The tabs down the left, or across the top in the compact style.
+        var compact = _context?.Actions.CompactLayout == true;
+        var tabs = new StackPanel { Orientation = compact ? Orientation.Horizontal : Orientation.Vertical };
+        var pages = new Grid { Margin = compact ? new Thickness(0, 10, 0, 0) : new Thickness(10, 0, 0, 0) };
+        AddTab(tabs, pages, "alerts", "Alerts", _alertsBox, alertsPage);
+        AddTab(tabs, pages, "glow", "Screen effect", glowBox, screenPage);
+        var rail = new Border
+        {
+            Child = tabs,
+            BorderThickness = compact ? new Thickness(0, 0, 0, 1) : new Thickness(0, 0, 1, 0),
+            Padding = compact ? new Thickness(0, 0, 0, 6) : new Thickness(0, 0, 6, 0),
+        };
+        rail.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+        var tabbed = new DockPanel();
+        DockPanel.SetDock(rail, compact ? Dock.Top : Dock.Left);
+        tabbed.Children.Add(rail);
+        tabbed.Children.Add(pages);
+        body.Children.Add(tabbed);
 
         var test = new Button { Content = "Test", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         test.ToolTip = "Shows the alerts that are on, as if the bind were ending";
@@ -283,29 +305,31 @@ public sealed class BossBindSettingsView : UserControl
         return page;
     }
 
-    private void AddTab(WrapPanel tabs, Grid pages, string name, string text, string? switchKey, UIElement page, Action<bool>? set)
+    private void AddTab(Panel tabs, Grid pages, string name, string text, CheckBox box, UIElement page)
     {
-        var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 4) };
-        if (switchKey is not null && set is not null)
-        {
-            var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = $"{text} on or off" };
-            box.SetResourceReference(StyleProperty, "FillBox");
-            box.Click += (_, _) => set(box.IsChecked == true);
-            _switches[switchKey] = box;
-            item.Children.Add(box);
-        }
-        var tab = new RadioButton { Content = text, GroupName = "boss-bind-tab", Tag = name };
+        var item = new DockPanel { Margin = new Thickness(0, 0, 8, 2) };
+        var tab = new RadioButton { Content = text, GroupName = "boss-bind-tab", Tag = name, IsChecked = name == "alerts" };
         tab.SetResourceReference(StyleProperty, "AlertTab");
         tab.Checked += (_, _) => ShowPage(name);
+        item.Children.Add(box);
         item.Children.Add(tab);
         tabs.Children.Add(item);
-        page.Visibility = Visibility.Collapsed;
+        page.Visibility = name == "alerts" ? Visibility.Visible : Visibility.Collapsed;
         _pages[name] = page;
         pages.Children.Add(page);
-        if (name == "times")
-        {
-            tab.IsChecked = true;
-        }
+    }
+
+    // One side of the Alerts tab: its own box and name over its options.
+    private StackPanel Column(string key, string text, string tip, Action<bool> set, UIElement options)
+    {
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
+        box.SetResourceReference(StyleProperty, "FillBox");
+        box.Click += (_, _) => set(box.IsChecked == true);
+        _switches[key] = box;
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        head.Children.Add(box);
+        head.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        return new StackPanel { Children = { head, options } };
     }
 
     private void ShowPage(string name)
@@ -325,11 +349,11 @@ public sealed class BossBindSettingsView : UserControl
         _switches["banner"].IsChecked = _settings.ShowBanner;
         _switches["sound"].IsChecked = _settings.PlaySound;
         _switches["glow"].IsChecked = _settings.ScreenGlow;
-        _bannerOff.Visibility = _settings.ShowBanner ? Visibility.Collapsed : Visibility.Visible;
-        _bannerBody.Visibility = _settings.ShowBanner ? Visibility.Visible : Visibility.Collapsed;
-        _soundOff.Visibility = _settings.PlaySound ? Visibility.Collapsed : Visibility.Visible;
+        _alertsBox.IsChecked = _settings.ShowBanner || _settings.PlaySound;
+        _bannerBody.IsEnabled = _settings.ShowBanner;
+        _soundBody.IsEnabled = _settings.PlaySound;
         _glowOff.Visibility = _settings.ScreenGlow ? Visibility.Collapsed : Visibility.Visible;
-        _soundHost.Visibility = _settings.PlaySound && _soundHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
+        _soundHost.Visibility = _soundHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         _glowHost.Visibility = _settings.ScreenGlow && _glowHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         _tickBox.IsChecked = _settings.TickSound;
         _tickHost.Visibility = _settings.TickSound && _tickHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
