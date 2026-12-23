@@ -32,7 +32,7 @@ internal sealed class ReadRateSettings
     public const double MaxSearches = ReadRate.Max;
     public const double MinBindEndWait = 0.1;
     public const double MaxBindEndWait = 2;
-    public const double DefaultNameCheck = 1;
+    public const double DefaultNameCheck = 2;
     public const double MinNameCheck = 0.5;
     public const double MaxNameCheck = 5;
 
@@ -183,7 +183,7 @@ internal sealed class ReadRateSettingsView : StackPanel
         NameCheck = Add("Name check every", ReadRateSettings.MinNameCheck, ReadRateSettings.MaxNameCheck, 0.5, now.NameCheck,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} s"),
             (s, v) => s.NameCheckSeconds = v,
-            "How often the character's name is looked at for a change (default 1 s). A switch happens on the third look after the change, "
+            "How often the character's name is looked at for a change (default 2 s). A switch happens on the third look after the change, "
             + "so longer is slower to switch and uses a little less CPU.", ReadRateSettings.DefaultNameCheck);
 
         Rate.ValueChanged += (_, _) => refreshers.ForEach(r => r());

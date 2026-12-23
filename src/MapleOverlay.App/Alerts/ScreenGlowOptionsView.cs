@@ -129,7 +129,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _stays.ToolTip = "How long this layer lasts at most. Where something can end it early (using the skill), that ends it.";
         _fadeIn.ToolTip = "How long this layer takes to come up, in milliseconds. 0: at once.";
         _fadeOut.ToolTip = "How long this layer takes to fade out, in milliseconds. 0: gone at once.";
-        Typed(_lead, 1, (l, v) => l.LeadSeconds = (int)Math.Round(v));
+        Typed(_lead, 0.1, (l, v) => l.LeadSeconds = v);
         Typed(_stays, 0.5, (l, v) => l.Milliseconds = (int)Math.Round(v * 1000));
         Typed(_fadeIn, 100, (l, v) => l.FadeInMilliseconds = (int)Math.Round(v));
         Typed(_fadeOut, 100, (l, v) => l.FadeMilliseconds = (int)Math.Round(v));
@@ -422,7 +422,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Show(_speed, layer.MotionSpeed, _speedText, Percent(layer.MotionSpeed));
         Show(_ramp, layer.RampMilliseconds, _rampText, $"{layer.RampMilliseconds / 1000.0:0.0} s");
         Show(_bar, layer.BarPercent, _barText, Percent(layer.BarPercent));
-        _lead.Text = layer.LeadSeconds.ToString(CultureInfo.CurrentCulture);
+        _lead.Text = layer.LeadSeconds.ToString("0.#", CultureInfo.CurrentCulture);
         _stays.Text = (layer.Milliseconds / 1000.0).ToString("0.###", CultureInfo.CurrentCulture);
         _fadeIn.Text = layer.FadeInMilliseconds.ToString(CultureInfo.CurrentCulture);
         _fadeOut.Text = layer.FadeMilliseconds.ToString(CultureInfo.CurrentCulture);

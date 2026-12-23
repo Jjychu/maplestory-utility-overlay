@@ -139,7 +139,7 @@ public sealed class AlertSettings
 
     /// <summary>
     /// What a skill's banner does when the same skill is ready again while it still shows: a sideways-offset copy over
-    /// it (default), a "2x"/"3x" counter, or replace it. Unknown values load as <see cref="BannerRepeat.SidewaysOverlap"/>.
+    /// it, a "2x"/"3x" counter (default), or replace it. Unknown values load as <see cref="BannerRepeat.SidewaysOverlap"/>.
     /// </summary>
     [JsonConverter(typeof(LenientBannerRepeatConverter))]
     public BannerRepeat BannerRepeat
@@ -257,7 +257,7 @@ public sealed class AlertSettings
     public const int DefaultFlashMilliseconds = 2000;
 
     /// <summary>
-    /// Total length of the glow alert (<see cref="IFlashService"/>), 100-30000 ms, default 3000: it holds near full
+    /// Total length of the glow alert (<see cref="IFlashService"/>), 100-30000 ms, default 2000: it holds near full
     /// strength and fades out over its last ~450 ms. Saved files keep their value (clamped).
     /// </summary>
     public int FlashMilliseconds
@@ -282,7 +282,7 @@ public sealed class AlertSettings
 
     /// <summary>
     /// How long a glow takes to fade when it is stopped early (the skill was used, focus lost, detection paused...),
-    /// 0 (at once) to 1000 ms, default 50. Not the glow's normal end fade, and not the banners' fade. Seeing that a
+    /// 0 (at once) to 1000 ms, default 200. Not the glow's normal end fade, and not the banners' fade. Seeing that a
     /// skill was used takes a couple of captured frames on top of this.
     /// </summary>
     public int GlowStopFadeMilliseconds

@@ -254,7 +254,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     }
 
     public const int DefaultBorderFadeMilliseconds = 500;
-    public const int MaxBorderFadeMilliseconds = 1000;
+    public const int MaxBorderFadeMilliseconds = ScreenGlowLimits.MaxFadeMilliseconds;
     public const int MinBorderMilliseconds = 200;
     public const int MaxBorderMilliseconds = ScreenGlowLimits.MaxMilliseconds;
 
@@ -469,7 +469,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     }
 
     /// <summary>The longest countdown that can be set, in seconds.</summary>
-    public const int MaxCountdownSeconds = 40;
+    public const int MaxCountdownSeconds = 30;
 
     /// <summary>
     /// For this many seconds before it runs out the banner counts down a second at a time ("ending in 3s"), with the

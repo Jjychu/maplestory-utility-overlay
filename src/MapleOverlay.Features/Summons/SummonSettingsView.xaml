@@ -175,7 +175,7 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                        <Slider x:Name="MCountdownSeconds1" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        <Slider x:Name="MCountdownSeconds1" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
                                                 Value="{Binding CountdownSeconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                                 <Button x:Name="EditBannerButton" Content="Edit layout" HorizontalAlignment="Left" Margin="0"

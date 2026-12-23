@@ -12,7 +12,7 @@ public class ReadRateSettingsTests
         var section = new InMemorySettingsSection(ReadRateSettings.SectionKey);
         double reported = 0;
         var view = new ReadRateSettingsView(section, saved => reported = saved.NameCheck);
-        Assert.Equal(1, view.NameCheck.Value);
+        Assert.Equal(2, view.NameCheck.Value);
 
         view.NameCheck.Value = 2.5;
         Assert.Equal(2.5, reported);

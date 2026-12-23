@@ -47,7 +47,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
     }
 
     /// <summary>The strength of each block of one layer, from its start: 0 to 1, in steps of a fifth.</summary>
-    internal static double[] Blocks(IScreenGlowChoice layer, int leadSeconds, double blockSeconds)
+    internal static double[] Blocks(IScreenGlowChoice layer, double leadSeconds, double blockSeconds)
     {
         var length = TimeSpan.FromSeconds(leadSeconds) + TimeSpan.FromMilliseconds(layer.Milliseconds);
         var look = ScreenGlowLimits.LookOf(layer);
@@ -119,7 +119,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         if (before > 0)
         {
             dc.DrawLine(new Pen(text, 1) { DashStyle = DashStyles.Dash }, new Point(ready, 0), new Point(ready, bottom));
-            dc.DrawText(Words($"{before} s before", muted, 11), new Point(0, bottom));
+            dc.DrawText(Words($"{before.ToString("0.#", CultureInfo.CurrentCulture)} s before", muted, 11), new Point(0, bottom));
         }
         var end = Words($"{after.ToString("0.#", CultureInfo.CurrentCulture)} s", muted, 11);
         dc.DrawText(end, new Point(ActualWidth - end.Width, bottom));

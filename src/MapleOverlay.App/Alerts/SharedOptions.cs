@@ -73,9 +73,9 @@ internal sealed class SoundOptionsView : StackPanel
         {
             Minimum = 0,
             Maximum = 1,
-            TickFrequency = 0.05,
+            TickFrequency = 0.01,
             IsSnapToTickEnabled = true,
-            SmallChange = 0.05,
+            SmallChange = 0.01,
             VerticalAlignment = VerticalAlignment.Center,
         };
         slider.SetBinding(RangeBase.ValueProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { Mode = BindingMode.TwoWay });

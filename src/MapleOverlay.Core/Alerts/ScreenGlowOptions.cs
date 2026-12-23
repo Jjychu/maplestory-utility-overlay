@@ -63,7 +63,7 @@ public interface IScreenGlowChoice : IGlowColorChoice
     bool HasLead => false;
 
     /// <summary>Where <see cref="HasLead"/>: how many seconds early this layer starts (0: not early).</summary>
-    int LeadSeconds
+    double LeadSeconds
     {
         get => 0;
         set { }
@@ -79,7 +79,7 @@ public static class ScreenGlowLimits
     public const int MinMilliseconds = 200;
     public const int MaxMilliseconds = 30000;
     public const int DefaultMilliseconds = 2000;
-    public const int MaxFadeMilliseconds = 1000;
+    public const int MaxFadeMilliseconds = 5000;
     public const int DefaultFadeMilliseconds = 500;
     public const int MinPatternSpeed = 25;
 
@@ -90,11 +90,11 @@ public static class ScreenGlowLimits
     /// <summary>Whether anything in the pattern moves, so that it has a speed.</summary>
     public static bool Moves(ScreenGlowPattern pattern) => !IsBasic(pattern);
 
-    public const int MaxFadeInMilliseconds = 3000;
+    public const int MaxFadeInMilliseconds = 5000;
     public const int DefaultFadeInMilliseconds = 60;
 
     /// <summary>The most a layer can start before the skill is ready, in seconds.</summary>
-    public const int MaxLeadSeconds = 40;
+    public const int MaxLeadSeconds = 30;
     public const int MinMotionSpeed = 25;
     public const int MaxMotionSpeed = 300;
     public const int DefaultMotionSpeed = 100;
@@ -104,6 +104,10 @@ public static class ScreenGlowLimits
     public const int MinBarPercent = 2;
     public const int MaxBarPercent = 20;
     public const int DefaultBarPercent = 6;
+
+    /// <summary>A start-early time in range, to a tenth of a second; not a number keeps <paramref name="old"/>.</summary>
+    public static double ValidLead(double seconds, double old) =>
+        double.IsFinite(seconds) ? Math.Round(Math.Clamp(seconds, 0, MaxLeadSeconds), 1) : old;
 
     /// <summary>The bar size to put in a look: only Cinema bars has one.</summary>
     public static int? BarPercentFor(ScreenGlowPattern pattern, int percent) => pattern == ScreenGlowPattern.CinemaBars ? percent : null;
@@ -237,7 +241,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _fadeMilliseconds = ScreenGlowLimits.DefaultFadeMilliseconds;
     private int _motionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
     private int _fadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
-    private int _leadSeconds;
+    private double _leadSeconds;
     private int _patternSpeed = ScreenGlowLimits.DefaultPatternSpeed;
     private int _rampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
     private int _barPercent = ScreenGlowLimits.DefaultBarPercent;
@@ -299,10 +303,10 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     }
 
     /// <summary>As a second layer of Burst or Mini burst: how many seconds before it is ready this layer starts (0: when it is ready).</summary>
-    public int LeadSeconds
+    public double LeadSeconds
     {
         get => _leadSeconds;
-        set => Set(ref _leadSeconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxLeadSeconds));
+        set => Set(ref _leadSeconds, ScreenGlowLimits.ValidLead(value, _leadSeconds));
     }
 
     public int PatternSpeed

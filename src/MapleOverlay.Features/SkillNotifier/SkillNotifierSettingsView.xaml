@@ -195,7 +195,7 @@
                                             <TextBlock Text="Countdown" Width="80" VerticalAlignment="Center" />
                                             <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                        Text="{Binding Value, ElementName=SCountdownSeconds1, Converter={StaticResource WaitLabel}}" />
-                                            <Slider x:Name="SCountdownSeconds1" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            <Slider x:Name="SCountdownSeconds1" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
                                                     Value="{Binding CountdownSeconds, Delay=250}" VerticalAlignment="Center" />
                                         </DockPanel>
                                             </StackPanel>
@@ -247,7 +247,7 @@
                                         <TextBlock Text="Early warning" Width="96" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value, ElementName=SGlowLeadSeconds1, Converter={StaticResource WaitLabel}}" />
-                                        <Slider x:Name="SGlowLeadSeconds1" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        <Slider x:Name="SGlowLeadSeconds1" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
                                                 Value="{Binding GlowLeadSeconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <!-- The early warning's own look (Burst and Mini burst): the same options, kept apart from the ready glow's. -->
