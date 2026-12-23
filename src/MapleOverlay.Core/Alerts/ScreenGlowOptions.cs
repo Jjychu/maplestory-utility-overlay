@@ -63,7 +63,7 @@ public interface IScreenGlowChoice : IGlowColorChoice
     bool HasLead => false;
 
     /// <summary>Where <see cref="HasLead"/>: how many seconds early this layer starts (0: not early).</summary>
-    double LeadSeconds
+    int LeadSeconds
     {
         get => 0;
         set { }
@@ -104,10 +104,6 @@ public static class ScreenGlowLimits
     public const int MinBarPercent = 2;
     public const int MaxBarPercent = 20;
     public const int DefaultBarPercent = 6;
-
-    /// <summary>A start-early time in range, to a tenth of a second; not a number keeps <paramref name="old"/>.</summary>
-    public static double ValidLead(double seconds, double old) =>
-        double.IsFinite(seconds) ? Math.Round(Math.Clamp(seconds, 0, MaxLeadSeconds), 1) : old;
 
     /// <summary>The bar size to put in a look: only Cinema bars has one.</summary>
     public static int? BarPercentFor(ScreenGlowPattern pattern, int percent) => pattern == ScreenGlowPattern.CinemaBars ? percent : null;
@@ -241,7 +237,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _fadeMilliseconds = ScreenGlowLimits.DefaultFadeMilliseconds;
     private int _motionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
     private int _fadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
-    private double _leadSeconds;
+    private int _leadSeconds;
     private int _patternSpeed = ScreenGlowLimits.DefaultPatternSpeed;
     private int _rampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
     private int _barPercent = ScreenGlowLimits.DefaultBarPercent;
@@ -303,10 +299,10 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     }
 
     /// <summary>As a second layer of Burst or Mini burst: how many seconds before it is ready this layer starts (0: when it is ready).</summary>
-    public double LeadSeconds
+    public int LeadSeconds
     {
         get => _leadSeconds;
-        set => Set(ref _leadSeconds, ScreenGlowLimits.ValidLead(value, _leadSeconds));
+        set => Set(ref _leadSeconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxLeadSeconds));
     }
 
     public int PatternSpeed

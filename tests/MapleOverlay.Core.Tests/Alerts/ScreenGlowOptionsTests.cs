@@ -5,15 +5,10 @@ namespace MapleOverlay.Core.Tests.Alerts;
 public class ScreenGlowOptionsTests
 {
     [Fact]
-    public void The_start_early_time_keeps_a_tenth_of_a_second_and_stops_at_30()
+    public void The_start_early_time_stops_at_30()
     {
-        var glow = new ScreenGlowOptions { LeadSeconds = 2.46 };
-        Assert.Equal(2.5, glow.LeadSeconds);
+        var glow = new ScreenGlowOptions { LeadSeconds = 40 };
 
-        glow.LeadSeconds = 40;
-        Assert.Equal(30, glow.LeadSeconds);
-
-        glow.LeadSeconds = double.NaN;
         Assert.Equal(30, glow.LeadSeconds);
     }
 

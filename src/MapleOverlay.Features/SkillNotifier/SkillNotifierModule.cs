@@ -778,10 +778,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     /// <summary>The screen glow layers that have started early (key: id and layer), so the ready alert doesn't start them again.</summary>
     private readonly HashSet<string> _earlyBorder = [];
 
-    /// <summary>Screen glow layers that are due within the second.</summary>
-    private readonly List<IDisposable> _dueLayers = [];
-
-    private sealed record BorderLayer(int Index, AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look, double Lead);
+    private sealed record BorderLayer(int Index, AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look, int Lead);
 
     /// <summary>The screen glow's one or two layers, an effect ahead of a frame so that the frame is drawn over it.</summary>
     private static List<BorderLayer> BorderLayers(WatchedSkill skill, ScreenGlowLook look, TimeSpan length)
@@ -865,9 +862,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         foreach (var layer in BorderLayers(skill, look, TimeSpan.FromMilliseconds(skill.BorderMilliseconds)))
         {
             var key = skill.Id + "|border" + layer.Index;
-            // The number on the slot is whole seconds: a lead of 2.5 s is due at "3", half a second later.
-            var due = (int)Math.Ceiling(layer.Lead);
-            if (left > due)
+            if (left > layer.Lead)
             {
                 _warned.Remove(key); // a new cooldown started
                 continue;
@@ -876,30 +871,10 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             {
                 continue;
             }
-            var wait = TimeSpan.FromSeconds(Math.Max(0, left - layer.Lead));
-            void Show()
-            {
-                var over = _borderSkill == skill.Id && _earlyBorder.Any(k => k.StartsWith(skill.Id + "|", StringComparison.Ordinal));
-                var length = TimeSpan.FromSeconds(left) - wait + layer.Length;
-                _glows.FlashBorder(now + wait, layer.Color, layer.Intensity, length, layer.Look with { Layer = over });
-                _borderSkill = skill.Id; // stopped by a use, a pause and the rest
-                _earlyBorder.Add(key);
-            }
-            if (wait == TimeSpan.Zero)
-            {
-                Show();
-            }
-            else
-            {
-                // Dropped if the skill was used or came ready meanwhile (its warnings are forgotten then).
-                _dueLayers.Add(Later(wait, () =>
-                {
-                    if (_warned.Contains(key))
-                    {
-                        Show();
-                    }
-                }));
-            }
+            var over = _borderSkill == skill.Id && _earlyBorder.Any(k => k.StartsWith(skill.Id + "|", StringComparison.Ordinal));
+            _glows.FlashBorder(now, layer.Color, layer.Intensity, TimeSpan.FromSeconds(left) + layer.Length, layer.Look with { Layer = over });
+            _borderSkill = skill.Id; // stopped by a use, a pause and the rest
+            _earlyBorder.Add(key);
         }
     }
 
@@ -1141,8 +1116,6 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             StopGlow(id);
         }
-        _dueLayers.ForEach(waiting => waiting.Dispose());
-        _dueLayers.Clear();
         StopBorder();
     }
 

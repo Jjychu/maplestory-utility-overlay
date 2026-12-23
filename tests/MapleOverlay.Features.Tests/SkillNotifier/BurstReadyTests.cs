@@ -659,47 +659,6 @@ public class BurstReadyTests
     }
 
     [Fact]
-    public void A_lead_with_a_fraction_starts_that_long_after_the_number_before_it()
-    {
-        SetUpTwoLayers(0, 0);
-        Mini.BorderLeadSeconds = 2.5;
-        var waits = new List<(TimeSpan Wait, Action Action)>();
-        _module.Later = (wait, action) =>
-        {
-            waits.Add((wait, action));
-            return new CancellationTokenSource();
-        };
-
-        Cooldown(Mini, 3);
-
-        Assert.Empty(_alerts.BorderLooks);
-        var (wait, then) = Assert.Single(waits);
-        Assert.Equal(TimeSpan.FromSeconds(0.5), wait);
-        then();
-        Assert.Equal(TimeSpan.FromSeconds(4.5), Assert.Single(_alerts.Borders).Length);
-    }
-
-    [Fact]
-    public void A_lead_with_a_fraction_is_dropped_if_the_skill_is_ready_before_it_starts()
-    {
-        SetUpTwoLayers(0, 0);
-        Mini.BorderLeadSeconds = 2.5;
-        Action? due = null;
-        _module.Later = (_, action) =>
-        {
-            due = action;
-            return new CancellationTokenSource();
-        };
-
-        Cooldown(Mini, 3);
-        Ready(Mini);
-        var shown = _alerts.Borders.Count;
-        due!();
-
-        Assert.Equal(shown, _alerts.Borders.Count);
-    }
-
-    [Fact]
     public void The_test_button_brings_the_layers_in_their_timed_order()
     {
         SetUpTwoLayers(2, 5);

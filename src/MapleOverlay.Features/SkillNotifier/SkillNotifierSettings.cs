@@ -55,9 +55,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     public const int MaxBorderMilliseconds = 30000;
 
     /// <summary>The longest early warning that can be set, in seconds.</summary>
-    public const int MaxLeadSeconds = 40;
-    public const int MaxCountdownSeconds = 30;
-    public const int MaxGlowLeadSeconds = 30;
+    public const int MaxLeadSeconds = 30;
 
     /// <summary>The screen glow that stays until the skill is used ends at the latest after this many seconds (own setting, 1 s steps).</summary>
 
@@ -111,7 +109,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private double _warnSoundVolume = SoundDefaults.Volume;
     private WarnSoundChoice? _warnSoundChoice;
     private int _glowLeadSeconds;
-    private double _borderLeadSeconds;
+    private int _borderLeadSeconds;
     private ReadyWithEarly _glowWithEarly = DefaultWithEarly;
     private bool _borderInBurst;
     private bool _borderInMiniBurst;
@@ -198,7 +196,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     public int CountdownSeconds
     {
         get => _countdownSeconds;
-        set => Set(ref _countdownSeconds, Math.Clamp(value, 0, MaxCountdownSeconds));
+        set => Set(ref _countdownSeconds, Math.Clamp(value, 0, MaxLeadSeconds));
     }
 
     /// <summary>Burst and mini burst only: a sound at each second of the countdown.</summary>
@@ -353,14 +351,14 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     public int GlowLeadSeconds
     {
         get => _glowLeadSeconds;
-        set => Set(ref _glowLeadSeconds, Math.Clamp(value, 0, MaxGlowLeadSeconds));
+        set => Set(ref _glowLeadSeconds, Math.Clamp(value, 0, MaxLeadSeconds));
     }
 
     /// <summary>Burst and mini burst only: the screen glow starts this many seconds before it is ready (0: when it is ready).</summary>
-    public double BorderLeadSeconds
+    public int BorderLeadSeconds
     {
         get => _borderLeadSeconds;
-        set => Set(ref _borderLeadSeconds, ScreenGlowLimits.ValidLead(value, _borderLeadSeconds));
+        set => Set(ref _borderLeadSeconds, Math.Clamp(value, 0, MaxLeadSeconds));
     }
 
     /// <summary>What the ready glow does if the early warning's glow is still showing when the skill becomes ready.</summary>
@@ -811,7 +809,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
         public bool HasLead => _skill.IsReadyCheck;
 
-        public double LeadSeconds { get => _skill.BorderLeadSeconds; set => _skill.BorderLeadSeconds = value; }
+        public int LeadSeconds { get => _skill.BorderLeadSeconds; set => _skill.BorderLeadSeconds = value; }
 
         public int PatternSpeed { get => _skill.BorderPatternSpeed; set => _skill.BorderPatternSpeed = value; }
 
