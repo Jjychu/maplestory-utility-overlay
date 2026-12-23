@@ -48,9 +48,20 @@ public class UiLayoutTests
     [Theory]
     [InlineData(1280, 720, "huge", QuickslotAlignment.Right, 15)]
     [InlineData(1280, 720, "default", QuickslotAlignment.Right, 0)]
-    [InlineData(1280, 720, "default", QuickslotAlignment.Right, 16)]
+    [InlineData(1280, 720, "default", QuickslotAlignment.Right, 17)]
     [InlineData(1024, 768, "default", QuickslotAlignment.Left, 15)] // would run off the right edge
     [InlineData(200, 60, "default", QuickslotAlignment.Right, 15)]
     public void NoGridWhereTheRulesDoNotApply(int width, int height, string uiScale, QuickslotAlignment alignment, int columns) =>
         Assert.Null(UiLayout.Quickslots(new PixelSize(width, height), uiScale, new(alignment, columns)));
+
+    [Theory]
+    [InlineData(QuickslotAlignment.Right)]
+    [InlineData(QuickslotAlignment.Left)]
+    public void A_sixteen_column_bar_fits_at_720p(QuickslotAlignment alignment)
+    {
+        var grid = UiLayout.Quickslots(new PixelSize(1280, 720), UiLayout.DefaultUi, new QuickslotBarSetup(alignment, 16));
+
+        Assert.NotNull(grid);
+        Assert.Equal(16, QuickslotGrid.FromBounds(grid.Bounds)?.Columns);
+    }
 }
