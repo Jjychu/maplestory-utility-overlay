@@ -226,6 +226,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowMotionSpeed,
         Settings.ScreenGlowRampMilliseconds,
         Settings.ScreenGlowBarPercent,
+        Settings.ScreenGlowRepeat,
         Settings.ScreenGlowInBurst,
         Settings.ScreenGlowInMiniBurst,
         Settings.Burst,
@@ -984,7 +985,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     skill.BorderColor = Settings.ScreenGlowColor;
                     break;
                 case ScreenGlowSetting.Look:
-                    (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds, skill.BorderBarPercent) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds, Settings.ScreenGlowBarPercent);
+                    (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds, skill.BorderBarPercent, skill.BorderRepeat) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds, Settings.ScreenGlowBarPercent, Settings.ScreenGlowRepeat);
                     break;
                 case ScreenGlowSetting.When:
                     skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;

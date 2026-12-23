@@ -225,7 +225,7 @@ public static class ScreenGlowMotions
 /// <param name="RampMilliseconds">For the ramp motions: how long the climb to full strength (or the drop from it) takes; unset, it runs over the whole glow.</param>
 /// <param name="Speed">How fast the repeating motions go, as a multiple of their normal speed (1 is normal); the glow's length and fade are unaffected.</param>
 /// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null);
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false);
 
 /// <summary>
 /// A brief, click-through coloured glow around one box of the game's screen, e.g. a watched skill's quickslot

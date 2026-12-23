@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Built (2026-12-22, unit-tested, not checked in game):** a Size slider for Cinema bars, and the "Corner blooms" screen pattern.
+- **Built (2026-12-22, unit-tested, not checked in game):** a Size slider for Cinema bars, the "Corner blooms" screen pattern, and a Loop box for both.
 - **Built (2026-12-22, unit-tested, not checked in game, not measured):** ray fireworks (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, cost measured in a benchmark):** Fireworks over the whole screen, Cinema bars that stay, and the screen Orbit and side petal patterns removed (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, CPU measured in a benchmark):** "Butterfly" quickslot glow and "Fireflies", "Corner fireworks" and "Cinema bars" screen patterns (2026-12-22 row).
@@ -116,6 +116,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-22 | Patterns that build up (Cinema bars, Corner blooms) get a "Loop" box beside the pattern on every screen glow page. Off by default: they build up once and stay, so Corner blooms no longer repeats unless ticked | Maintainer's request | Always looping; always holding |
 | 2026-12-22 | New screen pattern "Corner blooms" (number 16): six blossoms open in each corner, stay, fade and open again, in the chosen colour | Maintainer picked it from moving previews | Meadow along the bottom and popping blossoms round the edges (not picked) |
 | 2026-12-22 | A pattern with its own option shows it beside the Pattern box, on every screen glow page: first, "Size" for Cinema bars (2-20% of the screen's height each, default 6%) | Maintainer's request | A fixed bar height; a slider shown for every pattern |
 | 2026-12-22 | "Petal drift (whole screen)" is renamed "Petal drift" (the side version is gone); the Fireworks are rays instead of round sparks (their cost has to be measured again); a "Corners" pattern was tried and removed before merging (maintainer's choice) | Maintainer's choice | Keeping the Corners glow |

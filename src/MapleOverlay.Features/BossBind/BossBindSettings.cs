@@ -223,6 +223,12 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.BarPercent = value;
     }
 
+    public bool Repeat
+    {
+        get => _look.Repeat;
+        set => _look.Repeat = value;
+    }
+
     /// <summary>The colours last picked on the colour wheel, newest first.</summary>
     public List<string> RecentColors
     {

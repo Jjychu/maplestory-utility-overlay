@@ -343,7 +343,7 @@ internal sealed class FlashService : IFlashService
             return;
         }
         // Its own fade is how fast it goes if the skill is used.
-        var window = Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent), look.FadeMilliseconds);
+        var window = Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent, look.Repeat), look.FadeMilliseconds);
         _borders.Add(window);
         Track(window, b => b);
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);

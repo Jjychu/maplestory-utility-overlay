@@ -33,7 +33,7 @@ internal static class ScreenBorder
         or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
-    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null) => pattern switch
+    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false) => pattern switch
     {
         ScreenGlowPattern.Vignette => Vignette(color),
         ScreenGlowPattern.Rain => Rain(color),
@@ -44,8 +44,8 @@ internal static class ScreenBorder
         ScreenGlowPattern.PetalFall => Petals(color),
         ScreenGlowPattern.Fireflies => Fireflies(color),
         ScreenGlowPattern.Fireworks => Fireworks(color),
-        ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0),
-        ScreenGlowPattern.CornerBlooms => CornerBlooms(color),
+        ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat),
+        ScreenGlowPattern.CornerBlooms => CornerBlooms(color, repeat),
         _ => Edges(color),
     };
 
@@ -402,6 +402,14 @@ internal static class ScreenBorder
         on.BeginAnimation(property, animation);
     }
 
+    /// <summary>Moves a value from <paramref name="from"/> to <paramref name="to"/> once, and leaves it there.</summary>
+    private static void Once(IAnimatable on, DependencyProperty property, double from, double to, TimeSpan wait, TimeSpan length)
+    {
+        var animation = new DoubleAnimation(from, to, length) { BeginTime = wait, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+        Timeline.SetDesiredFrameRate(animation, FrameRate);
+        on.BeginAnimation(property, animation);
+    }
+
     /// <summary>How many fireflies there are, how many sparks each firework has, and how many fireworks take turns.</summary>
     internal const int FireflyCount = 40, FireworkSparks = 16, FireworkCount = 8;
 
@@ -436,8 +444,8 @@ internal static class ScreenBorder
 
     private const double BloomSeconds = 3.4;
 
-    /// <summary>Blossoms in the four corners: each opens with a turn, one after another, stays, then they all fade and start over.</summary>
-    private static Grid CornerBlooms(AlertColor color) => Sized((canvas, width, height) =>
+    /// <summary>Blossoms in the four corners: each opens with a turn, one after another, and stays; or, repeating, they all fade and start over.</summary>
+    private static Grid CornerBlooms(AlertColor color, bool repeat) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var random = new Random(2);
@@ -464,10 +472,21 @@ internal static class ScreenBorder
                     var t = Math.Clamp((p - delay) / 0.35, 0, 1);
                     return t * t * (3 - 2 * t);
                 }
-                Loop(grow, ScaleTransform.ScaleXProperty, BloomSeconds, 0, Open);
-                Loop(grow, ScaleTransform.ScaleYProperty, BloomSeconds, 0, Open);
-                Loop(turn, RotateTransform.AngleProperty, BloomSeconds, 0, p => -80 * (1 - Open(p)));
-                Loop(flower, UIElement.OpacityProperty, BloomSeconds, 0, p => p < 0.88 ? 1 : Math.Max(0, 1 - (p - 0.88) / 0.12));
+                if (repeat)
+                {
+                    Loop(grow, ScaleTransform.ScaleXProperty, BloomSeconds, 0, Open);
+                    Loop(grow, ScaleTransform.ScaleYProperty, BloomSeconds, 0, Open);
+                    Loop(turn, RotateTransform.AngleProperty, BloomSeconds, 0, p => -80 * (1 - Open(p)));
+                    Loop(flower, UIElement.OpacityProperty, BloomSeconds, 0, p => p < 0.88 ? 1 : Math.Max(0, 1 - (p - 0.88) / 0.12));
+                }
+                else
+                {
+                    var (wait, opening) = (TimeSpan.FromSeconds(delay * BloomSeconds), TimeSpan.FromSeconds(0.35 * BloomSeconds));
+                    turn.Angle = -80;
+                    Once(grow, ScaleTransform.ScaleXProperty, 0, 1, wait, opening);
+                    Once(grow, ScaleTransform.ScaleYProperty, 0, 1, wait, opening);
+                    Once(turn, RotateTransform.AngleProperty, -80, 0, wait, opening);
+                }
             }
         }
     });
@@ -538,8 +557,11 @@ internal static class ScreenBorder
     /// <summary>How long the cinema bars take to slide into place.</summary>
     internal static readonly TimeSpan CinemaSlide = TimeSpan.FromMilliseconds(450);
 
-    /// <summary>Dark bars with a coloured inner edge that slide in at the top and bottom once, then stay.</summary>
-    private static Grid CinemaBars(AlertColor color, double share) => Sized((canvas, width, height) =>
+    /// <summary>How long one slide in, hold and slide out takes when the bars repeat.</summary>
+    private const double CinemaSeconds = 3;
+
+    /// <summary>Dark bars with a coloured inner edge that slide in at the top and bottom, then stay; or, repeating, slide out again and come back.</summary>
+    private static Grid CinemaBars(AlertColor color, double share, bool repeat) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var tall = height * share;
@@ -557,9 +579,15 @@ internal static class ScreenBorder
             canvas.Children.Add(group);
             var away = (top ? -1 : 1) * (tall + line);
             slide.Y = away;
-            var arrive = new DoubleAnimation(away, 0, CinemaSlide) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-            Timeline.SetDesiredFrameRate(arrive, FrameRate);
-            slide.BeginAnimation(TranslateTransform.YProperty, arrive);
+            if (repeat)
+            {
+                double Ease(double p) => p * p * (3 - 2 * p);
+                Loop(slide, TranslateTransform.YProperty, CinemaSeconds, 0, p => away * (p < 0.15 ? 1 - Ease(p / 0.15) : p > 0.85 ? Ease((p - 0.85) / 0.15) : 0));
+            }
+            else
+            {
+                Once(slide, TranslateTransform.YProperty, away, 0, TimeSpan.Zero, CinemaSlide);
+            }
         }
     });
 

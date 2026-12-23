@@ -27,6 +27,9 @@ public interface IScreenGlowChoice : IGlowColorChoice
 
     /// <summary>For Cinema bars: how far each bar reaches in from its edge, in percent of the screen's height.</summary>
     int BarPercent { get; set; }
+
+    /// <summary>For the patterns that build up (<see cref="ScreenGlowLimits.CanRepeat"/>): start over, rather than hold.</summary>
+    bool Repeat { get; set; }
 }
 
 /// <summary>The ranges every screen glow's options share (the Skill notifier, Summons and Boss Bind).</summary>
@@ -53,13 +56,16 @@ public static class ScreenGlowLimits
     /// <summary>The bar size to put in a look: only Cinema bars has one.</summary>
     public static int? BarPercentFor(ScreenGlowPattern pattern, int percent) => pattern == ScreenGlowPattern.CinemaBars ? percent : null;
 
+    /// <summary>The patterns that build up on the screen, so they can either stay there or start over.</summary>
+    public static bool CanRepeat(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms;
+
     /// <summary>The look to hand the flash service for <paramref name="choice"/>.</summary>
     public static ScreenGlowLook LookOf(IScreenGlowChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
         return new ScreenGlowLook(
             choice.Pattern, choice.Motion, Hold: false, NoFade: choice.FadeMilliseconds <= 0, FadeMilliseconds: choice.FadeMilliseconds,
-            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent));
+            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat);
     }
 
     /// <summary>Shows the screen glow <paramref name="choice"/> describes (the settings pages' Test button, and the alert itself).</summary>
@@ -85,6 +91,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _motionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
     private int _rampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
     private int _barPercent = ScreenGlowLimits.DefaultBarPercent;
+    private bool _repeat;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -149,6 +156,12 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         set => Set(ref _barPercent, Math.Clamp(value, ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent));
     }
 
+    public bool Repeat
+    {
+        get => _repeat;
+        set => Set(ref _repeat, value);
+    }
+
     public void CopyFrom(IScreenGlowChoice other)
     {
         ArgumentNullException.ThrowIfNull(other);
@@ -161,6 +174,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         MotionSpeed = other.MotionSpeed;
         RampMilliseconds = other.RampMilliseconds;
         BarPercent = other.BarPercent;
+        Repeat = other.Repeat;
     }
 
     public bool SameAs(IScreenGlowChoice other)
@@ -168,7 +182,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         ArgumentNullException.ThrowIfNull(other);
         return GlowColor == other.GlowColor && Pattern == other.Pattern && Motion == other.Motion && Intensity == other.Intensity
             && Milliseconds == other.Milliseconds && FadeMilliseconds == other.FadeMilliseconds
-            && MotionSpeed == other.MotionSpeed && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent;
+            && MotionSpeed == other.MotionSpeed && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent && Repeat == other.Repeat;
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

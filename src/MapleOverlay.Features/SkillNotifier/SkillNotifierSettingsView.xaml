@@ -423,6 +423,7 @@
                                                 <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                                 <ComboBoxItem Content="Corner blooms" Tag="{x:Static ca:ScreenGlowPattern.CornerBlooms}" />
                                             </ComboBox>
+                                            <WrapPanel>
                                             <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
                                                 <StackPanel.Style>
                                                     <Style TargetType="StackPanel">
@@ -439,6 +440,23 @@
                                                         Value="{Binding BorderBarPercent, Delay=250}" VerticalAlignment="Center" />
                                                 <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding Value, ElementName=SBorderBarPercent1, StringFormat={}{0:0}%}" />
                                             </StackPanel>
+                                            <CheckBox Content="Loop" Margin="8,0,0,0" VerticalAlignment="Center" IsChecked="{Binding BorderRepeat}"
+                                                      ToolTip="Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.">
+                                                <CheckBox.Style>
+                                                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CinemaBars}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CornerBlooms}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </CheckBox.Style>
+                                            </CheckBox>
+                                            </WrapPanel>
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,6">
                                             <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />
@@ -530,6 +548,7 @@
                                             <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                             <ComboBoxItem Content="Corner blooms" Tag="{x:Static ca:ScreenGlowPattern.CornerBlooms}" />
                                         </ComboBox>
+                                        <WrapPanel>
                                         <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
                                             <StackPanel.Style>
                                                 <Style TargetType="StackPanel">
@@ -546,6 +565,23 @@
                                                     Value="{Binding BorderBarPercent, Delay=250}" VerticalAlignment="Center" />
                                             <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding Value, ElementName=SBorderBarPercent2, StringFormat={}{0:0}%}" />
                                         </StackPanel>
+                                        <CheckBox Content="Loop" Margin="8,0,0,0" VerticalAlignment="Center" IsChecked="{Binding BorderRepeat}"
+                                                  ToolTip="Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.">
+                                            <CheckBox.Style>
+                                                <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CinemaBars}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CornerBlooms}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </CheckBox.Style>
+                                        </CheckBox>
+                                        </WrapPanel>
                                     </DockPanel>
                                     <DockPanel Margin="0,0,0,6">
                                         <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />

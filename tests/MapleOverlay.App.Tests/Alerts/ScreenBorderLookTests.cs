@@ -40,6 +40,19 @@ public class ScreenBorderLookTests
         Assert.Equal(frames.Select(f => f.At).Order(), frames.Select(f => f.At)); // frames in time order
     }
 
+    [Theory]
+    [InlineData(ScreenGlowPattern.CinemaBars, true)]
+    [InlineData(ScreenGlowPattern.CornerBlooms, true)]
+    [InlineData(ScreenGlowPattern.Rain, false)]
+    public void Only_the_patterns_that_build_up_can_repeat_and_they_hold_by_default(ScreenGlowPattern pattern, bool canRepeat)
+    {
+        var choice = new ScreenGlowOptions { Pattern = pattern };
+        Assert.False(ScreenGlowLimits.LookOf(choice).Repeat);
+
+        choice.Repeat = true;
+        Assert.Equal(canRepeat, ScreenGlowLimits.LookOf(choice).Repeat);
+    }
+
     [Fact]
     public void Only_cinema_bars_carry_a_size_and_it_is_kept_in_range()
     {
