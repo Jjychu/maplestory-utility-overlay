@@ -11,7 +11,7 @@ namespace MapleOverlay.App.Alerts;
 /// picked them from. A screen look is drawn on a screen 1280 wide and scaled to fit; an icon look on a cell of side
 /// <c>s</c> at (0, 0) with a margin <c>m</c> round it.
 /// </summary>
-internal static class Sketches
+internal static partial class Sketches
 {
     private const double Tau = Math.PI * 2;
     private const double ScreenWidth = 1280;
@@ -38,6 +38,9 @@ internal static class Sketches
     {
         ScreenGlowPattern.BladeCuts => 0.6,
         ScreenGlowPattern.Constellation => 0.9,
+        ScreenGlowPattern.BlossomBranch => 1.3,
+        ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove => 1.1,
+        ScreenGlowPattern.GildedDeco => 0.9,
         _ => null,
     };
 
@@ -56,6 +59,15 @@ internal static class Sketches
             ScreenGlowPattern.Mist => MistScreen(c),
             ScreenGlowPattern.BladeFlurry => (x, h, t) => FlurryScreen(x, h, t, c),
             ScreenGlowPattern.SpeedLines => (x, h, t) => SpeedScreen(x, h, t, c),
+            ScreenGlowPattern.BlossomBranch => (x, h, t) => BranchScreen(x, h, Clamp(t / 1.3), c),
+            ScreenGlowPattern.ThornBriar => (x, h, t) => ThornScreen(x, h, Clamp(t / 1.1), c),
+            ScreenGlowPattern.BambooGrove => (x, h, t) => BambooScreen(x, h, Clamp(t / 1.1), c),
+            ScreenGlowPattern.GildedDeco => (x, h, t) => DecoScreen(x, h, Clamp(t / 0.9), c),
+            ScreenGlowPattern.ChaosClaws => (x, h, t) => ChaosScreen(x, h, t, c),
+            ScreenGlowPattern.ChaosRend => (x, h, t) => RendScreen(x, h, t, c),
+            ScreenGlowPattern.ChaosBurst => (x, h, t) => BurstScreen(x, h, t, c),
+            ScreenGlowPattern.DiamondDust => (x, h, t) => DustScreen(x, h, t, c),
+            ScreenGlowPattern.RavenFlock => (x, h, t) => RavenScreen(x, h, t, c),
             _ => throw new ArgumentOutOfRangeException(nameof(pattern)),
         };
         return new SketchElement(
@@ -83,6 +95,11 @@ internal static class Sketches
             GlowStyle.ConstellationDrift => (x, t) => DriftIcon(x, cell, margin, t, c),
             GlowStyle.BladeFlurry => (x, t) => FlurryIcon(x, cell, margin, t, c),
             GlowStyle.SpeedLines => (x, t) => SpeedIcon(x, cell, margin, t, c),
+            GlowStyle.FrozenOver => InCells(cell, (x, t) => FrozenIcon(x, t, c)),
+            GlowStyle.ClashingSteel => InCells(cell, (x, t) => ClashIcon(x, t, c)),
+            GlowStyle.Vortex => InCells(cell, (x, t) => VortexIcon(x, t, c)),
+            GlowStyle.ChaosBurst => InCells(cell, (x, t) => BurstIcon(x, t, c)),
+            GlowStyle.ChaosRend => InCells(cell, (x, t) => RendIcon(x, t, c)),
             _ => throw new ArgumentOutOfRangeException(nameof(style)),
         };
         double? settle = style switch { GlowStyle.BladeCuts => 0.5, GlowStyle.Constellation => 0.6, _ => null };

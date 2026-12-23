@@ -207,6 +207,33 @@ public enum ScreenGlowPattern
 
     /// <summary>One flat tint over the whole screen.</summary>
     WholeScreen = 28,
+
+    /// <summary>Dark branches grow along the edges and burst into flower, then stay.</summary>
+    BlossomBranch = 29,
+
+    /// <summary>Three thorny vines twist together all the way round, then stay.</summary>
+    ThornBriar = 30,
+
+    /// <summary>Bamboo stalks shoot up both sides and leaf out at the top, then stay.</summary>
+    BambooGrove = 31,
+
+    /// <summary>Fine lines with a fan in each corner, drawn in once.</summary>
+    GildedDeco = 32,
+
+    /// <summary>Slashes tear round the edges, again and again.</summary>
+    ChaosClaws = 33,
+
+    /// <summary>One giant claw swipe rips right across, again and again.</summary>
+    ChaosRend = 34,
+
+    /// <summary>Six slashes pile up in the middle, then burn out.</summary>
+    ChaosBurst = 35,
+
+    /// <summary>Specks of ice drift by and catch the light.</summary>
+    DiamondDust = 36,
+
+    /// <summary>Black birds stream across and shed feathers.</summary>
+    RavenFlock = 37,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>

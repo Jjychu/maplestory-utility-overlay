@@ -116,7 +116,8 @@ public static class ScreenGlowLimits
 
     /// <summary>The patterns that build up on the screen, so they can either stay there or start over.</summary>
     public static bool CanRepeat(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms
-        or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation;
+        or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation
+        or ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove or ScreenGlowPattern.GildedDeco;
 
     /// <summary>
     /// The two kinds of pattern: frames, which appear and then hold, and effects, which keep moving. A screen glow can
@@ -444,8 +445,10 @@ public static class ScreenGlowNames
     [
         ScreenGlowPattern.Edges, ScreenGlowPattern.Vignette, ScreenGlowPattern.WholeScreen, // plain
         ScreenGlowPattern.BladeCuts, ScreenGlowPattern.BladeFlurry, ScreenGlowPattern.SpeedLines, // blades and streaks
-        ScreenGlowPattern.Constellation, ScreenGlowPattern.ConstellationDrift, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Fireworks, // stars and sparks
-        ScreenGlowPattern.CornerBlooms, ScreenGlowPattern.Bloom, ScreenGlowPattern.PetalFall, ScreenGlowPattern.PetalGust, // flowers and petals
+        ScreenGlowPattern.ChaosClaws, ScreenGlowPattern.ChaosRend, ScreenGlowPattern.ChaosBurst, // chaos slashes
+        ScreenGlowPattern.Constellation, ScreenGlowPattern.ConstellationDrift, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Fireworks, ScreenGlowPattern.DiamondDust, // stars and sparks
+        ScreenGlowPattern.CornerBlooms, ScreenGlowPattern.Bloom, ScreenGlowPattern.PetalFall, ScreenGlowPattern.PetalGust, ScreenGlowPattern.BlossomBranch, // flowers and petals
+        ScreenGlowPattern.ThornBriar, ScreenGlowPattern.BambooGrove, ScreenGlowPattern.GildedDeco, ScreenGlowPattern.RavenFlock, // vines, lines and birds
         ScreenGlowPattern.Rain, ScreenGlowPattern.Mist, ScreenGlowPattern.Sandstorm, ScreenGlowPattern.Embers, // weather
         ScreenGlowPattern.Aurora, ScreenGlowPattern.Scanline, ScreenGlowPattern.CinemaBars, // light and bars
     ];
@@ -473,6 +476,15 @@ public static class ScreenGlowNames
         ScreenGlowPattern.BladeFlurry => "Blade flurry",
         ScreenGlowPattern.SpeedLines => "Speed lines",
         ScreenGlowPattern.WholeScreen => "Whole screen",
+        ScreenGlowPattern.BlossomBranch => "Blossom branch",
+        ScreenGlowPattern.ThornBriar => "Thorn briar",
+        ScreenGlowPattern.BambooGrove => "Bamboo grove",
+        ScreenGlowPattern.GildedDeco => "Gilded deco",
+        ScreenGlowPattern.ChaosClaws => "Chaos claws",
+        ScreenGlowPattern.ChaosRend => "Chaos rend",
+        ScreenGlowPattern.ChaosBurst => "Chaos burst",
+        ScreenGlowPattern.DiamondDust => "Diamond dust",
+        ScreenGlowPattern.RavenFlock => "Raven flock",
         _ => "Edges",
     };
 
