@@ -26,6 +26,7 @@ internal static class ScreenBorder
 
     /// <summary>Whether nothing in <paramref name="pattern"/> moves (its motion is only its strength), so it is one picture for as long as it is up.</summary>
     public static bool IsStill(ScreenGlowPattern pattern) => pattern is not (
+        ScreenGlowPattern.CornerBlooms or
         ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
         or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline
         or ScreenGlowPattern.PetalFall
@@ -44,6 +45,7 @@ internal static class ScreenBorder
         ScreenGlowPattern.Fireflies => Fireflies(color),
         ScreenGlowPattern.Fireworks => Fireworks(color),
         ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0),
+        ScreenGlowPattern.CornerBlooms => CornerBlooms(color),
         _ => Edges(color),
     };
 
@@ -428,6 +430,66 @@ internal static class ScreenBorder
             Loop(dot, UIElement.OpacityProperty, seconds, 0, p => 0.55 + 0.45 * Math.Sin(2 * Math.PI * (p + b)));
         }
     });
+
+    /// <summary>How many blossoms open in each corner, and how long one opening and fading takes.</summary>
+    internal const int BloomsPerCorner = 6;
+
+    private const double BloomSeconds = 3.4;
+
+    /// <summary>Blossoms in the four corners: each opens with a turn, one after another, stays, then they all fade and start over.</summary>
+    private static Grid CornerBlooms(AlertColor color) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var random = new Random(2);
+        // Where each sits, in from its corner, and its size: all as shares of the height. The big one is in the corner itself.
+        (double In, double Down, double Radius)[] spots =
+            [(0.03, 0.03, 0.09), (0.14, 0.04, 0.055), (0.04, 0.15, 0.06), (0.25, 0.03, 0.035), (0.03, 0.27, 0.035), (0.13, 0.13, 0.04)];
+        var brushes = new[] { Blossom(c), Blossom(GlowVisuals.Lighten(c, 0.45)) };
+        foreach (var (right, bottom) in new[] { (false, false), (true, false), (true, true), (false, true) })
+        {
+            for (var i = 0; i < BloomsPerCorner; i++)
+            {
+                var (inward, down, share) = spots[i];
+                var radius = height * share;
+                var at = new Point(right ? width - inward * height : inward * height, bottom ? height - down * height : down * height);
+                var flower = new System.Windows.Shapes.Path { Data = new EllipseGeometry(new Point(0, 0), radius, radius), Fill = brushes[i % 2] };
+                var grow = new ScaleTransform(0, 0);
+                var turn = new RotateTransform();
+                flower.RenderTransform = new TransformGroup { Children = { grow, turn, new TranslateTransform(at.X, at.Y) } };
+                canvas.Children.Add(flower);
+
+                var delay = i * 0.08 + random.NextDouble() * 0.05;
+                double Open(double p)
+                {
+                    var t = Math.Clamp((p - delay) / 0.35, 0, 1);
+                    return t * t * (3 - 2 * t);
+                }
+                Loop(grow, ScaleTransform.ScaleXProperty, BloomSeconds, 0, Open);
+                Loop(grow, ScaleTransform.ScaleYProperty, BloomSeconds, 0, Open);
+                Loop(turn, RotateTransform.AngleProperty, BloomSeconds, 0, p => -80 * (1 - Open(p)));
+                Loop(flower, UIElement.OpacityProperty, BloomSeconds, 0, p => p < 0.88 ? 1 : Math.Max(0, 1 - (p - 0.88) / 0.12));
+            }
+        }
+    });
+
+    /// <summary>A five-petalled blossom in one brush, to stretch over a circle.</summary>
+    private static DrawingBrush Blossom(Color c)
+    {
+        const double r = 100;
+        var petals = new GeometryGroup { FillRule = FillRule.Nonzero };
+        for (var i = 0; i < 5; i++)
+        {
+            petals.Children.Add(new EllipseGeometry(new Point(0, -r * 0.55), r * 0.34, r * 0.55) { Transform = new RotateTransform(i * 72) });
+        }
+        var light = GlowVisuals.Lighten(c, 0.2);
+        var drawing = new DrawingGroup();
+        drawing.Children.Add(new GeometryDrawing(
+            new SolidColorBrush(Color.FromArgb(235, light.R, light.G, light.B)), new Pen(new SolidColorBrush(GlowVisuals.Lighten(c, 0.7)), r * 0.06), petals));
+        drawing.Children.Add(new GeometryDrawing(new SolidColorBrush(GlowVisuals.Lighten(c, 0.85)), null, new EllipseGeometry(new Point(0, 0), r * 0.24, r * 0.24)));
+        var brush = new DrawingBrush(drawing) { Viewbox = new Rect(-r, -r, 2 * r, 2 * r), ViewboxUnits = BrushMappingMode.Absolute };
+        brush.Freeze();
+        return brush;
+    }
 
     /// <summary>Small fireworks all over the screen, one after another: rays shoot out, sag a little and fade.</summary>
     private static Grid Fireworks(AlertColor color) => Sized((canvas, width, height) =>

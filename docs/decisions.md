@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Built (2026-12-22, unit-tested, not checked in game):** a Size slider for Cinema bars.
+- **Built (2026-12-22, unit-tested, not checked in game):** a Size slider for Cinema bars, and the "Corner blooms" screen pattern.
 - **Built (2026-12-22, unit-tested, not checked in game, not measured):** ray fireworks (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, cost measured in a benchmark):** Fireworks over the whole screen, Cinema bars that stay, and the screen Orbit and side petal patterns removed (2026-12-22 row).
 - **Built (2026-12-22, unit-tested, not checked in game, CPU measured in a benchmark):** "Butterfly" quickslot glow and "Fireflies", "Corner fireworks" and "Cinema bars" screen patterns (2026-12-22 row).
@@ -116,6 +116,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-22 | New screen pattern "Corner blooms" (number 16): six blossoms open in each corner, stay, fade and open again, in the chosen colour | Maintainer picked it from moving previews | Meadow along the bottom and popping blossoms round the edges (not picked) |
 | 2026-12-22 | A pattern with its own option shows it beside the Pattern box, on every screen glow page: first, "Size" for Cinema bars (2-20% of the screen's height each, default 6%) | Maintainer's request | A fixed bar height; a slider shown for every pattern |
 | 2026-12-22 | "Petal drift (whole screen)" is renamed "Petal drift" (the side version is gone); the Fireworks are rays instead of round sparks (their cost has to be measured again); a "Corners" pattern was tried and removed before merging (maintainer's choice) | Maintainer's choice | Keeping the Corners glow |
 | 2026-12-22 | Screen patterns after the first build: Corner fireworks becomes "Fireworks", eight bursts spread over the whole screen (about 2.5 a second); Cinema bars slide in once and stay until the glow ends; the screen patterns Orbit (1 orb), Orbit (2 orbs) and Petal drift (sides) are removed (numbers 2, 3 and 10 stay reserved; a saved one loads as Edges). The quickslot Orbit styles are unchanged. Replaces the parts of the rows below about these; measured after the change: Fireworks 14.5 % of one core (Rain 14.6 in the same run), Cinema bars 1.8 % once in place | Maintainer's choice | Keeping the removed patterns as hidden options |

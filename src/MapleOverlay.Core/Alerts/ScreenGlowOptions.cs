@@ -197,6 +197,7 @@ public static class ScreenGlowNames
         ScreenGlowPattern.Fireflies => "Fireflies",
         ScreenGlowPattern.Fireworks => "Fireworks",
         ScreenGlowPattern.CinemaBars => "Cinema bars",
+        ScreenGlowPattern.CornerBlooms => "Corner blooms",
         _ => "Edges",
     };
 

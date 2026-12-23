@@ -287,6 +287,7 @@ public class GlowLooksTests
     [InlineData(ScreenGlowPattern.PetalFall, ScreenBorder.ScreenPetalCount)]
     [InlineData(ScreenGlowPattern.Fireflies, ScreenBorder.FireflyCount)]
     [InlineData(ScreenGlowPattern.Fireworks, ScreenBorder.FireworkCount * ScreenBorder.FireworkSparks)]
+    [InlineData(ScreenGlowPattern.CornerBlooms, 4 * ScreenBorder.BloomsPerCorner)]
     [InlineData(ScreenGlowPattern.CinemaBars, 2)]
     public void The_new_screen_patterns_lay_themselves_out_once_they_have_a_size(ScreenGlowPattern pattern, int pieces)
     {
