@@ -1,4 +1,6 @@
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.Core.Alerts;
@@ -914,6 +916,44 @@ public class GlowAnimationLifetimeTests
             Assert.False(AlertAnimations.AnyAnimated(window.Content as System.Windows.DependencyObject));
         });
     }
+
+    [Fact]
+    public void Radiates_opening_is_capped_at_30_a_second_and_still_ends_as_it_should() => StaThread.Run(() =>
+    {
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.Radiate)!.Value;
+        var canvas = Assert.IsType<Canvas>(GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25));
+        var flash = Assert.Single(canvas.Children.OfType<Border>(), b => b.Background == Brushes.White);
+        var tint = Assert.IsType<RadialGradientBrush>(Assert.Single(canvas.Children.OfType<Border>(), b => b != flash).Background);
+        var rim = canvas.Children.OfType<Image>().Last();
+        int flashes = 0, tints = 0;
+        double flashSeen = -1, tintSeen = -1;
+        EventHandler count = (_, _) =>
+        {
+            flashes += flash.Opacity == flashSeen ? 0 : 1;
+            tints += tint.GradientStops[1].Offset == tintSeen ? 0 : 1;
+            (flashSeen, tintSeen) = (flash.Opacity, tint.GradientStops[1].Offset);
+        };
+        var window = new AlertWindow { Content = canvas };
+        window.PlaceInPixels(new PixelRect(-4000, -4000, 200, 200));
+        window.Show();
+        CompositionTarget.Rendering += count;
+        var done = new DispatcherFrame();
+        var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(1100) };
+        timer.Tick += (_, _) => done.Continue = false;
+        timer.Start();
+
+        Dispatcher.PushFrame(done);
+
+        CompositionTarget.Rendering -= count;
+        timer.Stop();
+        Assert.InRange(flashes, 2, 10); // 0.22 s: 7 at 30 a second, 13 at 60, 36 at 164
+        Assert.InRange(tints, 3, 26); // 0.7 s: 21 at 30 a second, 42 at 60, 115 at 164
+        Assert.Equal(0, flash.Opacity);
+        Assert.Equal(1, rim.Opacity);
+        Assert.Equal(1, tint.GradientStops[0].Offset);
+        Assert.Equal(1.3, tint.GradientStops[1].Offset);
+        window.Close();
+    });
 
     [Theory]
     [InlineData(GlowStyle.Orbit)]

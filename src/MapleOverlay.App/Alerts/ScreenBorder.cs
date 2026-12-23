@@ -27,6 +27,11 @@ internal static class ScreenBorder
 
     public static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(60);
 
+    /// <summary>Whether nothing in <paramref name="pattern"/> moves (its motion is only its strength), so it is one picture for as long as it is up.</summary>
+    public static bool IsStill(ScreenGlowPattern pattern) => pattern is not (
+        ScreenGlowPattern.Orbit or ScreenGlowPattern.OrbitTwin or ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
+        or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline);
+
     /// <summary>The look at full strength, without its fade.</summary>
     public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges) => pattern switch
     {
