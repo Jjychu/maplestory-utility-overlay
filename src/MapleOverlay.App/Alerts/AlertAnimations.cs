@@ -30,6 +30,10 @@ internal static class AlertAnimations
             element.BeginAnimation(Canvas.TopProperty, null);
             StopTransform(element.RenderTransform);
         }
+        if (root is SketchElement sketch)
+        {
+            sketch.BeginAnimation(SketchElement.TimeProperty, null);
+        }
         if (root is Shape shape)
         {
             shape.BeginAnimation(Shape.StrokeDashOffsetProperty, null);

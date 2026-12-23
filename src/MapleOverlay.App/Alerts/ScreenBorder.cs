@@ -26,6 +26,9 @@ internal static class ScreenBorder
 
     /// <summary>Whether nothing in <paramref name="pattern"/> moves (its motion is only its strength), so it is one picture for as long as it is up.</summary>
     public static bool IsStill(ScreenGlowPattern pattern) => pattern is not (
+        ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.Frost
+        or ScreenGlowPattern.SilkRibbon or ScreenGlowPattern.Bloom or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust
+        or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines or
         ScreenGlowPattern.CornerBlooms or
         ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
         or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline
@@ -46,6 +49,8 @@ internal static class ScreenBorder
         ScreenGlowPattern.Fireworks => Fireworks(color),
         ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat),
         ScreenGlowPattern.CornerBlooms => CornerBlooms(color, repeat),
+        ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.Frost or ScreenGlowPattern.SilkRibbon or ScreenGlowPattern.Bloom
+            or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat) } },
         _ => Edges(color),
     };
 

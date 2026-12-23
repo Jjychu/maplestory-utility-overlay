@@ -57,7 +57,8 @@ public static class ScreenGlowLimits
     public static int? BarPercentFor(ScreenGlowPattern pattern, int percent) => pattern == ScreenGlowPattern.CinemaBars ? percent : null;
 
     /// <summary>The patterns that build up on the screen, so they can either stay there or start over.</summary>
-    public static bool CanRepeat(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms;
+    public static bool CanRepeat(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms
+        or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.Frost;
 
     /// <summary>The look to hand the flash service for <paramref name="choice"/>.</summary>
     public static ScreenGlowLook LookOf(IScreenGlowChoice choice)
@@ -212,6 +213,17 @@ public static class ScreenGlowNames
         ScreenGlowPattern.Fireworks => "Fireworks",
         ScreenGlowPattern.CinemaBars => "Cinema bars",
         ScreenGlowPattern.CornerBlooms => "Corner blooms",
+        ScreenGlowPattern.BladeCuts => "Blade cuts",
+        ScreenGlowPattern.Constellation => "Constellation",
+        ScreenGlowPattern.ConstellationDrift => "Constellation drift",
+        ScreenGlowPattern.Frost => "Frost",
+        ScreenGlowPattern.SilkRibbon => "Silk ribbon",
+        ScreenGlowPattern.Bloom => "Bloom",
+        ScreenGlowPattern.Sandstorm => "Sandstorm",
+        ScreenGlowPattern.PetalGust => "Petal gust",
+        ScreenGlowPattern.Mist => "Drifting mist",
+        ScreenGlowPattern.BladeFlurry => "Blade flurry",
+        ScreenGlowPattern.SpeedLines => "Speed lines",
         _ => "Edges",
     };
 

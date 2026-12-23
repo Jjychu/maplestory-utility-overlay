@@ -65,6 +65,21 @@ public enum GlowStyle
 
     /// <summary>A butterfly with flapping wings circles the cell, above a ring. Added last so saved numbers keep their meaning.</summary>
     Butterfly = 17,
+
+    /// <summary>Four quick sword cuts cross to frame the cell, then stay.</summary>
+    BladeCuts = 18,
+
+    /// <summary>Nine linked stars light up round the cell, then stay.</summary>
+    Constellation = 19,
+
+    /// <summary>Constellation that keeps moving: the stars circle the cell and twinkle.</summary>
+    ConstellationDrift = 20,
+
+    /// <summary>Quick cuts flash round the cell again and again.</summary>
+    BladeFlurry = 21,
+
+    /// <summary>Little action spikes burst round the cell.</summary>
+    SpeedLines = 22,
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -88,6 +103,11 @@ public static class GlowStyles
         (GlowStyle.ConfettiBurst, "Confetti burst"),
         (GlowStyle.FallingPetals, "Falling petals"),
         (GlowStyle.Butterfly, "Butterfly"),
+        (GlowStyle.BladeCuts, "Blade cuts"),
+        (GlowStyle.Constellation, "Constellation"),
+        (GlowStyle.ConstellationDrift, "Constellation drift"),
+        (GlowStyle.BladeFlurry, "Blade flurry"),
+        (GlowStyle.SpeedLines, "Speed lines"),
     ];
 
     /// <summary>The label for <paramref name="style"/>.</summary>

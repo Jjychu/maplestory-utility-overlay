@@ -38,7 +38,8 @@ internal static class GlowLayout
     /// <summary>The styles kept tight round the cell (the margin is <see cref="RadiateMarginShare"/> of it): everything that is drawn as a halo, brackets, rings or sparks close to the icon.</summary>
     public static bool IsCompact(GlowStyle style) => style is GlowStyle.Radiate or GlowStyle.RadiateSquarePulse
         or GlowStyle.LockOn or GlowStyle.ShineSweep or GlowStyle.ThinRipples or GlowStyle.Sparkle
-        or GlowStyle.RadarSweep or GlowStyle.ScanLine or GlowStyle.NeonFlicker or GlowStyle.ConfettiBurst or GlowStyle.FallingPetals or GlowStyle.Butterfly;
+        or GlowStyle.RadarSweep or GlowStyle.ScanLine or GlowStyle.NeonFlicker or GlowStyle.ConfettiBurst or GlowStyle.FallingPetals or GlowStyle.Butterfly
+        or GlowStyle.BladeCuts or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.BladeFlurry or GlowStyle.SpeedLines;
 
     /// <summary>
     /// The glow for <paramref name="target"/> (client-area pixels) inside <paramref name="area"/> (the client area on
@@ -558,6 +559,8 @@ internal sealed class FlashService : IFlashService
         GlowStyle.ConfettiBurst => GlowVisuals.BuildConfettiBurst(color, glow, target, scale, speed),
         GlowStyle.FallingPetals => GlowVisuals.BuildFallingPetals(color, glow, target, scale, speed),
         GlowStyle.Butterfly => GlowVisuals.BuildButterfly(color, glow, target, scale, speed),
+        GlowStyle.BladeCuts or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.BladeFlurry or GlowStyle.SpeedLines
+            => Sketches.Icon(style, color, target.Width / scale, glow.Spread / scale, speed),
         _ => BuildGlow(color, glow, scale),
     };
 

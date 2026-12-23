@@ -175,6 +175,39 @@ public enum ScreenGlowPattern
 
     /// <summary>Blossoms opening in the four corners, then fading and opening again.</summary>
     CornerBlooms = 16,
+
+    /// <summary>Sword cuts slash along the edges one after another, then stay.</summary>
+    BladeCuts = 17,
+
+    /// <summary>Stars light up and join into a chain round the screen, then stay.</summary>
+    Constellation = 18,
+
+    /// <summary>The constellation that keeps moving: stars drift and twinkle and a brighter patch travels round.</summary>
+    ConstellationDrift = 19,
+
+    /// <summary>Ice grows in from the edges, then stays.</summary>
+    Frost = 20,
+
+    /// <summary>A twisting ribbon flows all the way round.</summary>
+    SilkRibbon = 21,
+
+    /// <summary>Large layered flowers open in the corners, turn and breathe.</summary>
+    Bloom = 22,
+
+    /// <summary>A thin veil of blowing sand, faintest in the middle.</summary>
+    Sandstorm = 23,
+
+    /// <summary>Loose petals blow across the whole screen.</summary>
+    PetalGust = 24,
+
+    /// <summary>Soft mist rolls along the edges.</summary>
+    Mist = 25,
+
+    /// <summary>Blade cuts that never stop, flashing along each edge in turn.</summary>
+    BladeFlurry = 26,
+
+    /// <summary>Comic-book action lines burst inwards and flicker.</summary>
+    SpeedLines = 27,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>

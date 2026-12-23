@@ -422,6 +422,17 @@
                                                 <ComboBoxItem Content="Fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
                                                 <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                                 <ComboBoxItem Content="Corner blooms" Tag="{x:Static ca:ScreenGlowPattern.CornerBlooms}" />
+                                                <ComboBoxItem Content="Blade cuts" Tag="{x:Static ca:ScreenGlowPattern.BladeCuts}" />
+                                                <ComboBoxItem Content="Constellation" Tag="{x:Static ca:ScreenGlowPattern.Constellation}" />
+                                                <ComboBoxItem Content="Constellation drift" Tag="{x:Static ca:ScreenGlowPattern.ConstellationDrift}" />
+                                                <ComboBoxItem Content="Frost" Tag="{x:Static ca:ScreenGlowPattern.Frost}" />
+                                                <ComboBoxItem Content="Silk ribbon" Tag="{x:Static ca:ScreenGlowPattern.SilkRibbon}" />
+                                                <ComboBoxItem Content="Bloom" Tag="{x:Static ca:ScreenGlowPattern.Bloom}" />
+                                                <ComboBoxItem Content="Sandstorm" Tag="{x:Static ca:ScreenGlowPattern.Sandstorm}" />
+                                                <ComboBoxItem Content="Petal gust" Tag="{x:Static ca:ScreenGlowPattern.PetalGust}" />
+                                                <ComboBoxItem Content="Drifting mist" Tag="{x:Static ca:ScreenGlowPattern.Mist}" />
+                                                <ComboBoxItem Content="Blade flurry" Tag="{x:Static ca:ScreenGlowPattern.BladeFlurry}" />
+                                                <ComboBoxItem Content="Speed lines" Tag="{x:Static ca:ScreenGlowPattern.SpeedLines}" />
                                             </ComboBox>
                                             <WrapPanel>
                                             <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
@@ -450,6 +461,15 @@
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CornerBlooms}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.BladeCuts}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Constellation}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Frost}">
                                                                 <Setter Property="Visibility" Value="Visible" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
@@ -547,6 +567,17 @@
                                             <ComboBoxItem Content="Fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
                                             <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                             <ComboBoxItem Content="Corner blooms" Tag="{x:Static ca:ScreenGlowPattern.CornerBlooms}" />
+                                            <ComboBoxItem Content="Blade cuts" Tag="{x:Static ca:ScreenGlowPattern.BladeCuts}" />
+                                            <ComboBoxItem Content="Constellation" Tag="{x:Static ca:ScreenGlowPattern.Constellation}" />
+                                            <ComboBoxItem Content="Constellation drift" Tag="{x:Static ca:ScreenGlowPattern.ConstellationDrift}" />
+                                            <ComboBoxItem Content="Frost" Tag="{x:Static ca:ScreenGlowPattern.Frost}" />
+                                            <ComboBoxItem Content="Silk ribbon" Tag="{x:Static ca:ScreenGlowPattern.SilkRibbon}" />
+                                            <ComboBoxItem Content="Bloom" Tag="{x:Static ca:ScreenGlowPattern.Bloom}" />
+                                            <ComboBoxItem Content="Sandstorm" Tag="{x:Static ca:ScreenGlowPattern.Sandstorm}" />
+                                            <ComboBoxItem Content="Petal gust" Tag="{x:Static ca:ScreenGlowPattern.PetalGust}" />
+                                            <ComboBoxItem Content="Drifting mist" Tag="{x:Static ca:ScreenGlowPattern.Mist}" />
+                                            <ComboBoxItem Content="Blade flurry" Tag="{x:Static ca:ScreenGlowPattern.BladeFlurry}" />
+                                            <ComboBoxItem Content="Speed lines" Tag="{x:Static ca:ScreenGlowPattern.SpeedLines}" />
                                         </ComboBox>
                                         <WrapPanel>
                                         <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
@@ -575,6 +606,15 @@
                                                             <Setter Property="Visibility" Value="Visible" />
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CornerBlooms}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.BladeCuts}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Constellation}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Frost}">
                                                             <Setter Property="Visibility" Value="Visible" />
                                                         </DataTrigger>
                                                     </Style.Triggers>

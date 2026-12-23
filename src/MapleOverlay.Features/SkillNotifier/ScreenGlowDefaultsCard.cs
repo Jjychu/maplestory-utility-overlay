@@ -248,6 +248,17 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         ScreenGlowPattern.Fireworks => "Fireworks",
         ScreenGlowPattern.CinemaBars => "Cinema bars",
         ScreenGlowPattern.CornerBlooms => "Corner blooms",
+        ScreenGlowPattern.BladeCuts => "Blade cuts",
+        ScreenGlowPattern.Constellation => "Constellation",
+        ScreenGlowPattern.ConstellationDrift => "Constellation drift",
+        ScreenGlowPattern.Frost => "Frost",
+        ScreenGlowPattern.SilkRibbon => "Silk ribbon",
+        ScreenGlowPattern.Bloom => "Bloom",
+        ScreenGlowPattern.Sandstorm => "Sandstorm",
+        ScreenGlowPattern.PetalGust => "Petal gust",
+        ScreenGlowPattern.Mist => "Drifting mist",
+        ScreenGlowPattern.BladeFlurry => "Blade flurry",
+        ScreenGlowPattern.SpeedLines => "Speed lines",
         _ => "Edges",
     };
 
