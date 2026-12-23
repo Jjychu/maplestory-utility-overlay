@@ -500,6 +500,7 @@ public static class ScreenGlowNames
         ScreenGlowPattern.Edges, ScreenGlowPattern.Vignette, ScreenGlowPattern.WholeScreen, ScreenGlowPattern.SolidFrame, ScreenGlowPattern.NeonFrame, ScreenGlowPattern.CornerMarks, // plain
         ScreenGlowPattern.BladeCuts, ScreenGlowPattern.BladeFlurry, ScreenGlowPattern.SpeedLines, // blades and streaks
         ScreenGlowPattern.ChaosClaws, ScreenGlowPattern.ChaosBurst, // chaos slashes
+        ScreenGlowPattern.TalismanBurst, ScreenGlowPattern.TalismanBurn, // brush and paper
         ScreenGlowPattern.Constellation, ScreenGlowPattern.ConstellationDrift, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Fireworks, ScreenGlowPattern.DiamondDust, // stars and sparks
         ScreenGlowPattern.CornerBlooms, ScreenGlowPattern.Bloom, ScreenGlowPattern.PetalFall, ScreenGlowPattern.PetalGust, ScreenGlowPattern.BlossomBranch, // flowers and petals
         ScreenGlowPattern.ThornBriar, ScreenGlowPattern.BambooGrove, ScreenGlowPattern.GildedDeco, ScreenGlowPattern.RavenFlock, // vines, lines and birds
@@ -541,6 +542,8 @@ public static class ScreenGlowNames
         ScreenGlowPattern.ChaosBurst => "Chaos burst",
         ScreenGlowPattern.DiamondDust => "Diamond dust",
         ScreenGlowPattern.RavenFlock => "Raven flock",
+        ScreenGlowPattern.TalismanBurst => "Talisman burst",
+        ScreenGlowPattern.TalismanBurn => "Talisman burn",
         _ => "Edges",
     };
 
