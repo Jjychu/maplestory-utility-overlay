@@ -261,19 +261,19 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Rebuilds the detectors when the watched cells, the countdown icons or the bar change. A rename or another colour changes neither,
-    /// and must not rebuild: that would stop running glows. Returns the check, for changes made elsewhere.
+    /// Rebuilds the detectors when the watched cells, the countdown icons or the bar change (<see cref="DetectorInputs"/>).
+    /// A rename or another colour changes neither, and must not rebuild: that would stop running glows. Returns the
+    /// check, for changes made elsewhere.
     /// </summary>
     private Action ReloadWhenCellsChange(
         IReadOnlyList<IQuickslotWatcher> watchers, Func<IReadOnlyList<QuickslotWatch>> watches,
         IReadOnlyList<IBuffCountdownWatcher> countdownWatchers, Func<CountdownIcons> countdowns, ISettingsSection barSettings)
     {
-        string Signature() =>
-            $"{barSettings.Get<QuickslotBarSettings>().Setup()}|"
-            + $"{_quickslots!.CurrentUiScale()}|{_quickslots.Cell(new QuickslotSlot(0, 0))}|"
-            + string.Join(";", watches().Select(w => $"{w.SkillId}:{w.Slot}:{w.Icon?.Width}:{string.Join(",", w.Looks?.Select(l => $"{l.SkillId}/{l.Icon?.Width}") ?? [])}"))
-            + $"|{string.Join(";", countdowns().Watched.Order(StringComparer.Ordinal))}";
-        var last = Signature();
+        var inputs = new DetectorInputs(
+            () => $"{barSettings.Get<QuickslotBarSettings>().Setup()}|"
+                + $"{_quickslots!.CurrentUiScale()}|{_quickslots.Cell(new QuickslotSlot(0, 0))}",
+            watches,
+            () => countdowns().Watched);
         // Rebuilding the detectors reads the calibration from disk, so a run of quick changes (clicking through the
         // quickslots) must cost one rebuild shortly after the last of them, not one for each.
         var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -284,10 +284,8 @@ public partial class App : Application
         };
         void Check()
         {
-            var next = Signature();
-            if (next != last)
+            if (inputs.Changed())
             {
-                last = next;
                 settle.Stop();
                 settle.Start();
             }

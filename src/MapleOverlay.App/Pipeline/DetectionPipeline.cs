@@ -13,6 +13,8 @@ namespace MapleOverlay.App.Pipeline;
 /// is reused by the next frame, so every detector must finish inside <see cref="OnFrame"/> (they all do: they
 /// only read the pixels and publish events). A throwing detector is reported and doesn't stop the others.
 /// The detector list is swapped as a whole, so it can change (new profile, new client size) while frames flow.
+/// <see cref="Restart"/> swaps it between two frames, so that <c>DetectionPaused</c> falls between the old detectors'
+/// events and the new ones'.
 /// </summary>
 internal sealed class DetectionPipeline(IEventPublisher events, Action<string, Exception>? onError = null, QuickslotLog? log = null)
 {
@@ -20,6 +22,8 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     private readonly Action<string, Exception> _onError = onError ?? DefaultOnError;
     private readonly HashSet<string> _failing = [];
     private readonly object _planGate = new();
+    // Held while a frame runs through the detectors. Taken before _planGate where both are.
+    private readonly object _frameGate = new();
     private Plan _plan = new([], null);
     private PixelSize? _client;
     private Func<PixelSize, IReadOnlyList<ClientRect>>? _extraRegions;
@@ -172,10 +176,39 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     public void ReportPaused(bool resumes = false) =>
         _events.Publish(new DetectionPaused(TimeSpan.FromTicks(Interlocked.Read(ref _lastFrameTicks)), resumes));
 
+    /// <summary>
+    /// Reports the pause and swaps the detectors as one step between two frames. It waits for the frame being detected,
+    /// so everything the old detectors publish comes before <c>DetectionPaused</c>, and no frame reaches the new ones
+    /// until the pause is published. Events are delivered in the order published.
+    /// </summary>
+    /// <param name="detectors">The new detectors, or null to keep the current ones.</param>
+    /// <param name="client">As in <see cref="SetDetectors"/>.</param>
+    /// <param name="resumes">Whether detection carries on after this.</param>
+    public void Restart(IEnumerable<IDetector>? detectors, PixelSize? client, bool resumes)
+    {
+        lock (_frameGate)
+        {
+            ReportPaused(resumes);
+            if (detectors is not null)
+            {
+                SetDetectors(detectors, client);
+            }
+        }
+    }
+
     /// <summary>Runs every detector on <paramref name="frame"/>. Called on the capture thread.</summary>
     public void OnFrame(CapturedFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        lock (_frameGate)
+        {
+            Detect(frame);
+        }
+    }
+
+    // Called with _frameGate held.
+    private void Detect(CapturedFrame frame)
+    {
         var plan = Volatile.Read(ref _plan);
         var detectors = plan.Detectors;
         if (detectors.Length == 0 || !frame.IsReadFor(plan.Regions))
