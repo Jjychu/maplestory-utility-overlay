@@ -421,7 +421,6 @@
                                                 <ComboBoxItem Content="Fireflies" Tag="{x:Static ca:ScreenGlowPattern.Fireflies}" />
                                                 <ComboBoxItem Content="Fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
                                                 <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
-                                                <ComboBoxItem Content="Corners" Tag="{x:Static ca:ScreenGlowPattern.Corners}" />
                                             </ComboBox>
                                             <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
                                                 <StackPanel.Style>
@@ -528,7 +527,6 @@
                                             <ComboBoxItem Content="Fireflies" Tag="{x:Static ca:ScreenGlowPattern.Fireflies}" />
                                             <ComboBoxItem Content="Fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
                                             <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
-                                            <ComboBoxItem Content="Corners" Tag="{x:Static ca:ScreenGlowPattern.Corners}" />
                                         </ComboBox>
                                         <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
                                             <StackPanel.Style>
