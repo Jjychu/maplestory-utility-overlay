@@ -85,6 +85,9 @@ internal readonly record struct GlowTimeline(TimeSpan FadeInEnd, TimeSpan FadeOu
     }
 }
 
+/// <summary>How many windows and entries <see cref="FlashService"/> holds (<see cref="FlashService.Holdings"/>).</summary>
+internal readonly record struct FlashHoldings(int Glows, int Tagged, int LayeredSkills, int LayeredGlows, int ScreenGlows, int Followers);
+
 /// <summary>
 /// A coloured glow around a box of the game's client area (a watched skill's quickslot cell), like the Kanna skip
 /// effect: a ring hugging the box with a soft halo that fades in quickly, lingers at the configured strength for
@@ -137,6 +140,10 @@ internal sealed class FlashService : IFlashService
             }
         }));
     }
+
+    /// <summary>What the service still holds on to, for tests: all zero once every glow and screen glow has closed.</summary>
+    internal FlashHoldings Holdings => new(
+        _windows.Count, _tagged.Count, _layered.Count, _layered.Values.Sum(l => l.Count), _borders.Count, _followers.Count);
 
     /// <summary>Shortest and longest glow a caller can ask for (<c>length</c>); the Alerts page's length is clamped by its own settings.</summary>
     public static readonly TimeSpan MinLength = TimeSpan.FromMilliseconds(100);
@@ -273,16 +280,44 @@ internal sealed class FlashService : IFlashService
             }
             foreach (var (window, place) in _followers.ToList())
             {
-                if (!window.IsVisible)
-                {
-                    _followers.Remove(window);
-                }
-                else if (place(bounds) is { } rect)
+                if (place(bounds) is { } rect)
                 {
                     window.PlaceInPixels(rect);
                 }
             }
         });
+    }
+
+    /// <summary>
+    /// Has the glow window follow the game's area while it is open, and drops everything held for it when it closes,
+    /// however it was closed (ran out, stopped, replaced).
+    /// </summary>
+    private void Track(AlertWindow window, Func<PixelRect, PixelRect?> place)
+    {
+        _followers[window] = place;
+        window.Closed += (_, _) => Forget(window);
+    }
+
+    private void Forget(AlertWindow window)
+    {
+        _followers.Remove(window);
+        _borders.Remove(window);
+        foreach (var target in _windows.Where(p => ReferenceEquals(p.Value, window)).Select(p => p.Key).ToList())
+        {
+            _windows.Remove(target);
+        }
+        foreach (var skill in _tagged.Where(p => ReferenceEquals(p.Value.Window, window)).Select(p => p.Key).ToList())
+        {
+            _tagged.Remove(skill);
+        }
+        foreach (var (skill, extra) in _layered.ToList())
+        {
+            extra.Remove(window);
+            if (extra.Count == 0)
+            {
+                _layered.Remove(skill);
+            }
+        }
     }
 
     private void FlashBorderCore(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
@@ -293,11 +328,10 @@ internal sealed class FlashService : IFlashService
         }
         if (!look.Layer)
         {
-            foreach (var old in _borders)
+            foreach (var old in _borders.ToList())
             {
                 old.Close();
             }
-            _borders.Clear();
         }
         var bounds = area();
         if (bounds.IsEmpty)
@@ -315,7 +349,7 @@ internal sealed class FlashService : IFlashService
         {
             window.Tag = ownFade; // how fast it fades if the skill is used
         }
-        _followers[window] = b => b;
+        Track(window, b => b);
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);
         animation.Completed += (_, _) =>
         {
@@ -339,17 +373,17 @@ internal sealed class FlashService : IFlashService
 
     /// <summary>
     /// Fades the glow tagged <paramref name="skillId"/> out over <see cref="GlowCancelFade"/> from wherever it is, then
-    /// closes it. It leaves the box's slot at once, so a new glow there isn't affected.
+    /// closes it. It leaves the box's slot at once, so a new glow there isn't affected. The glows layered over it end
+    /// too, also when it has already gone itself (ran out, or another skill took the box).
     /// </summary>
     private void CancelCore(string skillId)
     {
-        if (!_tagged.Remove(skillId, out var tagged)
-            || !_windows.TryGetValue(tagged.Target, out var shown) || !ReferenceEquals(shown, tagged.Window))
+        if (_tagged.Remove(skillId, out var tagged)
+            && _windows.TryGetValue(tagged.Target, out var shown) && ReferenceEquals(shown, tagged.Window))
         {
-            return;
+            _windows.Remove(tagged.Target);
+            FadeAndClose(tagged.Window);
         }
-        _windows.Remove(tagged.Target);
-        FadeAndClose(tagged.Window);
         EndLayered(skillId);
     }
 
@@ -430,7 +464,7 @@ internal sealed class FlashService : IFlashService
         window.Show();
         window.PlaceInPixels(glow.Bounds); // again after Show, in case the DPI change resized it
         PerfProbe.Stop("glow.window-create-show", windowStart);
-        _followers[window] = b => GlowLayout.For(b, target, style)?.Bounds;
+        Track(window, b => GlowLayout.For(b, target, style)?.Bounds);
         if (layered && skillId is not null)
         {
             if (!_layered.TryGetValue(skillId, out var extra))
