@@ -965,6 +965,72 @@ internal static class GlowVisuals
         return canvas;
     }
 
+    // ----- Falling petals -----
+
+    /// <summary>How many petals the icon style has.</summary>
+    internal const int PetalCount = 9;
+
+    /// <summary>A petal of about twice <paramref name="size"/> long, centred on its own origin.</summary>
+    internal static System.Windows.Shapes.Path Petal(Color c, double size)
+    {
+        var figure = new PathFigure { StartPoint = new Point(0, -size), IsClosed = true };
+        figure.Segments.Add(new QuadraticBezierSegment(new Point(size * 0.9, -size * 0.1), new Point(0, size), true));
+        figure.Segments.Add(new QuadraticBezierSegment(new Point(-size * 0.9, -size * 0.1), new Point(0, -size), true));
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        var light = Lighten(c, 0.3);
+        return new System.Windows.Shapes.Path
+        {
+            Data = geometry,
+            Fill = new SolidColorBrush(Color.FromArgb(235, light.R, light.G, light.B)),
+            Stroke = new SolidColorBrush(Lighten(c, 0.7)),
+            StrokeThickness = Math.Max(0.6, size * 0.12),
+        };
+    }
+
+    /// <summary>A petal's opacity <paramref name="life"/> (0 to 1) of the way down: it fades in and out over a sixth at each end.</summary>
+    internal static double PetalOpacity(double life) => Math.Clamp(6 * Math.Min(life, 1 - life), 0, 1);
+
+    /// <summary>
+    /// Falling petals: a ring on the cell, petals tumbling down its two sides and a few dropping over its top edge; the
+    /// middle of the icon stays clear.
+    /// </summary>
+    public static FrameworkElement BuildFallingPetals(AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1)
+    {
+        var c = ToColor(color);
+        var m = glow.Spread / scale;
+        var w = target.Width / scale;
+        var h = target.Height / scale;
+        var ring = glow.Ring / scale;
+        var canvas = new Canvas { IsHitTestVisible = false };
+        Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.85), m, m);
+        var random = new Random(5);
+        for (var i = 0; i < PetalCount; i++)
+        {
+            // Every third petal falls over the top edge and fades a quarter of the way down; the others go down a side.
+            var top = i % 3 == 0;
+            var side = i % 2 == 0 ? m - ring : m + w + ring;
+            var x = top ? m + w * random.NextDouble() : side + (random.NextDouble() - 0.5) * m * 0.6;
+            var fall = top ? m + h * 0.25 : h + m * 1.6;
+            var petal = Petal(c, ring * (0.8 + 0.5 * random.NextDouble()));
+            var spin = new RotateTransform();
+            var move = new TranslateTransform();
+            petal.RenderTransform = new TransformGroup { Children = { spin, move } };
+            petal.Opacity = 0;
+            canvas.Children.Add(petal);
+            var period = TimeSpan.FromSeconds(1.8 + random.NextDouble());
+            // Each starts part way down: begun in the past, so no key frame pair straddles the jump back to the top.
+            var begin = -period * random.NextDouble();
+            DoubleAnimationUsingKeyFrames Falling(Func<double, double> value) => Sampled(period, 24, t => value(t / period), begin, speed);
+            move.BeginAnimation(TranslateTransform.XProperty, Falling(l => x + Math.Sin(l * 8) * ring));
+            move.BeginAnimation(TranslateTransform.YProperty, Falling(l => m * 0.2 + fall * l));
+            spin.BeginAnimation(RotateTransform.AngleProperty, Falling(l => 540 * l));
+            petal.BeginAnimation(UIElement.OpacityProperty, Falling(PetalOpacity));
+        }
+        return canvas;
+    }
+
     /// <summary>A repeating key-frame animation sampled from <paramref name="value"/> over one <paramref name="period"/>.</summary>
     internal static DoubleAnimationUsingKeyFrames Sampled(TimeSpan period, int samples, Func<TimeSpan, double> value, TimeSpan? begin = null, double speed = 1)
     {

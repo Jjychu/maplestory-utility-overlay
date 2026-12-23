@@ -202,6 +202,7 @@ public class GlowLooksTests
     [InlineData(GlowStyle.ScanLine)]
     [InlineData(GlowStyle.NeonFlicker)]
     [InlineData(GlowStyle.ConfettiBurst)]
+    [InlineData(GlowStyle.FallingPetals)]
     public void Every_moving_style_builds_at_other_speeds(GlowStyle style)
     {
         var area = new PixelRect(0, 0, 1280, 720);
@@ -226,6 +227,7 @@ public class GlowLooksTests
     [InlineData(GlowStyle.ScanLine)]
     [InlineData(GlowStyle.NeonFlicker)]
     [InlineData(GlowStyle.ConfettiBurst)]
+    [InlineData(GlowStyle.FallingPetals)]
     public void The_new_styles_build_inside_their_window(GlowStyle style)
     {
         var area = new PixelRect(0, 0, 1280, 720);
@@ -240,11 +242,25 @@ public class GlowLooksTests
         });
     }
 
+    [Fact]
+    public void A_petal_fades_in_and_out_and_the_new_looks_keep_their_numbers()
+    {
+        Assert.Equal(0, GlowVisuals.PetalOpacity(0));
+        Assert.Equal(1, GlowVisuals.PetalOpacity(0.5));
+        Assert.Equal(0, GlowVisuals.PetalOpacity(1));
+        Assert.Equal(16, (int)GlowStyle.FallingPetals);
+        Assert.Equal(10, (int)ScreenGlowPattern.PetalSides);
+        Assert.Equal(11, (int)ScreenGlowPattern.PetalFall);
+        Assert.False(Enum.IsDefined((ScreenGlowPattern)9));
+    }
+
     [Theory]
     [InlineData(ScreenGlowPattern.Embers, ScreenBorder.EmberCount)]
     [InlineData(ScreenGlowPattern.Aurora, 12)]
     [InlineData(ScreenGlowPattern.SparkleEdge, ScreenBorder.StarCount)]
     [InlineData(ScreenGlowPattern.Scanline, 1)]
+    [InlineData(ScreenGlowPattern.PetalSides, ScreenBorder.SidePetalCount)]
+    [InlineData(ScreenGlowPattern.PetalFall, ScreenBorder.ScreenPetalCount)]
     public void The_new_screen_patterns_lay_themselves_out_once_they_have_a_size(ScreenGlowPattern pattern, int pieces)
     {
         StaThread.Run(() =>

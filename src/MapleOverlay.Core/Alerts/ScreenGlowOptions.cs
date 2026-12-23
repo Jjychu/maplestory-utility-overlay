@@ -178,6 +178,8 @@ public static class ScreenGlowNames
         ScreenGlowPattern.Aurora => "Aurora",
         ScreenGlowPattern.SparkleEdge => "Sparkle edge",
         ScreenGlowPattern.Scanline => "Scanline",
+        ScreenGlowPattern.PetalSides => "Petal drift (sides)",
+        ScreenGlowPattern.PetalFall => "Petal drift (whole screen)",
         _ => "Edges",
     };
 

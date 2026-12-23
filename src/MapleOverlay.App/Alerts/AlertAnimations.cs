@@ -52,6 +52,9 @@ internal static class AlertAnimations
                 move.BeginAnimation(TranslateTransform.XProperty, null);
                 move.BeginAnimation(TranslateTransform.YProperty, null);
                 break;
+            case RotateTransform turn:
+                turn.BeginAnimation(RotateTransform.AngleProperty, null);
+                break;
             case TransformGroup group:
                 foreach (var each in group.Children)
                 {

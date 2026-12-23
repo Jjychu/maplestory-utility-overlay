@@ -30,7 +30,8 @@ internal static class ScreenBorder
     /// <summary>Whether nothing in <paramref name="pattern"/> moves (its motion is only its strength), so it is one picture for as long as it is up.</summary>
     public static bool IsStill(ScreenGlowPattern pattern) => pattern is not (
         ScreenGlowPattern.Orbit or ScreenGlowPattern.OrbitTwin or ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
-        or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline);
+        or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline
+        or ScreenGlowPattern.PetalSides or ScreenGlowPattern.PetalFall);
 
     /// <summary>The look at full strength, without its fade.</summary>
     public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges) => pattern switch
@@ -43,6 +44,8 @@ internal static class ScreenBorder
         ScreenGlowPattern.Aurora => Aurora(color),
         ScreenGlowPattern.SparkleEdge => SparkleEdge(color),
         ScreenGlowPattern.Scanline => Scanline(color),
+        ScreenGlowPattern.PetalSides => Petals(color, sidesOnly: true),
+        ScreenGlowPattern.PetalFall => Petals(color, sidesOnly: false),
         _ => Edges(color),
     };
 
@@ -383,6 +386,62 @@ internal static class ScreenBorder
             run.KeyFrames.Add(new LinearDoubleKeyFrame(ScanBandTop(1 - 1e-9, height), KeyTime.FromPercent(1)));
             Timeline.SetDesiredFrameRate(run, FrameRate);
             move.BeginAnimation(TranslateTransform.YProperty, run);
+        };
+        return root;
+    }
+
+    /// <summary>How many petals the screen patterns have: down the two sides, or over the whole screen.</summary>
+    internal const int SidePetalCount = 44, ScreenPetalCount = 60;
+
+    /// <summary>How wide each side's strip of petals starts, as a share of the screen's width.</summary>
+    internal const double PetalSideShare = 0.16;
+
+    /// <summary>
+    /// Petals tumbling down, swaying as they go: down a strip at each side, leaning a little inward, or all over the
+    /// screen. They start part way down, so the screen is never empty.
+    /// </summary>
+    private static Grid Petals(AlertColor color, bool sidesOnly)
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
+        var root = new Grid { Children = { canvas } };
+        root.SizeChanged += (_, _) =>
+        {
+            AlertAnimations.Stop(canvas);
+            canvas.Children.Clear();
+            var width = root.ActualWidth;
+            var height = root.ActualHeight;
+            if (width < 50 || height < 50)
+            {
+                return;
+            }
+            var random = new Random(17);
+            var count = sidesOnly ? SidePetalCount : ScreenPetalCount;
+            for (var i = 0; i < count; i++)
+            {
+                var left = i % 2 == 0;
+                var x = !sidesOnly ? random.NextDouble() * width
+                    : left ? random.NextDouble() * width * PetalSideShare : width * (1 - PetalSideShare * random.NextDouble());
+                var lean = (left ? 1 : -1) * width * 0.04;
+                var petal = GlowVisuals.Petal(c, height * (0.012 + 0.014 * random.NextDouble()));
+                var spin = new RotateTransform();
+                var move = new TranslateTransform();
+                petal.RenderTransform = new TransformGroup { Children = { spin, move } };
+                petal.Opacity = 0;
+                canvas.Children.Add(petal);
+                var period = TimeSpan.FromSeconds(3 + random.NextDouble() * 2.5);
+                var begin = -period * random.NextDouble();
+                void Animate(IAnimatable on, DependencyProperty property, Func<double, double> value)
+                {
+                    var animation = GlowVisuals.Sampled(period, 40, t => value(t / period), begin);
+                    Timeline.SetDesiredFrameRate(animation, FrameRate);
+                    on.BeginAnimation(property, animation);
+                }
+                Animate(move, TranslateTransform.XProperty, l => x + lean * l + Math.Sin(l * 9) * height * 0.02);
+                Animate(move, TranslateTransform.YProperty, l => -height * 0.03 + height * 1.06 * l);
+                Animate(spin, RotateTransform.AngleProperty, l => 540 * l);
+                Animate(petal, UIElement.OpacityProperty, GlowVisuals.PetalOpacity);
+            }
         };
         return root;
     }

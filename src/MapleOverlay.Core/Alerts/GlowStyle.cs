@@ -58,6 +58,10 @@ public enum GlowStyle
     /// <summary>A ring that eases down while small squares burst outward from the cell, burst after burst. Added last so saved numbers keep their meaning.</summary>
     ConfettiBurst = 14,
 
+    // 15 was Glitch split (see above).
+
+    /// <summary>Petals tumble down the sides of the cell and over its top, above a ring. Added last so saved numbers keep their meaning.</summary>
+    FallingPetals = 16,
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -79,6 +83,7 @@ public static class GlowStyles
         (GlowStyle.ScanLine, "Scan line"),
         (GlowStyle.NeonFlicker, "Neon flicker"),
         (GlowStyle.ConfettiBurst, "Confetti burst"),
+        (GlowStyle.FallingPetals, "Falling petals"),
     ];
 
     /// <summary>The label for <paramref name="style"/>.</summary>

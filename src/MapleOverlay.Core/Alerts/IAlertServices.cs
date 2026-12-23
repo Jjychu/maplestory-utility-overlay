@@ -160,6 +160,13 @@ public enum ScreenGlowPattern
     /// <summary>A bright band sweeping down the whole screen, over a faint edge wash. Added last so saved numbers keep their meaning.</summary>
     Scanline,
 
+    // Number 9 was Searchlights, since removed; it stays unused so saved numbers keep their meaning (a saved 9 loads as Edges).
+
+    /// <summary>Petals drifting down both sides of the screen. Added last so saved numbers keep their meaning.</summary>
+    PetalSides = 10,
+
+    /// <summary>Petals drifting down over the whole screen. Added last so saved numbers keep their meaning.</summary>
+    PetalFall = 11,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>
