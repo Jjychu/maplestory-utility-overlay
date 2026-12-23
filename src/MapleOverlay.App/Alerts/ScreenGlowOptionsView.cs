@@ -138,7 +138,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         var names = new StackPanel();
         for (var i = 0; i < _tabs.Length; i++)
         {
-            _tabs[i].Width = 66;
+            _tabs[i].Width = 74;
             _tabs[i].Height = ScreenGlowTimeline.Row;
             names.Children.Add(new StackPanel
             {
@@ -470,7 +470,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel
 
     private static RadioButton Tab(string text)
     {
-        var tab = new RadioButton { Content = text };
+        // The name shrinks to fit its button rather than wrapping or being cut off, whatever the text size.
+        var name = new TextBlock { Text = text, TextWrapping = TextWrapping.NoWrap, Margin = default, Padding = default };
+        var tab = new RadioButton { Content = new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = name } };
+        System.Windows.Automation.AutomationProperties.SetName(tab, text);
         tab.SetResourceReference(StyleProperty, "SmallSegment");
         return tab;
     }
