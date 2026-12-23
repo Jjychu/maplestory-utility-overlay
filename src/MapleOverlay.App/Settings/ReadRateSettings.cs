@@ -26,12 +26,15 @@ internal sealed class ReadRateSettings
     public const int DefaultChecks = 15;
 
     public const double DefaultMissingBuffSearches = 2.5;
-    public const double DefaultFatalSearches = 7.5;
+    public const double DefaultFatalSearches = ReadRate.Max; // every read
     public const double DefaultBindEndWait = 0.4;
     public const double MinSearches = 0.5;
     public const double MaxSearches = ReadRate.Max;
     public const double MinBindEndWait = 0.1;
     public const double MaxBindEndWait = 2;
+    public const double DefaultNameCheck = 1;
+    public const double MinNameCheck = 0.5;
+    public const double MaxNameCheck = 5;
 
     /// <summary>Frames read per second.</summary>
     public int FramesPerSecond { get; set; } = (int)ReadRate.Default;
@@ -48,11 +51,14 @@ internal sealed class ReadRateSettings
     /// <summary>How often a buff that isn't showing is looked for, per second (the default is every 6th frame at 15 fps).</summary>
     public double MissingBuffSearchesPerSecond { get; set; } = DefaultMissingBuffSearches;
 
-    /// <summary>The same for Fatal, whose first sighting starts its timer (every 2nd frame at 15 fps).</summary>
+    /// <summary>The same for Fatal, whose first sighting starts its timer (every read by default).</summary>
     public double FatalSearchesPerSecond { get; set; } = DefaultFatalSearches;
 
     /// <summary>Seconds the bind icon may be missing before the bind counts as ended (6 frames at 15 fps).</summary>
     public double BindEndWaitSeconds { get; set; } = DefaultBindEndWait;
+
+    /// <summary>Seconds between two looks for a changed character name (automatic character detection).</summary>
+    public double NameCheckSeconds { get; set; } = DefaultNameCheck;
 
     /// <summary><see cref="FramesPerSecond"/> within <see cref="ReadRate.Min"/> and <see cref="ReadRate.Max"/>, else the default.</summary>
     public double Rate => ReadRate.Valid(FramesPerSecond);
@@ -68,6 +74,8 @@ internal sealed class ReadRateSettings
     public double FatalSearches => InRange(FatalSearchesPerSecond, MinSearches, MaxSearches, DefaultFatalSearches);
 
     public double BindEndWait => InRange(BindEndWaitSeconds, MinBindEndWait, MaxBindEndWait, DefaultBindEndWait);
+
+    public double NameCheck => InRange(NameCheckSeconds, MinNameCheck, MaxNameCheck, DefaultNameCheck);
 
     private static double Checks(int saved) => saved is >= (int)ReadRate.MinEffective and <= EveryFrame ? saved : EveryFrame;
 
@@ -164,12 +172,19 @@ internal sealed class ReadRateSettingsView : StackPanel
             warning: MissingBuffWarningText);
         Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, Searches,
             (s, v) => s.FatalSearchesPerSecond = v,
-            "How often the Fatal icon is looked for (default 7.5 a second), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
+            "How often the Fatal icon is looked for (default every read), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
         BindWait = Add("Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.00} s"),
             (s, v) => s.BindEndWaitSeconds = Math.Round(v, 2),
             "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early. Right is the shortest wait, left the longest.", ReadRateSettings.DefaultBindEndWait,
             shortestOnRight: true);
+
+        Children.Add(SettingsUi.Note("Automatic character detection (General > Character Detection), when it is on."));
+        NameCheck = Add("Name check every", ReadRateSettings.MinNameCheck, ReadRateSettings.MaxNameCheck, 0.5, now.NameCheck,
+            v => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} s"),
+            (s, v) => s.NameCheckSeconds = v,
+            "How often the character's name is looked at for a change (default 1 s). A switch happens on the third look after the change, "
+            + "so longer is slower to switch and uses a little less CPU.", ReadRateSettings.DefaultNameCheck);
 
         Rate.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         // Reads that no part uses cost CPU for the screen grab: say so when the reads are above what every part checks.
@@ -206,6 +221,7 @@ internal sealed class ReadRateSettingsView : StackPanel
     internal Slider MissingBuff { get; }
     internal Slider Fatal { get; }
     internal Slider BindWait { get; }
+    internal Slider NameCheck { get; }
 
     // The most a search can happen: once for every check the buff bar gets, which is at most the reads per second.
     private string Searches(double v) =>

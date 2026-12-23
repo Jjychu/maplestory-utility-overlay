@@ -920,6 +920,20 @@ public class GlowAnimationLifetimeTests
     [Fact]
     public void Radiates_opening_is_capped_at_30_a_second_and_still_ends_as_it_should() => StaThread.Run(() =>
     {
+        // A busy runner can stall past the whole 0.22 s flash before the first picture, leaving nothing to count.
+        // The cap and the end are checked on every run; only a run with too few pictures is played again.
+        int flashes = 0, tints = 0;
+        for (var run = 0; run < 5 && (flashes < 2 || tints < 3); run++)
+        {
+            (flashes, tints) = PlayRadiatesOpening();
+        }
+
+        Assert.True(flashes >= 2 && tints >= 3, $"the opening was never seen changing: {flashes} flashes, {tints} tints");
+    });
+
+    /// <summary>Shows Radiate until its opening is over, and returns how often the flash and the tint were redrawn.</summary>
+    private static (int Flashes, int Tints) PlayRadiatesOpening()
+    {
         var glow = GlowLayout.For(Area, Cell, GlowStyle.Radiate)!.Value;
         var canvas = Assert.IsType<Canvas>(GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25));
         var flash = Assert.Single(canvas.Children.OfType<Border>(), b => b.Background == Brushes.White);
@@ -927,33 +941,45 @@ public class GlowAnimationLifetimeTests
         var rim = canvas.Children.OfType<Image>().Last();
         int flashes = 0, tints = 0;
         double flashSeen = -1, tintSeen = -1;
-        EventHandler count = (_, _) =>
+        TimeSpan? first = null;
+        var done = new DispatcherFrame();
+        var over = false;
+        EventHandler count = (_, e) =>
         {
             flashes += flash.Opacity == flashSeen ? 0 : 1;
             tints += tint.GradientStops[1].Offset == tintSeen ? 0 : 1;
             (flashSeen, tintSeen) = (flash.Opacity, tint.GradientStops[1].Offset);
+            // The animations' own clock, not the wall's: a stall can't put the end after this.
+            var time = ((RenderingEventArgs)e).RenderingTime;
+            first ??= time;
+            if (time - first >= TimeSpan.FromMilliseconds(1100))
+            {
+                over = true;
+                done.Continue = false;
+            }
         };
         var window = new AlertWindow { Content = canvas };
         window.PlaceInPixels(new PixelRect(-4000, -4000, 200, 200));
         window.Show();
         CompositionTarget.Rendering += count;
-        var done = new DispatcherFrame();
-        var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(1100) };
-        timer.Tick += (_, _) => done.Continue = false;
-        timer.Start();
+        var giveUp = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(30) };
+        giveUp.Tick += (_, _) => done.Continue = false;
+        giveUp.Start();
 
         Dispatcher.PushFrame(done);
 
         CompositionTarget.Rendering -= count;
-        timer.Stop();
-        Assert.InRange(flashes, 2, 10); // 0.22 s: 7 at 30 a second, 13 at 60, 36 at 164
-        Assert.InRange(tints, 3, 26); // 0.7 s: 21 at 30 a second, 42 at 60, 115 at 164
+        giveUp.Stop();
+        Assert.True(over, "nothing was drawn for 1.1 s of the opening");
+        Assert.InRange(flashes, 0, 10); // 0.22 s: 7 at 30 a second, 13 at 60, 36 at 164
+        Assert.InRange(tints, 0, 26); // 0.7 s: 21 at 30 a second, 42 at 60, 115 at 164
         Assert.Equal(0, flash.Opacity);
         Assert.Equal(1, rim.Opacity);
         Assert.Equal(1, tint.GradientStops[0].Offset);
         Assert.Equal(1.3, tint.GradientStops[1].Offset);
         window.Close();
-    });
+        return (flashes, tints);
+    }
 
     [Theory]
     [InlineData(GlowStyle.Orbit)]

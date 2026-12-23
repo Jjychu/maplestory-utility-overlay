@@ -45,13 +45,13 @@ internal static class DetectorFactory
 {
     /// <summary>
     /// How the live app searches: a buff that isn't showing is looked for every sixth frame (2.5 times a second at the
-    /// default 15 fps; the counts follow the read rate, see <see cref="ReadRate"/>), because a full search per absent buff is most of the app's CPU use; Fatal every second frame,
+    /// default 15 fps; the counts follow the read rate, see <see cref="ReadRate"/>), because a full search per absent buff is most of the app's CPU use; Fatal every frame,
     /// because its first sighting starts its 30 s timer. A buff that is showing is followed on every frame.
     /// </summary>
     internal static readonly BuffBarDetectorOptions LiveBuffBarOptions = new()
     {
         AbsentSearchEveryFrames = 6,
-        AbsentSearchEveryFramesById = new Dictionary<string, int> { [FatalModule.FatalIconId] = 2 },
+        AbsentSearchEveryFramesById = new Dictionary<string, int> { [FatalModule.FatalIconId] = 1 },
     };
 
     /// <summary>

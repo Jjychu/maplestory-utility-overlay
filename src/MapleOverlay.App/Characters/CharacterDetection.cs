@@ -63,6 +63,8 @@ internal sealed class CharacterDetection
     private readonly Func<string, NameChoice?> _choose;
     private readonly Action<int, int, byte[]>? _onUnreadable;
     private int _running;
+    // What the last detection found, so an automatic one only acts when the character in game is another.
+    private string? _lastDetected;
 
     /// <param name="grab">One game picture (BGRA), or null when the game can't be seen.</param>
     /// <param name="choose">Asks about a name the app doesn't know; null when cancelled. Runs on the caller's thread.</param>
@@ -122,18 +124,81 @@ internal sealed class CharacterDetection
         }
     }
 
+    /// <summary>
+    /// The automatic detection: reads both pictures of a changed name and switches only when both are the same known
+    /// character and it isn't the one found last time, so a manual pick stays until the character in game changes.
+    /// Never asks or keeps pictures. Returns false when the name couldn't be made out and is worth another look.
+    /// </summary>
+    /// <param name="switched">Called with the result when the active character changed.</param>
+    public async Task<bool> DetectChangeAsync(NameChange change, Action<DetectResult> switched)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        ArgumentNullException.ThrowIfNull(switched);
+        if (Interlocked.Exchange(ref _running, 1) == 1)
+        {
+            return false;
+        }
+        try
+        {
+            var watch = Stopwatch.StartNew();
+            var (first, second) = await Task.Run(() => (
+                _reader.ReadRegion(change.ClientWidth, change.ClientHeight, change.First),
+                _reader.ReadRegion(change.ClientWidth, change.ClientHeight, change.Second)));
+            watch.Stop();
+            Trace.TraceInformation(
+                $"Automatic character detection {change.ClientWidth}x{change.ClientHeight}: read in {watch.ElapsedMilliseconds} ms, "
+                + $"guesses [{string.Join(", ", first.Guesses)}] [{string.Join(", ", second.Guesses)}]");
+            if (first.Consensus() is not { } read || second.Consensus() is not { } again)
+            {
+                return false;
+            }
+            var known = Known();
+            var key = CharacterNameMatcher.Match(first, known);
+            if (key != CharacterNameMatcher.Match(second, known))
+            {
+                return false;
+            }
+            if (key is null)
+            {
+                if (read != again)
+                {
+                    return false;
+                }
+                _lastDetected = null; // a character the app doesn't know: coming back from it counts as a change
+                return true;
+            }
+            if (key == _lastDetected)
+            {
+                return true;
+            }
+            _lastDetected = key;
+            if (key != CharacterDetectSettings.Ignored && Switch(key, read) is { Outcome: DetectOutcome.Switched } result)
+            {
+                switched(result);
+            }
+            return true;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _running, 0);
+        }
+    }
+
+    // Every name that stands for a character: their own, and the chooser's answers.
+    private List<(string, string)> Known() =>
+        _characters.Characters.Select(c => (c.Id, c.Name))
+            .Concat(_section.Get<CharacterDetectSettings>().Answers.Select(a => (a.Value, Name: a.Key)))
+            .ToList();
+
     internal DetectResult Apply(NameReading reading)
     {
         if (reading.Consensus() is not { } read)
         {
             return new DetectResult(DetectOutcome.Unreadable);
         }
-        var settings = _section.Get<CharacterDetectSettings>();
-        var known = _characters.Characters.Select(c => (c.Id, c.Name))
-            .Concat(settings.Answers.Select(a => (a.Value, Name: a.Key)))
-            .ToList();
-        if (CharacterNameMatcher.Match(reading, known) is { } key)
+        if (CharacterNameMatcher.Match(reading, Known()) is { } key)
         {
+            _lastDetected = key;
             return key == CharacterDetectSettings.Ignored
                 ? new DetectResult(DetectOutcome.Ignored, ReadName: read)
                 : Switch(key, read) ?? new DetectResult(DetectOutcome.Unreadable); // an answer for a character since deleted
@@ -147,6 +212,7 @@ internal sealed class CharacterDetection
             {
                 var character = _characters.Create(created.Name);
                 Remember(read, character.Id);
+                _lastDetected = character.Id;
                 return new DetectResult(DetectOutcome.Created, character.Name, read);
             }
             case NameChoice.DontAsk:
@@ -167,6 +233,7 @@ internal sealed class CharacterDetection
         {
             Remember(read, id);
         }
+        _lastDetected = id;
         var already = _characters.Active.Id == id;
         _characters.Select(id);
         return new DetectResult(already ? DetectOutcome.AlreadyActive : DetectOutcome.Switched, character.Name, read);

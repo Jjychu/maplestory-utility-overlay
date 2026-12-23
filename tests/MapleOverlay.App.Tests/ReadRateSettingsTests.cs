@@ -7,6 +7,22 @@ namespace MapleOverlay.App.Tests;
 public class ReadRateSettingsTests
 {
     [Fact]
+    public void The_name_check_interval_is_saved_reported_and_reset() => StaThread.Run(() =>
+    {
+        var section = new InMemorySettingsSection(ReadRateSettings.SectionKey);
+        double reported = 0;
+        var view = new ReadRateSettingsView(section, saved => reported = saved.NameCheck);
+        Assert.Equal(1, view.NameCheck.Value);
+
+        view.NameCheck.Value = 2.5;
+        Assert.Equal(2.5, reported);
+        Assert.Equal(2.5, section.Get<ReadRateSettings>().NameCheck);
+
+        view.NameCheck.Value = 1;
+        Assert.Equal(1, reported);
+    });
+
+    [Fact]
     public void The_slider_starts_at_15_and_runs_from_8_to_30() => StaThread.Run(() =>
     {
         var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
@@ -61,7 +77,7 @@ public class ReadRateSettingsTests
         Assert.Equal(15, saved.BuffBarChecks);
         Assert.Equal(15, saved.BossBarChecks);
         Assert.Equal(2.5, saved.MissingBuffSearches);
-        Assert.Equal(7.5, saved.FatalSearches);
+        Assert.Equal(30, saved.FatalSearches);
         Assert.Equal(0.4, saved.BindEndWait);
     }
 
@@ -78,7 +94,7 @@ public class ReadRateSettingsTests
         Assert.Equal(30, saved.BuffBarChecks);
         Assert.Equal(30, saved.BossBarChecks);
         Assert.Equal(2.5, saved.MissingBuffSearches);
-        Assert.Equal(7.5, saved.FatalSearches);
+        Assert.Equal(30, saved.FatalSearches);
         Assert.Equal(0.4, saved.BindEndWait);
     }
 
@@ -116,7 +132,7 @@ public class ReadRateSettingsTests
         reset.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
         var saved = section.Get<ReadRateSettings>();
-        Assert.Equal(7.5, saved.FatalSearchesPerSecond);
+        Assert.Equal(30, saved.FatalSearchesPerSecond);
         Assert.Equal(25, saved.FramesPerSecond);
     });
 

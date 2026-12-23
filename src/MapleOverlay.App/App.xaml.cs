@@ -51,6 +51,8 @@ public partial class App : Application
     private QuickMenuHotkey? _hotkey;
     private QuickMenuHotkey? _detectHotkey;
     private CharacterDetection? _detection;
+    private readonly CharacterNameWatcher _nameWatcher = new();
+    private bool _detectAutomatically; // also read on the capture thread
     private QuickMenuWindow? _quickMenu;
     private IScreenshotSource? _screenshots;
     private IElevation? _elevation;
@@ -232,6 +234,7 @@ public partial class App : Application
         _detectHotkey.Pressed += (_, _) => DetectCharacter();
         StartRecalibrationPrompt(Settings, _gameWindow);
         WatchUiScale(Settings);
+        WatchCharacterName();
         _pipeline.Start();
         crashes.Started = true;
         if (overlaySettings.Get<OverlaySettings>().OpenSettingsAtLaunch)
@@ -378,7 +381,11 @@ public partial class App : Application
         });
         var detection = new SettingsPage("Detection", new DetectionView(
             () => _pipeline!.Controller.StatusText,
-            new ReadRateSettingsView(Settings!.Global(ReadRateSettings.SectionKey), s => _pipeline!.SetRates(s)), AppTheme.IsCompact))
+            new ReadRateSettingsView(Settings!.Global(ReadRateSettings.SectionKey), s =>
+            {
+                _pipeline!.SetRates(s);
+                _nameWatcher.Every = TimeSpan.FromSeconds(s.NameCheck);
+            }), AppTheme.IsCompact))
         {
             Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
         };
@@ -414,7 +421,8 @@ public partial class App : Application
             new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
             new CharacterDetectSettingsView(
                 Settings.Global(CharacterDetectSettings.SectionKey),
-                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList()),
+                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList(),
+                ApplyAutomaticDetection),
             AppTheme.IsCompact);
     }
 
@@ -760,7 +768,20 @@ public partial class App : Application
         var hasBar = barSettings.Get<QuickslotBarSettings>().Setup() is not null;
         var detection = _pipeline!.Controller.Pipeline;
         // The watcher needs the part of the screen a bar can be in, and capture reads back only what is asked for.
-        detection.ExtraRegions = size => Volatile.Read(ref hasBar) && UiScaleWatcher.Area(size) is { } area ? [area] : [];
+        detection.ExtraRegions = size =>
+        {
+            var areas = new List<ClientRect>(2);
+            if (Volatile.Read(ref hasBar) && UiScaleWatcher.Area(size) is { } area)
+            {
+                areas.Add(area);
+            }
+            if (Volatile.Read(ref _detectAutomatically))
+            {
+                var (x, y, width, height) = CharacterNameReader.Region(size.Width, size.Height);
+                areas.Add(new ClientRect(x, y, width, height));
+            }
+            return areas;
+        };
         _quickslots!.Changed += (_, _) =>
         {
             Volatile.Write(ref hasBar, barSettings.Get<QuickslotBarSettings>().Setup() is not null);
@@ -783,6 +804,58 @@ public partial class App : Application
                 }
             });
         };
+    }
+
+    /// <summary>Automatic character detection: looks at the name while detection is on and reads it when it changes.</summary>
+    private void WatchCharacterName()
+    {
+        _nameWatcher.Every = TimeSpan.FromSeconds(Settings!.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>().NameCheck);
+        ApplyAutomaticDetection();
+        _pipeline!.FrameCaptured += (_, captured) =>
+        {
+            if (!Volatile.Read(ref _detectAutomatically) || !_pipeline.Controller.IsEnabled
+                || _nameWatcher.Sample(captured) is not { } change)
+            {
+                return;
+            }
+            Dispatcher.BeginInvoke(() => DetectChangedCharacter(change));
+        };
+    }
+
+    // The setting changed: capture reads the name area only while it is on.
+    private void ApplyAutomaticDetection()
+    {
+        var on = Settings!.Global(CharacterDetectSettings.SectionKey).Get<CharacterDetectSettings>().Automatic;
+        if (on != _detectAutomatically)
+        {
+            _nameWatcher.Reset();
+            Volatile.Write(ref _detectAutomatically, on);
+            Trace.TraceInformation($"Automatic character detection {(on ? "on" : "off")}");
+        }
+        _pipeline!.Controller.Pipeline.RefreshRegions();
+    }
+
+    private async void DetectChangedCharacter(NameChange change)
+    {
+        try
+        {
+            var done = await _detection!.DetectChangeAsync(change, result =>
+            {
+                if (Settings!.Global(CharacterDetectSettings.SectionKey).Get<CharacterDetectSettings>().AutomaticMessage
+                    && _gameWindow!.State.CanOverlay && result.Message is { } message)
+                {
+                    _alerts?.CharacterBanner.Show(message);
+                }
+            });
+            if (!done)
+            {
+                _nameWatcher.Retry();
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Automatic character detection failed: {ex.Message}");
+        }
     }
 
     // Deleting the calibration in use leaves the game uncalibrated: ask about that straight away.

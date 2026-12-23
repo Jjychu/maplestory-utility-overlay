@@ -30,6 +30,8 @@ public sealed class CharacterNameLiveFramesTests(ITestOutputHelper output)
         reader.Read(64, 64, new byte[64 * 64 * 4]); // warm up the OCR engine
 
         var right = 0;
+        var wrong = 0;
+        var exact = 0;
         var total = TimeSpan.Zero;
         foreach (var e in expected)
         {
@@ -38,12 +40,17 @@ public sealed class CharacterNameLiveFramesTests(ITestOutputHelper output)
             var reading = reader.Read(frame.Width, frame.Height, frame.Pixels);
             watch.Stop();
             total += watch.Elapsed;
+            var name = e[1].Trim();
             var matched = CharacterNameMatcher.Match(reading, known);
-            var ok = matched == e[1].Trim();
+            var ok = matched == name;
             right += ok ? 1 : 0;
-            output.WriteLine($"{e[0].Trim()} {frame.Width}x{frame.Height}: {(ok ? "OK" : "MISS")} {watch.ElapsedMilliseconds} ms guesses=[{string.Join(", ", reading.Guesses)}]");
+            wrong += matched is not null && !ok ? 1 : 0;
+            // What the chooser would show for a character the app doesn't know yet.
+            exact += reading.Consensus() == name ? 1 : 0;
+            var verdict = ok ? "OK" : matched is null ? "MISS" : "WRONG";
+            output.WriteLine($"{e[0].Trim()} {frame.Width}x{frame.Height}: {verdict} {watch.ElapsedMilliseconds} ms guesses=[{string.Join(", ", reading.Guesses)}]");
         }
-        output.WriteLine($"{right}/{expected.Count} matched, {total.TotalMilliseconds / expected.Count:F0} ms per read");
+        output.WriteLine($"{right}/{expected.Count} matched, {wrong} wrong, {exact} read exactly, {total.TotalMilliseconds / expected.Count:F0} ms per read");
         Assert.Equal(expected.Count, right);
     }
 }
