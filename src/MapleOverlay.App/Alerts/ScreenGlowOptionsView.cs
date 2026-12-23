@@ -29,10 +29,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly CheckBox[] _uses = [Use("Layer 1"), Use("Layer 2"), Use("Glow")];
     private readonly TextBlock _off = new() { Text = "Off. Tick its box to use it.", Margin = new Thickness(0, 0, 0, 6) };
     private readonly WrapPanel _cells = new();
-    private readonly ComboBox _pattern = new() { Width = 140 };
+    private readonly ComboBox _pattern = new() { Width = 134 };
     private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Slider _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
-    private readonly CheckBox _repeat = new() { Content = "Loop", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox _repeat = new() { Content = "Loop", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Slider _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 5);
     private readonly Slider _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
     private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
@@ -182,7 +182,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _cells.Children.Add(_paceRow);
         _cells.Children.Add(_colourHost);
         _cells.Children.Add(Row("Strength", _strength, _strengthText));
-        _cells.Children.Add(Row("Transparency", _motion, null));
+        _cells.Children.Add(Row("Opacity", _motion, null));
         _speedRow = Row("Speed", _speed, _speedText);
         _speedLabel = (TextBlock)_speedRow.Children[0];
         _rampRow = Row("Ramp time", _ramp, _rampText);
@@ -199,7 +199,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             foreach (var cell in _cells.Children.OfType<FrameworkElement>())
             {
                 cell.Width = Math.Floor(two ? e.NewSize.Width / 2 : e.NewSize.Width);
-                cell.Margin = new Thickness(0, 0, two ? 12 : 0, 0);
+                cell.Margin = new Thickness(0, 0, two ? 8 : 0, 0);
                 cell.Width -= cell.Margin.Right;
             }
         };
@@ -434,7 +434,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _filling = false;
         _leadBox.Visibility = _choice.HasLead ? Visibility.Visible : Visibility.Collapsed;
         _paceRow.Visibility = ScreenGlowLimits.Moves(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
-        _speedLabel.Text = ScreenGlowNames.Motion(layer.Motion) + " speed";
+        _speedLabel.Text = "Cycle speed"; // of the opacity change; the motion's own name would not fit
         _speedRow.Visibility = ScreenGlowMotions.Repeats(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _rampRow.Visibility = ScreenGlowMotions.IsRamp(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _cornerRow.Visibility = ScreenGlowLimits.HasCorners(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;

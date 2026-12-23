@@ -21,7 +21,7 @@ namespace MapleOverlay.App.Alerts;
 /// </summary>
 internal sealed class ScreenGlowTimeline : FrameworkElement
 {
-    internal const double Row = 24;
+    internal const double Row = 30; // tall enough for the tab names beside it at the app's text size
     private const int Rows = 3;
     internal const double Gap = 4;
     private const double Caption = 16;
