@@ -64,12 +64,6 @@ public interface IAlertServices
     object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => null;
 
     /// <summary>
-    /// The controls for a second screen glow layer on a page with its own controls for the first: its patterns are the
-    /// other kind than <paramref name="primary"/>'s, and <paramref name="owner"/> says when that changes. Null where there are none.
-    /// </summary>
-    object? CreateSecondGlowOptions(System.ComponentModel.INotifyPropertyChanged owner, Func<ScreenGlowPattern> primary, ScreenGlowOptions second, IRecentColors recent, bool startEarly = false) => null;
-
-    /// <summary>
     /// A sample quickslot cell with a glow in <paramref name="choice"/>'s style, colour and strength, kept up to date
     /// while shown. Null where there is none.
     /// </summary>
@@ -260,7 +254,7 @@ public static class ScreenGlowMotions
 /// <param name="RampMilliseconds">For the ramp motions: how long the climb to full strength (or the drop from it) takes; unset, it runs over the whole glow.</param>
 /// <param name="Speed">How fast the repeating motions go, as a multiple of their normal speed (1 is normal); the glow's length and fade are unaffected.</param>
 /// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, bool Bare = false, int? FadeInMilliseconds = null, double PatternSpeed = 1);
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, bool Bare = false, int? FadeInMilliseconds = null, double PatternSpeed = 1, int Corners = (int)ScreenCorners.All);
 
 /// <summary>The second layer of a screen glow, shown along with the first (<see cref="ScreenGlowLimits.Combine"/>).</summary>
 public sealed record ScreenGlowSecond(AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look);

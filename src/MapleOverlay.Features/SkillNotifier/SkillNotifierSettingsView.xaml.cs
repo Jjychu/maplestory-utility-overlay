@@ -227,6 +227,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowRampMilliseconds,
         Settings.ScreenGlowBarPercent,
         Settings.ScreenGlowRepeat,
+        Settings.ScreenGlowCorners,
         SecondGlow = Settings.ScreenGlowSecond.Signature(),
         Settings.ScreenGlowFadeInMilliseconds,
         Settings.ScreenGlowPatternSpeed,
@@ -444,7 +445,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
-            foreach (var name in new[] { "BannerLeadRow", "SoundSubTabs", "GlowSubTabs", "BorderLeadRow" })
+            foreach (var name in new[] { "BannerLeadRow", "SoundSubTabs", "GlowSubTabs" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -991,6 +992,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds, skill.BorderBarPercent, skill.BorderRepeat) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds, Settings.ScreenGlowBarPercent, Settings.ScreenGlowRepeat);
                     skill.BorderSecond.CopyFrom(Settings.ScreenGlowSecond);
                     skill.BorderPatternSpeed = Settings.ScreenGlowPatternSpeed;
+                    skill.BorderCorners = Settings.ScreenGlowCorners;
                     break;
                 case ScreenGlowSetting.When:
                     skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;
@@ -1453,19 +1455,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private void OnBorderColorHostLoaded(object sender, RoutedEventArgs e)
+    private void OnBorderGlowHostLoaded(object sender, RoutedEventArgs e)
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateColorOptions(skill.BorderColorOptions, Settings);
-        }
-    }
-
-    private void OnBorderSecondHostLoaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
-        {
-            host.Content = _alerts?.CreateSecondGlowOptions(skill, () => skill.BorderPattern, skill.BorderSecond, Settings, skill.IsReadyCheck);
+            host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings);
         }
     }
 

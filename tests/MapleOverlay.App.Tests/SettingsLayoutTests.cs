@@ -142,7 +142,6 @@ public class SettingsLayoutTests
                 // The glow tabs open on Ready, so their early-warning rows show once Early warning is picked.
                 Assert.All(new[] { "BannerLeadRow", "SoundSubTabs" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
                 Assert.Equal(Visibility.Collapsed, Find(view, "GlowLeadRow").Visibility);
-                Assert.Equal(Visibility.Visible, Find(view, "BorderLeadRow").Visibility);
                 foreach (var tabs2 in new[] { "GlowSubTabs" })
                 {
                     ((RadioButton)((Panel)Find(view, tabs2)).Children[0]).IsChecked = true;

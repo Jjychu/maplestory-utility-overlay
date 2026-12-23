@@ -41,7 +41,7 @@ internal static class Sketches
         _ => null,
     };
 
-    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, bool bare = false, double speed = 1)
+    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, bool bare = false, double speed = 1, int shownCorners = (int)ScreenCorners.All)
     {
         var c = new Paint(color.R, color.G, color.B);
         var settle = SettleSeconds(pattern);
@@ -50,7 +50,7 @@ internal static class Sketches
             ScreenGlowPattern.BladeCuts => (x, h, t) => CutScreen(x, h, t / 0.6, c),
             ScreenGlowPattern.Constellation => (x, h, t) => ConstellationScreen(x, h, t / 0.9, c),
             ScreenGlowPattern.ConstellationDrift => (x, h, t) => DriftScreen(x, h, t, c),
-            ScreenGlowPattern.Bloom => (x, h, t) => BloomScreen(x, h, t, c),
+            ScreenGlowPattern.Bloom => (x, h, t) => BloomScreen(x, h, t, c, shownCorners),
             ScreenGlowPattern.Sandstorm => SandScreen(c),
             ScreenGlowPattern.PetalGust => (x, h, t) => PetalGustScreen(x, h, t, c),
             ScreenGlowPattern.Mist => MistScreen(c),
@@ -424,7 +424,7 @@ internal static class Sketches
 
     // ----- bloom -----
 
-    private static void BloomScreen(DrawingContext x, double h, double t, Paint c)
+    private static void BloomScreen(DrawingContext x, double h, double t, Paint c, int shownCorners)
     {
         const double w = ScreenWidth;
         Wash(x, h, c, 0.6);
@@ -432,6 +432,7 @@ internal static class Sketches
         var corners = new[] { (0.0, 0.0), (w, 0.0), (w, h), (0.0, h) };
         for (var k = 0; k < 4; k++)
         {
+            if ((shownCorners & (1 << k)) == 0) continue;
             x.PushTransform(new TranslateTransform(corners[k].Item1, corners[k].Item2));
             x.PushTransform(new RotateTransform((k % 2 == 1 ? -1 : 1) * t * 0.12 * 360 / Tau));
             foreach (var (radius, count, alpha, light, offset) in new[] { (215.0, 11, 0.5, -0.12, 0.0), (160.0, 11, 0.68, 0.16, 0.5), (98.0, 8, 0.85, 0.5, 0.0) })

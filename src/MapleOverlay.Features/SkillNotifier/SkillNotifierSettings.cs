@@ -94,6 +94,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private int _borderRampMilliseconds = DefaultBorderRampMilliseconds;
     private int _borderBarPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _borderRepeat;
+    private int _borderCorners = (int)ScreenCorners.All;
     private int _borderMotionSpeed = DefaultBorderMotionSpeed;
     private bool _legacyBorderUntilUsed;
     private int _legacyBorderUntilUsedSeconds;
@@ -595,6 +596,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             BorderSecond.RampMilliseconds = early.BorderRampMilliseconds;
             BorderSecond.BarPercent = early.BorderBarPercent;
             BorderSecond.Repeat = early.BorderRepeat;
+            BorderSecond.Corners = early.BorderCorners;
             BorderSecond.LeadSeconds = BorderLeadSeconds;
             BorderSecond.Enabled = true;
             BorderLeadSeconds = 0;
@@ -659,6 +661,13 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     {
         get => _borderRepeat;
         set => Set(ref _borderRepeat, value);
+    }
+
+    /// <summary>Which corners a corner pattern is drawn in, as <see cref="ScreenCorners"/>.</summary>
+    public int BorderCorners
+    {
+        get => _borderCorners;
+        set => Set(ref _borderCorners, ScreenGlowLimits.ValidCorners(value));
     }
 
     /// <summary>How fast the repeating motions (pulse, heartbeat, swell and snap, wander) go, in percent of normal.</summary>
@@ -732,6 +741,79 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             get => _skill.BorderColor;
             set => _skill.BorderColor = value;
         }
+    }
+
+    private IScreenGlowChoice? _borderGlowChoice;
+
+    /// <summary>The screen glow as the shared screen glow options take it.</summary>
+    [JsonIgnore]
+    public IScreenGlowChoice BorderGlowOptions => _borderGlowChoice ??= new BorderGlowChoice(this);
+
+    private sealed class BorderGlowChoice : IScreenGlowChoice
+    {
+        private readonly WatchedSkill _skill;
+
+        public BorderGlowChoice(WatchedSkill skill)
+        {
+            _skill = skill;
+            skill.PropertyChanged += (_, e) =>
+            {
+                var name = e.PropertyName switch
+                {
+                    nameof(BorderColor) => nameof(GlowColor),
+                    nameof(BorderPattern) => nameof(Pattern),
+                    nameof(BorderMotion) => nameof(Motion),
+                    nameof(BorderIntensity) => nameof(Intensity),
+                    nameof(BorderMilliseconds) => nameof(Milliseconds),
+                    nameof(BorderFadeMilliseconds) => nameof(FadeMilliseconds),
+                    nameof(BorderMotionSpeed) => nameof(MotionSpeed),
+                    nameof(BorderRampMilliseconds) => nameof(RampMilliseconds),
+                    nameof(BorderBarPercent) => nameof(BarPercent),
+                    nameof(BorderRepeat) => nameof(Repeat),
+                    nameof(BorderCorners) => nameof(Corners),
+                    nameof(BorderFadeInMilliseconds) => nameof(FadeInMilliseconds),
+                    nameof(BorderPatternSpeed) => nameof(PatternSpeed),
+                    nameof(BorderLeadSeconds) => nameof(LeadSeconds),
+                    _ => null,
+                };
+                if (name is not null)
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public string GlowColor { get => _skill.BorderColor; set => _skill.BorderColor = value; }
+
+        public ScreenGlowPattern Pattern { get => _skill.BorderPattern; set => _skill.BorderPattern = value; }
+
+        public ScreenGlowMotion Motion { get => _skill.BorderMotion; set => _skill.BorderMotion = value; }
+
+        public double Intensity { get => _skill.BorderIntensity; set => _skill.BorderIntensity = value; }
+
+        public int Milliseconds { get => _skill.BorderMilliseconds; set => _skill.BorderMilliseconds = value; }
+
+        public int FadeMilliseconds { get => _skill.BorderFadeMilliseconds; set => _skill.BorderFadeMilliseconds = value; }
+
+        public int MotionSpeed { get => _skill.BorderMotionSpeed; set => _skill.BorderMotionSpeed = value; }
+
+        public int RampMilliseconds { get => _skill.BorderRampMilliseconds; set => _skill.BorderRampMilliseconds = value; }
+        public int BarPercent { get => _skill.BorderBarPercent; set => _skill.BorderBarPercent = value; }
+        public bool Repeat { get => _skill.BorderRepeat; set => _skill.BorderRepeat = value; }
+
+        public int Corners { get => _skill.BorderCorners; set => _skill.BorderCorners = value; }
+
+        public ScreenGlowOptions? Second => _skill.BorderSecond;
+
+        public bool HasLead => _skill.IsReadyCheck;
+
+        public int LeadSeconds { get => _skill.BorderLeadSeconds; set => _skill.BorderLeadSeconds = value; }
+
+        public int PatternSpeed { get => _skill.BorderPatternSpeed; set => _skill.BorderPatternSpeed = value; }
+
+        public int FadeInMilliseconds { get => _skill.BorderFadeInMilliseconds; set => _skill.BorderFadeInMilliseconds = value; }
     }
 
     /// <summary>A separate copy with the same saved values.</summary>
@@ -825,6 +907,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderRampMilliseconds = from.BorderRampMilliseconds;
         BorderBarPercent = from.BorderBarPercent;
         BorderRepeat = from.BorderRepeat;
+        BorderCorners = from.BorderCorners;
         BorderSecond.CopyFrom(from.BorderSecond);
         BorderMotionSpeed = from.BorderMotionSpeed;
         BorderInBurst = from.BorderInBurst;
@@ -851,7 +934,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             GlowStopFadeMilliseconds, GlowSpeedPercent, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
             _earlyLook?.TabSignature("Glow")),
         _ => string.Join("|", BorderOnSkipOnly, ResetsMidCooldown, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
-            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderBarPercent, BorderRepeat, BorderSecond.Signature(), BorderFadeInMilliseconds, BorderPatternSpeed, BorderInBurst, BorderInMiniBurst,
+            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderBarPercent, BorderRepeat, BorderCorners, BorderSecond.Signature(), BorderFadeInMilliseconds, BorderPatternSpeed, BorderInBurst, BorderInMiniBurst,
             BorderLeadSeconds),
     };
 
@@ -905,6 +988,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 BorderRampMilliseconds = from.BorderRampMilliseconds;
                 BorderBarPercent = from.BorderBarPercent;
                 BorderRepeat = from.BorderRepeat;
+                BorderCorners = from.BorderCorners;
                 BorderSecond.CopyFrom(from.BorderSecond);
                 BorderMotionSpeed = from.BorderMotionSpeed;
                 BorderInBurst = from.BorderInBurst;
@@ -1104,6 +1188,74 @@ public sealed class SkillPreset
 /// </summary>
 public sealed class SkillNotifierSettings : IGlowDefaultsChoice
 {
+    private IScreenGlowChoice? _screenGlowDefaultChoice;
+
+    /// <summary>The screen glow as the shared screen glow options take it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IScreenGlowChoice ScreenGlowDefaultOptions => _screenGlowDefaultChoice ??= new ScreenGlowDefaultChoice(this);
+
+    private sealed class ScreenGlowDefaultChoice : IScreenGlowChoice
+    {
+        private readonly SkillNotifierSettings _settings;
+
+        public ScreenGlowDefaultChoice(SkillNotifierSettings settings)
+        {
+            _settings = settings;
+            settings.PropertyChanged += (_, e) =>
+            {
+                var name = e.PropertyName switch
+                {
+                    nameof(ScreenGlowColor) => nameof(GlowColor),
+                    nameof(ScreenGlowPattern) => nameof(Pattern),
+                    nameof(ScreenGlowMotion) => nameof(Motion),
+                    nameof(ScreenGlowIntensity) => nameof(Intensity),
+                    nameof(ScreenGlowMilliseconds) => nameof(Milliseconds),
+                    nameof(ScreenGlowFadeMilliseconds) => nameof(FadeMilliseconds),
+                    nameof(ScreenGlowMotionSpeed) => nameof(MotionSpeed),
+                    nameof(ScreenGlowRampMilliseconds) => nameof(RampMilliseconds),
+                    nameof(ScreenGlowBarPercent) => nameof(BarPercent),
+                    nameof(ScreenGlowRepeat) => nameof(Repeat),
+                    nameof(ScreenGlowCorners) => nameof(Corners),
+                    nameof(ScreenGlowFadeInMilliseconds) => nameof(FadeInMilliseconds),
+                    nameof(ScreenGlowPatternSpeed) => nameof(PatternSpeed),
+                    _ => null,
+                };
+                if (name is not null)
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+                }
+            };
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public string GlowColor { get => _settings.ScreenGlowColor; set => _settings.ScreenGlowColor = value; }
+
+        public ScreenGlowPattern Pattern { get => _settings.ScreenGlowPattern; set => _settings.ScreenGlowPattern = value; }
+
+        public ScreenGlowMotion Motion { get => _settings.ScreenGlowMotion; set => _settings.ScreenGlowMotion = value; }
+
+        public double Intensity { get => _settings.ScreenGlowIntensity; set => _settings.ScreenGlowIntensity = value; }
+
+        public int Milliseconds { get => _settings.ScreenGlowMilliseconds; set => _settings.ScreenGlowMilliseconds = value; }
+
+        public int FadeMilliseconds { get => _settings.ScreenGlowFadeMilliseconds; set => _settings.ScreenGlowFadeMilliseconds = value; }
+
+        public int MotionSpeed { get => _settings.ScreenGlowMotionSpeed; set => _settings.ScreenGlowMotionSpeed = value; }
+
+        public int RampMilliseconds { get => _settings.ScreenGlowRampMilliseconds; set => _settings.ScreenGlowRampMilliseconds = value; }
+        public int BarPercent { get => _settings.ScreenGlowBarPercent; set => _settings.ScreenGlowBarPercent = value; }
+        public bool Repeat { get => _settings.ScreenGlowRepeat; set => _settings.ScreenGlowRepeat = value; }
+
+        public int Corners { get => _settings.ScreenGlowCorners; set => _settings.ScreenGlowCorners = value; }
+
+        public ScreenGlowOptions? Second => _settings.ScreenGlowSecond;
+
+        public int PatternSpeed { get => _settings.ScreenGlowPatternSpeed; set => _settings.ScreenGlowPatternSpeed = value; }
+
+        public int FadeInMilliseconds { get => _settings.ScreenGlowFadeInMilliseconds; set => _settings.ScreenGlowFadeInMilliseconds = value; }
+    }
+
     /// <summary>Prefix of every watched skill's id (also its calibration icon id).</summary>
     public const string IdPrefix = "skill-notifier-";
 
@@ -1152,6 +1304,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private int _screenGlowRampMilliseconds = WatchedSkill.DefaultBorderRampMilliseconds;
     private int _screenGlowBarPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _screenGlowRepeat;
+    private int _screenGlowCorners = (int)ScreenCorners.All;
     private int _screenGlowFadeMilliseconds = WatchedSkill.DefaultBorderFadeMilliseconds;
     private bool _screenGlowInBurst;
     private bool _screenGlowInMiniBurst;
@@ -1229,6 +1382,13 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         get => _screenGlowBarPercent;
         set => SetDefault(ref _screenGlowBarPercent, Math.Clamp(value, ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent), nameof(ScreenGlowBarPercent));
+    }
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderCorners"/>.</summary>
+    public int ScreenGlowCorners
+    {
+        get => _screenGlowCorners;
+        set => SetDefault(ref _screenGlowCorners, ScreenGlowLimits.ValidCorners(value), nameof(ScreenGlowCorners));
     }
 
     /// <summary>A new skill's <see cref="WatchedSkill.BorderRepeat"/>.</summary>
@@ -1731,6 +1891,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             BorderRampMilliseconds = ScreenGlowRampMilliseconds,
             BorderBarPercent = ScreenGlowBarPercent,
             BorderRepeat = ScreenGlowRepeat,
+            BorderCorners = ScreenGlowCorners,
             BorderSecond = ScreenGlowSecond.Clone(),
             BorderFadeMilliseconds = ScreenGlowFadeMilliseconds,
             BorderFadeInMilliseconds = ScreenGlowFadeInMilliseconds,
@@ -1785,6 +1946,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         skill.BorderRampMilliseconds = own.ScreenGlowRampMilliseconds;
         skill.BorderBarPercent = own.ScreenGlowBarPercent;
         skill.BorderRepeat = own.ScreenGlowRepeat;
+        skill.BorderCorners = own.ScreenGlowCorners;
         skill.BorderSecond.CopyFrom(own.ScreenGlowSecond);
         skill.BorderFadeMilliseconds = own.ScreenGlowFadeMilliseconds;
         skill.BorderFadeInMilliseconds = own.ScreenGlowFadeInMilliseconds;
@@ -1861,6 +2023,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         ScreenGlowRampMilliseconds = other.ScreenGlowRampMilliseconds;
         ScreenGlowBarPercent = other.ScreenGlowBarPercent;
         ScreenGlowRepeat = other.ScreenGlowRepeat;
+        ScreenGlowCorners = other.ScreenGlowCorners;
         ScreenGlowSecond.CopyFrom(other.ScreenGlowSecond);
         ScreenGlowFadeMilliseconds = other.ScreenGlowFadeMilliseconds;
         ScreenGlowFadeInMilliseconds = other.ScreenGlowFadeInMilliseconds;
@@ -2004,6 +2167,7 @@ public sealed class SkillNotifierSharedSettings : System.Text.Json.Serialization
     public int ScreenGlowBarPercent { get; set; } = ScreenGlowLimits.DefaultBarPercent;
 
     public bool ScreenGlowRepeat { get; set; }
+    public int ScreenGlowCorners { get; set; } = (int)ScreenCorners.All;
 
     public ScreenGlowOptions ScreenGlowSecond { get; set; } = new();
 

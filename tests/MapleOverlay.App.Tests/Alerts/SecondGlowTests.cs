@@ -77,24 +77,117 @@ public class SecondGlowTests
     }
 
     [Fact]
-    public void The_second_box_offers_the_other_kind_of_pattern()
+    public void Each_tab_offers_its_own_kind_and_adds_or_drops_that_layer()
     {
         StaThread.Run(() =>
         {
-            var choice = new ScreenGlowOptions { Pattern = ScreenGlowPattern.Rain };
-            var second = new ScreenGlowOptions();
-            var view = new ScreenGlowOptionsView(second, new Recent(), () => choice.Pattern, choice);
-            var box = view.Children.OfType<DockPanel>().First().Children.OfType<WrapPanel>().Single().Children.OfType<ComboBox>().Single();
+            var glow = new Glow { Pattern = ScreenGlowPattern.Rain };
+            var view = new ScreenGlowOptionsView(glow, new Recent());
+            view.Pick(true);
+            view.Use(true);
 
-            var offered = box.Items.OfType<ComboBoxItem>().Select(i => i.Tag).OfType<ScreenGlowPattern>().ToList();
+            Assert.True(glow.Layer.Enabled);
+            Assert.True(ScreenGlowLimits.IsFrame(glow.Layer.Pattern));
 
-            Assert.All(offered, p => Assert.True(ScreenGlowLimits.IsFrame(p)));
-            Assert.Equal(6, offered.Count);
-            box.SelectedIndex = 1;
-            Assert.True(second.Enabled);
-            box.SelectedIndex = 0;
-            Assert.False(second.Enabled);
+            view.Use(false);
+
+            Assert.False(glow.Layer.Enabled);
+            Assert.Equal(ScreenGlowPattern.Rain, glow.Pattern);
         });
+    }
+
+    [Fact]
+    public void Dropping_the_first_layer_moves_the_other_into_its_place()
+    {
+        StaThread.Run(() =>
+        {
+            var glow = new Glow { Pattern = ScreenGlowPattern.Edges };
+            glow.Layer.Enabled = true;
+            glow.Layer.Pattern = ScreenGlowPattern.Aurora;
+            glow.Layer.Milliseconds = 4500;
+            var view = new ScreenGlowOptionsView(glow, new Recent());
+            view.Pick(true);
+            view.Use(false);
+
+            Assert.False(glow.Layer.Enabled);
+            Assert.Equal((ScreenGlowPattern.Aurora, 4500), (glow.Pattern, glow.Milliseconds));
+        });
+    }
+
+    [Fact]
+    public void The_timeline_blocks_grow_darker_through_a_fade_in_and_fade_out_again()
+    {
+        StaThread.Run(() =>
+        {
+            var layer = new ScreenGlowOptions { Intensity = 1, Milliseconds = 8000, FadeInMilliseconds = 2000, FadeMilliseconds = 1000 };
+
+            var blocks = ScreenGlowTimeline.Blocks(layer, 0, 0.25);
+
+            Assert.Equal(32, blocks.Length);
+            Assert.True(blocks[0] < blocks[4] && blocks[4] < blocks[12]);
+            Assert.Equal(1, blocks[12]);
+            Assert.True(blocks[^1] < blocks[^4]);
+        });
+    }
+
+    [Theory]
+    [InlineData(15, 4)]
+    [InlineData((int)(ScreenCorners.TopLeft | ScreenCorners.BottomRight), 2)]
+    [InlineData(0, 4)]
+    public void Corner_blooms_open_only_in_the_chosen_corners(int chosen, int corners)
+    {
+        StaThread.Run(() =>
+        {
+            var options = new ScreenGlowOptions { Pattern = ScreenGlowPattern.CornerBlooms, Corners = chosen };
+            var root = ScreenBorder.Build(AlertColor.DefaultGlow, options.Pattern, corners: options.Corners);
+            root.Measure(new System.Windows.Size(640, 360));
+            root.Arrange(new Rect(0, 0, 640, 360));
+            root.UpdateLayout();
+
+            Assert.Equal(corners * ScreenBorder.BloomsPerCorner, Count<System.Windows.Shapes.Path>(root));
+        });
+    }
+
+    private static int Count<T>(DependencyObject root) =>
+        (root is T ? 1 : 0) + Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(root))
+            .Sum(i => Count<T>(System.Windows.Media.VisualTreeHelper.GetChild(root, i)));
+
+    // A first layer with a second one to add, as a skill has.
+    private sealed class Glow : IScreenGlowChoice
+    {
+        public ScreenGlowOptions Layer { get; } = new();
+
+        private readonly ScreenGlowOptions _first = new();
+
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
+
+        public ScreenGlowOptions? Second => Layer;
+
+        public string GlowColor { get => _first.GlowColor; set => _first.GlowColor = value; }
+
+        public ScreenGlowPattern Pattern { get => _first.Pattern; set => _first.Pattern = value; }
+
+        public ScreenGlowMotion Motion { get => _first.Motion; set => _first.Motion = value; }
+
+        public double Intensity { get => _first.Intensity; set => _first.Intensity = value; }
+
+        public int Milliseconds { get => _first.Milliseconds; set => _first.Milliseconds = value; }
+
+        public int FadeMilliseconds { get => _first.FadeMilliseconds; set => _first.FadeMilliseconds = value; }
+
+        public int FadeInMilliseconds { get => _first.FadeInMilliseconds; set => _first.FadeInMilliseconds = value; }
+
+        public int PatternSpeed { get => _first.PatternSpeed; set => _first.PatternSpeed = value; }
+
+        public int MotionSpeed { get => _first.MotionSpeed; set => _first.MotionSpeed = value; }
+
+        public int RampMilliseconds { get => _first.RampMilliseconds; set => _first.RampMilliseconds = value; }
+
+        public int BarPercent { get => _first.BarPercent; set => _first.BarPercent = value; }
+
+        public bool Repeat { get => _first.Repeat; set => _first.Repeat = value; }
+
+        public int Corners { get => _first.Corners; set => _first.Corners = value; }
     }
 
     private sealed class Recent : IRecentColors

@@ -560,7 +560,7 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void The_glow_has_one_max_duration_slider_and_no_lasts_choice()
+    public void The_glow_has_no_lasts_choice()
     {
         RunOnSta(() =>
         {
@@ -570,7 +570,6 @@ public class SkillNotifierModuleTests
 
             Assert.DoesNotContain(Descendants(view).OfType<RadioButton>(), b => Equals(b.Content, "Until used") || Equals(b.Content, "Set time"));
             Assert.DoesNotContain(Descendants(view).OfType<TextBlock>(), t => t.Text is "At most" or "Lasts");
-            Assert.Equal(2, Descendants(view).OfType<TextBlock>().Count(t => t.Text == "Max duration")); // glow and screen glow
         });
     }
 
@@ -648,7 +647,7 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void The_screen_glow_defaults_card_lists_its_rows_like_a_skills_with_one_max_duration()
+    public void The_screen_glow_defaults_card_keeps_its_rows_around_the_shared_panel()
     {
         RunOnSta(() =>
         {
@@ -657,7 +656,7 @@ public class SkillNotifierModuleTests
             var card = (DependencyObject)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
             static IEnumerable<DependencyObject> Logical(DependencyObject root) =>
                 LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(c => Logical(c).Prepend(c));
-            string[] labels = ["Pattern", "Motion", "When", "Max duration", "Strength", "Fade in", "Fade out"];
+            string[] labels = ["Give every skill", "When", "Only during"];
             var shown = Logical(card).OfType<System.Windows.Controls.TextBlock>()
                 .Where(t => labels.Contains(t.Text)).Select(t => t.Text).ToList();
             Assert.Equal(labels, shown);

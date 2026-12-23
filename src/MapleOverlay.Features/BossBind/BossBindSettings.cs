@@ -223,6 +223,12 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.BarPercent = value;
     }
 
+    public int Corners
+    {
+        get => _look.Corners;
+        set => _look.Corners = value;
+    }
+
     public bool Repeat
     {
         get => _look.Repeat;

@@ -36,10 +36,10 @@ internal static class ScreenBorder
         or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
-    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, bool bare = false, double speed = 1)
+    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, bool bare = false, double speed = 1, int corners = (int)ScreenCorners.All)
     {
         _pace = speed is > 0 and <= 4 ? speed : 1;
-        var root = Picture(color, pattern, barPercent, repeat, bare);
+        var root = Picture(color, pattern, barPercent, repeat, bare, corners);
         _pace = 1;
         if (bare)
         {
@@ -63,7 +63,7 @@ internal static class ScreenBorder
     /// <summary>Marks an effect's own edge tint, left out when it is shown with a frame.</summary>
     private const string WashTag = "wash";
 
-    private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, bool bare) => pattern switch
+    private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, bool bare, int corners) => pattern switch
     {
         ScreenGlowPattern.Vignette => Vignette(color),
         ScreenGlowPattern.Rain => Rain(color),
@@ -75,9 +75,9 @@ internal static class ScreenBorder
         ScreenGlowPattern.Fireflies => Fireflies(color),
         ScreenGlowPattern.Fireworks => Fireworks(color),
         ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat),
-        ScreenGlowPattern.CornerBlooms => CornerBlooms(color, repeat),
+        ScreenGlowPattern.CornerBlooms => CornerBlooms(color, repeat, corners),
         ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.Bloom
-            or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat, bare, _pace) } },
+            or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat, bare, _pace, corners) } },
         _ => Edges(color),
     };
 
@@ -490,7 +490,7 @@ internal static class ScreenBorder
     private const double BloomSeconds = 3.4;
 
     /// <summary>Blossoms in the four corners: each opens with a turn, one after another, and stays; or, repeating, they all fade and start over.</summary>
-    private static Grid CornerBlooms(AlertColor color, bool repeat) => Sized((canvas, width, height) =>
+    private static Grid CornerBlooms(AlertColor color, bool repeat, int corners) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var random = new Random(2);
@@ -498,7 +498,8 @@ internal static class ScreenBorder
         (double In, double Down, double Radius)[] spots =
             [(0.03, 0.03, 0.09), (0.14, 0.04, 0.055), (0.04, 0.15, 0.06), (0.25, 0.03, 0.035), (0.03, 0.27, 0.035), (0.13, 0.13, 0.04)];
         var brushes = new[] { Blossom(c), Blossom(GlowVisuals.Lighten(c, 0.45)) };
-        foreach (var (right, bottom) in new[] { (false, false), (true, false), (true, true), (false, true) })
+        var all = new[] { (false, false), (true, false), (true, true), (false, true) };
+        foreach (var (right, bottom) in all.Where((_, i) => (corners & (1 << i)) != 0))
         {
             for (var i = 0; i < BloomsPerCorner; i++)
             {

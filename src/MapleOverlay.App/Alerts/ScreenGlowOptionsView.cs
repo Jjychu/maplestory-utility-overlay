@@ -1,199 +1,274 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using MapleOverlay.Core.Alerts;
+using CheckBox = System.Windows.Controls.CheckBox;
 using Orientation = System.Windows.Controls.Orientation;
+using RadioButton = System.Windows.Controls.RadioButton;
+using TextBox = System.Windows.Controls.TextBox;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// One thing's own screen glow: pattern, motion (with its speed, or for the ramps the time they take), colour, strength,
-/// max duration and fade. The same controls and words on every page that has a screen glow.
+/// One thing's screen glow: a timeline of its two layers, and under it the settings of the one picked, the frame or the
+/// effect. The same panel on every page that has a screen glow.
 /// </summary>
 internal sealed class ScreenGlowOptionsView : StackPanel
 {
-    private const double Label = 90;
+    private const double Label = 100;
 
     private readonly IScreenGlowChoice _choice;
-    private readonly ComboBox _pattern = new() { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly ComboBox _motion = new() { Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Slider _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
-    private readonly Slider _duration = Slide(AlertSettings.GlowDurationStepMilliseconds, ScreenGlowLimits.MaxMilliseconds, AlertSettings.GlowDurationStepMilliseconds);
-    private readonly Slider _fade = Slide(0, ScreenGlowLimits.MaxFadeMilliseconds, 10);
-    private readonly Slider _fadeIn = Slide(0, ScreenGlowLimits.MaxFadeInMilliseconds, 10);
-    private readonly Slider _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 1);
-    private readonly TextBlock _fadeInText = Value(60);
-    private readonly TextBlock _leadText = Value(60);
-    private readonly Slider _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 5);
-    private readonly TextBlock _paceText = Value(60);
-    private readonly DockPanel _paceRow;
-    private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
-    private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
+    private readonly ScreenGlowOptions? _second;
+    private readonly ScreenGlowTimeline _timeline = new() { Margin = new Thickness(0, 0, 0, 8) };
+    private readonly RadioButton _frameTab = Tab("Frame");
+    private readonly RadioButton _effectTab = Tab("Effect");
+    private readonly CheckBox _use = new() { Content = "Use this layer", VerticalAlignment = VerticalAlignment.Center };
+    private readonly ComboBox _pattern = new() { Width = 150 };
+    private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Slider _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
     private readonly CheckBox _repeat = new() { Content = "Loop", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _strengthText = Value(60);
-    private readonly TextBlock _durationText = Value(60);
-    private readonly TextBlock _fadeText = Value(60);
-    private readonly TextBlock _speedText = Value(44);
-    private readonly TextBlock _rampText = Value(44);
-    private readonly TextBlock _barText = Value(44);
-    private readonly StackPanel _speedBox;
-    private readonly StackPanel _rampBox;
+    private readonly Slider _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 5);
+    private readonly Slider _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
+    private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
+    private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
+    private readonly TextBlock _barText = Value(40);
+    private readonly TextBlock _paceText = Value(52);
+    private readonly TextBlock _strengthText = Value(52);
+    private readonly TextBlock _speedText = Value(52);
+    private readonly TextBlock _rampText = Value(52);
+    private readonly TextBox _lead = Number("Start early, in seconds");
+    private readonly TextBox _stays = Number("Stays, in seconds");
+    private readonly TextBox _fadeIn = Number("Fade in, in milliseconds");
+    private readonly TextBox _fadeOut = Number("Fade out, in milliseconds");
     private readonly StackPanel _barBox;
+    private readonly CheckBox[] _corners = [Corner("Top left"), Corner("Top right"), Corner("Bottom right"), Corner("Bottom left")];
+    private readonly DockPanel _cornerRow;
+    private readonly DockPanel _paceRow;
+    private readonly DockPanel _speedRow;
+    private readonly DockPanel _rampRow;
+    private readonly TextBlock _speedLabel;
+    private readonly FrameworkElement _leadBox;
+    private readonly StackPanel _layer = new();
+    private readonly StackPanel _rest = new();
     private readonly HashSet<Slider> _moving = [];
+    private ColorOptionsView? _colour;
+    private IScreenGlowChoice? _colourOf;
+    private readonly IRecentColors _recent;
+    private bool _frames;
+    private bool? _listsFrames;
     private bool _filling;
 
-    private readonly Func<ScreenGlowPattern>? _primary;
-    private readonly INotifyPropertyChanged? _owner;
-    private readonly StackPanel _rest = new();
-    private readonly TextBlock _patternLabel;
-    private bool? _listsFrames;
-
-    /// <summary>With <paramref name="primary"/>, the controls are for a second layer: its patterns are the other kind than the first's, or none.</summary>
-    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, Func<ScreenGlowPattern>? primary = null, INotifyPropertyChanged? owner = null, bool startEarly = false)
+    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent)
     {
-        _primary = primary;
-        _owner = owner;
-        Margin = new Thickness(0, primary is null ? 0 : 8, 0, 0);
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
-        ArgumentNullException.ThrowIfNull(recent);
+        _recent = recent ?? throw new ArgumentNullException(nameof(recent));
+        _second = choice.Second;
+        _frames = ScreenGlowLimits.IsFrame(choice.Pattern);
 
-        FillPatterns();
+        _timeline.Picked += frames => Pick(frames);
+        _frameTab.Click += (_, _) => Pick(true);
+        _effectTab.Click += (_, _) => Pick(false);
+        _use.Click += (_, _) => Use(_use.IsChecked == true);
         foreach (var motion in ScreenGlowNames.Motions)
         {
             _motion.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Motion(motion), Tag = motion });
         }
-        _motion.ToolTip = "How its strength moves: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
+        _motion.ToolTip = "How its transparency changes while it is up: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
         _pattern.SelectionChanged += (_, _) =>
         {
-            if (_filling || _pattern.SelectedItem is not ComboBoxItem item)
+            if (!_filling && Layer is { } layer && _pattern.SelectedItem is ComboBoxItem { Tag: ScreenGlowPattern chosen })
             {
-                return;
-            }
-            if (item.Tag is ScreenGlowPattern chosen)
-            {
-                _choice.Pattern = chosen;
-            }
-            if (_primary is not null && _choice is ScreenGlowOptions second)
-            {
-                second.Enabled = item.Tag is ScreenGlowPattern;
+                layer.Pattern = chosen;
                 Refresh();
             }
         };
         _motion.SelectionChanged += (_, _) =>
         {
-            if (!_filling && _motion.SelectedItem is ComboBoxItem { Tag: ScreenGlowMotion chosen })
+            if (!_filling && Layer is { } layer && _motion.SelectedItem is ComboBoxItem { Tag: ScreenGlowMotion chosen })
             {
-                _choice.Motion = chosen;
+                layer.Motion = chosen;
+                Refresh();
             }
         };
-        Rested(_strength, () => _choice.Intensity = _strength.Value, () => _strengthText.Text = $"{(int)Math.Round(_strength.Value * 100)}%");
-        Rested(_duration, () => _choice.Milliseconds = (int)_duration.Value, () => _durationText.Text = $"{_duration.Value / 1000.0:0.0} s");
-        Rested(_fade, () => _choice.FadeMilliseconds = (int)_fade.Value, () => _fadeText.Text = $"{(int)_fade.Value} ms");
-        Rested(_speed, () => _choice.MotionSpeed = (int)_speed.Value, () => _speedText.Text = $"{(int)_speed.Value}%");
-        Rested(_ramp, () => _choice.RampMilliseconds = (int)_ramp.Value, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
-        Rested(_bar, () => _choice.BarPercent = (int)_bar.Value, () => _barText.Text = $"{(int)_bar.Value}%");
-        Rested(_fadeIn, () => _choice.FadeInMilliseconds = (int)_fadeIn.Value, () => _fadeInText.Text = $"{(int)_fadeIn.Value} ms");
-        Rested(_lead, () => ((ScreenGlowOptions)_choice).LeadSeconds = (int)_lead.Value, () => _leadText.Text = LeadText((int)_lead.Value));
-        Rested(_pace, () => _choice.PatternSpeed = (int)_pace.Value, () => _paceText.Text = $"{(int)_pace.Value}%");
+        Rested(_strength, (l, v) => l.Intensity = v, () => _strengthText.Text = Percent(_strength.Value * 100));
+        Rested(_pace, (l, v) => l.PatternSpeed = (int)v, () => _paceText.Text = Percent(_pace.Value));
+        Rested(_speed, (l, v) => l.MotionSpeed = (int)v, () => _speedText.Text = Percent(_speed.Value));
+        Rested(_ramp, (l, v) => l.RampMilliseconds = (int)v, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
+        Rested(_bar, (l, v) => l.BarPercent = (int)v, () => _barText.Text = Percent(_bar.Value));
         _pace.ToolTip = "How fast the pattern itself moves or builds up.";
-        _fadeIn.ToolTip = "How long the screen glow takes to come up. 0: at once.";
-        _lead.ToolTip = "Show this layer this long before it is ready. Off: when it is ready.";
+        _speed.ToolTip = "How fast the transparency change repeats.";
+        _ramp.ToolTip = "How long the ramp takes.";
         _repeat.ToolTip = "Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.";
-        _repeat.Click += (_, _) => _choice.Repeat = _repeat.IsChecked == true;
-        _duration.ToolTip = "How long the screen glow lasts at most. Where something can end it early (using the skill), that ends it.";
-        _fade.ToolTip = "How long the screen glow takes to fade out at the end. 0: gone at once.";
+        _repeat.Click += (_, _) =>
+        {
+            if (Layer is { } layer)
+            {
+                layer.Repeat = _repeat.IsChecked == true;
+            }
+        };
+        _lead.ToolTip = "Show this layer this many seconds before it is ready. 0: when it is ready.";
+        _stays.ToolTip = "How long this layer lasts at most. Where something can end it early (using the skill), that ends it.";
+        _fadeIn.ToolTip = "How long this layer takes to come up, in milliseconds. 0: at once.";
+        _fadeOut.ToolTip = "How long this layer takes to fade out, in milliseconds. 0: gone at once.";
+        Typed(_lead, 1, (l, v) => l.LeadSeconds = (int)Math.Round(v));
+        Typed(_stays, 0.5, (l, v) => l.Milliseconds = (int)Math.Round(v * 1000));
+        Typed(_fadeIn, 100, (l, v) => l.FadeInMilliseconds = (int)Math.Round(v));
+        Typed(_fadeOut, 100, (l, v) => l.FadeMilliseconds = (int)Math.Round(v));
 
-        _speed.Width = _ramp.Width = _bar.Width = 60;
+        Children.Add(_timeline);
+        var tabs = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        DockPanel.SetDock(_use, Dock.Right);
+        tabs.Children.Add(_use);
+        tabs.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _frameTab, _effectTab } });
+        Children.Add(tabs);
+
+        _bar.Width = 60;
         _barBox = new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How far each bar reaches in, as a share of the screen's height",
             Children = { new TextBlock { Text = "Size", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _bar, _barText },
         };
-        _speedBox = new StackPanel
+        _layer.Children.Add(Row("Pattern", new WrapPanel { Children = { _pattern, _barBox, _repeat } }, null));
+        // In reading order; the boxes' places in the list are their bits.
+        var corners = new UniformGrid { Columns = 2, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var i in new[] { 0, 1, 3, 2 })
         {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How fast the motion repeats",
-            Children = { new TextBlock { Text = "Speed", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _speed, _speedText },
-        };
-        _rampBox = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How long it takes to reach full strength",
-            Children = { new TextBlock { Text = "Time", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _ramp, _rampText },
-        };
-
-        var patternRow = Row(primary is null ? "Pattern" : "Add", new WrapPanel { Children = { _pattern, _barBox, _repeat } }, null);
-        _patternLabel = (TextBlock)patternRow.Children[0];
-        Children.Add(patternRow);
+            var bit = 1 << i;
+            _corners[i].Click += (_, _) =>
+            {
+                if (Layer is { } layer)
+                {
+                    layer.Corners ^= bit;
+                    Refresh(); // the last one stays ticked
+                }
+            };
+            corners.Children.Add(_corners[i]);
+        }
+        _cornerRow = Row("Corners", corners, null);
+        _rest.Children.Add(_cornerRow);
         _paceRow = Row("Pattern speed", _pace, _paceText);
         _rest.Children.Add(_paceRow);
-        _rest.Children.Add(Row("Motion", new StackPanel { Orientation = Orientation.Horizontal, Children = { _motion, _speedBox, _rampBox } }, null));
-        _rest.Children.Add(new ColorOptionsView(choice, recent, Label));
+        _rest.Children.Add(_colourHost);
         _rest.Children.Add(Row("Strength", _strength, _strengthText));
-        _rest.Children.Add(Row("Max duration", _duration, _durationText));
-        _rest.Children.Add(Row("Fade in", _fadeIn, _fadeInText));
-        _rest.Children.Add(Row("Fade out", _fade, _fadeText));
-        if (startEarly && choice is ScreenGlowOptions)
-        {
-            _rest.Children.Add(Row("Start early", _lead, _leadText));
-        }
-        Children.Add(_rest);
-        if (primary is null && choice.Second is { } layer)
-        {
-            Children.Add(new ScreenGlowOptionsView(layer, recent, () => choice.Pattern, choice));
-        }
+        _rest.Children.Add(Row("Transparency", _motion, null));
+        _speedRow = Row("Speed", _speed, _speedText);
+        _speedLabel = (TextBlock)_speedRow.Children[0];
+        _rampRow = Row("Ramp time", _ramp, _rampText);
+        _rest.Children.Add(_speedRow);
+        _rest.Children.Add(_rampRow);
+        var timing = new UniformGrid { Rows = 1 };
+        _leadBox = Field("Start early (s)", _lead);
+        timing.Children.Add(_leadBox);
+        timing.Children.Add(Field("Stays (s)", _stays));
+        timing.Children.Add(Field("Fade in (ms)", _fadeIn));
+        timing.Children.Add(Field("Fade out (ms)", _fadeOut));
+        _rest.Children.Add(Row("Timing", timing, null));
+        _layer.Children.Add(_rest);
+        Children.Add(_layer);
 
         Loaded += (_, _) =>
         {
-            _choice.PropertyChanged -= OnChanged;
-            _choice.PropertyChanged += OnChanged;
-            if (_owner is not null)
-            {
-                _owner.PropertyChanged -= OnChanged;
-                _owner.PropertyChanged += OnChanged;
-            }
+            Subscribe(true);
             Refresh();
         };
-        Unloaded += (_, _) =>
-        {
-            _choice.PropertyChanged -= OnChanged;
-            if (_owner is not null)
-            {
-                _owner.PropertyChanged -= OnChanged;
-            }
-        };
+        Unloaded += (_, _) => Subscribe(false);
         Refresh();
     }
 
-    private static string LeadText(int seconds) => seconds == 0 ? "Off" : $"{seconds} s";
+    private readonly ContentControl _colourHost = new() { Focusable = false };
 
-    private void FillPatterns()
+    /// <summary>The frame's or the effect's tab is open.</summary>
+    internal bool Frames => _frames;
+
+    /// <summary>The layer the open tab edits: the first where it is of that kind, otherwise the second while it is in use.</summary>
+    private IScreenGlowChoice? Layer => LayerOf(_frames);
+
+    private IScreenGlowChoice? LayerOf(bool frames) =>
+        ScreenGlowLimits.IsFrame(_choice.Pattern) == frames ? _choice
+        : _second is { Enabled: true } && ScreenGlowLimits.IsFrame(_second.Pattern) == frames ? _second
+        : null;
+
+    internal void Pick(bool frames)
     {
-        bool? frames = _primary is null ? null : !ScreenGlowLimits.IsFrame(_primary());
-        if (_pattern.Items.Count > 0 && frames == _listsFrames)
+        CommitTyped();
+        _frames = frames;
+        Refresh();
+    }
+
+    /// <summary>Switches the open tab's layer on or off. A glow keeps at least one; taking the first away moves the other into its place.</summary>
+    internal void Use(bool on)
+    {
+        if (_second is null)
         {
             return;
         }
-        _listsFrames = frames;
-        _pattern.Items.Clear();
-        if (frames is not null)
+        if (on)
         {
-            _pattern.Items.Add(new ComboBoxItem { Content = "None" });
+            if (ScreenGlowLimits.IsFrame(_second.Pattern) != _frames)
+            {
+                _second.Pattern = _frames ? ScreenGlowPattern.Edges : ScreenGlowPattern.Rain;
+            }
+            _second.Enabled = true;
         }
-        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>().Where(p => frames is null || ScreenGlowLimits.IsFrame(p) == frames))
+        else if (ReferenceEquals(Layer, _second))
         {
-            _pattern.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Pattern(pattern), Tag = pattern });
+            _second.Enabled = false;
+        }
+        else if (_second.Enabled)
+        {
+            _filling = true; // one change at a time would show a half-moved layer
+            var moved = _second.Clone();
+            _second.Enabled = false;
+            ScreenGlowLimits.CopyLayer(moved, _choice);
+            _filling = false;
+        }
+        Refresh();
+    }
+
+    private void Subscribe(bool on)
+    {
+        _choice.PropertyChanged -= OnChanged;
+        if (_second is not null)
+        {
+            _second.PropertyChanged -= OnChanged;
+        }
+        if (on)
+        {
+            _choice.PropertyChanged += OnChanged;
+            if (_second is not null)
+            {
+                _second.PropertyChanged += OnChanged;
+            }
         }
     }
 
+    private void OnChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!_filling)
+        {
+            Refresh();
+        }
+    }
+
+    private static string Percent(double value) => $"{(int)Math.Round(value)}%";
+
     // The value shows at every step; the setting changes once the slider rests (each step would rewrite the settings file).
-    private void Rested(Slider slider, Action apply, Action show)
+    private void Rested(Slider slider, Action<IScreenGlowChoice, double> apply, Action show)
     {
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        IScreenGlowChoice? moved = null;
         timer.Tick += (_, _) =>
         {
             timer.Stop();
             _moving.Remove(slider);
-            apply();
+            if (moved is not null)
+            {
+                apply(moved, slider.Value);
+            }
         };
         slider.ValueChanged += (_, _) =>
         {
@@ -202,10 +277,151 @@ internal sealed class ScreenGlowOptionsView : StackPanel
                 return;
             }
             show();
+            moved = Layer; // the tab may change before it rests
             _moving.Add(slider);
             timer.Stop();
             timer.Start();
         };
+    }
+
+    private readonly List<Action> _commits = [];
+
+    private void CommitTyped() => _commits.ForEach(commit => commit());
+
+    // A number is taken when the box is left or Enter pressed; the arrow keys step it. What isn't a number is put back.
+    private void Typed(TextBox box, double step, Action<IScreenGlowChoice, double> apply)
+    {
+        var edited = false;
+        void Commit()
+        {
+            if (!edited || Layer is not { } layer)
+            {
+                return;
+            }
+            edited = false;
+            if (double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) && double.IsFinite(value))
+            {
+                apply(layer, Math.Clamp(value, 0, 1_000_000));
+            }
+            Refresh();
+        }
+        _commits.Add(Commit);
+        box.TextChanged += (_, _) => edited |= !_filling;
+        box.LostKeyboardFocus += (_, _) => Commit();
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Enter)
+            {
+                Commit();
+                e.Handled = true;
+            }
+            else if (e.Key is Key.Up or Key.Down && double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value))
+            {
+                box.Text = Math.Max(0, value + (e.Key == Key.Up ? step : -step)).ToString("0.###", CultureInfo.CurrentCulture);
+                Commit();
+                e.Handled = true;
+            }
+        };
+    }
+
+    private void Refresh()
+    {
+        _filling = true;
+        var layer = Layer;
+        _frameTab.IsChecked = _frames;
+        _effectTab.IsChecked = !_frames;
+        _use.IsChecked = layer is not null;
+        var other = LayerOf(!_frames);
+        _use.IsEnabled = _second is not null && (layer is null || other is not null);
+        _use.ToolTip = _use.IsEnabled ? null : "A screen glow has at least one layer.";
+        _use.Visibility = _second is null ? Visibility.Collapsed : Visibility.Visible;
+        _layer.Visibility = layer is null ? Visibility.Collapsed : Visibility.Visible;
+        _timeline.Show(LayerOf(true), LayerOf(false), _choice.HasLead, _frames);
+        if (layer is null)
+        {
+            _filling = false;
+            return;
+        }
+        FillPatterns();
+        _pattern.SelectedItem = _pattern.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ScreenGlowPattern p && p == layer.Pattern);
+        _motion.SelectedIndex = Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(layer.Motion));
+        if (!ReferenceEquals(_colourOf, layer))
+        {
+            _colourOf = layer;
+            _colour = new ColorOptionsView(layer, _recent, Label);
+            _colourHost.Content = _colour;
+        }
+        // A slider the player is still moving keeps its place: another change must not pull it back to the saved value.
+        Show(_strength, layer.Intensity, _strengthText, Percent(layer.Intensity * 100));
+        Show(_pace, layer.PatternSpeed, _paceText, Percent(layer.PatternSpeed));
+        Show(_speed, layer.MotionSpeed, _speedText, Percent(layer.MotionSpeed));
+        Show(_ramp, layer.RampMilliseconds, _rampText, $"{layer.RampMilliseconds / 1000.0:0.0} s");
+        Show(_bar, layer.BarPercent, _barText, Percent(layer.BarPercent));
+        _lead.Text = layer.LeadSeconds.ToString(CultureInfo.CurrentCulture);
+        _stays.Text = (layer.Milliseconds / 1000.0).ToString("0.###", CultureInfo.CurrentCulture);
+        _fadeIn.Text = layer.FadeInMilliseconds.ToString(CultureInfo.CurrentCulture);
+        _fadeOut.Text = layer.FadeMilliseconds.ToString(CultureInfo.CurrentCulture);
+        _repeat.IsChecked = layer.Repeat;
+        for (var i = 0; i < _corners.Length; i++)
+        {
+            _corners[i].IsChecked = (layer.Corners & (1 << i)) != 0;
+        }
+        _filling = false;
+        _leadBox.Visibility = _choice.HasLead ? Visibility.Visible : Visibility.Collapsed;
+        _paceRow.Visibility = ScreenGlowLimits.Moves(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+        _speedLabel.Text = ScreenGlowNames.Motion(layer.Motion) + " speed";
+        _speedRow.Visibility = ScreenGlowMotions.Repeats(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
+        _rampRow.Visibility = ScreenGlowMotions.IsRamp(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
+        _cornerRow.Visibility = ScreenGlowLimits.HasCorners(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+        _barBox.Visibility = layer.Pattern == ScreenGlowPattern.CinemaBars ? Visibility.Visible : Visibility.Collapsed;
+        _repeat.Visibility = ScreenGlowLimits.CanRepeat(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void FillPatterns()
+    {
+        if (_listsFrames == _frames)
+        {
+            return;
+        }
+        _listsFrames = _frames;
+        _pattern.Items.Clear();
+        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>().Where(p => ScreenGlowLimits.IsFrame(p) == _frames))
+        {
+            _pattern.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Pattern(pattern), Tag = pattern });
+        }
+    }
+
+    private void Show(Slider slider, double value, TextBlock text, string shown)
+    {
+        if (_moving.Contains(slider))
+        {
+            return;
+        }
+        slider.Value = value;
+        text.Text = shown;
+    }
+
+    private static RadioButton Tab(string text)
+    {
+        var tab = new RadioButton { Content = text };
+        tab.SetResourceReference(StyleProperty, "Segment");
+        return tab;
+    }
+
+    private static CheckBox Corner(string name) => new() { Content = name, Margin = new Thickness(0, 0, 14, 4) };
+
+    private static TextBox Number(string name)
+    {
+        var box = new TextBox { Margin = new Thickness(0, 0, 6, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(box, name);
+        return box;
+    }
+
+    private static StackPanel Field(string label, TextBox box)
+    {
+        var caption = new TextBlock { Text = label, FontSize = 11 };
+        caption.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        return new StackPanel { Children = { caption, box } };
     }
 
     private static Slider Slide(double min, double max, double step) => new()
@@ -229,54 +445,5 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         }
         row.Children.Add(control);
         return row;
-    }
-
-    private void Show(Slider slider, double value, TextBlock text, string shown)
-    {
-        if (_moving.Contains(slider))
-        {
-            return;
-        }
-        slider.Value = value;
-        text.Text = shown;
-    }
-
-    private void OnChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
-
-    private void Refresh()
-    {
-        _filling = true;
-        FillPatterns();
-        var on = _primary is null || (_choice is ScreenGlowOptions { Enabled: true } && ScreenGlowLimits.IsFrame(_choice.Pattern) == _listsFrames);
-        _pattern.SelectedItem = on
-            ? _pattern.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ScreenGlowPattern p && p == _choice.Pattern)
-            : _pattern.Items[0];
-        if (_primary is not null)
-        {
-            _patternLabel.Text = _listsFrames == true ? "Add frame" : "Add effect";
-        }
-        _rest.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        _motion.SelectedIndex = Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(_choice.Motion));
-        // A slider the player is still moving keeps its place: another one's change (saved a moment later) refreshes this
-        // page too, and must not pull it back to the value saved so far.
-        Show(_strength, _choice.Intensity, _strengthText, $"{(int)Math.Round(_choice.Intensity * 100)}%");
-        Show(_duration, _choice.Milliseconds, _durationText, $"{_choice.Milliseconds / 1000.0:0.0} s");
-        Show(_fade, _choice.FadeMilliseconds, _fadeText, $"{_choice.FadeMilliseconds} ms");
-        Show(_speed, _choice.MotionSpeed, _speedText, $"{_choice.MotionSpeed}%");
-        Show(_ramp, _choice.RampMilliseconds, _rampText, $"{_choice.RampMilliseconds / 1000.0:0.0} s");
-        Show(_bar, _choice.BarPercent, _barText, $"{_choice.BarPercent}%");
-        Show(_fadeIn, _choice.FadeInMilliseconds, _fadeInText, $"{_choice.FadeInMilliseconds} ms");
-        if (_choice is ScreenGlowOptions layer)
-        {
-            Show(_lead, layer.LeadSeconds, _leadText, LeadText(layer.LeadSeconds));
-        }
-        Show(_pace, _choice.PatternSpeed, _paceText, $"{_choice.PatternSpeed}%");
-        _paceRow.Visibility = ScreenGlowLimits.Moves(_choice.Pattern) ? Visibility.Visible : Visibility.Collapsed;
-        _repeat.IsChecked = _choice.Repeat;
-        _filling = false;
-        _speedBox.Visibility = ScreenGlowMotions.Repeats(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
-        _rampBox.Visibility = ScreenGlowMotions.IsRamp(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
-        _barBox.Visibility = on && _choice.Pattern == ScreenGlowPattern.CinemaBars ? Visibility.Visible : Visibility.Collapsed;
-        _repeat.Visibility = on && ScreenGlowLimits.CanRepeat(_choice.Pattern) ? Visibility.Visible : Visibility.Collapsed;
     }
 }

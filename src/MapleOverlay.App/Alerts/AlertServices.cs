@@ -81,9 +81,6 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => new ScreenGlowOptionsView(choice, recent);
 
-    public object? CreateSecondGlowOptions(System.ComponentModel.INotifyPropertyChanged owner, Func<ScreenGlowPattern> primary, ScreenGlowOptions second, IRecentColors recent, bool startEarly = false) =>
-        new ScreenGlowOptionsView(second, recent, primary, owner, startEarly);
-
     public object? CreateGlowPreview(IGlowPreviewChoice choice) => new GlowPreview(choice);
 
     private Func<GlowTuning>? _glowDefaults;

@@ -4,6 +4,17 @@ using System.Text.Json.Serialization;
 
 namespace MapleOverlay.Core.Alerts;
 
+/// <summary>The screen's corners, for the patterns that are drawn only there.</summary>
+[Flags]
+public enum ScreenCorners
+{
+    TopLeft = 1,
+    TopRight = 2,
+    BottomRight = 4,
+    BottomLeft = 8,
+    All = 15,
+}
+
 /// <summary>Something that keeps its own screen glow look; raises a change for each property.</summary>
 public interface IScreenGlowChoice : IGlowColorChoice
 {
@@ -38,8 +49,25 @@ public interface IScreenGlowChoice : IGlowColorChoice
     /// <summary>For the patterns that build up (<see cref="ScreenGlowLimits.CanRepeat"/>): start over, rather than hold.</summary>
     bool Repeat { get; set; }
 
+    /// <summary>For the patterns drawn in the corners (<see cref="ScreenGlowLimits.HasCorners"/>): which of them, as <see cref="ScreenCorners"/>.</summary>
+    int Corners
+    {
+        get => (int)ScreenCorners.All;
+        set { }
+    }
+
     /// <summary>The second layer that can be shown with it, from the other category (<see cref="ScreenGlowLimits.IsFrame"/>); null where there is none to set.</summary>
     ScreenGlowOptions? Second => null;
+
+    /// <summary>Whether it goes off ahead of something, so that a layer can start early.</summary>
+    bool HasLead => false;
+
+    /// <summary>Where <see cref="HasLead"/>: how many seconds early this layer starts (0: not early).</summary>
+    int LeadSeconds
+    {
+        get => 0;
+        set { }
+    }
 }
 
 /// <summary>The ranges every screen glow's options share (the Skill notifier, Summons and Boss Bind).</summary>
@@ -80,6 +108,12 @@ public static class ScreenGlowLimits
     /// <summary>The bar size to put in a look: only Cinema bars has one.</summary>
     public static int? BarPercentFor(ScreenGlowPattern pattern, int percent) => pattern == ScreenGlowPattern.CinemaBars ? percent : null;
 
+    /// <summary>The patterns drawn only in the corners, so the corners can be picked.</summary>
+    public static bool HasCorners(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CornerBlooms or ScreenGlowPattern.Bloom;
+
+    /// <summary>A saved choice of corners; none at all means all of them.</summary>
+    public static int ValidCorners(int corners) => (corners & (int)ScreenCorners.All) is var picked and not 0 ? picked : (int)ScreenCorners.All;
+
     /// <summary>The patterns that build up on the screen, so they can either stay there or start over.</summary>
     public static bool CanRepeat(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms
         or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation;
@@ -119,8 +153,29 @@ public static class ScreenGlowLimits
         ArgumentNullException.ThrowIfNull(choice);
         var look = new ScreenGlowLook(
             choice.Pattern, choice.Motion, Hold: false, NoFade: choice.FadeMilliseconds <= 0, FadeMilliseconds: choice.FadeMilliseconds,
-            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat, FadeInMilliseconds: choice.FadeInMilliseconds, PatternSpeed: choice.PatternSpeed / 100.0);
+            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat, FadeInMilliseconds: choice.FadeInMilliseconds, PatternSpeed: choice.PatternSpeed / 100.0, Corners: choice.Corners);
         return Combine(look, choice.Milliseconds, TimeSpan.FromMilliseconds(choice.Milliseconds), choice.Second);
+    }
+
+    /// <summary>Gives <paramref name="to"/> every value of <paramref name="from"/>, to move a layer into the other's place.</summary>
+    public static void CopyLayer(IScreenGlowChoice from, IScreenGlowChoice to)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        to.Pattern = from.Pattern;
+        to.GlowColor = from.GlowColor;
+        to.Motion = from.Motion;
+        to.Intensity = from.Intensity;
+        to.Milliseconds = from.Milliseconds;
+        to.FadeMilliseconds = from.FadeMilliseconds;
+        to.FadeInMilliseconds = from.FadeInMilliseconds;
+        to.PatternSpeed = from.PatternSpeed;
+        to.MotionSpeed = from.MotionSpeed;
+        to.RampMilliseconds = from.RampMilliseconds;
+        to.BarPercent = from.BarPercent;
+        to.Repeat = from.Repeat;
+        to.Corners = from.Corners;
+        to.LeadSeconds = from.LeadSeconds;
     }
 
     /// <summary>Shows the screen glow <paramref name="choice"/> describes (the settings pages' Test button, and the alert itself).</summary>
@@ -150,6 +205,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _rampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
     private int _barPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _repeat;
+    private int _corners = (int)ScreenCorners.All;
     private bool _enabled;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -242,6 +298,12 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         set => Set(ref _repeat, value);
     }
 
+    public int Corners
+    {
+        get => _corners;
+        set => Set(ref _corners, ScreenGlowLimits.ValidCorners(value));
+    }
+
     /// <summary>As a second layer: whether there is one.</summary>
     public bool Enabled
     {
@@ -258,7 +320,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
 
     /// <summary>Every value as one text, to compare two looks.</summary>
     public string Signature() => string.Join(
-        ",", Enabled, PatternSpeed, LeadSeconds, FadeInMilliseconds, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, RampMilliseconds, BarPercent, Repeat);
+        ",", Enabled, PatternSpeed, LeadSeconds, FadeInMilliseconds, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, RampMilliseconds, BarPercent, Repeat, Corners);
 
     public void CopyFrom(IScreenGlowChoice other)
     {
@@ -280,6 +342,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         RampMilliseconds = other.RampMilliseconds;
         BarPercent = other.BarPercent;
         Repeat = other.Repeat;
+        Corners = other.Corners;
     }
 
     public bool SameAs(IScreenGlowChoice other)
@@ -287,7 +350,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         ArgumentNullException.ThrowIfNull(other);
         return GlowColor == other.GlowColor && Pattern == other.Pattern && Motion == other.Motion && Intensity == other.Intensity
             && Milliseconds == other.Milliseconds && FadeMilliseconds == other.FadeMilliseconds && FadeInMilliseconds == other.FadeInMilliseconds && PatternSpeed == other.PatternSpeed
-            && MotionSpeed == other.MotionSpeed && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent && Repeat == other.Repeat;
+            && MotionSpeed == other.MotionSpeed && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent && Repeat == other.Repeat && Corners == other.Corners;
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
