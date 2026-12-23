@@ -477,6 +477,29 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void Both_screen_glow_test_buttons_use_the_chosen_corners()
+    {
+        RunOnSta(() =>
+        {
+            StartModule();
+            var skill = _module.Settings.AddSkill("A")!;
+            _images.Set(skill.Id, Cell(CellR));
+            (skill.BorderGlow, skill.BorderPattern, skill.BorderCorners) = (true, ScreenGlowPattern.CornerBlooms, 5);
+            _module.Test(skill);
+
+            Assert.Equal(5, _alerts.BorderLooks[^1].Corners);
+
+            (_module.Settings.ScreenGlowPattern, _module.Settings.ScreenGlowCorners) = (ScreenGlowPattern.CornerBlooms, 9);
+            var view = new SkillNotifierSettingsView(_module.Settings, _ => { }, alerts: _alerts);
+            var card = (Expander)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
+            var test = ((System.Windows.Controls.Panel)card.Header).Children.OfType<System.Windows.Controls.Button>().Single();
+            test.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+            Assert.Equal(9, _alerts.BorderLooks[^1].Corners);
+        });
+    }
+
+    [Fact]
     public void Loads_saved_skills_and_saves_every_change()
     {
         var saved = new SkillNotifierSettings();

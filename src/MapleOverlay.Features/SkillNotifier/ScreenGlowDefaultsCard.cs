@@ -48,10 +48,13 @@ internal sealed class ScreenGlowDefaultsCard : Expander
 
         _summary.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
         var test = new Button { Content = "Test", Margin = new Thickness(0) };
-        test.Click += (_, _) => alerts?.Flash.FlashBorder(
-            AlertColor.ParseOr(_settings.ScreenGlowColor, AlertColor.DefaultGlow), _settings.ScreenGlowIntensity,
-            TimeSpan.FromMilliseconds(_settings.ScreenGlowMilliseconds),
-            ScreenGlowLimits.Combine(new ScreenGlowLook(_settings.ScreenGlowPattern, _settings.ScreenGlowMotion, FadeMilliseconds: _settings.ScreenGlowFadeMilliseconds, RampMilliseconds: ScreenGlowMotions.IsRamp(_settings.ScreenGlowMotion) ? _settings.ScreenGlowRampMilliseconds : null, Speed: _settings.ScreenGlowMotionSpeed / 100.0, BarPercent: ScreenGlowLimits.BarPercentFor(_settings.ScreenGlowPattern, _settings.ScreenGlowBarPercent), Repeat: ScreenGlowLimits.CanRepeat(_settings.ScreenGlowPattern) && _settings.ScreenGlowRepeat, FadeInMilliseconds: _settings.ScreenGlowFadeInMilliseconds, PatternSpeed: _settings.ScreenGlowPatternSpeed / 100.0), _settings.ScreenGlowMilliseconds, TimeSpan.FromMilliseconds(_settings.ScreenGlowMilliseconds), _settings.ScreenGlowSecond));
+        test.Click += (_, _) =>
+        {
+            if (alerts is not null)
+            {
+                ScreenGlowLimits.Flash(alerts.Flash, _settings.ScreenGlowDefaultOptions);
+            }
+        };
         DockPanel.SetDock(test, Dock.Right);
         Header = new DockPanel
         {
