@@ -36,7 +36,6 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private readonly Button _reset = new() { Content = "Reset screen glow" };
     private Values? _opened;
     private ScreenGlowOptions? _openedSecond;
-    private bool _filling;
 
     private sealed record Values(
         string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, int Fade, int FadeIn, int Pace, int Speed, int Ramp, int Bar, bool Repeat, int Corners, string Second, bool InBurst, bool InMiniBurst);
@@ -130,10 +129,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
 
     private void Refresh()
     {
-        _filling = true;
         (_everyTime.IsChecked, _skipsOnly.IsChecked) = (!_settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowOnSkipOnly);
         (_inBurst.IsChecked, _inMiniBurst.IsChecked) = (_settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst);
-        _filling = false;
         _summary.Text = $"{_settings.ScreenGlowMilliseconds / 1000.0:0.##} s, {(int)Math.Round(_settings.ScreenGlowIntensity * 100)}%";
         _undo.IsEnabled = _opened is not null && Read() != _opened;
     }
