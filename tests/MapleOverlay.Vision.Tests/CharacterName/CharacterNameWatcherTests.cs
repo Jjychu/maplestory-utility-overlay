@@ -106,6 +106,15 @@ public sealed class CharacterNameWatcherTests
     }
 
     [Fact]
+    public void A_longer_interval_looks_less_often()
+    {
+        _watcher.Every = TimeSpan.FromSeconds(2);
+
+        // One frame a second, so only every second one is looked at: the third look is the fifth frame.
+        Assert.Equal([false, false, false, false, true, false], Looks(6, 70));
+    }
+
+    [Fact]
     public void A_frame_not_read_at_the_name_area_is_ignored()
     {
         var pixels = new byte[Width * Height * 4];

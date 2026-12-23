@@ -381,7 +381,11 @@ public partial class App : Application
         });
         var detection = new SettingsPage("Detection", new DetectionView(
             () => _pipeline!.Controller.StatusText,
-            new ReadRateSettingsView(Settings!.Global(ReadRateSettings.SectionKey), s => _pipeline!.SetRates(s)), AppTheme.IsCompact))
+            new ReadRateSettingsView(Settings!.Global(ReadRateSettings.SectionKey), s =>
+            {
+                _pipeline!.SetRates(s);
+                _nameWatcher.Every = TimeSpan.FromSeconds(s.NameCheck);
+            }), AppTheme.IsCompact))
         {
             Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
         };
@@ -805,6 +809,7 @@ public partial class App : Application
     /// <summary>Automatic character detection: looks at the name while detection is on and reads it when it changes.</summary>
     private void WatchCharacterName()
     {
+        _nameWatcher.Every = TimeSpan.FromSeconds(Settings!.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>().NameCheck);
         ApplyAutomaticDetection();
         _pipeline!.FrameCaptured += (_, captured) =>
         {

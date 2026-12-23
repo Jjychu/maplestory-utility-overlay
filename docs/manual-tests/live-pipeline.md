@@ -376,3 +376,4 @@ Needs two sizes: calibrate Fatal (or a summon) completely at one, then at the ot
 - [ ] Pick another character by hand, then change map and channel: the pick stays.
 - [ ] Open the chat box, watch a cutscene, visit the cash shop and walk around a bright map: nothing switches by itself (`log.txt` shows few "Automatic character detection" lines).
 - [ ] A character the app doesn't know: nothing happens and no window opens.
+- [ ] Detection > Screen Reading > "Name check every" at 5 s: a switch takes about 10 to 15 s; at 0.5 s about 1 to 2 s.

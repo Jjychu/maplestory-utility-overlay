@@ -6,7 +6,7 @@ namespace MapleOverlay.Vision.CharacterName;
 public sealed record NameChange(int ClientWidth, int ClientHeight, byte[] First, byte[] Second);
 
 /// <summary>
-/// Notices that the name in the status bar changed, without reading it: about once a second it looks for the pixels of
+/// Notices that the name in the status bar changed, without reading it: every <see cref="Every"/> it looks for the pixels of
 /// the name's colour in <see cref="CharacterNameReader.Region"/>. Only pixels seen in two looks running count, so the
 /// map moving behind the bar drops out. A change is handed out once it has held still, and then not again until the
 /// name differs from that one. A picture with hardly any such pixels (loading screen, cutscene, chat box over the
@@ -14,7 +14,16 @@ public sealed record NameChange(int ClientWidth, int ClientHeight, byte[] First,
 /// </summary>
 public sealed class CharacterNameWatcher
 {
-    public static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan DefaultEvery = TimeSpan.FromSeconds(1);
+
+    private long _everyTicks = DefaultEvery.Ticks;
+
+    /// <summary>The time between two looks. Set from any thread; it applies at the next frame.</summary>
+    public TimeSpan Every
+    {
+        get => TimeSpan.FromTicks(Interlocked.Read(ref _everyTicks));
+        set => Interlocked.Exchange(ref _everyTicks, value.Ticks);
+    }
 
     /// <summary>How long before an unreadable or doubtful name is read again, and how many times.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(10);
