@@ -74,6 +74,11 @@ public interface IAlertServices
 
     /// <summary>The glow style chosen for all skills.</summary>
     GlowStyle DefaultGlowStyle => GlowStyle.SoftGlow;
+
+    /// <summary>Opens the window that picks which effects the dropdowns offer.</summary>
+    void ManageEffects()
+    {
+    }
 }
 
 /// <summary>One of the glow settings for all skills.</summary>

@@ -71,6 +71,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
         BarHost.Content = _quickslots.CreateSetupView();
         ShowDefaultsCards();
+        ManageEffectsButton.Visibility = _alerts is null ? Visibility.Collapsed : Visibility.Visible;
         // The App's cards don't say when they change: look again after anything is used in them.
         foreach (var used in new[] { ButtonBase.ClickEvent, RangeBase.ValueChangedEvent, Selector.SelectionChangedEvent })
         {
@@ -181,6 +182,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
         ShowUndo();
     }
+
+    private void OnManageEffectsClick(object sender, RoutedEventArgs e) => _alerts?.ManageEffects();
 
     private void ShowDefaultsCards()
     {

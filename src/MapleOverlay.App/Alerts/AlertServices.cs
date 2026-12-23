@@ -83,6 +83,17 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => new ScreenGlowOptionsView(choice, recent, _screenEffectPresets);
 
+    public void ManageEffects()
+    {
+        var dialog = new EffectManagerDialog();
+        if (System.Windows.Application.Current?.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive) is { } owner)
+        {
+            dialog.Owner = owner;
+            dialog.WindowStartupLocation = System.Windows.WindowStartupLocation.CenterOwner;
+        }
+        dialog.ShowDialog();
+    }
+
     public object? CreateGlowPreview(IGlowPreviewChoice choice) => new GlowPreview(choice);
 
     private Func<GlowTuning>? _glowDefaults;

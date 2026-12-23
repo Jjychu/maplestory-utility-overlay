@@ -8,6 +8,7 @@ using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Settings;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Features.SkillNotifier;
 
@@ -436,6 +437,7 @@ internal sealed class GlowSettingsCard : AlertCard
         GlowStyleBox = Choice<GlowStyle>(
             GlowStyles.All.Select(s => new KeyValuePair<GlowStyle, string>(s.Style, s.Label)).ToList(),
             "How the glow around a ready skill's quickslot cell looks.");
+        EffectFilter.Attach(GlowStyleBox, item => item is KeyValuePair<GlowStyle, string> choice && HiddenEffects.IsHidden(choice.Key));
         GlowStyleBox.SelectionChanged += (_, _) => Save(s => s.GlowStyle = GlowStyleBox.SelectedValue is GlowStyle g ? g : s.GlowStyle);
 
         FlashMilliseconds = Slider(AlertSettings.GlowDurationStepMilliseconds, AlertSettings.MaxFlashMilliseconds, AlertSettings.GlowDurationStepMilliseconds, "How long a glow lasts.");

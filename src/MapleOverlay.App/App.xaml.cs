@@ -166,6 +166,7 @@ public partial class App : Application
             Environment.ProcessId,
             () => overlaySettings.Get<OverlaySettings>().HideWhenGameNotFocused,
             () => _overlay?.IsEditingLayout ?? false);
+        HiddenEffects.Use(Settings.Global(HiddenEffects.SectionKey));
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, layout, _overlayGate,
             Settings.Global(ScreenEffectPresets.SectionKey));
         alerts.EditLayoutRequested = StartEditLayout;
