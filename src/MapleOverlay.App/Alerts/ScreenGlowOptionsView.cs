@@ -353,7 +353,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _use.IsChecked = layer is not null;
         var needsFirst = _tab == 1 && LayerOf(0) is null;
         _use.IsEnabled = _second is not null && (layer is null ? !needsFirst : Active().Count > 1);
-        _use.ToolTip = _use.IsEnabled ? null : needsFirst ? "Use Layer 1 first." : "A screen glow has at least one layer.";
+        _use.ToolTip = _use.IsEnabled ? null : needsFirst ? "Use Layer 1 first." : "A screen effect has at least one layer.";
         _cost.Visibility = new[] { LayerOf(0), LayerOf(1) }.All(l => l is not null && (!ScreenGlowLimits.CanRepeat(l.Pattern) || l.Repeat))
             ? Visibility.Visible : Visibility.Collapsed;
         _use.Visibility = _second is null ? Visibility.Collapsed : Visibility.Visible;

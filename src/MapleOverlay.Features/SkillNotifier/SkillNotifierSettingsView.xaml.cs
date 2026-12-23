@@ -555,7 +555,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             _tabBaselines[_tab] = open.Clone();
         }
-        var tabName = _tab switch { "Banner" => "banner", "Sound" => "sound", "Glow" => "glow", _ => "screen glow" };
+        var tabName = _tab switch { "Banner" => "banner", "Sound" => "sound", "Glow" => "glow", _ => "screen effect" };
         // An ordinary skill's banner has nothing of its own to undo or reset.
         var hasOptions = !(_tab == "Banner" && _selected is { IsReadyCheck: false });
         if (LogicalTreeHelper.FindLogicalNode(detail, "ResetTabButton") is Button reset)
@@ -566,7 +566,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 "Banner" => "This skill's early warning times and countdown back to none",
                 "Sound" => "This skill's sound settings back to their starting values (the on/off box stays)",
                 "Glow" => "This skill's glow settings back to the glow defaults on the defaults page (the on/off box stays)",
-                _ => "This skill's screen glow settings back to the screen glow defaults on the defaults page (the on/off box stays)",
+                _ => "This skill's screen effect settings back to the screen effect defaults on the defaults page (the on/off box stays)",
             };
             reset.Visibility = hasOptions ? Visibility.Visible : Visibility.Collapsed;
         }

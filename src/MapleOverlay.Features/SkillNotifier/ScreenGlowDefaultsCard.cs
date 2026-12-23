@@ -32,8 +32,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private readonly RadioButton _skipsOnly = Segment("Skips only");
     private readonly CheckBox _inBurst = Chip("Burst");
     private readonly CheckBox _inMiniBurst = Chip("Mini burst");
-    private readonly Button _undo = new() { Content = "Undo screen glow", Margin = new Thickness(0, 0, 6, 0) };
-    private readonly Button _reset = new() { Content = "Reset screen glow" };
+    private readonly Button _undo = new() { Content = "Undo screen effect", Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _reset = new() { Content = "Reset screen effect" };
     private Values? _opened;
     private ScreenGlowOptions? _openedSecond;
 
@@ -58,7 +58,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         DockPanel.SetDock(test, Dock.Right);
         Header = new DockPanel
         {
-            Children = { test, new TextBlock { Text = "Screen Glow (Skills)", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _summary },
+            Children = { test, new TextBlock { Text = "Screen Effect (Skills)", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _summary },
         };
 
         var rows = new StackPanel();
@@ -89,12 +89,12 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         // As on a skill: limit the screen glow to the burst or the mini burst (either, if both are ticked).
         _inBurst.Click += (_, _) => _settings.ScreenGlowInBurst = _inBurst.IsChecked == true;
         _inMiniBurst.Click += (_, _) => _settings.ScreenGlowInMiniBurst = _inMiniBurst.IsChecked == true;
-        _inBurst.ToolTip = _inMiniBurst.ToolTip = "A new skill's screen glow goes off only while the burst or the mini burst is on (either, if both are ticked). Neither: always.";
+        _inBurst.ToolTip = _inMiniBurst.ToolTip = "A new skill's screen effect goes off only while the burst or the mini burst is on (either, if both are ticked). Neither: always.";
         rows.Children.Add(Row("Only during", new WrapPanel { Children = { _inBurst, _inMiniBurst } }, null, ScreenGlowSetting.During, applyToAll));
 
         _undo.ToolTip = "Back to how these were when you opened them. Skills you already have keep their own.";
         _undo.Click += (_, _) => Undo();
-        _reset.ToolTip = "Back to the starting screen glow settings. Skills you already have keep their own.";
+        _reset.ToolTip = "Back to the starting screen effect settings. Skills you already have keep their own.";
         _reset.Click += (_, _) => Reset();
         rows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { _undo, _reset } });
         Content = rows;

@@ -216,7 +216,7 @@ public sealed class BossBindSettingsView : UserControl
         AddTab(tabs, pages, "times", "Times", null, times, null);
         AddTab(tabs, pages, "banner", "Banner", "banner", bannerPage, on => _settings.ShowBanner = on);
         AddTab(tabs, pages, "sound", "Sound", "sound", soundPage, on => _settings.PlaySound = on);
-        AddTab(tabs, pages, "glow", "Screen glow", "glow", screenPage, on => _settings.ScreenGlow = on);
+        AddTab(tabs, pages, "glow", "Screen effect", "glow", screenPage, on => _settings.ScreenGlow = on);
         body.Children.Add(tabs);
         body.Children.Add(pages);
         ShowPage("times");

@@ -128,7 +128,7 @@
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}"
                                               VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Flash the edges of the whole game screen at each warning" />
-                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="summon-alert" Tag="Border" Content="Screen glow"
+                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="summon-alert" Tag="Border" Content="Screen effect"
                                                  Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
                                 </Grid>
                                 </StackPanel>
