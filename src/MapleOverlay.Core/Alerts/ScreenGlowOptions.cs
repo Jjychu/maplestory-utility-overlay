@@ -199,7 +199,7 @@ public static class ScreenGlowLimits
     /// <paramref name="primary"/> with <paramref name="second"/> and its third layer shown along with it, those that are
     /// switched on (<see cref="ExtraLayers"/>), each hung on the one before. Each lasts its own max duration, moved by
     /// whatever <paramref name="primaryLength"/> is beyond the first's (an early warning that goes on into the ready
-    /// alert). Only one edge tint: an effect leaves its own out beside a frame, a plain glow or an earlier effect.
+    /// alert).
     /// </summary>
     public static ScreenGlowLook Combine(ScreenGlowLook primary, int primaryMilliseconds, TimeSpan primaryLength, ScreenGlowOptions? second)
     {
@@ -208,25 +208,17 @@ public static class ScreenGlowLimits
         {
             return primary;
         }
-        var hasFrame = IsFrame(primary.Pattern) || extras.Any(l => IsFrame(l.Pattern));
-        var tinted = !IsFrame(primary.Pattern); // an earlier effect has the tint
-        var bare = new List<bool>();
-        foreach (var layer in extras)
-        {
-            bare.Add(!IsFrame(layer.Pattern) && (hasFrame || tinted));
-            tinted |= !IsFrame(layer.Pattern);
-        }
         ScreenGlowSecond? next = null;
         var shortest = TimeSpan.FromMilliseconds(MinMilliseconds);
         for (var i = extras.Count - 1; i >= 0; i--)
         {
             var layer = extras[i];
             var length = primaryLength + TimeSpan.FromMilliseconds(layer.Milliseconds - primaryMilliseconds);
-            var look = LookOf(layer) with { Hold = primary.Hold, Bare = bare[i], Second = next };
+            var look = LookOf(layer) with { Hold = primary.Hold, Second = next };
             next = new ScreenGlowSecond(
                 AlertColor.ParseOr(layer.GlowColor, AlertColor.DefaultGlow), layer.Intensity, length > shortest ? length : shortest, look);
         }
-        return primary with { Bare = !IsFrame(primary.Pattern) && hasFrame, Second = next };
+        return primary with { Second = next };
     }
 
     /// <summary>The look to hand the flash service for <paramref name="choice"/>, with its second layer.</summary>

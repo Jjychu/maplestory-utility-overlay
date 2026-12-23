@@ -94,7 +94,6 @@ internal static partial class Sketches
 
     private static void BranchScreen(DrawingContext y, double h, double p, Paint c)
     {
-        Wash(y, h, c, 0.7 * Ease(p * 2));
         const double seed = 12, step = 21, reach = 84, sway = 13, swayRate = 0.016;
         double x0 = 12, y0 = 12, w = ScreenWidth - 24, height = h - 24;
         var r = Rng((int)seed);
@@ -188,7 +187,6 @@ internal static partial class Sketches
     {
         const double w = ScreenWidth;
         const int count = 150;
-        Wash(y, h, c, 0.75 * Ease(p * 2));
         for (var v = 0; v < 3; v++)
         {
             for (var q = 0; q < 4; q++)
@@ -227,7 +225,6 @@ internal static partial class Sketches
     private static void BambooScreen(DrawingContext y, double h, double p, Paint c)
     {
         const double w = ScreenWidth;
-        Wash(y, h, c, 0.65 * Ease(p * 2));
 
         void Leaf(double a, double b, double g, double l, Color color)
         {
@@ -292,7 +289,6 @@ internal static partial class Sketches
     private static void DecoScreen(DrawingContext y, double h, double p, Paint c)
     {
         const double w = ScreenWidth;
-        Wash(y, h, c, 0.55 * Ease(p * 2));
         var e = Ease(p * 1.3);
         Pen Gold(double width, double light, double a = 1) => Line(c[a, light], width, PenLineCap.Round);
         static Geometry QuarterArc(double r, bool filled) => Shape(g =>
@@ -500,7 +496,6 @@ internal static partial class Sketches
     {
         const double cycle = 2.4;
         var now = t + 0.02;
-        Wash(x, h, c, 0.5 + 0.3 * Math.Exp(-Wrap(now, cycle) * 1.6));
         for (var n = (int)Math.Max(0, Math.Floor(now / cycle) - 1); n * cycle <= now; n++) // each round: twelve slashes, 0.09 s apart
         {
             var r = Rng(n * 31 + 8);
@@ -515,7 +510,6 @@ internal static partial class Sketches
 
     private static void BurstScreen(DrawingContext x, double h, double t, Paint c)
     {
-        Wash(x, h, c, 0.4 + 0.35 * Math.Exp(-Wrap(t, 3) * 1.6));
         Rounds(t, 3, 2.1, (n, now, r) =>
         {
             for (var i = 0; i < Burst6.Length; i++)
@@ -528,7 +522,6 @@ internal static partial class Sketches
 
     private static void RendScreen(DrawingContext x, double h, double t, Paint c)
     {
-        Wash(x, h, c, 0.4 + 0.4 * Math.Exp(-Wrap(t, 1.9) * 1.8));
         Rounds(t, 1.9, 1.9, (n, now, r) => ChaosSlash(
             x, ScreenWidth / 2 + (r() - 0.5) * 120, h / 2 + (r() - 0.5) * 60,
             (n % 2 != 0 ? 1 : -1) * (0.44 + r() * 0.14) + (n % 4 > 1 ? Math.PI : 0), 1420, 215, now * 0.8, n + 1, c));
@@ -587,7 +580,6 @@ internal static partial class Sketches
     private static void RavenScreen(DrawingContext x, double h, double t, Paint c)
     {
         const double w = ScreenWidth;
-        Wash(x, h, c, 0.65);
         for (var i = 0; i < 22; i++)
         {
             var r = Rng(i * 23 + 4);
@@ -614,7 +606,6 @@ internal static partial class Sketches
     private static void DustScreen(DrawingContext x, double h, double t, Paint c)
     {
         const double w = ScreenWidth;
-        Wash(x, h, c, 0.5);
         var speck = Brush(c[0.8, 0.6]);
         for (var i = 0; i < 170; i++)
         {

@@ -15,23 +15,12 @@ public class SecondGlowTests
         new() { Enabled = true, Pattern = pattern, Milliseconds = milliseconds };
 
     [Fact]
-    public void A_frame_and_an_effect_combine_and_the_effect_loses_its_tint()
+    public void A_frame_and_an_effect_combine()
     {
         var look = ScreenGlowLimits.Combine(new ScreenGlowLook(ScreenGlowPattern.Edges, Hold: true), 2000, Two, Second(ScreenGlowPattern.Rain));
 
-        Assert.False(look.Bare);
-        Assert.True(look.Second!.Look.Bare);
-        Assert.True(look.Second.Look.Hold);
+        Assert.True(look.Second!.Look.Hold);
         Assert.Equal(TimeSpan.FromSeconds(3), look.Second.Length);
-    }
-
-    [Fact]
-    public void Two_of_a_kind_combine_and_only_one_keeps_an_edge_tint()
-    {
-        var look = ScreenGlowLimits.Combine(new ScreenGlowLook(ScreenGlowPattern.Rain), 2000, Two, Second(ScreenGlowPattern.Embers));
-
-        Assert.False(look.Bare);
-        Assert.True(look.Second!.Look.Bare);
     }
 
     [Fact]
@@ -69,14 +58,6 @@ public class SecondGlowTests
 
         Assert.Equal(options.Signature(), loaded.Signature());
         Assert.Equal(options.Signature(), options.Clone().Signature());
-    }
-
-    [Fact]
-    public void An_effect_shown_bare_has_no_tint_of_its_own()
-    {
-        StaThread.Run(() => Assert.Equal(
-            ScreenBorder.Build(AlertColor.DefaultGlow, ScreenGlowPattern.Rain).Children.Count - 1,
-            ScreenBorder.Build(AlertColor.DefaultGlow, ScreenGlowPattern.Rain, bare: true).Children.Count));
     }
 
     [Theory]

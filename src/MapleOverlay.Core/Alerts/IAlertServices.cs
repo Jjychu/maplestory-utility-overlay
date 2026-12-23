@@ -151,10 +151,10 @@ public enum ScreenGlowPattern
     /// <summary>Slow colour bands drifting along the top and bottom edges, the hue shifting either side of the chosen colour. Added last so saved numbers keep their meaning.</summary>
     Aurora,
 
-    /// <summary>Stars twinkling in the border band over a faint edge wash. Added last so saved numbers keep their meaning.</summary>
+    /// <summary>Stars twinkling in the border band. Added last so saved numbers keep their meaning.</summary>
     SparkleEdge,
 
-    /// <summary>A bright band sweeping down the whole screen, over a faint edge wash. Added last so saved numbers keep their meaning.</summary>
+    /// <summary>A bright band sweeping down the whole screen. Added last so saved numbers keep their meaning.</summary>
     Scanline,
 
     // Number 9 was Searchlights and 10 was Petal drift (sides), since removed; they stay unused (a saved one loads as Edges).
@@ -293,7 +293,7 @@ public static class ScreenGlowMotions
 /// <param name="RampMilliseconds">For the ramp motions: how long the climb to full strength (or the drop from it) takes; unset, it runs over the whole glow.</param>
 /// <param name="Speed">How fast the repeating motions go, as a multiple of their normal speed (1 is normal); the glow's length and fade are unaffected.</param>
 /// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, bool Bare = false, int? FadeInMilliseconds = null, double PatternSpeed = 1, int Corners = (int)ScreenCorners.All, int? SizePercent = null, int Sides = (int)ScreenSides.All);
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, int? FadeInMilliseconds = null, double PatternSpeed = 1, int Corners = (int)ScreenCorners.All, int? SizePercent = null, int Sides = (int)ScreenSides.All);
 
 /// <summary>The second layer of a screen glow, shown along with the first (<see cref="ScreenGlowLimits.Combine"/>).</summary>
 public sealed record ScreenGlowSecond(AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look);

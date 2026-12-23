@@ -44,7 +44,7 @@ internal static partial class Sketches
         _ => null,
     };
 
-    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, bool bare = false, double speed = 1, int shownCorners = (int)ScreenCorners.All)
+    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, double speed = 1, int shownCorners = (int)ScreenCorners.All)
     {
         var c = new Paint(color.R, color.G, color.B);
         var settle = SettleSeconds(pattern);
@@ -75,9 +75,7 @@ internal static partial class Sketches
             {
                 var k = size.Width / ScreenWidth;
                 x.PushTransform(new ScaleTransform(k, k));
-                _bare = bare;
                 draw(x, size.Height / k, t);
-                _bare = false;
                 x.Pop();
             },
             settle, repeat, frameRate: pattern == ScreenGlowPattern.SpeedLines ? 12 : ScreenBorder.FrameRate, speed: speed);
@@ -173,30 +171,6 @@ internal static partial class Sketches
         return (x0, y0 + h - d, -Tau / 4);
     }
 
-    /// <summary>Set while a look without its own edge tint is drawn (an effect shown with a frame); drawing is all on the UI thread.</summary>
-    private static bool _bare;
-
-    /// <summary>A soft wash of the colour in from all four edges.</summary>
-    private static void Wash(DrawingContext x, double h, Paint c, double a, double depth = 0.13)
-    {
-        const double w = ScreenWidth;
-        var d = h * depth;
-        if (a <= 0 || _bare) return;
-        foreach (var (from, to, area) in new[]
-        {
-            (new Point(0, 0), new Point(0, d), new Rect(0, 0, w, d)), (new Point(0, h), new Point(0, h - d), new Rect(0, h - d, w, d)),
-            (new Point(0, 0), new Point(d, 0), new Rect(0, 0, d, h)), (new Point(w, 0), new Point(w - d, 0), new Rect(w - d, 0, d, h)),
-        })
-        {
-            var fill = new LinearGradientBrush
-            {
-                MappingMode = BrushMappingMode.Absolute, StartPoint = from, EndPoint = to,
-                GradientStops = [new(c[a], 0), new(c[a * 0.3], 0.4), new(c[0], 1)],
-            };
-            x.DrawRectangle(fill, null, area);
-        }
-    }
-
     private static Geometry Cell(double s) => new RectangleGeometry(new Rect(0, 0, s, s), s * 0.1, s * 0.1);
 
     /// <summary>Keeps what follows off the icon itself; undone with one Pop.</summary>
@@ -249,7 +223,6 @@ internal static partial class Sketches
     {
         const double w = ScreenWidth;
         p = Clamp(p);
-        Wash(x, h, c, 0.75 * p);
         (double, double, double, double, double)[] cuts =
         [
             (-20, 46, w + 20, 14, 20), (w - 40, -20, w - 14, h + 20, 20), (w + 20, h - 40, -20, h - 10, 20), (38, h + 20, 12, -20, 20),
@@ -292,7 +265,6 @@ internal static partial class Sketches
     private static void FlurryScreen(DrawingContext x, double h, double t, Paint c)
     {
         const double w = ScreenWidth, rate = 7.5;
-        Wash(x, h, c, 0.7);
         for (var j = 0; j < 7; j++)
         {
             var i = (int)Math.Floor(t * rate) - j;
@@ -387,14 +359,12 @@ internal static partial class Sketches
     private static void ConstellationScreen(DrawingContext x, double h, double p, Paint c)
     {
         p = Clamp(p);
-        Wash(x, h, c, 0.8 * Clamp(p * 2));
         StarMap(x, ScreenStars(h), p, 2, c);
     }
 
     /// <summary>The constellation that keeps moving: the stars drift and twinkle, and a brighter patch travels round the chain.</summary>
     private static void DriftScreen(DrawingContext x, double h, double t, Paint c)
     {
-        Wash(x, h, c, 0.8 * Clamp(t / 0.45));
         var stars = ScreenStars(h);
         var n = stars.Count;
         var head = t * 14 % n;
@@ -444,7 +414,6 @@ internal static partial class Sketches
     private static void BloomScreen(DrawingContext x, double h, double t, Paint c, int shownCorners)
     {
         const double w = ScreenWidth;
-        Wash(x, h, c, 0.6);
         var open = Ease(t / 0.7) * (1 + 0.05 * Math.Sin(t * 2.4));
         var corners = new[] { (0.0, 0.0), (w, 0.0), (w, h), (0.0, h) };
         for (var k = 0; k < 4; k++)
@@ -543,7 +512,6 @@ internal static partial class Sketches
         var veil = new Veil(c);
         return (x, h, t) =>
         {
-            Wash(x, h, c, 0.3, 0.12);
             var gust = 0.8 + 0.2 * Math.Sin(t * 1.3);
             veil.Draw(x, h, (a, b) =>
             {
@@ -569,7 +537,6 @@ internal static partial class Sketches
         var veil = new Veil(c);
         return (x, h, t) =>
         {
-            Wash(x, h, c, 0.35);
             veil.Draw(x, h, (a, b) =>
             {
                 var d = EdgeOf(a, b, h);
@@ -586,7 +553,6 @@ internal static partial class Sketches
 
     private static void PetalGustScreen(DrawingContext x, double h, double t, Paint c)
     {
-        Wash(x, h, c, 0.6);
         var petal = Shape(g =>
         {
             g.BeginFigure(new Point(0, 1), isFilled: true, isClosed: true);
@@ -619,7 +585,6 @@ internal static partial class Sketches
     private static void SpeedScreen(DrawingContext x, double h, double t, Paint c)
     {
         const double w = ScreenWidth;
-        Wash(x, h, c, 0.55);
         var r = Rng((int)Math.Floor(t * 12) * 91 + 3);
         for (var i = 0; i < 130; i++)
         {
