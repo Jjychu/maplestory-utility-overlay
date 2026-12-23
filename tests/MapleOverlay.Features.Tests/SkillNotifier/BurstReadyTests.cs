@@ -631,6 +631,46 @@ public class BurstReadyTests
         Assert.False(_alerts.BorderLooks[1].KeepIfShowing);
     }
 
+    [Theory]
+    [InlineData("used")]
+    [InlineData("detection paused")]
+    [InlineData("module stopped")]
+    [InlineData("fight ended")]
+    public void An_early_screen_glow_that_does_not_carry_over_is_stopped_like_any_other(string how)
+    {
+        Mini.Enabled = true;
+        Mini.Slot = new QuickslotSlot(0, 6);
+        Mini.BorderGlow = true;
+        Mini.BorderLeadSeconds = 5;
+        _module.Settings.BurstOnlyInBossFights = how == "fight ended";
+        if (how == "fight ended")
+        {
+            Publish(new BossFightStarted(_clock.Now));
+        }
+        Assert.Equal(ReadyWithEarly.Replace, Mini.BorderWithEarly); // the default
+        Cooldown(Mini, 5);
+        Assert.Single(_alerts.Borders);
+        Assert.Equal(0, _alerts.CancelledBorders);
+
+        switch (how)
+        {
+            case "used":
+                Publish(new SkillUsed(Mini.Id, _clock.Now));
+                break;
+            case "detection paused":
+                Publish(new DetectionPaused(_clock.Now));
+                break;
+            case "module stopped":
+                _module.Stop();
+                break;
+            default:
+                Publish(new BossFightEnded(_clock.Now));
+                break;
+        }
+
+        Assert.Equal(1, _alerts.CancelledBorders);
+    }
+
     [Fact]
     public void The_early_warning_uses_its_own_look_and_the_ready_alert_its_own()
     {

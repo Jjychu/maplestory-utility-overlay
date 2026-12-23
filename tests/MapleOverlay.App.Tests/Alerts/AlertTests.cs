@@ -1,4 +1,6 @@
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.Core.Alerts;
@@ -556,6 +558,14 @@ public class SoundServiceTests
 
         public void PlayDefault(double volume) => Calls.Add($"default {volume:0.###}");
 
+        public void PlayTick(double volume) => Calls.Add($"tick {volume:0.###}");
+
+        public void PlayTickFile(string path, double volume)
+        {
+            PlayFile(path, volume);
+            Calls[^1] = "tick " + Calls[^1];
+        }
+
         public void PlayFile(string path, double volume)
         {
             if (FailFile)
@@ -603,11 +613,93 @@ public class SoundServiceTests
     }
 
     [Fact]
+    public void A_countdown_tick_keeps_to_its_own_players()
+    {
+        var (service, backend) = Make();
+        service.PlayTick(volume: 1);
+        service.PlayTick("tick.wav", 1);
+        backend.FailFile = true;
+        service.PlayTick("bad.mp3", 1);
+        Assert.Equal(["tick 1", "tick file tick.wav 1", "tick 1"], backend.Calls);
+    }
+
+    [Fact]
     public void Silent_volume_plays_nothing()
     {
         var (service, backend) = Make();
         service.Play(volume: 0);
         Assert.Empty(backend.Calls);
+    }
+}
+
+public class SystemSoundBackendTests
+{
+    private sealed class Playing(string what, List<string> stopped) : IDisposable
+    {
+        public void Dispose() => stopped.Add(what);
+    }
+
+    private readonly List<string> _started = [];
+    private readonly List<string> _stopped = [];
+    private readonly List<Action<Exception?>> _fileFailures = [];
+    private readonly SystemSoundBackend _backend;
+
+    public SystemSoundBackendTests()
+    {
+        var chime = DefaultSound.CreateWav(1);
+        var tick = DefaultSound.CreateTickWav(1);
+        _backend = new SystemSoundBackend(
+            wav => Start(wav.SequenceEqual(chime) ? "chime" : wav.SequenceEqual(tick) ? "tick" : "?"),
+            (path, _, failed) =>
+            {
+                _fileFailures.Add(failed);
+                return Start(path);
+            });
+    }
+
+    private Playing Start(string what)
+    {
+        _started.Add(what);
+        return new Playing(what, _stopped);
+    }
+
+    [Fact]
+    public void Ticks_and_alerts_do_not_stop_each_other()
+    {
+        _backend.PlayDefault(1);
+        _backend.PlayTick(1);
+        _backend.PlayFile("alert.mp3", 1);
+        _backend.PlayTickFile("tick.mp3", 1);
+
+        Assert.Equal(["chime", "tick", "alert.mp3", "tick.mp3"], _started);
+        Assert.Empty(_stopped);
+    }
+
+    [Fact]
+    public void A_new_sound_stops_and_closes_the_one_of_its_own_kind()
+    {
+        _backend.PlayDefault(1);
+        _backend.PlayTick(1);
+        _backend.PlayFile("alert.mp3", 1);
+        _backend.PlayTickFile("tick.mp3", 1);
+
+        _backend.PlayDefault(1);
+        _backend.PlayTick(1);
+        _backend.PlayFile("alert2.mp3", 1);
+        _backend.PlayTickFile("tick2.mp3", 1);
+
+        Assert.Equal(["chime", "tick", "alert.mp3", "tick.mp3"], _stopped);
+    }
+
+    [Fact]
+    public void A_file_that_will_not_decode_falls_back_to_the_built_in_sound_of_its_kind()
+    {
+        _backend.PlayTickFile("bad-tick.mp3", 1);
+        _fileFailures[0](new InvalidOperationException("cannot decode"));
+        _backend.PlayFile("bad-alert.mp3", 1);
+        _fileFailures[1](null);
+
+        Assert.Equal(["bad-tick.mp3", "tick", "bad-alert.mp3", "chime"], _started);
     }
 }
 
@@ -824,6 +916,44 @@ public class GlowAnimationLifetimeTests
             Assert.False(AlertAnimations.AnyAnimated(window.Content as System.Windows.DependencyObject));
         });
     }
+
+    [Fact]
+    public void Radiates_opening_is_capped_at_30_a_second_and_still_ends_as_it_should() => StaThread.Run(() =>
+    {
+        var glow = GlowLayout.For(Area, Cell, GlowStyle.Radiate)!.Value;
+        var canvas = Assert.IsType<Canvas>(GlowVisuals.BuildRadiate(new AlertColor(0xA0, 0x60, 0xFF), glow, Cell, 1.25));
+        var flash = Assert.Single(canvas.Children.OfType<Border>(), b => b.Background == Brushes.White);
+        var tint = Assert.IsType<RadialGradientBrush>(Assert.Single(canvas.Children.OfType<Border>(), b => b != flash).Background);
+        var rim = canvas.Children.OfType<Image>().Last();
+        int flashes = 0, tints = 0;
+        double flashSeen = -1, tintSeen = -1;
+        EventHandler count = (_, _) =>
+        {
+            flashes += flash.Opacity == flashSeen ? 0 : 1;
+            tints += tint.GradientStops[1].Offset == tintSeen ? 0 : 1;
+            (flashSeen, tintSeen) = (flash.Opacity, tint.GradientStops[1].Offset);
+        };
+        var window = new AlertWindow { Content = canvas };
+        window.PlaceInPixels(new PixelRect(-4000, -4000, 200, 200));
+        window.Show();
+        CompositionTarget.Rendering += count;
+        var done = new DispatcherFrame();
+        var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(1100) };
+        timer.Tick += (_, _) => done.Continue = false;
+        timer.Start();
+
+        Dispatcher.PushFrame(done);
+
+        CompositionTarget.Rendering -= count;
+        timer.Stop();
+        Assert.InRange(flashes, 2, 10); // 0.22 s: 7 at 30 a second, 13 at 60, 36 at 164
+        Assert.InRange(tints, 3, 26); // 0.7 s: 21 at 30 a second, 42 at 60, 115 at 164
+        Assert.Equal(0, flash.Opacity);
+        Assert.Equal(1, rim.Opacity);
+        Assert.Equal(1, tint.GradientStops[0].Offset);
+        Assert.Equal(1.3, tint.GradientStops[1].Offset);
+        window.Close();
+    });
 
     [Theory]
     [InlineData(GlowStyle.Orbit)]

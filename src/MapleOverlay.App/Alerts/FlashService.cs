@@ -17,7 +17,11 @@ namespace MapleOverlay.App.Alerts;
 /// <param name="Bounds">The glow window: the target box grown by <paramref name="Spread"/> on every side, on screen.</param>
 /// <param name="Spread">How far the glow reaches outside the target box.</param>
 /// <param name="Ring">Thickness of the solid coloured ring hugging the target box.</param>
-internal readonly record struct GlowGeometry(PixelRect Bounds, int Spread, int Ring);
+internal readonly record struct GlowGeometry(PixelRect Bounds, int Spread, int Ring)
+{
+    /// <summary>How many real pixels there are to one of these: 1, except in a preview that is itself scaled with the display.</summary>
+    public double Detail { get; init; } = 1;
+}
 
 /// <summary>Works out the glow around a box (pure arithmetic, so it is testable without windows).</summary>
 internal static class GlowLayout
@@ -85,11 +89,14 @@ internal readonly record struct GlowTimeline(TimeSpan FadeInEnd, TimeSpan FadeOu
     }
 }
 
+/// <summary>How many windows and entries <see cref="FlashService"/> holds (<see cref="FlashService.Holdings"/>).</summary>
+internal readonly record struct FlashHoldings(int Glows, int Tagged, int LayeredSkills, int LayeredGlows, int ScreenGlows, int Followers);
+
 /// <summary>
 /// A coloured glow around a box of the game's client area (a watched skill's quickslot cell), like the Kanna skip
 /// effect: a ring hugging the box with a soft halo that fades in quickly, lingers at the configured strength for
 /// most of the configured length, then fades out (<see cref="GlowTimeline"/>). Each glow is its own click-through,
-/// never-activated window; a new glow on the same box (the same skill ready again) replaces and restarts it instead
+/// never-activated window (<see cref="IGlowWindow"/>: a still picture where the look allows it, which costs next to nothing to fade); a new glow on the same box (the same skill ready again) replaces and restarts it instead
 /// of stacking, while glows on other boxes stay. Calls from other threads are marshalled to the UI thread. When the
 /// game loses focus every glow fades out like a cancelled one, and a glow asked for while it is unfocused gets the
 /// Alerts page's length (<see cref="GlowFocusGuard"/>).
@@ -105,15 +112,15 @@ internal sealed class FlashService : IFlashService
     /// <summary>How quickly banners fade when the game loses focus (<see cref="BannerService.FocusLossFadeTime"/>).</summary>
     public static readonly TimeSpan CancelFade = TimeSpan.FromMilliseconds(150);
 
-    private readonly Dictionary<ClientRect, AlertWindow> _windows = [];
+    private readonly Dictionary<ClientRect, IGlowWindow> _windows = [];
     /// <summary>Every screen glow showing: one, or more when a glow is layered over another.</summary>
-    private readonly List<AlertWindow> _borders = [];
+    private readonly List<IGlowWindow> _borders = [];
 
     /// <summary>Glows layered over a skill's glow, by skill: ended with it.</summary>
-    private readonly Dictionary<string, List<AlertWindow>> _layered = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<IGlowWindow>> _layered = new(StringComparer.Ordinal);
     /// <summary>How to place each showing glow window against the game's current area, so they follow it when it moves.</summary>
-    private readonly Dictionary<AlertWindow, Func<PixelRect, PixelRect?>> _followers = [];
-    private readonly Dictionary<string, (ClientRect Target, AlertWindow Window)> _tagged = new(StringComparer.Ordinal);
+    private readonly Dictionary<IGlowWindow, Func<PixelRect, PixelRect?>> _followers = [];
+    private readonly Dictionary<string, (ClientRect Target, IGlowWindow Window)> _tagged = new(StringComparer.Ordinal);
     private readonly ISettingsSection settings;
     private readonly Func<PixelRect> area;
     private readonly Dispatcher dispatcher;
@@ -137,6 +144,10 @@ internal sealed class FlashService : IFlashService
             }
         }));
     }
+
+    /// <summary>What the service still holds on to, for tests: all zero once every glow and screen glow has closed.</summary>
+    internal FlashHoldings Holdings => new(
+        _windows.Count, _tagged.Count, _layered.Count, _layered.Values.Sum(l => l.Count), _borders.Count, _followers.Count);
 
     /// <summary>Shortest and longest glow a caller can ask for (<c>length</c>); the Alerts page's length is clamped by its own settings.</summary>
     public static readonly TimeSpan MinLength = TimeSpan.FromMilliseconds(100);
@@ -273,16 +284,44 @@ internal sealed class FlashService : IFlashService
             }
             foreach (var (window, place) in _followers.ToList())
             {
-                if (!window.IsVisible)
-                {
-                    _followers.Remove(window);
-                }
-                else if (place(bounds) is { } rect)
+                if (place(bounds) is { } rect)
                 {
                     window.PlaceInPixels(rect);
                 }
             }
         });
+    }
+
+    /// <summary>
+    /// Has the glow window follow the game's area while it is open, and drops everything held for it when it closes,
+    /// however it was closed (ran out, stopped, replaced).
+    /// </summary>
+    private void Track(IGlowWindow window, Func<PixelRect, PixelRect?> place)
+    {
+        _followers[window] = place;
+        window.Closed += (_, _) => Forget(window);
+    }
+
+    private void Forget(IGlowWindow window)
+    {
+        _followers.Remove(window);
+        _borders.Remove(window);
+        foreach (var target in _windows.Where(p => ReferenceEquals(p.Value, window)).Select(p => p.Key).ToList())
+        {
+            _windows.Remove(target);
+        }
+        foreach (var skill in _tagged.Where(p => ReferenceEquals(p.Value.Window, window)).Select(p => p.Key).ToList())
+        {
+            _tagged.Remove(skill);
+        }
+        foreach (var (skill, extra) in _layered.ToList())
+        {
+            extra.Remove(window);
+            if (extra.Count == 0)
+            {
+                _layered.Remove(skill);
+            }
+        }
     }
 
     private void FlashBorderCore(AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
@@ -293,29 +332,20 @@ internal sealed class FlashService : IFlashService
         }
         if (!look.Layer)
         {
-            foreach (var old in _borders)
+            foreach (var old in _borders.ToList())
             {
                 old.Close();
             }
-            _borders.Clear();
         }
         var bounds = area();
         if (bounds.IsEmpty)
         {
             return;
         }
-        var root = ScreenBorder.Build(color, look.Pattern);
-        root.Opacity = 0;
-        var window = new AlertWindow { Content = root };
-        window.PlaceInPixels(bounds);
-        window.Show();
-        window.PlaceInPixels(bounds); // again after Show, in case the DPI change resized it
+        // Its own fade is how fast it goes if the skill is used.
+        var window = Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern), look.FadeMilliseconds);
         _borders.Add(window);
-        if (look.FadeMilliseconds is { } ownFade)
-        {
-            window.Tag = ownFade; // how fast it fades if the skill is used
-        }
-        _followers[window] = b => b;
+        Track(window, b => b);
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);
         animation.Completed += (_, _) =>
         {
@@ -324,7 +354,7 @@ internal sealed class FlashService : IFlashService
                 window.Close();
             }
         };
-        root.BeginAnimation(UIElement.OpacityProperty, animation);
+        window.Fade(animation);
     }
 
     private void CancelBorderCore()
@@ -339,17 +369,17 @@ internal sealed class FlashService : IFlashService
 
     /// <summary>
     /// Fades the glow tagged <paramref name="skillId"/> out over <see cref="GlowCancelFade"/> from wherever it is, then
-    /// closes it. It leaves the box's slot at once, so a new glow there isn't affected.
+    /// closes it. It leaves the box's slot at once, so a new glow there isn't affected. The glows layered over it end
+    /// too, also when it has already gone itself (ran out, or another skill took the box).
     /// </summary>
     private void CancelCore(string skillId)
     {
-        if (!_tagged.Remove(skillId, out var tagged)
-            || !_windows.TryGetValue(tagged.Target, out var shown) || !ReferenceEquals(shown, tagged.Window))
+        if (_tagged.Remove(skillId, out var tagged)
+            && _windows.TryGetValue(tagged.Target, out var shown) && ReferenceEquals(shown, tagged.Window))
         {
-            return;
+            _windows.Remove(tagged.Target);
+            FadeAndClose(tagged.Window);
         }
-        _windows.Remove(tagged.Target);
-        FadeAndClose(tagged.Window);
         EndLayered(skillId);
     }
 
@@ -382,18 +412,52 @@ internal sealed class FlashService : IFlashService
         CancelBorderCore();
     }
 
-    private void FadeAndClose(AlertWindow window)
+    private void FadeAndClose(IGlowWindow window)
     {
         // A glow with its own settings carries its fade; the others follow the current setting.
-        var duration = window.Tag is int own ? TimeSpan.FromMilliseconds(own) : GlowCancelFade(settings.Get<AlertSettings>());
-        if (window.Content is not UIElement root || duration <= TimeSpan.Zero)
+        var duration = window.StopFadeMilliseconds is { } own ? TimeSpan.FromMilliseconds(own) : GlowCancelFade(settings.Get<AlertSettings>());
+        if (duration <= TimeSpan.Zero)
         {
             window.Close();
             return;
         }
         var fade = new DoubleAnimation { To = 0, Duration = duration };
         fade.Completed += (_, _) => window.Close();
-        root.BeginAnimation(UIElement.OpacityProperty, fade);
+        window.Fade(fade);
+    }
+
+    /// <summary>
+    /// Opens a glow's window at <paramref name="bounds"/>, not to be seen until <see cref="IGlowWindow.Fade"/> brings it up.
+    /// A <paramref name="still"/> look (nothing in it moves) becomes a <see cref="StillGlowWindow"/>; if Windows won't
+    /// take its picture, and for all other looks, WPF draws it.
+    /// </summary>
+    /// <param name="build">Makes the look, for a screen of this many pixels per unit.</param>
+    private static IGlowWindow Open(PixelRect bounds, bool still, Func<double, FrameworkElement> build, int? stopFade)
+    {
+        var start = PerfProbe.Start();
+        if (still)
+        {
+            try
+            {
+                var picture = new StillGlowWindow(bounds, build) { StopFadeMilliseconds = stopFade };
+                PerfProbe.Stop("glow.window-create-show", start);
+                return picture;
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"A glow could not be shown as a picture, so WPF draws it: {ex.Message}");
+            }
+        }
+        var root = new Grid { Opacity = 0 };
+        var window = new LiveGlowWindow { Content = root, StopFadeMilliseconds = stopFade };
+        window.PlaceInPixels(bounds);
+        window.Show();
+        window.PlaceInPixels(bounds); // again after Show, in case the DPI change resized it
+        PerfProbe.Stop("glow.window-create-show", start);
+        var visualStart = PerfProbe.Start();
+        root.Children.Add(build(window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1));
+        PerfProbe.Stop("glow.build-visual", visualStart);
+        return window;
     }
 
     /// <summary>The glow's total length: the caller's (clamped to <see cref="MinLength"/>-<see cref="MaxLength"/>), else the Alerts page's.</summary>
@@ -423,14 +487,9 @@ internal sealed class FlashService : IFlashService
             return;
         }
 
-        var windowStart = PerfProbe.Start();
-        var root = new Grid { Opacity = 0 };
-        var window = new AlertWindow { Content = root, Tag = tuning?.StopFadeMilliseconds };
-        window.PlaceInPixels(glow.Bounds);
-        window.Show();
-        window.PlaceInPixels(glow.Bounds); // again after Show, in case the DPI change resized it
-        PerfProbe.Stop("glow.window-create-show", windowStart);
-        _followers[window] = b => GlowLayout.For(b, target, style)?.Bounds;
+        var speed = (tuning?.SpeedPercent ?? current.GlowSpeedPercent) / 100.0;
+        var window = Open(glow.Bounds, IsStill(style), scale => BuildVisual(style, color, glow, target, scale, speed), tuning?.StopFadeMilliseconds);
+        Track(window, b => GlowLayout.For(b, target, style)?.Bounds);
         if (layered && skillId is not null)
         {
             if (!_layered.TryGetValue(skillId, out var extra))
@@ -447,11 +506,6 @@ internal sealed class FlashService : IFlashService
                 _tagged[skillId] = (target, window);
             }
         }
-
-        var scale = window.PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
-        var visualStart = PerfProbe.Start();
-        root.Children.Add(BuildVisual(style, color, glow, target, scale, (tuning?.SpeedPercent ?? current.GlowSpeedPercent) / 100.0));
-        PerfProbe.Stop("glow.build-visual", visualStart);
 
         var intensity = tuning?.Intensity ?? current.FlashIntensity;
         // Unfocused (another app in front): the normal fixed length, so an "until used" glow can't linger over it.
@@ -481,11 +535,14 @@ internal sealed class FlashService : IFlashService
                 _tagged.Remove(skillId);
             }
         };
-        root.BeginAnimation(UIElement.OpacityProperty, animation);
+        window.Fade(animation);
     }
 
+    /// <summary>Whether nothing in <paramref name="style"/> moves, so it is one picture for as long as it is up.</summary>
+    internal static bool IsStill(GlowStyle style) => style == GlowStyle.SoftGlow;
+
     /// <summary>One glow's look in <paramref name="style"/>, without its fade; also the settings card's preview.</summary>
-    internal static UIElement BuildVisual(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1) => style switch
+    internal static FrameworkElement BuildVisual(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1) => style switch
     {
         GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale, speed),
         GlowStyle.RadiateSquarePulse => GlowVisuals.BuildRadiateSquarePulse(color, glow, target, scale, speed),
@@ -507,7 +564,7 @@ internal sealed class FlashService : IFlashService
         requested is { } style && Enum.IsDefined(style) ? style : settings.GlowStyle;
 
     /// <summary>The soft-glow ring and halo, sized in device-independent units for a window <paramref name="scale"/> pixels per unit.</summary>
-    internal static UIElement BuildGlow(AlertColor color, GlowGeometry glow, double scale)
+    internal static FrameworkElement BuildGlow(AlertColor color, GlowGeometry glow, double scale)
     {
         var wpfColor = Color.FromRgb(color.R, color.G, color.B);
         var ring = glow.Ring / scale;
