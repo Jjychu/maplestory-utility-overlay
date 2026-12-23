@@ -171,10 +171,9 @@ public class GlowLooksTests
     }
 
     [Fact]
-    public void The_embers_screen_glow_has_big_sparks_and_reaches_higher_at_the_sides()
+    public void The_embers_screen_glow_has_big_sparks()
     {
         Assert.True(ScreenBorder.EmberMinSize >= 3.5); // bigger than the first 1.5 px sparks
-        Assert.True(ScreenBorder.EmberSideTop < ScreenBorder.EmberMiddleTop);
     }
 
     [Fact]

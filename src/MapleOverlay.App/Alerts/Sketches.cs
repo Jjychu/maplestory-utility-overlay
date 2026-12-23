@@ -11,7 +11,7 @@ namespace MapleOverlay.App.Alerts;
 /// picked them from. A screen look is drawn on a screen 1280 wide and scaled to fit; an icon look on a cell of side
 /// <c>s</c> at (0, 0) with a margin <c>m</c> round it.
 /// </summary>
-internal static class Sketches
+internal static partial class Sketches
 {
     private const double Tau = Math.PI * 2;
     private const double ScreenWidth = 1280;
@@ -38,10 +38,13 @@ internal static class Sketches
     {
         ScreenGlowPattern.BladeCuts => 0.6,
         ScreenGlowPattern.Constellation => 0.9,
+        ScreenGlowPattern.BlossomBranch => 1.3,
+        ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove => 1.1,
+        ScreenGlowPattern.GildedDeco => 0.9,
         _ => null,
     };
 
-    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, bool bare = false, double speed = 1, int shownCorners = (int)ScreenCorners.All)
+    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, double speed = 1, int shownCorners = (int)ScreenCorners.All)
     {
         var c = new Paint(color.R, color.G, color.B);
         var settle = SettleSeconds(pattern);
@@ -56,6 +59,14 @@ internal static class Sketches
             ScreenGlowPattern.Mist => MistScreen(c),
             ScreenGlowPattern.BladeFlurry => (x, h, t) => FlurryScreen(x, h, t, c),
             ScreenGlowPattern.SpeedLines => (x, h, t) => SpeedScreen(x, h, t, c),
+            ScreenGlowPattern.BlossomBranch => (x, h, t) => BranchScreen(x, h, Clamp(t / 1.3), c),
+            ScreenGlowPattern.ThornBriar => (x, h, t) => ThornScreen(x, h, Clamp(t / 1.1), c),
+            ScreenGlowPattern.BambooGrove => (x, h, t) => BambooScreen(x, h, Clamp(t / 1.1), c),
+            ScreenGlowPattern.GildedDeco => (x, h, t) => DecoScreen(x, h, Clamp(t / 0.9), c),
+            ScreenGlowPattern.ChaosClaws => (x, h, t) => ChaosScreen(x, h, t, c),
+            ScreenGlowPattern.ChaosBurst => (x, h, t) => BurstScreen(x, h, t, c),
+            ScreenGlowPattern.DiamondDust => (x, h, t) => DustScreen(x, h, t, c),
+            ScreenGlowPattern.RavenFlock => (x, h, t) => RavenScreen(x, h, t, c),
             _ => throw new ArgumentOutOfRangeException(nameof(pattern)),
         };
         return new SketchElement(
@@ -63,9 +74,7 @@ internal static class Sketches
             {
                 var k = size.Width / ScreenWidth;
                 x.PushTransform(new ScaleTransform(k, k));
-                _bare = bare;
                 draw(x, size.Height / k, t);
-                _bare = false;
                 x.Pop();
             },
             settle, repeat, frameRate: pattern == ScreenGlowPattern.SpeedLines ? 12 : ScreenBorder.FrameRate, speed: speed);
@@ -83,6 +92,10 @@ internal static class Sketches
             GlowStyle.ConstellationDrift => (x, t) => DriftIcon(x, cell, margin, t, c),
             GlowStyle.BladeFlurry => (x, t) => FlurryIcon(x, cell, margin, t, c),
             GlowStyle.SpeedLines => (x, t) => SpeedIcon(x, cell, margin, t, c),
+            GlowStyle.FrozenOver => InCells(cell, (x, t) => FrozenIcon(x, t, c)),
+            GlowStyle.ClashingSteel => InCells(cell, (x, t) => ClashIcon(x, t, c)),
+            GlowStyle.Vortex => InCells(cell, (x, t) => VortexIcon(x, t, c)),
+            GlowStyle.ChaosBurst => InCells(cell, (x, t) => BurstIcon(x, t, c)),
             _ => throw new ArgumentOutOfRangeException(nameof(style)),
         };
         double? settle = style switch { GlowStyle.BladeCuts => 0.5, GlowStyle.Constellation => 0.6, _ => null };
@@ -156,30 +169,6 @@ internal static class Sketches
         return (x0, y0 + h - d, -Tau / 4);
     }
 
-    /// <summary>Set while a look without its own edge tint is drawn (an effect shown with a frame); drawing is all on the UI thread.</summary>
-    private static bool _bare;
-
-    /// <summary>A soft wash of the colour in from all four edges.</summary>
-    private static void Wash(DrawingContext x, double h, Paint c, double a, double depth = 0.13)
-    {
-        const double w = ScreenWidth;
-        var d = h * depth;
-        if (a <= 0 || _bare) return;
-        foreach (var (from, to, area) in new[]
-        {
-            (new Point(0, 0), new Point(0, d), new Rect(0, 0, w, d)), (new Point(0, h), new Point(0, h - d), new Rect(0, h - d, w, d)),
-            (new Point(0, 0), new Point(d, 0), new Rect(0, 0, d, h)), (new Point(w, 0), new Point(w - d, 0), new Rect(w - d, 0, d, h)),
-        })
-        {
-            var fill = new LinearGradientBrush
-            {
-                MappingMode = BrushMappingMode.Absolute, StartPoint = from, EndPoint = to,
-                GradientStops = [new(c[a], 0), new(c[a * 0.3], 0.4), new(c[0], 1)],
-            };
-            x.DrawRectangle(fill, null, area);
-        }
-    }
-
     private static Geometry Cell(double s) => new RectangleGeometry(new Rect(0, 0, s, s), s * 0.1, s * 0.1);
 
     /// <summary>Keeps what follows off the icon itself; undone with one Pop.</summary>
@@ -232,7 +221,6 @@ internal static class Sketches
     {
         const double w = ScreenWidth;
         p = Clamp(p);
-        Wash(x, h, c, 0.75 * p);
         (double, double, double, double, double)[] cuts =
         [
             (-20, 46, w + 20, 14, 20), (w - 40, -20, w - 14, h + 20, 20), (w + 20, h - 40, -20, h - 10, 20), (38, h + 20, 12, -20, 20),
@@ -275,7 +263,6 @@ internal static class Sketches
     private static void FlurryScreen(DrawingContext x, double h, double t, Paint c)
     {
         const double w = ScreenWidth, rate = 7.5;
-        Wash(x, h, c, 0.7);
         for (var j = 0; j < 7; j++)
         {
             var i = (int)Math.Floor(t * rate) - j;
@@ -370,14 +357,12 @@ internal static class Sketches
     private static void ConstellationScreen(DrawingContext x, double h, double p, Paint c)
     {
         p = Clamp(p);
-        Wash(x, h, c, 0.8 * Clamp(p * 2));
         StarMap(x, ScreenStars(h), p, 2, c);
     }
 
     /// <summary>The constellation that keeps moving: the stars drift and twinkle, and a brighter patch travels round the chain.</summary>
     private static void DriftScreen(DrawingContext x, double h, double t, Paint c)
     {
-        Wash(x, h, c, 0.8 * Clamp(t / 0.45));
         var stars = ScreenStars(h);
         var n = stars.Count;
         var head = t * 14 % n;
@@ -427,7 +412,6 @@ internal static class Sketches
     private static void BloomScreen(DrawingContext x, double h, double t, Paint c, int shownCorners)
     {
         const double w = ScreenWidth;
-        Wash(x, h, c, 0.6);
         var open = Ease(t / 0.7) * (1 + 0.05 * Math.Sin(t * 2.4));
         var corners = new[] { (0.0, 0.0), (w, 0.0), (w, h), (0.0, h) };
         for (var k = 0; k < 4; k++)
@@ -526,7 +510,6 @@ internal static class Sketches
         var veil = new Veil(c);
         return (x, h, t) =>
         {
-            Wash(x, h, c, 0.3, 0.12);
             var gust = 0.8 + 0.2 * Math.Sin(t * 1.3);
             veil.Draw(x, h, (a, b) =>
             {
@@ -552,7 +535,6 @@ internal static class Sketches
         var veil = new Veil(c);
         return (x, h, t) =>
         {
-            Wash(x, h, c, 0.35);
             veil.Draw(x, h, (a, b) =>
             {
                 var d = EdgeOf(a, b, h);
@@ -569,7 +551,6 @@ internal static class Sketches
 
     private static void PetalGustScreen(DrawingContext x, double h, double t, Paint c)
     {
-        Wash(x, h, c, 0.6);
         var petal = Shape(g =>
         {
             g.BeginFigure(new Point(0, 1), isFilled: true, isClosed: true);
@@ -602,7 +583,6 @@ internal static class Sketches
     private static void SpeedScreen(DrawingContext x, double h, double t, Paint c)
     {
         const double w = ScreenWidth;
-        Wash(x, h, c, 0.55);
         var r = Rng((int)Math.Floor(t * 12) * 91 + 3);
         for (var i = 0; i < 130; i++)
         {

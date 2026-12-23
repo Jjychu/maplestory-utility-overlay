@@ -66,10 +66,10 @@ public class ScreenBorderLookTests
     [Theory]
     [InlineData(ScreenGlowPattern.Edges, 4)]
     [InlineData(ScreenGlowPattern.Vignette, 1)]
-    [InlineData(ScreenGlowPattern.Rain, 2)]
-    public void Each_pattern_is_built(ScreenGlowPattern pattern, int washes)
+    [InlineData(ScreenGlowPattern.Rain, 1)]
+    public void Each_pattern_is_built(ScreenGlowPattern pattern, int pieces)
     {
-        StaThread.Run(() => Assert.Equal(washes, ScreenBorder.Build(new AlertColor(255, 0, 0), pattern).Children.Count));
+        StaThread.Run(() => Assert.Equal(pieces, ScreenBorder.Build(new AlertColor(255, 0, 0), pattern).Children.Count));
     }
 
     [Fact]

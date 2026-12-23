@@ -56,6 +56,8 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
 
+    private ScreenEffectPresets? _screenEffectPresets;
+
     private Func<BannerKind, object>? _bannerCard;
     private Func<IGlowDefaultsChoice?, Action<GlowSetting>?, object>? _glowCard;
     private Func<IDefaultsSnapshot>? _snapshot;
@@ -79,7 +81,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
 
-    public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => new ScreenGlowOptionsView(choice, recent);
+    public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => new ScreenGlowOptionsView(choice, recent, _screenEffectPresets);
 
     public object? CreateGlowPreview(IGlowPreviewChoice choice) => new GlowPreview(choice);
 
@@ -110,10 +112,12 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// Builds the real services and their settings cards. Call once on the UI thread. <paramref name="gameWindow"/> gives the area alerts cover; without a visible game window
     /// they use the primary monitor. <paramref name="layout"/> is the overlay layout, where a banner dragged in
     /// edit-layout mode keeps its spot. <paramref name="gameFocus"/> lets glows and banners go when the game loses focus (null:
-    /// glows and banners ignore focus); sounds never look at it.
+    /// glows and banners ignore focus); sounds never look at it. <paramref name="screenEffectPresets"/> holds the player's
+    /// screen effect presets (null: the screen effect panel has no preset row).
     /// </summary>
     public static AlertServices Create(
-        ISettingsSection settings, IGameWindowTracker gameWindow, WidgetLayout layout, IGameFocus? gameFocus = null)
+        ISettingsSection settings, IGameWindowTracker gameWindow, WidgetLayout layout, IGameFocus? gameFocus = null,
+        ISettingsSection? screenEffectPresets = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(layout);
@@ -172,6 +176,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             CharacterBannerEditItem = new BannerEditItem(characterPosition, "Character detection banner", "Switched to your character"),
             BossBindBannerEditItem = new BannerEditItem(bossBindPosition, "Boss bind banner", "Boss bind ending in 3s"),
         };
+        services._screenEffectPresets = screenEffectPresets is null ? null : new ScreenEffectPresets(screenEffectPresets);
         services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus, BannerKind.Burst);
         services._characterBanner = new BannerService(settings, Area, dispatcher, characterPosition, gameFocus, BannerKind.Character);
         services._bossBindBanner = new BannerService(settings, Area, dispatcher, bossBindPosition, gameFocus, BannerKind.BossBind);

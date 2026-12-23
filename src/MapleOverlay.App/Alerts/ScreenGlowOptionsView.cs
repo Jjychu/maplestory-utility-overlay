@@ -4,7 +4,13 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using MapleOverlay.App.Characters;
+using MapleOverlay.App.Theme;
 using MapleOverlay.Core.Alerts;
+using Button = System.Windows.Controls.Button;
+using ComboBox = System.Windows.Controls.ComboBox;
+using ContextMenu = System.Windows.Controls.ContextMenu;
+using MenuItem = System.Windows.Controls.MenuItem;
 using CheckBox = System.Windows.Controls.CheckBox;
 using Orientation = System.Windows.Controls.Orientation;
 using RadioButton = System.Windows.Controls.RadioButton;
@@ -38,6 +44,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
     private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
     private readonly TextBlock _barText = Value(40);
+    private readonly Slider _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 5);
+    private readonly TextBlock _sizeText = Value(40);
+    private readonly DockPanel _sizeRow;
+    private readonly CheckBox[] _sides = [Corner("Top", "Top side"), Corner("Right", "Right side"), Corner("Bottom", "Bottom side"), Corner("Left", "Left side")];
+    private readonly DockPanel _sideRow;
     private readonly TextBlock _paceText = Value(40);
     private readonly TextBlock _strengthText = Value(40);
     private readonly TextBlock _speedText = Value(40);
@@ -63,10 +74,15 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private bool? _listsBasics;
     private bool _filling;
 
-    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent)
+    private readonly ScreenEffectPresets? _presets;
+    private readonly ComboBox _preset = new() { Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _presetMenu = new() { Content = "Manage\u2026", Margin = new Thickness(6, 0, 0, 0), ToolTip = "Save over, rename or delete your presets" };
+
+    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, ScreenEffectPresets? presets = null)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
+        _presets = presets;
         _second = choice.Second;
         _tab = ScreenGlowLimits.IsBasic(choice.Pattern) ? GlowTab : 0;
 
@@ -115,6 +131,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Rested(_ramp, (l, v) => l.RampMilliseconds = (int)v, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
         Rested(_bar, (l, v) => l.BarPercent = (int)v, () => _barText.Text = Percent(_bar.Value));
         _pace.ToolTip = "How fast the pattern itself moves or builds up.";
+        Rested(_size, (l, v) => l.SizePercent = (int)v, () => _sizeText.Text = Percent(_size.Value));
+        _size.ToolTip = "How thick or deep it is.";
         _speed.ToolTip = "How fast the transparency change repeats.";
         _ramp.ToolTip = "How long the ramp takes.";
         _repeat.ToolTip = "Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.";
@@ -145,6 +163,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel
                 Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 4, ScreenGlowTimeline.Gap),
                 Children = { _uses[i], _tabs[i] },
             });
+        }
+        if (_presets is not null)
+        {
+            Children.Add(PresetRow());
         }
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         DockPanel.SetDock(names, Dock.Left);
@@ -178,6 +200,24 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         }
         _cornerRow = Row("Corners", corners, null);
         _cells.Children.Add(_cornerRow);
+        var sides = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var i in new[] { 0, 2, 3, 1 }) // Top, Bottom, Left, Right
+        {
+            var bit = 1 << i;
+            _sides[i].Click += (_, _) =>
+            {
+                if (Layer is { } layer)
+                {
+                    layer.Sides ^= bit;
+                    Refresh(); // the last one stays ticked
+                }
+            };
+            sides.Children.Add(_sides[i]);
+        }
+        _sideRow = Row("Sides", sides, null);
+        _cells.Children.Add(_sideRow);
+        _sizeRow = Row("Size", _size, _sizeText);
+        _cells.Children.Add(_sizeRow);
         _paceRow = Row("Speed", _pace, _paceText);
         _cells.Children.Add(_paceRow);
         _cells.Children.Add(_colourHost);
@@ -216,6 +256,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Loaded += (_, _) =>
         {
             Subscribe(true);
+            FillPresets(); // another panel may have saved or removed one
             Refresh();
         };
         Unloaded += (_, _) => Subscribe(false);
@@ -284,6 +325,102 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         }
         Refresh();
     }
+
+    private DockPanel PresetRow()
+    {
+        System.Windows.Automation.AutomationProperties.SetName(_preset, "Screen effect preset");
+        System.Windows.Automation.AutomationProperties.SetName(_presetMenu, "Manage screen effect presets");
+        _preset.ToolTip = "Pick a preset to copy all of its settings here. Changing them afterwards leaves the preset as it is.";
+        _preset.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _preset.SelectedItem is ComboBoxItem { Tag: ScreenEffectPreset chosen })
+            {
+                ApplyPreset(chosen);
+            }
+        };
+        var save = new Button { Content = "Save as\u2026", ToolTip = "Save these settings as a preset of your own." };
+        save.Click += (_, _) =>
+        {
+            CommitTyped();
+            if (NameDialog.Ask("Save screen effect preset", "", ScreenEffectPreset.MaxNameLength) is { } name)
+            {
+                SavePreset(name);
+            }
+        };
+        _presetMenu.Click += (_, _) => ManagePresets();
+        FillPresets();
+        // One line that never wraps: the box takes the room left, whatever the length of the names in it.
+        var line = new Grid();
+        foreach (var (control, width) in new (FrameworkElement, GridLength)[]
+                 { (_preset, new(1, GridUnitType.Star)), (save, GridLength.Auto), (_presetMenu, GridLength.Auto) })
+        {
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            Grid.SetColumn(control, line.ColumnDefinitions.Count - 1);
+            line.Children.Add(control);
+        }
+        return Row("Preset", line, null);
+    }
+
+    /// <summary>Copies <paramref name="preset"/> into the choice and shows its first layer.</summary>
+    internal void ApplyPreset(ScreenEffectPreset preset)
+    {
+        CommitTyped();
+        _filling = true; // one change at a time would show a half-applied preset
+        preset.ApplyTo(_choice);
+        _filling = false;
+        _tab = ScreenGlowLimits.IsBasic(_choice.Pattern) ? GlowTab : 0;
+        Refresh();
+    }
+
+    private void SavePreset(string name)
+    {
+        if (_presets!.Save(name, _choice))
+        {
+            FillPresets();
+            return;
+        }
+        var why = _presets.ReadyMade.Any(p => string.Equals(p.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
+            ? "A ready-made preset has that name. Choose another."
+            : $"You can keep {ScreenEffectPresets.MaxOwn} presets. Delete one first.";
+        AppDialog.Tell("Save screen effect preset", why);
+    }
+
+    private void ManagePresets()
+    {
+        CommitTyped();
+        var dialog = new PresetManagerDialog(_presets!, SavePreset);
+        if (Window.GetWindow(this) is { IsVisible: true } owner)
+        {
+            dialog.Owner = owner;
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        }
+        dialog.ShowDialog();
+        FillPresets();
+    }
+
+    private void FillPresets()
+    {
+        if (_presets is null)
+        {
+            return;
+        }
+        var filling = _filling;
+        _filling = true;
+        _preset.Items.Clear();
+        foreach (var preset in _presets.Own.Reverse().Concat(_presets.ReadyMade)) // the player's own first, newest on top
+        {
+            _preset.Items.Add(new ComboBoxItem { Content = new TextBlock { Text = preset.Name }, Tag = preset });
+        }
+        _preset.IsEnabled = _preset.Items.Count > 0;
+        SelectPreset();
+        _filling = filling;
+    }
+
+    internal IReadOnlyList<string> PresetNames => [.. _preset.Items.OfType<ComboBoxItem>().Select(i => ((ScreenEffectPreset)i.Tag).Name)];
+
+    // The box names the preset the settings match, and nothing once they differ from every one.
+    private void SelectPreset() => _preset.SelectedItem =
+        _preset.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ScreenEffectPreset preset && preset.Matches(_choice));
 
     private void Subscribe(bool on)
     {
@@ -383,6 +520,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private void Refresh()
     {
         _filling = true;
+        SelectPreset();
         var layer = Layer;
         for (var i = 0; i < _tabs.Length; i++)
         {
@@ -422,6 +560,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Show(_speed, layer.MotionSpeed, _speedText, Percent(layer.MotionSpeed));
         Show(_ramp, layer.RampMilliseconds, _rampText, $"{layer.RampMilliseconds / 1000.0:0.0} s");
         Show(_bar, layer.BarPercent, _barText, Percent(layer.BarPercent));
+        Show(_size, layer.SizePercent, _sizeText, Percent(layer.SizePercent));
+        for (var i = 0; i < _sides.Length; i++)
+        {
+            _sides[i].IsChecked = (layer.Sides & (1 << i)) != 0;
+        }
         _lead.Text = layer.LeadSeconds.ToString(CultureInfo.CurrentCulture);
         _stays.Text = (layer.Milliseconds / 1000.0).ToString("0.###", CultureInfo.CurrentCulture);
         _fadeIn.Text = layer.FadeInMilliseconds.ToString(CultureInfo.CurrentCulture);
@@ -438,6 +581,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _speedRow.Visibility = ScreenGlowMotions.Repeats(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _rampRow.Visibility = ScreenGlowMotions.IsRamp(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _cornerRow.Visibility = ScreenGlowLimits.HasCorners(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+        _sideRow.Visibility = ScreenGlowLimits.HasSides(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+        _sizeRow.Visibility = ScreenGlowLimits.HasSize(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
         _barBox.Visibility = layer.Pattern == ScreenGlowPattern.CinemaBars ? Visibility.Visible : Visibility.Collapsed;
         _repeat.Visibility = ScreenGlowLimits.CanRepeat(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
     }

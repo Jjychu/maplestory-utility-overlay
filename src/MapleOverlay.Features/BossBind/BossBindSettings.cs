@@ -229,6 +229,18 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.Corners = value;
     }
 
+    public int SizePercent
+    {
+        get => _look.SizePercent;
+        set => _look.SizePercent = value;
+    }
+
+    public int Sides
+    {
+        get => _look.Sides;
+        set => _look.Sides = value;
+    }
+
     public bool Repeat
     {
         get => _look.Repeat;
@@ -330,6 +342,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         SoundPath = other.SoundPath;
         SoundVolume = other.SoundVolume;
         _look.CopyFrom(other);
+        SecondGlow.CopyFrom(other.SecondGlow); // not part of the first layer's look
         RecentColors = [.. other.RecentColors];
     }
 
@@ -340,7 +353,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
             && EndDelayMilliseconds == other.EndDelayMilliseconds && CountdownSeconds == other.CountdownSeconds && TickSound == other.TickSound && TickSoundPath == other.TickSoundPath
             && TickSoundVolume == other.TickSoundVolume && ShowBanner == other.ShowBanner
             && PlaySound == other.PlaySound && ScreenGlow == other.ScreenGlow && SoundPath == other.SoundPath
-            && SoundVolume == other.SoundVolume && _look.SameAs(other);
+            && SoundVolume == other.SoundVolume && _look.SameAs(other) && SecondGlow.Signature() == other.SecondGlow.Signature();
     }
 
     private static List<int> Normalize(IEnumerable<int> seconds) =>

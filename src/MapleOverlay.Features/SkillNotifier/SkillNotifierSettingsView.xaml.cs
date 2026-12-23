@@ -229,6 +229,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowBarPercent,
         Settings.ScreenGlowRepeat,
         Settings.ScreenGlowCorners,
+        Settings.ScreenGlowSizePercent,
+        Settings.ScreenGlowSides,
         SecondGlow = Settings.ScreenGlowSecond.Signature(),
         Settings.ScreenGlowFadeInMilliseconds,
         Settings.ScreenGlowPatternSpeed,
@@ -999,6 +1001,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     skill.BorderSecond.CopyFrom(Settings.ScreenGlowSecond);
                     skill.BorderPatternSpeed = Settings.ScreenGlowPatternSpeed;
                     skill.BorderCorners = Settings.ScreenGlowCorners;
+                    (skill.BorderSizePercent, skill.BorderSides) = (Settings.ScreenGlowSizePercent, Settings.ScreenGlowSides);
                     break;
                 case ScreenGlowSetting.When:
                     skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;

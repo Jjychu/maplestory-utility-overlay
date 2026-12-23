@@ -38,7 +38,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private ScreenGlowOptions? _openedSecond;
 
     private sealed record Values(
-        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, int Fade, int FadeIn, int Pace, int Speed, int Ramp, int Bar, bool Repeat, int Corners, string Second, bool InBurst, bool InMiniBurst);
+        string Color, bool SkipOnly, double Strength, int Length, ScreenGlowPattern Pattern, ScreenGlowMotion Motion, int Fade, int FadeIn, int Pace, int Speed, int Ramp, int Bar, bool Repeat, int Corners, int Size, int Sides, string Second, bool InBurst, bool InMiniBurst);
 
     public ScreenGlowDefaultsCard(SkillNotifierSettings settings, IAlertServices? alerts, Action<ScreenGlowSetting> applyToAll)
     {
@@ -126,7 +126,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private Values Read() => new(
         _settings.ScreenGlowColor, _settings.ScreenGlowOnSkipOnly, _settings.ScreenGlowIntensity, _settings.ScreenGlowMilliseconds,
         _settings.ScreenGlowPattern, _settings.ScreenGlowMotion, _settings.ScreenGlowFadeMilliseconds, _settings.ScreenGlowFadeInMilliseconds, _settings.ScreenGlowPatternSpeed,
-        _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds, _settings.ScreenGlowBarPercent, _settings.ScreenGlowRepeat, _settings.ScreenGlowCorners,
+        _settings.ScreenGlowMotionSpeed, _settings.ScreenGlowRampMilliseconds, _settings.ScreenGlowBarPercent, _settings.ScreenGlowRepeat, _settings.ScreenGlowCorners, _settings.ScreenGlowSizePercent, _settings.ScreenGlowSides,
         _settings.ScreenGlowSecond.Signature(),
         _settings.ScreenGlowInBurst, _settings.ScreenGlowInMiniBurst);
 
@@ -151,6 +151,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             _settings.ScreenGlowPatternSpeed = then.Pace;
             _settings.ScreenGlowRepeat = then.Repeat;
             _settings.ScreenGlowCorners = then.Corners;
+            _settings.ScreenGlowSizePercent = then.Size;
+            _settings.ScreenGlowSides = then.Sides;
             if (_openedSecond is not null)
             {
                 _settings.ScreenGlowSecond.CopyFrom(_openedSecond);
@@ -169,6 +171,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         _settings.ScreenGlowBarPercent = ScreenGlowLimits.DefaultBarPercent;
         _settings.ScreenGlowRepeat = false;
         _settings.ScreenGlowCorners = (int)ScreenCorners.All;
+        _settings.ScreenGlowSizePercent = ScreenGlowLimits.DefaultSizePercent;
+        _settings.ScreenGlowSides = (int)ScreenSides.All;
         _settings.ScreenGlowFadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
         _settings.ScreenGlowPatternSpeed = ScreenGlowLimits.DefaultPatternSpeed;
         _settings.ScreenGlowSecond.CopyFrom(new ScreenGlowOptions());

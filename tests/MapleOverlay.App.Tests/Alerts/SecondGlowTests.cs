@@ -15,23 +15,12 @@ public class SecondGlowTests
         new() { Enabled = true, Pattern = pattern, Milliseconds = milliseconds };
 
     [Fact]
-    public void A_frame_and_an_effect_combine_and_the_effect_loses_its_tint()
+    public void A_frame_and_an_effect_combine()
     {
         var look = ScreenGlowLimits.Combine(new ScreenGlowLook(ScreenGlowPattern.Edges, Hold: true), 2000, Two, Second(ScreenGlowPattern.Rain));
 
-        Assert.False(look.Bare);
-        Assert.True(look.Second!.Look.Bare);
-        Assert.True(look.Second.Look.Hold);
+        Assert.True(look.Second!.Look.Hold);
         Assert.Equal(TimeSpan.FromSeconds(3), look.Second.Length);
-    }
-
-    [Fact]
-    public void Two_of_a_kind_combine_and_only_one_keeps_an_edge_tint()
-    {
-        var look = ScreenGlowLimits.Combine(new ScreenGlowLook(ScreenGlowPattern.Rain), 2000, Two, Second(ScreenGlowPattern.Embers));
-
-        Assert.False(look.Bare);
-        Assert.True(look.Second!.Look.Bare);
     }
 
     [Fact]
@@ -71,14 +60,6 @@ public class SecondGlowTests
         Assert.Equal(options.Signature(), options.Clone().Signature());
     }
 
-    [Fact]
-    public void An_effect_shown_bare_has_no_tint_of_its_own()
-    {
-        StaThread.Run(() => Assert.Equal(
-            ScreenBorder.Build(AlertColor.DefaultGlow, ScreenGlowPattern.Rain).Children.Count - 1,
-            ScreenBorder.Build(AlertColor.DefaultGlow, ScreenGlowPattern.Rain, bare: true).Children.Count));
-    }
-
     [Theory]
     [InlineData(ScreenGlowPattern.Rain)]
     [InlineData(ScreenGlowPattern.Fireflies)]
@@ -116,6 +97,43 @@ public class SecondGlowTests
 
             Assert.False(glow.Layer.Third!.Enabled);
             Assert.True(glow.Layer.Enabled);
+        });
+    }
+
+    [Fact]
+    public void Applying_a_preset_fills_the_panel_and_names_it()
+    {
+        StaThread.Run(() =>
+        {
+            var presets = new ScreenEffectPresets(new MapleOverlay.TestSupport.InMemorySettingsSection(), []);
+            var saved = new Glow { Pattern = ScreenGlowPattern.Aurora, Milliseconds = 4500 };
+            saved.Layer.Enabled = true;
+            presets.Save("Mine", saved);
+            var glow = new Glow();
+            var view = new ScreenGlowOptionsView(glow, new Recent(), presets);
+
+            view.ApplyPreset(presets.Own[0]);
+
+            Assert.Equal((ScreenGlowPattern.Aurora, 4500, true), (glow.Pattern, glow.Milliseconds, glow.Layer.Enabled));
+            Assert.True(presets.Own[0].Matches(glow));
+        });
+    }
+
+    [Fact]
+    public void The_players_presets_are_listed_newest_first_above_the_ready_made_ones_and_only_they_can_be_managed()
+    {
+        StaThread.Run(() =>
+        {
+            var presets = new ScreenEffectPresets(new MapleOverlay.TestSupport.InMemorySettingsSection(), [new ScreenEffectPreset { Name = "Shipped" }]);
+            presets.Save("Older", new Glow());
+            presets.Save("Newer", new Glow());
+
+            var view = new ScreenGlowOptionsView(new Glow(), new Recent(), presets);
+            var manager = new PresetManagerDialog(presets, _ => { });
+
+            Assert.Equal(["Newer", "Older", "Shipped"], view.PresetNames);
+            Assert.Equal(["Newer", "Older"], manager.Rows.Children.Cast<DockPanel>().Select(row => row.Children.OfType<TextBlock>().Single().Text));
+            manager.Close();
         });
     }
 

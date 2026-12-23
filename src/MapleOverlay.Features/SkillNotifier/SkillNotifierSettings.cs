@@ -95,6 +95,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private int _borderBarPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _borderRepeat;
     private int _borderCorners = (int)ScreenCorners.All;
+    private int _borderSizePercent = ScreenGlowLimits.DefaultSizePercent;
+    private int _borderSides = (int)ScreenSides.All;
     private int _borderMotionSpeed = DefaultBorderMotionSpeed;
     private bool _legacyBorderUntilUsed;
     private int _legacyBorderUntilUsedSeconds;
@@ -597,6 +599,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             BorderSecond.BarPercent = early.BorderBarPercent;
             BorderSecond.Repeat = early.BorderRepeat;
             BorderSecond.Corners = early.BorderCorners;
+            BorderSecond.SizePercent = early.BorderSizePercent;
+            BorderSecond.Sides = early.BorderSides;
             BorderSecond.LeadSeconds = BorderLeadSeconds;
             BorderSecond.Enabled = true;
             BorderLeadSeconds = 0;
@@ -668,6 +672,18 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     {
         get => _borderCorners;
         set => Set(ref _borderCorners, ScreenGlowLimits.ValidCorners(value));
+    }
+
+    public int BorderSizePercent
+    {
+        get => _borderSizePercent;
+        set => Set(ref _borderSizePercent, Math.Clamp(value, ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent));
+    }
+
+    public int BorderSides
+    {
+        get => _borderSides;
+        set => Set(ref _borderSides, ScreenGlowLimits.ValidSides(value));
     }
 
     /// <summary>How fast the repeating motions (pulse, heartbeat, swell and snap, wander) go, in percent of normal.</summary>
@@ -771,6 +787,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                     nameof(BorderBarPercent) => nameof(BarPercent),
                     nameof(BorderRepeat) => nameof(Repeat),
                     nameof(BorderCorners) => nameof(Corners),
+                    nameof(BorderSizePercent) => nameof(SizePercent),
+                    nameof(BorderSides) => nameof(Sides),
                     nameof(BorderFadeInMilliseconds) => nameof(FadeInMilliseconds),
                     nameof(BorderPatternSpeed) => nameof(PatternSpeed),
                     nameof(BorderLeadSeconds) => nameof(LeadSeconds),
@@ -804,6 +822,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         public bool Repeat { get => _skill.BorderRepeat; set => _skill.BorderRepeat = value; }
 
         public int Corners { get => _skill.BorderCorners; set => _skill.BorderCorners = value; }
+        public int SizePercent { get => _skill.BorderSizePercent; set => _skill.BorderSizePercent = value; }
+        public int Sides { get => _skill.BorderSides; set => _skill.BorderSides = value; }
 
         public ScreenGlowOptions? Second => _skill.BorderSecond;
 
@@ -908,6 +928,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderBarPercent = from.BorderBarPercent;
         BorderRepeat = from.BorderRepeat;
         BorderCorners = from.BorderCorners;
+        BorderSizePercent = from.BorderSizePercent;
+        BorderSides = from.BorderSides;
         BorderSecond.CopyFrom(from.BorderSecond);
         BorderMotionSpeed = from.BorderMotionSpeed;
         BorderInBurst = from.BorderInBurst;
@@ -935,7 +957,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             GlowStopFadeMilliseconds, GlowSpeedPercent, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
             _earlyLook?.TabSignature("Glow")),
         _ => string.Join("|", BorderOnSkipOnly, ResetsMidCooldown, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
-            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderBarPercent, BorderRepeat, BorderCorners, BorderSecond.Signature(), BorderFadeInMilliseconds, BorderPatternSpeed, BorderInBurst, BorderInMiniBurst,
+            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderBarPercent, BorderRepeat, BorderCorners, BorderSizePercent, BorderSides, BorderSecond.Signature(), BorderFadeInMilliseconds, BorderPatternSpeed, BorderInBurst, BorderInMiniBurst,
             BorderLeadSeconds),
     };
 
@@ -994,6 +1016,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 BorderBarPercent = from.BorderBarPercent;
                 BorderRepeat = from.BorderRepeat;
                 BorderCorners = from.BorderCorners;
+                BorderSizePercent = from.BorderSizePercent;
+                BorderSides = from.BorderSides;
                 BorderSecond.CopyFrom(from.BorderSecond);
                 BorderMotionSpeed = from.BorderMotionSpeed;
                 BorderInBurst = from.BorderInBurst;
@@ -1221,6 +1245,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
                     nameof(ScreenGlowBarPercent) => nameof(BarPercent),
                     nameof(ScreenGlowRepeat) => nameof(Repeat),
                     nameof(ScreenGlowCorners) => nameof(Corners),
+                    nameof(ScreenGlowSizePercent) => nameof(SizePercent),
+                    nameof(ScreenGlowSides) => nameof(Sides),
                     nameof(ScreenGlowFadeInMilliseconds) => nameof(FadeInMilliseconds),
                     nameof(ScreenGlowPatternSpeed) => nameof(PatternSpeed),
                     _ => null,
@@ -1253,6 +1279,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         public bool Repeat { get => _settings.ScreenGlowRepeat; set => _settings.ScreenGlowRepeat = value; }
 
         public int Corners { get => _settings.ScreenGlowCorners; set => _settings.ScreenGlowCorners = value; }
+        public int SizePercent { get => _settings.ScreenGlowSizePercent; set => _settings.ScreenGlowSizePercent = value; }
+        public int Sides { get => _settings.ScreenGlowSides; set => _settings.ScreenGlowSides = value; }
 
         public ScreenGlowOptions? Second => _settings.ScreenGlowSecond;
 
@@ -1310,6 +1338,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private int _screenGlowBarPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _screenGlowRepeat;
     private int _screenGlowCorners = (int)ScreenCorners.All;
+    private int _screenGlowSizePercent = ScreenGlowLimits.DefaultSizePercent;
+    private int _screenGlowSides = (int)ScreenSides.All;
     private int _screenGlowFadeMilliseconds = WatchedSkill.DefaultBorderFadeMilliseconds;
     private bool _screenGlowInBurst;
     private bool _screenGlowInMiniBurst;
@@ -1394,6 +1424,18 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         get => _screenGlowCorners;
         set => SetDefault(ref _screenGlowCorners, ScreenGlowLimits.ValidCorners(value), nameof(ScreenGlowCorners));
+    }
+
+    public int ScreenGlowSizePercent
+    {
+        get => _screenGlowSizePercent;
+        set => SetDefault(ref _screenGlowSizePercent, Math.Clamp(value, ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent), nameof(ScreenGlowSizePercent));
+    }
+
+    public int ScreenGlowSides
+    {
+        get => _screenGlowSides;
+        set => SetDefault(ref _screenGlowSides, ScreenGlowLimits.ValidSides(value), nameof(ScreenGlowSides));
     }
 
     /// <summary>A new skill's <see cref="WatchedSkill.BorderRepeat"/>.</summary>
@@ -1897,6 +1939,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             BorderBarPercent = ScreenGlowBarPercent,
             BorderRepeat = ScreenGlowRepeat,
             BorderCorners = ScreenGlowCorners,
+            BorderSizePercent = ScreenGlowSizePercent,
+            BorderSides = ScreenGlowSides,
             BorderSecond = ScreenGlowSecond.Clone(),
             BorderFadeMilliseconds = ScreenGlowFadeMilliseconds,
             BorderFadeInMilliseconds = ScreenGlowFadeInMilliseconds,
@@ -1952,6 +1996,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         skill.BorderBarPercent = own.ScreenGlowBarPercent;
         skill.BorderRepeat = own.ScreenGlowRepeat;
         skill.BorderCorners = own.ScreenGlowCorners;
+        skill.BorderSizePercent = own.ScreenGlowSizePercent;
+        skill.BorderSides = own.ScreenGlowSides;
         skill.BorderSecond.CopyFrom(own.ScreenGlowSecond);
         skill.BorderFadeMilliseconds = own.ScreenGlowFadeMilliseconds;
         skill.BorderFadeInMilliseconds = own.ScreenGlowFadeInMilliseconds;
@@ -2029,6 +2075,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         ScreenGlowBarPercent = other.ScreenGlowBarPercent;
         ScreenGlowRepeat = other.ScreenGlowRepeat;
         ScreenGlowCorners = other.ScreenGlowCorners;
+        ScreenGlowSizePercent = other.ScreenGlowSizePercent;
+        ScreenGlowSides = other.ScreenGlowSides;
         ScreenGlowSecond.CopyFrom(other.ScreenGlowSecond);
         ScreenGlowFadeMilliseconds = other.ScreenGlowFadeMilliseconds;
         ScreenGlowFadeInMilliseconds = other.ScreenGlowFadeInMilliseconds;
@@ -2173,6 +2221,8 @@ public sealed class SkillNotifierSharedSettings : System.Text.Json.Serialization
 
     public bool ScreenGlowRepeat { get; set; }
     public int ScreenGlowCorners { get; set; } = (int)ScreenCorners.All;
+    public int ScreenGlowSizePercent { get; set; } = ScreenGlowLimits.DefaultSizePercent;
+    public int ScreenGlowSides { get; set; } = (int)ScreenSides.All;
 
     public ScreenGlowOptions ScreenGlowSecond { get; set; } = new();
 

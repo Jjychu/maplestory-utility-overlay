@@ -11,7 +11,7 @@ namespace MapleOverlay.App.Tests.Alerts;
 
 public class SketchLookTests
 {
-    public static TheoryData<ScreenGlowPattern> Screens => new(Enum.GetValues<ScreenGlowPattern>().Where(p => p is >= ScreenGlowPattern.BladeCuts and not ScreenGlowPattern.WholeScreen)); // Whole screen is a flat tint, not a sketch
+    public static TheoryData<ScreenGlowPattern> Screens => new(Enum.GetValues<ScreenGlowPattern>().Where(p => p is >= ScreenGlowPattern.BladeCuts && !ScreenGlowLimits.IsBasic(p))); // the plain glows aren't sketches
 
     [Theory]
     [MemberData(nameof(Screens))]
@@ -37,6 +37,10 @@ public class SketchLookTests
     [InlineData(GlowStyle.ConstellationDrift)]
     [InlineData(GlowStyle.BladeFlurry)]
     [InlineData(GlowStyle.SpeedLines)]
+    [InlineData(GlowStyle.FrozenOver)]
+    [InlineData(GlowStyle.ClashingSteel)]
+    [InlineData(GlowStyle.Vortex)]
+    [InlineData(GlowStyle.ChaosBurst)]
     public void Each_drawn_icon_look_paints_round_the_cell(GlowStyle style)
     {
         StaThread.Run(() =>

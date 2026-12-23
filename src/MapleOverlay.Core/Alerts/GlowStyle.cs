@@ -80,6 +80,20 @@ public enum GlowStyle
 
     /// <summary>Little action spikes burst round the cell.</summary>
     SpeedLines = 22,
+
+    /// <summary>The icon ices over, then the ice shatters.</summary>
+    FrozenOver = 23,
+
+    /// <summary>Unseen blades strike the frame and throw sparks.</summary>
+    ClashingSteel = 24,
+
+    /// <summary>Streaks spiral in and the icon lights up.</summary>
+    Vortex = 25,
+
+    /// <summary>Six slashes tear across the icon, then clear.</summary>
+    ChaosBurst = 26,
+
+    // Number 27 was Chaos rend, removed before release; it stays unused.
 }
 
 /// <summary>Display names and lenient parsing for <see cref="GlowStyle"/>.</summary>
@@ -108,6 +122,10 @@ public static class GlowStyles
         (GlowStyle.ConstellationDrift, "Constellation drift"),
         (GlowStyle.BladeFlurry, "Blade flurry"),
         (GlowStyle.SpeedLines, "Speed lines"),
+        (GlowStyle.FrozenOver, "Frozen over"),
+        (GlowStyle.ClashingSteel, "Clashing steel"),
+        (GlowStyle.Vortex, "Vortex"),
+        (GlowStyle.ChaosBurst, "Chaos burst"),
     ];
 
     /// <summary>The label for <paramref name="style"/>.</summary>

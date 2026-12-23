@@ -141,23 +141,16 @@ public partial class SkillNotifierSettingsView
                 picture.Margin = new Thickness(0, 0, 12, 0);
             }
         }
-        // The Undo, Reset and Remove buttons form a bar along the bottom of the box, Remove at the right.
+        // The Undo, Reset and Remove buttons form a bar along the bottom of the box.
         if (detail is Border { Child: StackPanel content }
-            && LogicalTreeHelper.FindLogicalNode(detail, "RemoveButton") is Button remove
-            && remove.Parent is WrapPanel bar)
+            && LogicalTreeHelper.FindLogicalNode(detail, "SkillButtons") is DockPanel buttons)
         {
-            bar.Children.Remove(remove);
-            content.Children.Remove(bar);
-            remove.Margin = new Thickness(6, 0, 0, 4);
-            bar.Margin = new Thickness(0);
-            DockPanel.SetDock(remove, Dock.Right);
-            var dock = new DockPanel { Margin = new Thickness(0, 6, 0, 0), LastChildFill = true };
-            DockPanel.SetDock(dock, Dock.Bottom);
-            dock.Children.Add(remove);
-            dock.Children.Add(bar);
+            content.Children.Remove(buttons);
+            buttons.Margin = new Thickness(0, 6, 0, 0);
+            DockPanel.SetDock(buttons, Dock.Bottom);
             root.Child = null;
             var frame = new DockPanel { LastChildFill = true };
-            frame.Children.Add(dock);
+            frame.Children.Add(buttons);
             frame.Children.Add(content);
             root.Child = frame;
         }
