@@ -172,12 +172,14 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.GlowColor = value;
     }
 
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowPattern>))]
     public ScreenGlowPattern Pattern
     {
         get => _look.Pattern;
         set => _look.Pattern = value;
     }
 
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowMotion>))]
     public ScreenGlowMotion Motion
     {
         get => _look.Motion;

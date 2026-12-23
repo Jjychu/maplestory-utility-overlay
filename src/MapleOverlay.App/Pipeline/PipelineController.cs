@@ -135,7 +135,7 @@ internal sealed class PipelineController : IDisposable
     private void Apply()
     {
         var wasRunning = Status == PipelineStatus.Running;
-        var reloaded = false;
+        DetectorLoad? reloaded = null; // new detectors, not yet handed to the pipeline
         var state = _tracker.State;
         if (state.Status == GameWindowStatus.NotFound)
         {
@@ -147,10 +147,8 @@ internal sealed class PipelineController : IDisposable
             var size = new PixelSize(state.ClientBounds.Width, state.ClientBounds.Height);
             if (_loadedSize != size)
             {
-                Loaded = _loader.Load(size);
-                Pipeline.SetDetectors(Loaded.Detectors, size);
+                Loaded = reloaded = _loader.Load(size);
                 _loadedSize = size;
-                reloaded = true;
             }
         }
 
@@ -178,19 +176,26 @@ internal sealed class PipelineController : IDisposable
             run = true;
         }
 
+        if (!run)
+        {
+            _capture.Stop(); // waits for the frame in flight, so nothing comes after the pause below
+        }
+
+        // Detection stopped, or started over with new detectors that know nothing of the old ones' state. The pause
+        // goes out with the swap: the capture thread may be running, and nothing the new detectors publish may come
+        // before it, or anything of the old ones after it.
+        if (wasRunning && (!run || reloaded is not null))
+        {
+            Pipeline.Restart(reloaded?.Detectors, _loadedSize, resumes: run);
+        }
+        else if (reloaded is not null)
+        {
+            Pipeline.SetDetectors(reloaded.Detectors, _loadedSize);
+        }
+
         if (run)
         {
             _capture.Start();
-        }
-        else
-        {
-            _capture.Stop();
-        }
-
-        // Detection stopped, or started over with new detectors that know nothing of the old ones' state.
-        if (wasRunning && (!run || reloaded))
-        {
-            Pipeline.ReportPaused(resumes: run);
         }
     }
 }
