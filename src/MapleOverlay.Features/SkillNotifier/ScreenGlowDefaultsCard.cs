@@ -222,17 +222,14 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     internal static string PatternName(ScreenGlowPattern pattern) => pattern switch
     {
         ScreenGlowPattern.Vignette => "Vignette",
-        ScreenGlowPattern.Orbit => "Orbit (1 orb)",
-        ScreenGlowPattern.OrbitTwin => "Orbit (2 orbs)",
         ScreenGlowPattern.Rain => "Rain",
         ScreenGlowPattern.Embers => "Embers",
         ScreenGlowPattern.Aurora => "Aurora",
         ScreenGlowPattern.SparkleEdge => "Sparkle edge",
         ScreenGlowPattern.Scanline => "Scanline",
-        ScreenGlowPattern.PetalSides => "Petal drift (sides)",
         ScreenGlowPattern.PetalFall => "Petal drift (whole screen)",
         ScreenGlowPattern.Fireflies => "Fireflies",
-        ScreenGlowPattern.Fireworks => "Corner fireworks",
+        ScreenGlowPattern.Fireworks => "Fireworks",
         ScreenGlowPattern.CinemaBars => "Cinema bars",
         _ => "Edges",
     };

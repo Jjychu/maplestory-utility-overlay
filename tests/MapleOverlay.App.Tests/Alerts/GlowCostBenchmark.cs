@@ -119,7 +119,7 @@ public class GlowCostBenchmark(ITestOutputHelper output)
         Scene[] scenes =
         [
             new("counter: nothing", () => () => { }), Cells(flash, GlowStyle.Radiate, 1), ScreenGlow(flash, ScreenGlowPattern.Edges, ScreenGlowMotion.Pulse),
-            ScreenGlow(flash, ScreenGlowPattern.Orbit, ScreenGlowMotion.Steady),
+            ScreenGlow(flash, ScreenGlowPattern.Rain, ScreenGlowMotion.Steady),
         ];
         return [.. scenes, .. scenes.Select(Counted)];
     });

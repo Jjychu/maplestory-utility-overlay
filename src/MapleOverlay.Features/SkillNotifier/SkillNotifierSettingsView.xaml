@@ -412,17 +412,14 @@
                                             <ComboBox Width="140" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderPattern}">
                                                 <ComboBoxItem Content="Edges" Tag="{x:Static ca:ScreenGlowPattern.Edges}" />
                                                 <ComboBoxItem Content="Vignette" Tag="{x:Static ca:ScreenGlowPattern.Vignette}" />
-                                                <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
-                                                <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
                                                 <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
                                                 <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
                                                 <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
                                                 <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
                                                 <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
-                                                <ComboBoxItem Content="Petal drift (sides)" Tag="{x:Static ca:ScreenGlowPattern.PetalSides}" />
                                                 <ComboBoxItem Content="Petal drift (whole screen)" Tag="{x:Static ca:ScreenGlowPattern.PetalFall}" />
                                                 <ComboBoxItem Content="Fireflies" Tag="{x:Static ca:ScreenGlowPattern.Fireflies}" />
-                                                <ComboBoxItem Content="Corner fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
+                                                <ComboBoxItem Content="Fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
                                                 <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                             </ComboBox>
                                         </DockPanel>
@@ -505,17 +502,14 @@
                                         <ComboBox Width="140" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderPattern}">
                                             <ComboBoxItem Content="Edges" Tag="{x:Static ca:ScreenGlowPattern.Edges}" />
                                             <ComboBoxItem Content="Vignette" Tag="{x:Static ca:ScreenGlowPattern.Vignette}" />
-                                            <ComboBoxItem Content="Orbit (1 orb)" Tag="{x:Static ca:ScreenGlowPattern.Orbit}" />
-                                            <ComboBoxItem Content="Orbit (2 orbs)" Tag="{x:Static ca:ScreenGlowPattern.OrbitTwin}" />
                                             <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
                                             <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
                                             <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
                                             <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
                                             <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
-                                            <ComboBoxItem Content="Petal drift (sides)" Tag="{x:Static ca:ScreenGlowPattern.PetalSides}" />
                                             <ComboBoxItem Content="Petal drift (whole screen)" Tag="{x:Static ca:ScreenGlowPattern.PetalFall}" />
                                             <ComboBoxItem Content="Fireflies" Tag="{x:Static ca:ScreenGlowPattern.Fireflies}" />
-                                            <ComboBoxItem Content="Corner fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
+                                            <ComboBoxItem Content="Fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
                                             <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
                                         </ComboBox>
                                     </DockPanel>

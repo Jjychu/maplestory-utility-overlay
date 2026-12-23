@@ -17,36 +17,30 @@ internal static class ScreenBorder
 
     /// <summary>
     /// A game-sized transparent window is redrawn on the CPU every frame, and what it costs follows the frame rate
-    /// (measured with the orbit: about 20% of a core at 60, 10% at 30, 6% at 20, 5% at 15), not the layers or the
-    /// window's size. 20 a second still moves the orbit smoothly (60 steps a lap).
+    /// (measured with a moving screen glow: about 20% of a core at 60, 10% at 30, 6% at 20, 5% at 15), not the layers or the
+    /// window's size. 20 a second still looks smooth.
     /// </summary>
     public const int FrameRate = 20;
-
-    /// <summary>The orbit is the one glow that visibly travels, so it may run faster than <see cref="FrameRate"/> (the maintainer's choice, about 4 points of a core dearer than 20).</summary>
-    public const int OrbitFrameRate = 30;
 
     public static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(60);
 
     /// <summary>Whether nothing in <paramref name="pattern"/> moves (its motion is only its strength), so it is one picture for as long as it is up.</summary>
     public static bool IsStill(ScreenGlowPattern pattern) => pattern is not (
-        ScreenGlowPattern.Orbit or ScreenGlowPattern.OrbitTwin or ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
+        ScreenGlowPattern.Rain or ScreenGlowPattern.Embers
         or ScreenGlowPattern.Aurora or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Scanline
-        or ScreenGlowPattern.PetalSides or ScreenGlowPattern.PetalFall
+        or ScreenGlowPattern.PetalFall
         or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
     public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges) => pattern switch
     {
         ScreenGlowPattern.Vignette => Vignette(color),
-        ScreenGlowPattern.Orbit => Orbit(color, 1),
-        ScreenGlowPattern.OrbitTwin => Orbit(color, 2),
         ScreenGlowPattern.Rain => Rain(color),
         ScreenGlowPattern.Embers => Embers(color),
         ScreenGlowPattern.Aurora => Aurora(color),
         ScreenGlowPattern.SparkleEdge => SparkleEdge(color),
         ScreenGlowPattern.Scanline => Scanline(color),
-        ScreenGlowPattern.PetalSides => Petals(color, sidesOnly: true),
-        ScreenGlowPattern.PetalFall => Petals(color, sidesOnly: false),
+        ScreenGlowPattern.PetalFall => Petals(color),
         ScreenGlowPattern.Fireflies => Fireflies(color),
         ScreenGlowPattern.Fireworks => Fireworks(color),
         ScreenGlowPattern.CinemaBars => CinemaBars(color),
@@ -93,70 +87,6 @@ internal static class ScreenBorder
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(90, color.R, color.G, color.B), 0.75));
         brush.GradientStops.Add(new GradientStop(Color.FromRgb(color.R, color.G, color.B), 1));
         return new Grid { Children = { new Rectangle { Fill = brush } } };
-    }
-
-    /// <summary>How long an orb takes to go once round the screen.</summary>
-    public static readonly TimeSpan OrbitLap = TimeSpan.FromSeconds(3);
-
-    /// <summary>The orb's tail as a share of the way round.</summary>
-    private const double TailShare = 0.16;
-
-    /// <summary>How many outlines, each a little longer than the last, are stacked into the tail.</summary>
-    private const int TailLayers = 18;
-
-    /// <summary>
-    /// Like the quickslot glow's Orbit, but smooth: a faint ring round the screen and one or two orbs going round it. An
-    /// orb is a tail made of rounded outline segments that all end at the same point (the head) and
-    /// differ in length, so their overlap builds up the fade without any steps. Laid out once the size is known.
-    /// </summary>
-    private static Grid Orbit(AlertColor color, int orbs)
-    {
-        var c = Color.FromRgb(color.R, color.G, color.B);
-        var holder = new Grid { IsHitTestVisible = false };
-        var root = new Grid { Children = { holder } };
-        root.SizeChanged += (_, _) =>
-        {
-            AlertAnimations.Stop(holder); // the old outlines' loops would otherwise keep running
-            holder.Children.Clear();
-            var width = root.ActualWidth;
-            var height = root.ActualHeight;
-            if (width < 50 || height < 50)
-            {
-                return;
-            }
-            var thickness = Math.Max(5, Math.Min(width, height) * 0.011);
-            var inset = thickness * 2.5;
-            var radius = thickness * 4;
-            Rectangle Outline(Color colour, double opacity, double thick) => new()
-            {
-                Margin = new Thickness(inset), RadiusX = radius, RadiusY = radius, Stroke = new SolidColorBrush(colour),
-                StrokeThickness = thick, Opacity = opacity, StrokeDashCap = PenLineCap.Round,
-            };
-            holder.Children.Add(Outline(c, 0.3, thickness));
-
-            // The outline's length, in stroke widths (dash lengths count in them).
-            var path = new RoundedRectPath(0, 0, width - 2 * inset - thickness, height - 2 * inset - thickness, radius);
-            var lap = path.Perimeter / thickness;
-            var glow = new Grid { Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = thickness * 3, Opacity = 1 } };
-            holder.Children.Add(glow);
-            for (var orb = 0; orb < orbs; orb++)
-            {
-                var ahead = orb * lap / orbs;
-                for (var layer = 0; layer < TailLayers; layer++)
-                {
-                    var length = lap * TailShare * (layer + 1) / TailLayers;
-                    var outline = Outline(c, 0.13, thickness);
-                    outline.StrokeDashArray = [length, lap];
-                    glow.Children.Add(outline);
-                    // The segment's end is the head: it starts `length` behind it and goes once round per lap.
-                    var from = length - ahead;
-                    var run = new DoubleAnimation { From = from, To = from - lap, Duration = OrbitLap, RepeatBehavior = RepeatBehavior.Forever };
-                    Timeline.SetDesiredFrameRate(run, OrbitFrameRate);
-                    outline.BeginAnimation(Shape.StrokeDashOffsetProperty, run);
-                }
-            }
-        };
-        return root;
     }
 
     /// <summary>
@@ -394,17 +324,13 @@ internal static class ScreenBorder
         return root;
     }
 
-    /// <summary>How many petals the screen patterns have: down the two sides, or over the whole screen.</summary>
-    internal const int SidePetalCount = 44, ScreenPetalCount = 60;
-
-    /// <summary>How wide each side's strip of petals starts, as a share of the screen's width.</summary>
-    internal const double PetalSideShare = 0.16;
+    /// <summary>How many petals the petal drift has.</summary>
+    internal const int ScreenPetalCount = 60;
 
     /// <summary>
-    /// Petals tumbling down, swaying as they go: down a strip at each side, leaning a little inward, or all over the
-    /// screen. They start part way down, so the screen is never empty.
+    /// Petals tumbling down over the whole screen, swaying as they go. They start part way down, so the screen is never empty.
     /// </summary>
-    private static Grid Petals(AlertColor color, bool sidesOnly)
+    private static Grid Petals(AlertColor color)
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
@@ -420,12 +346,10 @@ internal static class ScreenBorder
                 return;
             }
             var random = new Random(17);
-            var count = sidesOnly ? SidePetalCount : ScreenPetalCount;
-            for (var i = 0; i < count; i++)
+            for (var i = 0; i < ScreenPetalCount; i++)
             {
                 var left = i % 2 == 0;
-                var x = !sidesOnly ? random.NextDouble() * width
-                    : left ? random.NextDouble() * width * PetalSideShare : width * (1 - PetalSideShare * random.NextDouble());
+                var x = random.NextDouble() * width;
                 var lean = (left ? 1 : -1) * width * 0.04;
                 var petal = GlowVisuals.Petal(c, height * (0.012 + 0.014 * random.NextDouble()));
                 var spin = new RotateTransform();
@@ -477,10 +401,13 @@ internal static class ScreenBorder
     }
 
     /// <summary>How many fireflies there are, how many sparks each firework has, and how many fireworks take turns.</summary>
-    internal const int FireflyCount = 40, FireworkSparks = 16, FireworkCount = 4;
+    internal const int FireflyCount = 40, FireworkSparks = 16, FireworkCount = 8;
 
-    /// <summary>How long one firework takes. The four are spread evenly over it: under three bursts a second.</summary>
-    internal const double FireworkSeconds = 1.5;
+    /// <summary>How long until a firework bursts again. They take turns evenly over it: under three bursts a second.</summary>
+    internal const double FireworkSeconds = 3.2;
+
+    /// <summary>The share of <see cref="FireworkSeconds"/> one burst is in view.</summary>
+    private const double FireworkBurstShare = 0.4;
 
     /// <summary>Small lights wandering and glimmering in a band round the edge of the screen.</summary>
     private static Grid Fireflies(AlertColor color) => Sized((canvas, width, height) =>
@@ -502,11 +429,16 @@ internal static class ScreenBorder
         }
     });
 
-    /// <summary>A small firework near each corner, one after another: sparks fly out, sag a little and fade.</summary>
+    /// <summary>Small fireworks all over the screen, one after another: sparks fly out, sag a little and fade.</summary>
     private static Grid Fireworks(AlertColor color) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
-        Point[] centres = [new(width * 0.11, height * 0.2), new(width * 0.89, height * 0.76), new(width * 0.89, height * 0.2), new(width * 0.11, height * 0.76)];
+        // Spread over the whole screen, in an order that jumps about.
+        Point[] centres =
+        [
+            new(width * 0.14, height * 0.22), new(width * 0.7, height * 0.68), new(width * 0.86, height * 0.2), new(width * 0.3, height * 0.72),
+            new(width * 0.55, height * 0.18), new(width * 0.1, height * 0.6), new(width * 0.9, height * 0.55), new(width * 0.4, height * 0.4),
+        ];
         var size = height * 0.028;
         for (var k = 0; k < FireworkCount; k++)
         {
@@ -520,10 +452,12 @@ internal static class ScreenBorder
                 dot.RenderTransform = move;
                 dot.Opacity = 0;
                 canvas.Children.Add(dot);
-                double Out(double l) => height * 0.13 * (1 - (1 - l) * (1 - l));
+                // In view for the first part of the period, then dark until its turn comes round again.
+                double Life(double l) => Math.Min(1, l / FireworkBurstShare);
+                double Out(double l) => height * 0.13 * (1 - (1 - Life(l)) * (1 - Life(l)));
                 Loop(move, TranslateTransform.XProperty, FireworkSeconds, offset, l => centre.X - size / 2 + Math.Cos(angle) * Out(l));
-                Loop(move, TranslateTransform.YProperty, FireworkSeconds, offset, l => centre.Y - size / 2 + Math.Sin(angle) * Out(l) + height * 0.05 * l * l);
-                Loop(dot, UIElement.OpacityProperty, FireworkSeconds, offset, l => Math.Max(0, 1 - l / 0.75));
+                Loop(move, TranslateTransform.YProperty, FireworkSeconds, offset, l => centre.Y - size / 2 + Math.Sin(angle) * Out(l) + height * 0.05 * Life(l) * Life(l));
+                Loop(dot, UIElement.OpacityProperty, FireworkSeconds, offset, l => 1 - Life(l));
             }
         }
     });
@@ -531,7 +465,10 @@ internal static class ScreenBorder
     /// <summary>A cinema bar's height as a share of the screen's height.</summary>
     internal const double CinemaBarShare = 0.055;
 
-    /// <summary>Dark bars with a coloured inner edge that slide in at the top and bottom, hold, and slide out again.</summary>
+    /// <summary>How long the cinema bars take to slide into place.</summary>
+    internal static readonly TimeSpan CinemaSlide = TimeSpan.FromMilliseconds(450);
+
+    /// <summary>Dark bars with a coloured inner edge that slide in at the top and bottom once, then stay.</summary>
     private static Grid CinemaBars(AlertColor color) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
@@ -549,8 +486,10 @@ internal static class ScreenBorder
             group.Children.Add(edge);
             canvas.Children.Add(group);
             var away = (top ? -1 : 1) * (tall + line);
-            double Ease(double p) => p * p * (3 - 2 * p);
-            Loop(slide, TranslateTransform.YProperty, 3, 0, p => away * (p < 0.15 ? 1 - Ease(p / 0.15) : p > 0.85 ? Ease((p - 0.85) / 0.15) : 0));
+            slide.Y = away;
+            var arrive = new DoubleAnimation(away, 0, CinemaSlide) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+            Timeline.SetDesiredFrameRate(arrive, FrameRate);
+            slide.BeginAnimation(TranslateTransform.YProperty, arrive);
         }
     });
 

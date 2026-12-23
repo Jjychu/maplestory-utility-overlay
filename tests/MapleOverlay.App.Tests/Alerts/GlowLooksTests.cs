@@ -251,9 +251,9 @@ public class GlowLooksTests
         Assert.Equal(1, GlowVisuals.PetalOpacity(0.5));
         Assert.Equal(0, GlowVisuals.PetalOpacity(1));
         Assert.Equal(16, (int)GlowStyle.FallingPetals);
-        Assert.Equal(10, (int)ScreenGlowPattern.PetalSides);
         Assert.Equal(11, (int)ScreenGlowPattern.PetalFall);
-        Assert.False(Enum.IsDefined((ScreenGlowPattern)9));
+        Assert.All(new[] { 2, 3, 9, 10 }, removed => Assert.False(Enum.IsDefined((ScreenGlowPattern)removed)));
+        Assert.Equal((4, 8), ((int)ScreenGlowPattern.Rain, (int)ScreenGlowPattern.Scanline));
         Assert.Equal(17, (int)GlowStyle.Butterfly);
         Assert.Equal((12, 13, 14), ((int)ScreenGlowPattern.Fireflies, (int)ScreenGlowPattern.Fireworks, (int)ScreenGlowPattern.CinemaBars));
     }
@@ -284,7 +284,6 @@ public class GlowLooksTests
     [InlineData(ScreenGlowPattern.Aurora, 12)]
     [InlineData(ScreenGlowPattern.SparkleEdge, ScreenBorder.StarCount)]
     [InlineData(ScreenGlowPattern.Scanline, 1)]
-    [InlineData(ScreenGlowPattern.PetalSides, ScreenBorder.SidePetalCount)]
     [InlineData(ScreenGlowPattern.PetalFall, ScreenBorder.ScreenPetalCount)]
     [InlineData(ScreenGlowPattern.Fireflies, ScreenBorder.FireflyCount)]
     [InlineData(ScreenGlowPattern.Fireworks, ScreenBorder.FireworkCount * ScreenBorder.FireworkSparks)]

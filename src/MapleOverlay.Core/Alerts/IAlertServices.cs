@@ -139,14 +139,11 @@ public enum ScreenGlowPattern
     /// <summary>A soft wash all round, the middle clear.</summary>
     Vignette,
 
-    /// <summary>One glowing orb with a fading tail circling the edge of the screen.</summary>
-    Orbit,
-
-    /// <summary>Two orbs, half a lap apart, circling the edge of the screen.</summary>
-    OrbitTwin,
+    // Numbers 2 and 3 were Orbit (one and two orbs round the screen), since removed; they stay unused so saved numbers keep
+    // their meaning (a saved one loads as Edges).
 
     /// <summary>Streaks falling down the whole screen, which takes a faint tint.</summary>
-    Rain,
+    Rain = 4,
 
     /// <summary>A warm glow along the bottom edge with sparks drifting up the screen. Added last so saved numbers keep their meaning.</summary>
     Embers,
@@ -160,10 +157,7 @@ public enum ScreenGlowPattern
     /// <summary>A bright band sweeping down the whole screen, over a faint edge wash. Added last so saved numbers keep their meaning.</summary>
     Scanline,
 
-    // Number 9 was Searchlights, since removed; it stays unused so saved numbers keep their meaning (a saved 9 loads as Edges).
-
-    /// <summary>Petals drifting down both sides of the screen. Added last so saved numbers keep their meaning.</summary>
-    PetalSides = 10,
+    // Number 9 was Searchlights and 10 was Petal drift (sides), since removed; they stay unused (a saved one loads as Edges).
 
     /// <summary>Petals drifting down over the whole screen. Added last so saved numbers keep their meaning.</summary>
     PetalFall = 11,
@@ -171,10 +165,10 @@ public enum ScreenGlowPattern
     /// <summary>Small lights wandering and glimmering round the edge of the screen. Added last so saved numbers keep their meaning.</summary>
     Fireflies = 12,
 
-    /// <summary>Small fireworks bursting near the four corners, one after another. Added last so saved numbers keep their meaning.</summary>
+    /// <summary>Small fireworks bursting all over the screen, one after another. Added last so saved numbers keep their meaning.</summary>
     Fireworks = 13,
 
-    /// <summary>Dark bars with a coloured edge sliding in at the top and bottom. Added last so saved numbers keep their meaning.</summary>
+    /// <summary>Dark bars with a coloured edge that slide in at the top and bottom once and stay. Added last so saved numbers keep their meaning.</summary>
     CinemaBars = 14,
 }
 

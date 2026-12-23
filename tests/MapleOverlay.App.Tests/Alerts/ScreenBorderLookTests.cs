@@ -43,8 +43,6 @@ public class ScreenBorderLookTests
     [Theory]
     [InlineData(ScreenGlowPattern.Edges, 4)]
     [InlineData(ScreenGlowPattern.Vignette, 1)]
-    [InlineData(ScreenGlowPattern.Orbit, 1)]
-    [InlineData(ScreenGlowPattern.OrbitTwin, 1)]
     [InlineData(ScreenGlowPattern.Rain, 2)]
     public void Each_pattern_is_built(ScreenGlowPattern pattern, int washes)
     {
