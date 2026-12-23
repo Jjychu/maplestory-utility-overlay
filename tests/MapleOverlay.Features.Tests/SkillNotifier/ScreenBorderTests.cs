@@ -35,7 +35,7 @@ public class ScreenBorderTests
 
         Publish(new SkillReady(skill.Id, _clock.Now));
 
-        Assert.Equal(new ScreenGlowLook(ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse, Hold: true, FadeMilliseconds: WatchedSkill.DefaultBorderFadeMilliseconds, FadeInMilliseconds: ScreenGlowLimits.DefaultFadeInMilliseconds), Assert.Single(_alerts.BorderLooks));
+        Assert.Equal(new ScreenGlowLook(ScreenGlowPattern.Vignette, ScreenGlowMotion.Pulse, Hold: true, FadeMilliseconds: WatchedSkill.DefaultBorderFadeMilliseconds, FadeInMilliseconds: ScreenGlowLimits.DefaultFadeInMilliseconds, PatternSpeed: 1), Assert.Single(_alerts.BorderLooks));
     }
 
     [Fact]

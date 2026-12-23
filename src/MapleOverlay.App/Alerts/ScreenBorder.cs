@@ -36,9 +36,11 @@ internal static class ScreenBorder
         or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
-    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, bool bare = false)
+    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, bool bare = false, double speed = 1)
     {
+        _pace = speed is > 0 and <= 4 ? speed : 1;
         var root = Picture(color, pattern, barPercent, repeat, bare);
+        _pace = 1;
         if (bare)
         {
             foreach (var wash in root.Children.OfType<FrameworkElement>().Where(c => c.Tag is WashTag).ToList())
@@ -47,6 +49,15 @@ internal static class ScreenBorder
             }
         }
         return root;
+    }
+
+    /// <summary>How fast the look being built moves; its animations are made on the UI thread, at once or when it gets its size.</summary>
+    private static double _pace = 1;
+
+    private static void Timed(Timeline animation)
+    {
+        Timeline.SetDesiredFrameRate(animation, FrameRate);
+        animation.SpeedRatio = _pace;
     }
 
     /// <summary>Marks an effect's own edge tint, left out when it is shown with a frame.</summary>
@@ -66,7 +77,7 @@ internal static class ScreenBorder
         ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat),
         ScreenGlowPattern.CornerBlooms => CornerBlooms(color, repeat),
         ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.Bloom
-            or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat, bare) } },
+            or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat, bare, _pace) } },
         _ => Edges(color),
     };
 
@@ -122,8 +133,10 @@ internal static class ScreenBorder
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
         var tint = new Rectangle { Tag = WashTag, Fill = new SolidColorBrush(Color.FromArgb(34, color.R, color.G, color.B)), IsHitTestVisible = false };
         var root = new Grid { Children = { tint, canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var random = new Random(7);
@@ -147,7 +160,7 @@ internal static class ScreenBorder
                     From = -length, To = height, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever,
                     BeginTime = TimeSpan.FromSeconds(-random.NextDouble() * seconds),
                 };
-                Timeline.SetDesiredFrameRate(drop, FrameRate);
+                Timed(drop);
                 fall.BeginAnimation(TranslateTransform.YProperty, drop);
             }
         };
@@ -162,8 +175,10 @@ internal static class ScreenBorder
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = 8, Opacity = 1 } };
         var wash = new Rectangle { VerticalAlignment = VerticalAlignment.Stretch, IsHitTestVisible = false };
         var root = new Grid { Children = { wash, canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             for (var k = root.Children.Count - 1; k >= 0; k--)
@@ -209,13 +224,13 @@ internal static class ScreenBorder
                 canvas.Children.Add(ember);
                 var begin = TimeSpan.FromSeconds(-random.NextDouble() * seconds);
                 var up = new DoubleAnimation { From = 0, To = -height * 0.85, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
-                Timeline.SetDesiredFrameRate(up, FrameRate);
+                Timed(up);
                 rise.BeginAnimation(TranslateTransform.YProperty, up);
                 var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
                 fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
                 fade.KeyFrames.Add(new LinearDoubleKeyFrame(0.9, KeyTime.FromPercent(0.08)));
                 fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
-                Timeline.SetDesiredFrameRate(fade, FrameRate);
+                Timed(fade);
                 ember.BeginAnimation(UIElement.OpacityProperty, fade);
             }
         };
@@ -254,8 +269,10 @@ internal static class ScreenBorder
         var c = Color.FromRgb(color.R, color.G, color.B);
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
         var root = new Grid { Children = { canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var width = root.ActualWidth;
@@ -283,7 +300,7 @@ internal static class ScreenBorder
                     RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
                     BeginTime = TimeSpan.FromSeconds(-random.NextDouble() * 4),
                 };
-                Timeline.SetDesiredFrameRate(sway, FrameRate);
+                Timed(sway);
                 drift.BeginAnimation(TranslateTransform.XProperty, sway);
             }
         };
@@ -317,8 +334,10 @@ internal static class ScreenBorder
         wash.Tag = WashTag;
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
         var root = new Grid { Children = { wash, canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var width = root.ActualWidth;
@@ -342,7 +361,7 @@ internal static class ScreenBorder
             var run = new DoubleAnimationUsingKeyFrames { Duration = ScanPass, RepeatBehavior = RepeatBehavior.Forever };
             run.KeyFrames.Add(new LinearDoubleKeyFrame(ScanBandTop(0, height), KeyTime.FromPercent(0)));
             run.KeyFrames.Add(new LinearDoubleKeyFrame(ScanBandTop(1 - 1e-9, height), KeyTime.FromPercent(1)));
-            Timeline.SetDesiredFrameRate(run, FrameRate);
+            Timed(run);
             move.BeginAnimation(TranslateTransform.YProperty, run);
         };
         return root;
@@ -359,8 +378,10 @@ internal static class ScreenBorder
         var c = Color.FromRgb(color.R, color.G, color.B);
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
         var root = new Grid { Children = { canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var width = root.ActualWidth;
@@ -386,7 +407,7 @@ internal static class ScreenBorder
                 void Animate(IAnimatable on, DependencyProperty property, Func<double, double> value)
                 {
                     var animation = GlowVisuals.Sampled(period, 40, t => value(t / period), begin);
-                    Timeline.SetDesiredFrameRate(animation, FrameRate);
+                    Timed(animation);
                     on.BeginAnimation(property, animation);
                 }
                 Animate(move, TranslateTransform.XProperty, l => x + lean * l + Math.Sin(l * 9) * height * 0.02);
@@ -403,8 +424,10 @@ internal static class ScreenBorder
     {
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
         var root = new Grid { Children = { canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             if (root.ActualWidth >= 50 && root.ActualHeight >= 50)
@@ -420,7 +443,7 @@ internal static class ScreenBorder
     {
         var period = TimeSpan.FromSeconds(seconds);
         var animation = GlowVisuals.Sampled(period, 36, t => value(t / period), -period * offset);
-        Timeline.SetDesiredFrameRate(animation, FrameRate);
+        Timed(animation);
         on.BeginAnimation(property, animation);
     }
 
@@ -428,7 +451,7 @@ internal static class ScreenBorder
     private static void Once(IAnimatable on, DependencyProperty property, double from, double to, TimeSpan wait, TimeSpan length)
     {
         var animation = new DoubleAnimation(from, to, length) { BeginTime = wait, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-        Timeline.SetDesiredFrameRate(animation, FrameRate);
+        Timed(animation);
         on.BeginAnimation(property, animation);
     }
 
@@ -626,8 +649,10 @@ internal static class ScreenBorder
         wash.Tag = WashTag;
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = 8, Opacity = 1 } };
         var root = new Grid { Children = { wash, canvas } };
+        var pace = _pace;
         root.SizeChanged += (_, _) =>
         {
+            _pace = pace;
             AlertAnimations.Stop(canvas);
             canvas.Children.Clear();
             var width = root.ActualWidth;
@@ -654,7 +679,7 @@ internal static class ScreenBorder
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.3)));
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0.6)));
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
-                Timeline.SetDesiredFrameRate(twinkle, FrameRate);
+                Timed(twinkle);
                 sparkle.BeginAnimation(UIElement.OpacityProperty, twinkle);
             }
         };

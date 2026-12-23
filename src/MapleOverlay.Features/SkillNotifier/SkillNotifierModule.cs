@@ -790,7 +790,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     }
 
     private ScreenGlowLook BorderLook(WatchedSkill skill, bool hold, bool keep, bool layer) => ScreenGlowLimits.Combine(
-        new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keep, ScreenGlowMotions.IsRamp(skill.BorderMotion) ? skill.BorderRampMilliseconds : null, layer, skill.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(skill.BorderPattern, skill.BorderBarPercent), ScreenGlowLimits.CanRepeat(skill.BorderPattern) && skill.BorderRepeat, FadeInMilliseconds: skill.BorderFadeInMilliseconds),
+        new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keep, ScreenGlowMotions.IsRamp(skill.BorderMotion) ? skill.BorderRampMilliseconds : null, layer, skill.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(skill.BorderPattern, skill.BorderBarPercent), ScreenGlowLimits.CanRepeat(skill.BorderPattern) && skill.BorderRepeat, FadeInMilliseconds: skill.BorderFadeInMilliseconds, PatternSpeed: skill.BorderPatternSpeed / 100.0),
         skill.BorderMilliseconds, TimeSpan.FromMilliseconds(skill.BorderMilliseconds), skill.BorderSecond);
 
     /// <summary>Runs an action on the UI thread after a wait; disposing what it returns drops it. Replaced in tests.</summary>
@@ -1348,6 +1348,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowRepeat = shared.ScreenGlowRepeat,
                 ScreenGlowSecond = shared.ScreenGlowSecond ?? new(),
                 ScreenGlowFadeInMilliseconds = shared.ScreenGlowFadeInMilliseconds,
+                ScreenGlowPatternSpeed = shared.ScreenGlowPatternSpeed,
                 ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
                 ScreenGlowInBurst = shared.ScreenGlowInBurst,
                 ScreenGlowInMiniBurst = shared.ScreenGlowInMiniBurst,
@@ -1400,6 +1401,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowRepeat = Settings.ScreenGlowRepeat,
             ScreenGlowSecond = Settings.ScreenGlowSecond,
             ScreenGlowFadeInMilliseconds = Settings.ScreenGlowFadeInMilliseconds,
+            ScreenGlowPatternSpeed = Settings.ScreenGlowPatternSpeed,
             ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
             ScreenGlowInBurst = Settings.ScreenGlowInBurst,
             ScreenGlowInMiniBurst = Settings.ScreenGlowInMiniBurst,

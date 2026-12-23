@@ -536,6 +536,13 @@
                                         <Slider x:Name="SBorderIntensity2" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
                                                 Value="{Binding BorderIntensity, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
+                                    <DockPanel Margin="0,0,0,4" ToolTip="How fast the pattern itself moves or builds up">
+                                        <TextBlock Text="Pattern speed" Width="90" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value, ElementName=SBorderPatternSpeed, StringFormat='{}{0}%'}" />
+                                        <Slider x:Name="SBorderPatternSpeed" Minimum="25" Maximum="200" TickFrequency="5" IsSnapToTickEnabled="True"
+                                                Value="{Binding BorderPatternSpeed, Delay=250}" VerticalAlignment="Center" />
+                                    </DockPanel>
                                     <DockPanel Margin="0,0,0,4" ToolTip="How long the screen glow takes to come up">
                                         <TextBlock Text="Fade in" Width="64" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"

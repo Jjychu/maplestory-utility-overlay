@@ -41,7 +41,7 @@ internal static class Sketches
         _ => null,
     };
 
-    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, bool bare = false)
+    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, bool bare = false, double speed = 1)
     {
         var c = new Paint(color.R, color.G, color.B);
         var settle = SettleSeconds(pattern);
@@ -68,7 +68,7 @@ internal static class Sketches
                 _bare = false;
                 x.Pop();
             },
-            settle, repeat, frameRate: pattern == ScreenGlowPattern.SpeedLines ? 12 : ScreenBorder.FrameRate);
+            settle, repeat, frameRate: pattern == ScreenGlowPattern.SpeedLines ? 12 : ScreenBorder.FrameRate, speed: speed);
     }
 
     // ----- icons -----

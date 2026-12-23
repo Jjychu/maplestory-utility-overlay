@@ -59,6 +59,23 @@ public class SecondGlowTests
             ScreenBorder.Build(AlertColor.DefaultGlow, ScreenGlowPattern.Rain, bare: true).Children.Count));
     }
 
+    [Theory]
+    [InlineData(ScreenGlowPattern.Rain)]
+    [InlineData(ScreenGlowPattern.Fireflies)]
+    [InlineData(ScreenGlowPattern.CinemaBars)]
+    public void A_pattern_built_at_another_speed_still_moves(ScreenGlowPattern pattern)
+    {
+        StaThread.Run(() =>
+        {
+            var root = ScreenBorder.Build(AlertColor.DefaultGlow, pattern, speed: 2);
+            root.Measure(new System.Windows.Size(640, 360));
+            root.Arrange(new Rect(0, 0, 640, 360));
+            root.UpdateLayout();
+
+            Assert.True(AlertAnimations.AnyAnimated(root));
+        });
+    }
+
     [Fact]
     public void The_second_box_offers_the_other_kind_of_pattern()
     {

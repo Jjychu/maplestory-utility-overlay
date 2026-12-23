@@ -23,6 +23,9 @@ public interface IScreenGlowChoice : IGlowColorChoice
     /// <summary>How long it takes to come up, in ms (0: at once).</summary>
     int FadeInMilliseconds { get; set; }
 
+    /// <summary>How fast the pattern itself moves or builds up, in percent of normal (<see cref="ScreenGlowLimits.Moves"/>).</summary>
+    int PatternSpeed { get; set; }
+
     /// <summary>How fast the repeating motions go, in percent of normal.</summary>
     int MotionSpeed { get; set; }
 
@@ -50,6 +53,15 @@ public static class ScreenGlowLimits
     public const int DefaultMilliseconds = 2000;
     public const int MaxFadeMilliseconds = 1000;
     public const int DefaultFadeMilliseconds = 500;
+    public const int MinPatternSpeed = 25;
+
+    /// <summary>Kept at twice normal, so that nothing comes near flashing.</summary>
+    public const int MaxPatternSpeed = 200;
+    public const int DefaultPatternSpeed = 100;
+
+    /// <summary>Whether anything in the pattern moves, so that it has a speed.</summary>
+    public static bool Moves(ScreenGlowPattern pattern) => pattern is not (ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette);
+
     public const int MaxFadeInMilliseconds = 3000;
     public const int DefaultFadeInMilliseconds = 60;
 
@@ -107,7 +119,7 @@ public static class ScreenGlowLimits
         ArgumentNullException.ThrowIfNull(choice);
         var look = new ScreenGlowLook(
             choice.Pattern, choice.Motion, Hold: false, NoFade: choice.FadeMilliseconds <= 0, FadeMilliseconds: choice.FadeMilliseconds,
-            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat, FadeInMilliseconds: choice.FadeInMilliseconds);
+            RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat, FadeInMilliseconds: choice.FadeInMilliseconds, PatternSpeed: choice.PatternSpeed / 100.0);
         return Combine(look, choice.Milliseconds, TimeSpan.FromMilliseconds(choice.Milliseconds), choice.Second);
     }
 
@@ -134,6 +146,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _motionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
     private int _fadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
     private int _leadSeconds;
+    private int _patternSpeed = ScreenGlowLimits.DefaultPatternSpeed;
     private int _rampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
     private int _barPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _repeat;
@@ -199,6 +212,12 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         set => Set(ref _leadSeconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxLeadSeconds));
     }
 
+    public int PatternSpeed
+    {
+        get => _patternSpeed;
+        set => Set(ref _patternSpeed, Math.Clamp(value, ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed));
+    }
+
     public int MotionSpeed
     {
         get => _motionSpeed;
@@ -239,7 +258,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
 
     /// <summary>Every value as one text, to compare two looks.</summary>
     public string Signature() => string.Join(
-        ",", Enabled, LeadSeconds, FadeInMilliseconds, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, RampMilliseconds, BarPercent, Repeat);
+        ",", Enabled, PatternSpeed, LeadSeconds, FadeInMilliseconds, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, RampMilliseconds, BarPercent, Repeat);
 
     public void CopyFrom(IScreenGlowChoice other)
     {
@@ -257,6 +276,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         FadeMilliseconds = other.FadeMilliseconds;
         MotionSpeed = other.MotionSpeed;
         FadeInMilliseconds = other.FadeInMilliseconds;
+        PatternSpeed = other.PatternSpeed;
         RampMilliseconds = other.RampMilliseconds;
         BarPercent = other.BarPercent;
         Repeat = other.Repeat;
@@ -266,7 +286,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     {
         ArgumentNullException.ThrowIfNull(other);
         return GlowColor == other.GlowColor && Pattern == other.Pattern && Motion == other.Motion && Intensity == other.Intensity
-            && Milliseconds == other.Milliseconds && FadeMilliseconds == other.FadeMilliseconds && FadeInMilliseconds == other.FadeInMilliseconds
+            && Milliseconds == other.Milliseconds && FadeMilliseconds == other.FadeMilliseconds && FadeInMilliseconds == other.FadeInMilliseconds && PatternSpeed == other.PatternSpeed
             && MotionSpeed == other.MotionSpeed && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent && Repeat == other.Repeat;
     }
 

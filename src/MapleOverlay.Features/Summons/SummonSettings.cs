@@ -367,6 +367,15 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         set => Set(ref _borderFadeInMilliseconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxFadeInMilliseconds));
     }
 
+    private int _borderPatternSpeed = ScreenGlowLimits.DefaultPatternSpeed;
+
+    /// <summary>How fast the screen glow's pattern moves, in percent.</summary>
+    public int BorderPatternSpeed
+    {
+        get => _borderPatternSpeed;
+        set => Set(ref _borderPatternSpeed, Math.Clamp(value, ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed));
+    }
+
     private ScreenGlowOptions? _borderSecond;
 
     /// <summary>The second screen glow layer, from the other kind than <see cref="BorderPattern"/>; off until switched on.</summary>
@@ -413,6 +422,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
                     nameof(BorderBarPercent) => nameof(BarPercent),
                     nameof(BorderRepeat) => nameof(Repeat),
                     nameof(BorderFadeInMilliseconds) => nameof(FadeInMilliseconds),
+                    nameof(BorderPatternSpeed) => nameof(PatternSpeed),
                     _ => null,
                 };
                 if (name is not null)
@@ -443,6 +453,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         public bool Repeat { get => _summon.BorderRepeat; set => _summon.BorderRepeat = value; }
 
         public ScreenGlowOptions? Second => _summon.BorderSecond;
+
+        public int PatternSpeed { get => _summon.BorderPatternSpeed; set => _summon.BorderPatternSpeed = value; }
 
         public int FadeInMilliseconds { get => _summon.BorderFadeInMilliseconds; set => _summon.BorderFadeInMilliseconds = value; }
     }
@@ -759,6 +771,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         BorderRepeat = from.BorderRepeat;
         BorderSecond.CopyFrom(from.BorderSecond);
         BorderFadeInMilliseconds = from.BorderFadeInMilliseconds;
+        BorderPatternSpeed = from.BorderPatternSpeed;
         TickSound = from.TickSound;
         TickSoundPath = from.TickSoundPath;
         TickSoundVolume = from.TickSoundVolume;
@@ -810,6 +823,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         BorderRepeat = BorderRepeat,
         BorderSecond = BorderSecond.Clone(),
         BorderFadeInMilliseconds = BorderFadeInMilliseconds,
+        BorderPatternSpeed = BorderPatternSpeed,
         TickSound = TickSound,
         TickSoundPath = TickSoundPath,
         TickSoundVolume = TickSoundVolume,

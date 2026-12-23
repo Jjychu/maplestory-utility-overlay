@@ -24,6 +24,9 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly Slider _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 1);
     private readonly TextBlock _fadeInText = Value(60);
     private readonly TextBlock _leadText = Value(60);
+    private readonly Slider _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 5);
+    private readonly TextBlock _paceText = Value(60);
+    private readonly DockPanel _paceRow;
     private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
     private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
     private readonly Slider _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
@@ -92,6 +95,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Rested(_bar, () => _choice.BarPercent = (int)_bar.Value, () => _barText.Text = $"{(int)_bar.Value}%");
         Rested(_fadeIn, () => _choice.FadeInMilliseconds = (int)_fadeIn.Value, () => _fadeInText.Text = $"{(int)_fadeIn.Value} ms");
         Rested(_lead, () => ((ScreenGlowOptions)_choice).LeadSeconds = (int)_lead.Value, () => _leadText.Text = LeadText((int)_lead.Value));
+        Rested(_pace, () => _choice.PatternSpeed = (int)_pace.Value, () => _paceText.Text = $"{(int)_pace.Value}%");
+        _pace.ToolTip = "How fast the pattern itself moves or builds up.";
         _fadeIn.ToolTip = "How long the screen glow takes to come up. 0: at once.";
         _lead.ToolTip = "Show this layer this long before it is ready. Off: when it is ready.";
         _repeat.ToolTip = "Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.";
@@ -119,6 +124,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         var patternRow = Row(primary is null ? "Pattern" : "Add", new WrapPanel { Children = { _pattern, _barBox, _repeat } }, null);
         _patternLabel = (TextBlock)patternRow.Children[0];
         Children.Add(patternRow);
+        _paceRow = Row("Pattern speed", _pace, _paceText);
+        _rest.Children.Add(_paceRow);
         _rest.Children.Add(Row("Motion", new StackPanel { Orientation = Orientation.Horizontal, Children = { _motion, _speedBox, _rampBox } }, null));
         _rest.Children.Add(new ColorOptionsView(choice, recent, Label));
         _rest.Children.Add(Row("Strength", _strength, _strengthText));
@@ -263,6 +270,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         {
             Show(_lead, layer.LeadSeconds, _leadText, LeadText(layer.LeadSeconds));
         }
+        Show(_pace, _choice.PatternSpeed, _paceText, $"{_choice.PatternSpeed}%");
+        _paceRow.Visibility = ScreenGlowLimits.Moves(_choice.Pattern) ? Visibility.Visible : Visibility.Collapsed;
         _repeat.IsChecked = _choice.Repeat;
         _filling = false;
         _speedBox.Visibility = ScreenGlowMotions.Repeats(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
