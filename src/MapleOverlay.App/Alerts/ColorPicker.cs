@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using MapleOverlay.Core.Alerts;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
@@ -235,28 +236,42 @@ internal sealed class ColorPicker : StackPanel
 
     /// <summary>
     /// Calls <paramref name="at"/> while the left button is held on <paramref name="surface"/>, and picks the colour
-    /// once it is let go. Not on every movement: each pick is saved to the settings file, which costs too much then.
+    /// once it is let go. Not on every movement: each pick is saved to the settings file, and a mouse can move a
+    /// thousand times a second, each a redraw of the whole pop-up; both cost far too much. The position is read
+    /// about 60 times a second instead.
     /// </summary>
     private void Drag(Canvas surface, Action<Point> at)
     {
         var before = "";
+        var last = new Point();
+        void Follow(Point point)
+        {
+            if (point != last)
+            {
+                at(last = point);
+            }
+        }
+        var follow = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) };
+        follow.Tick += (_, _) => Follow(Mouse.GetPosition(surface));
         surface.MouseLeftButtonDown += (_, e) =>
         {
             before = _shown;
             surface.CaptureMouse();
-            at(e.GetPosition(surface));
+            at(last = e.GetPosition(surface));
+            follow.Start();
         };
-        surface.MouseMove += (_, e) =>
+        surface.MouseLeftButtonUp += (_, e) =>
         {
             if (surface.IsMouseCaptured)
             {
-                at(e.GetPosition(surface));
+                Follow(e.GetPosition(surface));
+                surface.ReleaseMouseCapture();
             }
         };
-        surface.MouseLeftButtonUp += (_, _) => surface.ReleaseMouseCapture();
         // Also when the capture is taken away, as by the pop-up closing.
         surface.LostMouseCapture += (_, _) =>
         {
+            follow.Stop();
             if (_shown != before)
             {
                 before = _shown;
