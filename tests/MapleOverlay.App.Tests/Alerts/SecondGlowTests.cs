@@ -25,11 +25,31 @@ public class SecondGlowTests
         Assert.Equal(TimeSpan.FromSeconds(3), look.Second.Length);
     }
 
-    [Theory]
-    [InlineData(ScreenGlowPattern.Vignette)]
-    [InlineData(ScreenGlowPattern.CinemaBars)]
-    public void Two_of_a_kind_do_not_combine(ScreenGlowPattern second) =>
-        Assert.Null(ScreenGlowLimits.Combine(new ScreenGlowLook(ScreenGlowPattern.Edges), 2000, Two, Second(second)).Second);
+    [Fact]
+    public void Two_of_a_kind_combine_and_only_one_keeps_an_edge_tint()
+    {
+        var look = ScreenGlowLimits.Combine(new ScreenGlowLook(ScreenGlowPattern.Rain), 2000, Two, Second(ScreenGlowPattern.Embers));
+
+        Assert.False(look.Bare);
+        Assert.True(look.Second!.Look.Bare);
+    }
+
+    [Fact]
+    public void A_plain_glow_goes_with_two_layers_but_not_with_another_plain_one()
+    {
+        var second = Second(ScreenGlowPattern.Rain);
+        second.EnsureThird().Pattern = ScreenGlowPattern.WholeScreen;
+        second.Third!.Enabled = true;
+
+        var look = ScreenGlowLimits.Combine(new ScreenGlowLook(ScreenGlowPattern.CinemaBars), 2000, Two, second);
+
+        Assert.Equal(ScreenGlowPattern.Rain, look.Second!.Look.Pattern);
+        Assert.Equal(ScreenGlowPattern.WholeScreen, look.Second.Look.Second!.Look.Pattern);
+        Assert.Null(ScreenGlowLimits.Combine(new ScreenGlowLook(ScreenGlowPattern.Edges), 2000, Two, Second(ScreenGlowPattern.Vignette)).Second);
+        var loaded = JsonSerializer.Deserialize<ScreenGlowOptions>(JsonSerializer.Serialize(second))!;
+        Assert.Equal(second.Signature(), loaded.Signature());
+        Assert.Equal(second.Signature(), second.Clone().Signature());
+    }
 
     [Fact]
     public void A_switched_off_second_layer_is_left_out()
@@ -77,36 +97,39 @@ public class SecondGlowTests
     }
 
     [Fact]
-    public void Each_tab_offers_its_own_kind_and_adds_or_drops_that_layer()
+    public void Each_tab_adds_and_drops_its_own_layer()
     {
         StaThread.Run(() =>
         {
             var glow = new Glow { Pattern = ScreenGlowPattern.Rain };
             var view = new ScreenGlowOptionsView(glow, new Recent());
-            view.Pick(true);
+            view.Pick(1);
+            view.Use(true);
+            view.Pick(ScreenGlowOptionsView.GlowTab);
             view.Use(true);
 
-            Assert.True(glow.Layer.Enabled);
-            Assert.True(ScreenGlowLimits.IsFrame(glow.Layer.Pattern));
+            Assert.True(glow.Layer.Enabled && glow.Layer.Third!.Enabled);
+            Assert.False(ScreenGlowLimits.IsBasic(glow.Layer.Pattern));
+            Assert.True(ScreenGlowLimits.IsBasic(glow.Layer.Third!.Pattern));
 
             view.Use(false);
 
-            Assert.False(glow.Layer.Enabled);
-            Assert.Equal(ScreenGlowPattern.Rain, glow.Pattern);
+            Assert.False(glow.Layer.Third!.Enabled);
+            Assert.True(glow.Layer.Enabled);
         });
     }
 
     [Fact]
-    public void Dropping_the_first_layer_moves_the_other_into_its_place()
+    public void Dropping_the_first_layer_moves_another_into_its_place()
     {
         StaThread.Run(() =>
         {
-            var glow = new Glow { Pattern = ScreenGlowPattern.Edges };
+            var glow = new Glow { Pattern = ScreenGlowPattern.CinemaBars };
             glow.Layer.Enabled = true;
             glow.Layer.Pattern = ScreenGlowPattern.Aurora;
             glow.Layer.Milliseconds = 4500;
             var view = new ScreenGlowOptionsView(glow, new Recent());
-            view.Pick(true);
+            view.Pick(0);
             view.Use(false);
 
             Assert.False(glow.Layer.Enabled);

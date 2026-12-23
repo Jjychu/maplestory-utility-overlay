@@ -66,6 +66,7 @@ internal static class ScreenBorder
     private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, bool bare, int corners) => pattern switch
     {
         ScreenGlowPattern.Vignette => Vignette(color),
+        ScreenGlowPattern.WholeScreen => WholeScreen(color),
         ScreenGlowPattern.Rain => Rain(color),
         ScreenGlowPattern.Embers => Embers(color),
         ScreenGlowPattern.Aurora => Aurora(color),
@@ -79,6 +80,15 @@ internal static class ScreenBorder
         ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.Bloom
             or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat, bare, _pace, corners) } },
         _ => Edges(color),
+    };
+
+    /// <summary>How solid the whole-screen tint is at full strength: the game has to stay readable through it.</summary>
+    internal const double WholeScreenShare = 0.45;
+
+    /// <summary>One flat tint over everything.</summary>
+    private static Grid WholeScreen(AlertColor color) => new()
+    {
+        Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * WholeScreenShare), color.R, color.G, color.B)),
     };
 
     /// <summary>Washes in from the four edges; they overlap, so the corners are strongest.</summary>

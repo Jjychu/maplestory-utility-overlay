@@ -343,20 +343,15 @@ internal sealed class FlashService : IFlashService
         {
             return;
         }
-        if (look.Second is not { } second)
+        List<(AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look)> layers = [(color, intensity, length, look)];
+        for (var next = look.Second; next is not null; next = next.Look.Second)
         {
-            ShowBorder(bounds, color, intensity, length, look);
+            layers.Add((next.Color, next.Intensity, next.Length, next.Look));
         }
-        else if (ScreenGlowLimits.IsFrame(look.Pattern))
+        // Each goes over those opened before it.
+        foreach (var layer in layers.OrderBy(l => ScreenGlowLimits.DrawOrder(l.Look.Pattern)))
         {
-            // The frame goes over the effect, so it is opened last.
-            ShowBorder(bounds, second.Color, second.Intensity, second.Length, second.Look);
-            ShowBorder(bounds, color, intensity, length, look);
-        }
-        else
-        {
-            ShowBorder(bounds, color, intensity, length, look);
-            ShowBorder(bounds, second.Color, second.Intensity, second.Length, second.Look);
+            ShowBorder(bounds, layer.Color, layer.Intensity, layer.Length, layer.Look);
         }
     }
 

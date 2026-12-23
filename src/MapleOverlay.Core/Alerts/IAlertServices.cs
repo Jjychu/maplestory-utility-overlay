@@ -204,6 +204,9 @@ public enum ScreenGlowPattern
 
     /// <summary>Comic-book action lines burst inwards and flicker.</summary>
     SpeedLines = 27,
+
+    /// <summary>One flat tint over the whole screen.</summary>
+    WholeScreen = 28,
 }
 
 /// <summary>How the screen glow's strength moves while it lasts.</summary>

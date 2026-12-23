@@ -782,11 +782,12 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         [
             new(0, AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow), skill.BorderIntensity, length, look with { Second = null }, skill.BorderLeadSeconds),
         ];
-        if (look.Second is { } second)
+        var extras = ScreenGlowLimits.ExtraLayers(skill.BorderPattern, skill.BorderSecond);
+        for (var next = look.Second; next is not null && layers.Count <= extras.Count; next = next.Look.Second)
         {
-            layers.Add(new(1, second.Color, second.Intensity, second.Length, second.Look, skill.BorderSecond.LeadSeconds));
+            layers.Add(new(layers.Count, next.Color, next.Intensity, next.Length, next.Look with { Second = null }, extras[layers.Count - 1].LeadSeconds));
         }
-        return [.. layers.OrderBy(l => ScreenGlowLimits.IsFrame(l.Look.Pattern))];
+        return [.. layers.OrderBy(l => ScreenGlowLimits.DrawOrder(l.Look.Pattern))];
     }
 
     private ScreenGlowLook BorderLook(WatchedSkill skill, bool hold, bool keep, bool layer) => ScreenGlowLimits.Combine(

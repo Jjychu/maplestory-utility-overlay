@@ -14,8 +14,8 @@ using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// One thing's screen glow: a timeline of its two layers, and under it the settings of the one picked, the frame or the
-/// effect. The same panel on every page that has a screen glow.
+/// One thing's screen glow: a timeline of its layers, and under it the settings of the one picked, layer 1, layer 2 or
+/// the plain glow. The same panel on every page that has a screen glow.
 /// </summary>
 internal sealed class ScreenGlowOptionsView : StackPanel
 {
@@ -24,8 +24,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly IScreenGlowChoice _choice;
     private readonly ScreenGlowOptions? _second;
     private readonly ScreenGlowTimeline _timeline = new() { Margin = new Thickness(0, 0, 0, 8) };
-    private readonly RadioButton _frameTab = Tab("Frame");
-    private readonly RadioButton _effectTab = Tab("Effect");
+    private readonly RadioButton[] _tabs = [Tab("Layer 1"), Tab("Layer 2"), Tab("Glow")];
+    private readonly TextBlock _cost = new() { Text = "Two moving layers use about twice the CPU.", Margin = new Thickness(0, 0, 0, 6) };
     private readonly CheckBox _use = new() { Content = "Use this layer", VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox _pattern = new() { Width = 150 };
     private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
@@ -58,8 +58,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private ColorOptionsView? _colour;
     private IScreenGlowChoice? _colourOf;
     private readonly IRecentColors _recent;
-    private bool _frames;
-    private bool? _listsFrames;
+    private int _tab;
+    private bool? _listsBasics;
     private bool _filling;
 
     public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent)
@@ -67,11 +67,15 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
         _second = choice.Second;
-        _frames = ScreenGlowLimits.IsFrame(choice.Pattern);
+        _tab = ScreenGlowLimits.IsBasic(choice.Pattern) ? GlowTab : 0;
 
-        _timeline.Picked += frames => Pick(frames);
-        _frameTab.Click += (_, _) => Pick(true);
-        _effectTab.Click += (_, _) => Pick(false);
+        _timeline.Picked += Pick;
+        for (var i = 0; i < _tabs.Length; i++)
+        {
+            var tab = i;
+            _tabs[i].Click += (_, _) => Pick(tab);
+        }
+        _cost.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
         _use.Click += (_, _) => Use(_use.IsChecked == true);
         foreach (var motion in ScreenGlowNames.Motions)
         {
@@ -123,8 +127,9 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         var tabs = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         DockPanel.SetDock(_use, Dock.Right);
         tabs.Children.Add(_use);
-        tabs.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _frameTab, _effectTab } });
+        tabs.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _tabs[0], _tabs[1], _tabs[GlowTab] } });
         Children.Add(tabs);
+        Children.Add(_cost);
 
         _bar.Width = 60;
         _barBox = new StackPanel
@@ -181,48 +186,61 @@ internal sealed class ScreenGlowOptionsView : StackPanel
 
     private readonly ContentControl _colourHost = new() { Focusable = false };
 
-    /// <summary>The frame's or the effect's tab is open.</summary>
-    internal bool Frames => _frames;
+    internal const int GlowTab = 2;
 
-    /// <summary>The layer the open tab edits: the first where it is of that kind, otherwise the second while it is in use.</summary>
-    private IScreenGlowChoice? Layer => LayerOf(_frames);
+    /// <summary>The layer the open tab edits, or null when that tab has none.</summary>
+    private IScreenGlowChoice? Layer => LayerOf(_tab);
 
-    private IScreenGlowChoice? LayerOf(bool frames) =>
-        ScreenGlowLimits.IsFrame(_choice.Pattern) == frames ? _choice
-        : _second is { Enabled: true } && ScreenGlowLimits.IsFrame(_second.Pattern) == frames ? _second
-        : null;
+    /// <summary>The first layer and those switched on besides it.</summary>
+    private List<IScreenGlowChoice> Active()
+    {
+        List<IScreenGlowChoice> active = [_choice];
+        active.AddRange(new[] { _second, _second?.Third }.Where(l => l is { Enabled: true })!);
+        return active;
+    }
 
-    internal void Pick(bool frames)
+    // Layer 1 and 2 are the patterned layers in the order they are kept; the Glow tab is the plain one.
+    private IScreenGlowChoice? LayerOf(int tab) => Active()
+        .Where(l => ScreenGlowLimits.IsBasic(l.Pattern) == (tab == GlowTab))
+        .ElementAtOrDefault(tab == GlowTab ? 0 : tab);
+
+    internal void Pick(int tab)
     {
         CommitTyped();
-        _frames = frames;
+        _tab = tab;
         Refresh();
     }
 
-    /// <summary>Switches the open tab's layer on or off. A glow keeps at least one; taking the first away moves the other into its place.</summary>
+    /// <summary>Switches the open tab's layer on or off. A glow keeps at least one; taking the first away moves another into its place.</summary>
     internal void Use(bool on)
     {
         if (_second is null)
         {
             return;
         }
-        if (on)
+        if (on && Layer is null && !(_tab == 1 && LayerOf(0) is null))
         {
-            if (ScreenGlowLimits.IsFrame(_second.Pattern) != _frames)
+            var basic = _tab == GlowTab;
+            var free = new[] { _second, _second.EnsureThird() }.Where(l => !l.Enabled)
+                .OrderByDescending(l => ScreenGlowLimits.IsBasic(l.Pattern) == basic).FirstOrDefault();
+            if (free is not null)
             {
-                _second.Pattern = _frames ? ScreenGlowPattern.Edges : ScreenGlowPattern.Rain;
+                if (ScreenGlowLimits.IsBasic(free.Pattern) != basic)
+                {
+                    free.Pattern = basic ? ScreenGlowPattern.Edges : ScreenGlowPattern.Rain;
+                }
+                free.Enabled = true;
             }
-            _second.Enabled = true;
         }
-        else if (ReferenceEquals(Layer, _second))
+        else if (!on && Layer is ScreenGlowOptions extra && !ReferenceEquals(extra, _choice))
         {
-            _second.Enabled = false;
+            extra.Enabled = false;
         }
-        else if (_second.Enabled)
+        else if (!on && ReferenceEquals(Layer, _choice) && Active().ElementAtOrDefault(1) is ScreenGlowOptions next)
         {
             _filling = true; // one change at a time would show a half-moved layer
-            var moved = _second.Clone();
-            _second.Enabled = false;
+            var moved = next.Clone();
+            next.Enabled = false;
             ScreenGlowLimits.CopyLayer(moved, _choice);
             _filling = false;
         }
@@ -328,15 +346,19 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     {
         _filling = true;
         var layer = Layer;
-        _frameTab.IsChecked = _frames;
-        _effectTab.IsChecked = !_frames;
+        for (var i = 0; i < _tabs.Length; i++)
+        {
+            _tabs[i].IsChecked = i == _tab;
+        }
         _use.IsChecked = layer is not null;
-        var other = LayerOf(!_frames);
-        _use.IsEnabled = _second is not null && (layer is null || other is not null);
-        _use.ToolTip = _use.IsEnabled ? null : "A screen glow has at least one layer.";
+        var needsFirst = _tab == 1 && LayerOf(0) is null;
+        _use.IsEnabled = _second is not null && (layer is null ? !needsFirst : Active().Count > 1);
+        _use.ToolTip = _use.IsEnabled ? null : needsFirst ? "Use Layer 1 first." : "A screen glow has at least one layer.";
+        _cost.Visibility = new[] { LayerOf(0), LayerOf(1) }.All(l => l is not null && (!ScreenGlowLimits.CanRepeat(l.Pattern) || l.Repeat))
+            ? Visibility.Visible : Visibility.Collapsed;
         _use.Visibility = _second is null ? Visibility.Collapsed : Visibility.Visible;
         _layer.Visibility = layer is null ? Visibility.Collapsed : Visibility.Visible;
-        _timeline.Show(LayerOf(true), LayerOf(false), _choice.HasLead, _frames);
+        _timeline.Show([LayerOf(0), LayerOf(1), LayerOf(GlowTab)], _choice.HasLead, _tab);
         if (layer is null)
         {
             _filling = false;
@@ -379,13 +401,15 @@ internal sealed class ScreenGlowOptionsView : StackPanel
 
     private void FillPatterns()
     {
-        if (_listsFrames == _frames)
+        var basics = _tab == GlowTab;
+        if (_listsBasics == basics)
         {
             return;
         }
-        _listsFrames = _frames;
+        _listsBasics = basics;
         _pattern.Items.Clear();
-        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>().Where(p => ScreenGlowLimits.IsFrame(p) == _frames))
+        // A screen glow with no second layer to set has one list of everything.
+        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>().Where(p => _second is null || ScreenGlowLimits.IsBasic(p) == basics))
         {
             _pattern.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Pattern(pattern), Tag = pattern });
         }

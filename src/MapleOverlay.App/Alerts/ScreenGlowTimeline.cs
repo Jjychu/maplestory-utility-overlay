@@ -16,35 +16,37 @@ using Size = System.Windows.Size;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// When each layer of a screen glow is up, as two rows of flat blocks: the darker a block, the stronger the glow then.
+/// When each layer of a screen glow is up, as a row of flat blocks each: the darker a block, the stronger the glow then.
 /// The strengths come from the same curve the glow itself is drawn with. Clicking a row picks its layer.
 /// </summary>
 internal sealed class ScreenGlowTimeline : FrameworkElement
 {
     private const double Names = 56;
-    private const double Row = 22;
-    private const double Gap = 6;
+    private const double Row = 20;
+    private const int Rows = 3;
+    private const double Gap = 5;
     private const double Caption = 16;
     private const int Shades = 5;
     private const int MostBlocks = 64;
     private const double ShortestBlock = 0.25;
 
-    private IScreenGlowChoice? _frame;
-    private IScreenGlowChoice? _effect;
+    private static readonly string[] Titles = ["Layer 1", "Layer 2", "Glow"];
+
+    private IReadOnlyList<IScreenGlowChoice?> _layers = [null, null, null];
     private bool _hasLead;
-    private bool _frames;
+    private int _picked;
 
     public ScreenGlowTimeline()
     {
         Cursor = System.Windows.Input.Cursors.Hand;
     }
 
-    /// <summary>A row was clicked: true for the frame's.</summary>
-    public event Action<bool>? Picked;
+    /// <summary>A row was clicked: 0 and 1 for the layers, 2 for the plain glow.</summary>
+    public event Action<int>? Picked;
 
-    public void Show(IScreenGlowChoice? frame, IScreenGlowChoice? effect, bool hasLead, bool frames)
+    public void Show(IReadOnlyList<IScreenGlowChoice?> layers, bool hasLead, int picked)
     {
-        (_frame, _effect, _hasLead, _frames) = (frame, effect, hasLead, frames);
+        (_layers, _hasLead, _picked) = (layers, hasLead, picked);
         InvalidateVisual();
     }
 
@@ -67,12 +69,12 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         return blocks;
     }
 
-    protected override Size MeasureOverride(Size availableSize) => new(0, 2 * Row + Gap + Caption);
+    protected override Size MeasureOverride(Size availableSize) => new(0, Rows * (Row + Gap) - Gap + Caption);
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
-        Picked?.Invoke(e.GetPosition(this).Y < Row + Gap / 2);
+        Picked?.Invoke(Math.Clamp((int)((e.GetPosition(this).Y + Gap / 2) / (Row + Gap)), 0, Rows - 1));
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -88,16 +90,15 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         track.Opacity = 0.07;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight)); // clickable all over
 
-        var layers = new[] { _frame, _effect };
+        var layers = _layers;
         var before = _hasLead ? layers.Max(l => l?.LeadSeconds ?? 0) : 0;
         var after = layers.Max(l => (l?.Milliseconds ?? 0) / 1000.0);
         var total = before + after;
         var block = Math.Max(ShortestBlock, total / MostBlocks);
-        for (var row = 0; row < 2; row++)
+        for (var row = 0; row < Rows; row++)
         {
             var y = row * (Row + Gap);
-            var picked = (row == 0) == _frames;
-            dc.DrawText(Words(row == 0 ? "Frame" : "Effect", picked ? text : muted, 12), new Point(0, y + 3));
+            dc.DrawText(Words(Titles[row], row == _picked ? text : muted, 12), new Point(0, y + 2));
             dc.DrawRectangle(track, null, new Rect(Names, y, width, Row));
             if (layers[row] is not { } layer || total <= 0)
             {
@@ -118,7 +119,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
             }
         }
 
-        var bottom = 2 * Row + Gap;
+        var bottom = Rows * (Row + Gap) - Gap;
         var ready = Names + (total > 0 ? before / total * width : 0);
         if (before > 0)
         {
