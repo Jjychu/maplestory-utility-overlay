@@ -89,6 +89,7 @@ The overlay is a host for independent **feature modules**. Initial modules, in p
 ## Running and problems
 
 - Only one copy runs at a time: starting it again says it is already running.
+- **Settings file held by another program:** at start the app retries for about 1.5 s. If `settings.json` still can't be read, the app starts with empty settings and never renames or overwrites that file: changes made in that run go to `settings.json.unsaved-<time>.bak` beside it, and the player's own settings are back at the next start that can read them. A file that is really corrupt is put aside as a `.bak` as before. A save that is refused is retried in the background until it works, and once more when the app closes.
 - Errors and warnings go to `log.txt` in `%AppData%\MapleOverlay` (one older file is kept), for bug reports. Nothing is sent anywhere.
 - An unexpected error is shown once, with where the log is; the app keeps running unless it was still starting.
 
@@ -147,7 +148,7 @@ Capture  ──frames──▶  Detectors  ──events──▶  Feature module
                                                                        always on top)
 ```
 
-- **Capture service:** finds the MapleStory window (handling restart, minimize, move and resize) and grabs frames of its client area at a configurable rate on a background thread. Each detector says which client-area rectangles it reads (`IDetector.RegionsOfInterest`; a new detector must, or it is given the whole frame), and the live capture reads back only those from the GPU (see [briefs/capture-crop.md](briefs/capture-crop.md)); a frame keeps the client's size and coordinates either way, with only the read rectangles valid. A folder of PNG screenshots can stand in for the game in tests and offline work.
+- **Capture service:** finds the MapleStory window (handling restart, minimize, move and resize) and grabs frames of its client area at a configurable rate on a background thread. Each detector says which client-area rectangles it reads (`IDetector.RegionsOfInterest`; a new detector must, or it is given the whole frame), and the live capture reads back only those from the GPU (see [briefs/capture-crop.md](briefs/capture-crop.md)); a frame keeps the client's size and coordinates either way, with only the read rectangles valid. Each read gives back the frames that were waiting and takes the next one to arrive (within 50 ms, else the newest that was waiting), so detectors see the game as it is now, and a frame's timestamp is when Windows captured it, not when it was read. A folder of PNG screenshots can stand in for the game in tests and offline work.
 - **Detectors:** shared, reusable readers for screen regions (buff bar, quickslots, in-game notifier). They turn pixels into events like "buff X appeared/disappeared", "buff X has N seconds left" or "skill Y ready". For an icon with a countdown, the buff bar detector matches it without the number's area and reads the number (`1:56`, `35` or all seconds), ignoring the small corner number.
 - **Feature modules:** each feature implements a common interface (enable/disable, settings, handle events, render its widget). Adding a feature means adding a module, not changing the core.
 - **Overlay window:** a transparent, always-on-top, click-through WPF window aligned to the game window, which hosts each module's widgets.

@@ -161,6 +161,13 @@ internal sealed class TemplateMatcher
             return MatchResult.None;
         }
 
+        // A large template is refined on the half-size image and looks at only a few full-size windows; any other
+        // looks at enough of them to want the tables.
+        if (template.Half is null || half is null)
+        {
+            full.BuildIntegrals();
+        }
+
         if (template.Factor == 1 || coarse is null)
         {
             return Exhaustive(full, template);

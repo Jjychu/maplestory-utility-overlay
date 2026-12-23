@@ -250,6 +250,73 @@ public class CaptureServiceTests
         }
     }
 
+    [Fact]
+    public void Time_asleep_until_a_fresh_frame_counts_as_neither_grab_nor_slow()
+    {
+        using var service = new CaptureService(new PacedSource { Wait = TimeSpan.FromMilliseconds(60) });
+        var slow = 0;
+        service.SlowFrameDetected += (_, _) => slow++;
+
+        Assert.True(service.CaptureOnce());
+
+        Assert.InRange(service.AverageGrabMilliseconds, 0, 40);
+        Assert.Equal(0, slow);
+    }
+
+    [Fact]
+    public void The_source_is_told_when_frames_take_longer_than_the_asked_rate()
+    {
+        var source = new PacedSource();
+        using var service = new CaptureService(source, framesPerSecond: 60);
+        service.FrameCaptured += (_, _) => Thread.Sleep(40);
+
+        service.Start();
+        Assert.True(WaitUntil(() => source.Calls >= 4, TimeSpan.FromSeconds(10)));
+        service.Stop();
+
+        Assert.Equal([false, true, true, true], source.Behind.Take(4)); // the first frame is never late
+    }
+
+    [Fact]
+    public void The_source_is_not_told_to_hurry_while_frames_are_on_time()
+    {
+        var source = new PacedSource();
+        using var service = new CaptureService(source, framesPerSecond: 2);
+
+        service.Start();
+        Assert.True(WaitUntil(() => source.Calls >= 3, TimeSpan.FromSeconds(10)));
+        service.Stop();
+
+        Assert.All(source.Behind.Take(3), Assert.False);
+    }
+
+    /// <summary>Has a frame every time, after sleeping <see cref="Wait"/>.</summary>
+    private sealed class PacedSource : IPacedFrameSource
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<bool> _behind = new();
+
+        public TimeSpan Wait { get; init; }
+
+        public int Calls => _behind.Count;
+
+        public IEnumerable<bool> Behind => _behind;
+
+        public CapturedFrame? TryGetFrame() => TryGetFrame(behind: false, out _);
+
+        public CapturedFrame? TryGetFrame(bool behind, out TimeSpan waited)
+        {
+            _behind.Enqueue(behind);
+            var start = Stopwatch.GetTimestamp();
+            Thread.Sleep(Wait);
+            waited = Stopwatch.GetElapsedTime(start);
+            return Frame(1);
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
     private sealed class QueueFrameSource(params CapturedFrame[] frames) : IFrameSource
     {
         private readonly Queue<CapturedFrame> _frames = new(frames);

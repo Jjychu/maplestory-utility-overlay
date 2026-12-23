@@ -19,7 +19,7 @@ public interface ISettingsSection
 
     /// <summary>
     /// Replaces the section with <paramref name="value"/> and saves the file. Never throws for disk errors:
-    /// those are reported to the store's error callback and the value stays in memory.
+    /// those are reported to the store's error callback, the value stays in memory and the save is retried.
     /// </summary>
     void Set<T>(T value) where T : class;
 }

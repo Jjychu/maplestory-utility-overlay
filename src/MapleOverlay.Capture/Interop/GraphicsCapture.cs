@@ -4,7 +4,7 @@ namespace MapleOverlay.Capture.Interop;
 /// One Windows Graphics Capture session on one window: capture item, free-threaded frame pool and session.
 /// Read-only: it receives the pictures Windows composes for the window and never touches the game process.
 /// </summary>
-internal sealed unsafe class GraphicsCaptureSession : IDisposable
+internal sealed unsafe class GraphicsCaptureSession : IFrameQueue, IDisposable
 {
     private const int PixelFormatB8G8R8A8 = 87;
     private const int BufferCount = 2;
@@ -13,9 +13,16 @@ internal sealed unsafe class GraphicsCaptureSession : IDisposable
     private nint _pool;
     private nint _session;
 
-    private GraphicsCaptureSession(nint handle)
+    // Not disposed: Windows may still be calling the handler while the session closes. It frees itself when collected.
+    private readonly AutoResetEvent _arrived = new(false);
+    private readonly FrameClock _clock;
+    private long _arrivedToken;
+    private bool _listening;
+
+    private GraphicsCaptureSession(nint handle, FrameClock clock)
     {
         Handle = handle;
+        _clock = clock;
     }
 
     /// <summary>The captured window.</summary>
@@ -49,9 +56,9 @@ internal sealed unsafe class GraphicsCaptureSession : IDisposable
     }
 
     /// <summary>Starts capturing a window. Throws if the window can't be captured.</summary>
-    public static GraphicsCaptureSession Start(nint hwnd, D3D11Device device)
+    public static GraphicsCaptureSession Start(nint hwnd, D3D11Device device, FrameClock clock)
     {
-        var result = new GraphicsCaptureSession(hwnd);
+        var result = new GraphicsCaptureSession(hwnd, clock);
         try
         {
             result.StartCore(device);
@@ -65,26 +72,25 @@ internal sealed unsafe class GraphicsCaptureSession : IDisposable
     }
 
     /// <summary>
-    /// Returns the newest waiting frame (an IDirect3D11CaptureFrame the caller must <see cref="Com.CloseAndRelease"/>),
-    /// dropping older ones, or 0 if no new frame has arrived.
+    /// Takes the oldest waiting frame (an IDirect3D11CaptureFrame the caller must <see cref="Discard"/>), or 0 if there
+    /// is none.
     /// </summary>
-    public nint TryGetLatestFrame()
+    public nint TryTakeNext()
     {
-        nint latest = 0;
-        while (true)
-        {
-            nint frame;
-            Com.ThrowIfFailed(
-                ((delegate* unmanaged<nint, nint*, int>)Com.Vtbl(_pool)[Com.FirstInspectableMethod + 1])(_pool, &frame),
-                "IDirect3D11CaptureFramePool.TryGetNextFrame");
-            if (frame == 0)
-            {
-                return latest;
-            }
-            Com.CloseAndRelease(ref latest);
-            latest = frame;
-        }
+        nint frame;
+        Com.ThrowIfFailed(
+            ((delegate* unmanaged<nint, nint*, int>)Com.Vtbl(_pool)[Com.FirstInspectableMethod + 1])(_pool, &frame),
+            "IDirect3D11CaptureFramePool.TryGetNextFrame");
+        return frame;
     }
+
+    public void Discard(nint frame) => Com.CloseAndRelease(ref frame);
+
+    public TimeSpan AgeOf(nint frame) => _clock.AgeOf(GetCaptureTime(frame));
+
+    public void ResetArrival() => _arrived.Reset();
+
+    public bool WaitForArrival(TimeSpan timeout) => _arrived.WaitOne(timeout);
 
     /// <summary>Re-creates the frame pool's buffers at a new size (after the window was resized).</summary>
     public void Recreate(D3D11Device device, SizeInt32 size)
@@ -94,6 +100,16 @@ internal sealed unsafe class GraphicsCaptureSession : IDisposable
                 _pool, device.WinRTDevice, PixelFormatB8G8R8A8, BufferCount, size),
             "IDirect3D11CaptureFramePool.Recreate");
         PoolSize = size;
+    }
+
+    /// <summary>When Windows composed the frame: the performance counter, in 100 ns units.</summary>
+    public static TimeSpan GetCaptureTime(nint frame)
+    {
+        long time;
+        Com.ThrowIfFailed(
+            ((delegate* unmanaged<nint, long*, int>)Com.Vtbl(frame)[Com.FirstInspectableMethod + 1])(frame, &time),
+            "IDirect3D11CaptureFrame.get_SystemRelativeTime");
+        return new TimeSpan(time);
     }
 
     /// <summary>The size of the window content in a frame.</summary>
@@ -132,6 +148,12 @@ internal sealed unsafe class GraphicsCaptureSession : IDisposable
 
     public void Dispose()
     {
+        if (_listening)
+        {
+            _listening = false;
+            // FrameArrived's remove; a failure changes nothing, as the pool is closed next.
+            ((delegate* unmanaged<nint, long, int>)Com.Vtbl(_pool)[Com.FirstInspectableMethod + 3])(_pool, _arrivedToken);
+        }
         Com.CloseAndRelease(ref _session);
         Com.CloseAndRelease(ref _pool);
         Com.Release(ref _item);
@@ -176,6 +198,21 @@ internal sealed unsafe class GraphicsCaptureSession : IDisposable
         finally
         {
             Com.Release(ref poolStatics);
+        }
+
+        var handler = new FrameArrivedHandler(_arrived).ToCom();
+        try
+        {
+            long token;
+            Com.ThrowIfFailed(
+                ((delegate* unmanaged<nint, nint, long*, int>)Com.Vtbl(_pool)[Com.FirstInspectableMethod + 2])(_pool, handler, &token),
+                "IDirect3D11CaptureFramePool.add_FrameArrived");
+            _arrivedToken = token;
+            _listening = true;
+        }
+        finally
+        {
+            Com.Release(ref handler); // the pool holds its own reference
         }
 
         nint session;
