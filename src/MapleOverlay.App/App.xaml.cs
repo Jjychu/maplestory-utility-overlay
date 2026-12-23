@@ -366,15 +366,22 @@ public partial class App : Application
             game, gameWarning, calibration, calibrationWarning, items,
             _quickslots!.BarSummary, _overlay!.IsEnabled(SkillNotifierModule.ModuleId),
             _pipeline!.Controller.IsEnabled, _pipeline.Controller.StatusText,
-            Settings!.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>().Describe());
+            Settings!.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>().Describe(),
+            Settings.Global(CharacterDetectSettings.SectionKey).Get<CharacterDetectSettings>().Automatic);
     }
 
     /// <summary>The window's pages: Home, the features with their switches, then the App pages: General, Banners and Boss fights.</summary>
     private IReadOnlyList<SettingsPage> Pages()
     {
+        // Home's button flips the General page's switch, so the two never differ.
+        var characterDetect = new CharacterDetectSettingsView(
+            Settings!.Global(CharacterDetectSettings.SectionKey),
+            () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList(),
+            ApplyAutomaticDetection);
         var home = new HomeView(HomeState, new HomeActions(
             ShowCalibration, ShowBarSetup, StartEditLayout,
-            () => ShowSettings(GeneralSettingsView.Title)), AppTheme.IsCompact);
+            () => ShowSettings(GeneralSettingsView.Title),
+            () => characterDetect.Automatic.IsChecked = characterDetect.Automatic.IsChecked != true), AppTheme.IsCompact);
         var features = SettingsPage.FromModules(_modules!.Modules).Select((page, i) => page with
         {
             Group = i == 0 ? "Features" : null,
@@ -391,7 +398,7 @@ public partial class App : Application
         {
             Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
         };
-        var app = new List<SettingsPage> { new(GeneralSettingsView.Title, GeneralPage()) { Group = "App" } };
+        var app = new List<SettingsPage> { new(GeneralSettingsView.Title, GeneralPage(characterDetect)) { Group = "App" } };
         if (_alerts?.CreateBannerCards() is { Count: > 0 } banners)
         {
             app.Add(new SettingsPage(AppPages.Banners, new BannersSettingsView([.. banners])));
@@ -400,7 +407,7 @@ public partial class App : Application
         return [new SettingsPage(HomeTitle, home), detection, .. features, .. app];
     }
 
-    private GeneralSettingsView GeneralPage()
+    private GeneralSettingsView GeneralPage(CharacterDetectSettingsView characterDetect)
     {
         var updates = Settings!.Global(Updates.UpdateCheck.SettingsKey);
         return new GeneralSettingsView(
@@ -421,10 +428,7 @@ public partial class App : Application
                 () => SaveDebugScreenshot(null),
                 OpenSettingsFolder),
             new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
-            new CharacterDetectSettingsView(
-                Settings.Global(CharacterDetectSettings.SectionKey),
-                () => _characters!.Characters.Select(c => (c.Id, c.Name)).ToList(),
-                ApplyAutomaticDetection),
+            characterDetect,
             AppTheme.IsCompact);
     }
 

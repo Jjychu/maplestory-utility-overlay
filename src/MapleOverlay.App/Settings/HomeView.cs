@@ -14,7 +14,7 @@ internal sealed record CalibrationItem(string Name, bool Found, bool Optional, b
 /// <param name="ShowBar">False when nothing uses the bar.</param>
 internal sealed record HomeState(
     string Game, bool GameWarning, string Calibration, bool CalibrationWarning, IReadOnlyList<CalibrationItem> Items,
-    string? BarSummary, bool ShowBar, bool DetectionOn, string DetectionStatus, string Hotkey)
+    string? BarSummary, bool ShowBar, bool DetectionOn, string DetectionStatus, string Hotkey, bool AutoDetect)
 {
     // Records compare lists by reference; this is what tells whether the page needs drawing again.
     internal string Signature => ToString() + string.Join("|", Items);
@@ -22,10 +22,11 @@ internal sealed record HomeState(
 
 /// <summary>What the Home page's buttons do.</summary>
 internal sealed record HomeActions(
-    Action Calibrate, Action SetUpBar, Action EditLayout, Action ChangeHotkey);
+    Action Calibrate, Action SetUpBar, Action EditLayout, Action ChangeHotkey,
+    Action ToggleAutoDetect);
 
 /// <summary>
-/// The first page: the game, calibration, the quickslot bar at a glance, with amber on whatever needs
+/// The first page: the game, calibration, the quickslot bar and automatic character detection at a glance, with amber on whatever needs
 /// the player and its button on the same row.
 /// </summary>
 internal sealed class HomeView : StackPanel
@@ -77,6 +78,17 @@ internal sealed class HomeView : StackPanel
                 "Quickslot Bar", state.BarSummary ?? "Not set up", state.BarSummary is null,
                 SettingsUi.Button(state.BarSummary is null ? "Set up" : "Redo", _actions.SetUpBar))));
         }
+        Children.Add(Wrap(Line(
+            "Auto Detect",
+            state.AutoDetect
+                ? "On. Switches character by the name in game."
+                : "Off. Can switch character by the name in game.",
+            false,
+            SettingsUi.Button(state.AutoDetect ? "Turn off" : "Turn on", () =>
+            {
+                _actions.ToggleAutoDetect();
+                Refresh();
+            }))));
         Children.Add(Wrap(Line(
             "Edit layout", "Move and resize overlays", false, SettingsUi.Button("Edit", _actions.EditLayout))));
         Children.Add(Wrap(Line(
