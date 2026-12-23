@@ -391,159 +391,6 @@
                                 </StackPanel></StackPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="BorderPanel">
-                                    <WrapPanel x:Name="BorderSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
-                                        <RadioButton GroupName="border-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
-                                                     Style="{DynamicResource AlertTab}" Checked="OnGlowSubChecked" />
-                                        <RadioButton GroupName="border-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
-                                                     Style="{DynamicResource AlertTab}" Checked="OnGlowSubChecked" />
-                                    </WrapPanel>
-                                    
-                                    <DockPanel x:Name="BorderLeadRow" Margin="0,8,0,4" Visibility="Collapsed" IsEnabled="{Binding BorderGlow}"
-                                               ToolTip="Also show the screen glow this long before it is ready. Off: only when it is ready.">
-                                        <TextBlock Text="Early warning" Width="96" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=SBorderLeadSeconds1, Converter={StaticResource WaitLabel}}" />
-                                        <Slider x:Name="SBorderLeadSeconds1" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Value="{Binding BorderLeadSeconds, Delay=250}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <StackPanel x:Name="BorderEarlyLook" DataContext="{Binding EarlyLook}" Visibility="Collapsed">
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Pattern" Width="64" VerticalAlignment="Center" />
-                                            <ComboBox Width="140" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderPattern}">
-                                                <ComboBoxItem Content="Edges" Tag="{x:Static ca:ScreenGlowPattern.Edges}" />
-                                                <ComboBoxItem Content="Vignette" Tag="{x:Static ca:ScreenGlowPattern.Vignette}" />
-                                                <ComboBoxItem Content="Rain" Tag="{x:Static ca:ScreenGlowPattern.Rain}" />
-                                                <ComboBoxItem Content="Embers" Tag="{x:Static ca:ScreenGlowPattern.Embers}" />
-                                                <ComboBoxItem Content="Aurora" Tag="{x:Static ca:ScreenGlowPattern.Aurora}" />
-                                                <ComboBoxItem Content="Sparkle edge" Tag="{x:Static ca:ScreenGlowPattern.SparkleEdge}" />
-                                                <ComboBoxItem Content="Scanline" Tag="{x:Static ca:ScreenGlowPattern.Scanline}" />
-                                                <ComboBoxItem Content="Petal drift" Tag="{x:Static ca:ScreenGlowPattern.PetalFall}" />
-                                                <ComboBoxItem Content="Fireflies" Tag="{x:Static ca:ScreenGlowPattern.Fireflies}" />
-                                                <ComboBoxItem Content="Fireworks" Tag="{x:Static ca:ScreenGlowPattern.Fireworks}" />
-                                                <ComboBoxItem Content="Cinema bars" Tag="{x:Static ca:ScreenGlowPattern.CinemaBars}" />
-                                                <ComboBoxItem Content="Corner blooms" Tag="{x:Static ca:ScreenGlowPattern.CornerBlooms}" />
-                                                <ComboBoxItem Content="Blade cuts" Tag="{x:Static ca:ScreenGlowPattern.BladeCuts}" />
-                                                <ComboBoxItem Content="Constellation" Tag="{x:Static ca:ScreenGlowPattern.Constellation}" />
-                                                <ComboBoxItem Content="Constellation drift" Tag="{x:Static ca:ScreenGlowPattern.ConstellationDrift}" />
-                                                <ComboBoxItem Content="Bloom" Tag="{x:Static ca:ScreenGlowPattern.Bloom}" />
-                                                <ComboBoxItem Content="Sandstorm" Tag="{x:Static ca:ScreenGlowPattern.Sandstorm}" />
-                                                <ComboBoxItem Content="Petal gust" Tag="{x:Static ca:ScreenGlowPattern.PetalGust}" />
-                                                <ComboBoxItem Content="Drifting mist" Tag="{x:Static ca:ScreenGlowPattern.Mist}" />
-                                                <ComboBoxItem Content="Blade flurry" Tag="{x:Static ca:ScreenGlowPattern.BladeFlurry}" />
-                                                <ComboBoxItem Content="Speed lines" Tag="{x:Static ca:ScreenGlowPattern.SpeedLines}" />
-                                            </ComboBox>
-                                            <WrapPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How far each bar reaches in, as a share of the screen's height">
-                                                <StackPanel.Style>
-                                                    <Style TargetType="StackPanel">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CinemaBars}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </StackPanel.Style>
-                                                <TextBlock Text="Size" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <Slider x:Name="SBorderBarPercent1" Width="60" Minimum="2" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                        Value="{Binding BorderBarPercent, Delay=250}" VerticalAlignment="Center" />
-                                                <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center" Text="{Binding Value, ElementName=SBorderBarPercent1, StringFormat={}{0:0}%}" />
-                                            </StackPanel>
-                                            <CheckBox Content="Loop" Margin="8,0,0,0" VerticalAlignment="Center" IsChecked="{Binding BorderRepeat}"
-                                                      ToolTip="Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.">
-                                                <CheckBox.Style>
-                                                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CinemaBars}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.CornerBlooms}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.BladeCuts}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding BorderPattern}" Value="{x:Static ca:ScreenGlowPattern.Constellation}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </CheckBox.Style>
-                                            </CheckBox>
-                                            </WrapPanel>
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Motion" Width="64" VerticalAlignment="Center" />
-                                            <ComboBox Width="120" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding BorderMotion}">
-                                                <ComboBoxItem Content="Steady" Tag="{x:Static ca:ScreenGlowMotion.Steady}" />
-                                                <ComboBoxItem Content="Pulse" Tag="{x:Static ca:ScreenGlowMotion.Pulse}" />
-                                                <ComboBoxItem Content="Heartbeat" Tag="{x:Static ca:ScreenGlowMotion.Heartbeat}" />
-                                                <ComboBoxItem Content="Ramp up" Tag="{x:Static ca:ScreenGlowMotion.Ramp}" />
-                                                <ComboBoxItem Content="Ramp down" Tag="{x:Static ca:ScreenGlowMotion.RampDown}" />
-                                                <ComboBoxItem Content="Swell and snap" Tag="{x:Static ca:ScreenGlowMotion.Swell}" />
-                                                <ComboBoxItem Content="Wander" Tag="{x:Static ca:ScreenGlowMotion.Wander}" />
-                                            </ComboBox>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How long the ramp takes">
-                                                <StackPanel.Style>
-                                                    <Style TargetType="StackPanel">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding BorderMotion}" Value="{x:Static ca:ScreenGlowMotion.Ramp}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding BorderMotion}" Value="{x:Static ca:ScreenGlowMotion.RampDown}">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </StackPanel.Style>
-                                                <TextBlock Text="Time" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <Slider x:Name="SBorderRampMilliseconds1" Width="60" Minimum="200" Maximum="10000" TickFrequency="100" IsSnapToTickEnabled="True"
-                                                        Value="{Binding BorderRampMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                                <TextBlock Width="44" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                           Text="{Binding Value, ElementName=SBorderRampMilliseconds1, Converter={StaticResource SecondsLabel}}" />
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the motion repeats">
-                                                <StackPanel.Style>
-                                                    <Style TargetType="StackPanel">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding BorderMotionRepeats}" Value="True">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </StackPanel.Style>
-                                                <TextBlock Text="Speed" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <Slider x:Name="MotionSpeedEarly" Width="60" Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding BorderMotionSpeed, Delay=250}" VerticalAlignment="Center" />
-                                                <TextBlock Width="40" Margin="4,0,0,0" VerticalAlignment="Center" Text="{Binding Value, ElementName=MotionSpeedEarly, StringFormat='{}{0}%'}" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                        <ContentControl Focusable="False" Loaded="OnBorderColorHostLoaded" />
-                                        <DockPanel Margin="0,0,0,4">
-                                            <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=SBorderMilliseconds1, Converter={StaticResource SecondsLabel}}" />
-                                            <Slider x:Name="SBorderMilliseconds1" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,4">
-                                            <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=SBorderIntensity1, StringFormat=P0}" />
-                                            <Slider x:Name="SBorderIntensity1" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderIntensity, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <DockPanel Margin="0,0,0,4">
-                                            <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
-                                            <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                       Text="{Binding Value, ElementName=SBorderFadeMilliseconds1, StringFormat='{}{0} ms'}" />
-                                            <Slider x:Name="SBorderFadeMilliseconds1" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                    Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
-                                        </DockPanel>
-                                        <ContentControl Focusable="False" Loaded="OnBorderSecondHostLoaded" />
-                                    </StackPanel>
                                     <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
                                                Visibility="{Binding BorderGlow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                 <StackPanel x:Name="BorderReady"><StackPanel x:Name="BorderOptions" Margin="0"
@@ -673,16 +520,6 @@
                                               IsChecked="{Binding ResetsMidCooldown}"
                                               Visibility="{Binding BorderOnSkipOnly, Converter={StaticResource Visible}}"
                                               ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it." />
-                                    <WrapPanel x:Name="BorderAtReadyRow" Margin="0,0,0,6" Visibility="Collapsed"
-                                               ToolTip="What the ready screen glow does if the early warning's screen glow is still showing when the skill is ready. Using the skill ends them either way.">
-                                        <TextBlock Text="Early" Width="64" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Skip" ToolTip="The early one goes on until the ready length is up or the skill is used, and the ready one is not shown"
-                                                     IsChecked="{Binding BorderWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Skip}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Replace" ToolTip="The ready one replaces the early one"
-                                                     IsChecked="{Binding BorderWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Replace}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Overlap" ToolTip="The ready one shows over the early one: both are on screen"
-                                                     IsChecked="{Binding BorderWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Overlap}" />
-                                    </WrapPanel>
                                     <DockPanel Margin="0,0,0,2"
                                                ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case the use wasn't seen).">
                                         <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
@@ -699,12 +536,27 @@
                                         <Slider x:Name="SBorderIntensity2" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
                                                 Value="{Binding BorderIntensity, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
+                                    <DockPanel Margin="0,0,0,4" ToolTip="How long the screen glow takes to come up">
+                                        <TextBlock Text="Fade in" Width="64" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value, ElementName=SBorderFadeIn, StringFormat='{}{0} ms'}" />
+                                        <Slider x:Name="SBorderFadeIn" Minimum="0" Maximum="3000" TickFrequency="10" IsSnapToTickEnabled="True"
+                                                Value="{Binding BorderFadeInMilliseconds, Delay=250}" VerticalAlignment="Center" />
+                                    </DockPanel>
                                     <DockPanel Margin="0,0,0,4" ToolTip="How long the screen glow takes to fade out at the end and when you use the skill">
-                                        <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
+                                        <TextBlock Text="Fade out" Width="64" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value, ElementName=SBorderFadeMilliseconds2, StringFormat='{}{0} ms'}" />
                                         <Slider x:Name="SBorderFadeMilliseconds2" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
                                                 Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel x:Name="BorderLeadRow" Margin="0,4,0,4" Visibility="Collapsed"
+                                               ToolTip="Show the first pattern this long before it is ready. Off: when it is ready.">
+                                        <TextBlock Text="Start early" Width="64" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value, ElementName=SBorderLeadSeconds, Converter={StaticResource WaitLabel}}" />
+                                        <Slider x:Name="SBorderLeadSeconds" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Value="{Binding BorderLeadSeconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                         <ContentControl Focusable="False" Loaded="OnBorderSecondHostLoaded" />
                                     <WrapPanel x:Name="BorderDuringRow" Margin="0,4,0,4">

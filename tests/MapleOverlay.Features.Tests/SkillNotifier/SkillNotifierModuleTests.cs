@@ -657,7 +657,7 @@ public class SkillNotifierModuleTests
             var card = (DependencyObject)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
             static IEnumerable<DependencyObject> Logical(DependencyObject root) =>
                 LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(c => Logical(c).Prepend(c));
-            string[] labels = ["Pattern", "Motion", "When", "Max duration", "Strength", "Fade"];
+            string[] labels = ["Pattern", "Motion", "When", "Max duration", "Strength", "Fade in", "Fade out"];
             var shown = Logical(card).OfType<System.Windows.Controls.TextBlock>()
                 .Where(t => labels.Contains(t.Text)).Select(t => t.Text).ToList();
             Assert.Equal(labels, shown);

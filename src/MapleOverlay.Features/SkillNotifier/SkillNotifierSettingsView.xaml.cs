@@ -228,6 +228,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowBarPercent,
         Settings.ScreenGlowRepeat,
         SecondGlow = Settings.ScreenGlowSecond.Signature(),
+        Settings.ScreenGlowFadeInMilliseconds,
         Settings.ScreenGlowInBurst,
         Settings.ScreenGlowInMiniBurst,
         Settings.Burst,
@@ -442,7 +443,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
-            foreach (var name in new[] { "BannerLeadRow", "SoundSubTabs", "GlowSubTabs", "BorderSubTabs" })
+            foreach (var name in new[] { "BannerLeadRow", "SoundSubTabs", "GlowSubTabs", "BorderLeadRow" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -450,7 +451,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // They open on the ready alert (the last of the early warning, countdown tick and ready tabs).
-            foreach (var (name, shown) in new[] { ("ReadySoundBlock", true), ("SoundLeadRow", false), ("GlowReady", true), ("BorderReady", true), ("GlowLeadRow", false), ("BorderLeadRow", false), ("GlowAtReadyRow", true), ("BorderAtReadyRow", true), ("GlowEarlyLook", false), ("BorderEarlyLook", false) })
+            foreach (var (name, shown) in new[] { ("ReadySoundBlock", true), ("SoundLeadRow", false), ("GlowReady", true), ("GlowLeadRow", false), ("GlowAtReadyRow", true), ("GlowEarlyLook", false) })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement block)
                 {
@@ -999,6 +1000,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     skill.BorderIntensity = Settings.ScreenGlowIntensity;
                     break;
                 case ScreenGlowSetting.Fade:
+                    skill.BorderFadeInMilliseconds = Settings.ScreenGlowFadeInMilliseconds;
                     skill.BorderFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds;
                     break;
                 case ScreenGlowSetting.During:
@@ -1461,7 +1463,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateSecondGlowOptions(skill, () => skill.BorderPattern, skill.BorderSecond, Settings);
+            host.Content = _alerts?.CreateSecondGlowOptions(skill, () => skill.BorderPattern, skill.BorderSecond, Settings, skill.IsReadyCheck);
         }
     }
 

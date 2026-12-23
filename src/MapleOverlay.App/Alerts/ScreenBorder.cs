@@ -795,7 +795,8 @@ internal static class ScreenBorder
     public static DoubleAnimationUsingKeyFrames Animation(double intensity, TimeSpan length, ScreenGlowLook look = default, Random? random = null)
     {
         var speed = MotionSpeed(look.Speed);
-        var fadeIn = TimeSpan.FromTicks(Math.Min(FadeIn.Ticks, length.Ticks / 4));
+        var wanted = look.FadeInMilliseconds is { } inMs ? TimeSpan.FromMilliseconds(Math.Max(inMs, 1)) : FadeIn;
+        var fadeIn = TimeSpan.FromTicks(Math.Min(wanted.Ticks, length.Ticks / 4));
         var animation = new DoubleAnimationUsingKeyFrames { Duration = length };
         void At(TimeSpan time, double value) => animation.KeyFrames.Add(new LinearDoubleKeyFrame(value, KeyTime.FromTimeSpan(time)));
         Timeline.SetDesiredFrameRate(animation, FrameRate);

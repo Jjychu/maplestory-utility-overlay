@@ -229,6 +229,12 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.Repeat = value;
     }
 
+    public int FadeInMilliseconds
+    {
+        get => _look.FadeInMilliseconds;
+        set => _look.FadeInMilliseconds = value;
+    }
+
     private ScreenGlowOptions? _secondGlow;
 
     /// <summary>The second screen glow layer, from the other kind than <see cref="Pattern"/>; off until switched on.</summary>

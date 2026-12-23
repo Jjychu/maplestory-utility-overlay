@@ -20,6 +20,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly Slider _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
     private readonly Slider _duration = Slide(AlertSettings.GlowDurationStepMilliseconds, ScreenGlowLimits.MaxMilliseconds, AlertSettings.GlowDurationStepMilliseconds);
     private readonly Slider _fade = Slide(0, ScreenGlowLimits.MaxFadeMilliseconds, 10);
+    private readonly Slider _fadeIn = Slide(0, ScreenGlowLimits.MaxFadeInMilliseconds, 10);
+    private readonly Slider _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 1);
+    private readonly TextBlock _fadeInText = Value(60);
+    private readonly TextBlock _leadText = Value(60);
     private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
     private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
     private readonly Slider _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
@@ -43,7 +47,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private bool? _listsFrames;
 
     /// <summary>With <paramref name="primary"/>, the controls are for a second layer: its patterns are the other kind than the first's, or none.</summary>
-    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, Func<ScreenGlowPattern>? primary = null, INotifyPropertyChanged? owner = null)
+    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, Func<ScreenGlowPattern>? primary = null, INotifyPropertyChanged? owner = null, bool startEarly = false)
     {
         _primary = primary;
         _owner = owner;
@@ -86,6 +90,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Rested(_speed, () => _choice.MotionSpeed = (int)_speed.Value, () => _speedText.Text = $"{(int)_speed.Value}%");
         Rested(_ramp, () => _choice.RampMilliseconds = (int)_ramp.Value, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
         Rested(_bar, () => _choice.BarPercent = (int)_bar.Value, () => _barText.Text = $"{(int)_bar.Value}%");
+        Rested(_fadeIn, () => _choice.FadeInMilliseconds = (int)_fadeIn.Value, () => _fadeInText.Text = $"{(int)_fadeIn.Value} ms");
+        Rested(_lead, () => ((ScreenGlowOptions)_choice).LeadSeconds = (int)_lead.Value, () => _leadText.Text = LeadText((int)_lead.Value));
+        _fadeIn.ToolTip = "How long the screen glow takes to come up. 0: at once.";
+        _lead.ToolTip = "Show this layer this long before it is ready. Off: when it is ready.";
         _repeat.ToolTip = "Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.";
         _repeat.Click += (_, _) => _choice.Repeat = _repeat.IsChecked == true;
         _duration.ToolTip = "How long the screen glow lasts at most. Where something can end it early (using the skill), that ends it.";
@@ -115,7 +123,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _rest.Children.Add(new ColorOptionsView(choice, recent, Label));
         _rest.Children.Add(Row("Strength", _strength, _strengthText));
         _rest.Children.Add(Row("Max duration", _duration, _durationText));
-        _rest.Children.Add(Row("Fade", _fade, _fadeText));
+        _rest.Children.Add(Row("Fade in", _fadeIn, _fadeInText));
+        _rest.Children.Add(Row("Fade out", _fade, _fadeText));
+        if (startEarly && choice is ScreenGlowOptions)
+        {
+            _rest.Children.Add(Row("Start early", _lead, _leadText));
+        }
         Children.Add(_rest);
         if (primary is null && choice.Second is { } layer)
         {
@@ -143,6 +156,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         };
         Refresh();
     }
+
+    private static string LeadText(int seconds) => seconds == 0 ? "Off" : $"{seconds} s";
 
     private void FillPatterns()
     {
@@ -243,6 +258,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Show(_speed, _choice.MotionSpeed, _speedText, $"{_choice.MotionSpeed}%");
         Show(_ramp, _choice.RampMilliseconds, _rampText, $"{_choice.RampMilliseconds / 1000.0:0.0} s");
         Show(_bar, _choice.BarPercent, _barText, $"{_choice.BarPercent}%");
+        Show(_fadeIn, _choice.FadeInMilliseconds, _fadeInText, $"{_choice.FadeInMilliseconds} ms");
+        if (_choice is ScreenGlowOptions layer)
+        {
+            Show(_lead, layer.LeadSeconds, _leadText, LeadText(layer.LeadSeconds));
+        }
         _repeat.IsChecked = _choice.Repeat;
         _filling = false;
         _speedBox.Visibility = ScreenGlowMotions.Repeats(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;

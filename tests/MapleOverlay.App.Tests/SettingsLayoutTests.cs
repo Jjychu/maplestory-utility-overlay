@@ -126,7 +126,7 @@ public class SettingsLayoutTests
             view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
             view.Arrange(new Rect(view.DesiredSize));
             view.UpdateLayout();
-            var rows = new[] { "BannerLeadRow", "SoundSubTabs", "GlowLeadRow", "BorderLeadRow" };
+            var rows = new[] { "BannerLeadRow", "SoundSubTabs", "GlowLeadRow" };
             var tabs = new[] { "Banner", "Sound", "Glow", "Border" };
 
             view.Select(settings.Skills[0]);
@@ -141,8 +141,9 @@ public class SettingsLayoutTests
                 view.UpdateLayout();
                 // The glow tabs open on Ready, so their early-warning rows show once Early warning is picked.
                 Assert.All(new[] { "BannerLeadRow", "SoundSubTabs" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
-                Assert.All(new[] { "GlowLeadRow", "BorderLeadRow" }, name => Assert.Equal(Visibility.Collapsed, Find(view, name).Visibility));
-                foreach (var tabs2 in new[] { "GlowSubTabs", "BorderSubTabs" })
+                Assert.Equal(Visibility.Collapsed, Find(view, "GlowLeadRow").Visibility);
+                Assert.Equal(Visibility.Visible, Find(view, "BorderLeadRow").Visibility);
+                foreach (var tabs2 in new[] { "GlowSubTabs" })
                 {
                     ((RadioButton)((Panel)Find(view, tabs2)).Children[0]).IsChecked = true;
                 }

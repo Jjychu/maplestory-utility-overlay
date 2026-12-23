@@ -109,7 +109,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private WarnSoundChoice? _warnSoundChoice;
     private int _glowLeadSeconds;
     private int _borderLeadSeconds;
-    private ReadyWithEarly _glowWithEarly = DefaultWithEarly, _borderWithEarly = DefaultWithEarly;
+    private ReadyWithEarly _glowWithEarly = DefaultWithEarly;
     private bool _borderInBurst;
     private bool _borderInMiniBurst;
     private QuickslotSlot? _slot;
@@ -353,7 +353,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         set => Set(ref _glowLeadSeconds, Math.Clamp(value, 0, MaxLeadSeconds));
     }
 
-    /// <summary>Burst and mini burst only: also show the screen glow this many seconds before it is ready (0: not before).</summary>
+    /// <summary>Burst and mini burst only: the screen glow starts this many seconds before it is ready (0: when it is ready).</summary>
     public int BorderLeadSeconds
     {
         get => _borderLeadSeconds;
@@ -366,14 +366,6 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     {
         get => _glowWithEarly;
         set => Set(ref _glowWithEarly, Enum.IsDefined(value) ? value : DefaultWithEarly);
-    }
-
-    /// <summary>What the ready screen glow does if the early warning's screen glow is still showing.</summary>
-    [JsonConverter(typeof(ReadyWithEarlyConverter))]
-    public ReadyWithEarly BorderWithEarly
-    {
-        get => _borderWithEarly;
-        set => Set(ref _borderWithEarly, Enum.IsDefined(value) ? value : DefaultWithEarly);
     }
 
     /// <summary>Play this skill's sound when it is ready.</summary>
@@ -557,6 +549,50 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         set => _legacyBorderUntilUsedSeconds = value;
     }
 
+    private int _borderFadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
+
+    /// <summary>How long the screen glow takes to come up, in ms.</summary>
+    public int BorderFadeInMilliseconds
+    {
+        get => _borderFadeInMilliseconds;
+        set => Set(ref _borderFadeInMilliseconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxFadeInMilliseconds));
+    }
+
+    private bool _savedWithEarlyScreenGlow;
+
+    /// <summary>
+    /// Older files had a separate early screen glow and this choice about it. Seeing it (it is never written now) has the
+    /// early glow turned into layers that start early, once.
+    /// </summary>
+    public System.Text.Json.JsonElement BorderWithEarly
+    {
+        set => _savedWithEarlyScreenGlow = true;
+    }
+
+    // An early look of the other kind becomes the second layer, starting as early as it did. Of the same kind it can't
+    // be a second layer, so the ready look itself starts early.
+    private void KeepEarlyScreenGlow()
+    {
+        if (_savedWithEarlyScreenGlow && BorderLeadSeconds > 0 && _earlyLook is { } early && !BorderSecond.Enabled
+            && ScreenGlowLimits.IsFrame(early.BorderPattern) != ScreenGlowLimits.IsFrame(BorderPattern))
+        {
+            BorderSecond.GlowColor = early.BorderColor;
+            BorderSecond.Pattern = early.BorderPattern;
+            BorderSecond.Motion = early.BorderMotion;
+            BorderSecond.Intensity = early.BorderIntensity;
+            BorderSecond.Milliseconds = early.BorderMilliseconds;
+            BorderSecond.FadeMilliseconds = early.BorderFadeMilliseconds;
+            BorderSecond.MotionSpeed = early.BorderMotionSpeed;
+            BorderSecond.RampMilliseconds = early.BorderRampMilliseconds;
+            BorderSecond.BarPercent = early.BorderBarPercent;
+            BorderSecond.Repeat = early.BorderRepeat;
+            BorderSecond.LeadSeconds = BorderLeadSeconds;
+            BorderSecond.Enabled = true;
+            BorderLeadSeconds = 0;
+        }
+        _savedWithEarlyScreenGlow = false;
+    }
+
     private ScreenGlowOptions? _borderSecond;
 
     /// <summary>The second screen glow layer, from the other kind than <see cref="BorderPattern"/>; off until switched on.</summary>
@@ -579,6 +615,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
     void System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
     {
+        KeepEarlyScreenGlow();
         if (_legacyBorderUntilUsed && _legacyBorderUntilUsedSeconds > 0)
         {
             BorderMilliseconds = _legacyBorderUntilUsedSeconds * 1000;
@@ -774,6 +811,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderPattern = from.BorderPattern;
         BorderMotion = from.BorderMotion;
         BorderFadeMilliseconds = from.BorderFadeMilliseconds;
+        BorderFadeInMilliseconds = from.BorderFadeInMilliseconds;
         BorderRampMilliseconds = from.BorderRampMilliseconds;
         BorderBarPercent = from.BorderBarPercent;
         BorderRepeat = from.BorderRepeat;
@@ -787,7 +825,6 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         DisplayIcon = from.DisplayIcon;
         UsesCalibratedPicture = from.UsesCalibratedPicture;
         GlowWithEarly = from.GlowWithEarly;
-        BorderWithEarly = from.BorderWithEarly;
         if (!_isEarlyLook && from._earlyLook is { } early)
         {
             EarlyLook?.Restore(early);
@@ -804,8 +841,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             GlowStopFadeMilliseconds, GlowSpeedPercent, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
             _earlyLook?.TabSignature("Glow")),
         _ => string.Join("|", BorderOnSkipOnly, ResetsMidCooldown, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
-            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderBarPercent, BorderRepeat, BorderSecond.Signature(), BorderInBurst, BorderInMiniBurst,
-            BorderLeadSeconds, BorderWithEarly, _earlyLook?.TabSignature("Border")),
+            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderBarPercent, BorderRepeat, BorderSecond.Signature(), BorderFadeInMilliseconds, BorderInBurst, BorderInMiniBurst,
+            BorderLeadSeconds),
     };
 
     /// <summary>Takes the options of one alert tab from <paramref name="from"/> (the on/off box stays as it is).</summary>
@@ -853,6 +890,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 BorderPattern = from.BorderPattern;
                 BorderMotion = from.BorderMotion;
                 BorderFadeMilliseconds = from.BorderFadeMilliseconds;
+                BorderFadeInMilliseconds = from.BorderFadeInMilliseconds;
                 BorderRampMilliseconds = from.BorderRampMilliseconds;
                 BorderBarPercent = from.BorderBarPercent;
                 BorderRepeat = from.BorderRepeat;
@@ -861,11 +899,6 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 BorderInBurst = from.BorderInBurst;
                 BorderInMiniBurst = from.BorderInMiniBurst;
                 BorderLeadSeconds = from.BorderLeadSeconds;
-                BorderWithEarly = from.BorderWithEarly;
-                if (!_isEarlyLook && from._earlyLook is { } earlyBorder)
-                {
-                    EarlyLook?.RestoreTab("Border", earlyBorder);
-                }
                 break;
         }
     }
@@ -1192,6 +1225,15 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         get => _screenGlowRepeat;
         set => SetDefault(ref _screenGlowRepeat, value, nameof(ScreenGlowRepeat));
+    }
+
+    private int _screenGlowFadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
+
+    /// <summary>A new skill's <see cref="WatchedSkill.BorderFadeInMilliseconds"/>.</summary>
+    public int ScreenGlowFadeInMilliseconds
+    {
+        get => _screenGlowFadeInMilliseconds;
+        set => SetDefault(ref _screenGlowFadeInMilliseconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxFadeInMilliseconds), nameof(ScreenGlowFadeInMilliseconds));
     }
 
     private ScreenGlowOptions? _screenGlowSecond;
@@ -1671,6 +1713,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
             BorderRepeat = ScreenGlowRepeat,
             BorderSecond = ScreenGlowSecond.Clone(),
             BorderFadeMilliseconds = ScreenGlowFadeMilliseconds,
+            BorderFadeInMilliseconds = ScreenGlowFadeInMilliseconds,
             BorderInBurst = ScreenGlowInBurst,
             BorderInMiniBurst = ScreenGlowInMiniBurst,
         };
@@ -1723,6 +1766,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         skill.BorderRepeat = own.ScreenGlowRepeat;
         skill.BorderSecond.CopyFrom(own.ScreenGlowSecond);
         skill.BorderFadeMilliseconds = own.ScreenGlowFadeMilliseconds;
+        skill.BorderFadeInMilliseconds = own.ScreenGlowFadeInMilliseconds;
         skill.BorderInBurst = own.ScreenGlowInBurst;
         skill.BorderInMiniBurst = own.ScreenGlowInMiniBurst;
         skill.BorderLeadSeconds = 0;
@@ -1797,6 +1841,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         ScreenGlowRepeat = other.ScreenGlowRepeat;
         ScreenGlowSecond.CopyFrom(other.ScreenGlowSecond);
         ScreenGlowFadeMilliseconds = other.ScreenGlowFadeMilliseconds;
+        ScreenGlowFadeInMilliseconds = other.ScreenGlowFadeInMilliseconds;
         ScreenGlowInBurst = other.ScreenGlowInBurst;
         ScreenGlowInMiniBurst = other.ScreenGlowInMiniBurst;
         Burst = other.Burst;
@@ -1938,6 +1983,8 @@ public sealed class SkillNotifierSharedSettings : System.Text.Json.Serialization
     public bool ScreenGlowRepeat { get; set; }
 
     public ScreenGlowOptions ScreenGlowSecond { get; set; } = new();
+
+    public int ScreenGlowFadeInMilliseconds { get; set; } = ScreenGlowLimits.DefaultFadeInMilliseconds;
 
     // Older files had "Set time" / "Until used" with an "At most" limit; one "Max duration" now (ScreenGlowMilliseconds).
     public bool ScreenGlowUntilUsed { get; set; }
