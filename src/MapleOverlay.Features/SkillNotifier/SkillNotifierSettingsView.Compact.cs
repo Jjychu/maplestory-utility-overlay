@@ -31,7 +31,7 @@ public partial class SkillNotifierSettingsView
         // Header row: "+ Add skill" and "+ Alt skill" beside Defaults, and "Ignore mini within" after the boss fight checkboxes.
         BarHeader.Children.Remove(AddButton);
         AddButton.Margin = new Thickness(12, 0, 0, 0);
-        PresetRow.Children.Insert(PresetRow.Children.IndexOf(DefaultsButton) + 1, AddButton);
+        PresetRow.Children.Insert(PresetRow.Children.IndexOf(BurstSetupButton) + 1, AddButton);
         BurstRow.Children.Remove(MiniGapRow);
         MiniGapRow.VerticalAlignment = VerticalAlignment.Center;
 
@@ -185,14 +185,13 @@ public partial class SkillNotifierSettingsView
             {
                 continue;
             }
-            // The Burst and Mini burst settings stack (hidden ones take no room) instead of sharing a line.
-            if (options.Children.OfType<Grid>().FirstOrDefault(c => c.Name.EndsWith("BurstHosts", StringComparison.Ordinal)) is { } hosts)
-            {
-                StackBurstHosts(hosts);
-            }
             var two = TwoColumnPanel.Split(options);
             foreach (var row in two.Children.OfType<FrameworkElement>())
             {
+                if (row is ContentControl && row.Parent is Panel)
+                {
+                    TwoColumnPanel.SetFullWidth(row, true); // the screen effect panel lays out its own columns
+                }
                 if (row.Name is "GlowResetRow" or "BorderResetRow")
                 {
                     TwoColumnPanel.SetWithPrevious(row, true); // "Can reset mid-cooldown" stays under "When"
@@ -361,31 +360,6 @@ public partial class SkillNotifierSettingsView
         button.SetResourceReference(BorderBrushProperty, selected ? "Theme.Accent" : "Theme.Line");
         button.Click += picked ? (_, _) => Select(skill) : OnPickSlotClick;
         return button;
-    }
-
-    /// <summary>The two burst lines one under the other, always shown; each line's tick box replaces the "Only during" chips.</summary>
-    private static void StackBurstHosts(Grid hosts)
-    {
-        hosts.Style = null;
-        hosts.Visibility = Visibility.Visible;
-        hosts.ColumnDefinitions.Clear();
-        hosts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        hosts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var boxes = hosts.Children.OfType<ContentControl>().ToList();
-        for (var i = 0; i < boxes.Count && i < 2; i++)
-        {
-            Grid.SetRow(boxes[i], i);
-            Grid.SetColumn(boxes[i], 0);
-            boxes[i].Margin = new Thickness(0);
-            boxes[i].Style = null;
-            boxes[i].Visibility = Visibility.Visible;
-        }
-        if (hosts.Parent is Panel panel
-            && panel.Children.OfType<FrameworkElement>().FirstOrDefault(c => c.Name.EndsWith("DuringRow", StringComparison.Ordinal)) is { } chips)
-        {
-            chips.Visibility = Visibility.Collapsed; // each line has its own tick box instead
-            TwoColumnPanel.SetFullWidth(hosts, true); // goes under the timing rows, in the same card
-        }
     }
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)

@@ -21,20 +21,16 @@ namespace MapleOverlay.App.Alerts;
 /// </summary>
 internal sealed class ScreenGlowTimeline : FrameworkElement
 {
-    private const double Names = 56;
-    private const double Row = 20;
+    internal const double Row = 24;
     private const int Rows = 3;
-    private const double Gap = 5;
+    internal const double Gap = 4;
     private const double Caption = 16;
     private const int Shades = 5;
     private const int MostBlocks = 64;
     private const double ShortestBlock = 0.25;
 
-    private static readonly string[] Titles = ["Layer 1", "Layer 2", "Glow"];
-
     private IReadOnlyList<IScreenGlowChoice?> _layers = [null, null, null];
     private bool _hasLead;
-    private int _picked;
 
     public ScreenGlowTimeline()
     {
@@ -44,9 +40,9 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
     /// <summary>A row was clicked: 0 and 1 for the layers, 2 for the plain glow.</summary>
     public event Action<int>? Picked;
 
-    public void Show(IReadOnlyList<IScreenGlowChoice?> layers, bool hasLead, int picked)
+    public void Show(IReadOnlyList<IScreenGlowChoice?> layers, bool hasLead)
     {
-        (_layers, _hasLead, _picked) = (layers, hasLead, picked);
+        (_layers, _hasLead) = (layers, hasLead);
         InvalidateVisual();
     }
 
@@ -79,7 +75,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        var width = ActualWidth - Names;
+        var width = ActualWidth;
         if (width <= 0)
         {
             return;
@@ -98,15 +94,14 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         for (var row = 0; row < Rows; row++)
         {
             var y = row * (Row + Gap);
-            dc.DrawText(Words(Titles[row], row == _picked ? text : muted, 12), new Point(0, y + 2));
-            dc.DrawRectangle(track, null, new Rect(Names, y, width, Row));
+            dc.DrawRectangle(track, null, new Rect(0, y, width, Row));
             if (layers[row] is not { } layer || total <= 0)
             {
                 continue;
             }
             var lead = _hasLead ? layer.LeadSeconds : 0;
             var blocks = Blocks(layer, lead, block);
-            var x = Names + (before - lead) / total * width;
+            var x = (before - lead) / total * width;
             var step = (lead + layer.Milliseconds / 1000.0) / total * width / blocks.Length;
             var colour = ColourOf(layer);
             for (var i = 0; i < blocks.Length; i++)
@@ -120,19 +115,19 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         }
 
         var bottom = Rows * (Row + Gap) - Gap;
-        var ready = Names + (total > 0 ? before / total * width : 0);
+        var ready = (total > 0 ? before / total * width : 0);
         if (before > 0)
         {
             dc.DrawLine(new Pen(text, 1) { DashStyle = DashStyles.Dash }, new Point(ready, 0), new Point(ready, bottom));
-            dc.DrawText(Words($"{before} s before", muted, 11), new Point(Names, bottom));
+            dc.DrawText(Words($"{before} s before", muted, 11), new Point(0, bottom));
         }
         var end = Words($"{after.ToString("0.#", CultureInfo.CurrentCulture)} s", muted, 11);
         dc.DrawText(end, new Point(ActualWidth - end.Width, bottom));
         if (_hasLead)
         {
             var name = Words("ready", muted, 11);
-            var x = Math.Clamp(ready - name.Width / 2, Names, ActualWidth - name.Width - end.Width - 8);
-            if (before == 0 || x > Names + 64)
+            var x = Math.Clamp(ready - name.Width / 2, 0, ActualWidth - name.Width - end.Width - 8);
+            if (before == 0 || x > 64)
             {
                 dc.DrawText(name, new Point(x, bottom));
             }

@@ -19,15 +19,17 @@ namespace MapleOverlay.App.Alerts;
 /// </summary>
 internal sealed class ScreenGlowOptionsView : StackPanel
 {
-    private const double Label = 100;
+    private const double Label = 80;
 
     private readonly IScreenGlowChoice _choice;
     private readonly ScreenGlowOptions? _second;
-    private readonly ScreenGlowTimeline _timeline = new() { Margin = new Thickness(0, 0, 0, 8) };
+    private readonly ScreenGlowTimeline _timeline = new();
     private readonly RadioButton[] _tabs = [Tab("Layer 1"), Tab("Layer 2"), Tab("Glow")];
     private readonly TextBlock _cost = new() { Text = "Two moving layers use about twice the CPU.", Margin = new Thickness(0, 0, 0, 6) };
-    private readonly CheckBox _use = new() { Content = "Use this layer", VerticalAlignment = VerticalAlignment.Center };
-    private readonly ComboBox _pattern = new() { Width = 150 };
+    private readonly CheckBox[] _uses = [Use("Layer 1"), Use("Layer 2"), Use("Glow")];
+    private readonly TextBlock _off = new() { Text = "Off. Tick its box to use it.", Margin = new Thickness(0, 0, 0, 6) };
+    private readonly WrapPanel _cells = new();
+    private readonly ComboBox _pattern = new() { Width = 140 };
     private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Slider _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
     private readonly CheckBox _repeat = new() { Content = "Loop", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -36,16 +38,16 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
     private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
     private readonly TextBlock _barText = Value(40);
-    private readonly TextBlock _paceText = Value(52);
-    private readonly TextBlock _strengthText = Value(52);
-    private readonly TextBlock _speedText = Value(52);
-    private readonly TextBlock _rampText = Value(52);
+    private readonly TextBlock _paceText = Value(40);
+    private readonly TextBlock _strengthText = Value(40);
+    private readonly TextBlock _speedText = Value(40);
+    private readonly TextBlock _rampText = Value(40);
     private readonly TextBox _lead = Number("Start early, in seconds");
     private readonly TextBox _stays = Number("Stays, in seconds");
     private readonly TextBox _fadeIn = Number("Fade in, in milliseconds");
     private readonly TextBox _fadeOut = Number("Fade out, in milliseconds");
     private readonly StackPanel _barBox;
-    private readonly CheckBox[] _corners = [Corner("Top left"), Corner("Top right"), Corner("Bottom right"), Corner("Bottom left")];
+    private readonly CheckBox[] _corners = [Corner("◤", "Top left"), Corner("◥", "Top right"), Corner("◢", "Bottom right"), Corner("◣", "Bottom left")];
     private readonly DockPanel _cornerRow;
     private readonly DockPanel _paceRow;
     private readonly DockPanel _speedRow;
@@ -53,7 +55,6 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly TextBlock _speedLabel;
     private readonly FrameworkElement _leadBox;
     private readonly StackPanel _layer = new();
-    private readonly StackPanel _rest = new();
     private readonly HashSet<Slider> _moving = [];
     private ColorOptionsView? _colour;
     private IScreenGlowChoice? _colourOf;
@@ -76,7 +77,17 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             _tabs[i].Click += (_, _) => Pick(tab);
         }
         _cost.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-        _use.Click += (_, _) => Use(_use.IsChecked == true);
+        for (var i = 0; i < _uses.Length; i++)
+        {
+            var row = i;
+            _uses[i].Click += (_, _) =>
+            {
+                var on = _uses[row].IsChecked == true;
+                Pick(row);
+                Use(on);
+            };
+        }
+        _off.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
         foreach (var motion in ScreenGlowNames.Motions)
         {
             _motion.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Motion(motion), Tag = motion });
@@ -123,13 +134,25 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Typed(_fadeIn, 100, (l, v) => l.FadeInMilliseconds = (int)Math.Round(v));
         Typed(_fadeOut, 100, (l, v) => l.FadeMilliseconds = (int)Math.Round(v));
 
-        Children.Add(_timeline);
-        var tabs = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        DockPanel.SetDock(_use, Dock.Right);
-        tabs.Children.Add(_use);
-        tabs.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _tabs[0], _tabs[1], _tabs[GlowTab] } });
-        Children.Add(tabs);
+        // Each row of the timeline has its on/off box and its name beside it; the name picks the row's settings.
+        var names = new StackPanel();
+        for (var i = 0; i < _tabs.Length; i++)
+        {
+            _tabs[i].Width = 74;
+            _tabs[i].Height = ScreenGlowTimeline.Row;
+            names.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 4, ScreenGlowTimeline.Gap),
+                Children = { _uses[i], _tabs[i] },
+            });
+        }
+        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        DockPanel.SetDock(names, Dock.Left);
+        top.Children.Add(names);
+        top.Children.Add(_timeline);
+        Children.Add(top);
         Children.Add(_cost);
+        Children.Add(_off);
 
         _bar.Width = 60;
         _barBox = new StackPanel
@@ -137,9 +160,9 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How far each bar reaches in, as a share of the screen's height",
             Children = { new TextBlock { Text = "Size", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _bar, _barText },
         };
-        _layer.Children.Add(Row("Pattern", new WrapPanel { Children = { _pattern, _barBox, _repeat } }, null));
+        _cells.Children.Add(Row("Pattern", new WrapPanel { Children = { _pattern, _barBox, _repeat } }, null));
         // In reading order; the boxes' places in the list are their bits.
-        var corners = new UniformGrid { Columns = 2, HorizontalAlignment = HorizontalAlignment.Left };
+        var corners = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var i in new[] { 0, 1, 3, 2 })
         {
             var bit = 1 << i;
@@ -154,25 +177,40 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             corners.Children.Add(_corners[i]);
         }
         _cornerRow = Row("Corners", corners, null);
-        _rest.Children.Add(_cornerRow);
-        _paceRow = Row("Pattern speed", _pace, _paceText);
-        _rest.Children.Add(_paceRow);
-        _rest.Children.Add(_colourHost);
-        _rest.Children.Add(Row("Strength", _strength, _strengthText));
-        _rest.Children.Add(Row("Transparency", _motion, null));
+        _cells.Children.Add(_cornerRow);
+        _paceRow = Row("Speed", _pace, _paceText);
+        _cells.Children.Add(_paceRow);
+        _cells.Children.Add(_colourHost);
+        _cells.Children.Add(Row("Strength", _strength, _strengthText));
+        _cells.Children.Add(Row("Transparency", _motion, null));
         _speedRow = Row("Speed", _speed, _speedText);
         _speedLabel = (TextBlock)_speedRow.Children[0];
         _rampRow = Row("Ramp time", _ramp, _rampText);
-        _rest.Children.Add(_speedRow);
-        _rest.Children.Add(_rampRow);
+        _cells.Children.Add(_speedRow);
+        _cells.Children.Add(_rampRow);
+        // Two settings to a line where there is room for both.
+        _cells.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged)
+            {
+                return;
+            }
+            var two = e.NewSize.Width >= 500;
+            foreach (var cell in _cells.Children.OfType<FrameworkElement>())
+            {
+                cell.Width = Math.Floor(two ? e.NewSize.Width / 2 : e.NewSize.Width);
+                cell.Margin = new Thickness(0, 0, two ? 12 : 0, 0);
+                cell.Width -= cell.Margin.Right;
+            }
+        };
+        _layer.Children.Add(_cells);
         var timing = new UniformGrid { Rows = 1 };
         _leadBox = Field("Start early (s)", _lead);
         timing.Children.Add(_leadBox);
         timing.Children.Add(Field("Stays (s)", _stays));
         timing.Children.Add(Field("Fade in (ms)", _fadeIn));
         timing.Children.Add(Field("Fade out (ms)", _fadeOut));
-        _rest.Children.Add(Row("Timing", timing, null));
-        _layer.Children.Add(_rest);
+        _layer.Children.Add(Row("Timing", timing, null));
         Children.Add(_layer);
 
         Loaded += (_, _) =>
@@ -350,15 +388,20 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         {
             _tabs[i].IsChecked = i == _tab;
         }
-        _use.IsChecked = layer is not null;
-        var needsFirst = _tab == 1 && LayerOf(0) is null;
-        _use.IsEnabled = _second is not null && (layer is null ? !needsFirst : Active().Count > 1);
-        _use.ToolTip = _use.IsEnabled ? null : needsFirst ? "Use Layer 1 first." : "A screen effect has at least one layer.";
+        for (var i = 0; i < _uses.Length; i++)
+        {
+            var on = LayerOf(i) is not null;
+            var needsFirst = i == 1 && LayerOf(0) is null;
+            _uses[i].IsChecked = on;
+            _uses[i].IsEnabled = _second is not null && (on ? Active().Count > 1 : !needsFirst);
+            _uses[i].ToolTip = _uses[i].IsEnabled ? null : needsFirst ? "Use Layer 1 first." : "A screen effect has at least one layer.";
+            _uses[i].Visibility = _second is null ? Visibility.Collapsed : Visibility.Visible;
+        }
         _cost.Visibility = new[] { LayerOf(0), LayerOf(1) }.All(l => l is not null && (!ScreenGlowLimits.CanRepeat(l.Pattern) || l.Repeat))
             ? Visibility.Visible : Visibility.Collapsed;
-        _use.Visibility = _second is null ? Visibility.Collapsed : Visibility.Visible;
+        _off.Visibility = layer is null ? Visibility.Visible : Visibility.Collapsed;
         _layer.Visibility = layer is null ? Visibility.Collapsed : Visibility.Visible;
-        _timeline.Show([LayerOf(0), LayerOf(1), LayerOf(GlowTab)], _choice.HasLead, _tab);
+        _timeline.Show([LayerOf(0), LayerOf(1), LayerOf(GlowTab)], _choice.HasLead);
         if (layer is null)
         {
             _filling = false;
@@ -432,7 +475,20 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         return tab;
     }
 
-    private static CheckBox Corner(string name) => new() { Content = name, Margin = new Thickness(0, 0, 14, 4) };
+    private static CheckBox Corner(string mark, string name)
+    {
+        var box = new CheckBox { Content = mark, ToolTip = name, Margin = new Thickness(0, 0, 4, 0) };
+        box.SetResourceReference(StyleProperty, "Chip");
+        System.Windows.Automation.AutomationProperties.SetName(box, name);
+        return box;
+    }
+
+    private static CheckBox Use(string name)
+    {
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(box, "Use " + name);
+        return box;
+    }
 
     private static TextBox Number(string name)
     {
@@ -458,7 +514,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
 
     private static DockPanel Row(string label, FrameworkElement control, TextBlock? value)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6), VerticalAlignment = VerticalAlignment.Center };
         var caption = new TextBlock { Text = label, Width = Label, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(caption, Dock.Left);
         row.Children.Add(caption);

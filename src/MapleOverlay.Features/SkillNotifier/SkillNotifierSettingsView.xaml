@@ -396,67 +396,29 @@
                                 <StackPanel x:Name="BorderReady"><StackPanel x:Name="BorderOptions" Margin="0"
                                             Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
                                     <ContentControl Focusable="False" Loaded="OnBorderGlowHostLoaded" />
-                                    <WrapPanel x:Name="BorderWhenRow" Margin="0,0,0,6">
-                                        <TextBlock Text="When" Width="64" VerticalAlignment="Center" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Every time"
-                                                     IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
-                                        <RadioButton Style="{DynamicResource Segment}" Content="Skips only"
-                                                     IsChecked="{Binding BorderOnSkipOnly}" />
+                                    <WrapPanel Margin="0,0,0,4">
+                                        <StackPanel x:Name="BorderWhenRow" Orientation="Horizontal" Margin="0,0,28,4">
+                                            <TextBlock Text="When" Width="80" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                            <StackPanel>
+                                                <RadioButton Style="{DynamicResource Segment}" Content="Every time" Margin="0,0,0,4"
+                                                             IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" />
+                                                <RadioButton Style="{DynamicResource Segment}" Content="Skips only"
+                                                             IsChecked="{Binding BorderOnSkipOnly}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <StackPanel x:Name="BorderDuringRow" Orientation="Horizontal" Margin="0,0,0,4">
+                                            <TextBlock Text="Only during" Width="80" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                            <StackPanel>
+                                                <CheckBox Style="{DynamicResource Chip}" Content="Burst" Margin="0,0,0,4" IsChecked="{Binding BorderInBurst}" />
+                                                <CheckBox Style="{DynamicResource Chip}" Content="Mini burst" IsChecked="{Binding BorderInMiniBurst}" />
+                                            </StackPanel>
+                                        </StackPanel>
                                     </WrapPanel>
-                                    <CheckBox x:Name="BorderResetRow" Content="Can reset mid-cooldown" Margin="64,-2,0,8"
+                                    <CheckBox x:Name="BorderResetRow" Content="Can reset mid-cooldown" Margin="80,-2,0,8"
                                               IsChecked="{Binding ResetsMidCooldown}"
                                               Visibility="{Binding BorderOnSkipOnly, Converter={StaticResource Visible}}"
                                               ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it." />
-                                    <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{DynamicResource Muted}" />
-                                    <WrapPanel x:Name="BorderDuringRow" Margin="0,4,0,4">
-                                        <TextBlock Text="Only during" Width="64" VerticalAlignment="Center" />
-                                        <CheckBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" />
-                                        <CheckBox Style="{DynamicResource Chip}" Content="Mini burst" IsChecked="{Binding BorderInMiniBurst}" />
-                                    </WrapPanel>
-                                    <!-- Only while a burst is chosen above; side by side, hidden (not collapsed) so the two keep their columns. -->
-                                    <Grid x:Name="BorderBurstHosts">
-                                    <Grid.Style>
-                                        <Style TargetType="Grid">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding BorderInBurst}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding BorderInMiniBurst}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Grid.Style>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ContentControl Focusable="False" Loaded="OnBurstHostLoaded" Margin="0,0,8,0">
-                                        <ContentControl.Style>
-                                            <Style TargetType="ContentControl">
-                                                <Setter Property="Visibility" Value="Hidden" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding BorderInBurst}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ContentControl.Style>
-                                    </ContentControl>
-                                    <ContentControl Grid.Column="1" Focusable="False" Loaded="OnMiniBurstHostLoaded" Margin="8,0,0,0">
-                                        <ContentControl.Style>
-                                            <Style TargetType="ContentControl">
-                                                <Setter Property="Visibility" Value="Hidden" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding BorderInMiniBurst}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ContentControl.Style>
-                                    </ContentControl>
-                                    </Grid>
+                                    <TextBlock Text="Using the skill always ends it." Margin="80,0,0,6" Style="{DynamicResource Muted}" />
                                 </StackPanel></StackPanel>
                                 </StackPanel>
                             </Grid>
@@ -502,6 +464,8 @@
             <Button x:Name="MoreButton" Content="⋯" Margin="6,0,0,0" Click="OnMoreClick"
                     ToolTip="Presets" />
             <Button x:Name="DefaultsButton" Content="Defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
+            <Button x:Name="BurstSetupButton" Content="Burst/Mini setup" Margin="6,0,0,0" Click="OnBurstSetupClick"
+                    ToolTip="How the app tells Burst and Mini burst are on, and their icons. Used by every skill of this character." />
             <StackPanel x:Name="BossFightRow" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"
                         ToolTip="Alert only while a boss HP bar is on screen. What came ready before the fight alerts once when it starts. Saved with this preset. How long after the bar goes the fight ends: App &gt; Boss fights.">
                 <TextBlock Text="Only in boss fights:" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -583,6 +547,17 @@
                 </StackPanel>
             </Border>
             <ContentControl x:Name="DetailHost" Focusable="False" />
+        </StackPanel>
+
+        <StackPanel x:Name="BurstSection" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="Back to skills" Click="OnBackClick" />
+                <TextBlock Text="Burst and Mini burst" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1"
+                    CornerRadius="10" Padding="14,10">
+                <StackPanel x:Name="BurstSetupList" />
+            </Border>
         </StackPanel>
 
         <StackPanel x:Name="SharedSection" Visibility="Collapsed">

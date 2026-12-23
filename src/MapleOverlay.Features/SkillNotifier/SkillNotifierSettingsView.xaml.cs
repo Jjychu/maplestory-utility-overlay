@@ -34,6 +34,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private bool _fillingPresets;
     private bool _realigning;
     private bool _showingDefaults;
+    private bool _showingBurst;
     private WatchedSkill? _selected;
 
     // Which alert's settings are open: kept when another skill is picked.
@@ -112,7 +113,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (section == ISectionedSettingsView.QuickslotBarSection)
         {
-            (_realigning, _showingDefaults) = (true, false);
+            (_realigning, _showingDefaults, _showingBurst) = (true, false, false);
             Refresh();
             BarSection.BringIntoView();
         }
@@ -337,9 +338,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
 
         var setup = BarHost.Content is not null && (_realigning || !_quickslots.IsSetUp);
-        BarSection.Visibility = setup && !_showingDefaults ? Visibility.Visible : Visibility.Collapsed;
+        var elsewhere = _showingDefaults || _showingBurst;
+        BarSection.Visibility = setup && !elsewhere ? Visibility.Visible : Visibility.Collapsed;
         BarDoneButton.Visibility = _quickslots.IsSetUp ? Visibility.Visible : Visibility.Collapsed;
-        SkillsSection.Visibility = _showingDefaults ? Visibility.Collapsed : Visibility.Visible;
+        SkillsSection.Visibility = elsewhere ? Visibility.Collapsed : Visibility.Visible;
+        BurstSection.Visibility = _showingBurst ? Visibility.Visible : Visibility.Collapsed;
         SharedSection.Visibility = _showingDefaults ? Visibility.Visible : Visibility.Collapsed;
 
         if (_selected is null || !(Settings.Skills.Contains(_selected) || Settings.ReadyChecks.Contains(_selected)))
@@ -437,7 +440,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (_selected.IsReadyCheck)
         {
             // Fixed entries: no rename or remove, and nothing to skip or to limit to a burst.
-            foreach (var name in new[] { "RenameButton", "GlowWhenRow", "BorderWhenRow", "GlowResetRow", "BorderResetRow", "BorderDuringRow", "BorderBurstHosts" })
+            foreach (var name in new[] { "RenameButton", "GlowWhenRow", "BorderWhenRow", "GlowResetRow", "BorderResetRow", "BorderDuringRow" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -892,13 +895,26 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnDefaultsClick(object sender, RoutedEventArgs e)
     {
-        _showingDefaults = true;
+        (_showingDefaults, _showingBurst) = (true, false);
+        Refresh();
+    }
+
+    private void OnBurstSetupClick(object sender, RoutedEventArgs e)
+    {
+        BurstSetupList.Children.Clear(); // fresh: the character's icons may have changed
+        foreach (var mini in new[] { false, true })
+        {
+            BurstSetupList.Children.Add(new BurstOptionsView(
+                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
+                BurstSettings.IconId(_character, mini), _icons, _actions));
+        }
+        (_showingDefaults, _showingBurst) = (false, true);
         Refresh();
     }
 
     private void OnBackClick(object sender, RoutedEventArgs e)
     {
-        _showingDefaults = false;
+        (_showingDefaults, _showingBurst) = (false, false);
         Refresh();
     }
 
@@ -1464,29 +1480,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     }
 
     private void OnEditBannerClick(object sender, RoutedEventArgs e) => _actions.EditLayout();
-
-    private void OnBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: false);
-
-    private void OnMiniBurstHostLoaded(object sender, RoutedEventArgs e) => FillBurstHost(sender, mini: true);
-
-    private void FillBurstHost(object sender, bool mini)
-    {
-        if (sender is ContentControl { Content: null } host)
-        {
-            // The tick box of the compact row is this skill's "only during" switch of the options the host is in (Border or Glow).
-            string? flag = null;
-            for (DependencyObject? up = host; up is not null && flag is null; up = LogicalTreeHelper.GetParent(up))
-            {
-                if (up is FrameworkElement { Name: { Length: > 0 } hostName } && hostName.EndsWith("BurstHosts", StringComparison.Ordinal))
-                {
-                    flag = hostName[..^"BurstHosts".Length] + (mini ? "InMiniBurst" : "InBurst");
-                }
-            }
-            host.Content = new BurstOptionsView(
-                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
-                BurstSettings.IconId(_character, mini), _icons, _actions, _actions.CompactLayout, flag);
-        }
-    }
 
     private void OnColorHostLoaded(object sender, RoutedEventArgs e)
     {
