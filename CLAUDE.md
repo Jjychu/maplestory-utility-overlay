@@ -34,7 +34,7 @@
 - **Prerequisite:** .NET 8 SDK (pinned by `global.json`). Windows is needed to run the App and the Windows-only test projects (Capture, Features, App); Linux can build everything and run the Core, Vision and Calibration tests.
 - **Build:** `dotnet build MapleOverlay.sln`
 - **Test:** `dotnet test MapleOverlay.sln`
-- **Live capture tests (Windows desktop, opt-in, skipped in CI):** set `MAPLEOVERLAY_LIVE_CAPTURE=1` to capture test windows, or `MAPLEOVERLAY_LIVE_GAME=1` with the game running to save a captured frame as a PNG, then run `dotnet test tests/MapleOverlay.Capture.Tests`.
+- **Live capture tests (Windows desktop, opt-in, skipped in CI):** set `MAPLEOVERLAY_LIVE_CAPTURE=1` to capture test windows (`LiveFrameAgeTests` prints frame age, frames per second and CPU; add `-c Release --filter "FullyQualifiedName~LiveFrameAge" --logger "console;verbosity=detailed"`), or `MAPLEOVERLAY_LIVE_GAME=1` with the game running to save a captured frame as a PNG, then run `dotnet test tests/MapleOverlay.Capture.Tests`.
 - **Run:** `dotnet run --project src/MapleOverlay.App`
 - **Run for real CPU numbers:** `dotnet run --project src/MapleOverlay.App -c Release`. The default Debug build is about 14 times slower in the buff bar's template matcher (measured: 65 ms against 4.6 ms a frame for 8 absent templates), so its CPU use says little about the published app.
 - **Buff bar benchmark (opt-in):** set `MAPLEOVERLAY_BENCH=1`, then `dotnet test tests/MapleOverlay.Vision.Tests -c Release --filter "FullyQualifiedName~BuffBarBenchmark" --logger "console;verbosity=detailed"` prints the buff bar detector's ms per frame on the 1440p golden screenshots (eight-icon profile, and countdowns that change).

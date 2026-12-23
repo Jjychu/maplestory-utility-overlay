@@ -15,7 +15,7 @@ namespace MapleOverlay.Capture;
 /// Screen-reading only: it receives the image Windows composes for the window; it never reads game memory,
 /// injects anything or sends input. Use it from one thread (the <see cref="CaptureService"/> thread).
 /// </remarks>
-public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IRegionFrameSource
+public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IRegionFrameSource, IPacedFrameSource
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
 
@@ -24,7 +24,8 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
 
     private readonly IGameWindowTracker _tracker;
     private readonly IWindowSystem _windows;
-    private readonly IClock _clock;
+    private readonly FrameClock _clock;
+    private readonly FreshFrameReader _reader = new(TimeProvider.System);
     private readonly Func<GameArea?> _gameArea;
     private D3D11Device? _device;
     private GraphicsCaptureSession? _session;
@@ -43,7 +44,7 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
         ArgumentNullException.ThrowIfNull(clock);
         _tracker = tracker;
         _windows = windows;
-        _clock = clock;
+        _clock = new FrameClock(clock, FrameClock.PerformanceCounterNow);
         _gameArea = gameArea ?? (() => null);
     }
 
@@ -62,8 +63,12 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
     /// <inheritdoc />
     public void SetRegions(IReadOnlyList<ClientRect>? regions) => Volatile.Write(ref _regions, regions);
 
-    public CapturedFrame? TryGetFrame()
+    public CapturedFrame? TryGetFrame() => TryGetFrame(behind: false, out _);
+
+    /// <inheritdoc />
+    public CapturedFrame? TryGetFrame(bool behind, out TimeSpan waited)
     {
+        waited = TimeSpan.Zero;
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureThreadInitialized();
 
@@ -87,10 +92,10 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
                     return null;
                 }
                 _device ??= D3D11Device.Create();
-                _session = GraphicsCaptureSession.Start(window.Handle, _device);
+                _session = GraphicsCaptureSession.Start(window.Handle, _device, _clock);
             }
 
-            return ReadLatestFrame(_session, _device!);
+            return ReadFreshFrame(_session, _device!, behind, out waited);
         }
         catch
         {
@@ -115,11 +120,12 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
         _device = null;
     }
 
-    private CapturedFrame? ReadLatestFrame(GraphicsCaptureSession session, D3D11Device device)
+    private CapturedFrame? ReadFreshFrame(GraphicsCaptureSession session, D3D11Device device, bool behind, out TimeSpan waited)
     {
-        var latestStart = PerfProbe.Start();
-        var frame = session.TryGetLatestFrame();
-        PerfProbe.Stop("grab.latest-frame", latestStart);
+        var takeStart = Stopwatch.GetTimestamp();
+        var frame = _reader.Take(session, behind, out waited);
+        PerfProbe.Record("grab.latest-frame", (Stopwatch.GetElapsedTime(takeStart) - waited).Ticks);
+        PerfProbe.Record("grab.wait", waited.Ticks);
         if (frame == 0)
         {
             return null;
@@ -184,12 +190,12 @@ public sealed class WindowsGraphicsCaptureSource : ISuspendableFrameSource, IReg
                 device.ReadRegions(texture, region, _layout!, _buffer, stride);
             }
             PerfProbe.Stop("grab.readback", readStart);
-            return new CapturedFrame(region.Width, region.Height, stride, _buffer, _clock.Now, regions);
+            return new CapturedFrame(region.Width, region.Height, stride, _buffer, _clock.Stamp(GraphicsCaptureSession.GetCaptureTime(frame)), regions);
         }
         finally
         {
             Com.Release(ref texture);
-            Com.CloseAndRelease(ref frame);
+            session.Discard(frame);
         }
     }
 

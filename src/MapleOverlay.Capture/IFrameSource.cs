@@ -28,6 +28,15 @@ public interface ISuspendableFrameSource : IFrameSource
     void Suspend();
 }
 
+/// <summary>A source that may sleep until a fresh frame arrives instead of returning one that has been waiting.</summary>
+internal interface IPacedFrameSource : IFrameSource
+{
+    /// <summary>As <see cref="IFrameSource.TryGetFrame"/>.</summary>
+    /// <param name="behind">The reads can't keep up with the asked rate: don't wait if there is a frame to return.</param>
+    /// <param name="waited">How much of the call was spent asleep, which is not work.</param>
+    CapturedFrame? TryGetFrame(bool behind, out TimeSpan waited);
+}
+
 /// <summary>A source that can read back only parts of the client area, when the consumers need nothing else.</summary>
 public interface IRegionFrameSource : IFrameSource
 {
