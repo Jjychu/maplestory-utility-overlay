@@ -658,6 +658,28 @@ public class BurstReadyTests
         Assert.Equal(5, skill.BorderLeadSeconds);
     }
 
+    [Fact]
+    public void The_test_button_brings_the_layers_in_their_timed_order()
+    {
+        SetUpTwoLayers(2, 5);
+        var waits = new List<(TimeSpan Wait, Action Action)>();
+        _module.Later = (wait, action) =>
+        {
+            waits.Add((wait, action));
+            return new CancellationTokenSource();
+        };
+
+        _module.TestPart(Mini, "Border", "Ready");
+
+        Assert.Equal([ScreenGlowPattern.Rain], _alerts.BorderLooks.Select(l => l.Pattern));
+        var (wait, then) = Assert.Single(waits);
+        Assert.Equal(TimeSpan.FromSeconds(3), wait);
+        then();
+        Assert.Equal([ScreenGlowPattern.Rain, ScreenGlowPattern.Edges], _alerts.BorderLooks.Select(l => l.Pattern));
+        Assert.Equal([TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(4)], _alerts.Borders.Select(b => b.Length));
+        Assert.True(_alerts.BorderLooks[1].Layer);
+    }
+
     [Theory]
     [InlineData("used")]
     [InlineData("detection paused")]

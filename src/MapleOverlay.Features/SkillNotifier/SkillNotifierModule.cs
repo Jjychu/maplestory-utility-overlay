@@ -793,6 +793,62 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keep, ScreenGlowMotions.IsRamp(skill.BorderMotion) ? skill.BorderRampMilliseconds : null, layer, skill.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(skill.BorderPattern, skill.BorderBarPercent), ScreenGlowLimits.CanRepeat(skill.BorderPattern) && skill.BorderRepeat, FadeInMilliseconds: skill.BorderFadeInMilliseconds),
         skill.BorderMilliseconds, TimeSpan.FromMilliseconds(skill.BorderMilliseconds), skill.BorderSecond);
 
+    /// <summary>Runs an action on the UI thread after a wait; disposing what it returns drops it. Replaced in tests.</summary>
+    public Func<TimeSpan, Action, IDisposable> Later { get; set; } = static (wait, action) =>
+    {
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = wait };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            action();
+        };
+        timer.Start();
+        return new Waiting(timer);
+    };
+
+    private sealed class Waiting(System.Windows.Threading.DispatcherTimer timer) : IDisposable
+    {
+        public void Dispose() => timer.Stop();
+    }
+
+    /// <summary>The Test button's screen glow layers that are still to come.</summary>
+    private readonly List<IDisposable> _testLayers = [];
+
+    private void DropTestLayers()
+    {
+        _testLayers.ForEach(waiting => waiting.Dispose());
+        _testLayers.Clear();
+    }
+
+    // The Test button: with a layer that starts early, the layers come in the order and with the gap they will have, the
+    // one that starts first at once. There is no use to wait for, so each ends by itself.
+    private void TestBorder(WatchedSkill skill, IAlertServices alerts, AlertColor color, TimeSpan length, ScreenGlowLook look)
+    {
+        DropTestLayers();
+        var layers = BorderLayers(skill, look, length);
+        var longest = skill.IsReadyCheck ? layers.Max(l => l.Lead) : 0;
+        if (longest == 0)
+        {
+            alerts.Flash.FlashBorder(color, skill.BorderIntensity, length, look);
+            return;
+        }
+        var first = true;
+        foreach (var layer in layers.OrderByDescending(l => l.Lead))
+        {
+            var shown = layer.Look with { Layer = !first };
+            void Show() => alerts.Flash.FlashBorder(layer.Color, layer.Intensity, TimeSpan.FromSeconds(layer.Lead) + layer.Length, shown);
+            first = false;
+            if (layer.Lead == longest)
+            {
+                Show();
+            }
+            else
+            {
+                _testLayers.Add(Later(TimeSpan.FromSeconds(longest - layer.Lead), Show));
+            }
+        }
+    }
+
     /// <summary>Starts each screen glow layer whose start-early time has come; it lasts the time left plus its own length.</summary>
     private void WarnBorder(WatchedSkill skill, int left, TimeSpan now)
     {
@@ -1059,6 +1115,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     private void StopBorder()
     {
+        DropTestLayers();
         if (_borderSkill is not null)
         {
             _borderSkill = null;
@@ -1140,7 +1197,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var borderLook = BorderLook(skill, hold, keep: false, layer: overlap);
             if (timestamp is not { } now)
             {
-                alerts.Flash.FlashBorder(borderColor, skill.BorderIntensity, borderFor, borderLook);
+                TestBorder(skill, alerts, borderColor, borderFor, borderLook);
             }
             else if (startedEarly.Count == 0)
             {
