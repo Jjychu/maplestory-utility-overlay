@@ -52,7 +52,7 @@ public interface IAlertServices
     object? CreateSoundOptions(ISoundChoice choice) => null;
 
     /// <summary>
-    /// The glow colour controls for <paramref name="choice"/> (presets, the recent colours and the colour wheel) to
+    /// The glow colour controls for <paramref name="choice"/> (presets, the recent colours and the colour picker) to
     /// put on a settings page; null where there are none.
     /// </summary>
     object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => null;

@@ -22,7 +22,7 @@ public interface IGlowColorChoice : INotifyPropertyChanged
     string GlowColor { get; set; }
 }
 
-/// <summary>The colours last picked on the colour wheel; raises a change for <see cref="RecentColors"/>.</summary>
+/// <summary>The colours last picked in the colour picker; raises a change for <see cref="RecentColors"/>.</summary>
 public interface IRecentColors : INotifyPropertyChanged
 {
     /// <summary>Newest first.</summary>

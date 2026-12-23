@@ -1344,7 +1344,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private bool _screenGlowInBurst;
     private bool _screenGlowInMiniBurst;
 
-    /// <summary>How many colours picked on the wheel are offered again.</summary>
+    /// <summary>How many picked colours are offered again.</summary>
     public const int MaxRecentColors = 3;
 
     /// <summary>The glow colour a new skill starts with.</summary>
@@ -1566,7 +1566,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         }
     }
 
-    /// <summary>The colours last picked on the colour wheel, newest first; shared by every skill and character.</summary>
+    /// <summary>The colours last picked in the colour picker, newest first; shared by every skill and character.</summary>
     public List<string> RecentColors
     {
         get => _recentColors;
@@ -1581,7 +1581,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         }
     }
 
-    /// <summary>Puts a colour picked on the wheel first among the recent ones.</summary>
+    /// <summary>Puts a colour picked in the picker first among the recent ones.</summary>
     public void RememberColor(string color)
     {
         if (AlertColor.TryParse(color, out var parsed))

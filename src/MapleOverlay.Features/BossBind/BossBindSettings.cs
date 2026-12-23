@@ -281,7 +281,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
 
     ScreenGlowOptions? IScreenGlowChoice.Second => SecondGlow;
 
-    /// <summary>The colours last picked on the colour wheel, newest first.</summary>
+    /// <summary>The colours last picked in the colour picker, newest first.</summary>
     public List<string> RecentColors
     {
         get => _recentColors;
