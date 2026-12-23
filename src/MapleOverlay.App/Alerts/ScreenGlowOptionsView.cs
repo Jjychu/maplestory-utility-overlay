@@ -7,6 +7,7 @@ using System.Windows.Input;
 using MapleOverlay.App.Characters;
 using MapleOverlay.App.Theme;
 using MapleOverlay.Core.Alerts;
+using MapleOverlay.Features.Common;
 using Button = System.Windows.Controls.Button;
 using ComboBox = System.Windows.Controls.ComboBox;
 using ContextMenu = System.Windows.Controls.ContextMenu;
@@ -109,6 +110,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             _motion.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Motion(motion), Tag = motion });
         }
         _motion.ToolTip = "How its transparency changes while it is up: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
+        EffectFilter.Attach(_pattern, item => item is ComboBoxItem { Tag: ScreenGlowPattern p } && HiddenEffects.IsHidden(p));
         _pattern.SelectionChanged += (_, _) =>
         {
             if (!_filling && Layer is { } layer && _pattern.SelectedItem is ComboBoxItem { Tag: ScreenGlowPattern chosen })

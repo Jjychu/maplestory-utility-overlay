@@ -270,6 +270,7 @@
                                                     <DockPanel Margin="0,0,0,6">
                                                         <TextBlock Text="Style" Width="64" VerticalAlignment="Center" />
                                                         <ComboBox MaxWidth="230" HorizontalAlignment="Stretch"
+                                                                  common:EffectFilter.GlowStyles="True"
                                                                   ItemsSource="{x:Static local:SummonSettingsView.GlowStyleOptions}"
                                                                   DisplayMemberPath="Label" SelectedValuePath="Value"
                                                                   SelectedValue="{Binding GlowStyleChoice}"

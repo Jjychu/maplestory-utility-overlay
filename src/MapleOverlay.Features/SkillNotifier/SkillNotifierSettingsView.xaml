@@ -273,7 +273,7 @@
                                                         <ColumnDefinition Width="*" MinWidth="110" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="Style" VerticalAlignment="Center" />
-                                                    <ComboBox Grid.Column="1" MaxWidth="140" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
+                                                    <ComboBox Grid.Column="1" MaxWidth="140" common:EffectFilter.GlowStyles="True" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
                                                               DisplayMemberPath="Label" SelectedValuePath="Value"
                                                               SelectedValue="{Binding GlowStyleChoice}" />
                                                     <DockPanel Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
@@ -319,7 +319,7 @@
                                                     <ColumnDefinition Width="*" MinWidth="110" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="Style" VerticalAlignment="Center" />
-                                                <ComboBox Grid.Column="1" MaxWidth="140" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
+                                                <ComboBox Grid.Column="1" MaxWidth="140" common:EffectFilter.GlowStyles="True" ItemsSource="{x:Static local:WatchedSkill.GlowStyleOptions}"
                                                           DisplayMemberPath="Label" SelectedValuePath="Value"
                                                           SelectedValue="{Binding GlowStyleChoice}" />
                                                 <DockPanel Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
@@ -450,6 +450,8 @@
                     ToolTip="Every skill, preset and default back to how they were when you opened this Skill notifier window" />
             <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,8,0" VerticalAlignment="Center"
                     Click="OnEditLayoutClick" ToolTip="Move the banners and icons on the game" />
+            <Button x:Name="ManageEffectsButton" DockPanel.Dock="Right" Content="Manage effects&#8230;" Margin="0,0,8,0" VerticalAlignment="Center"
+                    Click="OnManageEffectsClick" ToolTip="Choose which screen effects and quickslot glows the dropdowns list" />
             <StackPanel>
                 <TextBlock x:Name="PageHeading" Style="{DynamicResource PageTitle}" Text="Skill Notifier" Margin="0" />
                 <TextBlock x:Name="CharacterText" Style="{StaticResource Muted}" Visibility="Collapsed" />
