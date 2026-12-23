@@ -448,7 +448,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
-            foreach (var name in new[] { "BannerLeadRow", "AlertsSubTabs", "GlowSubTabs" })
+            foreach (var name in new[] { "LeadBlock", "BannerLeadRow", "AlertsSubTabs", "GlowSubTabs" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -1392,7 +1392,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void ShowLeads(DependencyObject detail)
     {
-        if (_selected is not { } skill || LogicalTreeHelper.FindLogicalNode(detail, "LeadTags") is not StackPanel host)
+        if (_selected is not { IsReadyCheck: true } skill || LogicalTreeHelper.FindLogicalNode(detail, "LeadTags") is not StackPanel host)
         {
             return;
         }
@@ -1402,9 +1402,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             _leadOwner = skill;
             timeline.Select(null);
         }
-        // Only Burst and Mini burst have a cooldown to count down; the others have just the ready alert.
-        var leads = skill.IsReadyCheck ? LeadsOf(skill) : [];
-        timeline.ShowButtons = skill.IsReadyCheck;
+        var leads = LeadsOf(skill);
         timeline.CanAdd = leads.Count < WatchedSkill.MaxBannerLeads;
         timeline.SetTimes([.. leads, 0]);
     }

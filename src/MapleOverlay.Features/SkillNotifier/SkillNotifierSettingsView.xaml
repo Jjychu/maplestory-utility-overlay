@@ -181,9 +181,12 @@
                             </Border>
                             <Grid x:Name="AlertPages" Grid.Column="1" Margin="12,0,0,0">
                                 <StackPanel x:Name="AlertsPanel">
-                                    <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                    <StackPanel x:Name="LeadTags" />
-                                    <WrapPanel Margin="0,8,0,0" SizeChanged="OnAlertColumnsSized">
+                                    <!-- Burst and Mini burst only: the others alert only when ready. -->
+                                    <StackPanel x:Name="LeadBlock" Margin="0,0,0,8" Visibility="Collapsed">
+                                        <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <StackPanel x:Name="LeadTags" />
+                                    </StackPanel>
+                                    <WrapPanel SizeChanged="OnAlertColumnsSized">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,8">
                                                 <CheckBox DockPanel.Dock="Left" x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
