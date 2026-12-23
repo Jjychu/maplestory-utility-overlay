@@ -542,6 +542,7 @@
                                             <Slider x:Name="SBorderFadeMilliseconds1" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
                                                     Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                         </DockPanel>
+                                        <ContentControl Focusable="False" Loaded="OnBorderSecondHostLoaded" />
                                     </StackPanel>
                                     <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" TextWrapping="Wrap"
                                                Visibility="{Binding BorderGlow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
@@ -705,6 +706,7 @@
                                         <Slider x:Name="SBorderFadeMilliseconds2" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
                                                 Value="{Binding BorderFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
+                                        <ContentControl Focusable="False" Loaded="OnBorderSecondHostLoaded" />
                                     <WrapPanel x:Name="BorderDuringRow" Margin="0,4,0,4">
                                         <TextBlock Text="Only during" Width="64" VerticalAlignment="Center" />
                                         <CheckBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" />

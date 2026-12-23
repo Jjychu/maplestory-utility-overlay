@@ -36,7 +36,23 @@ internal static class ScreenBorder
         or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
-    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false) => pattern switch
+    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, bool bare = false)
+    {
+        var root = Picture(color, pattern, barPercent, repeat, bare);
+        if (bare)
+        {
+            foreach (var wash in root.Children.OfType<FrameworkElement>().Where(c => c.Tag is WashTag).ToList())
+            {
+                root.Children.Remove(wash);
+            }
+        }
+        return root;
+    }
+
+    /// <summary>Marks an effect's own edge tint, left out when it is shown with a frame.</summary>
+    private const string WashTag = "wash";
+
+    private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, bool bare) => pattern switch
     {
         ScreenGlowPattern.Vignette => Vignette(color),
         ScreenGlowPattern.Rain => Rain(color),
@@ -50,7 +66,7 @@ internal static class ScreenBorder
         ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat),
         ScreenGlowPattern.CornerBlooms => CornerBlooms(color, repeat),
         ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.Bloom
-            or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat) } },
+            or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Mist or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines => new Grid { Children = { Sketches.Screen(color, pattern, repeat, bare) } },
         _ => Edges(color),
     };
 
@@ -104,7 +120,7 @@ internal static class ScreenBorder
     private static Grid Rain(AlertColor color)
     {
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
-        var tint = new Rectangle { Fill = new SolidColorBrush(Color.FromArgb(34, color.R, color.G, color.B)), IsHitTestVisible = false };
+        var tint = new Rectangle { Tag = WashTag, Fill = new SolidColorBrush(Color.FromArgb(34, color.R, color.G, color.B)), IsHitTestVisible = false };
         var root = new Grid { Children = { tint, canvas } };
         root.SizeChanged += (_, _) =>
         {
@@ -298,6 +314,7 @@ internal static class ScreenBorder
         var c = Color.FromRgb(color.R, color.G, color.B);
         var wash = Edges(color);
         wash.Opacity = 0.3;
+        wash.Tag = WashTag;
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
         var root = new Grid { Children = { wash, canvas } };
         root.SizeChanged += (_, _) =>
@@ -606,6 +623,7 @@ internal static class ScreenBorder
         var star = GlowVisuals.Lighten(c, 0.6);
         var wash = Edges(color);
         wash.Opacity = 0.35;
+        wash.Tag = WashTag;
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = 8, Opacity = 1 } };
         var root = new Grid { Children = { wash, canvas } };
         root.SizeChanged += (_, _) =>

@@ -676,8 +676,8 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         alerts.Flash.FlashBorder(
             AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity,
             TimeSpan.FromMilliseconds(look.BorderMilliseconds),
-            new ScreenGlowLook(look.BorderPattern, look.BorderMotion, false, !look.BorderFade, look.BorderFadeMilliseconds, false,
-                ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(look.BorderPattern, look.BorderBarPercent), ScreenGlowLimits.CanRepeat(look.BorderPattern) && look.BorderRepeat));
+            ScreenGlowLimits.Combine(new ScreenGlowLook(look.BorderPattern, look.BorderMotion, false, !look.BorderFade, look.BorderFadeMilliseconds, false,
+                ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(look.BorderPattern, look.BorderBarPercent), ScreenGlowLimits.CanRepeat(look.BorderPattern) && look.BorderRepeat), look.BorderMilliseconds, TimeSpan.FromMilliseconds(look.BorderMilliseconds), look.BorderSecond));
         _borderSkill = skill.Id;
     }
 
@@ -856,7 +856,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                         : TimeSpan.FromMilliseconds(look.BorderMilliseconds);
                     _glows.FlashBorder(
                         evt.Timestamp, AlertColor.ParseOr(look.BorderColor, AlertColor.DefaultGlow), look.BorderIntensity, borderLength,
-                        new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(look.BorderPattern, look.BorderBarPercent), ScreenGlowLimits.CanRepeat(look.BorderPattern) && look.BorderRepeat));
+                        ScreenGlowLimits.Combine(new ScreenGlowLook(look.BorderPattern, look.BorderMotion, carry, !look.BorderFade, look.BorderFadeMilliseconds, false, ScreenGlowMotions.IsRamp(look.BorderMotion) ? look.BorderRampMilliseconds : null, false, look.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(look.BorderPattern, look.BorderBarPercent), ScreenGlowLimits.CanRepeat(look.BorderPattern) && look.BorderRepeat), look.BorderMilliseconds, borderLength, look.BorderSecond));
                     _borderSkill = skill.Id; // stopped by a use, a pause and the rest, whatever the ready alert does with it
                     if (carry)
                     {
@@ -1122,7 +1122,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             var hold = timestamp is not null;
             var borderColor = AlertColor.ParseOr(skill.BorderColor, AlertColor.DefaultGlow);
             var borderFor = TimeSpan.FromMilliseconds(skill.BorderMilliseconds);
-            var borderLook = new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, ScreenGlowMotions.IsRamp(skill.BorderMotion) ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(skill.BorderPattern, skill.BorderBarPercent), ScreenGlowLimits.CanRepeat(skill.BorderPattern) && skill.BorderRepeat);
+            var borderLook = ScreenGlowLimits.Combine(new ScreenGlowLook(skill.BorderPattern, skill.BorderMotion, hold, !skill.BorderFade, skill.BorderFadeMilliseconds, keepBorder, ScreenGlowMotions.IsRamp(skill.BorderMotion) ? skill.BorderRampMilliseconds : null, layerBorder, skill.BorderMotionSpeed / 100.0, ScreenGlowLimits.BarPercentFor(skill.BorderPattern, skill.BorderBarPercent), ScreenGlowLimits.CanRepeat(skill.BorderPattern) && skill.BorderRepeat), skill.BorderMilliseconds, borderFor, skill.BorderSecond);
             if (timestamp is { } now)
             {
                 _glows.FlashBorder(now, borderColor, skill.BorderIntensity, borderFor, borderLook);
@@ -1266,6 +1266,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
                 ScreenGlowRampMilliseconds = shared.ScreenGlowRampMilliseconds,
                 ScreenGlowBarPercent = shared.ScreenGlowBarPercent,
                 ScreenGlowRepeat = shared.ScreenGlowRepeat,
+                ScreenGlowSecond = shared.ScreenGlowSecond ?? new(),
                 ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
                 ScreenGlowInBurst = shared.ScreenGlowInBurst,
                 ScreenGlowInMiniBurst = shared.ScreenGlowInMiniBurst,
@@ -1316,6 +1317,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             ScreenGlowRampMilliseconds = Settings.ScreenGlowRampMilliseconds,
             ScreenGlowBarPercent = Settings.ScreenGlowBarPercent,
             ScreenGlowRepeat = Settings.ScreenGlowRepeat,
+            ScreenGlowSecond = Settings.ScreenGlowSecond,
             ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
             ScreenGlowInBurst = Settings.ScreenGlowInBurst,
             ScreenGlowInMiniBurst = Settings.ScreenGlowInMiniBurst,

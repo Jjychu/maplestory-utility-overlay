@@ -227,6 +227,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.ScreenGlowRampMilliseconds,
         Settings.ScreenGlowBarPercent,
         Settings.ScreenGlowRepeat,
+        SecondGlow = Settings.ScreenGlowSecond.Signature(),
         Settings.ScreenGlowInBurst,
         Settings.ScreenGlowInMiniBurst,
         Settings.Burst,
@@ -986,6 +987,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     break;
                 case ScreenGlowSetting.Look:
                     (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds, skill.BorderBarPercent, skill.BorderRepeat) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds, Settings.ScreenGlowBarPercent, Settings.ScreenGlowRepeat);
+                    skill.BorderSecond.CopyFrom(Settings.ScreenGlowSecond);
                     break;
                 case ScreenGlowSetting.When:
                     skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;
@@ -1452,6 +1454,14 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
             host.Content = _alerts?.CreateColorOptions(skill.BorderColorOptions, Settings);
+        }
+    }
+
+    private void OnBorderSecondHostLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        {
+            host.Content = _alerts?.CreateSecondGlowOptions(skill, () => skill.BorderPattern, skill.BorderSecond, Settings);
         }
     }
 

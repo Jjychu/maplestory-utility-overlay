@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 
 namespace MapleOverlay.Core.Alerts;
 
@@ -30,6 +31,9 @@ public interface IScreenGlowChoice : IGlowColorChoice
 
     /// <summary>For the patterns that build up (<see cref="ScreenGlowLimits.CanRepeat"/>): start over, rather than hold.</summary>
     bool Repeat { get; set; }
+
+    /// <summary>The second layer that can be shown with it, from the other category (<see cref="ScreenGlowLimits.IsFrame"/>); null where there is none to set.</summary>
+    ScreenGlowOptions? Second => null;
 }
 
 /// <summary>The ranges every screen glow's options share (the Skill notifier, Summons and Boss Bind).</summary>
@@ -60,13 +64,43 @@ public static class ScreenGlowLimits
     public static bool CanRepeat(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms
         or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation;
 
-    /// <summary>The look to hand the flash service for <paramref name="choice"/>.</summary>
+    /// <summary>
+    /// The two kinds of pattern: frames, which appear and then hold, and effects, which keep moving. A screen glow can
+    /// have one of each.
+    /// </summary>
+    public static bool IsFrame(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette
+        or ScreenGlowPattern.CinemaBars or ScreenGlowPattern.CornerBlooms or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation;
+
+    /// <summary>
+    /// <paramref name="primary"/> with <paramref name="second"/> shown along with it, if it is switched on and of the
+    /// other kind. The second lasts its own max duration, moved by whatever <paramref name="primaryLength"/> is beyond the
+    /// first's (an early warning that goes on into the ready alert). An effect with a frame leaves out its own edge tint.
+    /// </summary>
+    public static ScreenGlowLook Combine(ScreenGlowLook primary, int primaryMilliseconds, TimeSpan primaryLength, ScreenGlowOptions? second)
+    {
+        if (second is not { Enabled: true } || IsFrame(second.Pattern) == IsFrame(primary.Pattern))
+        {
+            return primary;
+        }
+        var length = primaryLength + TimeSpan.FromMilliseconds(second.Milliseconds - primaryMilliseconds);
+        var shortest = TimeSpan.FromMilliseconds(MinMilliseconds);
+        var look = LookOf(second) with { Hold = primary.Hold, Bare = !IsFrame(second.Pattern) };
+        return primary with
+        {
+            Bare = !IsFrame(primary.Pattern),
+            Second = new ScreenGlowSecond(
+                AlertColor.ParseOr(second.GlowColor, AlertColor.DefaultGlow), second.Intensity, length > shortest ? length : shortest, look),
+        };
+    }
+
+    /// <summary>The look to hand the flash service for <paramref name="choice"/>, with its second layer.</summary>
     public static ScreenGlowLook LookOf(IScreenGlowChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
-        return new ScreenGlowLook(
+        var look = new ScreenGlowLook(
             choice.Pattern, choice.Motion, Hold: false, NoFade: choice.FadeMilliseconds <= 0, FadeMilliseconds: choice.FadeMilliseconds,
             RampMilliseconds: ScreenGlowMotions.IsRamp(choice.Motion) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat);
+        return Combine(look, choice.Milliseconds, TimeSpan.FromMilliseconds(choice.Milliseconds), choice.Second);
     }
 
     /// <summary>Shows the screen glow <paramref name="choice"/> describes (the settings pages' Test button, and the alert itself).</summary>
@@ -93,6 +127,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _rampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
     private int _barPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _repeat;
+    private bool _enabled;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -109,12 +144,14 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         }
     }
 
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowPattern>))]
     public ScreenGlowPattern Pattern
     {
         get => _pattern;
         set => Set(ref _pattern, Enum.IsDefined(value) ? value : ScreenGlowPattern.Edges);
     }
 
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowMotion>))]
     public ScreenGlowMotion Motion
     {
         get => _motion;
@@ -163,9 +200,31 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         set => Set(ref _repeat, value);
     }
 
+    /// <summary>As a second layer: whether there is one.</summary>
+    public bool Enabled
+    {
+        get => _enabled;
+        set => Set(ref _enabled, value);
+    }
+
+    public ScreenGlowOptions Clone()
+    {
+        var copy = new ScreenGlowOptions();
+        copy.CopyFrom(this);
+        return copy;
+    }
+
+    /// <summary>Every value as one text, to compare two looks.</summary>
+    public string Signature() => string.Join(
+        ",", Enabled, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, RampMilliseconds, BarPercent, Repeat);
+
     public void CopyFrom(IScreenGlowChoice other)
     {
         ArgumentNullException.ThrowIfNull(other);
+        if (other is ScreenGlowOptions options)
+        {
+            Enabled = options.Enabled;
+        }
         GlowColor = other.GlowColor;
         Pattern = other.Pattern;
         Motion = other.Motion;

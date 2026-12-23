@@ -229,6 +229,28 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.Repeat = value;
     }
 
+    private ScreenGlowOptions? _secondGlow;
+
+    /// <summary>The second screen glow layer, from the other kind than <see cref="Pattern"/>; off until switched on.</summary>
+    public ScreenGlowOptions SecondGlow
+    {
+        get
+        {
+            if (_secondGlow is null)
+            {
+                SecondGlow = new ScreenGlowOptions();
+            }
+            return _secondGlow!;
+        }
+        set
+        {
+            _secondGlow = value ?? new ScreenGlowOptions();
+            _secondGlow.PropertyChanged += (_, _) => Raise(nameof(SecondGlow));
+        }
+    }
+
+    ScreenGlowOptions? IScreenGlowChoice.Second => SecondGlow;
+
     /// <summary>The colours last picked on the colour wheel, newest first.</summary>
     public List<string> RecentColors
     {

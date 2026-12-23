@@ -343,8 +343,27 @@ internal sealed class FlashService : IFlashService
         {
             return;
         }
+        if (look.Second is not { } second)
+        {
+            ShowBorder(bounds, color, intensity, length, look);
+        }
+        else if (ScreenGlowLimits.IsFrame(look.Pattern))
+        {
+            // The frame goes over the effect, so it is opened last.
+            ShowBorder(bounds, second.Color, second.Intensity, second.Length, second.Look);
+            ShowBorder(bounds, color, intensity, length, look);
+        }
+        else
+        {
+            ShowBorder(bounds, color, intensity, length, look);
+            ShowBorder(bounds, second.Color, second.Intensity, second.Length, second.Look);
+        }
+    }
+
+    private void ShowBorder(PixelRect bounds, AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
+    {
         // Its own fade is how fast it goes if the skill is used.
-        var window = Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent, look.Repeat), look.FadeMilliseconds);
+        var window = Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent, look.Repeat, look.Bare), look.FadeMilliseconds);
         _borders.Add(window);
         Track(window, b => b);
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);

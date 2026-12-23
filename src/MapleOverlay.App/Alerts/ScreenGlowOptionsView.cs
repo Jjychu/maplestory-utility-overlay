@@ -36,15 +36,22 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly HashSet<Slider> _moving = [];
     private bool _filling;
 
-    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent)
+    private readonly Func<ScreenGlowPattern>? _primary;
+    private readonly INotifyPropertyChanged? _owner;
+    private readonly StackPanel _rest = new();
+    private readonly TextBlock _patternLabel;
+    private bool? _listsFrames;
+
+    /// <summary>With <paramref name="primary"/>, the controls are for a second layer: its patterns are the other kind than the first's, or none.</summary>
+    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, Func<ScreenGlowPattern>? primary = null, INotifyPropertyChanged? owner = null)
     {
+        _primary = primary;
+        _owner = owner;
+        Margin = new Thickness(0, primary is null ? 0 : 8, 0, 0);
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         ArgumentNullException.ThrowIfNull(recent);
 
-        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>())
-        {
-            _pattern.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Pattern(pattern), Tag = pattern });
-        }
+        FillPatterns();
         foreach (var motion in ScreenGlowNames.Motions)
         {
             _motion.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Motion(motion), Tag = motion });
@@ -52,9 +59,18 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _motion.ToolTip = "How its strength moves: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
         _pattern.SelectionChanged += (_, _) =>
         {
-            if (!_filling && _pattern.SelectedItem is ComboBoxItem { Tag: ScreenGlowPattern chosen })
+            if (_filling || _pattern.SelectedItem is not ComboBoxItem item)
+            {
+                return;
+            }
+            if (item.Tag is ScreenGlowPattern chosen)
             {
                 _choice.Pattern = chosen;
+            }
+            if (_primary is not null && _choice is ScreenGlowOptions second)
+            {
+                second.Enabled = item.Tag is ScreenGlowPattern;
+                Refresh();
             }
         };
         _motion.SelectionChanged += (_, _) =>
@@ -92,21 +108,59 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             Children = { new TextBlock { Text = "Time", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _ramp, _rampText },
         };
 
-        Children.Add(Row("Pattern", new WrapPanel { Children = { _pattern, _barBox, _repeat } }, null));
-        Children.Add(Row("Motion", new StackPanel { Orientation = Orientation.Horizontal, Children = { _motion, _speedBox, _rampBox } }, null));
-        Children.Add(new ColorOptionsView(choice, recent, Label));
-        Children.Add(Row("Strength", _strength, _strengthText));
-        Children.Add(Row("Max duration", _duration, _durationText));
-        Children.Add(Row("Fade", _fade, _fadeText));
+        var patternRow = Row(primary is null ? "Pattern" : "Add", new WrapPanel { Children = { _pattern, _barBox, _repeat } }, null);
+        _patternLabel = (TextBlock)patternRow.Children[0];
+        Children.Add(patternRow);
+        _rest.Children.Add(Row("Motion", new StackPanel { Orientation = Orientation.Horizontal, Children = { _motion, _speedBox, _rampBox } }, null));
+        _rest.Children.Add(new ColorOptionsView(choice, recent, Label));
+        _rest.Children.Add(Row("Strength", _strength, _strengthText));
+        _rest.Children.Add(Row("Max duration", _duration, _durationText));
+        _rest.Children.Add(Row("Fade", _fade, _fadeText));
+        Children.Add(_rest);
+        if (primary is null && choice.Second is { } layer)
+        {
+            Children.Add(new ScreenGlowOptionsView(layer, recent, () => choice.Pattern, choice));
+        }
 
         Loaded += (_, _) =>
         {
             _choice.PropertyChanged -= OnChanged;
             _choice.PropertyChanged += OnChanged;
+            if (_owner is not null)
+            {
+                _owner.PropertyChanged -= OnChanged;
+                _owner.PropertyChanged += OnChanged;
+            }
             Refresh();
         };
-        Unloaded += (_, _) => _choice.PropertyChanged -= OnChanged;
+        Unloaded += (_, _) =>
+        {
+            _choice.PropertyChanged -= OnChanged;
+            if (_owner is not null)
+            {
+                _owner.PropertyChanged -= OnChanged;
+            }
+        };
         Refresh();
+    }
+
+    private void FillPatterns()
+    {
+        bool? frames = _primary is null ? null : !ScreenGlowLimits.IsFrame(_primary());
+        if (_pattern.Items.Count > 0 && frames == _listsFrames)
+        {
+            return;
+        }
+        _listsFrames = frames;
+        _pattern.Items.Clear();
+        if (frames is not null)
+        {
+            _pattern.Items.Add(new ComboBoxItem { Content = "None" });
+        }
+        foreach (var pattern in Enum.GetValues<ScreenGlowPattern>().Where(p => frames is null || ScreenGlowLimits.IsFrame(p) == frames))
+        {
+            _pattern.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Pattern(pattern), Tag = pattern });
+        }
     }
 
     // The value shows at every step; the setting changes once the slider rests (each step would rewrite the settings file).
@@ -170,7 +224,16 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private void Refresh()
     {
         _filling = true;
-        _pattern.SelectedIndex = Math.Max(0, Enum.GetValues<ScreenGlowPattern>().ToList().IndexOf(_choice.Pattern));
+        FillPatterns();
+        var on = _primary is null || (_choice is ScreenGlowOptions { Enabled: true } && ScreenGlowLimits.IsFrame(_choice.Pattern) == _listsFrames);
+        _pattern.SelectedItem = on
+            ? _pattern.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ScreenGlowPattern p && p == _choice.Pattern)
+            : _pattern.Items[0];
+        if (_primary is not null)
+        {
+            _patternLabel.Text = _listsFrames == true ? "Add frame" : "Add effect";
+        }
+        _rest.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         _motion.SelectedIndex = Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(_choice.Motion));
         // A slider the player is still moving keeps its place: another one's change (saved a moment later) refreshes this
         // page too, and must not pull it back to the value saved so far.
@@ -184,7 +247,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _filling = false;
         _speedBox.Visibility = ScreenGlowMotions.Repeats(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _rampBox.Visibility = ScreenGlowMotions.IsRamp(_choice.Motion) ? Visibility.Visible : Visibility.Collapsed;
-        _barBox.Visibility = _choice.Pattern == ScreenGlowPattern.CinemaBars ? Visibility.Visible : Visibility.Collapsed;
-        _repeat.Visibility = ScreenGlowLimits.CanRepeat(_choice.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+        _barBox.Visibility = on && _choice.Pattern == ScreenGlowPattern.CinemaBars ? Visibility.Visible : Visibility.Collapsed;
+        _repeat.Visibility = on && ScreenGlowLimits.CanRepeat(_choice.Pattern) ? Visibility.Visible : Visibility.Collapsed;
     }
 }

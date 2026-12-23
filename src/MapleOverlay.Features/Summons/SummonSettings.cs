@@ -358,6 +358,26 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         set => Set(ref _borderMilliseconds, Math.Clamp(value, MinBorderMilliseconds, MaxBorderMilliseconds));
     }
 
+    private ScreenGlowOptions? _borderSecond;
+
+    /// <summary>The second screen glow layer, from the other kind than <see cref="BorderPattern"/>; off until switched on.</summary>
+    public ScreenGlowOptions BorderSecond
+    {
+        get
+        {
+            if (_borderSecond is null)
+            {
+                BorderSecond = new ScreenGlowOptions();
+            }
+            return _borderSecond!;
+        }
+        set
+        {
+            _borderSecond = value ?? new ScreenGlowOptions();
+            _borderSecond.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BorderSecond)));
+        }
+    }
+
     /// <summary>The screen glow as the shared screen glow options take it.</summary>
     [JsonIgnore]
     public IScreenGlowChoice BorderGlowOptions => _borderGlowChoice ??= new BorderGlowChoice(this);
@@ -411,6 +431,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         public int RampMilliseconds { get => _summon.BorderRampMilliseconds; set => _summon.BorderRampMilliseconds = value; }
         public int BarPercent { get => _summon.BorderBarPercent; set => _summon.BorderBarPercent = value; }
         public bool Repeat { get => _summon.BorderRepeat; set => _summon.BorderRepeat = value; }
+
+        public ScreenGlowOptions? Second => _summon.BorderSecond;
     }
 
     /// <summary>The longest countdown that can be set, in seconds.</summary>
@@ -723,6 +745,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         BorderRampMilliseconds = from.BorderRampMilliseconds;
         BorderBarPercent = from.BorderBarPercent;
         BorderRepeat = from.BorderRepeat;
+        BorderSecond.CopyFrom(from.BorderSecond);
         TickSound = from.TickSound;
         TickSoundPath = from.TickSoundPath;
         TickSoundVolume = from.TickSoundVolume;
@@ -772,6 +795,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         BorderRampMilliseconds = BorderRampMilliseconds,
         BorderBarPercent = BorderBarPercent,
         BorderRepeat = BorderRepeat,
+        BorderSecond = BorderSecond.Clone(),
         TickSound = TickSound,
         TickSoundPath = TickSoundPath,
         TickSoundVolume = TickSoundVolume,

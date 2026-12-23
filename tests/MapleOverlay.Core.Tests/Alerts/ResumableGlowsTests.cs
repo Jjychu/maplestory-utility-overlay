@@ -44,6 +44,19 @@ public class ResumableGlowsTests
     }
 
     [Fact]
+    public void Each_screen_glow_layer_comes_back_with_its_own_time_left()
+    {
+        var second = new ScreenGlowSecond(Gold, 0.5, S(10), new ScreenGlowLook(ScreenGlowPattern.Rain));
+        _glows.FlashBorder(S(0), Gold, 0.5, S(3), new ScreenGlowLook(ScreenGlowPattern.Edges, Second: second));
+
+        _glows.Pause(S(5)); // the first layer has run out
+        _glows.Resume(S(20));
+
+        Assert.Equal(S(5), _alerts.Borders[^1].Length);
+        Assert.Equal(ScreenGlowPattern.Rain, _alerts.BorderLooks[^1].Pattern);
+    }
+
+    [Fact]
     public void A_kept_glow_leaves_the_one_going_as_it_is()
     {
         _glows.Flash(S(0), Cell, Gold, null, "a", S(10));

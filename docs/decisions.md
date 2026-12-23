@@ -2,6 +2,7 @@
 
 ## Status
 
+- **Built (2026-12-22, unit-tested, not checked in game, CPU not measured):** a second screen glow layer (frame plus effect), on the Skill notifier (each skill and the defaults), Summons and Boss Bind.
 - **Built (2026-12-22, unit-tested, not checked in game, CPU not measured):** the "Fresh glow looks" screen and quickslot looks, with Constellation drift.
 - **Built (2026-12-22, unit-tested, not checked in game):** a Size slider for Cinema bars, the "Corner blooms" screen pattern, and a Loop box for both.
 - **Built (2026-12-22, unit-tested, not checked in game, not measured):** ray fireworks (2026-12-22 row).
@@ -119,6 +120,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-22 | A screen glow can be two layers, one frame and one effect, each with its own settings: the first is chosen as before (any pattern), and "Add effect" or "Add frame" below it offers only the other kind. The second is its own window, so a held frame is one picture and adds little. An effect with a frame leaves out its own edge tint (Embers keeps its glow, which is the look). The second layer ends with the first when the skill is used | Maintainer's choice; one of each keeps it to one moving layer | Two fixed Frame and Effect boxes (saved choices would have to move); any two patterns together (two moving layers cost about twice as much) |
 | 2026-12-22 | The maintainer's chosen looks from the "Fresh glow looks" preview are built: screen Blade cuts, Constellation, Bloom, Sandstorm, Petal gust (the preview's "Petal drift", renamed because that name is taken), Drifting mist, Blade flurry, Speed lines; quickslot Blade cuts, Constellation, Blade flurry, Speed lines. Added "Constellation drift" (screen and quickslot), the version that keeps moving. They are drawn frame by frame from the time shown (20 a second on screen, 30 on a cell, Speed lines 12), so they match the previews; the ones that hold are kept as one picture once drawn. Screen Blade cuts and Constellation get the Loop box; Frost and Silk ribbon were built too and then removed before merging (numbers 20 and 21 stay unused); the quickslot ones hold | Maintainer's choice | Rebuilding each as WPF shapes and animations (would not match the previews); replacing the existing Petal drift |
 | 2026-12-22 | Patterns that build up (Cinema bars, Corner blooms) get a "Loop" box beside the pattern on every screen glow page. Off by default: they build up once and stay, so Corner blooms no longer repeats unless ticked | Maintainer's request | Always looping; always holding |
 | 2026-12-22 | New screen pattern "Corner blooms" (number 16): six blossoms open in each corner, stay, fade and open again, in the chosen colour | Maintainer picked it from moving previews | Meadow along the bottom and popping blossoms round the edges (not picked) |

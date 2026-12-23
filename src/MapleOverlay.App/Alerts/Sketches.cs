@@ -41,7 +41,7 @@ internal static class Sketches
         _ => null,
     };
 
-    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false)
+    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, bool bare = false)
     {
         var c = new Paint(color.R, color.G, color.B);
         var settle = SettleSeconds(pattern);
@@ -63,7 +63,9 @@ internal static class Sketches
             {
                 var k = size.Width / ScreenWidth;
                 x.PushTransform(new ScaleTransform(k, k));
+                _bare = bare;
                 draw(x, size.Height / k, t);
+                _bare = false;
                 x.Pop();
             },
             settle, repeat, frameRate: pattern == ScreenGlowPattern.SpeedLines ? 12 : ScreenBorder.FrameRate);
@@ -154,12 +156,15 @@ internal static class Sketches
         return (x0, y0 + h - d, -Tau / 4);
     }
 
+    /// <summary>Set while a look without its own edge tint is drawn (an effect shown with a frame); drawing is all on the UI thread.</summary>
+    private static bool _bare;
+
     /// <summary>A soft wash of the colour in from all four edges.</summary>
     private static void Wash(DrawingContext x, double h, Paint c, double a, double depth = 0.13)
     {
         const double w = ScreenWidth;
         var d = h * depth;
-        if (a <= 0) return;
+        if (a <= 0 || _bare) return;
         foreach (var (from, to, area) in new[]
         {
             (new Point(0, 0), new Point(0, d), new Rect(0, 0, w, d)), (new Point(0, h), new Point(0, h - d), new Rect(0, h - d, w, d)),
