@@ -115,7 +115,7 @@ internal sealed class SoundOptionsView : StackPanel
     }
 }
 
-/// <summary>One thing's own glow colour: presets, the colours last picked on the wheel, the wheel and the current colour.</summary>
+/// <summary>One thing's own glow colour: presets, the colours last picked in the picker, the picker and the current colour.</summary>
 internal sealed class ColorOptionsView : DockPanel
 {
     private readonly IGlowColorChoice _choice;
@@ -143,9 +143,9 @@ internal sealed class ColorOptionsView : DockPanel
             swatches.Children.Add(Swatch(color, color));
             _presetCount++;
         }
-        var wheel = new Button { Content = "+", ToolTip = "Pick any colour", Margin = new Thickness(4, 0, 8, 0) };
-        wheel.Click += (_, _) => OpenWheel(wheel);
-        var picked = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { wheel } };
+        var more = new Button { Content = "+", ToolTip = "Pick any colour", Margin = new Thickness(4, 0, 8, 0) };
+        more.Click += (_, _) => OpenPicker(more);
+        var picked = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { more } };
         swatches.Children.Add(picked);
         _current = new Border
         {
@@ -156,7 +156,7 @@ internal sealed class ColorOptionsView : DockPanel
             VerticalAlignment = VerticalAlignment.Center,
         };
         _current.SetResourceReference(Border.BorderBrushProperty, "Theme.Text");
-        picked.Children.Add(_current); // beside the wheel button, on whichever line that lands
+        picked.Children.Add(_current); // beside the "+" button, on whichever line that lands
 
         // Subscribed only while shown: what is edited outlives every copy of these controls.
         Loaded += (_, _) =>
@@ -169,7 +169,7 @@ internal sealed class ColorOptionsView : DockPanel
         Refresh();
     }
 
-    /// <summary>Quick glow colours; the three colours last picked on the wheel follow them.</summary>
+    /// <summary>Quick glow colours; the three colours last picked in the picker follow them.</summary>
     public static IReadOnlyList<string> PresetColors { get; } = ["#FFD54A", "#FF3B3B", "#FF4FD8", "#33B5FF", "#3BFF8C"];
 
     private void Subscribe(bool on)
@@ -239,15 +239,17 @@ internal sealed class ColorOptionsView : DockPanel
         return button;
     }
 
-    /// <summary>Opens the colour wheel under the button; the colour it ends on joins the recent ones.</summary>
-    private void OpenWheel(Button button)
+    /// <summary>Opens the colour picker under the button; the colour it ends on joins the recent ones.</summary>
+    private void OpenPicker(Button button)
     {
-        var wheel = new ColorWheel();
-        AlertColor.TryParse(_choice.GlowColor, out var current);
-        wheel.Show(current);
+        var picker = new ColorPicker();
+        if (AlertColor.TryParse(_choice.GlowColor, out var current))
+        {
+            picker.Show(current);
+        }
         string? picked = null;
-        wheel.Picked += color => _choice.GlowColor = picked = color;
-        var box = new Border { Child = wheel, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        picker.Picked += color => _choice.GlowColor = picked = color;
+        var box = new Border { Child = picker, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
         box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
         box.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
         var popup = new Popup
@@ -258,6 +260,7 @@ internal sealed class ColorOptionsView : DockPanel
             AllowsTransparency = true,
             Child = box,
         };
+        picker.Done += () => popup.IsOpen = false;
         popup.Closed += (_, _) =>
         {
             if (picked is not null)
