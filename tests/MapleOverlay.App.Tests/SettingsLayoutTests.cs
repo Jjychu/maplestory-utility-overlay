@@ -126,7 +126,7 @@ public class SettingsLayoutTests
             view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
             view.Arrange(new Rect(view.DesiredSize));
             view.UpdateLayout();
-            var rows = new[] { "BannerLeadRow", "SoundLeadRow", "GlowLeadRow" };
+            var rows = new[] { "CountdownRow", "SoundLeadRow", "GlowLeadRow" };
             var tabs = new[] { "Alerts", "Glow", "Border" };
 
             view.Select(settings.Skills[0]);
@@ -140,7 +140,7 @@ public class SettingsLayoutTests
                 view.Arrange(new Rect(0, 0, NarrowestPage, view.DesiredSize.Height));
                 view.UpdateLayout();
                 // The glow tabs open on Ready, so their early-warning rows show once Early warning is picked.
-                Assert.All(new[] { "BannerLeadRow", "SoundLeadRow", "TickRow" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
+                Assert.All(new[] { "CountdownRow", "SoundLeadRow", "TickRow" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
                 Assert.Equal(Visibility.Collapsed, Find(view, "GlowLeadRow").Visibility);
                 foreach (var tabs2 in new[] { "GlowSubTabs" })
                 {

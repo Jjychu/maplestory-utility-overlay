@@ -453,7 +453,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
-            foreach (var name in new[] { "LeadBlock", "BannerLeadRow", "SoundLeadRow", "TickRow", "GlowSubTabs" })
+            foreach (var name in new[] { "LeadBlock", "CountdownRow", "SoundLeadRow", "TickRow", "GlowSubTabs" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -472,9 +472,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             {
                 remove.ToolTip = "Lets go of its slot and turns it off. Its other settings stay for when you pick it again.";
             }
-            if (LogicalTreeHelper.FindLogicalNode(detail, "EditBannerButton") is Button edit)
+            if (LogicalTreeHelper.FindLogicalNode(detail, "BannerButtons") is BannerActions banner)
             {
-                edit.ToolTip = "Move and resize the burst banner (burst and mini burst share it)";
+                banner.EditToolTip = "Edit layout: move and resize the burst banner (burst and mini burst share it)";
             }
         }
         ShowLeads(detail);
@@ -1332,8 +1332,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             host.Content = _alerts?.CreateSoundOptions(skill.TickSoundOptions, "Tick");
         }
     }
-
-    private void OnAlertColumnsSized(object sender, SizeChangedEventArgs e) => AlertColumns.Size(sender, e);
 
     private void OnAlertsSwitchClick(object sender, RoutedEventArgs e)
     {

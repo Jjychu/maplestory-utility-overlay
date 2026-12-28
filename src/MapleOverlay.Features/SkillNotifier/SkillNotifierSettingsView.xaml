@@ -132,18 +132,18 @@
                     <!-- The four alerts: a list on the left, the open one's settings on the right. -->
                     <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                         <Grid x:Name="AlertGrid">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="128" />
-                                <ColumnDefinition />
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="AlertTabs" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,1,0" Padding="0,0,8,0">
-                                <StackPanel x:Name="TabStack">
-                                <Grid Margin="0,0,0,2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <Border x:Name="AlertTabs" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,0,0,1" Padding="0,0,0,6">
+                                <StackPanel x:Name="TabStack" Orientation="Horizontal">
+                                <Grid Margin="0,0,8,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="AlertsSwitch" Style="{DynamicResource FillBox}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                    <CheckBox x:Name="AlertsSwitch" Style="{DynamicResource FillBox}" VerticalAlignment="Center" Margin="0"
                                               Click="OnAlertsSwitchClick" ToolTip="Banner and sound, both on or both off">
                                         <CheckBox.IsChecked>
                                             <MultiBinding Converter="{StaticResource AnyOn}" Mode="OneWay">
@@ -155,64 +155,60 @@
                                     <RadioButton x:Name="AlertsTab" Grid.Column="1" GroupName="skill-alert" Tag="Alerts" Content="Alerts"
                                                  Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
                                 </Grid>
-                                <Grid Margin="0,0,0,2">
+                                <Grid Margin="0,0,8,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="GlowSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding Glow}" VerticalAlignment="Center"
-                                              Margin="0,0,6,0" ToolTip="Glow around this skill's quickslot when it is ready" />
+                                              Margin="0" ToolTip="Glow around this skill's quickslot when it is ready" />
                                     <RadioButton x:Name="GlowTab" Grid.Column="1" GroupName="skill-alert" Tag="Glow" Content="Glow"
                                                  Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
                                 </Grid>
-                                <Grid Margin="0,0,0,2">
+                                <Grid Margin="0,0,8,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
-                                              Margin="0,0,6,0" ToolTip="Flash the edges of the whole game screen" />
+                                              Margin="0" ToolTip="Flash the edges of the whole game screen" />
                                     <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen effect"
                                                  Style="{DynamicResource AlertTab}" Checked="OnAlertTabChecked" />
                                 </Grid>
                                 </StackPanel>
                             </Border>
-                            <Grid x:Name="AlertPages" Grid.Column="1" Margin="12,0,0,0">
+                            <Grid x:Name="AlertPages" Grid.Row="1" Margin="0,10,0,0">
                                 <StackPanel x:Name="AlertsPanel">
                                     <!-- Burst and Mini burst only: the others alert only when ready. -->
                                     <StackPanel x:Name="LeadBlock" Margin="0,0,0,8" Visibility="Collapsed">
                                         <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,0,4" />
                                         <StackPanel x:Name="LeadTags" />
                                     </StackPanel>
-                                    <WrapPanel SizeChanged="OnAlertColumnsSized">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,8">
-                                                <CheckBox DockPanel.Dock="Left" x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" ToolTip="Show a banner when this skill is ready" />
-                                                <TextBlock Text="Banner" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                            </DockPanel>
-                                        <StackPanel x:Name="BannerPanel">
-                                            <StackPanel x:Name="BannerLeadRow" Margin="0,0,0,4" Visibility="Collapsed" IsEnabled="{Binding ShowBanner}">
-                                                <DockPanel Margin="0,0,0,8" ToolTip="For this long before it is ready the banner counts down a second at a time. Off: no countdown.">
-                                            <TextBlock Text="Countdown" Width="80" VerticalAlignment="Center" />
-                                            <common:NumberBox x:Name="SCountdownSeconds1" Minimum="0" Maximum="30" SmallChange="1" Unit=" s" OffAtZero="True" Label="Countdown" AutomationProperties.Name="Countdown" Value="{Binding CountdownSeconds, Delay=250}" />
-                                        </DockPanel>
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="EditBannerButton" Content="Edit layout"
-                                                Click="OnEditBannerClick" ToolTip="Move and resize the banner (all skills share it)" />
-                                        <Button x:Name="BannerDefaultsButton" Content="Banner defaults" Margin="6,0,0,0"
-                                                Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave, for skills and for Burst and Mini burst" />
-                                    </StackPanel>
-                                        </StackPanel>
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,8">
-                                                <CheckBox DockPanel.Dock="Left" x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" ToolTip="Play a sound when this skill is ready" />
-                                                <TextBlock Text="Sound" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                            </DockPanel>
-                                        <StackPanel x:Name="SoundPanel">
+                                    <!-- Burst and Mini burst only. It also paces the tick sound, so either switch keeps it on. -->
+                                    <DockPanel x:Name="CountdownRow" Margin="0,0,0,8" Visibility="Collapsed"
+                                               ToolTip="For this long before it is ready the banner counts down a second at a time. Off: no countdown.">
+                                        <DockPanel.IsEnabled>
+                                            <MultiBinding Converter="{StaticResource AnyOn}" Mode="OneWay">
+                                                <Binding Path="ShowBanner" />
+                                                <Binding Path="TickSound" />
+                                            </MultiBinding>
+                                        </DockPanel.IsEnabled>
+                                        <TextBlock Text="Countdown" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                        <common:NumberBox x:Name="SCountdownSeconds1" Minimum="0" Maximum="30" SmallChange="1" Unit=" s" OffAtZero="True" Label="Countdown" AutomationProperties.Name="Countdown" Value="{Binding CountdownSeconds, Delay=250}" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <CheckBox DockPanel.Dock="Left" x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" ToolTip="Show a banner when this skill is ready" />
+                                        <TextBlock DockPanel.Dock="Left" Text="Banner" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <common:BannerActions x:Name="BannerButtons" EditLayout="OnEditBannerClick" Defaults="OnBannerDefaultsClick" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <CheckBox DockPanel.Dock="Left" x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" ToolTip="Play a sound when this skill is ready" />
+                                        <TextBlock DockPanel.Dock="Left" Text="Sound" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <Control Focusable="False" />
+                                    </DockPanel>
+                                    <StackPanel x:Name="SoundPanel">
                                             <!-- One line per sound. The early warning's and the tick's are Burst and Mini burst only. -->
                                             <StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound}"
                                                         ToolTip="Plays at each early warning time on the line above">
@@ -223,8 +219,6 @@
                                                 <ContentControl Focusable="False" Loaded="OnTickHostLoaded" />
                                             </StackPanel>
                                         </StackPanel>
-                                        </StackPanel>
-                                    </WrapPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="GlowPanel">
                                     <WrapPanel x:Name="GlowSubTabs" Margin="0,0,0,8" Visibility="Collapsed">

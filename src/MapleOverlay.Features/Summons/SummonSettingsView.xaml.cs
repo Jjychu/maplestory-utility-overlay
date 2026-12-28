@@ -629,7 +629,7 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    private void OnAlertColumnsSized(object sender, SizeChangedEventArgs e) => MapleOverlay.Features.Common.AlertColumns.Size(sender, e);
+    private void OnBannerDefaultsClick(object sender, RoutedEventArgs e) => _actions.OpenSettingsPage(AppPages.Banners);
 
     private void OnAlertsSwitchClick(object sender, RoutedEventArgs e)
     {

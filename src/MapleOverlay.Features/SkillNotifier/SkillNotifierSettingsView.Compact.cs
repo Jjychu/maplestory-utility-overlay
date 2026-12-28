@@ -10,8 +10,8 @@ namespace MapleOverlay.Features.SkillNotifier;
 
 /// <summary>
 /// The Compact style of the Skill Notifier page: one box with a slim column of skill icons on its left (Burst and Mini burst
-/// first, an alternative look right after its main skill) and the selected skill's editor beside it, its alert tabs along the
-/// top. The preset, boss fight checkboxes and "Ignore mini within" sit in one header row; the bar tools are in the "..." menu.
+/// first, an alternative look right after its main skill) and the selected skill's editor beside it.
+/// The preset, boss fight checkboxes and "Ignore mini within" sit in one header row; the bar tools are in the "..." menu.
 /// It rearranges the same controls as the Normal page; nothing here changes what a setting does.
 /// </summary>
 public partial class SkillNotifierSettingsView
@@ -125,7 +125,7 @@ public partial class SkillNotifierSettingsView
         SkillsSection.Children.Add(box);
     }
 
-    /// <summary>The editor's tabs go along its top instead of down its left side, and it shares the page box instead of having its own.</summary>
+    /// <summary>The editor shares the page box instead of having its own, and a long tab scrolls under the tabs.</summary>
     private static void ApplyCompactDetail(DependencyObject detail)
     {
         var root = (Border)detail;
@@ -159,22 +159,10 @@ public partial class SkillNotifierSettingsView
             root.Child = frame;
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "AlertGrid") is not Grid grid
-            || LogicalTreeHelper.FindLogicalNode(detail, "AlertTabs") is not Border tabs
-            || LogicalTreeHelper.FindLogicalNode(detail, "TabStack") is not StackPanel stack
             || LogicalTreeHelper.FindLogicalNode(detail, "AlertPages") is not Grid pages)
         {
             return;
         }
-        grid.ColumnDefinitions.Clear();
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition());
-        Grid.SetRow(tabs, 0);
-        Grid.SetRow(pages, 1);
-        Grid.SetColumn(pages, 0);
-        tabs.BorderThickness = new Thickness(0, 0, 0, 1);
-        tabs.Padding = new Thickness(0, 0, 0, 6);
-        stack.Orientation = Orientation.Horizontal;
-        TightTabs(stack);
         // The glow's option rows go in two columns. The screen effect stays one list, as on the Summon page: its panel lays
         // out its own columns.
         foreach (var name in new[] { "GlowOptions", "GlowEarlyLook" })
@@ -381,24 +369,6 @@ public partial class SkillNotifierSettingsView
             foreach (var deeper in Descendants(child))
             {
                 yield return deeper;
-            }
-        }
-    }
-
-    /// <summary>The tabs sit side by side, each name right beside its on/off box.</summary>
-    internal static void TightTabs(StackPanel stack)
-    {
-        foreach (var child in stack.Children.OfType<FrameworkElement>())
-        {
-            child.Margin = new Thickness(0, 0, 8, 0);
-            if (child is Grid tab)
-            {
-                tab.ColumnDefinitions[0].Width = GridLength.Auto;
-                foreach (var radio in tab.Children.OfType<RadioButton>())
-                {
-                    radio.Padding = new Thickness(2, 0, 4, 0);
-                    radio.Margin = new Thickness(2, 0, 0, 0);
-                }
             }
         }
     }
