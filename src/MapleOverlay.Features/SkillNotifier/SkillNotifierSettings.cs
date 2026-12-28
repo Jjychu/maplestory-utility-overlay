@@ -193,7 +193,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
     /// <summary>
     /// Burst and mini burst only: for this many seconds before it is ready the banner counts down, a second at a time
-    /// ("Burst ready in 3s"), with the tick sound if that is on (0: no countdown).
+    /// ("Burst ready in 3s"), with the countdown sound if that is on (0: no countdown).
     /// </summary>
     public int CountdownSeconds
     {

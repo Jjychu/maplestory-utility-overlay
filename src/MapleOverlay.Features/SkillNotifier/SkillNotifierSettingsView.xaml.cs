@@ -1335,7 +1335,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateSoundOptions(skill.TickSoundOptions, "Tick");
+            host.Content = _alerts?.CreateSoundOptions(skill.TickSoundOptions, "Countdown");
         }
     }
 

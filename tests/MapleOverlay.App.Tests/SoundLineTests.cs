@@ -85,7 +85,7 @@ public class SoundLineTests
     public void The_tick_line_has_a_box_that_greys_it_out()
     {
         var skill = Skill();
-        Shown(skill.TickSoundOptions, "Tick", () => null, line =>
+        Shown(skill.TickSoundOptions, "Countdown", () => null, line =>
         {
             var box = Descendants(line).OfType<System.Windows.Controls.CheckBox>().Single();
             var file = Descendants(line).OfType<ComboBox>().Single();

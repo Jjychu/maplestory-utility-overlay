@@ -200,7 +200,7 @@ public partial class SettingsWindow : Window
         var box = new CheckBox
         {
             VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(12, 0, 0, Math.Round(title.FontSize * 0.22)),
+            Margin = new Thickness(0, 0, 6, Math.Round(title.FontSize * 0.22)),
             ToolTip = "This feature on or off",
         };
         box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new System.Windows.Data.Binding(nameof(PageSwitch.IsOn)) { Source = pageSwitch, Mode = System.Windows.Data.BindingMode.TwoWay });
@@ -209,8 +209,8 @@ public partial class SettingsWindow : Window
         var at = parent.Children.IndexOf(title);
         title.Margin = new Thickness(0);
         parent.Children.RemoveAt(at);
-        row.Children.Add(title);
         row.Children.Add(box);
+        row.Children.Add(title);
         parent.Children.Insert(at, row);
     }
 

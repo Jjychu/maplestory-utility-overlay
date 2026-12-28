@@ -83,6 +83,8 @@ public sealed class NumberBoxTests
             Width = 400, Height = 200, Left = -3000, ShowActivated = false, ShowInTaskbar = false,
             Content = new StackPanel { Margin = new Thickness(100, 40, 0, 0), Children = { box } },
         };
+        // The real pointer, moved with its button held while the tests run, would otherwise drag the box.
+        window.PreviewMouseMove += (_, e) => e.Handled = true;
         window.Show();
         try
         {

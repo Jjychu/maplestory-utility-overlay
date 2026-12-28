@@ -140,8 +140,8 @@ public sealed class CompactShellTests
         list.SelectedIndex = 0;
         list.SelectedIndex = 1; // once only
         var row = Assert.IsType<StackPanel>(((StackPanel)skills.Content).Children[0]);
-        Assert.IsType<TextBlock>(row.Children[0]);
-        var box = Assert.IsType<CheckBox>(row.Children[1]);
+        Assert.IsType<TextBlock>(row.Children[1]);
+        var box = Assert.IsType<CheckBox>(row.Children[0]);
         Assert.True(box.IsChecked);
         box.IsChecked = false;
         Assert.False(on);

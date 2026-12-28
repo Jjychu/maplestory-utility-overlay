@@ -491,7 +491,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
 
     /// <summary>
     /// For this many seconds before it runs out the banner counts down a second at a time ("ending in 3s"), with the
-    /// tick sound if that is on (0: no countdown).
+    /// countdown sound if that is on (0: no countdown).
     /// </summary>
     public int CountdownSeconds
     {

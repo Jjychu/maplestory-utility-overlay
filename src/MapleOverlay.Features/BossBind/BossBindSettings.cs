@@ -88,7 +88,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
 
     /// <summary>
     /// For this many seconds before the bind ends the banner counts down a second at a time ("Boss bind ending in 3s"),
-    /// with the tick sound if that is on (0: no countdown, the default).
+    /// with the countdown sound if that is on (0: no countdown, the default).
     /// </summary>
     public int CountdownSeconds
     {

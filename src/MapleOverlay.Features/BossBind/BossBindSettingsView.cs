@@ -220,7 +220,7 @@ public sealed class BossBindSettingsView : UserControl
         var pages = new Grid { Margin = new Thickness(0, 10, 0, 0) };
         AddTab(tabs, pages, "alerts", "Alerts", _alertsBox, alertsPage);
         AddTab(tabs, pages, "glow", "Screen effect", glowBox, screenPage);
-        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 0, 0, 6) };
+        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1) };
         rail.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         var tabbed = new DockPanel();
         DockPanel.SetDock(rail, Dock.Top);
@@ -284,17 +284,18 @@ public sealed class BossBindSettingsView : UserControl
         page.Children.Add(endCard);
 
         _soundHost.Content = _context?.Alerts.CreateSoundOptions(_settings, "Warning");
-        _tickHost.Content = _context?.Alerts.CreateSoundOptions(_settings.TickSoundOptions, "Tick");
+        _tickHost.Content = _context?.Alerts.CreateSoundOptions(_settings.TickSoundOptions, "Countdown");
         _glowHost.Content = _context?.Alerts.CreateScreenGlowOptions(_settings, _settings);
         return page;
     }
 
     private void AddTab(Panel tabs, Grid pages, string name, string text, CheckBox box, UIElement page)
     {
-        box.Margin = new Thickness(0); // each box sits closer to its own name than to the tab before it
-        var item = new DockPanel { Margin = new Thickness(0, 0, 8, 0) };
+        box.Margin = new Thickness(0, 0, 6, 0); // each box sits closer to its own name than to the tab before it
+        var item = new DockPanel { Margin = new Thickness(0, 0, 22, 0) };
         var tab = new RadioButton { Content = text, GroupName = "boss-bind-tab", Tag = name, IsChecked = name == "alerts" };
-        tab.SetResourceReference(StyleProperty, "AlertTab");
+        tab.SetResourceReference(StyleProperty, "MainTab");
+        TabSwitch.SetBox(tab, box);
         tab.Checked += (_, _) => ShowPage(name);
         item.Children.Add(box);
         item.Children.Add(tab);

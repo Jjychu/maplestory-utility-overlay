@@ -552,7 +552,9 @@ public sealed class ChargeSettingsView : UserControl
         foreach (var (name, content, box) in new (string, UIElement, CheckBox)[] { ("Alerts", alerts, alertsBox), ("Glow", glow, glowBox) })
         {
             var tab = new RadioButton { Content = name, GroupName = "charge-tab", IsChecked = name == _tab };
-            tab.SetResourceReference(StyleProperty, "AlertTab");
+            tab.SetResourceReference(StyleProperty, "MainTab");
+            TabSwitch.SetBox(tab, box);
+            box.Margin = new Thickness(0, 0, 6, 0);
             content.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
             tab.Checked += (_, _) =>
             {
@@ -562,10 +564,10 @@ public sealed class ChargeSettingsView : UserControl
                     other.Visibility = other == content ? Visibility.Visible : Visibility.Collapsed;
                 }
             };
-            tabs.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 8, 0), Children = { box, tab } });
+            tabs.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 22, 0), Children = { box, tab } });
             pages.Children.Add(content);
         }
-        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 0, 0, 6), Margin = new Thickness(0, 12, 0, 0) };
+        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(0, 12, 0, 0) };
         rail.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         page.Children.Add(rail);
         page.Children.Add(pages);

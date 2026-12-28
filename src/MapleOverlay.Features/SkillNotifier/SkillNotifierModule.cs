@@ -965,7 +965,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
 
     /// <summary>
     /// For the last <see cref="WatchedSkill.CountdownSeconds"/> the banner counts down a second at a time, each with
-    /// the tick sound if it is on. Each second shows once, however often the number is read.
+    /// the countdown sound if it is on. Each second shows once, however often the number is read.
     /// </summary>
     private void CountDown(WatchedSkill skill, int left, IAlertServices alerts)
     {

@@ -374,7 +374,39 @@
         </Setter>
     </Style>
 
-    <!-- One section in a skill's or summon's side list. -->
+    <!-- An alert page's tab across the top: the name, underlined in the accent colour when open. Its fill box sits outside it. -->
+    <Style x:Key="MainTab" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Line" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" Padding="0,6,0,4">
+                        <ContentPresenter>
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="NoWrap" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Line" Property="BorderBrush" Value="{DynamicResource Theme.Control}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Line" Property="BorderBrush" Value="{DynamicResource Theme.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Line" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- One part of a skill's glow settings. -->
     <Style x:Key="AlertTab" TargetType="RadioButton">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
@@ -412,7 +444,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <Border Background="Transparent" Padding="2">
+                    <!-- No side padding: the box sits 6 px from its label, as every check box does. -->
+                    <Border Background="Transparent" Padding="0,2">
                         <Border x:Name="Box" Width="14" Height="14" CornerRadius="3" BorderThickness="1"
                                 BorderBrush="Transparent" Background="{DynamicResource Theme.Control}" />
                     </Border>
