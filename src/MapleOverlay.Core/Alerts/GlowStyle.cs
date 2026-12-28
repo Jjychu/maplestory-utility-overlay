@@ -114,44 +114,42 @@ public static class GlowStyles
         (GlowStyle.SoftGlow, "Soft glow"),
         (GlowStyle.Radiate, "Radiate (steady border + pulses)"),
         (GlowStyle.RadiateSquarePulse, "Radiate (square pulses, from the centre)"),
+        (GlowStyle.ThinRipples, "Thin ripples"),
+        (GlowStyle.LockOn, "Lock-on brackets"),
         (GlowStyle.Orbit, "Orbit (one spot)"),
         (GlowStyle.OrbitTwin, "Orbit (two spots)"),
-        (GlowStyle.LockOn, "Lock-on brackets"),
-        (GlowStyle.ShineSweep, "Shine sweep"),
-        (GlowStyle.ThinRipples, "Thin ripples"),
-        (GlowStyle.Sparkle, "Sparkle"),
-        (GlowStyle.RadarSweep, "Radar sweep"),
-        (GlowStyle.ScanLine, "Scan line"),
         (GlowStyle.NeonFlicker, "Neon flicker"),
+        (GlowStyle.Sparkle, "Sparkle"),
+        (GlowStyle.ClashingSteel, "Clashing steel"),
         (GlowStyle.ConfettiBurst, "Confetti burst"),
+        (GlowStyle.ShineSweep, "Shine sweep"),
         (GlowStyle.FallingPetals, "Falling petals"),
         (GlowStyle.Butterfly, "Butterfly"),
-        (GlowStyle.BladeCuts, "Blade cuts"),
+        (GlowStyle.ScanLine, "Scan line"),
+        (GlowStyle.RadarSweep, "Radar sweep"),
+        (GlowStyle.InkCircle, "Ink circle"),
         (GlowStyle.Constellation, "Constellation"),
         (GlowStyle.ConstellationDrift, "Constellation drift"),
+        (GlowStyle.ChaosBurst, "Chaos burst"),
+        (GlowStyle.BladeCuts, "Blade cuts"),
         (GlowStyle.BladeFlurry, "Blade flurry"),
         (GlowStyle.SpeedLines, "Speed lines"),
-        (GlowStyle.FrozenOver, "Frozen over"),
-        (GlowStyle.ClashingSteel, "Clashing steel"),
         (GlowStyle.Vortex, "Vortex"),
-        (GlowStyle.ChaosBurst, "Chaos burst"),
-        (GlowStyle.InkCircle, "Ink circle"),
         (GlowStyle.CollapsingStar, "Collapsing star"),
         (GlowStyle.SpellCircle, "Spell circle"),
+        (GlowStyle.FrozenOver, "Frozen over"),
     ];
 
     /// <summary>The heading the lists show a style under.</summary>
     public static string Group(GlowStyle style) => style switch
     {
         GlowStyle.SoftGlow or GlowStyle.Radiate or GlowStyle.RadiateSquarePulse or GlowStyle.ThinRipples
-            or GlowStyle.NeonFlicker or GlowStyle.LockOn or GlowStyle.InkCircle => "Borders and pulses",
-        GlowStyle.Orbit or GlowStyle.OrbitTwin or GlowStyle.ShineSweep or GlowStyle.RadarSweep or GlowStyle.ScanLine
-            or GlowStyle.Vortex => "Moving lights",
-        GlowStyle.BladeCuts or GlowStyle.BladeFlurry or GlowStyle.SpeedLines or GlowStyle.ClashingSteel
-            or GlowStyle.ChaosBurst => "Slashes and streaks",
-        GlowStyle.Sparkle or GlowStyle.ConfettiBurst or GlowStyle.FallingPetals or GlowStyle.Butterfly
-            or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.FrozenOver => "Scenes and particles",
-        GlowStyle.CollapsingStar or GlowStyle.SpellCircle => "Build and burst",
+            or GlowStyle.LockOn or GlowStyle.Orbit or GlowStyle.OrbitTwin or GlowStyle.NeonFlicker => "Basic Borders and Pulses",
+        GlowStyle.Sparkle or GlowStyle.ClashingSteel or GlowStyle.ConfettiBurst or GlowStyle.ShineSweep
+            or GlowStyle.FallingPetals or GlowStyle.Butterfly or GlowStyle.ScanLine or GlowStyle.RadarSweep
+            or GlowStyle.InkCircle or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.ChaosBurst
+            or GlowStyle.BladeCuts or GlowStyle.BladeFlurry or GlowStyle.SpeedLines or GlowStyle.Vortex => "Scenes and Particles",
+        GlowStyle.CollapsingStar or GlowStyle.SpellCircle or GlowStyle.FrozenOver => "Build and Burst",
         _ => "Other",
     };
 

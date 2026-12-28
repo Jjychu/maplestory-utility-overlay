@@ -497,15 +497,10 @@ public static class ScreenGlowNames
     /// <summary>Every pattern in the order the lists show them: like ones side by side.</summary>
     public static IReadOnlyList<ScreenGlowPattern> Patterns { get; } =
     [
-        ScreenGlowPattern.Edges, ScreenGlowPattern.Vignette, ScreenGlowPattern.WholeScreen, ScreenGlowPattern.SolidFrame, ScreenGlowPattern.NeonFrame, ScreenGlowPattern.CornerMarks, // plain
-        ScreenGlowPattern.BlossomBranch, ScreenGlowPattern.ThornBriar, ScreenGlowPattern.BambooGrove, ScreenGlowPattern.GildedDeco, ScreenGlowPattern.CornerBlooms, // drawn borders
-        ScreenGlowPattern.BladeCuts, ScreenGlowPattern.BladeFlurry, ScreenGlowPattern.SpeedLines, // blades and streaks
-        ScreenGlowPattern.ChaosClaws, ScreenGlowPattern.ChaosBurst, // chaos slashes
-        ScreenGlowPattern.CollapsingStar, ScreenGlowPattern.SpellCircle, ScreenGlowPattern.LastSecond, ScreenGlowPattern.TalismanBurst, ScreenGlowPattern.TalismanBurn, // build and burst
-        ScreenGlowPattern.Constellation, ScreenGlowPattern.ConstellationDrift, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Fireworks, ScreenGlowPattern.DiamondDust, // stars and sparks
-        ScreenGlowPattern.Bloom, ScreenGlowPattern.PetalFall, ScreenGlowPattern.PetalGust, ScreenGlowPattern.RavenFlock, // petals and birds
-        ScreenGlowPattern.Rain, ScreenGlowPattern.Mist, ScreenGlowPattern.Sandstorm, ScreenGlowPattern.Embers, // weather
-        ScreenGlowPattern.Aurora, ScreenGlowPattern.Scanline, ScreenGlowPattern.CinemaBars, // light and bars
+        ScreenGlowPattern.Edges, ScreenGlowPattern.Vignette, ScreenGlowPattern.WholeScreen, ScreenGlowPattern.SolidFrame, ScreenGlowPattern.NeonFrame, ScreenGlowPattern.CornerMarks, // plain borders and washes
+        ScreenGlowPattern.CinemaBars, ScreenGlowPattern.Mist, ScreenGlowPattern.BlossomBranch, ScreenGlowPattern.Scanline, ScreenGlowPattern.SpeedLines, ScreenGlowPattern.CornerBlooms, ScreenGlowPattern.Bloom, ScreenGlowPattern.ThornBriar, ScreenGlowPattern.BambooGrove, ScreenGlowPattern.GildedDeco, ScreenGlowPattern.BladeCuts, ScreenGlowPattern.BladeFlurry, ScreenGlowPattern.Constellation, ScreenGlowPattern.ConstellationDrift, ScreenGlowPattern.ChaosClaws, // drawn borders
+        ScreenGlowPattern.DiamondDust, ScreenGlowPattern.PetalFall, ScreenGlowPattern.PetalGust, ScreenGlowPattern.Rain, ScreenGlowPattern.RavenFlock, ScreenGlowPattern.Embers, ScreenGlowPattern.Sandstorm, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Fireworks, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Aurora, // particles
+        ScreenGlowPattern.CollapsingStar, ScreenGlowPattern.SpellCircle, ScreenGlowPattern.LastSecond, ScreenGlowPattern.TalismanBurst, ScreenGlowPattern.TalismanBurn, ScreenGlowPattern.ChaosBurst, // build and burst
     ];
 
     /// <summary>The heading the lists show a pattern under.</summary>
@@ -513,17 +508,15 @@ public static class ScreenGlowNames
     {
         ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette or ScreenGlowPattern.WholeScreen or ScreenGlowPattern.SolidFrame
             or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks => "Plain borders and washes",
-        ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove
-            or ScreenGlowPattern.GildedDeco or ScreenGlowPattern.CornerBlooms => "Drawn borders",
-        ScreenGlowPattern.BladeCuts or ScreenGlowPattern.BladeFlurry or ScreenGlowPattern.SpeedLines
-            or ScreenGlowPattern.ChaosClaws or ScreenGlowPattern.ChaosBurst => "Slashes and streaks",
-        ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.SparkleEdge
-            or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.DiamondDust => "Stars and sparks",
-        ScreenGlowPattern.CollapsingStar or ScreenGlowPattern.SpellCircle or ScreenGlowPattern.LastSecond
-            or ScreenGlowPattern.TalismanBurst or ScreenGlowPattern.TalismanBurn => "Build and burst",
-        ScreenGlowPattern.Bloom or ScreenGlowPattern.PetalFall or ScreenGlowPattern.PetalGust or ScreenGlowPattern.RavenFlock => "Petals and birds",
-        ScreenGlowPattern.Rain or ScreenGlowPattern.Mist or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.Embers => "Weather",
-        ScreenGlowPattern.Aurora or ScreenGlowPattern.Scanline or ScreenGlowPattern.CinemaBars => "Light and bars",
+        ScreenGlowPattern.CinemaBars or ScreenGlowPattern.Mist or ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.Scanline
+            or ScreenGlowPattern.SpeedLines or ScreenGlowPattern.CornerBlooms or ScreenGlowPattern.Bloom or ScreenGlowPattern.ThornBriar
+            or ScreenGlowPattern.BambooGrove or ScreenGlowPattern.GildedDeco or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.BladeFlurry
+            or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.ChaosClaws => "Drawn borders",
+        ScreenGlowPattern.DiamondDust or ScreenGlowPattern.PetalFall or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Rain
+            or ScreenGlowPattern.RavenFlock or ScreenGlowPattern.Embers or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.SparkleEdge
+            or ScreenGlowPattern.Fireworks or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Aurora => "Particles",
+        ScreenGlowPattern.CollapsingStar or ScreenGlowPattern.SpellCircle or ScreenGlowPattern.LastSecond or ScreenGlowPattern.TalismanBurst
+            or ScreenGlowPattern.TalismanBurn or ScreenGlowPattern.ChaosBurst => "Build and burst",
         _ => "Other",
     };
 

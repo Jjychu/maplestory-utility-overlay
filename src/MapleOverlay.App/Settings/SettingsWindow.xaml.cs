@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using MapleOverlay.App.Tray;
@@ -16,6 +17,7 @@ public partial class SettingsWindow : Window
     private Func<bool>? _detectionOn;
     private bool _filling;
     private bool _railExpanded;
+    private readonly ObservableCollection<SettingsPage> _pages;
 
     internal SettingsWindow(IReadOnlyList<SettingsPage> pages)
         : this(pages, AppSettingsPages.Shared)
@@ -27,6 +29,8 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(appPages);
         InitializeComponent();
+        MapleOverlay.Features.Common.GentleScroll.Attach(PageScroller);
+        MapleOverlay.Features.Common.StillDropDowns.Register();
         Theme.DarkTheme.Apply(this);
         if (Theme.AppTheme.IsCompact)
         {
@@ -34,9 +38,10 @@ public partial class SettingsWindow : Window
             SidebarPanel.Margin = new Thickness(8, 10, 8, 10);
             ApplyRail(false);
         }
-        pages = [.. pages, .. appPages.CreatePages()];
-        PageList.ItemsSource = pages;
-        if (pages.Count > 0)
+        _pages = [.. pages, .. appPages.CreatePages()];
+        PageList.ItemsSource = _pages;
+        Reorder = new PageReorder(PageList, MoveFeature);
+        if (_pages.Count > 0)
         {
             PageList.SelectedIndex = 0;
         }
@@ -90,6 +95,32 @@ public partial class SettingsWindow : Window
             CharacterBadge.Content = string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
             CharacterBadge.ToolTip = name is null ? "Character" : $"Character: {name}";
         }
+    }
+
+    /// <summary>The player reordered the features: their ids as now listed.</summary>
+    internal Action<IReadOnlyList<string>>? FeaturesReordered { get; set; }
+
+    internal PageReorder Reorder { get; }
+
+    private void MoveFeature(SettingsPage page, int index)
+    {
+        var features = _pages.Where(p => p.ModuleId is not null).ToList();
+        var heading = features.Select(p => p.Group).FirstOrDefault(g => g is not null);
+        var hadFocus = PageList.IsKeyboardFocusWithin;
+        _pages.Move(_pages.IndexOf(page), _pages.IndexOf(features[index]));
+        features = _pages.Where(p => p.ModuleId is not null).ToList();
+        for (var i = 0; i < features.Count; i++)
+        {
+            features[i].Group = i == 0 ? heading : null;
+        }
+        // The moved row is drawn anew: grey it again if detection is off, and keep the keyboard on it.
+        PageList.UpdateLayout();
+        RefreshDetection();
+        if (hadFocus)
+        {
+            (PageList.ItemContainerGenerator.ContainerFromItem(PageList.SelectedItem) as UIElement)?.Focus();
+        }
+        FeaturesReordered?.Invoke(features.Select(p => p.ModuleId!).ToList());
     }
 
     /// <summary>Compact style: the rail shows the page names.</summary>

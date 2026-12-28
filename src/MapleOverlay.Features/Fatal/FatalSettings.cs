@@ -27,7 +27,7 @@ public sealed record FatalDisplayModeOption(FatalDisplayMode Mode, string Label,
 /// The Fatal tracker's settings. The settings view binds to it, the module reacts to changes and saves them
 /// to its settings section (the "fatal" section of the settings file).
 /// </summary>
-public sealed class FatalSettings : INotifyPropertyChanged, IRecentColors
+public sealed class FatalSettings : IRecentColors, ISoundChoice
 {
     private const int MaxRecentColors = 3;
     public const double MinIconSize = 24;

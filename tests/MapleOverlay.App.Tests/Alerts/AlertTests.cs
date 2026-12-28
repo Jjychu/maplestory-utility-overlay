@@ -767,7 +767,7 @@ public class AlertWindowAndSettingsViewTests
     }
 
     [Fact]
-    public void Glow_max_duration_slider_moves_in_half_seconds_and_keeps_a_saved_in_between_value()
+    public void Glow_max_duration_slider_moves_in_tenths_of_a_second_and_keeps_a_saved_in_between_value()
     {
         StaThread.Run(() =>
         {
@@ -776,7 +776,7 @@ public class AlertWindowAndSettingsViewTests
             var saves = settings.SaveCount;
             var view = new GlowSettingsCard(settings, new FakeAlertServices(), () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
             var slider = view.FlashMilliseconds;
-            Assert.Equal((500.0, 500.0, 500.0, true), (slider.Minimum, slider.SmallChange, slider.TickFrequency, slider.IsSnapToTickEnabled));
+            Assert.Equal((100.0, 100.0, 100.0, true), (slider.Minimum, slider.SmallChange, slider.TickFrequency, slider.IsSnapToTickEnabled));
 
             PumpUntilSlidersRest();
             Assert.Equal(("2.25 s", saves, 2250), (view.GlowLengthValue.Text, settings.SaveCount, settings.Get<AlertSettings>().FlashMilliseconds));

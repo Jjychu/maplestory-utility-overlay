@@ -335,6 +335,9 @@ public partial class App : Application
         return Check;
     }
 
+    // How the player ordered the features, for the window's sidebar and the quick menu.
+    private ModuleOrder FeatureOrder() => new(Settings!.Global(ModuleOrder.SectionKey));
+
     private string SkillsTitle => _modules!.Modules.First(m => m.Id == SkillNotifierModule.ModuleId).DisplayName;
 
     private void ShowBarSetup() => ShowSettings(SkillsTitle, ISectionedSettingsView.QuickslotBarSection);
@@ -410,7 +413,7 @@ public partial class App : Application
             ShowCalibration, ShowBarSetup, StartEditLayout,
             () => ShowSettings(GeneralSettingsView.Title),
             () => characterDetect.Automatic.IsChecked = characterDetect.Automatic.IsChecked != true), AppTheme.IsCompact);
-        var features = SettingsPage.FromModules(_modules!.Modules).Select((page, i) => page with
+        var features = SettingsPage.FromModules(FeatureOrder().Sort(_modules!.Modules, m => m.Id)).Select((page, i) => page with
         {
             Group = i == 0 ? "Features" : null,
             Switch = new PageSwitch(
@@ -535,7 +538,8 @@ public partial class App : Application
                 saveScreenshot: grabbed is null ? null : () => SaveDebugScreenshot(grabbed),
                 closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter,
                 openSettings: title => ShowSettings(title),
-                presetsFor: CharacterPresets),
+                presetsFor: CharacterPresets,
+                order: FeatureOrder()),
             hotkey, _gameWindow.State.ClientBounds,
             status: () => QuickMenuContents.Status(CharacterMenu(), PipelineMenu(), CharacterPresets));
         _quickMenu.Closed += (_, _) => _quickMenu = null;
@@ -1059,6 +1063,7 @@ public partial class App : Application
         if (_settingsWindow is null)
         {
             _settingsWindow = new SettingsWindow(Pages());
+            _settingsWindow.FeaturesReordered = ids => FeatureOrder().Save(ids);
             _settingsWindow.SetDetectionSource(() => _pipeline?.Controller.IsEnabled ?? true);
             _settingsWindow.SetCharacters(CharacterMenu);
             WindowOrder.Track(_settingsWindow);

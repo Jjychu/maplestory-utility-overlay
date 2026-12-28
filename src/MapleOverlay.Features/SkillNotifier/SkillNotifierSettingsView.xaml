@@ -216,26 +216,14 @@
                                                 <TextBlock Text="Sound" FontWeight="SemiBold" VerticalAlignment="Center" />
                                             </DockPanel>
                                         <StackPanel x:Name="SoundPanel">
-                                            <WrapPanel x:Name="AlertsSubTabs" Margin="0,0,0,8" Visibility="Collapsed">
-                                                <RadioButton GroupName="sound-sub" Tag="Warn" Content="Early warning" Margin="0,0,6,4"
-                                                             Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
-                                                <RadioButton GroupName="sound-sub" Tag="Ready" Content="Ready" IsChecked="True" Margin="0,0,0,4"
-                                                             Style="{DynamicResource AlertTab}" Checked="OnSoundSubChecked" />
-                                            </WrapPanel>
-                                            <StackPanel x:Name="ReadySoundBlock">
-                                                <ContentControl Focusable="False" Loaded="OnSoundHostLoaded" IsEnabled="{Binding PlaySound}" />
-                                            </StackPanel>
+                                            <!-- One line per sound. The early warning's and the tick's are Burst and Mini burst only. -->
                                             <StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound}"
                                                         ToolTip="Plays at each early warning time on the line above">
                                                 <ContentControl Focusable="False" Loaded="OnWarnHostLoaded" />
                                             </StackPanel>
-                                            <StackPanel x:Name="TickRow" Visibility="Collapsed" Margin="0,8,0,0">
-                                                <DockPanel>
-                                            <CheckBox DockPanel.Dock="Left" Style="{DynamicResource FillBox}" IsChecked="{Binding TickSound}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBlock Text="Tick at each second of the countdown" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                        </DockPanel>
-                                        <ContentControl Focusable="False" Loaded="OnTickHostLoaded" Margin="0,4,0,0"
-                                                        Visibility="{Binding TickSound, Converter={StaticResource Visible}}" />
+                                            <ContentControl Focusable="False" Loaded="OnSoundHostLoaded" IsEnabled="{Binding PlaySound}" />
+                                            <StackPanel x:Name="TickRow" Visibility="Collapsed">
+                                                <ContentControl Focusable="False" Loaded="OnTickHostLoaded" />
                                             </StackPanel>
                                         </StackPanel>
                                         </StackPanel>
@@ -287,7 +275,7 @@
                                             <TextBlock Text="Length" Width="64" VerticalAlignment="Center" />
                                             <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                        Text="{Binding Value, ElementName=SGlowMilliseconds1, Converter={StaticResource SecondsLabel}}" />
-                                            <Slider x:Name="SGlowMilliseconds1" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
+                                            <Slider x:Name="SGlowMilliseconds1" Minimum="100" Maximum="30000" TickFrequency="100" IsSnapToTickEnabled="True"
                                                     Value="{Binding GlowMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <DockPanel Margin="0,0,0,4">
@@ -367,7 +355,7 @@
                                         <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value, ElementName=SGlowMilliseconds2, Converter={StaticResource SecondsLabel}}" />
-                                        <Slider x:Name="SGlowMilliseconds2" Minimum="500" Maximum="30000" TickFrequency="500" IsSnapToTickEnabled="True"
+                                        <Slider x:Name="SGlowMilliseconds2" Minimum="100" Maximum="30000" TickFrequency="100" IsSnapToTickEnabled="True"
                                                 Value="{Binding GlowMilliseconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{DynamicResource Muted}" />

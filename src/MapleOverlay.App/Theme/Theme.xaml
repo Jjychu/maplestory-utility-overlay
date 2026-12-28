@@ -54,15 +54,17 @@
                     <StackPanel>
                         <TextBlock x:Name="Group" Text="{Binding Group}" FontSize="11" Margin="8,10,0,3"
                                    Foreground="{DynamicResource Theme.Muted}" />
+                        <Border x:Name="DropAbove" Height="2" Margin="6,-1" CornerRadius="1" Panel.ZIndex="1" Visibility="Hidden" Background="{DynamicResource Theme.Accent}" />
                         <Border x:Name="Row" Padding="10,6" CornerRadius="6" Background="Transparent">
                             <DockPanel>
                                 <Border x:Name="Mark" DockPanel.Dock="Left" Width="3" Margin="-6,-2,6,-2" CornerRadius="2"
                                         Background="{DynamicResource Theme.Accent}" Visibility="Hidden" />
                                 <CheckBox x:Name="Toggle" DockPanel.Dock="Right" Style="{DynamicResource Switch}"
                                           IsChecked="{Binding Switch.IsOn}" ToolTip="Turn this feature on or off" />
-                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="Title" Text="{Binding Title}" VerticalAlignment="Center" ToolTip="Drag to reorder (or Alt+Up / Alt+Down)" />
                             </DockPanel>
                         </Border>
+                        <Border x:Name="DropBelow" Height="2" Margin="6,-1" CornerRadius="1" Panel.ZIndex="1" Visibility="Hidden" Background="{DynamicResource Theme.Accent}" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding Group}" Value="{x:Null}">
@@ -71,6 +73,15 @@
                         <DataTrigger Binding="{Binding Switch}" Value="{x:Null}">
                             <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding ModuleId}" Value="{x:Null}">
+                            <Setter TargetName="Title" Property="ToolTip" Value="{x:Null}" />
+                        </DataTrigger>
+                        <Trigger Property="Tag" Value="DropAbove">
+                            <Setter TargetName="DropAbove" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="DropBelow">
+                            <Setter TargetName="DropBelow" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
                         </Trigger>
@@ -94,6 +105,7 @@
                 <ControlTemplate TargetType="ListBoxItem">
                     <StackPanel>
                         <Border x:Name="Rule" Height="1" Margin="8,6" Background="{DynamicResource Theme.Line}" />
+                        <Border x:Name="DropAbove" Height="2" Margin="6,-1" CornerRadius="1" Panel.ZIndex="1" Visibility="Hidden" Background="{DynamicResource Theme.Accent}" />
                         <Border x:Name="Row" Height="36" CornerRadius="6" Background="Transparent">
                             <Grid>
                                 <Border x:Name="Mark" Width="3" Margin="0,6" CornerRadius="2" HorizontalAlignment="Left"
@@ -104,6 +116,7 @@
                                          Margin="0,0,6,5" Fill="{DynamicResource Theme.Control}" />
                             </Grid>
                         </Border>
+                        <Border x:Name="DropBelow" Height="2" Margin="6,-1" CornerRadius="1" Panel.ZIndex="1" Visibility="Hidden" Background="{DynamicResource Theme.Accent}" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding Group}" Value="{x:Null}">
@@ -115,6 +128,12 @@
                         <DataTrigger Binding="{Binding Switch.IsOn}" Value="True">
                             <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Theme.Accent}" />
                         </DataTrigger>
+                        <Trigger Property="Tag" Value="DropAbove">
+                            <Setter TargetName="DropAbove" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="DropBelow">
+                            <Setter TargetName="DropBelow" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
                         </Trigger>
@@ -136,6 +155,7 @@
                     <StackPanel>
                         <TextBlock x:Name="Group" Text="{Binding Group}" FontSize="11" Margin="8,10,0,3"
                                    Foreground="{DynamicResource Theme.Muted}" />
+                        <Border x:Name="DropAbove" Height="2" Margin="6,-1" CornerRadius="1" Panel.ZIndex="1" Visibility="Hidden" Background="{DynamicResource Theme.Accent}" />
                         <Border x:Name="Row" Padding="10,6" CornerRadius="6" Background="Transparent">
                             <DockPanel>
                                 <Border x:Name="Mark" DockPanel.Dock="Left" Width="3" Margin="-6,-2,6,-2" CornerRadius="2"
@@ -144,9 +164,10 @@
                                           IsChecked="{Binding Switch.IsOn}" ToolTip="Turn this feature on or off" />
                                 <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="14" Width="22"
                                            VerticalAlignment="Center" Foreground="{DynamicResource Theme.Muted}" />
-                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="Title" Text="{Binding Title}" VerticalAlignment="Center" ToolTip="Drag to reorder (or Alt+Up / Alt+Down)" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                         </Border>
+                        <Border x:Name="DropBelow" Height="2" Margin="6,-1" CornerRadius="1" Panel.ZIndex="1" Visibility="Hidden" Background="{DynamicResource Theme.Accent}" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding Group}" Value="{x:Null}">
@@ -155,6 +176,15 @@
                         <DataTrigger Binding="{Binding Switch}" Value="{x:Null}">
                             <Setter TargetName="Toggle" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding ModuleId}" Value="{x:Null}">
+                            <Setter TargetName="Title" Property="ToolTip" Value="{x:Null}" />
+                        </DataTrigger>
+                        <Trigger Property="Tag" Value="DropAbove">
+                            <Setter TargetName="DropAbove" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="Tag" Value="DropBelow">
+                            <Setter TargetName="DropBelow" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Hover}" />
                         </Trigger>
@@ -262,6 +292,32 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Box" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The volume of a sound line: a toggle that looks like a button, as its slider opens under it. -->
+    <Style x:Key="VolumeButton" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Box" CornerRadius="8" BorderThickness="1" Background="{DynamicResource Theme.Bg}"
+                            BorderBrush="{DynamicResource Theme.Control}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Muted}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -573,7 +629,8 @@
                             <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                     Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}"
                                     BorderThickness="1" CornerRadius="8" Padding="0,4">
-                                <ScrollViewer>
+                                <!-- By pixels: by items, a list with headings jumps a whole group at a time. -->
+                                <ScrollViewer CanContentScroll="False">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
                             </Border>

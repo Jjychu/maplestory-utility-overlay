@@ -506,7 +506,7 @@ public sealed class ChargeSettingsView : UserControl
         var banner = Box("Banner", alert.Banner, "Show a banner when the number is reached");
         banner.Click += (_, _) => alert.Banner = banner.IsChecked == true;
         var sound = Box("Sound", alert.Sound, "Play a sound when the number is reached");
-        var soundOptions = Host(_context?.Alerts?.CreateSoundOptions(alert), alert.Sound);
+        var soundOptions = Host(_context?.Alerts?.CreateSoundOptions(alert, "Alert"), alert.Sound);
         sound.Click += (_, _) =>
         {
             alert.Sound = sound.IsChecked == true;

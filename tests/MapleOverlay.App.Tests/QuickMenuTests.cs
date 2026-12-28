@@ -52,7 +52,7 @@ public sealed class QuickMenuTests
     private QuickMenuHotkey Hotkey() => new(_api, _foreground, _game, () => _settings, startTimer: false);
 
     private static IReadOnlyList<QuickMenuEntry> Contents(
-        List<string> picked, Action? detect = null, Action<string>? openSettings = null, Action? saveScreenshot = null)
+        List<string> picked, Action? detect = null, Action<string>? openSettings = null, Action? saveScreenshot = null, ModuleOrder? order = null)
     {
         var registry = new ModuleRegistry();
         ModuleRegistrations.RegisterAll(registry);
@@ -64,7 +64,7 @@ public sealed class QuickMenuTests
             [("a", "Main"), ("b", "A rather long alternate character name")], "b", picked.Add, () => { }, () => { }, () => { }) { Detect = detect };
         return QuickMenuContents.Build(
             characters, overlay, new PipelineMenu("Running", true, () => { }, false, () => { }),
-            () => { }, () => { }, () => { }, saveScreenshot: saveScreenshot, openSettings: openSettings);
+            () => { }, () => { }, () => { }, saveScreenshot: saveScreenshot, openSettings: openSettings, order: order);
     }
 
     [Fact]
@@ -80,6 +80,19 @@ public sealed class QuickMenuTests
         Assert.True(bind.KeepsOpen);
         bind.OpenSettings!();
         Assert.Equal(["Boss Bind"], opened);
+    }
+
+    [Fact]
+    public void The_toggles_follow_the_players_order_after_Detection()
+    {
+        var order = new ModuleOrder(new InMemorySettingsSection());
+        order.Save(["boss-bind", "summon-timers"]);
+
+        var names = Contents([], order: order).Where(e => e.Group == QuickMenuContents.Toggles).Select(e => e.Text).ToList();
+
+        Assert.Equal(QuickMenuContents.DetectionText, names[0]);
+        Assert.Equal(["Boss Bind", "Summon Notifier"], names.Skip(1).Take(2));
+        Assert.Equal(6, names.Count);
     }
 
     [Fact]

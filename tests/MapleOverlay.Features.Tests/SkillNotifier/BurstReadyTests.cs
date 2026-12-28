@@ -745,7 +745,7 @@ public class BurstReadyTests
         Assert.Empty(_alerts.PlayedSounds);
         Assert.Equal(0, _alerts.Flashes);
 
-        _module.TestPart(Mini, "Sound", "Tick");
+        _module.TestPart(Mini, "Alerts", "Ready");
         Assert.Single(_alerts.PlayedSounds);
     }
 

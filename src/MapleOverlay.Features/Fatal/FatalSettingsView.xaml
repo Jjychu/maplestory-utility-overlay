@@ -66,22 +66,8 @@
                     <StackPanel x:Name="SoundBody" Margin="0,10,0,0">
                         <TextBlock Text="Play at" Margin="0,0,0,4" />
                         <StackPanel x:Name="TimeHost" />
-                        <DockPanel Margin="0,8,0,6">
-                            <Button DockPanel.Dock="Right" Content="▶" Margin="6,0,0,0" Click="OnPlaySoundClick" ToolTip="Play it" />
-                            <TextBlock x:Name="SoundNameText" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Theme.Muted}" />
-                        </DockPanel>
-                        <WrapPanel Margin="0,0,0,4">
-                            <Button Content="Choose file" Margin="0,0,6,4" Click="OnChooseSoundClick" />
-                            <Button x:Name="BuiltInButton" Content="Use built-in" Margin="0,0,0,4" Click="OnBuiltInSoundClick" />
-                        </WrapPanel>
-                        <DockPanel>
-                            <TextBlock Text="Volume" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" VerticalAlignment="Center"
-                                       Text="{Binding SoundVolume, StringFormat=P0}" />
-                            <Slider Minimum="0" Maximum="1" TickFrequency="0.01" IsSnapToTickEnabled="True" SmallChange="0.01"
-                                    Value="{Binding SoundVolume}" VerticalAlignment="Center" />
-                        </DockPanel>
+                        <!-- The file, volume and play on one line: the control every sound uses. -->
+                        <ContentControl x:Name="SoundHost" Focusable="False" Margin="0,8,0,0" />
                     </StackPanel>
                 </StackPanel>
             </Border>

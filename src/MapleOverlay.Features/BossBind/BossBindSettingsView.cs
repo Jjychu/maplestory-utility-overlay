@@ -32,8 +32,7 @@ public sealed class BossBindSettingsView : UserControl
     private readonly Dictionary<string, CheckBox> _switches = [];
     private readonly ContentControl _soundHost = new();
     private readonly ContentControl _glowHost = new();
-    private readonly ContentControl _tickHost = new() { Margin = new Thickness(0, 4, 0, 0), Focusable = false };
-    private readonly CheckBox _tickBox = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+    private readonly ContentControl _tickHost = new() { Focusable = false };
     private readonly Slider _countdown = new()
     {
         Minimum = 0, Maximum = BossBindSettings.MaxCountdownSeconds, TickFrequency = 1, IsSnapToTickEnabled = true,
@@ -192,17 +191,8 @@ public sealed class BossBindSettingsView : UserControl
         ((TextBlock)_bannerBody.Children[1]).SetResourceReference(StyleProperty, "Muted");
         _glowOff.SetResourceReference(StyleProperty, "Muted");
 
-        _soundHost.Margin = new Thickness(0, 0, 0, 4);
-        _tickBox.SetResourceReference(StyleProperty, "FillBox");
-        _tickBox.Click += (_, _) => _settings.TickSound = _tickBox.IsChecked == true;
-        var tickRow = new DockPanel();
-        tickRow.Children.Add(_tickBox);
-        tickRow.Children.Add(new TextBlock { Text = "Tick at each second of the countdown", VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
-        var tickSection = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        tickSection.Children.Add(tickRow);
-        tickSection.Children.Add(_tickHost);
         _soundBody.Children.Add(_soundHost);
-        _soundBody.Children.Add(tickSection);
+        _soundBody.Children.Add(_tickHost);
 
         _glowHost.Margin = new Thickness(0, 0, 0, 4);
         var screenPage = new StackPanel { Children = { _glowOff, _glowHost } };
@@ -299,8 +289,8 @@ public sealed class BossBindSettingsView : UserControl
         endCard.Child = endBody;
         page.Children.Add(endCard);
 
-        _soundHost.Content = _context?.Alerts.CreateSoundOptions(_settings);
-        _tickHost.Content = _context?.Alerts.CreateSoundOptions(_settings.TickSoundOptions);
+        _soundHost.Content = _context?.Alerts.CreateSoundOptions(_settings, "Warning");
+        _tickHost.Content = _context?.Alerts.CreateSoundOptions(_settings.TickSoundOptions, "Tick");
         _glowHost.Content = _context?.Alerts.CreateScreenGlowOptions(_settings, _settings);
         return page;
     }
@@ -355,8 +345,7 @@ public sealed class BossBindSettingsView : UserControl
         _glowOff.Visibility = _settings.ScreenGlow ? Visibility.Collapsed : Visibility.Visible;
         _soundHost.Visibility = _soundHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         _glowHost.Visibility = _settings.ScreenGlow && _glowHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
-        _tickBox.IsChecked = _settings.TickSound;
-        _tickHost.Visibility = _settings.TickSound && _tickHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
+        _tickHost.Visibility = _tickHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         _filling = true;
         _countdown.Value = _settings.CountdownSeconds;
         _endDelay.Value = _settings.EndDelayMilliseconds;

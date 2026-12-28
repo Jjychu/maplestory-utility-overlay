@@ -22,6 +22,8 @@ public partial class SkillNotifierSettingsView
     private bool Compact => _actions.CompactLayout;
 
     private WrapPanel? _iconPanel;
+    private ScrollViewer? _iconScroll;
+    private WatchedSkill? _shownInColumn;
 
     private void ApplyCompactPage()
     {
@@ -80,6 +82,8 @@ public partial class SkillNotifierSettingsView
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
+        GentleScroll.Attach(scroll);
+        _iconScroll = scroll;
         RegisterName("SkillRows", scroll);
         var column = new Border
         {
@@ -200,6 +204,7 @@ public partial class SkillNotifierSettingsView
             Margin = new Thickness(0, 10, 0, 0),
             Padding = new Thickness(0, 0, 8, 0),
         };
+        GentleScroll.Attach(scroller);
         Grid.SetRow(scroller, 1);
         grid.Children.Add(scroller);
     }
@@ -244,9 +249,30 @@ public partial class SkillNotifierSettingsView
                 selectedIcon = icon;
             }
         }
-        if (selectedIcon is not null)
+        // Only when another skill is picked, and only the icon column: the page is redrawn on any change, and must stay
+        // where the player left it.
+        if (selectedIcon is not null && _selected != _shownInColumn)
         {
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => selectedIcon.BringIntoView());
+            _shownInColumn = _selected;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => ShowInColumn(selectedIcon));
+        }
+    }
+
+    private void ShowInColumn(FrameworkElement icon)
+    {
+        if (_iconScroll is null || _iconPanel is null || !_iconPanel.IsAncestorOf(icon))
+        {
+            return;
+        }
+        var top = icon.TranslatePoint(default, _iconPanel).Y;
+        var bottom = top + icon.ActualHeight;
+        if (top < _iconScroll.VerticalOffset)
+        {
+            _iconScroll.ScrollToVerticalOffset(top);
+        }
+        else if (bottom > _iconScroll.VerticalOffset + _iconScroll.ViewportHeight)
+        {
+            _iconScroll.ScrollToVerticalOffset(bottom - _iconScroll.ViewportHeight);
         }
     }
 

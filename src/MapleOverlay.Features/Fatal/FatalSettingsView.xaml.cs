@@ -1,10 +1,9 @@
 using System.ComponentModel;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.Common;
-using Microsoft.Win32;
 
 namespace MapleOverlay.Features.Fatal;
 
@@ -75,6 +74,7 @@ public partial class FatalSettingsView : UserControl
                 _opened = new FatalSettings();
                 _opened.CopyFrom(settings);
             }
+            SoundHost.Content = e.NewValue is FatalSettings sounds ? _context?.Alerts.CreateSoundOptions(sounds, "Alert") : null;
             Refresh();
         };
         // Subscribed only while shown: the module and the profile images outlive every copy of this page.
@@ -137,8 +137,6 @@ public partial class FatalSettingsView : UserControl
         _preview.DigitColorHex = settings.DigitColorHex;
         _preview.SetIcon(icon);
         _preview.Show(TimeSpan.FromSeconds(12));
-        SoundNameText.Text = settings.SoundPath is { } path ? Path.GetFileName(path) : "Built-in";
-        BuiltInButton.Visibility = settings.SoundPath is null ? Visibility.Collapsed : Visibility.Visible;
         _filling = true;
         foreach (var (mode, choice) in _modes)
         {
@@ -250,28 +248,5 @@ public partial class FatalSettingsView : UserControl
 
     private void OnCalibrateClick(object sender, RoutedEventArgs e) => _context?.Actions.Calibrate();
 
-    private void OnChooseSoundClick(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog { Filter = "Sound files (*.wav;*.mp3)|*.wav;*.mp3|All files|*.*", Title = "Choose an alert sound" };
-        if (Settings is { } settings && dialog.ShowDialog() == true)
-        {
-            settings.SoundPath = dialog.FileName;
-        }
-    }
 
-    private void OnBuiltInSoundClick(object sender, RoutedEventArgs e)
-    {
-        if (Settings is { } settings)
-        {
-            settings.SoundPath = null;
-        }
-    }
-
-    private void OnPlaySoundClick(object sender, RoutedEventArgs e)
-    {
-        if (Settings is { } settings)
-        {
-            _context?.Alerts.Sound.Play(settings.SoundPath, settings.SoundVolume);
-        }
-    }
 }

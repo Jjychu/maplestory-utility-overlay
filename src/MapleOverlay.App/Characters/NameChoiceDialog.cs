@@ -12,7 +12,8 @@ internal sealed class NameChoiceDialog : Window
 {
     private readonly RadioButton _existing;
     private readonly ComboBox _characters;
-    private readonly TextBox _newName;
+    private readonly TextBox _name;
+    private readonly RadioButton _create;
     private NameChoice? _choice;
 
     internal NameChoiceDialog(string readName, IReadOnlyList<(string Id, string Name)> characters, string activeId)
@@ -32,17 +33,14 @@ internal sealed class NameChoiceDialog : Window
             _characters.Items.Add(new ComboBoxItem { Content = name, Tag = id, IsSelected = id == activeId });
         }
         _characters.SelectionChanged += (_, _) => _existing.IsChecked = true;
-        var create = new RadioButton { Content = "Create new character", GroupName = "which", Margin = new Thickness(0, 10, 0, 4) };
-        _newName = new TextBox { MaxLength = CharacterStore.MaxNameLength, Text = readName, Margin = new Thickness(20, 0, 0, 0) };
-        _newName.GotKeyboardFocus += (_, _) => create.IsChecked = true;
+        _create = new RadioButton { Content = "Create new character with this name", GroupName = "which", Margin = new Thickness(0, 10, 0, 0) };
+        _name = new TextBox { MaxLength = CharacterStore.MaxNameLength, Text = readName, Margin = new Thickness(0, 4, 0, 12) };
 
         var ok = AppDialog.Button("OK", "Primary");
         ok.IsDefault = true;
         ok.Click += (_, _) =>
         {
-            _choice = create.IsChecked == true
-                ? string.IsNullOrWhiteSpace(_newName.Text) ? null : new NameChoice.New(_newName.Text)
-                : (_characters.SelectedItem as ComboBoxItem)?.Tag is string id ? new NameChoice.Existing(id) : null;
+            _choice = Picked();
             if (_choice is not null)
             {
                 DialogResult = true;
@@ -64,15 +62,29 @@ internal sealed class NameChoiceDialog : Window
             Children =
             {
                 new TextBlock { Text = "New character name detected. Which character is this?", TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = readName, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 12) },
+                new TextBlock { Text = "Name read from the game. Fix it if it's wrong.", Margin = new Thickness(0, 10, 0, 0), Opacity = 0.7 },
+                _name,
                 new StackPanel { Orientation = Orientation.Horizontal, Children = { _existing, _characters } },
-                create,
-                _newName,
+                _create,
                 new TextBlock { Text = "The name stays on this PC.", Margin = new Thickness(0, 8, 0, 0), Opacity = 0.7 },
                 AppDialog.Buttons(never, cancel, ok),
             },
         };
         ContentRendered += (_, _) => Activate();
+    }
+
+    internal TextBox NameBox => _name;
+
+    internal RadioButton CreateNew => _create;
+
+    /// <summary>What OK would answer now; null while something is missing.</summary>
+    internal NameChoice? Picked()
+    {
+        if (_create.IsChecked == true)
+        {
+            return string.IsNullOrWhiteSpace(_name.Text) ? null : new NameChoice.New(_name.Text.Trim());
+        }
+        return (_characters.SelectedItem as ComboBoxItem)?.Tag is string id ? new NameChoice.Existing(id, _name.Text.Trim()) : null;
     }
 
     /// <summary>Asks (blocking); null if cancelled.</summary>
