@@ -1,3 +1,4 @@
+using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Tray;
 using MapleOverlay.Features.SkillNotifier;
@@ -107,11 +108,13 @@ internal static class QuickMenuContents
     /// <param name="calibrate">Null unless calibration is needed (then shown in amber at the top instead of the plain "Calibrate").</param>
     /// <param name="saveScreenshot">Null unless the debug view is on.</param>
     /// <param name="presetsFor">A character's presets by id: one group per feature that has two or more.</param>
+    /// <param name="order">The player's order of the features; null lists them as registered.</param>
     public static IReadOnlyList<QuickMenuEntry> Build(
         CharacterMenu characters, OverlayController overlay, PipelineMenu pipeline,
         Action editLayout, Action openCalibration, Action openApp,
         Action? calibrate = null, Action? saveScreenshot = null, bool closeAfterCharacter = true,
-        Action<string>? openSettings = null, Func<string, IReadOnlyList<PresetGroup>>? presetsFor = null)
+        Action<string>? openSettings = null, Func<string, IReadOnlyList<PresetGroup>>? presetsFor = null,
+        ModuleOrder? order = null)
     {
         var entries = new List<QuickMenuEntry>();
         if (calibrate is not null)
@@ -131,7 +134,7 @@ internal static class QuickMenuContents
             KeepsOpen = true,
             OpenSettings = openSettings is null ? null : () => openSettings(DetectionText),
         });
-        foreach (var module in overlay.Modules)
+        foreach (var module in order?.Sort(overlay.Modules, m => m.Id) ?? overlay.Modules)
         {
             var enabled = overlay.IsEnabled(module.Id);
             entries.Add(new QuickMenuEntry(

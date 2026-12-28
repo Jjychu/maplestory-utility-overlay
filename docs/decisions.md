@@ -2,6 +2,7 @@
 
 ## Status
 
+- **Built (2026-12-28, unit-tested including the Windows tests; tried by the maintainer, who said it looks good):** the player can reorder the features in the sidebar, and the quick menu follows (2026-12-28 row).
 - **Built (2026-12-26, unit-tested; tried in game by the maintainer, who said it works):** a very bright quickslot icon's use is seen, so its glow turns off; open dropdowns don't scroll on hover and scroll by pixels; the effect dropdowns have new headings and order (2026-12-26 rows).
 - **Built (2026-12-25, unit-tested; not checked with a real wheel or touchpad):** gentler settings scrolling, and no page scrolling on a redraw (2026-12-25 row).
 - **Built (2026-12-23, unit-tested including the Windows tests; the chooser checked as a rendered picture without the dark theme; not checked in game):** the character chooser's name can be corrected, a deleted character's detected names are forgotten, and skill glow durations move in 0.1 s steps (2026-12-23 rows).
@@ -138,6 +139,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-28 | **The player can reorder the features,** by dragging in the sidebar or with Alt+Up / Alt+Down. One saved order (`module-order`, module ids, shared by all characters) lists both the sidebar and the quick menu toggles; the module registry keeps its own order. A feature with no saved position goes last | Players use different features most. The registry order also places a widget that was never moved, so it must not change. Last is where a new feature disturbs nothing the player arranged | Move up / down buttons on every row; an order per character; reordering the registry; placing a new feature by its registration neighbours |
 | 2026-12-25 | **Settings pages scroll as far as the wheel moves (40 px a notch), and the Skill notifier no longer scrolls the page on a redraw.** Text boxes and closed dropdowns under the pointer no longer take the wheel; the selected skill is brought into view only in its own column, only when another is picked | The maintainer found the Screen effect tab too sensitive and moving without input. WPF moves three lines per wheel message however small, and each redraw asked for the selected icon to be shown, which scrolls the page too | Smooth animated scrolling |
 | 2026-12-26 | **Dropdowns scroll by pixels.** | The maintainer's longer categories made scrolling jump a whole category at a time: WPF scrolls a grouped list by groups | Smaller categories; an animated scroll |
 | 2026-12-26 | **The effect dropdowns have new headings and a new order, chosen by the maintainer.** Screen effects: Plain borders and washes, Drawn borders, Particles, Build and burst. Quickslot glows: Basic Borders and Pulses, Scenes and Particles, Build and Burst. Display only: saved settings keep their values | Sorted by the maintainer on a page with an animated preview of every effect | The earlier eight screen and five quickslot headings |
