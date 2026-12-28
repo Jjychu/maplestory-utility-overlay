@@ -158,7 +158,7 @@ internal static class DetectorFactory
                 double? LevelOf(TemplateImageData? icon) => icon is null
                     ? null
                     : QuickslotBrightness.ReadyLevelOfTemplate(
-                        icon.Bgra.Span, icon.Width, icon.Height, effective - QuickslotWatchConfig.DefaultRearmMargin);
+                        icon.Bgra.Span, icon.Width, icon.Height, effective);
                 var level = LevelOf(watch.Icon);
                 var looks = watch.Looks is { Count: > 1 } both
                     ? both.Select(l => new QuickslotLook(l.SkillId, l.Icon, LevelOf(l.Icon))).ToList()
@@ -226,8 +226,7 @@ internal static class DetectorFactory
             return null;
         }
         return QuickslotBrightness.ReadyLevelOfTemplate(
-            template.Image.Pixels.Span, template.Image.Width, template.Image.Height,
-            readyThreshold - QuickslotWatchConfig.DefaultRearmMargin);
+            template.Image.Pixels.Span, template.Image.Width, template.Image.Height, readyThreshold);
     }
 
     /// <summary>

@@ -41,6 +41,22 @@ public sealed class CharacterDetectSettings
 
     public const string Ignored = "";
 
+    /// <summary>
+    /// Drops the names that point to a character that no longer exists. Returns true when any were dropped. An empty
+    /// list of characters drops nothing: there is always at least one, so it means they aren't known.
+    /// </summary>
+    public bool ForgetDeleted(IEnumerable<string> characterIds)
+    {
+        var ids = characterIds.ToHashSet();
+        if (ids.Count == 0)
+        {
+            return false;
+        }
+        var gone = Answers.Where(a => a.Value != Ignored && !ids.Contains(a.Value)).Select(a => a.Key).ToList();
+        gone.ForEach(name => Answers.Remove(name));
+        return gone.Count > 0;
+    }
+
     /// <summary>Remembers an answer for a name as written, replacing an earlier one for the same name (case and look-alikes aside).</summary>
     public void Remember(string name, string answer)
     {

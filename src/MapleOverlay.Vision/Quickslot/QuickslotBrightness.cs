@@ -29,12 +29,17 @@ public static class QuickslotBrightness
     /// <summary>
     /// The ready level (<see cref="WatchedQuickslotCell.ReadyLevel"/>) measured on a calibration template of the cell:
     /// its mean brightest channel. Null when the template can't be a ready icon at rest: nearly black (an empty or
-    /// failed crop), or as bright in grey as the ready flash (at or above <paramref name="rearmLevel"/>, the level a
-    /// cell must drop under after the flash), because a reference that high would make the icon at rest look used.
+    /// failed crop), or as bright in grey as the ready flash (at or above <paramref name="flashLevel"/>), because a
+    /// reference that high would make the icon at rest look used.
     /// </summary>
+    /// <remarks>
+    /// The re-arm level (the threshold less the re-arm margin) isn't the limit: a very bright icon rests above it (seen
+    /// in game: grey 171 with the default 180 threshold), and with no known level such a cell is never re-armed while
+    /// ready, so its ready level was never measured and no use of it was seen.
+    /// </remarks>
     /// <param name="bgra">The template's pixels, BGRA, rows packed (stride = width * 4).</param>
-    /// <param name="rearmLevel">The cell's ready threshold minus the re-arm margin, as a mean grey level.</param>
-    public static double? ReadyLevelOfTemplate(ReadOnlySpan<byte> bgra, int width, int height, double rearmLevel)
+    /// <param name="flashLevel">The cell's ready threshold, as a mean grey level.</param>
+    public static double? ReadyLevelOfTemplate(ReadOnlySpan<byte> bgra, int width, int height, double flashLevel)
     {
         if (width <= 0 || height <= 0 || bgra.Length < width * height * CapturedFrame.BytesPerPixel)
         {
@@ -44,7 +49,7 @@ public static class QuickslotBrightness
         var stride = width * CapturedFrame.BytesPerPixel;
         var grey = Mean(bgra, stride, box, Grey) / 1000.0;
         var value = Mean(bgra, stride, box, Value);
-        return value < MinReadyLevel || grey >= rearmLevel ? null : value;
+        return value < MinReadyLevel || grey >= flashLevel ? null : value;
     }
 
     /// <summary>Templates darker than this (mean brightest channel) aren't used as a ready level.</summary>

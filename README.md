@@ -49,9 +49,14 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 
 The app runs without them. MapleStory blocks most keys from apps without administrator rights, so the quick menu hotkey you choose may do nothing in game; Ctrl + `/` still works. To use other keys, such as F6, choose **Always start as administrator**, or **Ask me whether to run as administrator**, under **General > Quick menu**. Windows asks for permission each time the app starts that way. It does nothing extra with those rights: it still only reads the screen and listens for your hotkey.
 
-## Planned
+## Planned and known issues
 
-- **Glow chosen icons on burst:** when you pop your burst, quickslot icons you choose glow.
+Known issues in 1.0.0-beta.3, with changes planned for the next release:
+
+- A character name that is read wrong can only be corrected when you create a new character from it.
+- Deleting a character leaves its detected name set to **Ignore**, so the app doesn't ask about it again.
+- The skill glow's maximum duration moves only in half-second steps.
+- Scrolling on a skill's **Screen effect** tab is too sensitive, and the page sometimes moves by itself.
 
 ## Requirements
 
