@@ -108,6 +108,46 @@ public sealed class CharacterDetectionTests : IDisposable
     }
 
     [Fact]
+    public async Task A_corrected_name_is_remembered_beside_the_misread_one()
+    {
+        var starfall = _characters.Characters[1].Id;
+        _answer = new NameChoice.Existing(starfall, "Zephyrine");
+
+        await Detection("Lv.12 ephyrin").DetectAsync();
+
+        var answers = _section.Get<CharacterDetectSettings>().Answers;
+        Assert.Equal(starfall, answers["ephyrin"]);
+        Assert.Equal(starfall, answers["Zephyrine"]);
+    }
+
+    [Fact]
+    public async Task A_deleted_characters_name_is_asked_about_again()
+    {
+        var starfall = _characters.Characters[1].Id;
+        _answer = new NameChoice.Existing(starfall);
+        await Detection("Lv.12 Zephyrine").DetectAsync();
+
+        _characters.Delete(starfall);
+        _answer = null;
+        var result = await Detection("Lv.12 Zephyrine").DetectAsync();
+
+        Assert.Equal(DetectOutcome.Declined, result!.Outcome);
+        Assert.Equal(2, _asked.Count);
+        Assert.Empty(_section.Get<CharacterDetectSettings>().Answers);
+    }
+
+    [Fact]
+    public void Forgetting_deleted_characters_keeps_ignored_names()
+    {
+        var settings = new CharacterDetectSettings();
+        settings.Remember("Zephyrine", "gone");
+        settings.Remember("Quillon", CharacterDetectSettings.Ignored);
+
+        Assert.True(settings.ForgetDeleted(["character-1"]));
+        Assert.Equal("Quillon", Assert.Single(settings.Answers).Key);
+    }
+
+    [Fact]
     public async Task Dont_ask_again_changes_nothing_now_or_later()
     {
         _answer = new NameChoice.DontAsk();

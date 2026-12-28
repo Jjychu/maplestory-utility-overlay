@@ -570,7 +570,8 @@
                             <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                     Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}"
                                     BorderThickness="1" CornerRadius="8" Padding="0,4">
-                                <ScrollViewer>
+                                <!-- By pixels: by items, a list with headings jumps a whole group at a time. -->
+                                <ScrollViewer CanContentScroll="False">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
                             </Border>

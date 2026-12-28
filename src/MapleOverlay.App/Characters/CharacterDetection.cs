@@ -7,8 +7,8 @@ namespace MapleOverlay.App.Characters;
 /// <summary>The player's answer in the chooser for a name the app doesn't know.</summary>
 internal abstract record NameChoice
 {
-    /// <summary>It is this existing character.</summary>
-    public sealed record Existing(string Id) : NameChoice;
+    /// <summary>It is this existing character. <paramref name="Name"/> is the name as the player corrected it.</summary>
+    public sealed record Existing(string Id, string? Name = null) : NameChoice;
 
     /// <summary>Make a new character with this name.</summary>
     public sealed record New(string Name) : NameChoice;
@@ -185,10 +185,18 @@ internal sealed class CharacterDetection
     }
 
     // Every name that stands for a character: their own, and the chooser's answers.
-    private List<(string, string)> Known() =>
-        _characters.Characters.Select(c => (c.Id, c.Name))
-            .Concat(_section.Get<CharacterDetectSettings>().Answers.Select(a => (a.Value, Name: a.Key)))
+    // Names kept for a deleted character are dropped first, so the chooser asks about them again.
+    private List<(string, string)> Known()
+    {
+        var settings = _section.Get<CharacterDetectSettings>();
+        if (settings.ForgetDeleted(_characters.Characters.Select(c => c.Id)))
+        {
+            _section.Set(settings);
+        }
+        return _characters.Characters.Select(c => (c.Id, c.Name))
+            .Concat(settings.Answers.Select(a => (a.Value, Name: a.Key)))
             .ToList();
+    }
 
     internal DetectResult Apply(NameReading reading)
     {
@@ -201,12 +209,17 @@ internal sealed class CharacterDetection
             _lastDetected = key;
             return key == CharacterDetectSettings.Ignored
                 ? new DetectResult(DetectOutcome.Ignored, ReadName: read)
-                : Switch(key, read) ?? new DetectResult(DetectOutcome.Unreadable); // an answer for a character since deleted
+                : Switch(key, read) ?? new DetectResult(DetectOutcome.Unreadable);
         }
 
         switch (_choose(read))
         {
             case NameChoice.Existing existing when Switch(existing.Id, read, remember: true) is { } done:
+                // The corrected spelling is kept beside the misread one, so either reading finds the character.
+                if (CharacterNameMatcher.Canonical(existing.Name ?? "").Length > 0)
+                {
+                    Remember(existing.Name!, existing.Id);
+                }
                 return done;
             case NameChoice.New created:
             {

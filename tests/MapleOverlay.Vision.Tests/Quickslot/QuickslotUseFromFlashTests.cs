@@ -189,6 +189,31 @@ public class QuickslotUseFromFlashTests
         Assert.Empty(events.Events.OfType<SkillUsed>());
     }
 
+    [Fact]
+    public void A_bright_icon_that_rests_above_the_re_arm_level_is_seen_used()
+    {
+        // Real 32 px cells from a 720p game, side by side: the icon at rest (grey 171), then before the flash, the
+        // flash, its fade back to rest and the cooldown.
+        var strip = GoldenFrames.Load(Path.Combine("..", "quickslot-bright-icon", "720p-flash-then-use.png"));
+        var cell = new QuickslotBox(0, 0, 32, 32);
+        CapturedFrame Tile(int index, double seconds) => new(
+            32, 32, 32 * 4, Crop(strip, cell with { X = index * 32 }), TimeSpan.FromSeconds(seconds));
+
+        var readyLevel = QuickslotBrightness.ReadyLevelOfTemplate(
+            Crop(strip, cell), 32, 32, QuickslotWatchConfig.DefaultReadyThreshold);
+        Assert.NotNull(readyLevel);
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("a", cell, ReadyLevel: readyLevel)])));
+        var events = new RecordingPublisher();
+        for (var i = 1; i < strip.Width / 32; i++)
+        {
+            detector.Process(Tile(i, i * 0.15), events);
+        }
+
+        Assert.Single(events.Events.OfType<SkillReady>());
+        Assert.Single(events.Events.OfType<SkillUsed>());
+    }
+
     private static byte[] Crop(CapturedFrame frame, QuickslotBox box)
     {
         var result = new byte[box.Width * box.Height * 4];

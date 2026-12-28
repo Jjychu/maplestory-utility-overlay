@@ -27,6 +27,8 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(appPages);
         InitializeComponent();
+        MapleOverlay.Features.Common.GentleScroll.Attach(PageScroller);
+        MapleOverlay.Features.Common.StillDropDowns.Register();
         Theme.DarkTheme.Apply(this);
         if (Theme.AppTheme.IsCompact)
         {

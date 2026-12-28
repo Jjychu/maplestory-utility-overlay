@@ -123,13 +123,22 @@ public class GlowStopTests
     [Fact]
     public void A_flash_bright_check_follows_the_threshold_override()
     {
-        // 170 grey is above the default re-arm level (180 - 15 = 165), so it looks like the flash: no level...
-        Assert.Null(Assert.Single(DetectorFactory.QuickslotConfig(Profile(Template("skill-notifier-1", CellR, grey: 170))).Cells).ReadyLevel);
+        // 190 grey is above the default flash threshold (180), so it looks like the flash: no level...
+        Assert.Null(Assert.Single(DetectorFactory.QuickslotConfig(Profile(Template("skill-notifier-1", CellR, grey: 190))).Cells).ReadyLevel);
 
-        // ...but with the flash threshold raised to 230 (re-arm 215) a 170 icon is an icon at rest.
+        // ...but with the flash threshold raised to 230 a 190 icon is an icon at rest.
         var thresholds = new QuickslotThresholds { ThresholdOverride = 230 };
-        var cell = Assert.Single(DetectorFactory.QuickslotConfig(Profile(Template("skill-notifier-1", CellR, grey: 170)), thresholds).Cells);
-        Assert.Equal(170, cell.ReadyLevel!.Value, 6);
+        var cell = Assert.Single(DetectorFactory.QuickslotConfig(Profile(Template("skill-notifier-1", CellR, grey: 190)), thresholds).Cells);
+        Assert.Equal(190, cell.ReadyLevel!.Value, 6);
+    }
+
+    [Fact]
+    public void A_very_bright_icon_that_rests_above_the_re_arm_level_still_gets_its_ready_level()
+    {
+        // Seen in game: a skill resting at grey 171, between the re-arm level (165) and the flash threshold (180).
+        var cell = Assert.Single(DetectorFactory.QuickslotConfig(Profile(Template("skill-notifier-1", CellR, grey: 171))).Cells);
+
+        Assert.Equal(171, cell.ReadyLevel!.Value, 6);
     }
 
     [Fact]

@@ -107,6 +107,11 @@ internal sealed class CharacterDetectSettingsView : StackPanel
     {
         _names.Children.Clear();
         var characters = _characters();
+        var stored = Settings();
+        if (stored.ForgetDeleted(characters.Select(c => c.Id)))
+        {
+            _section.Set(stored);
+        }
         var answers = Settings().Answers.OrderBy(a => a.Key, StringComparer.Ordinal).ToList();
         NamesCard.Header = $"Detected Names ({answers.Count})";
         foreach (var (name, answer) in answers)
@@ -201,7 +206,7 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         return box;
     }
 
-    // "Ignore" first, then the characters; a deleted character's name shows as Ignore until changed.
+    // "Ignore" first, then the characters.
     private static void Fill(ComboBox box, IReadOnlyList<(string Id, string Name)> characters, string? selected)
     {
         box.Items.Clear();
