@@ -71,6 +71,7 @@ public partial class NumberBox : RangeBase
     private double _pressValue;
     private bool _dragging;
     private bool _clickSteps;
+    private bool _clickTypes;
     private int? _numberPressedAt;
 
     static NumberBox()
@@ -301,7 +302,7 @@ public partial class NumberBox : RangeBase
         }
         // The box is where the number will be, so this press counts as the first of a double click on it.
         _numberPressedAt = e.Timestamp;
-        Press(this, e.GetPosition(this), clickSteps: false);
+        Press(this, e.GetPosition(this), clickSteps: false, clickTypes: false);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -336,13 +337,13 @@ public partial class NumberBox : RangeBase
 
     private void StepBy(double sign) => SetCurrentValue(ValueProperty, Snap(Value + (sign * SmallChange)));
 
-    private void Press(UIElement on, Point at, bool clickSteps)
+    private void Press(UIElement on, Point at, bool clickSteps, bool clickTypes)
     {
         _pressed = on;
         _pressPoint = PointToScreen(on.TranslatePoint(at, this));
         _pressValue = Value;
         _dragging = false;
-        _clickSteps = clickSteps;
+        (_clickSteps, _clickTypes) = (clickSteps, clickTypes);
         on.CaptureMouse();
     }
 
@@ -373,6 +374,7 @@ public partial class NumberBox : RangeBase
         }
         _dragging = true;
         _numberPressedAt = null; // a drag is not half of a double click
+        _clickTypes = false;
         SetCurrentValue(ValueProperty, Snap(_pressValue + (Direction * moved / _bar.Track.Width * (Maximum - Minimum))));
     }
 
@@ -382,9 +384,14 @@ public partial class NumberBox : RangeBase
         {
             return;
         }
-        var click = !_dragging && _clickSteps;
+        var steps = !_dragging && _clickSteps;
+        var types = !_dragging && _clickTypes;
         Release();
-        if (click && _bar is not null)
+        if (types)
+        {
+            StartTyping();
+        }
+        else if (steps && _bar is not null)
         {
             Click(e.GetPosition(_bar.Track).X);
         }
@@ -413,18 +420,14 @@ public partial class NumberBox : RangeBase
             return;
         }
         var onNumber = ReferenceEquals(sender, _bar.Number);
+        // The second click of a double click types, but only when it is let go: until then it may turn into a drag.
+        var second = onNumber && _numberPressedAt is { } before && e.Timestamp - before <= DoubleClickMilliseconds;
         if (onNumber)
         {
-            if (_numberPressedAt is { } before && e.Timestamp - before <= DoubleClickMilliseconds)
-            {
-                _numberPressedAt = null;
-                StartTyping();
-                return;
-            }
-            _numberPressedAt = e.Timestamp;
+            _numberPressedAt = second ? null : e.Timestamp;
         }
         var on = (UIElement)sender;
-        Press(on, e.GetPosition(on), clickSteps: !onNumber);
+        Press(on, e.GetPosition(on), clickSteps: !onNumber, clickTypes: second);
     }
 
     internal void StartTyping()
