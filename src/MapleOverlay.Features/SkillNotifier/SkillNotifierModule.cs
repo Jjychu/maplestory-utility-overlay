@@ -617,8 +617,9 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     }
 
     /// <summary>
-    /// The Test button on one tab: only that tab's alert, and on Burst and Mini burst only the part open (the early
-    /// warning, the countdown tick or the ready alert; <paramref name="part"/> is "Warn", "Tick" or "Ready").
+    /// The Test button on one tab: only that tab's alert (on Alerts, the ready banner and sound; each sound line has its
+    /// own play button), and on the glow tabs of Burst and Mini burst only the part open (<paramref name="part"/> is
+    /// "Warn" or "Ready").
     /// </summary>
     public void TestPart(WatchedSkill skill, string tab, string part)
     {
@@ -627,20 +628,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         {
             return;
         }
-        if (skill.IsReadyCheck && part == "Tick" && tab == "Sound")
-        {
-            alerts.Sound.Play(skill.TickSoundPath, skill.TickSoundVolume);
-        }
-        else if (skill.IsReadyCheck && part == "Warn" && tab == "Sound")
-        {
-            alerts.Sound.Play(skill.WarnSoundPath, skill.WarnSoundVolume);
-        }
-        else if (skill.IsReadyCheck && part == "Warn" && tab == "Alerts")
-        {
-            Alert(skill, timestamp: null, only: "Banner");
-            alerts.Sound.Play(skill.WarnSoundPath, skill.WarnSoundVolume);
-        }
-        else if (skill.IsReadyCheck && part == "Warn" && tab == "Glow")
+        if (skill.IsReadyCheck && part == "Warn" && tab == "Glow")
         {
             TestEarlyGlow(skill, alerts);
         }

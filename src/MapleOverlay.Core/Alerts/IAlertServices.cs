@@ -46,10 +46,10 @@ public interface IAlertServices
     IDefaultsSnapshot? SnapshotDefaults() => null;
 
     /// <summary>
-    /// The sound file and volume controls for <paramref name="choice"/> (a WPF element) to put on a settings page;
-    /// null where there are none.
+    /// The one-line sound controls for <paramref name="choice"/> (a WPF element) to put on a settings page: its
+    /// <paramref name="name"/>, file, volume and play button; null where there are none.
     /// </summary>
-    object? CreateSoundOptions(ISoundChoice choice) => null;
+    object? CreateSoundOptions(ISoundChoice choice, string name) => null;
 
     /// <summary>
     /// The glow colour controls for <paramref name="choice"/> (presets, the recent colours and the colour picker) to

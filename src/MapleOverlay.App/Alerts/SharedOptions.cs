@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,37 +12,49 @@ using Binding = System.Windows.Data.Binding;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
+using ComboBox = System.Windows.Controls.ComboBox;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
 namespace MapleOverlay.App.Alerts;
 
-/// <summary>One thing's own alert sound: the file (chosen or built in), a play button and the volume.</summary>
-internal sealed class SoundOptionsView : StackPanel
+/// <summary>
+/// One thing's own alert sound on one line: its name (with an on/off box for a sound that can be off on its own), the
+/// file (built in or chosen), the volume behind a button and a play button.
+/// </summary>
+internal sealed class SoundOptionsView : DockPanel
 {
-    public SoundOptionsView(ISoundChoice choice, ISoundService sound)
+    private const string BuiltInLabel = "Built-in";
+    private const string ChooseLabel = "Choose file…";
+
+    /// <summary>The narrowest the name, file, volume and play fit side by side.</summary>
+    internal const double OneLineFrom = 270;
+
+    private readonly ISoundChoice _choice;
+    private readonly ComboBox _file = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly ComboBoxItem _builtIn = new() { Content = BuiltInLabel };
+    private readonly ComboBoxItem _custom = new();
+    private readonly ComboBoxItem _chooseItem = new() { Content = ChooseLabel };
+    private readonly Func<string?> _pickFile;
+    private bool _filling;
+
+    /// <param name="pickFile">Asks the player for a sound file (null: they backed out); by default the Windows dialog.</param>
+    public SoundOptionsView(ISoundChoice choice, ISoundService sound, string name, Func<string?>? pickFile = null)
     {
-        ArgumentNullException.ThrowIfNull(choice);
+        _pickFile = pickFile ?? PickFile;
+        _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         ArgumentNullException.ThrowIfNull(sound);
         DataContext = choice;
+        Margin = new Thickness(0, 0, 0, 6);
 
-        var name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        name.SetBinding(TextBlock.TextProperty, new Binding(nameof(ISoundChoice.SoundPath))
+        var caption = Caption(choice, name);
+        SetDock(caption, Dock.Left);
+        Children.Add(caption);
+
+        var play = new Button
         {
-            Converter = new FileName(),
-            TargetNullValue = "Built-in",
-        });
-        var choose = new Button { Content = "Choose file", Margin = new Thickness(0, 0, 6, 0) };
-        choose.Click += (_, _) =>
-        {
-            var dialog = new OpenFileDialog { Filter = "Sound files (*.wav;*.mp3)|*.wav;*.mp3|All files|*.*", Title = "Choose an alert sound" };
-            if (dialog.ShowDialog() == true)
-            {
-                choice.SoundPath = dialog.FileName;
-            }
+            Content = "▶", ToolTip = "Play it", Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(8, 2, 8, 3),
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        var builtIn = new Button { Content = "Built-in", Margin = new Thickness(0, 0, 6, 0) };
-        builtIn.Click += (_, _) => choice.SoundPath = null;
-        var play = new Button { Content = "▶", ToolTip = "Play it" };
         play.Click += (_, _) =>
         {
             if (choice.IsTick)
@@ -55,63 +66,192 @@ internal sealed class SoundOptionsView : StackPanel
                 sound.Play(choice.SoundPath, choice.SoundVolume);
             }
         };
+        SetDock(play, Dock.Right);
+        Children.Add(play);
 
-        name.SetBinding(ToolTipProperty, new Binding(nameof(ISoundChoice.SoundPath)));
-        // The file name has its own line, so it keeps room at the smallest window; the buttons wrap under it.
-        builtIn.Margin = new Thickness(0, 0, 6, 4);
-        choose.Margin = new Thickness(0, 0, 6, 4);
-        play.Margin = new Thickness(0, 0, 0, 4);
-        var buttons = new WrapPanel { Children = { choose, builtIn, play } };
-        var caption = new TextBlock { Text = "Sound", Width = 90, VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(caption, Dock.Left);
-        var fileRow = new DockPanel { Margin = new Thickness(0, 0, 0, 4), Children = { caption, name } };
+        var volume = VolumeButton();
+        SetDock(volume, Dock.Right);
+        Children.Add(volume);
 
-        var percent = new TextBlock { Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        _file.Items.Add(_builtIn);
+        _file.Items.Add(_custom);
+        _file.Items.Add(_chooseItem);
+        _file.SelectionChanged += OnFilePicked;
+        _file.DropDownClosed += OnFileClosed;
+        // A closed dropdown changes its selection on the wheel, which would drop the chosen file while the page scrolls.
+        _file.PreviewMouseWheel += OnFileWheel;
+        Children.Add(_file);
+
+        if (choice is ISwitchedSoundChoice)
+        {
+            foreach (var control in new UIElement[] { _file, volume, play })
+            {
+                BindingOperations.SetBinding(control, IsEnabledProperty, new Binding(nameof(ISwitchedSoundChoice.On)));
+            }
+        }
+
+        // Where the line is too narrow for a readable file name, the name goes above the rest.
+        SizeChanged += (_, e) =>
+        {
+            var above = e.NewSize.Width < OneLineFrom;
+            SetDock(caption, above ? Dock.Top : Dock.Left);
+            caption.Margin = new Thickness(0, 0, 0, above ? 4 : 0);
+            caption.HorizontalAlignment = above ? System.Windows.HorizontalAlignment.Left : System.Windows.HorizontalAlignment.Stretch;
+        };
+
+        // Subscribed only while shown: what is edited outlives every copy of these controls.
+        Loaded += (_, _) =>
+        {
+            choice.PropertyChanged -= OnChanged;
+            choice.PropertyChanged += OnChanged;
+            ShowFile();
+        };
+        Unloaded += (_, _) => choice.PropertyChanged -= OnChanged;
+        ShowFile();
+    }
+
+    private static FrameworkElement Caption(ISoundChoice choice, string name)
+    {
+        var text = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
+        var caption = new DockPanel { Width = 92, Background = Brushes.Transparent };
+        if (choice is ISwitchedSoundChoice switched)
+        {
+            var box = new System.Windows.Controls.CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            box.SetResourceReference(StyleProperty, "FillBox");
+            box.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(ISwitchedSoundChoice.On)) { Mode = BindingMode.TwoWay });
+            SetDock(box, Dock.Left);
+            caption.Children.Add(box);
+            caption.ToolTip = switched.SwitchToolTip;
+        }
+        caption.Children.Add(text);
+        return caption;
+    }
+
+    /// <summary>A speaker and the percentage; clicking opens the slider under it.</summary>
+    private FrameworkElement VolumeButton()
+    {
+        var speaker = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M0,3 L2.5,3 L6,0 L6,11 L2.5,8 L0,8 Z M8,3 Q10,5.5 8,8 M9.5,1 Q13.5,5.5 9.5,10"),
+            StrokeThickness = 1.2,
+            Margin = new Thickness(0, 0, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        speaker.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Theme.Text");
+        var percent = new TextBlock { MinWidth = 32, TextAlignment = TextAlignment.Right };
         percent.SetBinding(TextBlock.TextProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { StringFormat = "P0" });
-        DockPanel.SetDock(percent, Dock.Right);
+        var button = new ToggleButton
+        {
+            Content = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { speaker, percent } },
+            ToolTip = "Volume",
+            Margin = new Thickness(4, 0, 0, 0),
+            Padding = new Thickness(7, 2, 7, 3),
+        };
+        button.SetResourceReference(StyleProperty, "VolumeButton");
+
         var slider = new Slider
         {
             Minimum = 0,
             Maximum = 1,
+            Width = 160,
             TickFrequency = 0.01,
             IsSnapToTickEnabled = true,
             SmallChange = 0.01,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        slider.SetBinding(RangeBase.ValueProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { Mode = BindingMode.TwoWay });
-        var label = new TextBlock { Text = "Volume", Width = 90, VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(label, Dock.Left);
-        var volumeRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { label, percent, slider } };
-        if (!AppTheme.IsCompact)
+        slider.SetBinding(RangeBase.ValueProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { Mode = BindingMode.TwoWay, Source = _choice });
+        var box = new Border { Child = slider, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
+        box.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
+        var popup = new Popup
         {
-            Children.Add(fileRow);
-            Children.Add(buttons);
-            Children.Add(volumeRow);
-            return;
-        }
-
-        // Compact: what plays (the file and its buttons) on the left, the volume on the right, so the tab is two short rows.
-        caption.Width = 48;
-        label.Width = 56;
-        volumeRow.Margin = new Thickness(0, 4, 0, 0);
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var left = new StackPanel { Margin = new Thickness(0, 0, 12, 0), Children = { fileRow, buttons } };
-        Grid.SetColumn(volumeRow, 1);
-        volumeRow.Margin = new Thickness(12, 4, 0, 0);
-        grid.Children.Add(left);
-        grid.Children.Add(volumeRow);
-        Children.Add(grid);
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+            StaysOpen = false,
+            AllowsTransparency = true,
+            Child = box,
+        };
+        popup.SetBinding(Popup.IsOpenProperty, new Binding(nameof(ToggleButton.IsChecked)) { Source = button, Mode = BindingMode.TwoWay });
+        // Else the click that closes the popup from the button opens it again.
+        popup.Opened += (_, _) => button.IsHitTestVisible = false;
+        popup.Closed += (_, _) => button.IsHitTestVisible = true;
+        return new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { button, popup } };
     }
 
-    private sealed class FileName : IValueConverter
+    private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
-        public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-            value is string path ? Path.GetFileName(path) : "Built-in";
+        if (e.PropertyName == nameof(ISoundChoice.SoundPath))
+        {
+            ShowFile();
+        }
+    }
 
-        public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-            throw new NotSupportedException();
+    private void ShowFile()
+    {
+        _filling = true;
+        var path = _choice.SoundPath;
+        _custom.Content = path is null ? null : new TextBlock { Text = Path.GetFileName(path), TextTrimming = TextTrimming.CharacterEllipsis };
+        _custom.ToolTip = path;
+        _custom.Visibility = path is null ? Visibility.Collapsed : Visibility.Visible;
+        _file.SelectedItem = path is null ? _builtIn : _custom;
+        _file.ToolTip = path;
+        _filling = false;
+    }
+
+    private void OnFilePicked(object sender, SelectionChangedEventArgs e)
+    {
+        e.Handled = true; // not for the page around it
+        if (_filling)
+        {
+            return;
+        }
+        if (_file.SelectedItem == _builtIn)
+        {
+            _choice.SoundPath = null;
+        }
+        else if (_file.SelectedItem == _chooseItem && !_file.IsDropDownOpen)
+        {
+            // Picked in a closed or closing list: ask once it has settled.
+            Dispatcher.BeginInvoke(ChooseFile);
+        }
+    }
+
+    private void OnFileClosed(object? sender, EventArgs e)
+    {
+        if (_file.SelectedItem == _chooseItem)
+        {
+            Dispatcher.BeginInvoke(ChooseFile);
+        }
+    }
+
+    private void ChooseFile()
+    {
+        if (_file.SelectedItem != _chooseItem)
+        {
+            return; // already asked
+        }
+        ShowFile();
+        if (_pickFile() is { } path)
+        {
+            _choice.SoundPath = path;
+            ShowFile();
+        }
+    }
+
+    private static string? PickFile()
+    {
+        var dialog = new OpenFileDialog { Filter = "Sound files (*.wav;*.mp3)|*.wav;*.mp3|All files|*.*", Title = "Choose an alert sound" };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    private void OnFileWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (_file.IsDropDownOpen || VisualTreeHelper.GetParent(_file) is not UIElement parent)
+        {
+            return;
+        }
+        e.Handled = true;
+        parent.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
     }
 }
 

@@ -77,7 +77,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public IDefaultsSnapshot? SnapshotDefaults() => _snapshot?.Invoke();
 
-    public object? CreateSoundOptions(ISoundChoice choice) => new SoundOptionsView(choice, Sound);
+    public object? CreateSoundOptions(ISoundChoice choice, string name) => new SoundOptionsView(choice, Sound, name);
 
     public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
 

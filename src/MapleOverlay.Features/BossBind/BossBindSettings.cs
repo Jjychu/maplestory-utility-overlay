@@ -378,7 +378,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         Raise(nameof(WarnSeconds));
     }
 
-    private sealed class TickChoice : ISoundChoice
+    private sealed class TickChoice : ISwitchedSoundChoice
     {
         private readonly BossBindSettings _settings;
 
@@ -387,7 +387,11 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
             _settings = settings;
             settings.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(TickSoundPath))
+                if (e.PropertyName == nameof(TickSound))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISwitchedSoundChoice.On)));
+                }
+                else if (e.PropertyName == nameof(TickSoundPath))
                 {
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundPath)));
                 }
@@ -401,6 +405,12 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public bool IsTick => true;
+
+        public bool On
+        {
+            get => _settings.TickSound;
+            set => _settings.TickSound = value;
+        }
 
         public string? SoundPath
         {
