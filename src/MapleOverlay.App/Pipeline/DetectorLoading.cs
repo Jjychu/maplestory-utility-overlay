@@ -7,6 +7,7 @@ using MapleOverlay.Core.Detection;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
+using MapleOverlay.Vision.Charges;
 using MapleOverlay.Vision.Quickslot;
 using CalibrationRect = MapleOverlay.Calibration.PixelRect;
 
@@ -61,7 +62,7 @@ internal static class DetectorFactory
     /// </summary>
     public static BuffBarDetector? CreateBuffBar(
         CalibrationProfile profile, BuffBarDetectorOptions? options = null, CountdownIcons? countdowns = null, ReadRate? rate = null,
-        DetectionRates? rates = null)
+        DetectionRates? rates = null, CountdownIcons? counts = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         options ??= LiveBuffBarOptions with
@@ -75,11 +76,13 @@ internal static class DetectorFactory
         }
         BuffSearchRegion? favorites = profile.TryGetRegion(KnownRegions.BuffFavorites, out var fav) ? ToRegion(fav) : null;
         countdowns ??= CountdownIcons.None;
+        counts ??= CountdownIcons.None;
         var templates = profile.Templates
             .Where(t => countdowns.Watched.Contains(t.Id) || !countdowns.Owned(t.Id))
+            .Where(t => counts.Watched.Contains(t.Id) || !counts.Owned(t.Id))
             .Select(t => BuffIconTemplate.FromBgra(
                 t.Id, t.SearchRegionIds, t.Image.Width, t.Image.Height, t.Image.Pixels.Span,
-                hasCountdown: countdowns.Watched.Contains(t.Id)));
+                hasCountdown: countdowns.Watched.Contains(t.Id), hasCount: counts.Watched.Contains(t.Id)));
         return new BuffBarDetector(
             profile.Key.ClientSize.Width, profile.Key.ClientSize.Height, ToRegion(bar), favorites, templates, options);
     }
@@ -207,6 +210,23 @@ internal static class DetectorFactory
         }
     }
 
+    /// <summary>The grid cells of the watched quickslot counts; a slot the bar doesn't have is left out.</summary>
+    public static IEnumerable<(string Id, QuickslotBox Box)> ChargeCells(
+        QuickslotGrid grid, PixelSize client, IReadOnlyList<ChargeWatch> charges)
+    {
+        foreach (var charge in charges)
+        {
+            if (charge.Slot is { } slot && slot.Row is >= 0 and < UiLayout.QuickslotRows && slot.Column >= 0 && slot.Column < grid.Columns)
+            {
+                var rect = grid.Cell(slot.Row, slot.Column);
+                if (rect.FitsInside(client))
+                {
+                    yield return (charge.Id, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height));
+                }
+            }
+        }
+    }
+
     /// <summary>The quickslot ready-flash detector for <paramref name="profile"/>, or null when it watches no cell.</summary>
     public static QuickslotReadyFlashDetector? CreateQuickslot(CalibrationProfile profile, QuickslotThresholds? thresholds = null)
     {
@@ -297,7 +317,8 @@ internal sealed class ProfileDetectorLoader(
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
     BossFightTracker? bossFight = null, Action<string>? weakMatch = null, QuickslotBarTracker? quickslotBar = null,
-    DetectionRates? rates = null) : IDetectorLoader
+    DetectionRates? rates = null, Func<IReadOnlyList<ChargeWatch>>? charges = null,
+    Func<string, bool>? ownsChargeIcon = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -311,7 +332,11 @@ internal sealed class ProfileDetectorLoader(
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))
                 .ToList();
             var detectors = new List<IDetector>();
-            if (profile is not null && DetectorFactory.CreateBuffBar(profile, countdowns: countdowns?.Invoke(), rate: rates?.For(DetectorFamily.BuffBar), rates: rates) is { } buffBar)
+            var charged = charges?.Invoke() ?? [];
+            var buffCounts = new CountdownIcons(
+                charged.Where(c => c.Slot is null).Select(c => c.Id).ToHashSet(StringComparer.Ordinal),
+                ownsChargeIcon ?? (_ => false));
+            if (profile is not null && DetectorFactory.CreateBuffBar(profile, countdowns: countdowns?.Invoke(), rate: rates?.For(DetectorFamily.BuffBar), rates: rates, counts: buffCounts) is { } buffBar)
             {
                 detectors.Add(buffBar);
                 if (weakMatch is not null && completed!.Scaled.Count > 0)
@@ -349,6 +374,12 @@ internal sealed class ProfileDetectorLoader(
             if (config.Cells.Count > 0)
             {
                 detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config), barDetector, bossFight, rates?.For(DetectorFamily.Quickslots)));
+            }
+
+            var chargeCells = barGrid is null ? [] : DetectorFactory.ChargeCells(barGrid, clientSize, charged).ToList();
+            if (chargeCells.Count > 0)
+            {
+                detectors.Add(new ChargeSlotDetector(clientSize.Width, clientSize.Height, chargeCells, barDetector));
             }
 
             if (bossFight is not null && detectors.Count > 0)

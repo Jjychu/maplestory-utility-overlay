@@ -13,6 +13,7 @@ internal static class PageIcons
         ["Summon Notifier"] = "\uE716",
         ["Fatal Tracker"] = "\uE916",
         ["Boss Bind"] = "\uE71B",
+        ["Charge Tracker"] = "\uE8EF",
         ["General"] = "\uE713",
         ["Banners"] = "\uE7C1",
         ["Boss fights"] = "\uE7BA",

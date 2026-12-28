@@ -135,7 +135,7 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
             label.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
             label.BorderThickness = new Thickness(1);
             label.CornerRadius = new CornerRadius(4);
-            var button = new Button { Content = "\u00d7", ToolTip = "Remove", Margin = new Thickness(0) };
+            var button = new Button { Content = "\u00d7", ToolTip = "Delete", Margin = new Thickness(0) };
             button.SetResourceReference(StyleProperty, "Plain");
             button.Click += (_, _) => remove();
             list.Children.Add(new StackPanel

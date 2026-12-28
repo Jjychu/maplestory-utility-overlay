@@ -28,13 +28,16 @@ public class FocusGatedGameWindowTrackerTests
 
         public bool Editing { get; set; }
 
+        public bool SettingsInFront { get; set; }
+
         public FocusGatedGameWindowTracker Gate { get; }
 
         public List<GameWindowState> Seen { get; } = [];
 
         public Harness()
         {
-            Gate = new FocusGatedGameWindowTracker(Inner, Foreground, OwnPid, () => Hide, () => Editing, startTimer: false);
+            Gate = new FocusGatedGameWindowTracker(Inner, Foreground, OwnPid, () => Hide, () => Editing, () => SettingsInFront,
+                startTimer: false);
             Gate.Changed += (_, s) => Seen.Add(s);
         }
     }
@@ -83,7 +86,7 @@ public class FocusGatedGameWindowTrackerTests
     }
 
     [Fact]
-    public void Stays_visible_while_this_apps_window_has_focus()
+    public void Stays_visible_while_this_apps_other_windows_have_focus()
     {
         var h = new Harness();
 
@@ -92,6 +95,26 @@ public class FocusGatedGameWindowTrackerTests
 
         Assert.Equal(Game, h.Gate.State);
         Assert.Empty(h.Seen);
+    }
+
+    [Fact]
+    public void Hides_while_the_settings_window_has_focus_and_through_its_dialogs()
+    {
+        var h = new Harness();
+
+        h.Foreground.Pid = OwnPid;
+        h.SettingsInFront = true;
+        h.Gate.Reevaluate();
+        Assert.Equal(GameWindowState.NotFound, h.Gate.State);
+        Assert.True(h.Gate.IsGameFocused); // alerts are not affected
+
+        h.SettingsInFront = false; // a dialog opened from settings
+        h.Gate.Reevaluate();
+        Assert.Equal(GameWindowState.NotFound, h.Gate.State);
+
+        h.Foreground.Pid = GamePid;
+        h.Gate.Reevaluate();
+        Assert.Equal(Game, h.Gate.State);
     }
 
     [Fact]

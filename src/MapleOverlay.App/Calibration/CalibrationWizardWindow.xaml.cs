@@ -968,12 +968,15 @@ internal sealed partial class CalibrationWizardWindow : Window
     {
         Checklist.Children.Clear();
         ReviewList.Children.Clear();
-        for (var i = 0; i < session.Steps.Count; i++)
+        var all = Enumerable.Range(0, session.Steps.Count).ToList();
+        AddGroup("Areas", all.Where(i => session.Steps[i].Kind == CalibrationStepKind.Region).ToList()); // optional ones too
+        AddGroup("Icons", all.Where(i => !session.Steps[i].IsOptional && session.Steps[i].Kind == CalibrationStepKind.Icon).ToList());
+        AddGroup("Optional", all.Where(i => session.Steps[i].IsOptional && session.Steps[i].Kind == CalibrationStepKind.Icon).ToList());
+        if (session.IsReview)
         {
-            Checklist.Children.Add(ChecklistItem(session, i, chip: true));
-            if (session.IsReview)
+            foreach (var i in all)
             {
-                ReviewList.Children.Add(ChecklistItem(session, i, chip: false));
+                ReviewList.Children.Add(ChecklistItem(session, i, inMenu: false));
             }
         }
         // Not among the chips: with many items it would be pushed out of view.
@@ -984,10 +987,71 @@ internal sealed partial class CalibrationWizardWindow : Window
             review.IsEnabled = session.CanSave && !IsRecording;
         }
         ReviewHost.Content = review;
+
+        void AddGroup(string name, IReadOnlyList<int> steps)
+        {
+            if (steps.Count > 0)
+            {
+                AddChip(session, name, steps);
+            }
+        }
     }
 
-    /// <summary>One item of the checklist: a chip along the top, or a row of the review. Its word says where it stands.</summary>
-    private System.Windows.Controls.Button ChecklistItem(CalibrationSession session, int i, bool chip)
+    /// <summary>One group of the checklist: a chip saying how far it is, which opens the group's items.</summary>
+    private void AddChip(CalibrationSession session, string name, IReadOnlyList<int> steps)
+    {
+        var done = steps.Count(i => session.BoxAt(i) is not null || session.KeepsSaved(i) || session.IsScaled(i));
+        // An optional item left out doesn't hold a group back.
+        bool Done(int i) => session.BoxAt(i) is not null || session.KeepsSaved(i) || session.IsScaled(i);
+        var colour = steps.All(i => session.Steps[i].IsOptional) && done < steps.Count ? "Theme.Muted"
+            : steps.All(i => session.Steps[i].IsOptional || Done(i)) ? "Theme.Ok" : "Theme.Warn";
+        var dot = new System.Windows.Shapes.Ellipse
+        {
+            Width = 8, Height = 8, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+        };
+        dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, colour);
+        var label = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+        label.Children.Add(dot);
+        label.Children.Add(new System.Windows.Controls.TextBlock { Text = $"{name} {done}/{steps.Count}  ▾" });
+
+        var chip = new System.Windows.Controls.Button
+        {
+            Content = label, IsEnabled = !IsRecording, Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(10, 3, 10, 3),
+            BorderThickness = new Thickness(1),
+        };
+        chip.SetResourceReference(StyleProperty, "Plain");
+        chip.SetResourceReference(BorderBrushProperty, steps.Contains(session.CurrentIndex) ? "Theme.AccentLine" : "Theme.Line");
+
+        var items = new System.Windows.Controls.StackPanel { MinWidth = 220, MaxWidth = 340 };
+        var scroller = new System.Windows.Controls.ScrollViewer
+        {
+            Content = items, MaxHeight = 320, VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+        };
+        var box = new System.Windows.Controls.Border
+        {
+            Child = scroller, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4),
+        };
+        box.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Theme.Card");
+        box.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "Theme.Control");
+        box.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
+        var menu = new System.Windows.Controls.Primitives.Popup
+        {
+            Child = box, PlacementTarget = chip, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            StaysOpen = false, AllowsTransparency = true,
+        };
+        foreach (var i in steps)
+        {
+            var item = ChecklistItem(session, i, inMenu: true);
+            item.Click += (_, _) => menu.IsOpen = false;
+            items.Children.Add(item);
+        }
+        chip.Click += (_, _) => menu.IsOpen = true;
+        Checklist.Children.Add(chip);
+        Checklist.Children.Add(menu);
+    }
+
+    /// <summary>One item of the checklist: a row of a group's dropdown, or of the review. Its word says where it stands.</summary>
+    private System.Windows.Controls.Button ChecklistItem(CalibrationSession session, int i, bool inMenu)
     {
         var step = session.Steps[i];
         var (word, colour) = session.BoxAt(i) is not null ? ("Ready", "Theme.Ok")
@@ -998,34 +1062,32 @@ internal sealed partial class CalibrationWizardWindow : Window
             : ("Missing", "Theme.Warn");
         var status = new System.Windows.Controls.TextBlock
         {
-            Text = word, Margin = new Thickness(chip ? 6 : 8, 0, 0, 0), FontSize = chip ? 11 : 12,
+            Text = word, Margin = new Thickness(8, 0, 0, 0), FontSize = inMenu ? 11 : 12,
             VerticalAlignment = VerticalAlignment.Center,
         };
         status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, colour);
         System.Windows.Controls.DockPanel.SetDock(status, System.Windows.Controls.Dock.Right);
+        var dot = new System.Windows.Shapes.Ellipse
+        {
+            Width = 8, Height = 8, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+        };
+        dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, colour);
+        System.Windows.Controls.DockPanel.SetDock(dot, System.Windows.Controls.Dock.Left);
         var row = new System.Windows.Controls.DockPanel
         {
             Children =
             {
                 status,
+                dot,
                 new System.Windows.Controls.TextBlock { Text = step.Title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
             },
         };
         var item = ChecklistButton(session, i, row, "Plain");
-        item.Padding = chip ? new Thickness(8, 2, 8, 2) : new Thickness(7, 2, 7, 2);
-        item.Margin = chip ? new Thickness(0, 0, 4, 4) : new Thickness(0);
-        if (!chip)
-        {
-            item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
-        }
+        item.Padding = new Thickness(7, 3, 7, 3);
+        item.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
         item.ToolTip = session.IsScaled(i) && _scaledFrom.TryGetValue(step.Id, out var scaledFrom)
             ? $"{step.Title}: scaled from your {Describe(scaledFrom.From)} calibration. Click to box it here for an exact match."
             : step.Title;
-        if (chip)
-        {
-            item.BorderThickness = new Thickness(1);
-            item.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "Theme.Line");
-        }
         if (i == session.CurrentIndex)
         {
             item.SetResourceReference(BackgroundProperty, "Theme.AccentSoft");

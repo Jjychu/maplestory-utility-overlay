@@ -174,7 +174,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             window.Refresh();
             Assert.Equal(["Buff bar: Ready", "Fatal: Missing"], Rows(checklist));
 
-            checklist.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Items(checklist).First().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
             Assert.Equal(0, session.CurrentIndex);
         });
@@ -254,7 +254,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             window.Refresh();
 
             Assert.Equal(["Buff bar: Ready", "Fatal: Scaled"], Rows(checklist));
-            var item = checklist.Children.OfType<Button>().ElementAt(1);
+            var item = Items(checklist).ElementAt(1);
             Assert.Contains("scaled from your 640x360", (string)item.ToolTip);
 
             item.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); // go to the icon's own step
@@ -267,7 +267,11 @@ public sealed class CalibrationWizardWindowTests : IDisposable
         });
     }
 
-    private static List<string> Rows(Panel checklist) => checklist.Children.OfType<Button>()
+    /// <summary>The items of every group's dropdown, in order.</summary>
+    private static IEnumerable<Button> Items(Panel checklist) => checklist.Children.OfType<System.Windows.Controls.Primitives.Popup>()
+        .SelectMany(p => ((Panel)((ScrollViewer)((Border)p.Child).Child).Content).Children.OfType<Button>());
+
+    private static List<string> Rows(Panel checklist) => Items(checklist)
         .Select(b => b.Content is DockPanel row
             ? string.Join(": ", row.Children.OfType<TextBlock>().Reverse().Select(t => t.Text))
             : (string)b.Content)

@@ -187,9 +187,11 @@ public sealed class BossBindSettingsView : UserControl
         var screenPage = new StackPanel { Children = { _glowOff, _glowHost } };
 
         // Top to bottom: the times, the countdown, the banner, the sounds. The tick has its own box, so the sound's doesn't grey it.
-        var banner = new BannerActions();
-        banner.EditLayout += (_, _) => _context?.Actions.EditLayout();
-        banner.Defaults += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
+        var banner = new Button
+        {
+            Content = "Banner defaults", HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Open the Banners page (under App): how banners look and behave",
+        };
+        banner.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
         var alertsPage = new StackPanel
         {
             Children =

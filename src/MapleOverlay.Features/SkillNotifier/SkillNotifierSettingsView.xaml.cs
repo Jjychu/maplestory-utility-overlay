@@ -472,10 +472,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             {
                 remove.ToolTip = "Lets go of its slot and turns it off. Its other settings stay for when you pick it again.";
             }
-            if (LogicalTreeHelper.FindLogicalNode(detail, "BannerButtons") is BannerActions banner)
-            {
-                banner.EditToolTip = "Edit layout: move and resize the burst banner (burst and mini burst share it)";
-            }
         }
         ShowLeads(detail);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepAlertBoxHeight(detail));
@@ -890,12 +886,22 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnDefaultsClick(object sender, RoutedEventArgs e)
     {
+        if (_showingDefaults)
+        {
+            OnBackClick(sender, e); // a second click goes back
+            return;
+        }
         (_showingDefaults, _showingBurst) = (true, false);
         Refresh();
     }
 
     private void OnBurstSetupClick(object sender, RoutedEventArgs e)
     {
+        if (_showingBurst)
+        {
+            OnBackClick(sender, e);
+            return;
+        }
         BurstSetupList.Children.Clear(); // fresh: the character's icons may have changed
         foreach (var mini in new[] { false, true })
         {
@@ -1448,8 +1454,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings);
         }
     }
-
-    private void OnEditBannerClick(object sender, RoutedEventArgs e) => _actions.EditLayout();
 
     private void OnColorHostLoaded(object sender, RoutedEventArgs e)
     {

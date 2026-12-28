@@ -278,9 +278,9 @@ public class RedesignedQuickMenuTests
         var entries = Build();
 
         Assert.Equal(
-            ["Main", "Detection", "Fatal Tracker", "Skill Notifier", "Summon Notifier", "Boss Bind", "Edit layout", "Open MapleOverlay", "Calibrate"],
+            ["Main", "Detection", "Fatal Tracker", "Skill Notifier", "Summon Notifier", "Boss Bind", "Charge Tracker", "Edit layout", "Open MapleOverlay", "Calibrate"],
             entries.Select(e => e.Text));
-        Assert.Equal([true, true, true, true, true], entries.Where(e => e.Group == QuickMenuContents.Toggles).Select(e => e.IsSwitch));
+        Assert.Equal([true, true, true, true, true, true], entries.Where(e => e.Group == QuickMenuContents.Toggles).Select(e => e.IsSwitch));
         Assert.False(entries.Single(e => e.Text == "Edit layout").IsSwitch);
         Assert.All(entries.Where(e => e.IsSwitch), e => Assert.True(e.KeepsOpen)); // toggling leaves the menu up
         Assert.False(entries[0].KeepsOpen);

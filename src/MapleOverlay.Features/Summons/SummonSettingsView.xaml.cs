@@ -553,12 +553,6 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    private void OnMoveBannerClick(object sender, RoutedEventArgs e)
-    {
-        MoreMenu.IsOpen = false;
-        _actions.EditLayout();
-    }
-
     private void OnRemoveClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: Summon summon })

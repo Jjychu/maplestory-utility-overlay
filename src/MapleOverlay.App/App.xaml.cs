@@ -91,7 +91,8 @@ public partial class App : Application
         Settings = new SettingsStore(SettingsStore.DefaultPath, clock);
         // Before any window is made.
         var appearance = Settings.Global(AppearanceSettings.SectionKey).Get<AppearanceSettings>();
-        AppTheme.Apply(AppTheme.Parse(appearance.Theme), appearance.AccentColor, AppTheme.ParseStyle(appearance.Style));
+        AppTheme.Apply(
+            AppTheme.Parse(appearance.Theme), appearance.AccentColor, AppTheme.ParseStyle(appearance.Style), appearance.BorderlessPages);
 
         // Before anything starts, so the copy that is about to quit never captures or takes the hotkey.
         _elevation = new Win32Elevation();
@@ -131,6 +132,11 @@ public partial class App : Application
                 .SelectMany(w => w.CountdownIconIds)
                 .ToHashSet(StringComparer.Ordinal),
             id => countdownWatchers.Any(w => w.OwnsIcon(id)));
+        var chargeWatchers = _modules.Modules.OfType<IChargeWatcher>().ToArray();
+        IReadOnlyList<ChargeWatch> Charges() => chargeWatchers
+            .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
+            .SelectMany(w => w.ChargeWatches)
+            .ToList();
         var barSettings = Settings.Global(QuickslotBarSettings.SectionKey);
         Updates.UpdateCheck.Start(Settings.Global(Updates.UpdateCheck.SettingsKey));
 
@@ -142,7 +148,8 @@ public partial class App : Application
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
             () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current,
             weakMatch: OnScaledIconWeak,
-            rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()));
+            rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()),
+            charges: Charges, ownsChargeIcon: id => chargeWatchers.Any(w => w.OwnsChargeIcon(id)));
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
@@ -165,7 +172,8 @@ public partial class App : Application
             new Win32ForegroundWindowReader(),
             Environment.ProcessId,
             () => overlaySettings.Get<OverlaySettings>().HideWhenGameNotFocused,
-            () => _overlay?.IsEditingLayout ?? false);
+            () => _overlay?.IsEditingLayout ?? false,
+            () => _settingsWindow?.IsActive == true);
         HiddenEffects.Use(Settings.Global(HiddenEffects.SectionKey));
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, layout, _overlayGate,
             Settings.Global(ScreenEffectPresets.SectionKey));
@@ -175,7 +183,7 @@ public partial class App : Application
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
-        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId]);
+        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId, Features.Charges.ChargeTrackerModule.ModuleId]);
         _detection = new CharacterDetection(
             _characters, Settings.Global(CharacterDetectSettings.SectionKey), GrabForDetection,
             new CharacterNameReader(new WindowsTextRecognizer()),
@@ -208,7 +216,7 @@ public partial class App : Application
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem, alerts.BossBindBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
             bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions));
-        var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings);
+        var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings, chargeWatchers, Charges);
         _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
         _overlay.ModuleEnabledChanged += (_, _) =>
         {
@@ -263,6 +271,21 @@ public partial class App : Application
         public void EditLayout() => editLayout();
 
         public void Calibrate() => calibrate();
+
+        public ClientRect? BoundsOf(object view)
+        {
+            if (view is not FrameworkElement { IsVisible: true, ActualWidth: > 0 } element
+                || Window.GetWindow(element) is not { } window || PresentationSource.FromVisual(window) is null)
+            {
+                return null;
+            }
+            var origin = window.PointToScreen(new System.Windows.Point());
+            var from = element.PointToScreen(new System.Windows.Point());
+            var to = element.PointToScreen(new System.Windows.Point(element.ActualWidth, element.ActualHeight));
+            return new ClientRect(
+                (int)Math.Round(from.X - origin.X), (int)Math.Round(from.Y - origin.Y),
+                (int)Math.Round(to.X - from.X), (int)Math.Round(to.Y - from.Y));
+        }
     }
 
     /// <summary>
@@ -272,13 +295,15 @@ public partial class App : Application
     /// </summary>
     private Action ReloadWhenCellsChange(
         IReadOnlyList<IQuickslotWatcher> watchers, Func<IReadOnlyList<QuickslotWatch>> watches,
-        IReadOnlyList<IBuffCountdownWatcher> countdownWatchers, Func<CountdownIcons> countdowns, ISettingsSection barSettings)
+        IReadOnlyList<IBuffCountdownWatcher> countdownWatchers, Func<CountdownIcons> countdowns, ISettingsSection barSettings,
+        IReadOnlyList<IChargeWatcher> chargeWatchers, Func<IReadOnlyList<ChargeWatch>> charges)
     {
         var inputs = new DetectorInputs(
             () => $"{barSettings.Get<QuickslotBarSettings>().Setup()}|"
                 + $"{_quickslots!.CurrentUiScale()}|{_quickslots.Cell(new QuickslotSlot(0, 0))}",
             watches,
-            () => countdowns().Watched);
+            () => countdowns().Watched,
+            charges);
         // Rebuilding the detectors reads the calibration from disk, so a run of quick changes (clicking through the
         // quickslots) must cost one rebuild shortly after the last of them, not one for each.
         var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -302,6 +327,10 @@ public partial class App : Application
         foreach (var watcher in countdownWatchers)
         {
             watcher.CountdownIconsChanged += (_, _) => Check();
+        }
+        foreach (var watcher in chargeWatchers)
+        {
+            watcher.ChargeWatchesChanged += (_, _) => Check();
         }
         _quickslots!.Changed += (_, _) => Check();
         return Check;
@@ -1039,6 +1068,7 @@ public partial class App : Application
             _settingsWindow.SetDetectionSource(() => _pipeline?.Controller.IsEnabled ?? true);
             _settingsWindow.SetCharacters(CharacterMenu);
             WindowOrder.Track(_settingsWindow);
+            _settingsWindow.Activated += (_, _) => _overlayGate?.Reevaluate(); // the widgets go at once, not at the next poll
             var window = _settingsWindow;
             window.Closed += (_, _) =>
             {

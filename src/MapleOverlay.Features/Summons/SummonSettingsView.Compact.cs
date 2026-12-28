@@ -53,8 +53,8 @@ public partial class SummonSettingsView
             Padding = new Thickness(10),
             MinHeight = BoxHeight,
         };
-        box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
-        box.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+        box.SetResourceReference(Border.BackgroundProperty, "Theme.CardFill");
+        box.SetResourceReference(Border.BorderBrushProperty, "Theme.CardLine");
         root.Children.Insert(at, box);
     }
 
@@ -94,7 +94,7 @@ public partial class SummonSettingsView
         if (root.Child is StackPanel content
             && LogicalTreeHelper.FindLogicalNode(detail, "UndoSummonButton") is Button undo
             && undo.Parent is WrapPanel bar
-            && bar.Children.OfType<Button>().LastOrDefault(b => Equals(b.Content, "Remove")) is { } remove)
+            && bar.Children.OfType<Button>().LastOrDefault(b => Equals(b.Content, "Delete")) is { } remove)
         {
             bar.Children.Remove(remove);
             content.Children.Remove(bar);

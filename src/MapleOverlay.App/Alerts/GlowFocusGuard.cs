@@ -12,11 +12,13 @@ internal sealed class GlowFocusGuard : IDisposable
 {
     private readonly IGameFocus? _focus;
     private readonly Action _stopAll;
+    private readonly Action? _resume;
 
     /// <param name="stopAll">Stops every running glow with the short cancel fade; called on the UI thread.</param>
-    public GlowFocusGuard(IGameFocus? focus, Action stopAll)
+    public GlowFocusGuard(IGameFocus? focus, Action stopAll, Action? resume = null)
     {
         _focus = focus;
+        _resume = resume;
         _stopAll = stopAll ?? throw new ArgumentNullException(nameof(stopAll));
         if (_focus is not null)
         {
@@ -42,6 +44,10 @@ internal sealed class GlowFocusGuard : IDisposable
         if (!focused)
         {
             _stopAll();
+        }
+        else
+        {
+            _resume?.Invoke();
         }
     }
 }

@@ -20,6 +20,9 @@ internal sealed class AppearanceSettings
     /// <summary>A <see cref="StyleKind"/> name; anything unknown is Normal.</summary>
     public string Style { get; set; } = nameof(StyleKind.Normal);
 
+    /// <summary>No boxes around groups of options on settings pages.</summary>
+    public bool BorderlessPages { get; set; }
+
     public List<string> RecentColors { get; set; } = [];
 }
 
@@ -58,7 +61,7 @@ internal sealed class AppearanceSettingsView : StackPanel
             }
             saved.Style = kind.ToString();
             settings.Set(saved);
-            AppTheme.Apply(AppTheme.Parse(saved.Theme), saved.AccentColor, kind);
+            AppTheme.Apply(AppTheme.Parse(saved.Theme), saved.AccentColor, kind, saved.BorderlessPages);
             themeChanged?.Invoke();
         };
 
@@ -82,17 +85,34 @@ internal sealed class AppearanceSettingsView : StackPanel
             }
             saved.Theme = kind.ToString();
             settings.Set(saved);
-            AppTheme.Apply(kind, saved.AccentColor, AppTheme.ParseStyle(saved.Style));
+            AppTheme.Apply(kind, saved.AccentColor, AppTheme.ParseStyle(saved.Style), saved.BorderlessPages);
             themeChanged?.Invoke();
         };
         Children.Add(SettingsUi.Row(new TextBlock { Text = "UI style", VerticalAlignment = System.Windows.VerticalAlignment.Center }, StyleBox));
         Children.Add(SettingsUi.Row(new TextBlock { Text = "UI theme", VerticalAlignment = System.Windows.VerticalAlignment.Center }, ThemeBox));
+        BorderlessBox = new CheckBox
+        {
+            Content = "Borderless pages", IsChecked = settings.Get<AppearanceSettings>().BorderlessPages,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Margin = new System.Windows.Thickness(0, 4, 0, 0),
+            ToolTip = "No boxes around the options on settings pages",
+        };
+        BorderlessBox.SetResourceReference(System.Windows.FrameworkElement.StyleProperty, "Switch");
+        BorderlessBox.Click += (_, _) =>
+        {
+            var saved = settings.Get<AppearanceSettings>();
+            saved.BorderlessPages = BorderlessBox.IsChecked == true;
+            settings.Set(saved);
+            AppTheme.Apply(AppTheme.Parse(saved.Theme), saved.AccentColor, AppTheme.ParseStyle(saved.Style), saved.BorderlessPages);
+        };
+        Children.Add(BorderlessBox);
         Children.Add(new ColorOptionsView(Choice, Choice, presets: Presets) { Margin = new System.Windows.Thickness(0, 6, 0, 0) });
     }
 
     internal ComboBox StyleBox { get; }
 
     internal ComboBox ThemeBox { get; }
+
+    internal CheckBox BorderlessBox { get; }
 
     internal AccentChoice Choice { get; }
 
