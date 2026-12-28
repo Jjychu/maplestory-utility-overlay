@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Core;
 
 namespace MapleOverlay.Features.SkillNotifier;
@@ -85,17 +86,13 @@ internal sealed class BurstOptionsView : StackPanel
         _iconRow.Children.Add(_lasts);
         Children.Add(_iconRow);
 
-        var seconds = new TextBlock { Width = 46, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        seconds.SetBinding(TextBlock.TextProperty, new Binding(nameof(BurstSettings.Seconds)) { Source = burst, StringFormat = "{0} s" });
-        DockPanel.SetDock(seconds, Dock.Right);
-        _timeRow.Children.Add(seconds);
-        var slider = new Slider
+        var time = new NumberBox
         {
-            Minimum = BurstSettings.MinSeconds, Maximum = BurstSettings.MaxSeconds, TickFrequency = 1,
-            IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
+            Maximum = BurstSettings.MaxSeconds, Minimum = BurstSettings.MinSeconds, Unit = " s", NumberFormat = "0", Label = "Lasts",
         };
-        slider.SetBinding(RangeBase.ValueProperty, new Binding(nameof(BurstSettings.Seconds)) { Source = burst, Mode = BindingMode.TwoWay });
-        _timeRow.Children.Add(slider);
+        System.Windows.Automation.AutomationProperties.SetName(time, $"{title} lasts");
+        time.SetBinding(RangeBase.ValueProperty, new Binding(nameof(BurstSettings.Seconds)) { Source = burst, Mode = BindingMode.TwoWay });
+        _timeRow.Children.Add(time);
         Children.Add(_timeRow);
 
         if (compact)

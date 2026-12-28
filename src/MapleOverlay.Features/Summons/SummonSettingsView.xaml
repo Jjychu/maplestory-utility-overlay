@@ -147,10 +147,7 @@
                                         <DockPanel Margin="0,6,0,0"
                                                Visibility="{Binding RepeatUntilRecast, Converter={StaticResource Visible}}">
                                         <TextBlock Text="Every" Width="64" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=MRepeatSeconds1, StringFormat='{}{0} s'}" />
-                                        <Slider x:Name="MRepeatSeconds1" Minimum="3" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
-                                                LargeChange="5" Value="{Binding RepeatSeconds, Delay=250}" VerticalAlignment="Center" />
+                                        <common:NumberBox x:Name="MRepeatSeconds1" Minimum="3" Maximum="30" SmallChange="1" Unit=" s" Label="Every" AutomationProperties.Name="Every" Value="{Binding RepeatSeconds, Delay=250}" />
                                     </DockPanel>
                                     </StackPanel>
                                     <WrapPanel Margin="0,10,0,0" SizeChanged="OnAlertColumnsSized">
@@ -164,20 +161,7 @@
                                                 <DockPanel Margin="0,0,0,8" IsEnabled="{Binding ShowBanner}"
                                                ToolTip="For this long before it runs out the banner counts down a second at a time. Off: no countdown.">
                                         <TextBlock Text="Countdown" Width="76" VerticalAlignment="Center" />
-                                        <TextBlock DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=MCountdownSeconds1, StringFormat='{}{0} s'}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Value, ElementName=MCountdownSeconds1}" Value="0">
-                                                            <Setter Property="Text" Value="Off" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <Slider x:Name="MCountdownSeconds1" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                Value="{Binding CountdownSeconds, Delay=250}" VerticalAlignment="Center" />
+                                        <common:NumberBox x:Name="MCountdownSeconds1" Minimum="0" Maximum="30" SmallChange="1" Unit=" s" OffAtZero="True" Label="Countdown" AutomationProperties.Name="Countdown" Value="{Binding CountdownSeconds, Delay=250}" />
                                     </DockPanel>
                                                 <Button x:Name="EditBannerButton" Content="Edit layout" HorizontalAlignment="Left" Margin="0"
                                             Click="OnMoveBannerClick" ToolTip="Move and resize the summon banner (all summons share it)" />
@@ -236,10 +220,7 @@
                                                         Visibility="{Binding GlowWhenReady, Converter={StaticResource Not}, ConverterParameter=Visibility}">
                                                 <DockPanel Margin="0,0,0,2" ToolTip="The glow stays until you recast the summon, but stops after this long at the latest (in case that wasn't seen).">
                                                     <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
-                                                    <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Text="{Binding Value, ElementName=MGlowSeconds1, StringFormat='{}{0} s'}" />
-                                                    <Slider x:Name="MGlowSeconds1" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
-                                                            LargeChange="5" Value="{Binding GlowSeconds, Delay=250}" VerticalAlignment="Center" />
+                                                    <common:NumberBox x:Name="MGlowSeconds1" Minimum="1" Maximum="60" SmallChange="1" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" />
                                                 </DockPanel>
                                                 <TextBlock Text="Recasting always ends it." Margin="90,0,0,6" Style="{StaticResource Muted}" />
                                             </StackPanel>
@@ -247,10 +228,7 @@
                                                         Visibility="{Binding GlowWhenReady, Converter={StaticResource Visible}}">
                                                 <DockPanel Margin="0,0,0,2" ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case that wasn't seen).">
                                                     <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
-                                                    <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                               Text="{Binding Value, ElementName=MGlowSeconds2, StringFormat='{}{0} s'}" />
-                                                    <Slider x:Name="MGlowSeconds2" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1"
-                                                            LargeChange="5" Value="{Binding GlowSeconds, Delay=250}" VerticalAlignment="Center" />
+                                                    <common:NumberBox x:Name="MGlowSeconds2" Minimum="1" Maximum="60" SmallChange="1" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" />
                                                 </DockPanel>
                                                 <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{StaticResource Muted}" />
                                             </StackPanel>
@@ -276,24 +254,15 @@
                                             <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
                                             <DockPanel Margin="0,0,0,6" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
                                                 <TextBlock Text="Speed" Width="64" VerticalAlignment="Center" />
-                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                           Text="{Binding Value, ElementName=MGlowSpeed, StringFormat='{}{0}%'}" />
-                                                <Slider x:Name="MGlowSpeed" Minimum="25" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5"
-                                                        LargeChange="25" Value="{Binding GlowSpeedPercent, Delay=250}" VerticalAlignment="Center" />
+                                                <common:NumberBox x:Name="MGlowSpeed" Minimum="25" Maximum="300" SmallChange="5" Unit="%" Label="Speed" AutomationProperties.Name="Speed" Value="{Binding GlowSpeedPercent, Delay=250}" />
                                             </DockPanel>
                                             <DockPanel Margin="0,0,0,6">
                                                 <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
-                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                           Text="{Binding Value, ElementName=MGlowIntensity, StringFormat=P0}" />
-                                                <Slider x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                                        Value="{Binding GlowIntensity, Delay=250}" VerticalAlignment="Center" />
+                                                <common:NumberBox x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" SmallChange="0.05" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" />
                                             </DockPanel>
                                             <DockPanel Margin="0,0,0,6" ToolTip="How long the glow takes to fade out when you recast the summon or use the skill">
                                                 <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
-                                                <TextBlock DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center"
-                                                           Text="{Binding Value, ElementName=MGlowStopFade, StringFormat='{}{0} ms'}" />
-                                                <Slider x:Name="MGlowStopFade" Minimum="0" Maximum="1000" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                        Value="{Binding GlowStopFadeMilliseconds, Delay=250}" VerticalAlignment="Center" />
+                                                <common:NumberBox x:Name="MGlowStopFade" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" />
                                             </DockPanel>
                                         </StackPanel>
                                     </StackPanel>

@@ -32,6 +32,8 @@ public partial class NumberBox : RangeBase
 
     public static readonly DependencyProperty DisplayScaleProperty = Register(nameof(DisplayScale), 1d);
 
+    public static readonly DependencyProperty DisplayOffsetProperty = Register(nameof(DisplayOffset), 0d);
+
     public static readonly DependencyProperty OffAtZeroProperty = Register(nameof(OffAtZero), false);
 
     public static readonly DependencyProperty IsDirectionReversedProperty = Register(nameof(IsDirectionReversed), false);
@@ -43,7 +45,8 @@ public partial class NumberBox : RangeBase
     private static readonly ControlTemplate BoxTemplate = (ControlTemplate)XamlReader.Parse("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-            <Border x:Name="PART_Box" Background="{DynamicResource Theme.Control}" CornerRadius="6" Padding="8,2,8,3" SnapsToDevicePixels="True">
+            <Border x:Name="PART_Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="7,1,7,2" SnapsToDevicePixels="True">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <ContentPresenter x:Name="PART_Icon" VerticalAlignment="Center" />
                     <Grid x:Name="PART_Texts">
@@ -54,6 +57,9 @@ public partial class NumberBox : RangeBase
                 </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="PART_Box" Property="BorderBrush" Value="{DynamicResource Theme.Muted}" />
+                </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter TargetName="PART_Box" Property="Opacity" Value="0.5" />
                 </Trigger>
@@ -83,6 +89,9 @@ public partial class NumberBox : RangeBase
     public NumberBox()
     {
         Template = BoxTemplate;
+        BorderThickness = new Thickness(1);
+        SetResourceReference(BackgroundProperty, "Theme.Bg");
+        SetResourceReference(BorderBrushProperty, "Theme.Control");
         SmallChange = 1;
         MinWidth = 40;
         HorizontalAlignment = HorizontalAlignment.Left;
@@ -119,6 +128,13 @@ public partial class NumberBox : RangeBase
     {
         get => (double)GetValue(DisplayScaleProperty);
         set => SetValue(DisplayScaleProperty, value);
+    }
+
+    /// <summary>Added to the shown number: 1 for a position counted from 0 and shown from 1.</summary>
+    public double DisplayOffset
+    {
+        get => (double)GetValue(DisplayOffsetProperty);
+        set => SetValue(DisplayOffsetProperty, value);
     }
 
     /// <summary>Zero shows as "Off", and "off" can be typed.</summary>
@@ -224,7 +240,7 @@ public partial class NumberBox : RangeBase
         var digits = match.Groups[1].Value.Replace(',', '.');
         if (double.TryParse(digits, NumberStyles.Float, CultureInfo.InvariantCulture, out var shown) && double.IsFinite(shown))
         {
-            SetCurrentValue(ValueProperty, Snap(shown / DisplayScale));
+            SetCurrentValue(ValueProperty, Snap((shown - DisplayOffset) / DisplayScale));
         }
     }
 
@@ -333,7 +349,7 @@ public partial class NumberBox : RangeBase
 
     private string Format(double value) =>
         _describe?.Invoke(value)
-        ?? (OffAtZero && value == 0 ? "Off" : (value * DisplayScale).ToString(NumberFormat, CultureInfo.InvariantCulture) + Unit);
+        ?? (OffAtZero && value == 0 ? "Off" : ((value * DisplayScale) + DisplayOffset).ToString(NumberFormat, CultureInfo.InvariantCulture) + Unit);
 
     private void StepBy(double sign) => SetCurrentValue(ValueProperty, Snap(Value + (sign * SmallChange)));
 
@@ -441,7 +457,7 @@ public partial class NumberBox : RangeBase
         var match = Number().Match(shown);
         bar.Editor.Text = match.Success ? match.Groups[1].Value : shown;
         bar.Editor.Visibility = Visibility.Visible;
-        bar.Words.Visibility = Visibility.Hidden;
+        bar.Words.Visibility = bar.Over.Visibility = Visibility.Hidden;
         bar.Editor.UpdateLayout();
         bar.Editor.Focus();
         bar.Editor.SelectAll();
@@ -456,7 +472,7 @@ public partial class NumberBox : RangeBase
         var typed = bar.Editor.Text;
         var hadFocus = bar.Editor.IsKeyboardFocusWithin;
         bar.Editor.Visibility = Visibility.Collapsed;
-        bar.Words.Visibility = Visibility.Visible;
+        bar.Words.Visibility = bar.Over.Visibility = Visibility.Visible;
         if (hadFocus)
         {
             Focus();
@@ -521,11 +537,14 @@ public partial class NumberBox : RangeBase
         private readonly NumberBox _box;
         private readonly UIElement _root;
         private readonly Canvas _canvas = new();
-        private readonly Border _fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Opacity = 0.45 };
+        private readonly Border _fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5) };
         private readonly Border _tag = new() { CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 0, 6, 1), BorderThickness = new Thickness(1), IsHitTestVisible = false };
         private readonly TextBlock _tagText = new() { FontSize = 11 };
         private readonly TextBlock _text = new() { VerticalAlignment = VerticalAlignment.Center };
         private readonly ContentControl _icon = new() { Focusable = false, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock _overText = new() { VerticalAlignment = VerticalAlignment.Center };
+        private readonly System.Windows.Shapes.Rectangle _overIcon = new() { VerticalAlignment = VerticalAlignment.Center };
+        private readonly Grid _over = new() { IsHitTestVisible = false };
         private Rect _at;
         private Rect _window;
 
@@ -558,7 +577,16 @@ public partial class NumberBox : RangeBase
                 MinHeight = 0,
             };
             AutomationProperties.SetName(Editor, TagName(box));
-            Number = new Grid { Background = Brushes.Transparent, Children = { Words, Editor }, Cursor = Cursors.SizeWE };
+            _overText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.AccentText");
+            _overIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Theme.AccentText");
+            _over.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { _overIcon, _overText },
+            });
+            Number = new Grid { Background = Brushes.Transparent, Children = { Words, _over, Editor }, Cursor = Cursors.SizeWE };
 
             _tagText.Text = TagName(box);
             _tagText.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Text");
@@ -588,6 +616,8 @@ public partial class NumberBox : RangeBase
 
         public StackPanel Words { get; }
 
+        public Grid Over => _over;
+
         public TextBox Editor { get; }
 
         public double FillWidth => _fill.Width;
@@ -610,8 +640,17 @@ public partial class NumberBox : RangeBase
 
         public void Show()
         {
-            _text.Text = _box.Text;
-            _icon.Content = _icon.Content ?? Copy(_box.Icon);
+            _text.Text = _overText.Text = _box.Text;
+            if (_icon.Content is null && Copy(_box.Icon) is { } icon)
+            {
+                _icon.Content = icon;
+                if (icon is System.Windows.Shapes.Rectangle picture)
+                {
+                    // The same shape, painted in the text colour of the fill.
+                    (_overIcon.Width, _overIcon.Height, _overIcon.Margin) = (picture.Width, picture.Height, picture.Margin);
+                    _overIcon.OpacityMask = picture.Fill;
+                }
+            }
             var range = _box.Maximum - _box.Minimum;
             var fraction = range > 0 ? (_box.Value - _box.Minimum) / range : 0;
             if (_box.IsDirectionReversed)
@@ -623,6 +662,9 @@ public partial class NumberBox : RangeBase
             {
                 _fill.Width = 0;
             }
+            // Only the part of the second copy that the fill lies under is shown.
+            var from = Canvas.GetLeft(Track) + 1 - Canvas.GetLeft(Number);
+            _over.Clip = double.IsNaN(from) ? Geometry.Empty : new RectangleGeometry(new Rect(from, -2, _fill.Width, Number.Height + 4));
         }
 
         /// <summary>The number goes exactly over the box; the bar is centred on it, shifted in where the window ends.</summary>

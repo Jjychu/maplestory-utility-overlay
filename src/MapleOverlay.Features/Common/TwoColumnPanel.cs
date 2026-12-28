@@ -14,7 +14,7 @@ internal sealed class TwoColumnPanel : Panel
 {
     private const double Gap = 24;
 
-    /// <summary>A child that needs the whole width (a speed slider beside a style, say).</summary>
+    /// <summary>A child that needs the whole width (a style with its speed, say).</summary>
     public static readonly DependencyProperty FullWidthProperty =
         DependencyProperty.RegisterAttached("FullWidth", typeof(bool), typeof(TwoColumnPanel), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
 
@@ -48,18 +48,6 @@ internal sealed class TwoColumnPanel : Panel
             two.Children.Add(row);
         }
         stack.Children.Add(two);
-
-        // A speed slider beside a style or motion is too cramped in half the width: the row wraps (the speed under the style)
-        // and the slider gets a usable length.
-        foreach (var row in two.Children.Cast<UIElement>().ToList())
-        {
-            var cramped = Sliders(row).Where(IsSpeedSlider).ToList();
-            foreach (var slider in cramped)
-            {
-                slider.Width = 120;
-                Wrap(row, slider, two);
-            }
-        }
         return two;
     }
 
@@ -73,8 +61,8 @@ internal sealed class TwoColumnPanel : Panel
         UIElement? Find(Func<DependencyObject, bool> match) =>
             rows.FirstOrDefault(r => match(r) || Descendants(r).Any(match));
         var when = Find(d => d is FrameworkElement { Name: { } n } && n.EndsWith("WhenRow", StringComparison.Ordinal));
-        var strength = Find(d => d is Slider { Name: { } n } && n.Contains("Intensity", StringComparison.Ordinal));
-        var fade = Find(d => d is Slider { Name: { } n } && (n.Contains("StopFade", StringComparison.Ordinal) || n.Contains("FadeMilliseconds", StringComparison.Ordinal)));
+        var strength = Find(d => d is NumberBox { Name: { } n } && n.Contains("Intensity", StringComparison.Ordinal));
+        var fade = Find(d => d is NumberBox { Name: { } n } && (n.Contains("StopFade", StringComparison.Ordinal) || n.Contains("FadeMilliseconds", StringComparison.Ordinal)));
         if (when is null)
         {
             return;
@@ -133,7 +121,6 @@ internal sealed class TwoColumnPanel : Panel
         {
             (i < split ? leftStack : rightStack).Children.Add(rows[i]);
             AlignLabels(rows[i]);
-            WideSpeedRows(rows[i]);
         }
         // The rows that were marked full width go under the others in the right card, behind a thin line.
         if (below.Count > 0)
@@ -193,25 +180,6 @@ internal sealed class TwoColumnPanel : Panel
         return card;
     }
 
-    // A speed slider that wrapped under its style or motion becomes a row of its own: label, slider across the card, value.
-    private static void WideSpeedRows(UIElement row)
-    {
-        foreach (var dock in Descendants(row).OfType<DockPanel>().Where(d => d.Children.OfType<Slider>().Any(IsSpeedSlider)))
-        {
-            dock.Width = 205;
-            dock.Margin = new Thickness(0, 4, 0, 0);
-            foreach (var slider in dock.Children.OfType<Slider>())
-            {
-                slider.Width = double.NaN;
-            }
-            if (dock.Children.OfType<TextBlock>().FirstOrDefault(t => DockPanel.GetDock(t) == Dock.Left) is { } label)
-            {
-                label.Width = LabelWidth;
-                label.Margin = new Thickness(0);
-            }
-        }
-    }
-
     // Every row's label takes the same width, so the controls line up in a column.
     private static void AlignLabels(UIElement row)
     {
@@ -266,91 +234,6 @@ internal sealed class TwoColumnPanel : Panel
         {
             yield return child;
             foreach (var deeper in Descendants(child))
-            {
-                yield return deeper;
-            }
-        }
-    }
-
-    private static bool IsSpeedSlider(Slider slider) =>
-        (!double.IsNaN(slider.Width) && slider.Width <= 70) || slider.Name.Contains("Speed", StringComparison.Ordinal);
-
-    // Turns the rows that hold a speed slider into wrapping rows.
-    private static void Wrap(UIElement row, Slider slider, TwoColumnPanel two)
-    {
-        var immediate = LogicalTreeHelper.GetParent(slider);
-        var chain = new List<DependencyObject>();
-        for (var node = LogicalTreeHelper.GetParent(immediate); node is not null; node = LogicalTreeHelper.GetParent(node))
-        {
-            if (ReferenceEquals(node, two))
-            {
-                break; // never above the panel (the row may already have been replaced by an earlier slider)
-            }
-            chain.Add(node);
-            if (ReferenceEquals(node, row))
-            {
-                break;
-            }
-        }
-        foreach (var node in chain)
-        {
-            if (node is not Panel panel || panel.Parent is not Panel holder)
-            {
-                continue;
-            }
-            var wrappable = node switch
-            {
-                StackPanel { Orientation: Orientation.Horizontal, Style: null } => true,
-                Grid or DockPanel => panel.Children.Count >= 3
-                    && panel.Children.Cast<UIElement>().All(c => DockPanel.GetDock(c) != Dock.Right),
-                _ => false,
-            };
-            if (!wrappable)
-            {
-                continue;
-            }
-            var wrapped = Replace(holder, panel);
-            foreach (var box in wrapped.Children.OfType<ComboBox>())
-            {
-                box.MinWidth = 130; // the column that held its width is gone
-            }
-            if (wrapped.Children.OfType<TextBlock>().FirstOrDefault() is { } label && double.IsNaN(label.Width))
-            {
-                label.Width = 64;
-            }
-        }
-    }
-
-    private static WrapPanel Replace(Panel holder, Panel old)
-    {
-        var wrap = new WrapPanel
-        {
-            Margin = old.Margin,
-            VerticalAlignment = old.VerticalAlignment,
-            HorizontalAlignment = old.HorizontalAlignment,
-            ToolTip = old.ToolTip,
-        };
-        DockPanel.SetDock(wrap, DockPanel.GetDock(old));
-        foreach (UIElement child in old.Children.Cast<UIElement>().ToList())
-        {
-            old.Children.Remove(child);
-            wrap.Children.Add(child);
-        }
-        var at = holder.Children.IndexOf(old);
-        holder.Children.RemoveAt(at);
-        holder.Children.Insert(at, wrap);
-        return wrap;
-    }
-
-    private static IEnumerable<Slider> Sliders(DependencyObject parent)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
-        {
-            if (child is Slider slider)
-            {
-                yield return slider;
-            }
-            foreach (var deeper in Sliders(child))
             {
                 yield return deeper;
             }

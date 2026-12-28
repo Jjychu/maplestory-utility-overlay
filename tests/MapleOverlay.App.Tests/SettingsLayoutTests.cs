@@ -337,7 +337,7 @@ public class SettingsLayoutTests
                 Assert.True(bounds.Right <= NarrowestPage + 0.5, $"{Describe(element)} ends at {bounds.Right:0} of {NarrowestPage}");
                 checkedCount++;
             }
-            if (next is TextBoxBase or ComboBox or Slider or Border { ClipToBounds: true }) // a clipped preview draws past its box
+            if (next is TextBoxBase or ComboBox or Border { ClipToBounds: true }) // a clipped preview draws past its box
             {
                 continue; // their insides scroll or overlap by design
             }

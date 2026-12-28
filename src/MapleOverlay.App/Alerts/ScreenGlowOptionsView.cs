@@ -39,22 +39,16 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly ComboBox _pattern = new() { Width = 134 };
     private readonly System.Collections.ObjectModel.ObservableCollection<PatternChoice> _patterns = [];
     private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Slider _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
+    private readonly NumberBox _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
     private readonly CheckBox _repeat = new() { Content = "Loop", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly Slider _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 5);
-    private readonly Slider _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
-    private readonly Slider _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
-    private readonly Slider _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
-    private readonly TextBlock _barText = Value(40);
-    private readonly Slider _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 5);
-    private readonly TextBlock _sizeText = Value(40);
+    private readonly NumberBox _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 5);
+    private readonly NumberBox _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
+    private readonly NumberBox _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
+    private readonly NumberBox _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
+    private readonly NumberBox _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 5);
     private readonly DockPanel _sizeRow;
     private readonly CheckBox[] _sides = [Corner("Top", "Top side"), Corner("Right", "Right side"), Corner("Bottom", "Bottom side"), Corner("Left", "Left side")];
     private readonly DockPanel _sideRow;
-    private readonly TextBlock _paceText = Value(40);
-    private readonly TextBlock _strengthText = Value(40);
-    private readonly TextBlock _speedText = Value(40);
-    private readonly TextBlock _rampText = Value(40);
     private readonly TextBox _lead = Number("Start early, in seconds");
     private readonly TextBox _stays = Number("Stays, in seconds");
     private readonly TextBox _fadeIn = Number("Fade in, in milliseconds");
@@ -68,7 +62,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly TextBlock _speedLabel;
     private readonly FrameworkElement _leadBox;
     private readonly StackPanel _layer = new();
-    private readonly HashSet<Slider> _moving = [];
+    private readonly HashSet<NumberBox> _moving = [];
     private ColorOptionsView? _colour;
     private IScreenGlowChoice? _colourOf;
     private readonly IRecentColors _recent;
@@ -137,13 +131,19 @@ internal sealed class ScreenGlowOptionsView : StackPanel
                 Refresh();
             }
         };
-        Rested(_strength, (l, v) => l.Intensity = v, () => _strengthText.Text = Percent(_strength.Value * 100));
-        Rested(_pace, (l, v) => l.PatternSpeed = (int)v, () => _paceText.Text = Percent(_pace.Value));
-        Rested(_speed, (l, v) => l.MotionSpeed = (int)v, () => _speedText.Text = Percent(_speed.Value));
-        Rested(_ramp, (l, v) => l.RampMilliseconds = (int)v, () => _rampText.Text = $"{_ramp.Value / 1000.0:0.0} s");
-        Rested(_bar, (l, v) => l.BarPercent = (int)v, () => _barText.Text = Percent(_bar.Value));
+        Dress(_strength, "Strength", "%", 100);
+        Dress(_pace, "Speed", "%");
+        Dress(_speed, "Cycle speed", "%");
+        Dress(_ramp, "Ramp time", " s", 0.001, "0.0");
+        Dress(_bar, "Size", "%");
+        Dress(_size, "Size", "%");
+        Rested(_strength, (l, v) => l.Intensity = v);
+        Rested(_pace, (l, v) => l.PatternSpeed = (int)v);
+        Rested(_speed, (l, v) => l.MotionSpeed = (int)v);
+        Rested(_ramp, (l, v) => l.RampMilliseconds = (int)v);
+        Rested(_bar, (l, v) => l.BarPercent = (int)v);
         _pace.ToolTip = "How fast the pattern itself moves or builds up.";
-        Rested(_size, (l, v) => l.SizePercent = (int)v, () => _sizeText.Text = Percent(_size.Value));
+        Rested(_size, (l, v) => l.SizePercent = (int)v);
         _size.ToolTip = "How thick or deep it is.";
         _speed.ToolTip = "How fast the transparency change repeats.";
         _ramp.ToolTip = "How long the ramp takes.";
@@ -188,11 +188,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Children.Add(_cost);
         Children.Add(_off);
 
-        _bar.Width = 60;
         _barBox = new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How far each bar reaches in, as a share of the screen's height",
-            Children = { new TextBlock { Text = "Size", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _bar, _barText },
+            Children = { new TextBlock { Text = "Size", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _bar },
         };
         _cells.Children.Add(Row("Pattern", new WrapPanel { Children = { _pattern, _barBox, _repeat } }, null));
         // In reading order; the boxes' places in the list are their bits.
@@ -228,16 +227,16 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         }
         _sideRow = Row("Sides", sides, null);
         _cells.Children.Add(_sideRow);
-        _sizeRow = Row("Size", _size, _sizeText);
+        _sizeRow = Row("Size", _size, null);
         _cells.Children.Add(_sizeRow);
-        _paceRow = Row("Speed", _pace, _paceText);
+        _paceRow = Row("Speed", _pace, null);
         _cells.Children.Add(_paceRow);
         _cells.Children.Add(_colourHost);
-        _cells.Children.Add(Row("Strength", _strength, _strengthText));
+        _cells.Children.Add(Row("Strength", _strength, null));
         _cells.Children.Add(Row("Opacity", _motion, null));
-        _speedRow = Row("Speed", _speed, _speedText);
+        _speedRow = Row("Speed", _speed, null);
         _speedLabel = (TextBlock)_speedRow.Children[0];
-        _rampRow = Row("Ramp time", _ramp, _rampText);
+        _rampRow = Row("Ramp time", _ramp, null);
         _cells.Children.Add(_speedRow);
         _cells.Children.Add(_rampRow);
         // Two settings to a line where there is room for both.
@@ -461,8 +460,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel
 
     private static string Percent(double value) => $"{(int)Math.Round(value)}%";
 
-    // The value shows at every step; the setting changes once the slider rests (each step would rewrite the settings file).
-    private void Rested(Slider slider, Action<IScreenGlowChoice, double> apply, Action show)
+    // The box shows every step; the setting changes once the slider rests (each step would rewrite the settings file).
+    private void Rested(NumberBox slider, Action<IScreenGlowChoice, double> apply)
     {
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         IScreenGlowChoice? moved = null;
@@ -481,7 +480,6 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             {
                 return;
             }
-            show();
             moved = Layer; // the tab may change before it rests
             _moving.Add(slider);
             timer.Stop();
@@ -567,12 +565,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             _colourHost.Content = _colour;
         }
         // A slider the player is still moving keeps its place: another change must not pull it back to the saved value.
-        Show(_strength, layer.Intensity, _strengthText, Percent(layer.Intensity * 100));
-        Show(_pace, layer.PatternSpeed, _paceText, Percent(layer.PatternSpeed));
-        Show(_speed, layer.MotionSpeed, _speedText, Percent(layer.MotionSpeed));
-        Show(_ramp, layer.RampMilliseconds, _rampText, $"{layer.RampMilliseconds / 1000.0:0.0} s");
-        Show(_bar, layer.BarPercent, _barText, Percent(layer.BarPercent));
-        Show(_size, layer.SizePercent, _sizeText, Percent(layer.SizePercent));
+        Show(_strength, layer.Intensity);
+        Show(_pace, layer.PatternSpeed);
+        Show(_speed, layer.MotionSpeed);
+        Show(_ramp, layer.RampMilliseconds);
+        Show(_bar, layer.BarPercent);
+        Show(_size, layer.SizePercent);
         for (var i = 0; i < _sides.Length; i++)
         {
             _sides[i].IsChecked = (layer.Sides & (1 << i)) != 0;
@@ -638,14 +636,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         public override string ToString() => Name;
     }
 
-    private void Show(Slider slider, double value, TextBlock text, string shown)
+    private void Show(NumberBox slider, double value)
     {
-        if (_moving.Contains(slider))
+        if (!_moving.Contains(slider))
         {
-            return;
+            slider.Value = value;
         }
-        slider.Value = value;
-        text.Text = shown;
     }
 
     private static RadioButton Tab(string text)
@@ -687,13 +683,13 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         return new StackPanel { Children = { caption, box } };
     }
 
-    private static Slider Slide(double min, double max, double step) => new()
-    {
-        Minimum = min, Maximum = max, TickFrequency = step, SmallChange = step, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center,
-    };
+    private static NumberBox Slide(double min, double max, double step) => new() { Maximum = max, Minimum = min, SmallChange = step };
 
-    private static TextBlock Value(double width) =>
-        new() { Width = width, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+    private static void Dress(NumberBox box, string name, string unit, double scale = 1, string format = "0")
+    {
+        (box.Label, box.Unit, box.DisplayScale, box.NumberFormat) = (name, unit, scale, format);
+        System.Windows.Automation.AutomationProperties.SetName(box, name);
+    }
 
     private static DockPanel Row(string label, FrameworkElement control, TextBlock? value)
     {

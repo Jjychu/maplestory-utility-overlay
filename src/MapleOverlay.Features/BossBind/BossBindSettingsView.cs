@@ -33,18 +33,15 @@ public sealed class BossBindSettingsView : UserControl
     private readonly ContentControl _soundHost = new();
     private readonly ContentControl _glowHost = new();
     private readonly ContentControl _tickHost = new() { Focusable = false };
-    private readonly Slider _countdown = new()
+    private readonly NumberBox _countdown = new()
     {
-        Minimum = 0, Maximum = BossBindSettings.MaxCountdownSeconds, TickFrequency = 1, IsSnapToTickEnabled = true,
-        SmallChange = 1, LargeChange = 5, VerticalAlignment = VerticalAlignment.Center,
+        Maximum = BossBindSettings.MaxCountdownSeconds, Unit = " s", OffAtZero = true, Label = "Countdown",
     };
-    private readonly TextBlock _countdownText = new() { Width = 60, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Slider _endDelay = new()
+    private readonly NumberBox _endDelay = new()
     {
-        Minimum = 0, Maximum = BossBindSettings.MaxEndDelayMilliseconds, TickFrequency = 50, IsSnapToTickEnabled = true,
-        SmallChange = 50, LargeChange = 100, VerticalAlignment = VerticalAlignment.Center,
+        Maximum = BossBindSettings.MaxEndDelayMilliseconds, SmallChange = 50, DisplayScale = 0.001, NumberFormat = "0.00", Unit = " s",
+        Label = "Delay",
     };
-    private readonly TextBlock _endDelayText = new() { Width = 60, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _glowOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
     private readonly StackPanel _soundBody = new();
     private readonly CheckBox _alertsBox = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Banner and sound, both on or both off" };
@@ -179,9 +176,8 @@ public sealed class BossBindSettingsView : UserControl
             Margin = new Thickness(0, 0, 0, 8),
             ToolTip = "For this long before the bind ends the banner counts down a second at a time. Off: no countdown.",
         };
-        DockPanel.SetDock(_countdownText, Dock.Right);
+        System.Windows.Automation.AutomationProperties.SetName(_countdown, "Countdown");
         countdownRow.Children.Add(new TextBlock { Text = "Countdown", Width = 76, VerticalAlignment = VerticalAlignment.Center });
-        countdownRow.Children.Add(_countdownText);
         countdownRow.Children.Add(_countdown);
         _bannerBody.Children.Add(countdownRow);
         _bannerBody.Children.Add(new TextBlock
@@ -267,9 +263,8 @@ public sealed class BossBindSettingsView : UserControl
             Margin = new Thickness(0, 0, 0, 4),
             ToolTip = "How long after the bind's estimated end \"Boss bind ended\" comes. Raise it if the alert comes early, lower it if it comes late.",
         };
-        DockPanel.SetDock(_endDelayText, Dock.Right);
+        System.Windows.Automation.AutomationProperties.SetName(_endDelay, "Delay");
         endRow.Children.Add(new TextBlock { Text = "Delay", Width = 76, VerticalAlignment = VerticalAlignment.Center });
-        endRow.Children.Add(_endDelayText);
         endRow.Children.Add(_endDelay);
         endBody.Children.Add(endRow);
         var endReset = new Button
@@ -350,8 +345,6 @@ public sealed class BossBindSettingsView : UserControl
         _countdown.Value = _settings.CountdownSeconds;
         _endDelay.Value = _settings.EndDelayMilliseconds;
         _filling = false;
-        _endDelayText.Text = $"{_settings.EndDelayMilliseconds / 1000.0:0.00} s";
-        _countdownText.Text = _settings.CountdownSeconds == 0 ? "Off" : $"{_settings.CountdownSeconds} s";
         ShowTags();
     }
 

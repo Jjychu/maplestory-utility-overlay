@@ -1,6 +1,7 @@
 <UserControl x:Class="MapleOverlay.Features.Fatal.FatalSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:MapleOverlay.Features.Common">
     <!-- The Fatal tracker's page: the icon on the left, its sound on the right.
          DataContext is FatalSettings. Theme keys are dynamic: the App provides them. -->
     <StackPanel Margin="4">
@@ -40,14 +41,11 @@
                     <DockPanel Margin="0,6,0,4">
                         <Button x:Name="ResetDigitsButton" DockPanel.Dock="Right" Content="Reset" Style="{DynamicResource Plain}"
                                 Click="OnResetDigitSizeClick" ToolTip="Back to the default digit size" />
-                        <TextBlock Text="Digit size" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" VerticalAlignment="Center"
-                                   Text="{Binding DigitSizePercent, StringFormat={}{0}%}" />
-                        <Slider x:Name="DigitSlider" Minimum="20" Maximum="70" TickFrequency="1" IsSnapToTickEnabled="True"
-                                SmallChange="1" LargeChange="5" VerticalAlignment="Center" Value="{Binding DigitSizePercent, Mode=TwoWay}"
-                                ToolTip="Height of the digits as a percentage of the icon height" />
+                        <TextBlock Text="Digit size" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <common:NumberBox x:Name="DigitSize" Minimum="20" Maximum="70" Unit="%" NumberFormat="0"
+                                          Label="Digit size" AutomationProperties.Name="Digit size"
+                                          Value="{Binding DigitSizePercent, Mode=TwoWay}"
+                                          ToolTip="Height of the digits as a percentage of the icon height" />
                     </DockPanel>
                 </StackPanel>
             </Border>
