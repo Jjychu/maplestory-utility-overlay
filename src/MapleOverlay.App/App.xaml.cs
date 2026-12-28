@@ -172,7 +172,8 @@ public partial class App : Application
             new Win32ForegroundWindowReader(),
             Environment.ProcessId,
             () => overlaySettings.Get<OverlaySettings>().HideWhenGameNotFocused,
-            () => _overlay?.IsEditingLayout ?? false);
+            () => _overlay?.IsEditingLayout ?? false,
+            () => _settingsWindow?.IsActive == true);
         HiddenEffects.Use(Settings.Global(HiddenEffects.SectionKey));
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, layout, _overlayGate,
             Settings.Global(ScreenEffectPresets.SectionKey));
@@ -1067,6 +1068,7 @@ public partial class App : Application
             _settingsWindow.SetDetectionSource(() => _pipeline?.Controller.IsEnabled ?? true);
             _settingsWindow.SetCharacters(CharacterMenu);
             WindowOrder.Track(_settingsWindow);
+            _settingsWindow.Activated += (_, _) => _overlayGate?.Reevaluate(); // the widgets go at once, not at the next poll
             var window = _settingsWindow;
             window.Closed += (_, _) =>
             {
