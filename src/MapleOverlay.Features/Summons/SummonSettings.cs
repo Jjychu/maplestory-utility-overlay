@@ -524,7 +524,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     [JsonIgnore]
     public ISoundChoice TickSoundOptions => _tickSoundChoice ??= new TickSoundChoice(this);
 
-    private sealed class TickSoundChoice : ISoundChoice
+    private sealed class TickSoundChoice : ISwitchedSoundChoice
     {
         private readonly Summon _summon;
 
@@ -533,7 +533,11 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
             _summon = summon;
             summon.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(TickSoundPath))
+                if (e.PropertyName == nameof(TickSound))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISwitchedSoundChoice.On)));
+                }
+                else if (e.PropertyName == nameof(TickSoundPath))
                 {
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundPath)));
                 }
@@ -547,6 +551,12 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public bool IsTick => true;
+
+        public bool On
+        {
+            get => _summon.TickSound;
+            set => _summon.TickSound = value;
+        }
 
         public string? SoundPath
         {

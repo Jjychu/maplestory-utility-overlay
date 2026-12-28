@@ -617,7 +617,7 @@ public partial class SummonSettingsView : UserControl
     {
         if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
         {
-            host.Content = _alerts?.CreateSoundOptions(summon);
+            host.Content = _alerts?.CreateSoundOptions(summon, "Warning");
         }
     }
 
@@ -625,7 +625,7 @@ public partial class SummonSettingsView : UserControl
     {
         if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
         {
-            host.Content = _alerts?.CreateSoundOptions(summon.TickSoundOptions);
+            host.Content = _alerts?.CreateSoundOptions(summon.TickSoundOptions, "Tick");
         }
     }
 

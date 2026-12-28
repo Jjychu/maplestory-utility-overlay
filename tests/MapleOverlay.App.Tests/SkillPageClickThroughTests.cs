@@ -21,7 +21,7 @@ public class SkillPageClickThroughTests
         public IBannerService Banner => _fake.Banner;
         public IFlashService Flash => _fake.Flash;
         public ISoundService Sound => _fake.Sound;
-        public object? CreateSoundOptions(ISoundChoice choice) => new SoundOptionsView(choice, Sound);
+        public object? CreateSoundOptions(ISoundChoice choice, string name) => new SoundOptionsView(choice, Sound, name);
         public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
         public object? CreateGlowPreview(IGlowPreviewChoice choice) => new GlowPreview(choice);
     }

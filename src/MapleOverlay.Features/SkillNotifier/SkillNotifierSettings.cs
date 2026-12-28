@@ -226,7 +226,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     [JsonIgnore]
     public ISoundChoice TickSoundOptions => _tickSoundChoice ??= new TickSoundChoice(this);
 
-    private sealed class TickSoundChoice : ISoundChoice
+    private sealed class TickSoundChoice : ISwitchedSoundChoice
     {
         private readonly WatchedSkill _skill;
 
@@ -235,7 +235,11 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             _skill = skill;
             skill.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(TickSoundPath))
+                if (e.PropertyName == nameof(TickSound))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISwitchedSoundChoice.On)));
+                }
+                else if (e.PropertyName == nameof(TickSoundPath))
                 {
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ISoundChoice.SoundPath)));
                 }
@@ -249,6 +253,12 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public bool IsTick => true;
+
+        public bool On
+        {
+            get => _skill.TickSound;
+            set => _skill.TickSound = value;
+        }
 
         public string? SoundPath
         {

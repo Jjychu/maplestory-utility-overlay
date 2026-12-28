@@ -2,6 +2,7 @@
 
 ## Status
 
+- **Built (2026-12-28, unit-tested including the Windows tests; screenshots of the themed pages seen, the maintainer approved the Skill notifier one; dropdown, volume popup and play not tried by hand):** every alert sound is one line (2026-12-28 row).
 - **Built (2026-12-28, unit-tested including the Windows tests; tried by the maintainer, who said it looks good):** the player can reorder the features in the sidebar, and the quick menu follows (2026-12-28 row).
 - **Built (2026-12-26, unit-tested; tried in game by the maintainer, who said it works):** a very bright quickslot icon's use is seen, so its glow turns off; open dropdowns don't scroll on hover and scroll by pixels; the effect dropdowns have new headings and order (2026-12-26 rows).
 - **Built (2026-12-25, unit-tested; not checked with a real wheel or touchpad):** gentler settings scrolling, and no page scrolling on a redraw (2026-12-25 row).
@@ -139,6 +140,7 @@
 
 | Date | Decision | Why | Alternatives rejected |
 |------|----------|-----|-----------------------|
+| 2026-12-28 | **Each alert sound is one line:** name, file dropdown (Built-in, the chosen file, Choose file…), a volume button that opens the slider, play. The Burst and Mini burst sound sub-tabs are gone, the tick keeps its box on its line, and Test on the Alerts tab plays the ready alert. Where a line is too narrow the name goes above it; at the smallest window Sound stays under Banner, as there is no room beside it. Saved settings are unchanged | Less repetition: a block of file name, three buttons and a volume slider was repeated per sound | Two lines per sound; a full-width table; expanding rows |
 | 2026-12-28 | **The player can reorder the features,** by dragging in the sidebar or with Alt+Up / Alt+Down. One saved order (`module-order`, module ids, shared by all characters) lists both the sidebar and the quick menu toggles; the module registry keeps its own order. A feature with no saved position goes last | Players use different features most. The registry order also places a widget that was never moved, so it must not change. Last is where a new feature disturbs nothing the player arranged | Move up / down buttons on every row; an order per character; reordering the registry; placing a new feature by its registration neighbours |
 | 2026-12-25 | **Settings pages scroll as far as the wheel moves (40 px a notch), and the Skill notifier no longer scrolls the page on a redraw.** Text boxes and closed dropdowns under the pointer no longer take the wheel; the selected skill is brought into view only in its own column, only when another is picked | The maintainer found the Screen effect tab too sensitive and moving without input. WPF moves three lines per wheel message however small, and each redraw asked for the selected icon to be shown, which scrolls the page too | Smooth animated scrolling |
 | 2026-12-26 | **Dropdowns scroll by pixels.** | The maintainer's longer categories made scrolling jump a whole category at a time: WPF scrolls a grouped list by groups | Smaller categories; an animated scroll |

@@ -15,6 +15,15 @@ public interface ISoundChoice : INotifyPropertyChanged
     bool IsTick => false;
 }
 
+/// <summary>A sound that can be switched off on its own (the countdown tick): its line has a box for that.</summary>
+public interface ISwitchedSoundChoice : ISoundChoice
+{
+    bool On { get; set; }
+
+    /// <summary>What the box does.</summary>
+    string SwitchToolTip => "Tick at each second of the countdown";
+}
+
 /// <summary>Something that keeps its own glow colour; raises a change for it.</summary>
 public interface IGlowColorChoice : INotifyPropertyChanged
 {
