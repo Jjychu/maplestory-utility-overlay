@@ -97,28 +97,20 @@ internal abstract class AlertCard : Expander
         ToolTip = toolTip,
     };
 
-    protected static Slider Slider(double min, double max, double step, string toolTip) => new()
+    protected static NumberBox Number(double min, double max, double step, string toolTip) => new()
     {
         Minimum = min,
         Maximum = max,
         SmallChange = step,
-        TickFrequency = step,
-        IsSnapToTickEnabled = true,
-        VerticalAlignment = VerticalAlignment.Center,
         ToolTip = toolTip,
     };
 
-    /// <summary>"Label  [slider]  value".</summary>
-    protected static Grid SliderRow(string label, Slider slider, Func<double, string> format, out TextBlock value)
+    /// <summary>"Label  [value]".</summary>
+    protected static Grid NumberRow(string label, NumberBox box)
     {
-        var text = new TextBlock { Text = format(slider.Value), MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        slider.ValueChanged += (_, _) => text.Text = format(slider.Value);
-        value = text;
-        var row = LabelRow(label, slider);
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(text, 2);
-        row.Children.Add(text);
-        return row;
+        box.Label = label;
+        System.Windows.Automation.AutomationProperties.SetName(box, label);
+        return LabelRow(label, box);
     }
 
     protected static Grid LabelRow(string label, FrameworkElement control)
@@ -205,7 +197,8 @@ internal sealed class BannerSettingsCard : AlertCard
         DockPanel.SetDock(Edit, Dock.Right);
         var placementRow = new DockPanel { Children = { Edit, Placement } };
 
-        BannerSeconds = Slider(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
+        BannerSeconds = Number(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
+        (BannerSeconds.NumberFormat, BannerSeconds.Unit) = ("0.0", " s");
         BannerSeconds.Rested(() => Save(s => SetSeconds(s, BannerSeconds.Value)), () => Loading);
 
         CombineBox = Choice(CombineChoices, skill
@@ -261,7 +254,7 @@ internal sealed class BannerSettingsCard : AlertCard
         {
             PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
             LabelRow("Position", placementRow),
-            SliderRow("Time", BannerSeconds, Seconds, out var secondsValue),
+            NumberRow("Time", BannerSeconds),
             SettingsUi.Label("When several banners show"), CombineBox,
         };
         if (skill)
@@ -276,7 +269,6 @@ internal sealed class BannerSettingsCard : AlertCard
             content.Children.Add(child);
         }
         Content = content;
-        BannerSecondsValue = secondsValue;
         Reload();
     }
 
@@ -342,11 +334,9 @@ internal sealed class BannerSettingsCard : AlertCard
 
     internal Button Edit { get; }
 
-    private static string Seconds(double value) => value.ToString("0.0", CultureInfo.InvariantCulture) + " s";
 
-    internal Slider BannerSeconds { get; }
+    internal NumberBox BannerSeconds { get; }
 
-    internal TextBlock BannerSecondsValue { get; }
 
     internal ComboBox CombineBox { get; }
 
@@ -376,7 +366,7 @@ internal sealed class BannerSettingsCard : AlertCard
     }
 
     protected override void Describe(AlertSettings value) =>
-        Summary.Text = $"{Spaced(PlacementOf(value).ToString())}, {Seconds(_kind == BannerKind.Skill ? value.BannerSeconds : SourceOf(value).Seconds)}";
+        Summary.Text = $"{Spaced(PlacementOf(value).ToString())}, {BannerSeconds.Text}";
 
     /// <summary>"TopCenter" as "Top center".</summary>
     private static string Spaced(string name) =>
@@ -441,18 +431,18 @@ internal sealed class GlowSettingsCard : AlertCard
             item => item is KeyValuePair<GlowStyle, string> choice ? GlowStyles.Group(choice.Key) : "");
         GlowStyleBox.SelectionChanged += (_, _) => Save(s => s.GlowStyle = GlowStyleBox.SelectedValue is GlowStyle g ? g : s.GlowStyle);
 
-        FlashMilliseconds = Slider(AlertSettings.GlowDurationStepMilliseconds, AlertSettings.MaxFlashMilliseconds, AlertSettings.GlowDurationStepMilliseconds, "How long a glow lasts.");
+        FlashMilliseconds = Number(AlertSettings.GlowDurationStepMilliseconds, AlertSettings.MaxFlashMilliseconds, AlertSettings.GlowDurationStepMilliseconds, "How long a glow lasts.");
         FlashMilliseconds.Rested(() => Save(s => s.FlashMilliseconds = (int)FlashMilliseconds.Value), () => Loading);
-        FlashIntensity = Slider(0.1, 1, 0.05, "How solid the glow is at its brightest.");
+        FlashIntensity = Number(0.1, 1, 0.05, "How solid the glow is at its brightest.");
         FlashIntensity.Rested(() => Save(s => s.FlashIntensity = FlashIntensity.Value), () => Loading);
 
         const string stopFadeToolTip =
             "How fast a glow disappears when it is stopped early, above all when you use the skill. 0 is instant. "
             + "Noticing that you used the skill takes a couple of captured frames (about 0.13 s) on top of this.";
-        GlowStopFade = Slider(0, AlertSettings.MaxGlowStopFadeMilliseconds, 10, stopFadeToolTip);
+        GlowStopFade = Number(0, AlertSettings.MaxGlowStopFadeMilliseconds, 10, stopFadeToolTip);
         GlowStopFade.Rested(() => Save(s => s.GlowStopFadeMilliseconds = (int)GlowStopFade.Value), () => Loading);
 
-        GlowSpeed = Slider(AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent, 5, "How fast the moving glow styles go. The soft glow does not move.");
+        GlowSpeed = Number(AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent, 5, "How fast the moving glow styles go. The soft glow does not move.");
         // Saved once the slider rests: every step would rewrite the settings file and redraw the page.
         GlowSpeed.Rested(() => Save(s => s.GlowSpeedPercent = (int)GlowSpeed.Value), () => Loading);
 
@@ -478,15 +468,17 @@ internal sealed class GlowSettingsCard : AlertCard
 
         Undo = SettingsUi.Button("Undo glow", UndoGlow, "Back to how these were when you opened them. Skills you already have keep their own.");
 
-        var speedValue = new TextBlock { Text = $"{(int)GlowSpeed.Value}%", MinWidth = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        GlowSpeed.ValueChanged += (_, _) => speedValue.Text = $"{(int)GlowSpeed.Value}%";
-        GlowSpeed.Width = 60;
-        GlowSpeed.Margin = new Thickness(4, 0, 4, 0);
+        (GlowSpeed.Unit, GlowSpeed.Label) = ("%", "Speed");
+        System.Windows.Automation.AutomationProperties.SetName(GlowSpeed, "Speed");
+        GlowSpeed.Margin = new Thickness(6, 0, 0, 0);
+        (FlashMilliseconds.DisplayScale, FlashMilliseconds.Unit) = (0.001, " s");
+        (FlashIntensity.DisplayScale, FlashIntensity.Unit) = (100, "%");
+        GlowStopFade.Unit = " ms";
         var speedLabel = new TextBlock { Text = "Speed", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var styleRow = LabelRow("Style", new StackPanel { Orientation = Orientation.Horizontal, Children = { GlowStyleBox, speedLabel, GlowSpeed, speedValue } });
-        var lengthRow = SliderRow("Max duration", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
-        var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
-        var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
+        var styleRow = LabelRow("Style", new StackPanel { Orientation = Orientation.Horizontal, Children = { GlowStyleBox, speedLabel, GlowSpeed } });
+        var lengthRow = NumberRow("Max duration", FlashMilliseconds);
+        var strengthRow = NumberRow("Strength", FlashIntensity);
+        var fadeRow = NumberRow("Fade when used", GlowStopFade);
         if (applyToAll is not null)
         {
             AddApplyButton(styleRow, GlowSetting.Style, applyToAll);
@@ -524,10 +516,6 @@ internal sealed class GlowSettingsCard : AlertCard
                 SettingsUi.Buttons(Undo, Reset),
             },
         };
-        GlowLengthValue = lengthValue;
-        GlowStrengthValue = strengthValue;
-        GlowStopFadeValue = stopFadeValue;
-        GlowSpeedValue = speedValue;
         Reload();
 
         // What "Undo glow" goes back to: the values each time the card comes on screen.
@@ -677,21 +665,17 @@ internal sealed class GlowSettingsCard : AlertCard
 
     internal ComboBox GlowStyleBox { get; }
 
-    internal Slider FlashMilliseconds { get; }
+    internal NumberBox FlashMilliseconds { get; }
 
-    internal Slider FlashIntensity { get; }
+    internal NumberBox FlashIntensity { get; }
 
-    internal Slider GlowStopFade { get; }
+    internal NumberBox GlowStopFade { get; }
 
-    internal Slider GlowSpeed { get; }
+    internal NumberBox GlowSpeed { get; }
 
-    internal TextBlock GlowLengthValue { get; }
 
-    internal TextBlock GlowStrengthValue { get; }
 
-    internal TextBlock GlowStopFadeValue { get; }
 
-    internal TextBlock GlowSpeedValue { get; }
 
     internal Button Undo { get; }
 

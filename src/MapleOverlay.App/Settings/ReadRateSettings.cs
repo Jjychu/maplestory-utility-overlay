@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Settings;
 
@@ -95,20 +96,18 @@ internal sealed class ReadRateSettingsView : StackPanel
         var resets = new List<Action>();
         var refreshers = new List<Action>();
 
-        Slider Add(string label, double min, double max, double step, double value, Func<double, string> text,
+        NumberBox Add(string label, double min, double max, double step, double value, Func<double, string> text,
             Action<ReadRateSettings, double> set, string toolTip, double defaultValue, bool shortestOnRight = false,
             string? warning = null)
         {
-            var slider = new Slider
+            var slider = new NumberBox
             {
-                Minimum = min, Maximum = max, SmallChange = step, LargeChange = step * 5, TickFrequency = step,
-                IsSnapToTickEnabled = true, Value = value, VerticalAlignment = VerticalAlignment.Center,
-                IsDirectionReversed = shortestOnRight,
+                Minimum = min, Maximum = max, SmallChange = step, Value = value, Describe = text,
+                IsDirectionReversed = shortestOnRight, Label = label,
             };
-            var shown = new TextBlock { MinWidth = 64, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = text(value) };
+            System.Windows.Automation.AutomationProperties.SetName(slider, label);
             slider.ValueChanged += (_, e) =>
             {
-                shown.Text = text(e.NewValue);
                 var saved = settings.Get<ReadRateSettings>();
                 set(saved, e.NewValue);
                 settings.Set(saved);
@@ -121,7 +120,7 @@ internal sealed class ReadRateSettingsView : StackPanel
             DockPanel.SetDock(reset, Dock.Right);
             row.Children.Add(reset);
             resets.Add(() => slider.Value = defaultValue);
-            refreshers.Add(() => shown.Text = text(slider.Value));
+            refreshers.Add(slider.Show);
             var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), MinWidth = 150 };
             if (warning is not null)
             {
@@ -139,9 +138,7 @@ internal sealed class ReadRateSettingsView : StackPanel
                 MissingBuffWarning = mark;
             }
             DockPanel.SetDock(name, Dock.Left);
-            DockPanel.SetDock(shown, Dock.Right);
             row.Children.Add(name);
-            row.Children.Add(shown);
             row.Children.Add(slider);
             row.ToolTip = toolTip;
             Children.Add(row);
@@ -214,14 +211,14 @@ internal sealed class ReadRateSettingsView : StackPanel
 
     internal TextBlock? MissingBuffWarning { get; private set; }
 
-    internal Slider Rate { get; }
-    internal Slider Quickslots { get; }
-    internal Slider BuffBar { get; }
-    internal Slider BossBar { get; }
-    internal Slider MissingBuff { get; }
-    internal Slider Fatal { get; }
-    internal Slider BindWait { get; }
-    internal Slider NameCheck { get; }
+    internal NumberBox Rate { get; }
+    internal NumberBox Quickslots { get; }
+    internal NumberBox BuffBar { get; }
+    internal NumberBox BossBar { get; }
+    internal NumberBox MissingBuff { get; }
+    internal NumberBox Fatal { get; }
+    internal NumberBox BindWait { get; }
+    internal NumberBox NameCheck { get; }
 
     // The most a search can happen: once for every check the buff bar gets, which is at most the reads per second.
     private string Searches(double v) =>
