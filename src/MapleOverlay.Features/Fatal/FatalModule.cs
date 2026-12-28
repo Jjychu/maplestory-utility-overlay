@@ -44,7 +44,8 @@ public sealed class FatalModule : IFeatureModule
         ArgumentNullException.ThrowIfNull(tickerFactory);
         Settings = settings;
         _tickerFactory = tickerFactory;
-        Widget = new FatalWidgetViewModel { Size = settings.IconSize, DigitSizePercent = settings.DigitSizePercent };
+        Widget = new FatalWidgetViewModel();
+        ApplyLook();
     }
 
     public string Id => "fatal";
@@ -71,8 +72,7 @@ public sealed class FatalModule : IFeatureModule
 
         // Load the saved settings into the instance the settings view binds to, then save every later change.
         Settings.CopyFrom(context.Settings.Get<FatalSettings>());
-        Widget.Size = Settings.IconSize;
-        Widget.DigitSizePercent = Settings.DigitSizePercent;
+        ApplyLook();
         Settings.PropertyChanged += (_, _) => context.Settings.Set(Settings);
     }
 
@@ -95,8 +95,7 @@ public sealed class FatalModule : IFeatureModule
         context.TemplateImages.Changed += OnTemplateImagesChanged;
         _running.Add(new Unsubscriber(() => context.TemplateImages.Changed -= OnTemplateImagesChanged));
         LoadIcon();
-        Widget.Size = Settings.IconSize;
-        Widget.DigitSizePercent = Settings.DigitSizePercent;
+        ApplyLook();
         Refresh();
     }
 
@@ -115,6 +114,14 @@ public sealed class FatalModule : IFeatureModule
     public object? CreateWidget() => new FatalWidget { DataContext = Widget };
 
     public object? CreateSettingsView() => new FatalSettingsView(_context) { DataContext = Settings };
+
+    private void ApplyLook()
+    {
+        Widget.Size = Settings.IconSize;
+        Widget.DigitSizePercent = Settings.DigitSizePercent;
+        Widget.DigitStyleId = Settings.DigitStyleId;
+        Widget.DigitColorHex = Settings.DigitColorHex;
+    }
 
     private void OnTemplateImagesChanged(object? sender, EventArgs e) => LoadIcon();
 
@@ -150,6 +157,12 @@ public sealed class FatalModule : IFeatureModule
                 break;
             case nameof(FatalSettings.DigitSizePercent):
                 Widget.DigitSizePercent = Settings.DigitSizePercent;
+                break;
+            case nameof(FatalSettings.DigitStyleId):
+                Widget.DigitStyleId = Settings.DigitStyleId;
+                break;
+            case nameof(FatalSettings.DigitColorHex):
+                Widget.DigitColorHex = Settings.DigitColorHex;
                 break;
             case nameof(FatalSettings.DisplayMode):
                 Refresh();

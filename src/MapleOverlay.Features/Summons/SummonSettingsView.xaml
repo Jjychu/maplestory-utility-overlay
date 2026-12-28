@@ -47,7 +47,7 @@
 
         <!-- The selected summon. Built fresh for each selection. -->
         <DataTemplate x:Key="SummonDetail">
-            <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1"
+            <Border Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}" BorderThickness="1"
                     CornerRadius="10" Padding="14,10">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
@@ -179,8 +179,6 @@
                                         <Slider x:Name="MCountdownSeconds1" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
                                                 Value="{Binding CountdownSeconds, Delay=250}" VerticalAlignment="Center" />
                                     </DockPanel>
-                                                <Button x:Name="EditBannerButton" Content="Edit layout" HorizontalAlignment="Left" Margin="0"
-                                            Click="OnMoveBannerClick" ToolTip="Move and resize the summon banner (all summons share it)" />
                                             </StackPanel>
                                         </StackPanel>
                                         <StackPanel>
@@ -218,7 +216,7 @@
                                                 <WrapPanel>
                                                     <Button x:Name="PickSlotButton" Content="Pick" Padding="8,2,8,3" Tag="{Binding}" Click="OnPickSlotClick" Margin="0,0,6,4"
                                                             ToolTip="The quickslot that glows. Pick it while the skill is off cooldown." />
-                                                    <Button x:Name="ClearSlotButton" Content="Remove" Padding="8,2,8,3" Margin="0,0,0,4" Tag="{Binding}" Click="OnClearSlotClick"
+                                                    <Button x:Name="ClearSlotButton" Content="Delete" Padding="8,2,8,3" Margin="0,0,0,4" Tag="{Binding}" Click="OnClearSlotClick"
                                                             ToolTip="Stop glowing a quickslot for this summon" />
                                                 </WrapPanel>
                                             </StackPanel>
@@ -307,7 +305,7 @@
                                 ToolTipService.ShowOnDisabled="True" ToolTip="This summon back to how it was when you opened this window" />
                         <Button Content="Recalibrate icon" Tag="{Binding}" Click="OnRecalibrateClick" Margin="0,4,6,0"
                                 IsEnabled="{Binding Enabled}" ToolTip="Takes this summon's icon again" />
-                        <Button Content="Remove" Style="{DynamicResource DangerButton}" Margin="0,4,0,0"
+                        <Button Content="Delete" Style="{DynamicResource DangerButton}" Margin="0,4,0,0"
                                 Visibility="{Binding IsClassSummon, Mode=OneWay, Converter={StaticResource Visible}}"
                                 Tag="{Binding}" Click="OnRemoveClick" />
                     </WrapPanel>
@@ -338,6 +336,8 @@
                          KeyDown="OnPresetNameKeyDown" LostKeyboardFocus="OnPresetNameLostFocus" />
             </Grid>
             <Button x:Name="MoreButton" Content="⋯" Margin="6,0,0,0" Click="OnMoreClick" ToolTip="Presets" />
+            <Button x:Name="CalibrateButton" Content="Calibrate the icons" Margin="8,0,0,0" Click="OnCalibrateClick"
+                    ToolTip="Opens calibration at the summon icons. Take them while the summons are out." />
             <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
                 <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
@@ -367,12 +367,10 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,10,0">
-                <StackPanel x:Name="SummonList" />
-                <Button x:Name="AddButton" Content="+ Add class summon" Style="{DynamicResource Primary}" Margin="0,4,0,0"
+                <Button x:Name="AddButton" Content="+ Add class summon" Style="{DynamicResource Primary}" Margin="0,0,0,6"
                         Click="OnAddClick"
                         ToolTip="Add a class summon, or any other buff that shows a countdown number on its buff bar icon. Buffs with no number can't be timed." />
-                <Button x:Name="CalibrateButton" Content="Calibrate the icons" Margin="0,6,0,0" Click="OnCalibrateClick"
-                        ToolTip="Opens calibration at the summon icons. Take them while the summons are out." />
+                <StackPanel x:Name="SummonList" />
             </StackPanel>
             <ContentControl x:Name="DetailHost" Grid.Column="1" Focusable="False" VerticalAlignment="Top" />
         </Grid>

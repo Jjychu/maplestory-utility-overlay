@@ -186,7 +186,7 @@ public sealed class BossBindSettingsView : UserControl
         _bannerBody.Children.Add(countdownRow);
         _bannerBody.Children.Add(new TextBlock
         {
-            Text = "Move the banner in Edit layout, and style it on the Banners page.", TextWrapping = TextWrapping.Wrap,
+            Text = "Style the banner on the Banners page.", TextWrapping = TextWrapping.Wrap,
         });
         ((TextBlock)_bannerBody.Children[1]).SetResourceReference(StyleProperty, "Muted");
         _glowOff.SetResourceReference(StyleProperty, "Muted");

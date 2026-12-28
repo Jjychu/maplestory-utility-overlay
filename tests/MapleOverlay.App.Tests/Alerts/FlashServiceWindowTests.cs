@@ -58,6 +58,25 @@ public class FlashServiceWindowTests
     }
 
     [Fact]
+    public void A_lasting_glow_keeps_its_window_as_its_strength_changes() => StaThread.Run(() =>
+    {
+        var flash = new FlashService(new InMemorySettingsSection(), () => OffScreen, Dispatcher.CurrentDispatcher);
+        var cell = new ClientRect(10, 10, 40, 40);
+        var gold = new AlertColor(255, 200, 0);
+
+        flash.Sustain("a", cell, gold, GlowStyle.SoftGlow, 0.3);
+        Pump(() => flash.Holdings.Followers == 1);
+        flash.Sustain("a", cell, gold, GlowStyle.SoftGlow, 0.6);
+        var later = DateTime.UtcNow + TimeSpan.FromMilliseconds(300);
+        Pump(() => DateTime.UtcNow > later);
+        Assert.Equal(1, flash.Holdings.Followers);
+
+        flash.EndSustained("a");
+        Pump(() => flash.Holdings.Followers == 0);
+        Assert.Equal(0, flash.Holdings.Followers);
+    });
+
+    [Fact]
     public void Glows_that_ran_out_are_not_held_on_to() => With(flash =>
     {
         for (var i = 0; i < 10; i++)

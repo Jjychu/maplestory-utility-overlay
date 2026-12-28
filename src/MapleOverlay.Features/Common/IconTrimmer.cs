@@ -1,6 +1,6 @@
 using MapleOverlay.Core;
 
-namespace MapleOverlay.Features.Fatal;
+namespace MapleOverlay.Features.Common;
 
 /// <summary>
 /// Prepares the player's calibrated icon template for the widget (display only; the saved template and detection are

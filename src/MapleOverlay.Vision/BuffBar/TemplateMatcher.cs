@@ -28,6 +28,9 @@ internal sealed class PreparedTemplate
     /// <summary>Coarse templates are shrunk to about this many pixels on their shorter side.</summary>
     private const int CoarseTargetSize = 12;
 
+    /// <summary>A 32 px icon without its bottom-right corner, where a count is.</summary>
+    private static readonly (int Left, int Top, int Right, int Bottom)[] AroundCount = [(2, 2, 30, 20), (2, 20, 14, 30)];
+
     /// <summary>The bands are too thin to shrink further than this.</summary>
     private const int MaxBandedFactor = 3;
 
@@ -35,7 +38,7 @@ internal sealed class PreparedTemplate
     internal const int MinHalvedSize = 48;
 
     public PreparedTemplate(BuffIconTemplate template)
-        : this(template.Gray.ToArray(), template.Width, template.Height, template.HasCountdown ? template.CountdownLayout.Bands : null, halve: true)
+        : this(template.Gray.ToArray(), template.Width, template.Height, template.HasCountdown ? template.CountdownLayout.Bands : template.HasCount ? AroundCount : null, halve: true)
     {
         CountdownLayout = template.CountdownLayout;
     }

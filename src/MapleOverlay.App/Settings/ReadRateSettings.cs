@@ -164,6 +164,8 @@ internal sealed class ReadRateSettingsView : StackPanel
         BossBar = Add("Boss bar and bind", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BossBarChecks, Checks,
             (s, v) => s.BossBarChecksPerSecond = (int)Math.Round(v),
             "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.", ReadRateSettings.DefaultChecks);
+        ChargeSpeed = SettingsUi.Note("");
+        Children.Add(ChargeSpeed);
 
         Children.Add(SettingsUi.Note("Timing of a few searches. They can't go above the checks the buff bar gets, so a value at or over that means every check."));
         MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, Searches,
@@ -187,6 +189,10 @@ internal sealed class ReadRateSettingsView : StackPanel
             + "so longer is slower to switch and uses a little less CPU.", ReadRateSettings.DefaultNameCheck);
 
         Rate.ValueChanged += (_, _) => refreshers.ForEach(r => r());
+        // The charge counts have no rate of their own: they are read when their part checks.
+        refreshers.Add(() => ChargeSpeed.Text =
+            $"Charge Tracker counts: quickslot skills are checked at the Quickslots speed ({Checks(Quickslots.Value)}), "
+            + $"buffs at the Buff bar speed ({Checks(BuffBar.Value)}). A clear new number shows at the next check; zero shows after two checks without one.");
         // Reads that no part uses cost CPU for the screen grab: say so when the reads are above what every part checks.
         refreshers.Add(() =>
         {
@@ -222,6 +228,9 @@ internal sealed class ReadRateSettingsView : StackPanel
     internal Slider Fatal { get; }
     internal Slider BindWait { get; }
     internal Slider NameCheck { get; }
+
+    /// <summary>The line saying how fast the Charge Tracker's counts are checked.</summary>
+    internal TextBlock ChargeSpeed { get; }
 
     // The most a search can happen: once for every check the buff bar gets, which is at most the reads per second.
     private string Searches(double v) =>

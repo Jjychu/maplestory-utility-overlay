@@ -2,6 +2,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.Charges;
 
 namespace MapleOverlay.Vision.BuffBar;
 
@@ -93,6 +94,7 @@ public sealed class BuffBarDetector : IDetector
                 tracked.Add(new Tracked(template.Id, new PreparedTemplate(template), searchIn)
                 {
                     Countdown = template.HasCountdown ? new CountdownReader() : null,
+                    Count = template.HasCount ? new ChargeConfirmer(template.Id) : null,
                 });
             }
         }
@@ -171,6 +173,7 @@ public sealed class BuffBarDetector : IDetector
                 // Not showing (or held under a cover), and not this buff's turn to be looked for: nothing changes this
                 // frame. A cover over the bar used to search for every held buff, and count the icons, on every frame.
                 matches[i] = _lastMatches.Count == _tracked.Length ? _lastMatches[i] : NoMatch(tracked);
+                LookForCount(tracked, null, frame, events);
                 continue;
             }
             if (!found)
@@ -208,6 +211,7 @@ public sealed class BuffBarDetector : IDetector
                 Update(tracked, found, frame.Timestamp, events);
             }
             ReadCountdown(tracked, found ? best : null, pixels, frame, events);
+            LookForCount(tracked, found ? best : null, frame, events);
             matches[i] = (best ?? NoMatch(tracked)) with { Present = tracked.Present };
         }
         Volatile.Write(ref _lastMatches, matches);
@@ -221,6 +225,32 @@ public sealed class BuffBarDetector : IDetector
                     pixels, frame.Stride, tracked.Region.Rect, tracked.Template.Width, frame.Timestamp);
             }
         }
+    }
+
+    /// <summary>A buff that is gone counts as zero; one that is covered, or not yet sure either way, keeps its count.</summary>
+    private static void LookForCount(Tracked tracked, BuffMatch? match, CapturedFrame frame, IEventPublisher events)
+    {
+        if (tracked.Count is null)
+        {
+            return;
+        }
+        if (tracked.Held || (match is null) == tracked.Present)
+        {
+            tracked.Count.Hold();
+            return;
+        }
+        if (match is not null)
+        {
+            var box = new ClientRect(match.X, match.Y, match.Width, match.Height);
+            if (box != tracked.CountAt)
+            {
+                tracked.CountAt = box;
+                events.Publish(new ChargeIconSeen(tracked.Id, box, frame.Timestamp));
+            }
+        }
+        var sure = false;
+        var read = match is null ? null : ChargeCountReader.Read(frame, match.X, match.Y, match.Width, out sure);
+        tracked.Count.Look(read, sure, frame.Timestamp, events);
     }
 
     private static BuffMatch NoMatch(Tracked tracked) =>
@@ -287,6 +317,7 @@ public sealed class BuffBarDetector : IDetector
                 tracked.Present = false;
                 tracked.Misses = 0;
                 events.Publish(new BuffDisappeared(tracked.Id, tracked.FirstMiss));
+                tracked.Count?.Gone(timestamp, events);
             }
         }
     }
@@ -413,6 +444,9 @@ public sealed class BuffBarDetector : IDetector
         /// <summary>Set only for a template with a countdown.</summary>
         public CountdownReader? Countdown { get; init; }
 
+        /// <summary>Set only for a template with a count in its corner.</summary>
+        public ChargeConfirmer? Count { get; init; }
+
         /// <summary>The value read on the latest frames, not yet necessarily published.</summary>
         public TimeSpan? Candidate { get; set; }
 
@@ -421,5 +455,8 @@ public sealed class BuffBarDetector : IDetector
         public TimeSpan CandidateSince { get; set; }
 
         public TimeSpan? Published { get; set; }
+
+        /// <summary>Where the icon was last reported, for a buff whose count is read.</summary>
+        public ClientRect? CountAt { get; set; }
     }
 }

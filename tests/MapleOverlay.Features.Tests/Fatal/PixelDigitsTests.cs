@@ -1,3 +1,4 @@
+using MapleOverlay.Features.Common;
 using MapleOverlay.Features.Fatal;
 
 namespace MapleOverlay.Features.Tests.Fatal;

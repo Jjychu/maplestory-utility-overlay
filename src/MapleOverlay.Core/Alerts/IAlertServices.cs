@@ -53,9 +53,9 @@ public interface IAlertServices
 
     /// <summary>
     /// The glow colour controls for <paramref name="choice"/> (presets, the recent colours and the colour picker) to
-    /// put on a settings page; null where there are none.
+    /// put on a settings page; null where there are none. <paramref name="presets"/> replaces the glow presets.
     /// </summary>
-    object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => null;
+    object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null) => null;
 
     /// <summary>
     /// The screen glow controls for <paramref name="choice"/> (pattern, motion, colour, strength, max duration and fade),
@@ -368,6 +368,17 @@ public interface IFlashService
 
     /// <summary>Ends the screen border flash early with a short fade; nothing happens if none is showing.</summary>
     void CancelBorder();
+
+    /// <summary>
+    /// Keeps a glow round <paramref name="target"/> until <see cref="EndSustained"/>. Calling again with the same tag, box
+    /// and look only changes its strength: nothing starts over. It is apart from the other glows, which don't replace it.
+    /// </summary>
+    /// <param name="strength">Opacity, 0-1.</param>
+    void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength) =>
+        Flash(target, color, style, tag, TimeSpan.FromHours(1), GlowTuning.From(new AlertSettings()) with { Intensity = strength });
+
+    /// <summary>Fades out what <see cref="Sustain"/> keeps up under this tag.</summary>
+    void EndSustained(string tag) => Cancel(tag);
 }
 
 /// <summary>Alert sounds. Each thing that makes a sound keeps its own file and volume.</summary>

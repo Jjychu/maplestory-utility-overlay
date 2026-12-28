@@ -25,6 +25,7 @@ public partial class FatalSettingsView : UserControl
     {
         _context = context;
         InitializeComponent();
+        DigitStyleBox.ItemsSource = DigitStyle.All;
         _preview.Size = PreviewIconSize;
         Preview.Content = new FatalWidget { DataContext = _preview };
         foreach (var option in FatalSettings.DisplayModeOptions)
@@ -62,6 +63,9 @@ public partial class FatalSettingsView : UserControl
 
         DataContextChanged += (_, e) =>
         {
+            DigitColorHost.Content = e.NewValue is FatalSettings shown
+                ? _context?.Alerts?.CreateColorOptions(shown.DigitColorChoice, shown, [.. DigitColor.Presets.Select(c => c.Hex)])
+                : null;
             Watch(e.OldValue as FatalSettings, false);
             Watch(e.NewValue as FatalSettings, IsLoaded);
             _opened = null;
@@ -129,6 +133,8 @@ public partial class FatalSettingsView : UserControl
             return;
         }
         _preview.DigitSizePercent = settings.DigitSizePercent;
+        _preview.DigitStyleId = settings.DigitStyleId;
+        _preview.DigitColorHex = settings.DigitColorHex;
         _preview.SetIcon(icon);
         _preview.Show(TimeSpan.FromSeconds(12));
         _filling = true;

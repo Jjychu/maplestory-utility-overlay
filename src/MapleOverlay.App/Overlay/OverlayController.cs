@@ -95,6 +95,9 @@ internal sealed class OverlayController : IDisposable
     private readonly IGameWindowTracker _tracker;
     private readonly IOverlayView _view;
     private readonly Dictionary<string, object?> _widgets = [];
+
+    /// <summary>For each module with several widgets (<see cref="IMultiWidgetModule"/>), the ids now on the overlay.</summary>
+    private readonly Dictionary<string, List<string>> _hosted = [];
     private readonly IReadOnlyList<IEditLayoutItem> _editItems;
     private bool _started;
     private (int Width, int Height) _clientSize;
@@ -147,6 +150,16 @@ internal sealed class OverlayController : IDisposable
         _view.ShowGameWindow(_tracker.State);
         foreach (var module in _registry.Modules)
         {
+            if (module is IMultiWidgetModule multi)
+            {
+                multi.WidgetsChanged += (_, _) =>
+                {
+                    if (_registry.IsRunning(module))
+                    {
+                        HostWidgets(module, multi);
+                    }
+                };
+            }
             if (_enablement.IsEnabled(module.Id))
             {
                 Activate(module);
@@ -176,7 +189,11 @@ internal sealed class OverlayController : IDisposable
         }
         else
         {
-            _view.RemoveWidget(module.Id);
+            foreach (var (id, _, _, _) in Placed(module).ToList())
+            {
+                _view.RemoveWidget(id);
+            }
+            _hosted.Remove(module.Id);
             _registry.Stop(module);
         }
         ModuleEnabledChanged?.Invoke(this, EventArgs.Empty);
@@ -224,9 +241,42 @@ internal sealed class OverlayController : IDisposable
             return;
         }
         _registry.Start(module, _contextFor);
-        var index = IndexOf(module);
-        _view.AddWidget(module.Id, module.DisplayName, WidgetFor(module), _layout.GetPosition(module.Id, index),
-            _layout.GetScale(module.Id));
+        if (module is IMultiWidgetModule multi)
+        {
+            HostWidgets(module, multi);
+            return;
+        }
+        Host(module.Id, module.DisplayName, WidgetFor(module), IndexOf(module));
+    }
+
+    private void Host(string id, string displayName, object? widget, int index) =>
+        _view.AddWidget(id, displayName, widget, _layout.GetPosition(id, index), _layout.GetScale(id));
+
+    /// <summary>Puts a module's widgets on the overlay as they now are, dropping those it no longer has.</summary>
+    private void HostWidgets(IFeatureModule module, IMultiWidgetModule multi)
+    {
+        var before = _hosted.GetValueOrDefault(module.Id) ?? [];
+        _hosted[module.Id] = [.. multi.Widgets.Select(w => Key(module, w))];
+        foreach (var gone in before.Except(_hosted[module.Id]))
+        {
+            _view.RemoveWidget(gone);
+        }
+        foreach (var (id, name, widget, index) in Placed(module))
+        {
+            Host(id, name, widget, index);
+        }
+    }
+
+    private static string Key(IFeatureModule module, ModuleWidget widget) => $"{module.Id}.{widget.Id}";
+
+    /// <summary>A module's widgets: the id each is placed under, its name, itself and its default slot.</summary>
+    private IEnumerable<(string Id, string Name, object? Widget, int Index)> Placed(IFeatureModule module)
+    {
+        if (module is IMultiWidgetModule multi)
+        {
+            return multi.Widgets.Select((w, i) => (Key(module, w), w.DisplayName, (object?)w.View, _registry.Modules.Count + i));
+        }
+        return [(module.Id, module.DisplayName, WidgetFor(module), IndexOf(module))];
     }
 
     /// <summary>Each module's widget is created once and reused when the module is turned back on.</summary>
@@ -308,9 +358,9 @@ internal sealed class OverlayController : IDisposable
         _clientSize = size;
         _layout.SetClientSize(state.ClientBounds);
         _view.SetSizeFactor(_layout.SizeFactor);
-        foreach (var module in _registry.Modules.Where(_registry.IsRunning))
+        foreach (var (id, _, _, index) in _registry.Modules.Where(_registry.IsRunning).SelectMany(Placed))
         {
-            _view.MoveWidget(module.Id, _layout.GetPosition(module.Id, IndexOf(module)));
+            _view.MoveWidget(id, _layout.GetPosition(id, index));
         }
     }
 
@@ -349,8 +399,8 @@ internal sealed class OverlayController : IDisposable
             }
             return;
         }
-        var module = _registry.Find(e.ModuleId);
-        _layout.SetScale(e.ModuleId, e.Scale, _layout.GetPosition(e.ModuleId, module is null ? 0 : IndexOf(module)));
+        var placed = _registry.Modules.Where(_registry.IsRunning).SelectMany(Placed).FirstOrDefault(p => p.Id == e.ModuleId);
+        _layout.SetScale(e.ModuleId, e.Scale, _layout.GetPosition(e.ModuleId, placed.Index));
     }
 
     private void OnEditDoneRequested(object? sender, EventArgs e) => SetEditLayout(false);
@@ -391,10 +441,9 @@ internal sealed class OverlayController : IDisposable
     /// <summary>Re-hosts the widgets (and, while editing, the previews) where and as big as the layout now says.</summary>
     private void ApplyLayout()
     {
-        foreach (var module in _registry.Modules.Where(_registry.IsRunning))
+        foreach (var (id, name, widget, index) in _registry.Modules.Where(_registry.IsRunning).SelectMany(Placed).ToList())
         {
-            _view.AddWidget(module.Id, module.DisplayName, WidgetFor(module), _layout.GetPosition(module.Id, IndexOf(module)),
-                _layout.GetScale(module.Id));
+            Host(id, name, widget, index);
         }
         if (IsEditingLayout)
         {

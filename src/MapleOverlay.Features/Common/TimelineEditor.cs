@@ -9,7 +9,7 @@ namespace MapleOverlay.Features.Common;
 /// <summary>
 /// One timeline for a list of times (seconds before something): a line with a small tag for each time sitting where it
 /// falls, the longest at the left. Click a tag to pick it, drag it along the line to move it (a tag never lands on
-/// another's time); "+ Time" adds one and "Remove" takes the picked one away. The page keeps the data: it sets
+/// another's time); "+ Time" adds one and "Delete" takes the picked one away. The page keeps the data: it sets
 /// <see cref="SetTimes"/> and answers <see cref="Moved"/>, <see cref="AddRequested"/> and <see cref="RemoveRequested"/>.
 /// Setting the same times again changes nothing on screen, so a drag is not interrupted when the page refreshes.
 /// </summary>
@@ -26,7 +26,7 @@ public sealed class TimelineEditor : Grid
     private readonly string _rightText;
     private readonly Canvas _canvas = new() { Margin = new Thickness(0, 2, 0, 0) };
     private readonly Button _add = new() { Content = "+ Time", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 8, 0) };
-    private readonly Button _remove = new() { Content = "Remove", Padding = new Thickness(10, 2, 10, 3), ToolTip = "Remove the picked time" };
+    private readonly Button _remove = new() { Content = "Delete", Padding = new Thickness(10, 2, 10, 3), ToolTip = "Delete the picked time" };
     private List<int> _times = [];
     private int? _selected;
     private int? _dragging;
