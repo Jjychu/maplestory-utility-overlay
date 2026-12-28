@@ -4,10 +4,36 @@ using MapleOverlay.Core;
 namespace MapleOverlay.App.Settings;
 
 /// <summary>One entry in the window's sidebar: a title and the content shown when it is selected.</summary>
-internal sealed record SettingsPage(string Title, object Content)
+internal sealed record SettingsPage(string Title, object Content) : INotifyPropertyChanged
 {
-    /// <summary>The group heading above this entry, for the first one of a group.</summary>
-    public string? Group { get; init; }
+    private string? _group;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>The group heading above this entry, for the first one of a group. It moves when the features are reordered.</summary>
+    public string? Group
+    {
+        get => _group;
+        set
+        {
+            if (_group != value)
+            {
+                _group = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Group)));
+            }
+        }
+    }
+
+    private SettingsPage(SettingsPage original)
+    {
+        (Title, Content, _group) = (original.Title, original.Content, original._group);
+        (Switch, ModuleId) = (original.Switch, original.ModuleId);
+    }
+
+    // A page is itself, not its values: the sidebar finds and selects it by this while its heading changes.
+    public bool Equals(SettingsPage? other) => ReferenceEquals(this, other);
+
+    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
 
     /// <summary>The page's picture in the Compact rail.</summary>
     public string Glyph => PageIcons.For(Title);
