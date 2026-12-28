@@ -55,7 +55,7 @@ public class GlowFocusTests
     {
         var foreground = new FakeForeground();
         var gate = new FocusGatedGameWindowTracker(
-            new StubGameWindowTracker(Game), foreground, OwnPid, () => hide, () => editing, startTimer: false);
+            new StubGameWindowTracker(Game), foreground, OwnPid, () => hide, () => editing, () => false, startTimer: false);
         var seen = new List<bool>();
         gate.GameFocusChanged += (_, f) => seen.Add(f);
         Assert.True(gate.IsGameFocused);

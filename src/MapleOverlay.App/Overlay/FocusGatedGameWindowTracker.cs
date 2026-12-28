@@ -33,8 +33,8 @@ internal static class OverlayVisibility
 {
     /// <summary>
     /// Shows only when the game can be overlaid and: the setting is off, or the layout is being edited, or the
-    /// foreground window belongs to the game or to this app (settings, wizard, message boxes). An unknown game
-    /// process id (0) can't be compared, so the overlay shows.
+    /// foreground window belongs to the game or to this app (the tracker then leaves out the settings window). An unknown
+    /// game process id (0) can't be compared, so the overlay shows.
     /// </summary>
     public static bool ShouldShow(
         GameWindowState game, int? foregroundProcessId, int ownProcessId, bool hideWhenGameNotFocused, bool editingLayout)
@@ -61,7 +61,9 @@ internal static class OverlayVisibility
 
 /// <summary>
 /// Wraps the game window tracker for the overlay and the debug view: reports the game's state while the overlay
-/// should show, and <see cref="GameWindowState.NotFound"/> (hidden) otherwise. Focus is polled on the UI thread
+/// should show, and <see cref="GameWindowState.NotFound"/> (hidden) otherwise. The settings window in front hides it,
+/// as another program would; this app's other windows (dialogs, calibration, quick menu) leave it as it was, so a
+/// dialog opened from settings doesn't bring the widgets back over other programs. Focus is polled on the UI thread
 /// (every 250 ms, matching the window tracker) because focus changes don't change the game window's state.
 /// Alerts, calibration and capture use the unwrapped tracker. It is also the <see cref="IGameFocus"/> the glow alert
 /// uses to stop glows when the game loses focus (whatever the hide setting).
@@ -73,6 +75,7 @@ internal sealed class FocusGatedGameWindowTracker : IGameWindowTracker, IGameFoc
     private readonly int _ownProcessId;
     private readonly Func<bool> _hideWhenNotFocused;
     private readonly Func<bool> _isEditingLayout;
+    private readonly Func<bool> _isSettingsInFront;
     private readonly DispatcherTimer? _timer;
     private GameWindowState _state;
 
@@ -83,6 +86,7 @@ internal sealed class FocusGatedGameWindowTracker : IGameWindowTracker, IGameFoc
         int ownProcessId,
         Func<bool> hideWhenNotFocused,
         Func<bool> isEditingLayout,
+        Func<bool> isSettingsInFront,
         bool startTimer = true)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
@@ -90,6 +94,8 @@ internal sealed class FocusGatedGameWindowTracker : IGameWindowTracker, IGameFoc
         _ownProcessId = ownProcessId;
         _hideWhenNotFocused = hideWhenNotFocused ?? throw new ArgumentNullException(nameof(hideWhenNotFocused));
         _isEditingLayout = isEditingLayout ?? throw new ArgumentNullException(nameof(isEditingLayout));
+        _isSettingsInFront = isSettingsInFront ?? throw new ArgumentNullException(nameof(isSettingsInFront));
+        _state = GameWindowState.NotFound;
         (_state, IsGameFocused) = Compute();
         _inner.Changed += OnInnerChanged;
         if (startTimer)
@@ -140,7 +146,13 @@ internal sealed class FocusGatedGameWindowTracker : IGameWindowTracker, IGameFoc
     {
         var game = _inner.State;
         var foreground = _foreground.GetForegroundProcessId();
-        var show = OverlayVisibility.ShouldShow(game, foreground, _ownProcessId, _hideWhenNotFocused(), _isEditingLayout());
+        var hide = _hideWhenNotFocused();
+        var editing = _isEditingLayout();
+        var show = OverlayVisibility.ShouldShow(game, foreground, _ownProcessId, hide, editing);
+        if (show && hide && !editing && game.ProcessId != 0 && foreground == _ownProcessId)
+        {
+            show = !_isSettingsInFront() && _state.CanOverlay;
+        }
         return (show ? game : GameWindowState.NotFound, OverlayVisibility.IsGameFocused(game, foreground, _ownProcessId));
     }
 }
