@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using MapleOverlay.Core.Alerts;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.Fatal;
 
@@ -26,8 +27,9 @@ public sealed record FatalDisplayModeOption(FatalDisplayMode Mode, string Label,
 /// The Fatal tracker's settings. The settings view binds to it, the module reacts to changes and saves them
 /// to its settings section (the "fatal" section of the settings file).
 /// </summary>
-public sealed class FatalSettings : INotifyPropertyChanged
+public sealed class FatalSettings : INotifyPropertyChanged, IRecentColors
 {
+    private const int MaxRecentColors = 3;
     public const double MinIconSize = 24;
     public const double MaxIconSize = 128;
     public const double DefaultIconSize = 48;
@@ -43,6 +45,8 @@ public sealed class FatalSettings : INotifyPropertyChanged
 
     private int _digitSizePercent = DefaultDigitSizePercent;
     private double _iconSize = DefaultIconSize;
+    private string _digitStyleId = DigitStyle.Classic.Id;
+    private string _digitColorHex = DigitColor.Gold.Hex;
     private bool? _playSound;
     private bool _playSoundAtZero;
     private string? _soundPath;
@@ -50,6 +54,7 @@ public sealed class FatalSettings : INotifyPropertyChanged
     private FatalDisplayMode _displayMode = FatalDisplayMode.AlwaysOn;
     private readonly ObservableCollection<int> _leadAlertSeconds = [];
     private bool _replacingLeads;
+    private List<string> _recentColors = [];
 
     public FatalSettings()
     {
@@ -87,6 +92,83 @@ public sealed class FatalSettings : INotifyPropertyChanged
     {
         get => _digitSizePercent;
         set => Set(ref _digitSizePercent, Math.Clamp(value, MinDigitSizePercent, MaxDigitSizePercent));
+    }
+
+    /// <summary>The shape of the countdown digits, a <see cref="DigitStyle"/> id; unknown values load as the default.</summary>
+    public string DigitStyleId
+    {
+        get => _digitStyleId;
+        set => Set(ref _digitStyleId, DigitStyle.Find(value).Id);
+    }
+
+    /// <summary>The colour of the countdown digits, <c>#RRGGBB</c>; anything else loads as the default.</summary>
+    public string DigitColorHex
+    {
+        get => _digitColorHex;
+        set => Set(ref _digitColorHex, DigitColor.Find(value).Hex);
+    }
+
+    /// <summary>The digit colours last picked in the colour picker, newest first.</summary>
+    public List<string> RecentColors
+    {
+        get => _recentColors;
+        set
+        {
+            _recentColors = [.. (value ?? []).Where(c => AlertColor.TryParse(c, out _)).Distinct().Take(MaxRecentColors)];
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RecentColors)));
+        }
+    }
+
+    public void RememberColor(string color)
+    {
+        if (AlertColor.TryParse(color, out var parsed))
+        {
+            RecentColors = [parsed.ToHex(), .. _recentColors];
+        }
+    }
+
+    /// <summary><see cref="DigitColorHex"/> as the colour controls take it.</summary>
+    [JsonIgnore]
+    public IGlowColorChoice DigitColorChoice => new ColorChoice(this);
+
+    private sealed class ColorChoice(FatalSettings settings) : IGlowColorChoice
+    {
+        private PropertyChangedEventHandler? _changed;
+
+        // Subscribed to the settings only while someone listens here.
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add
+            {
+                if (_changed is null)
+                {
+                    settings.PropertyChanged += Forward;
+                }
+                _changed += value;
+            }
+            remove
+            {
+                _changed -= value;
+                if (_changed is null)
+                {
+                    settings.PropertyChanged -= Forward;
+                }
+            }
+        }
+
+        public string GlowColor
+        {
+            get => settings.DigitColorHex;
+            set => settings.DigitColorHex = value;
+        }
+
+        private void Forward(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(DigitColorHex))
+            {
+                _changed?.Invoke(this, new PropertyChangedEventArgs(nameof(IGlowColorChoice.GlowColor)));
+            }
+        }
     }
 
     /// <summary>A .wav or .mp3 for the Fatal tracker; null plays the built-in sound.</summary>
@@ -183,6 +265,9 @@ public sealed class FatalSettings : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(other);
         IconSize = other.IconSize;
         DigitSizePercent = other.DigitSizePercent;
+        DigitStyleId = other.DigitStyleId;
+        DigitColorHex = other.DigitColorHex;
+        RecentColors = [.. other.RecentColors];
         PlaySoundAtZero = other.PlaySoundAtZero;
         SoundPath = other.SoundPath;
         SoundVolume = other.SoundVolume;
@@ -201,7 +286,8 @@ public sealed class FatalSettings : INotifyPropertyChanged
     public bool SameAs(FatalSettings other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return DigitSizePercent == other.DigitSizePercent && PlaySound == other.PlaySound
+        return DigitSizePercent == other.DigitSizePercent && DigitStyleId == other.DigitStyleId
+            && DigitColorHex == other.DigitColorHex && PlaySound == other.PlaySound
             && PlaySoundAtZero == other.PlaySoundAtZero && SoundPath == other.SoundPath && SoundVolume == other.SoundVolume
             && DisplayMode == other.DisplayMode && LeadAlertSeconds.SequenceEqual(other.LeadAlertSeconds);
     }

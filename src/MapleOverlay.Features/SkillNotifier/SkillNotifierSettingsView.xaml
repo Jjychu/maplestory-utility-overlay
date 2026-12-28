@@ -47,7 +47,7 @@
 
         <!-- The selected skill. Built fresh for each selection. -->
         <DataTemplate x:Key="SkillDetail">
-            <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1"
+            <Border Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}" BorderThickness="1"
                     CornerRadius="10" Padding="14,10">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
@@ -204,9 +204,7 @@
                                         </DockPanel>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="EditBannerButton" Content="Edit layout"
-                                                Click="OnEditBannerClick" ToolTip="Move and resize the banner (all skills share it)" />
-                                        <Button x:Name="BannerDefaultsButton" Content="Banner defaults" Margin="6,0,0,0"
+                                        <Button x:Name="BannerDefaultsButton" Content="Banner defaults"
                                                 Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave, for skills and for Burst and Mini burst" />
                                     </StackPanel>
                                         </StackPanel>
@@ -427,7 +425,7 @@
 
                     <!-- Remove stays at the bottom right, level with the others' last line when they wrap. -->
                     <DockPanel x:Name="SkillButtons" Margin="0,10,0,0">
-                        <Button x:Name="RemoveButton" DockPanel.Dock="Right" VerticalAlignment="Bottom" Content="Remove"
+                        <Button x:Name="RemoveButton" DockPanel.Dock="Right" VerticalAlignment="Bottom" Content="Delete"
                                 Style="{DynamicResource DangerButton}" Margin="6,0,0,4" Tag="{Binding}" Click="OnRemoveClick" />
                         <WrapPanel>
                             <Button x:Name="UndoSkillButton" Content="Undo this skill's changes" Click="OnUndoSkillClick" Margin="0,0,6,4"
@@ -445,7 +443,7 @@
 
     <StackPanel Margin="4">
         <DockPanel Margin="0,0,0,10">
-            <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo all since opening Skill notifier" VerticalAlignment="Center"
+            <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo all" VerticalAlignment="Center"
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="Every skill, preset and default back to how they were when you opened this Skill notifier window" />
             <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -503,7 +501,7 @@
         </WrapPanel>
 
         <!-- The bar setup, in place of the grid while the bar isn't set up or is being realigned. -->
-        <Border x:Name="BarSection" Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}"
+        <Border x:Name="BarSection" Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}"
                 BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
             <StackPanel>
                 <DockPanel Margin="0,0,0,6">
@@ -515,7 +513,7 @@
         </Border>
 
         <StackPanel x:Name="SkillsSection">
-            <Border x:Name="BarCard" Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1"
+            <Border x:Name="BarCard" Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}" BorderThickness="1"
                     CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
                 <StackPanel x:Name="BarStack">
                     <DockPanel x:Name="BarHeader" Margin="0,0,0,6">
@@ -559,7 +557,7 @@
                 <Button DockPanel.Dock="Right" Content="Back to skills" Click="OnBackClick" />
                 <TextBlock Text="Burst and Mini burst" FontWeight="SemiBold" VerticalAlignment="Center" />
             </DockPanel>
-            <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Line}" BorderThickness="1"
+            <Border Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}" BorderThickness="1"
                     CornerRadius="10" Padding="14,10">
                 <StackPanel x:Name="BurstSetupList" />
             </Border>

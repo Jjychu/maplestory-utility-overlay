@@ -25,7 +25,6 @@ public partial class SkillNotifierSettingsView
 
     private void ApplyCompactPage()
     {
-        UndoButton.Content = "Undo all";
         PageHeading.FontSize = 16;
 
         // Header row: "+ Add skill" and "+ Alt skill" beside Defaults, and "Ignore mini within" after the boss fight checkboxes.
@@ -116,8 +115,8 @@ public partial class SkillNotifierSettingsView
             Padding = new Thickness(10),
             MinHeight = BoxHeight,
         };
-        box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
-        box.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+        box.SetResourceReference(Border.BackgroundProperty, "Theme.CardFill");
+        box.SetResourceReference(Border.BorderBrushProperty, "Theme.CardLine");
         SkillsSection.Children.Add(box);
     }
 

@@ -9,6 +9,9 @@ public interface IAppActions
     /// <summary>Opens calibration.</summary>
     void Calibrate();
 
+    /// <summary>Where a widget's view is on the game, in client pixels; null if it isn't on screen.</summary>
+    ClientRect? BoundsOf(object view) => null;
+
     /// <summary>
     /// Opens calibration on one step. <paramref name="redraw"/> drops that step's saved box, so it has to be taken
     /// again.

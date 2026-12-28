@@ -2,6 +2,7 @@ using MapleOverlay.App.Settings;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
+using MapleOverlay.Vision.Charges;
 using MapleOverlay.Vision.Quickslot;
 
 namespace MapleOverlay.App.Pipeline;
@@ -43,7 +44,8 @@ internal sealed class DetectionRates
     /// <summary>The group a detector belongs to; null for one that sees every frame (the scaled-icon watcher only reads results).</summary>
     public static DetectorFamily? FamilyOf(string detectorId) => detectorId switch
     {
-        QuickslotReadyFlashDetector.DetectorId or CooldownReadyDetector.DetectorId or QuickslotBarDetector.DetectorId => DetectorFamily.Quickslots,
+        QuickslotReadyFlashDetector.DetectorId or CooldownReadyDetector.DetectorId or QuickslotBarDetector.DetectorId
+            or ChargeSlotDetector.DetectorId => DetectorFamily.Quickslots,
         BuffBarDetector.DetectorId => DetectorFamily.BuffBar,
         BossHpBarDetector.DetectorId or BossBindDetector.DetectorId => DetectorFamily.BossBar,
         _ => null,

@@ -36,6 +36,9 @@ internal static class AppTheme
 
     public static bool IsCompact => Style == StyleKind.Compact;
 
+    /// <summary>Settings pages draw no boxes around their groups of options.</summary>
+    public static bool IsBorderless { get; private set; }
+
     public static event Action? Changed;
 
     public static IReadOnlyList<(ThemeKind Kind, string Name)> Choices { get; } =
@@ -69,7 +72,9 @@ internal static class AppTheme
             ["Theme.Bg"] = Hex("#F6F6F7"),
             ["Theme.Panel"] = Hex("#EBEBED"),
             ["Theme.Card"] = Hex("#FFFFFF"),
+            ["Theme.CardFill"] = Hex("#FFFFFF"),
             ["Theme.Line"] = Hex("#D5D5DA"),
+            ["Theme.CardLine"] = Hex("#D5D5DA"),
             ["Theme.Control"] = Hex("#B0B0B9"),
             ["Theme.Hover"] = Hex("#E2E2E6"),
             ["Theme.Text"] = Hex("#18181B"),
@@ -85,7 +90,9 @@ internal static class AppTheme
             ["Theme.Bg"] = Hex("#2A2019"),
             ["Theme.Panel"] = Hex("#221912"),
             ["Theme.Card"] = Hex("#3D2F23"),
+            ["Theme.CardFill"] = Hex("#3D2F23"),
             ["Theme.Line"] = Hex("#574636"),
+            ["Theme.CardLine"] = Hex("#574636"),
             ["Theme.Control"] = Hex("#74604C"),
             ["Theme.Hover"] = Hex("#4A3A2C"),
             ["Theme.Text"] = Hex("#F3E6D0"),
@@ -101,7 +108,9 @@ internal static class AppTheme
             ["Theme.Bg"] = Hex("#17191E"),
             ["Theme.Panel"] = Hex("#1E2128"),
             ["Theme.Card"] = Hex("#22262E"),
+            ["Theme.CardFill"] = Hex("#22262E"),
             ["Theme.Line"] = Hex("#343842"),
+            ["Theme.CardLine"] = Hex("#343842"),
             ["Theme.Control"] = Hex("#4A4F5B"),
             ["Theme.Hover"] = Hex("#2C313B"),
             ["Theme.Text"] = Hex("#E8E9EC"),
@@ -115,10 +124,11 @@ internal static class AppTheme
     };
 
     /// <summary>Uses <paramref name="kind"/> from now on; windows already open follow where they refer to the theme dynamically.</summary>
-    public static void Apply(ThemeKind kind, string? accent, StyleKind style = StyleKind.Normal)
+    public static void Apply(ThemeKind kind, string? accent, StyleKind style = StyleKind.Normal, bool borderless = false)
     {
         Kind = kind;
         Style = style;
+        IsBorderless = borderless;
         if (Application.Current is { } app && app.Dispatcher.CheckAccess())
         {
             foreach (var (key, color) in Palette(kind))
@@ -127,6 +137,8 @@ internal static class AppTheme
                 brush.Freeze();
                 app.Resources[key] = brush;
             }
+            app.Resources["Theme.CardFill"] = borderless ? Brushes.Transparent : app.Resources["Theme.Card"];
+            app.Resources["Theme.CardLine"] = borderless ? Brushes.Transparent : app.Resources["Theme.Line"];
         }
         AccentColor.Apply(accent);
         Changed?.Invoke();

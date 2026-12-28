@@ -39,6 +39,12 @@ public sealed class BuffIconTemplate
     /// </summary>
     public bool HasCountdown { get; }
 
+    /// <summary>
+    /// The icon carries a count in its bottom-right corner: the corner is left out of matching and the detector reads
+    /// it, publishing <c>ChargeCountRead</c>. Not together with <see cref="HasCountdown"/>.
+    /// </summary>
+    public bool HasCount { get; private init; }
+
     /// <summary>Where the number is on the icon (only used with <see cref="HasCountdown"/>).</summary>
     public CountdownLayout CountdownLayout { get; }
 
@@ -55,7 +61,8 @@ public sealed class BuffIconTemplate
         ReadOnlySpan<byte> bgra,
         int? stride = null,
         bool hasCountdown = false,
-        CountdownLayout? countdownLayout = null)
+        CountdownLayout? countdownLayout = null,
+        bool hasCount = false)
     {
         if (string.IsNullOrWhiteSpace(id))
         {
@@ -77,6 +84,9 @@ public sealed class BuffIconTemplate
         var regions = searchRegionIds.Distinct(StringComparer.Ordinal).ToArray();
         var gray = new float[width * height];
         GrayImage.ToGray(bgra, rowStride, 0, 0, width, height, gray);
-        return new BuffIconTemplate(id, regions, width, height, gray, hasCountdown, countdownLayout ?? CountdownLayout.Centered);
+        return new BuffIconTemplate(id, regions, width, height, gray, hasCountdown, countdownLayout ?? CountdownLayout.Centered)
+        {
+            HasCount = hasCount,
+        };
     }
 }

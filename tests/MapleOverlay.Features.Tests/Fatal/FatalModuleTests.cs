@@ -121,6 +121,24 @@ public class FatalModuleTests
     }
 
     [Fact]
+    public void Digit_style_and_colour_default_to_classic_gold_and_reach_the_widget()
+    {
+        var old = System.Text.Json.JsonSerializer.Deserialize<FatalSettings>(
+            "{\"digitStyleId\":\"no-such-style\"}", new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        Assert.Equal(("classic", "#FFE23A"), (old!.DigitStyleId, old.DigitColorHex));
+
+        StartModule(FatalDisplayMode.HideWhenStopped);
+        _settings.DigitStyleId = "block";
+        _settings.DigitColorHex = "#C864FA";
+        Assert.Equal(("block", "#C864FA"), (_module.Widget.DigitStyleId, _module.Widget.DigitColorHex));
+
+        var copy = new FatalSettings();
+        Assert.False(copy.SameAs(_settings));
+        copy.CopyFrom(_settings);
+        Assert.Equal(("block", "#C864FA"), (copy.DigitStyleId, copy.DigitColorHex));
+    }
+
+    [Fact]
     public void Digit_size_defaults_to_45_percent_for_old_files_is_clamped_and_follows_the_setting()
     {
         var old = System.Text.Json.JsonSerializer.Deserialize<FatalSettings>(

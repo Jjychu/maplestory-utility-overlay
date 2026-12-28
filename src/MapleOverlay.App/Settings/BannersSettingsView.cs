@@ -22,7 +22,7 @@ internal sealed class BannersSettingsView : StackPanel
         _cards = cards;
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(AppPagesTitle));
-        Children.Add(SettingsUi.Note("Each source has its own banner: open one to change it. Changes save at once. The character detection note has no settings; place it with Edit layout."));
+        Children.Add(SettingsUi.Note("Each source has its own banner: open one to change it. Changes save at once."));
         if (cards.Length > 0)
         {
             _rows = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };

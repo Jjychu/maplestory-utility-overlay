@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.Fatal;
 
@@ -21,6 +22,8 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
     private double _digitsWidth;
     private double _digitsHeight;
     private int _digitSizePercent = FatalSettings.DefaultDigitSizePercent;
+    private string _digitStyleId = DigitStyle.Classic.Id;
+    private string _digitColorHex = DigitColor.Gold.Hex;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -60,6 +63,32 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
         set
         {
             if (Set(ref _digitSizePercent, Math.Clamp(value, FatalSettings.MinDigitSizePercent, FatalSettings.MaxDigitSizePercent)))
+            {
+                UpdateDigits();
+            }
+        }
+    }
+
+    /// <summary>A <see cref="DigitStyle"/> id.</summary>
+    public string DigitStyleId
+    {
+        get => _digitStyleId;
+        set
+        {
+            if (Set(ref _digitStyleId, value))
+            {
+                UpdateDigits();
+            }
+        }
+    }
+
+    /// <summary><c>#RRGGBB</c>.</summary>
+    public string DigitColorHex
+    {
+        get => _digitColorHex;
+        set
+        {
+            if (Set(ref _digitColorHex, value))
             {
                 UpdateDigits();
             }
@@ -192,34 +221,24 @@ public sealed class FatalWidgetViewModel : INotifyPropertyChanged
     /// </summary>
     public static (double Width, double Height) DigitSize(double imageWidth, double imageHeight, double iconHeight, int percent, double? iconWidth = null)
     {
-        var scale = Math.Max(1, percent / 100.0 * iconHeight / imageHeight);
-        var width = Math.Round(imageWidth * scale);
-        var height = Math.Round(imageHeight * scale);
-        height = MatchParity(height, iconHeight);
-        width = MatchParity(width, iconWidth ?? iconHeight);
-        return (width, height);
-    }
-
-    private static double MatchParity(double size, double iconSize)
-    {
-        var diff = Math.Round(iconSize) - size;
-        return Math.Abs(diff % 2) > 0.5 ? size + 1 : size;
+        return PixelDigits.DisplaySize(imageWidth, imageHeight, iconHeight, percent, iconWidth);
     }
 
     /// <summary>Rebuilds the pixel digits, sized to <see cref="DigitSizePercent"/> of the icon height.</summary>
     private void UpdateDigits()
     {
-        var pixels = PixelDigits.Render(CountdownText);
+        var style = DigitStyle.Find(DigitStyleId);
+        var pixels = style.Render(CountdownText, DigitColor.Find(DigitColorHex));
         if (pixels.Width == 0)
         {
             DigitsImage = null;
             DigitsWidth = DigitsHeight = 0;
             return;
         }
-        var (width, height) = DigitSize(pixels.Width / (double)PixelDigits.Supersample * PixelDigits.WidthScale, pixels.Height / (double)PixelDigits.Supersample, IconHeight, DigitSizePercent, IconWidth);
+        var (width, height) = DigitSize(pixels.Width / (double)PixelDigits.Supersample * style.WidthScale, pixels.Height / (double)PixelDigits.Supersample, IconHeight, DigitSizePercent, IconWidth);
         var bitmap = BitmapSource.Create(
             pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null,
-            pixels.ToBgra(PixelDigits.FillColor, PixelDigits.OutlineColor), pixels.Width * 4);
+            pixels.Bgra, pixels.Width * 4);
         bitmap.Freeze();
         DigitsImage = bitmap;
         DigitsWidth = width;

@@ -18,6 +18,7 @@ internal sealed class DetectorInputs
     private readonly Func<string> _bar;
     private readonly Func<IReadOnlyList<QuickslotWatch>> _watches;
     private readonly Func<IEnumerable<string>> _countdownIds;
+    private readonly Func<IReadOnlyList<ChargeWatch>> _charges;
     private readonly ConditionalWeakTable<byte[], string> _hashes = [];
     private string _last;
 
@@ -25,8 +26,10 @@ internal sealed class DetectorInputs
     /// <param name="watches">The cells the modules want watched.</param>
     /// <param name="countdownIds">The calibrated icons whose countdown is read, in any order.</param>
     public DetectorInputs(
-        Func<string> bar, Func<IReadOnlyList<QuickslotWatch>> watches, Func<IEnumerable<string>> countdownIds)
+        Func<string> bar, Func<IReadOnlyList<QuickslotWatch>> watches, Func<IEnumerable<string>> countdownIds,
+        Func<IReadOnlyList<ChargeWatch>>? charges = null)
     {
+        _charges = charges ?? (() => []);
         _bar = bar ?? throw new ArgumentNullException(nameof(bar));
         _watches = watches ?? throw new ArgumentNullException(nameof(watches));
         _countdownIds = countdownIds ?? throw new ArgumentNullException(nameof(countdownIds));
@@ -59,7 +62,8 @@ internal sealed class DetectorInputs
                 Append(text, look.Icon);
             }
         }
-        return text.Append('|').AppendJoin(';', _countdownIds().Order(StringComparer.Ordinal)).ToString();
+        text.Append('|').AppendJoin(';', _countdownIds().Order(StringComparer.Ordinal));
+        return text.Append('|').AppendJoin(';', _charges().Select(c => $"{c.Id}:{c.Slot}").Order(StringComparer.Ordinal)).ToString();
     }
 
     private void Append(StringBuilder text, TemplateImageData? icon)

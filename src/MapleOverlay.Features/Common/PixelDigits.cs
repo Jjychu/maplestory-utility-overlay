@@ -1,4 +1,4 @@
-namespace MapleOverlay.Features.Fatal;
+namespace MapleOverlay.Features.Common;
 
 /// <summary>A tiny bitmap: <see cref="Cells"/> holds 0 (empty), 1 (outline) or 2 (fill), row by row.</summary>
 public sealed record PixelImage(int Width, int Height, byte[] Cells)
@@ -66,6 +66,27 @@ public sealed record PixelImage(int Width, int Height, byte[] Cells)
 /// </summary>
 public static class PixelDigits
 {
+    /// <summary>
+    /// The on-screen size of a digit image for a given icon size: whole units, about <paramref name="percent"/>% of the
+    /// icon height, never smaller than the glyph grid (the bitmap is supersampled). The width and height are nudged by at
+    /// most one unit so that the space left on each side of the icon is a whole number (even difference), which puts the
+    /// ink exactly in the icon's middle instead of half a unit off.
+    /// </summary>
+    public static (double Width, double Height) DisplaySize(
+        double imageWidth, double imageHeight, double iconHeight, int percent, double? iconWidth = null)
+    {
+        var scale = Math.Max(1, percent / 100.0 * iconHeight / imageHeight);
+        var width = Math.Round(imageWidth * scale);
+        var height = Math.Round(imageHeight * scale);
+        return (MatchParity(width, iconWidth ?? iconHeight), MatchParity(height, iconHeight));
+    }
+
+    private static double MatchParity(double size, double iconSize)
+    {
+        var diff = Math.Round(iconSize) - size;
+        return Math.Abs(diff % 2) > 0.5 ? size + 1 : size;
+    }
+
     public const int GlyphWidth = 5;
     public const int GlyphHeight = 7;
     public const int Spacing = 1;

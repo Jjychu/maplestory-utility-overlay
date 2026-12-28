@@ -889,7 +889,7 @@ public class SummonTimersModuleTests
             Assert.Equal([10, -5], timeline.Times);
 
             timeline.Select(10);
-            ClickButton(timeline, "Remove");
+            ClickButton(timeline, "Delete");
 
             Assert.Equal(-5, janus.WarnSeconds); // the extra one took its place
             Assert.Empty(janus.ExtraWarnings);

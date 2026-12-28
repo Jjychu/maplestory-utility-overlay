@@ -110,7 +110,7 @@ internal readonly record struct FlashHoldings(int Glows, int Tagged, int Layered
 /// game loses focus every glow fades out like a cancelled one, and a glow asked for while it is unfocused gets the
 /// Alerts page's length (<see cref="GlowFocusGuard"/>).
 /// </summary>
-internal sealed class FlashService : IFlashService
+internal sealed partial class FlashService : IFlashService
 {
     /// <summary>
     /// How quickly a cancelled glow fades away: the Alerts page's fade-out time (nearly at once by default, so it
@@ -146,12 +146,13 @@ internal sealed class FlashService : IFlashService
             try
             {
                 StopAllCore();
+                PauseSustained();
             }
             catch (Exception ex)
             {
                 Trace.TraceWarning($"Stopping the glows failed: {ex.Message}");
             }
-        }));
+        }), () => dispatcher.InvokeAsync(ResumeSustained));
     }
 
     /// <summary>What the service still holds on to, for tests: all zero once every glow and screen glow has closed.</summary>
@@ -317,6 +318,7 @@ internal sealed class FlashService : IFlashService
 
     private void Forget(IGlowWindow window)
     {
+        ForgetSustained(window);
         _followers.Remove(window);
         _borders.Remove(window);
         foreach (var target in _windows.Where(p => ReferenceEquals(p.Value, window)).Select(p => p.Key).ToList())
