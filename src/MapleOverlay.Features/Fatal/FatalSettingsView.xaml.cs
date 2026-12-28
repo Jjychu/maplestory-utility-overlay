@@ -18,7 +18,7 @@ public partial class FatalSettingsView : UserControl
     private readonly Dictionary<FatalDisplayMode, RadioButton> _modes = [];
     // What "Undo all changes" goes back to: the settings as they were when this page was made.
     private FatalSettings? _opened;
-    private readonly TimelineEditor _timeline = new(0, FatalSettings.MaxLeadSeconds, t => t == 0 ? "At 0" : $"{t}s", $"{FatalSettings.MaxLeadSeconds} s before", "At 0");
+    private readonly AlertTimeline _timeline = new(0, FatalSettings.MaxLeadSeconds, $"{FatalSettings.MaxLeadSeconds} s before", "0") { DotsOnly = true };
     private bool _filling;
 
     public FatalSettingsView(IModuleContext? context = null)
@@ -59,7 +59,6 @@ public partial class FatalSettingsView : UserControl
             }
         };
         _timeline.CanRemove = _ => _timeline.Times.Count > 1; // the last one stays: the switch is how the sound is turned off
-        ApplyCompact(); // one card in both styles
 
         DataContextChanged += (_, e) =>
         {
@@ -170,20 +169,11 @@ public partial class FatalSettingsView : UserControl
         _timeline.SetTimes(times);
     }
 
-    /// <summary>Adds "at 0" if it is missing, else the first free time from 5 s before upwards.</summary>
-    private void AddTime()
+    private void AddTime(int seconds)
     {
-        if (Settings is not { } settings)
-        {
-            return;
-        }
-        var times = Times(settings);
-        var free = new[] { 0 }.Concat(Enumerable.Range(5, FatalSettings.MaxLeadSeconds - 4)).Concat(Enumerable.Range(1, 4))
-            .Where(s => !times.Contains(s)).Cast<int?>().FirstOrDefault();
-        if (free is { } seconds)
+        if (Settings is { } settings)
         {
             SetTime(settings, seconds, true);
-            _timeline.Select(seconds);
         }
     }
 

@@ -9,7 +9,7 @@ using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
 
-/// <summary>The times of a feature page are one timeline with a small tag for each time, not a row of tag buttons.</summary>
+/// <summary>The times of a feature page are dots on one timeline.</summary>
 [Collection(AppThemeCollection.Name)]
 public sealed class TimelineTests
 {
@@ -181,12 +181,12 @@ public sealed class TimelineTests
     }
 
     [Fact]
-    public void The_Fatal_tracker_shows_its_play_times_as_tags() => StaThread.Run(() =>
+    public void The_Fatal_tracker_shows_its_play_times_as_dots_without_icons() => StaThread.Run(() =>
     {
         var settings = new FatalSettings();
         settings.AddLeadAlert(12);
         var view = Shown(new FatalSettingsView { DataContext = settings });
 
-        Assert.Contains("12s", TagTexts(view));
+        Assert.Contains("12", TagTexts(view));
     });
 }

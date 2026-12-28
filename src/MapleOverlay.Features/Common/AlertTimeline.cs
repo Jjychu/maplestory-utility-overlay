@@ -49,7 +49,7 @@ public sealed class AlertTimeline : FrameworkElement
     private readonly int _max;
     private readonly string _leftText;
     private readonly string _rightText;
-    private readonly Canvas _canvas = new() { Background = Brushes.Transparent, Height = FullHeight };
+    private readonly Canvas _canvas = new() { Background = Brushes.Transparent };
     private List<int> _times = [];
     private int? _selected;
     private int? _pressed;
@@ -58,6 +58,14 @@ public sealed class AlertTimeline : FrameworkElement
     private bool _typeOnRelease;
     private TextBox? _editor;
     private string _drawn = "";
+
+    /// <summary>No banner and sound icons: the times are only when something plays.</summary>
+    public bool DotsOnly { get; init; }
+
+    // Without the icons everything moves up by the banner icon's room.
+    private double Lift => DotsOnly ? IconHeight : 0;
+
+    private double CanvasHeight => DotsOnly ? FullHeight - (2 * IconHeight) - 1 : FullHeight;
 
     /// <param name="min">The latest time (the right end); below 0 for times after the end.</param>
     /// <param name="max">The earliest (the left end).</param>
@@ -127,8 +135,9 @@ public sealed class AlertTimeline : FrameworkElement
     protected override Size MeasureOverride(Size availableSize)
     {
         var width = double.IsInfinity(availableSize.Width) ? 300 : availableSize.Width;
-        _canvas.Measure(new Size(width, FullHeight));
-        return new Size(0, FullHeight);
+        _canvas.Height = CanvasHeight;
+        _canvas.Measure(new Size(width, CanvasHeight));
+        return new Size(0, CanvasHeight);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -281,7 +290,7 @@ public sealed class AlertTimeline : FrameworkElement
                 {
                     var mark = new Rectangle { Width = 1, Height = 6, IsHitTestVisible = false };
                     mark.SetResourceReference(Shape.FillProperty, "Theme.Accent");
-                    Place(mark, XOf(second) - 0.5, LineY - 3);
+                    Place(mark, XOf(second) - 0.5, LineY - Lift - 3);
                 }
             }
         }
@@ -301,7 +310,7 @@ public sealed class AlertTimeline : FrameworkElement
     {
         var line = new Rectangle { Width = Math.Max(0, to - from), Height = height, RadiusX = 1, RadiusY = 1 };
         line.SetResourceReference(Shape.FillProperty, brush);
-        Place(line, from, LineY - (height / 2));
+        Place(line, from, LineY - Lift - (height / 2));
         return line;
     }
 
@@ -323,7 +332,7 @@ public sealed class AlertTimeline : FrameworkElement
             HorizontalAlignment.Left => x - 4,
             HorizontalAlignment.Right => x - width + 4,
             _ => x - (width / 2),
-        }, LabelTop);
+        }, DotsOnly ? DotTop + DotSize + 2 - Lift : LabelTop);
     }
 
     private string Name(int time) => time == Fixed ? "the end" : $"{time.ToString(CultureInfo.InvariantCulture)} s";
@@ -371,9 +380,12 @@ public sealed class AlertTimeline : FrameworkElement
         var group = new Canvas { Width = DotSize, Height = SoundTop + IconHeight };
         Canvas.SetTop(dot, DotTop);
         Canvas.SetTop(sound, SoundTop);
-        group.Children.Add(banner);
         group.Children.Add(dot);
-        group.Children.Add(sound);
+        if (!DotsOnly)
+        {
+            group.Children.Add(banner);
+            group.Children.Add(sound);
+        }
         if (CanRemove(time))
         {
             var cross = new Button
@@ -392,7 +404,7 @@ public sealed class AlertTimeline : FrameworkElement
             group.MouseLeave += (_, _) => cross.Visibility = picked ? Visibility.Visible : Visibility.Hidden;
         }
         Panel.SetZIndex(group, picked ? 2 : 1);
-        Place(group, x - (DotSize / 2), 0);
+        Place(group, x - (DotSize / 2), -Lift);
     }
 
     private static Button Icon(string name, string glyph, bool on, string tip, Action toggle)
@@ -480,7 +492,7 @@ public sealed class AlertTimeline : FrameworkElement
         };
         AutomationProperties.SetName(editor, "Seconds");
         Panel.SetZIndex(editor, 3);
-        Place(editor, Places()[time] - (editor.Width / 2), DotTop);
+        Place(editor, Places()[time] - (editor.Width / 2), DotTop - Lift);
         _editor = editor;
         void End(bool apply)
         {

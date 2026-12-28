@@ -193,9 +193,8 @@ internal sealed class BannerSettingsCard : AlertCard
             }
         };
         Edit = SettingsUi.Button("Edit", editLayout, "Drag the banner over the game.");
-        Edit.Margin = new Thickness(8, 0, 0, 0);
-        DockPanel.SetDock(Edit, Dock.Right);
-        var placementRow = new DockPanel { Children = { Edit, Placement } };
+        Edit.Margin = new Thickness(8, 3, 16, 3);
+        Placement.Width = 140;
 
         BannerSeconds = Number(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
         (BannerSeconds.NumberFormat, BannerSeconds.Unit) = ("0.0", " s");
@@ -253,16 +252,21 @@ internal sealed class BannerSettingsCard : AlertCard
         var children = new List<UIElement>
         {
             PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
-            LabelRow("Position", placementRow),
-            NumberRow("Time", BannerSeconds),
-            SettingsUi.Label("When several banners show"), CombineBox,
+            PlacementAndTime(),
+            Beside("Several banners", CombineBox),
         };
         if (skill)
         {
-            children.Add(SettingsUi.Label("When the same skill is ready again"));
-            children.Add(RepeatBox);
+            children.Add(Beside("Same skill again", RepeatBox));
         }
-        children.Add(SettingsUi.Buttons(skill ? [TestSeveral, TestRepeat, Reset] : [TestSeveral, Reset]));
+        // Reset at the right, the test buttons before it.
+        Reset.Margin = new Thickness(0, 6, 0, 0); // level with the test buttons
+        DockPanel.SetDock(Reset, Dock.Right);
+        Reset.VerticalAlignment = VerticalAlignment.Top;
+        children.Add(new DockPanel
+        {
+            Children = { Reset, SettingsUi.Buttons(skill ? [TestSeveral, TestRepeat] : [TestSeveral]) },
+        });
         var content = new StackPanel();
         foreach (var child in children)
         {
@@ -270,6 +274,39 @@ internal sealed class BannerSettingsCard : AlertCard
         }
         Content = content;
         Reload();
+    }
+
+    /// <summary>"Position [spot] [Edit]  Time [s]" on one line, which wraps where the window is too narrow.</summary>
+    private WrapPanel PlacementAndTime()
+    {
+        BannerSeconds.Label = "Time";
+        System.Windows.Automation.AutomationProperties.SetName(BannerSeconds, "Time");
+        System.Windows.Automation.AutomationProperties.SetName(Placement, "Position");
+        static TextBlock Name(string text) => new() { Text = text, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        return new WrapPanel
+        {
+            Children =
+            {
+                new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3), Children = { Name("Position"), Placement } },
+                Edit,
+                new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3), Children = { Name("Time"), BannerSeconds } },
+            },
+        };
+    }
+
+    /// <summary>A label beside its dropdown; above it where the card is too narrow to read both.</summary>
+    private static DockPanel Beside(string label, ComboBox box)
+    {
+        System.Windows.Automation.AutomationProperties.SetName(box, label);
+        var text = new TextBlock { Text = label, Width = 120, VerticalAlignment = VerticalAlignment.Center };
+        var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { text, box } };
+        row.SizeChanged += (_, e) =>
+        {
+            var above = e.NewSize.Width < 340;
+            DockPanel.SetDock(text, above ? Dock.Top : Dock.Left);
+            text.HorizontalAlignment = above ? System.Windows.HorizontalAlignment.Left : System.Windows.HorizontalAlignment.Stretch;
+        };
+        return row;
     }
 
     private static string TestTextFor(BannerKind kind) => kind switch
@@ -470,14 +507,16 @@ internal sealed class GlowSettingsCard : AlertCard
 
         (GlowSpeed.Unit, GlowSpeed.Label) = ("%", "Speed");
         System.Windows.Automation.AutomationProperties.SetName(GlowSpeed, "Speed");
-        GlowSpeed.Margin = new Thickness(6, 0, 0, 0);
         (FlashMilliseconds.DisplayScale, FlashMilliseconds.Unit) = (0.001, " s");
         (FlashIntensity.DisplayScale, FlashIntensity.Unit) = (100, "%");
         GlowStopFade.Unit = " ms";
-        var speedLabel = new TextBlock { Text = "Speed", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var styleRow = LabelRow("Style", new StackPanel { Orientation = Orientation.Horizontal, Children = { GlowStyleBox, speedLabel, GlowSpeed } });
+        System.Windows.Automation.AutomationProperties.SetName(FlashIntensity, "Strength");
+        FlashIntensity.Label = "Strength";
+        GlowStyleBox.Width = 140;
+        var styleRow = Pair("Style", GlowStyleBox);
+        var speedRow = Pair("Speed", GlowSpeed);
+        var strengthRow = Pair("Strength", FlashIntensity);
         var lengthRow = NumberRow("Max duration", FlashMilliseconds);
-        var strengthRow = NumberRow("Strength", FlashIntensity);
         var fadeRow = NumberRow("Fade when used", GlowStopFade);
         if (applyToAll is not null)
         {
@@ -488,7 +527,7 @@ internal sealed class GlowSettingsCard : AlertCard
         }
 
         var rows = new StackPanel();
-        rows.Children.Add(styleRow);
+        rows.Children.Add(new WrapPanel { Children = { styleRow, speedRow, strengthRow } });
         if (skillDefaults is not null)
         {
             AddSkillRows(rows, skillDefaults, lengthRow, applyToAll);
@@ -511,7 +550,6 @@ internal sealed class GlowSettingsCard : AlertCard
                 },
                 PreviewBox(_preview),
                 rows,
-                strengthRow,
                 fadeRow,
                 SettingsUi.Buttons(Undo, Reset),
             },
@@ -536,6 +574,20 @@ internal sealed class GlowSettingsCard : AlertCard
             }
         };
         ShowUndo();
+    }
+
+    // A label close to its control, with room at the end for an "All" button.
+    private static Grid Pair(string label, FrameworkElement control)
+    {
+        var text = new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        control.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(control, 1);
+        return new Grid
+        {
+            Margin = new Thickness(0, 3, 16, 3),
+            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { text, control },
+        };
     }
 
     private GlowValues Read()

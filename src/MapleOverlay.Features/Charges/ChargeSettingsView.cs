@@ -538,13 +538,18 @@ public sealed class ChargeSettingsView : UserControl
         var styles = GlowStyles.All.Where(s => !HiddenEffects.IsHidden(s.Style) || s.Style == alert.GlowStyle)
             .Select(s => (s.Label, (GlowStyle?)s.Style));
         glow.Children.Add(Row("Style", Choice([("Default", null), .. styles], alert.GlowStyle, v => alert.GlowStyle = v)));
-        if (_context?.Alerts?.CreateColorOptions(alert, _module) is UIElement colors)
-        {
-            glow.Children.Add(Host(colors, true));
-        }
+        // The preview sits beside the colours, as on the other Glow tabs.
+        var colors = _context?.Alerts?.CreateColorOptions(alert, _module) as UIElement;
         if (_context?.Alerts?.CreateGlowPreview(alert) is UIElement preview)
         {
-            glow.Children.Add(Host(preview, true));
+            var beside = new PreviewBeside();
+            beside.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Host(colors, true) } });
+            beside.Children.Add(preview);
+            glow.Children.Add(beside);
+        }
+        else if (colors is not null)
+        {
+            glow.Children.Add(Host(colors, true));
         }
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };

@@ -83,7 +83,7 @@ public partial class SummonSettingsView
         return row;
     }
 
-    /// <summary>The editor shares the page box, its buttons form a bar along the bottom and its glow options run in two columns.</summary>
+    /// <summary>The editor shares the page box, and its buttons form a bar along the bottom.</summary>
     private static void ApplyCompactDetail(DependencyObject detail)
     {
         var root = (Border)detail;
@@ -139,16 +139,6 @@ public partial class SummonSettingsView
             {
                 slotGrid.ColumnDefinitions[0].Width = new GridLength(72);
                 slotGrid.VerticalAlignment = VerticalAlignment.Center;
-            }
-        }
-
-        foreach (var name in new[] { "GlowOptions" })
-        {
-            if (LogicalTreeHelper.FindLogicalNode(detail, name) is StackPanel options)
-            {
-                var two = TwoColumnPanel.Split(options);
-                TwoColumnPanel.LookThenTiming(two);
-                TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions", previewUnderLeft: true);
             }
         }
     }

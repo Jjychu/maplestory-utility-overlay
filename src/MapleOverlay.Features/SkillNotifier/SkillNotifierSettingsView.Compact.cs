@@ -162,25 +162,6 @@ public partial class SkillNotifierSettingsView
         {
             return;
         }
-        // The glow's option rows go in two columns. The screen effect stays one list, as on the Summon page: its panel lays
-        // out its own columns.
-        foreach (var name in new[] { "GlowOptions", "GlowEarlyLook" })
-        {
-            if (LogicalTreeHelper.FindLogicalNode(detail, name) is not StackPanel options)
-            {
-                continue;
-            }
-            var two = TwoColumnPanel.Split(options);
-            foreach (var row in two.Children.OfType<FrameworkElement>())
-            {
-                if (row.Name is "GlowResetRow")
-                {
-                    TwoColumnPanel.SetWithPrevious(row, true); // "Can reset mid-cooldown" stays under "When"
-                }
-            }
-            TwoColumnPanel.LookThenTiming(two);
-            TwoColumnPanel.ToCards(two, "Appearance", "Timing and conditions");
-        }
         // The tabs and the buttons below stay in view; a long tab (Screen effect) scrolls inside its own area.
         grid.Children.Remove(pages);
         pages.Margin = new Thickness(0);

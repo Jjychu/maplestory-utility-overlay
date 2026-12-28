@@ -208,62 +208,58 @@
                                             </StackPanel>
                                         </Grid>
                                         <StackPanel x:Name="GlowOptions">
+                                            <WrapPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                                                    <TextBlock Text="Style" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                    <ComboBox Width="140" common:EffectFilter.GlowStyles="True" ItemsSource="{x:Static local:SummonSettingsView.GlowStyleOptions}"
+                                                              DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding GlowStyleChoice}"
+                                                              ToolTip="Default is the style set in the Skill notifier's glow defaults" />
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,16,6" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
+                                                    <TextBlock Text="Speed" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                    <common:NumberBox x:Name="MGlowSpeed" Minimum="25" Maximum="300" SmallChange="5" Unit="%" Label="Speed" AutomationProperties.Name="Speed" Value="{Binding GlowSpeedPercent, Delay=250}" />
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
+                                                    <TextBlock Text="Strength" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                    <common:NumberBox x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" SmallChange="0.05" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" />
+                                                </StackPanel>
+                                            </WrapPanel>
+                                            <common:PreviewBeside Margin="0,0,0,2">
+                                                <StackPanel>
+                                                    <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
+                                                    <WrapPanel>
+                                                        <StackPanel x:Name="StopsRows" Margin="0,0,16,6" Visibility="{Binding GlowWhenReady, Converter={StaticResource Not}, ConverterParameter=Visibility}">
+                                                            <StackPanel Orientation="Horizontal" ToolTip="The glow stays until you recast the summon, but stops after this long at the latest (in case that wasn't seen).">
+                                                                <TextBlock Text="Max duration" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                                <common:NumberBox x:Name="MGlowSeconds1" Minimum="1" Maximum="60" SmallChange="1" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                        <StackPanel x:Name="ReadyStopsRows" Margin="0,0,16,6" Visibility="{Binding GlowWhenReady, Converter={StaticResource Visible}}">
+                                                            <StackPanel Orientation="Horizontal" ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case that wasn't seen).">
+                                                                <TextBlock Text="Max duration" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                                <common:NumberBox x:Name="MGlowSeconds2" Minimum="1" Maximum="60" SmallChange="1" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,16,6" VerticalAlignment="Top" ToolTip="How long the glow takes to fade out when you recast the summon or use the skill">
+                                                            <TextBlock Text="Fade" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                            <common:NumberBox x:Name="MGlowStopFade" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" />
+                                                        </StackPanel>
+                                                    </WrapPanel>
+                                                    <TextBlock Text="Recasting always ends it." Margin="0,0,0,6" Style="{StaticResource Muted}" Visibility="{Binding GlowWhenReady, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
+                                                    <TextBlock Text="Using the skill always ends it." Margin="0,0,0,6" Style="{StaticResource Muted}" Visibility="{Binding GlowWhenReady, Converter={StaticResource Visible}}" />
+                                                </StackPanel>
+                                                <Border Width="64" Height="64" ClipToBounds="True">
+                                                    <ContentControl Width="120" Height="90" Margin="-28,-13" Focusable="False" Loaded="OnPreviewHostLoaded" />
+                                                </Border>
+                                            </common:PreviewBeside>
                                             <WrapPanel Margin="0,0,0,6">
-                                                <TextBlock Text="When" Width="64" VerticalAlignment="Center" />
+                                                <TextBlock Text="When" Margin="0,0,6,0" VerticalAlignment="Center" />
                                                 <RadioButton Style="{DynamicResource Segment}" Content="Each warning"
                                                              IsChecked="{Binding GlowWhenReady, Converter={StaticResource Not}}" />
                                                 <RadioButton Style="{DynamicResource Segment}" Content="Off CD"
                                                              IsChecked="{Binding GlowWhenReady}"
                                                              ToolTip="Starts when the slot comes off cooldown and lasts until you use it" />
                                             </WrapPanel>
-                                            <StackPanel x:Name="StopsRows"
-                                                        Visibility="{Binding GlowWhenReady, Converter={StaticResource Not}, ConverterParameter=Visibility}">
-                                                <DockPanel Margin="0,0,0,2" ToolTip="The glow stays until you recast the summon, but stops after this long at the latest (in case that wasn't seen).">
-                                                    <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
-                                                    <common:NumberBox x:Name="MGlowSeconds1" Minimum="1" Maximum="60" SmallChange="1" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" />
-                                                </DockPanel>
-                                                <TextBlock Text="Recasting always ends it." Margin="90,0,0,6" Style="{StaticResource Muted}" />
-                                            </StackPanel>
-                                            <StackPanel x:Name="ReadyStopsRows"
-                                                        Visibility="{Binding GlowWhenReady, Converter={StaticResource Visible}}">
-                                                <DockPanel Margin="0,0,0,2" ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case that wasn't seen).">
-                                                    <TextBlock Text="Max duration" Width="90" VerticalAlignment="Center" />
-                                                    <common:NumberBox x:Name="MGlowSeconds2" Minimum="1" Maximum="60" SmallChange="1" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" />
-                                                </DockPanel>
-                                                <TextBlock Text="Using the skill always ends it." Margin="90,0,0,6" Style="{StaticResource Muted}" />
-                                            </StackPanel>
-                                            <DockPanel>
-                                                <!-- The middle of the preview, so it fits beside the two rows. -->
-                                                <Border DockPanel.Dock="Right" Width="64" Height="64" ClipToBounds="True" Margin="6,0,0,0"
-                                                        VerticalAlignment="Center">
-                                                    <ContentControl Width="120" Height="90" Margin="-28,-13" Focusable="False"
-                                                                    Loaded="OnPreviewHostLoaded" />
-                                                </Border>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <DockPanel Margin="0,0,0,6">
-                                                        <TextBlock Text="Style" Width="64" VerticalAlignment="Center" />
-                                                        <ComboBox MaxWidth="230" HorizontalAlignment="Stretch"
-                                                                  common:EffectFilter.GlowStyles="True"
-                                                                  ItemsSource="{x:Static local:SummonSettingsView.GlowStyleOptions}"
-                                                                  DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                                  SelectedValue="{Binding GlowStyleChoice}"
-                                                                  ToolTip="Default is the style set in the Skill notifier's glow defaults" />
-                                                    </DockPanel>
-                                                </StackPanel>
-                                            </DockPanel>
-                                            <ContentControl Focusable="False" Loaded="OnColorHostLoaded" />
-                                            <DockPanel Margin="0,0,0,6" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
-                                                <TextBlock Text="Speed" Width="64" VerticalAlignment="Center" />
-                                                <common:NumberBox x:Name="MGlowSpeed" Minimum="25" Maximum="300" SmallChange="5" Unit="%" Label="Speed" AutomationProperties.Name="Speed" Value="{Binding GlowSpeedPercent, Delay=250}" />
-                                            </DockPanel>
-                                            <DockPanel Margin="0,0,0,6">
-                                                <TextBlock Text="Strength" Width="64" VerticalAlignment="Center" />
-                                                <common:NumberBox x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" SmallChange="0.05" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" />
-                                            </DockPanel>
-                                            <DockPanel Margin="0,0,0,6" ToolTip="How long the glow takes to fade out when you recast the summon or use the skill">
-                                                <TextBlock Text="Fade" Width="64" VerticalAlignment="Center" />
-                                                <common:NumberBox x:Name="MGlowStopFade" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" />
-                                            </DockPanel>
                                         </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
