@@ -18,14 +18,10 @@ public sealed class BossBindSettingsView : UserControl
     private readonly BossBindSettings _settings;
     private readonly Action _test;
     private readonly BossBindSettings _opened = new();
-    private readonly TimelineEditor _timeline = new(0, BossBindSettings.MaxWarnSeconds, t => t == 0 ? "End" : $"{t}s", $"{BossBindSettings.MaxWarnSeconds} s before", "end")
+    private readonly AlertTimeline _timeline = new(0, BossBindSettings.MaxWarnSeconds, $"{BossBindSettings.MaxWarnSeconds} s before", "end")
     {
-        IsFixed = t => t == 0, DragMin = 1,
-    };
-    private readonly Button _endAdd = new()
-    {
-        Content = "+ At the end", Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 0, 4),
-        HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Also alert when the bind ends",
+        DragMin = 1,
+        Fixed = 0,
     };
     private readonly Border _missing = new();
     private readonly Button _undo = new() { Content = "Undo all", VerticalAlignment = VerticalAlignment.Center };
@@ -139,18 +135,22 @@ public sealed class BossBindSettingsView : UserControl
         var timesPage = new StackPanel();
         timesPage.Children.Add(new TextBlock { Text = "Alert times", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
         timesPage.Children.Add(_timeline);
-        timesPage.Children.Add(_endAdd);
-        _timeline.AddRequested += () =>
+        _timeline.AddRequested += seconds =>
         {
-            var free = new[] { 5, 10, 3, 2, 1, 15, 20, 30 }.Where(t => !_settings.WarnSeconds.Contains(t)).Cast<int?>().FirstOrDefault();
-            if (free is { } seconds && _settings.AddWarning(seconds))
+            if (seconds == 0)
             {
-                Refresh();
-                _timeline.Select(seconds);
+                _settings.AlertAtEnd = true;
             }
+            else
+            {
+                _settings.AddWarning(seconds);
+            }
+            Refresh();
         };
         _timeline.RemoveRequested += time =>
         {
+            _settings.BannerOffTimes = [.. _settings.BannerOffTimes.Where(t => t != time)];
+            _settings.SoundOffTimes = [.. _settings.SoundOffTimes.Where(t => t != time)];
             if (time == 0)
             {
                 _settings.AlertAtEnd = false;
@@ -161,8 +161,15 @@ public sealed class BossBindSettingsView : UserControl
             }
         };
         _timeline.Moved += (from, to) =>
+        {
+            _settings.BannerOffTimes = [.. _settings.BannerOffTimes.Select(t => t == from ? to : t)];
+            _settings.SoundOffTimes = [.. _settings.SoundOffTimes.Select(t => t == from ? to : t)];
             _settings.WarnSeconds = new System.Collections.ObjectModel.ObservableCollection<int>(_settings.WarnSeconds.Select(t => t == from ? to : t));
-        _endAdd.Click += (_, _) => _settings.AlertAtEnd = true;
+        };
+        _timeline.BannerToggled += time => _settings.BannerOffTimes = _settings.BannerOffTimes.Contains(time)
+            ? [.. _settings.BannerOffTimes.Where(t => t != time)] : [.. _settings.BannerOffTimes, time];
+        _timeline.SoundToggled += time => _settings.SoundOffTimes = _settings.SoundOffTimes.Contains(time)
+            ? [.. _settings.SoundOffTimes.Where(t => t != time)] : [.. _settings.SoundOffTimes, time];
 
         _countdown.ValueChanged += (_, e) =>
         {
@@ -358,7 +365,12 @@ public sealed class BossBindSettingsView : UserControl
             times.Add(0);
         }
         _timeline.CanAdd = _settings.WarnSeconds.Count < BossBindSettings.MaxWarnings;
+        _timeline.BannerOn = t => !_settings.BannerOffTimes.Contains(t);
+        _timeline.SoundOn = t => !_settings.SoundOffTimes.Contains(t);
+        _timeline.BannerEnabled = _settings.ShowBanner;
+        _timeline.SoundEnabled = _settings.PlaySound;
+        _timeline.Countdown = _settings.ShowBanner || _settings.TickSound ? _settings.CountdownSeconds : 0;
+        _timeline.CountdownSound = _settings.TickSound;
         _timeline.SetTimes(times);
-        _endAdd.Visibility = _settings.AlertAtEnd ? Visibility.Collapsed : Visibility.Visible;
     }
 }

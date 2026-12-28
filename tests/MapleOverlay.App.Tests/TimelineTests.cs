@@ -4,6 +4,7 @@ using System.Windows.Media;
 using MapleOverlay.Features.BossBind;
 using MapleOverlay.Features.Common;
 using MapleOverlay.Features.Fatal;
+using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
@@ -30,9 +31,9 @@ public sealed class TimelineTests
         return found;
     }
 
-    private static TimelineEditor FindTimeline(DependencyObject root)
+    private static AlertTimeline FindTimeline(DependencyObject root)
     {
-        if (root is TimelineEditor found)
+        if (root is AlertTimeline found)
         {
             return found;
         }
@@ -55,13 +56,13 @@ public sealed class TimelineTests
     }
 
     [Fact]
-    public void Boss_Bind_shows_its_warnings_and_the_end_as_tags_on_one_line() => StaThread.Run(() =>
+    public void Boss_Bind_shows_its_warnings_and_the_end_as_dots_on_one_line() => StaThread.Run(() =>
     {
         var settings = new BossBindSettings();
         settings.AddWarning(10);
         var view = Shown(new BossBindSettingsView(null, settings, () => { }) { DataContext = settings });
 
-        Assert.Equal(["10s", "3s", "End"], TagTexts(view));
+        Assert.Equal(["10", "3", "\uE73E"], TagTexts(view)); // the end is a check
     });
 
     [Fact]
@@ -74,9 +75,110 @@ public sealed class TimelineTests
         Assert.True(timeline.Move(3, 8));
         Assert.Equal([8], settings.WarnSeconds);
         Assert.False(timeline.Move(8, 0)); // 0 is the end, already taken
-        Assert.True(timeline.IsFixed(0));
+        Assert.Equal(0, timeline.Fixed);
         Assert.Equal(1, timeline.DragMin);
     });
+
+    [Fact]
+    public void An_icon_switches_one_time_off_and_the_time_stays() => StaThread.Run(() =>
+    {
+        var settings = new BossBindSettings();
+        var view = Shown(new BossBindSettingsView(null, settings, () => { }) { DataContext = settings });
+
+        Press(view, "Turn off the banner at 3 s");
+        Press(view, "Turn off the sound at the end");
+
+        Assert.Equal([3], settings.BannerOffTimes);
+        Assert.Equal([0], settings.SoundOffTimes);
+        Assert.Equal([3, 0], FindTimeline(view).Times);
+    });
+
+    [Fact]
+    public void A_skill_time_with_both_switched_off_is_kept() => StaThread.Run(() =>
+    {
+        var settings = new SkillNotifierSettings();
+        var burst = settings.ReadyChecks.First();
+        burst.BannerLeads = [5];
+        burst.SoundLeads = [5];
+        var view = Shown(new SkillNotifierSettingsView(settings, _ => { }));
+        view.Select(burst);
+        view.UpdateLayout();
+
+        Press(view, "Turn off the banner at 5 s");
+        view.UpdateLayout();
+        Press(view, "Turn off the sound at 5 s");
+
+        Assert.Empty(burst.BannerLeads);
+        Assert.Empty(burst.SoundLeads);
+        Assert.Equal([5], burst.SilentLeads);
+        Assert.Equal([5, 0], FindTimeline(view).Times);
+    });
+
+    [Fact]
+    public void The_last_ten_seconds_take_most_of_the_line_and_close_dots_never_overlap() => StaThread.Run(() =>
+    {
+        var timeline = Shown(new AlertTimeline(0, 30, "30 s before", "ready") { Fixed = 0 });
+        timeline.SetTimes([30, 3, 2, 1, 0]);
+        timeline.UpdateLayout();
+
+        var share = (timeline.XOf(0) - timeline.XOf(10)) / (timeline.XOf(0) - timeline.XOf(30));
+        Assert.Equal(0.6, share, 3);
+        var places = timeline.Places().Values.ToList();
+        Assert.All(places.Zip(places.Skip(1)), pair => Assert.True(pair.Second - pair.First >= AlertTimeline.DotSize));
+        Assert.Equal(timeline.XOf(0), places[^1], 3); // ready stays at the right end
+        Assert.Equal(7, timeline.TimeAt(timeline.XOf(7)));
+    });
+
+    [Fact]
+    public void Times_after_the_end_have_room_right_of_zero() => StaThread.Run(() =>
+    {
+        var timeline = Shown(new AlertTimeline(-30, 30, "before", "after"));
+
+        Assert.True(timeline.XOf(-30) - timeline.XOf(0) > 100);
+        Assert.Equal(-12, timeline.TimeAt(timeline.XOf(-12)));
+    });
+
+    [Fact]
+    public void Adding_typing_and_removing_keep_the_limits() => StaThread.Run(() =>
+    {
+        var timeline = Shown(new AlertTimeline(0, 30, "before", "ready") { Fixed = 0, DragMin = 1, CanRemove = t => t != 0 });
+        List<int> added = [], removed = [];
+        timeline.AddRequested += added.Add;
+        timeline.RemoveRequested += removed.Add;
+        timeline.SetTimes([5, 0]);
+
+        timeline.Add(12);
+        timeline.Add(5); // taken
+        timeline.CanAdd = false;
+        timeline.Add(20);
+        timeline.Remove(0);
+        timeline.Remove(5);
+        timeline.Select(5);
+        timeline.Nudge(-5); // onto ready: stays
+
+        Assert.Equal([12], added);
+        Assert.Equal([5], removed);
+        Assert.Equal([5, 0], timeline.Times);
+    });
+
+    private static void Press(DependencyObject root, string name)
+    {
+        var pending = new Stack<DependencyObject>([root]);
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            if (next is System.Windows.Controls.Button button && System.Windows.Automation.AutomationProperties.GetName(button) == name)
+            {
+                button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                return;
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(next); i++)
+            {
+                pending.Push(VisualTreeHelper.GetChild(next, i));
+            }
+        }
+        throw new InvalidOperationException($"No button \"{name}\".");
+    }
 
     [Fact]
     public void The_Fatal_tracker_shows_its_play_times_as_tags() => StaThread.Run(() =>

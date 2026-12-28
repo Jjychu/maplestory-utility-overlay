@@ -1382,7 +1382,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private WatchedSkill? _leadOwner;
 
-    private static List<int> LeadsOf(WatchedSkill skill) => [.. skill.BannerLeads.Union(skill.SoundLeads).OrderDescending()];
+    private static List<int> LeadsOf(WatchedSkill skill) => [.. skill.BannerLeads.Union(skill.SoundLeads).Union(skill.SilentLeads).OrderDescending()];
 
     private void ShowLeads(DependencyObject detail)
     {
@@ -1390,55 +1390,104 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             return;
         }
-        var timeline = host.Children.OfType<TimelineEditor>().FirstOrDefault() ?? LeadTimeline(host);
+        var timeline = host.Children.OfType<AlertTimeline>().FirstOrDefault() ?? LeadTimeline(host);
         if (!ReferenceEquals(_leadOwner, skill))
         {
+            if (_leadOwner is not null)
+            {
+                _leadOwner.PropertyChanged -= OnLeadOwnerChanged;
+            }
             _leadOwner = skill;
+            skill.PropertyChanged += OnLeadOwnerChanged;
             timeline.Select(null);
         }
         var leads = LeadsOf(skill);
         timeline.CanAdd = leads.Count < WatchedSkill.MaxBannerLeads;
+        timeline.BannerOn = t => t == 0 ? !skill.ReadyBannerOff : skill.BannerLeads.Contains(t);
+        timeline.SoundOn = t => t == 0 ? !skill.ReadySoundOff : skill.SoundLeads.Contains(t);
+        timeline.BannerEnabled = skill.ShowBanner;
+        timeline.SoundEnabled = skill.PlaySound;
+        timeline.Countdown = skill.ShowBanner || skill.TickSound ? skill.CountdownSeconds : 0;
+        timeline.CountdownSound = skill.TickSound;
         timeline.SetTimes([.. leads, 0]);
     }
 
-    // A time that only one of the two has keeps to that one: a change applies to whichever had it, a new time to both.
-    private TimelineEditor LeadTimeline(StackPanel host)
+    private void OnLeadOwnerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        var timeline = new TimelineEditor(
-            0, WatchedSkill.MaxLeadSeconds, t => t == 0 ? "Ready" : $"{t}s", $"{WatchedSkill.MaxLeadSeconds} s before", "ready")
+        if (ReferenceEquals(sender, _selected) && DetailHost.Content is DependencyObject detail)
+        {
+            ShowLeads(detail);
+        }
+    }
+
+    // Switching a time's banner or sound keeps the time itself, also with both off.
+    private static void SetLead(WatchedSkill skill, int seconds, bool banner, bool sound)
+    {
+        static List<int> With(List<int> times, int time, bool on) => on ? [.. times, time] : [.. times.Where(t => t != time)];
+        // Held in the silent list while the two others change, so the time is never missing from all three.
+        skill.SilentLeads = With(skill.SilentLeads, seconds, true);
+        skill.BannerLeads = With(skill.BannerLeads, seconds, banner);
+        skill.SoundLeads = With(skill.SoundLeads, seconds, sound);
+        skill.SilentLeads = With(skill.SilentLeads, seconds, !banner && !sound);
+    }
+
+    private AlertTimeline LeadTimeline(StackPanel host)
+    {
+        var timeline = new AlertTimeline(0, WatchedSkill.MaxLeadSeconds, $"{WatchedSkill.MaxLeadSeconds} s before", "ready")
         {
             DragMin = 1,
-            IsFixed = t => t == 0,
+            Fixed = 0,
             CanRemove = t => t != 0,
         };
-        timeline.AddRequested += () =>
+        void Change(Func<List<int>, List<int>> change)
+        {
+            if (_selected is { } skill)
+            {
+                (skill.BannerLeads, skill.SoundLeads, skill.SilentLeads) = (change(skill.BannerLeads), change(skill.SoundLeads), change(skill.SilentLeads));
+                ShowLeads(Detail);
+            }
+        }
+        timeline.AddRequested += seconds =>
+        {
+            if (_selected is { } skill && seconds > 0)
+            {
+                SetLead(skill, seconds, banner: true, sound: true);
+                ShowLeads(Detail);
+            }
+        };
+        timeline.RemoveRequested += seconds => Change(times => [.. times.Where(t => t != seconds)]);
+        timeline.Moved += (from, to) => Change(times => [.. times.Select(t => t == from ? to : t)]);
+        timeline.BannerToggled += seconds =>
         {
             if (_selected is not { } skill)
             {
                 return;
             }
-            var current = LeadsOf(skill);
-            var next = new[] { 30, 20, 10, 5, 3, 2, 1 }.FirstOrDefault(t => !current.Contains(t));
-            next = next == 0 ? 1 : next;
-            (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads, next], [.. skill.SoundLeads, next]);
+            if (seconds == 0)
+            {
+                skill.ReadyBannerOff = !skill.ReadyBannerOff;
+            }
+            else
+            {
+                SetLead(skill, seconds, !skill.BannerLeads.Contains(seconds), skill.SoundLeads.Contains(seconds));
+            }
             ShowLeads(Detail);
-            timeline.Select(next);
         };
-        timeline.RemoveRequested += seconds =>
+        timeline.SoundToggled += seconds =>
         {
-            if (_selected is { } skill)
+            if (_selected is not { } skill)
             {
-                (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads.Where(t => t != seconds)], [.. skill.SoundLeads.Where(t => t != seconds)]);
-                ShowLeads(Detail);
+                return;
             }
-        };
-        timeline.Moved += (from, to) =>
-        {
-            if (_selected is { } skill)
+            if (seconds == 0)
             {
-                (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads.Select(t => t == from ? to : t)], [.. skill.SoundLeads.Select(t => t == from ? to : t)]);
-                ShowLeads(Detail);
+                skill.ReadySoundOff = !skill.ReadySoundOff;
             }
+            else
+            {
+                SetLead(skill, seconds, skill.BannerLeads.Contains(seconds), !skill.SoundLeads.Contains(seconds));
+            }
+            ShowLeads(Detail);
         };
         host.Children.Add(timeline);
         return timeline;

@@ -182,6 +182,33 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     [JsonIgnore]
     public IReadOnlyList<int> WarnTimes => [.. MoreWarnings.Append(WarnSeconds).Distinct().OrderDescending()];
 
+    private List<int> _bannerOff = [];
+    private List<int> _soundOff = [];
+
+    /// <summary>The warning times that show no banner.</summary>
+    public List<int> BannerOff
+    {
+        get => [.. _bannerOff];
+        set => SetTimes(ref _bannerOff, value);
+    }
+
+    /// <summary>The warning times that play no sound.</summary>
+    public List<int> SoundOff
+    {
+        get => [.. _soundOff];
+        set => SetTimes(ref _soundOff, value);
+    }
+
+    private void SetTimes(ref List<int> field, List<int>? value, [CallerMemberName] string? name = null)
+    {
+        List<int> next = [.. (value ?? []).Where(t => t is >= MinWarnSeconds and <= MaxWarnSeconds).Distinct().OrderDescending()];
+        if (!next.SequenceEqual(field))
+        {
+            field = next;
+            Raise(name!);
+        }
+    }
+
     [JsonIgnore]
     public bool CanAddWarning => ExtraWarnings.Count < MaxExtraWarnings;
 
@@ -815,6 +842,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         TickSound = from.TickSound;
         TickSoundPath = from.TickSoundPath;
         TickSoundVolume = from.TickSoundVolume;
+        BannerOff = from.BannerOff;
+        SoundOff = from.SoundOff;
         if (!MoreWarnings.SequenceEqual(from.MoreWarnings))
         {
             ExtraWarnings.Clear();
@@ -870,6 +899,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         TickSound = TickSound,
         TickSoundPath = TickSoundPath,
         TickSoundVolume = TickSoundVolume,
+        BannerOff = BannerOff,
+        SoundOff = SoundOff,
         Picture = Picture,
     };
 

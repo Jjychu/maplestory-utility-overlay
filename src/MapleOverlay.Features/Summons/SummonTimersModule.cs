@@ -309,7 +309,9 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             cast.WarnedAt = left;
             if (!Waits(summon))
             {
-                Alert(summon, (int)Math.Ceiling(left.TotalSeconds), now);
+                // The time this warning is for: the nearest one passed, whose banner and sound it takes.
+                var time = summon.WarnTimes.Where(s => left <= TimeSpan.FromSeconds(s)).Select(s => (int?)s).Min();
+                Alert(summon, (int)Math.Ceiling(left.TotalSeconds), now, time);
             }
         }
     }
@@ -397,7 +399,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         }
     }
 
-    private void Alert(Summon summon, int secondsLeft, TimeSpan? timestamp)
+    private void Alert(Summon summon, int secondsLeft, TimeSpan? timestamp, int? time = null)
     {
         if (_context?.Alerts is not { } alerts)
         {
@@ -405,7 +407,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         }
         // Inside the countdown the banner shows each second itself, so a warning's banner would be shown twice.
         var counted = timestamp is not null && summon.CountdownSeconds > 0 && secondsLeft >= 1 && secondsLeft <= summon.CountdownSeconds;
-        if (summon.ShowBanner && !counted)
+        if (summon.ShowBanner && !counted && !(time is { } quiet && summon.BannerOff.Contains(quiet)))
         {
             var when = secondsLeft > 0 ? $"ending in {secondsLeft}s"
                 : secondsLeft == 0 ? "has ended"
@@ -422,7 +424,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             ScreenGlowLimits.Flash(alerts.Flash, summon.BorderGlowOptions);
         }
         // Several warnings in the same frame play one sound.
-        if (summon.PlaySound && (timestamp is null || timestamp != _lastSoundAt))
+        if (summon.PlaySound && !(time is { } silent && summon.SoundOff.Contains(silent)) && (timestamp is null || timestamp != _lastSoundAt))
         {
             _lastSoundAt = timestamp;
             alerts.Sound.Play(summon.SoundPath, summon.SoundVolume);

@@ -136,6 +136,10 @@ public partial class SummonSettingsView : UserControl
         else
         {
             ShowUndo();
+            if (ReferenceEquals(sender, _selected) && DetailHost.Content is not null)
+            {
+                ShowWarnings(); // the timeline shows the switches and the countdown
+            }
         }
     }
 
@@ -283,30 +287,28 @@ public partial class SummonSettingsView : UserControl
     private static int IndexOf(Summon summon, int seconds) =>
         Enumerable.Range(0, summon.ExtraWarnings.Count + 1).First(i => SecondsOf(summon, i) == seconds);
 
-    private TimelineEditor WarningTimeline()
+    private AlertTimeline WarningTimeline()
     {
         var host = Part<StackPanel>("WarningTags");
         if (host.Children.Count > 0)
         {
-            return (TimelineEditor)host.Children[0];
+            return (AlertTimeline)host.Children[0];
         }
-        var timeline = new TimelineEditor(-30, 30, Time, "30 s before it runs out", "30 s after")
+        var timeline = new AlertTimeline(Summon.MinWarnSeconds, Summon.MaxWarnSeconds, "30 s before it runs out", "30 s after");
+        timeline.AddRequested += seconds =>
         {
-            ToolTip = "Left: before it runs out. Right: after it ran out, if you haven't recast.",
-        };
-        timeline.AddRequested += () =>
-        {
-            if (_selected is { } summon)
+            if (_selected is { CanAddWarning: true } summon)
             {
                 summon.AddWarning();
+                summon.ExtraWarnings[^1].Seconds = seconds;
                 ShowWarnings();
-                timeline.Select(SecondsOf(summon, summon.ExtraWarnings.Count));
             }
         };
         timeline.RemoveRequested += seconds =>
         {
             if (_selected is { } summon)
             {
+                (summon.BannerOff, summon.SoundOff) = ([.. summon.BannerOff.Where(t => t != seconds)], [.. summon.SoundOff.Where(t => t != seconds)]);
                 RemoveWarning(IndexOf(summon, seconds));
             }
         };
@@ -317,6 +319,7 @@ public partial class SummonSettingsView : UserControl
                 return;
             }
             var index = IndexOf(summon, from);
+            (summon.BannerOff, summon.SoundOff) = ([.. summon.BannerOff.Select(t => t == from ? to : t)], [.. summon.SoundOff.Select(t => t == from ? to : t)]);
             if (index == 0)
             {
                 summon.WarnSeconds = to;
@@ -324,6 +327,22 @@ public partial class SummonSettingsView : UserControl
             else
             {
                 summon.ExtraWarnings[index - 1].Seconds = to;
+            }
+        };
+        timeline.BannerToggled += seconds =>
+        {
+            if (_selected is { } summon)
+            {
+                summon.BannerOff = summon.BannerOff.Contains(seconds) ? [.. summon.BannerOff.Where(t => t != seconds)] : [.. summon.BannerOff, seconds];
+                ShowWarnings();
+            }
+        };
+        timeline.SoundToggled += seconds =>
+        {
+            if (_selected is { } summon)
+            {
+                summon.SoundOff = summon.SoundOff.Contains(seconds) ? [.. summon.SoundOff.Where(t => t != seconds)] : [.. summon.SoundOff, seconds];
+                ShowWarnings();
             }
         };
         timeline.CanRemove = _ => _selected is { } summon && summon.ExtraWarnings.Count > 0;
@@ -341,6 +360,12 @@ public partial class SummonSettingsView : UserControl
             timeline.Select(null);
         }
         timeline.CanAdd = summon.CanAddWarning;
+        timeline.BannerOn = t => !summon.BannerOff.Contains(t);
+        timeline.SoundOn = t => !summon.SoundOff.Contains(t);
+        timeline.BannerEnabled = summon.ShowBanner;
+        timeline.SoundEnabled = summon.PlaySound;
+        timeline.Countdown = summon.ShowBanner || summon.TickSound ? summon.CountdownSeconds : 0;
+        timeline.CountdownSound = summon.TickSound;
         timeline.SetTimes(Enumerable.Range(0, summon.ExtraWarnings.Count + 1).Select(i => SecondsOf(summon, i)));
     }
 

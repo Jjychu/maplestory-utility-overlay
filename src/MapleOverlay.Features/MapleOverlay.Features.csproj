@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MapleOverlay.App.Tests" />
+    <InternalsVisibleTo Include="MapleOverlay.Features.Tests" />
   </ItemGroup>
 
   <ItemGroup>
