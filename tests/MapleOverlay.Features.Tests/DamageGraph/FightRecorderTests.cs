@@ -590,6 +590,31 @@ public class FightRecorderTests
             Ready(32, "b", missed: true);
         }));
 
+    private void Restarted(double lastSeen, double at, string id = "a") => _recorder.On(new CooldownRestarted(id, S(lastSeen), S(at)));
+
+    [Fact]
+    public void A_cooldown_that_goes_up_is_a_use_when_nothing_else_showed_it() =>
+        Assert.Equal([(5, "a"), (15, "a"), (25, "a")], MarksOf(() =>
+        {
+            Used(15, "a");
+            Restarted(24.4, 25); // used the moment it came ready: no flash, so no SkillUsed
+            Restarted(34.4, 35);
+        }));
+
+    [Fact]
+    public void A_use_that_was_seen_is_not_counted_again_when_its_cooldown_goes_up() =>
+        Assert.Equal([(5, "a"), (15, "a"), (18, "a")], MarksOf(() =>
+        {
+            Ready(12, "a");
+            Used(15, "a");
+            Restarted(11, 15.1);
+            Restarted(24.4, 25); // told by the number first, by the slot a moment later
+            Ready(25.1, "a");
+            Used(25.2, "a");
+            Ready(27.5, "a");
+            Used(28, "a");
+        }));
+
     private const string Ascent = "damage-graph-1";
 
     private void Charges(double at, int count, string id = Ascent) => _recorder.On(new ChargeCountRead(id, count, S(at)));

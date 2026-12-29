@@ -22,6 +22,15 @@ public sealed record ChargeIconSeen(string Id, ClientRect Box, TimeSpan Timestam
 /// <summary>The cooldown number on a watched burst or mini burst button was read (the time left until it is ready).</summary>
 public sealed record CooldownRead(string SkillId, TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
 
+/// <summary>
+/// The cooldown number on a watched quickslot went up: the skill was used, whether or not it was seen ready before. Also
+/// comes for uses that <see cref="SkillUsed"/> tells. Only raised while fights are recorded, for recording: nothing
+/// alerts for it.
+/// </summary>
+/// <param name="LastSeen">When the lower number was last on the slot: the use was after that.</param>
+/// <param name="Timestamp">When the higher number was first seen.</param>
+public sealed record CooldownRestarted(string SkillId, TimeSpan LastSeen, TimeSpan Timestamp) : IOverlayEvent;
+
 /// <summary>A watched quickslot skill showed its bright white "ready" flash.</summary>
 /// <param name="SkillId">Icon template id of the quickslot skill.</param>
 /// <param name="Skipped">The flash came without the cell having gone dark since the last one: the cooldown was skipped.</param>

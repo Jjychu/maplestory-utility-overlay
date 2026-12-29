@@ -75,6 +75,13 @@ public sealed class FightRecorder(
     // once, so its slot never went dark and no SkillUsed came.
     private readonly HashSet<string> _up = new(StringComparer.Ordinal);
 
+    /// <summary>A use seen this soon after one told by the cooldown number going up is the same one.</summary>
+    internal static readonly TimeSpan SameUse = TimeSpan.FromSeconds(1.5);
+
+    // When each skill was last used, and when that was told by its cooldown number going up.
+    private readonly Dictionary<string, TimeSpan> _used = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TimeSpan> _restarted = new(StringComparer.Ordinal);
+
     // The charges last seen on each recorded skill that has them. None after a time they couldn't be seen.
     private readonly Dictionary<string, int> _charges = new(StringComparer.Ordinal);
 
@@ -226,6 +233,22 @@ public sealed class FightRecorder(
     }
 
     /// <summary>
+    /// A skill used the moment it came ready may give no other sign than its number going up. If its use was seen since
+    /// the lower number, this is that use.
+    /// </summary>
+    public void On(CooldownRestarted evt)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        if (_used.TryGetValue(evt.SkillId, out var used) && used >= evt.LastSeen && used <= evt.Timestamp + SameUse)
+        {
+            return;
+        }
+        _up.Remove(evt.SkillId);
+        MarkUse(evt.Timestamp, evt.SkillId);
+        _restarted[evt.SkillId] = evt.Timestamp;
+    }
+
+    /// <summary>
     /// Each step down is a use. The first count seen, also after <see cref="QuickslotsUnseen"/>, only tells where it
     /// stands. The Charge Tracker's counts are not uses: they can be of buffs or anything else.
     /// </summary>
@@ -322,6 +345,11 @@ public sealed class FightRecorder(
 
     private void MarkUse(TimeSpan at, string skillId)
     {
+        if (_restarted.TryGetValue(skillId, out var restarted) && at >= restarted && at - restarted <= SameUse)
+        {
+            return;
+        }
+        _used[skillId] = at;
         if (countsUse?.Invoke(skillId) != false)
         {
             Mark(at, FightMarkTypes.SkillUsed, skillId);

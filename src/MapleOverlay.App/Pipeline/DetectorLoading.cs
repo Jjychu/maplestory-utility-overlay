@@ -397,6 +397,10 @@ internal sealed class ProfileDetectorLoader(
             if (config.Cells.Count > 0)
             {
                 detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config), barDetector, bossFight, rates?.For(DetectorFamily.Quickslots)));
+                if (fightReadings?.Invoke() == true)
+                {
+                    detectors.Add(new CooldownRestartDetector(config, barDetector, rates?.For(DetectorFamily.Quickslots)));
+                }
             }
 
             var chargeCells = barGrid is null ? [] : DetectorFactory.ChargeCells(barGrid, clientSize, charged).ToList();

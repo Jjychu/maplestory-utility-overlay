@@ -120,6 +120,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         _running.Add(context.Events.Subscribe<BattleAnalysisRead>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillUsed>(recorder.On));
         _running.Add(context.Events.Subscribe<CooldownRead>(recorder.On));
+        _running.Add(context.Events.Subscribe<CooldownRestarted>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillReady>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillSeenReady>(recorder.On));
         _running.Add(context.Events.Subscribe<ChargeCountRead>(recorder.On));
