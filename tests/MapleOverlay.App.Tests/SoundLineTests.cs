@@ -118,7 +118,7 @@ public class SoundLineTests
     private static WatchedSkill Skill()
     {
         var settings = new SkillNotifierSettings();
-        return settings.AddSkill("W");
+        return settings.AddSkill("W")!;
     }
 
     private static void Shown(MapleOverlay.Core.Alerts.ISoundChoice choice, string name, Func<string?> pick, Action<FrameworkElement> check) =>

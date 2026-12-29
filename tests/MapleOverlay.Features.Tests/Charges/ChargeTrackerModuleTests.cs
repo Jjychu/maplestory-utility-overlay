@@ -223,8 +223,8 @@ public class ChargeTrackerModuleTests
         public Task<IReadOnlyDictionary<QuickslotSlot, TemplateImageData>?> CaptureCellsAsync() =>
             Task.FromResult<IReadOnlyDictionary<QuickslotSlot, TemplateImageData>?>(null);
 
-        public Task<IReadOnlyList<PickedSlot>?> PickSlotsAsync(SlotPickRequest request) =>
-            Task.FromResult<IReadOnlyList<PickedSlot>?>(null);
+        public Task<IReadOnlyList<PickedSlot>> PickSlotsAsync(SlotPickRequest request) =>
+            Task.FromResult<IReadOnlyList<PickedSlot>>([]);
 
         public void ShowSetup()
         {

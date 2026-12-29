@@ -416,7 +416,7 @@ public sealed class ChargeSettingsView : UserControl
     private UIElement Alerts(ChargeSkill skill)
     {
         var alert = skill.Alert;
-        var page = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        var page = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
 
         var boss = new CheckBox { IsChecked = skill.BossFightsOnly };
         boss.SetResourceReference(StyleProperty, "Switch");
@@ -535,7 +535,7 @@ public sealed class ChargeSettingsView : UserControl
             tabs.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 22, 0), Children = { box, tab } });
             pages.Children.Add(content);
         }
-        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(0, 12, 0, 0) };
+        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1) };
         rail.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         page.Children.Add(rail);
         page.Children.Add(pages);

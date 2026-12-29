@@ -372,7 +372,7 @@ public sealed class AlertTimeline : FrameworkElement
         }, top);
     }
 
-    private string Name(int time) => time == Fixed ? "the end" : $"{time.ToString(CultureInfo.InvariantCulture)} s";
+    private string TimeName(int time) => time == Fixed ? "the end" : $"{time.ToString(CultureInfo.InvariantCulture)} s";
 
     private void Dot(int time, double x)
     {
@@ -401,7 +401,7 @@ public sealed class AlertTimeline : FrameworkElement
         var banner = Icon(
             "Banner" + time, BannerGlyph, BannerEnabled && BannerOn(time),
             counted && BannerOn(time) ? "The countdown shows instead of this banner"
-                : BannerOn(time) ? $"Turn off the banner at {Name(time)}" : $"Turn on the banner at {Name(time)}",
+                : BannerOn(time) ? $"Turn off the banner at {TimeName(time)}" : $"Turn on the banner at {TimeName(time)}",
             () => BannerToggled?.Invoke(time));
         if (counted && BannerOn(time))
         {
@@ -411,7 +411,7 @@ public sealed class AlertTimeline : FrameworkElement
         }
         var sound = Icon(
             "Sound" + time, SoundGlyph, SoundEnabled && SoundOn(time),
-            SoundOn(time) ? $"Turn off the sound at {Name(time)}" : $"Turn on the sound at {Name(time)}",
+            SoundOn(time) ? $"Turn off the sound at {TimeName(time)}" : $"Turn on the sound at {TimeName(time)}",
             () => SoundToggled?.Invoke(time));
 
         var group = new Canvas { Width = DotSize, Height = SoundTop + IconHeight };
@@ -429,10 +429,10 @@ public sealed class AlertTimeline : FrameworkElement
             {
                 Name = "Remove", Template = Bare, Width = 12, Height = 12, Focusable = false, Cursor = Cursors.Hand,
                 Content = new TextBlock { Text = "\uE711", FontFamily = Icons, FontSize = 8 },
-                ToolTip = $"Remove {Name(time)}", Visibility = picked ? Visibility.Visible : Visibility.Hidden,
+                ToolTip = $"Remove {TimeName(time)}", Visibility = picked ? Visibility.Visible : Visibility.Hidden,
             };
             cross.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
-            AutomationProperties.SetName(cross, $"Remove {Name(time)}");
+            AutomationProperties.SetName(cross, $"Remove {TimeName(time)}");
             cross.Click += (_, _) => Remove(time);
             Canvas.SetLeft(cross, DotSize - 6);
             Canvas.SetTop(cross, DotTop - 7);

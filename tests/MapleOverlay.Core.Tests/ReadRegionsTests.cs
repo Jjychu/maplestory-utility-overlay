@@ -85,8 +85,8 @@ public class ReadRegionsTests
     [Fact]
     public void No_rectangles_at_all_is_an_empty_list_not_the_whole_frame()
     {
-        Assert.Empty(Union(2, []));
-        Assert.Empty(Union(2));
+        Assert.Empty(Union(2, [])!);
+        Assert.Empty(Union(2)!);
     }
 
     [Fact]
