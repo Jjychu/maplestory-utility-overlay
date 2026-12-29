@@ -7,7 +7,7 @@ Planned, not built. Written 2026-12-28 from a design thread with the maintainer.
   - **Damage line (the main line):** read BA's "Total Damage" from its small panel and draw the change between readings as damage per second. BA updates about once a second, so one read a second or a little more is enough. Each reading is a full total, so a missed one leaves a gap and no error adds up.
   - **How the total is read:** from about 100T the number runs into the "Total Damage" label, but the game draws it **on top of** the label in one solid colour, (228, 255, 0) at 720p. So only the solid-colour pixels are kept and matched to digit pictures from right to left, starting at the `k`. Every frame is read on its own; nothing is guessed from earlier readings. A total counts only if every glyph matches; anything else is "unsure" and becomes a gap. A total lower than the last one in the same run is also refused. "0" is drawn without the `k` and needs its own rule.
   - **Boss HP line:** read the fill of the boss HP bar, which is finer than the number under the portrait (0.1% steps). Red bars seen so far are one layer; the pink bar on the test screenshots looks like four stacked layers, so the number tells which layer the fill is in. A bar the reader doesn't know shows the number only.
-  - **Cross-check:** solo, HP lost and BA damage should move together. In a party they don't, so the check must not refuse BA readings there.
+  - **Solo and party:** the graph is for both (the maintainer plays mostly solo). The damage line is always the player's own, from BA; the HP line is the boss's, so in a party it includes everyone's damage. The two are never used to correct or refuse each other, so nothing depends on knowing which it is. Solo, comparing them is a way to test the readers.
   - **Windows and marks:** from events that exist (`SkillUsed`, `BuffAppeared` / `BuffDisappeared`, `BossBind*`). "In burst" is worked out inside the Skill notifier today; it moves to a shared home in Core or `Features/Common`, as features must not depend on each other.
   - **Start and end:** `BossFightStarted` / `BossFightEnded`. With no boss bar (the training dummy) a run starts and stops with BA's own timer.
   - **Showing it:** each fight is saved. A "Fight ready" banner and the tray open it; it never opens by itself over the game. Under the graph, a table gives damage and boss HP lost for each burst.
@@ -26,10 +26,10 @@ Planned, not built. Written 2026-12-28 from a design thread with the maintainer.
   - The same holds in a real boss fight, at 720p, 1080p and 1440p on both UI sizes, and with the panel moved.
   - Boss HP is right to within 0.1% on the red and pink bars; a bar with an unknown look falls back to the number.
   - A cutscene, a covered panel and a closed BA each show as a gap, not as zero damage.
+  - It works the same solo and in a party, with no setting for it; the burst table and graph label the HP line "Boss HP", never as the player's damage.
   - The readers together use under 1% of one core in a Release build, measured with the profiler (`MAPLEOVERLAY_PROFILE=1`).
   - Nothing opens over the game by itself, and nothing is ever sent to the game.
 - **Open questions:**
-  - Does the maintainer mostly play solo or in a party? It decides how much boss HP can be used as a check.
   - How is the panel found: searched for by its title, or boxed in calibration? It can be moved anywhere.
   - How many fights are kept, and does BA already running before the fight count from its total at the fight's start?
   - How do other bosses' bars look, and what do phase changes and healing do to the HP line?
