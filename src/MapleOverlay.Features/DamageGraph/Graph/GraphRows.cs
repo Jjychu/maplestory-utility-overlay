@@ -136,15 +136,14 @@ internal sealed class GraphRows
 /// <summary>Uses of one skill close together, drawn as one bigger dot.</summary>
 internal readonly record struct UseGroup(double Seconds, int Count)
 {
-    public const double Within = 1.5;
-
     /// <param name="uses">The times of one skill's uses, in order.</param>
-    public static IReadOnlyList<UseGroup> Find(IEnumerable<double> uses)
+    /// <param name="within">Uses at most this many seconds after a group's first are in it.</param>
+    public static IReadOnlyList<UseGroup> Find(IEnumerable<double> uses, double within)
     {
         var groups = new List<List<double>>();
         foreach (var use in uses)
         {
-            if (groups.Count > 0 && use - groups[^1][0] <= Within)
+            if (groups.Count > 0 && use - groups[^1][0] <= within)
             {
                 groups[^1].Add(use);
             }
@@ -156,10 +155,12 @@ internal readonly record struct UseGroup(double Seconds, int Count)
         return [.. groups.Select(g => new UseGroup(g.Average(), g.Count))];
     }
 
+    /// <summary>The radius of a dot for one use.</summary>
+    public static double Single(double rowHeight) => Math.Clamp(rowHeight * 0.25, 3.5, 9);
+
     /// <summary>The dot's radius in a row: twice a single use's at most, and never out of the row.</summary>
     public double Radius(double rowHeight)
     {
-        var single = Math.Clamp(rowHeight * 0.25, 3.5, 9);
-        return Math.Min(single * Math.Min(2, 1 + ((Count - 1) * 0.4)), Math.Max(3, (rowHeight / 2) - 0.5));
+        return Math.Min(Single(rowHeight) * Math.Min(2, 1 + ((Count - 1) * 0.5)), Math.Max(3, (rowHeight / 2) - 0.5));
     }
 }

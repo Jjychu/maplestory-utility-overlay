@@ -165,26 +165,48 @@ public class FightGraphTests
         Assert.Empty(graph.Uses);
     }
 
-    [Theory]
-    [InlineData(1.5, 1)]
-    [InlineData(1.6, 2)]
-    public void Both_buttons_marked_within_a_second_and_a_half_are_one_use_of_unknown_kind(double apart, int windows)
+    [Fact]
+    public void Both_buttons_marked_within_a_second_and_a_half_are_one_use_of_unknown_kind()
     {
-        var bursts = Graph(100, null, null, Use(10, Mini), Use(10 + apart, Burst)).Bursts;
-
-        Assert.Equal(windows, bursts.Count);
-        if (windows == 1)
-        {
-            Assert.Equal(new BurstWindow(BurstKind.Unknown, new Span(10, 30)), bursts[0]);
-        }
+        Assert.Equal([new BurstWindow(BurstKind.Unknown, new Span(10, 30))], Graph(100, null, null, Use(10, Mini), Use(11.5, Burst)).Bursts);
+        Assert.Equal([new BurstWindow(BurstKind.Burst, new Span(11.6, 41.6))], Graph(100, null, null, Use(10, Mini), Use(11.6, Burst)).Bursts); // two uses
     }
 
     [Fact]
-    public void A_burst_used_during_another_ends_that_one()
+    public void A_burst_wins_over_a_mini_burst_that_overlaps_it()
     {
-        var bursts = Graph(100, null, null, Use(10, Burst), Use(25, Mini)).Bursts;
+        Assert.Equal([new BurstWindow(BurstKind.Burst, new Span(10, 40))], Graph(100, null, null, Use(10, Burst), Use(25, Mini)).Bursts);
+        Assert.Equal([new BurstWindow(BurstKind.Burst, new Span(25, 55))], Graph(100, null, null, Use(10, Mini), Use(25, Burst)).Bursts);
+        Assert.Equal([new Span(10, 25), new Span(25, 45)], Graph(100, null, null, Use(10, Mini), Use(25, Mini)).Bursts.Select(b => b.Time));
+    }
 
-        Assert.Equal([new Span(10, 25), new Span(25, 45)], bursts.Select(b => b.Time));
+    private static FightMark[] Buff(string id, double from, double to) =>
+        [new(from, FightMarkTypes.BuffAppeared, id + "-character-1"), new(to, FightMarkTypes.BuffDisappeared, id + "-character-1")];
+
+    [Fact]
+    public void The_bursts_buffs_tell_which_burst_it_was_and_have_no_bars_of_their_own()
+    {
+        // As read in a real fight: both slots go dark with the burst, and the mini burst's buff shows during it too.
+        var graph = Graph(114, null, null, [Use(2.8, Burst), Use(3, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 3.8, 20.9), .. Buff(BurstCooldowns.BurstBuff, 4.6, 33.6),
+            Use(79.2, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 79.2, 94.6)]);
+
+        Assert.Equal([BurstKind.Burst, BurstKind.MiniBurst], graph.Bursts.Select(b => b.Kind));
+        Assert.Equal([2.8, 79.2], graph.Bursts.Select(b => b.Time.From));
+        Assert.Empty(graph.Bars);
+    }
+
+    [Fact]
+    public void A_burst_whose_use_was_not_read_is_known_from_its_buff()
+    {
+        var graph = Graph(200, null, null, [.. Buff(BurstCooldowns.BurstBuff, 10, 39), .. Buff(BurstCooldowns.MiniBurstBuff, 9, 26), .. Buff(BurstCooldowns.MiniBurstBuff, 70, 88)]);
+
+        Assert.Equal([new(BurstKind.Burst, new Span(10, 39)), new BurstWindow(BurstKind.MiniBurst, new Span(70, 88))], graph.Bursts);
+    }
+
+    [Fact]
+    public void The_mini_bursts_buff_alone_does_not_tell_where_the_bursts_was_never_read()
+    {
+        Assert.Equal(BurstKind.Unknown, Assert.Single(Graph(60, null, null, [Use(3, Burst), Use(3, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 4, 20)]).Bursts).Kind);
     }
 
     // Bars and uses

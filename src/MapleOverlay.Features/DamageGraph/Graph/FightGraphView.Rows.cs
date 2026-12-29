@@ -208,7 +208,7 @@ internal sealed partial class FightGraphView
         {
             return _frame;
         }
-        var there = graph.SkillIds.Select(GraphKeys.Skill).Where(_options.IsShown).Concat(graph.Bars.Select(b => GraphKeys.Buff(b.Id))).ToHashSet(StringComparer.Ordinal);
+        var there = graph.SkillIds.Select(GraphKeys.Skill).Concat(graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => _options.IsShown(GraphKeys.InRow(k))).ToHashSet(StringComparer.Ordinal);
         var rows = _rows.All.Select(r => (Row: r, Items: r.Items.Where(there.Contains).ToList())).Where(r => r.Items.Count > 0).ToList();
         var above = rows.Where(r => r.Row.Place == RowPlace.Above).ToList();
         var below = rows.Where(r => r.Row.Place == RowPlace.Below).ToList();
@@ -301,7 +301,7 @@ internal sealed partial class FightGraphView
     /// <summary>A veil under each row that lies over the chart, so that it can be read there.</summary>
     private void BacksOfRowsOver(DrawingContext dc)
     {
-        dc.PushOpacity(0.6);
+        dc.PushOpacity(_options.Opacity(GraphKeys.RowVeil));
         foreach (var row in _frame.Rows.Where(r => r.Row.Place == RowPlace.Over))
         {
             dc.DrawRectangle(Resource("Theme.Card", Brushes.Black), null, row.Area);
@@ -383,7 +383,7 @@ internal sealed partial class FightGraphView
                 {
                     if (Visible(bar) is { } shown)
                     {
-                        dc.DrawRoundedRectangle(colors.Brush(row.Items[i]), null, new Rect(shown.From, middle + 0.5 - (thick / 2), Math.Max(2, shown.Seconds), thick), 2, 2);
+                        dc.DrawRoundedRectangle(colors.Drawn(row.Items[i], GraphKeys.Bar(row.Items[i])), null, new Rect(shown.From, middle + 0.5 - (thick / 2), Math.Max(2, shown.Seconds), thick), 2, 2);
                     }
                 }
             }
@@ -394,7 +394,7 @@ internal sealed partial class FightGraphView
     private void Uses(DrawingContext dc, FightGraph graph, string id, LaidRow row, GraphColors colors)
     {
         var (area, stands) = (row.Area, _highlighted == id);
-        var brush = colors.Brush(GraphKeys.Skill(id), _highlighted is not null && !stands ? 0.2 : 1);
+        var brush = _highlighted is null ? colors.Drawn(GraphKeys.Skill(id)) : colors.Brush(GraphKeys.Skill(id), stands ? 1 : 0.2);
         var times = graph.Uses.Where(u => u.Id == id).Select(u => u.Seconds);
         if (!row.Row.Dots)
         {
@@ -405,7 +405,9 @@ internal sealed partial class FightGraphView
             }
             return;
         }
-        foreach (var group in UseGroup.Find(times))
+        // Dots that would touch or nearly touch become one; zooming in takes them apart again.
+        var within = 3 * UseGroup.Single(area.Height) / PlotWidth * _shown;
+        foreach (var group in UseGroup.Find(times, within))
         {
             var center = new Point(XOf(group.Seconds), area.Top + (area.Height / 2));
             var radius = group.Radius(area.Height);

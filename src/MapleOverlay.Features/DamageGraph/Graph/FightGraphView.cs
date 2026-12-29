@@ -206,7 +206,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         dc.PushClip(new RectangleGeometry(Rect.Inflate(DamagePlot, 0, 2)));
         if (ShowsTotal)
         {
-            var pen = new Pen(colors.Brush(GraphKeys.Total), 2) { DashStyle = new DashStyle([1, 1.6], 0), DashCap = PenLineCap.Flat, LineJoin = PenLineJoin.Round };
+            var pen = new Pen(colors.Drawn(GraphKeys.Total), 2) { DashStyle = new DashStyle([1, 1.6], 0), DashCap = PenLineCap.Flat, LineJoin = PenLineJoin.Round };
             foreach (var run in graph.Total.Runs)
             {
                 Line(dc, pen, pen.Brush, run.Select(p => new Point(XOf(p.Seconds), total.Y(p.Value))));
@@ -215,7 +215,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         dc.Pop();
         if (HasHp)
         {
-            var pen = new Pen(colors.Brush(GraphKeys.BossHp), 2) { DashStyle = new DashStyle([4, 2.5], 0), DashCap = PenLineCap.Flat, LineJoin = PenLineJoin.Round };
+            var pen = new Pen(colors.Drawn(GraphKeys.BossHp), 2) { DashStyle = new DashStyle([4, 2.5], 0), DashCap = PenLineCap.Flat, LineJoin = PenLineJoin.Round };
             dc.PushClip(new RectangleGeometry(Rect.Inflate(HpPlot, 0, 2)));
             for (var i = 0; i < graph.Hp.Phases.Count; i++)
             {
@@ -229,7 +229,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
         if (ShowsDamage)
         {
-            var pen = new Pen(colors.Brush(GraphKeys.Damage), 2.2) { LineJoin = PenLineJoin.Round };
+            var pen = new Pen(colors.Drawn(GraphKeys.Damage), 2.2) { LineJoin = PenLineJoin.Round };
             dc.PushClip(new RectangleGeometry(Rect.Inflate(DamagePlot, 0, 2)));
             foreach (var run in graph.PerSecond)
             {
@@ -308,12 +308,12 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             foreach (var time in bar.Bars)
             {
-                Shade(time, colors.Brush(GraphKeys.Buff(bar.Id), 0.16));
+                Shade(time, colors.Drawn(GraphKeys.Buff(bar.Id)));
             }
         }
         foreach (var burst in graph.Bursts.Where(b => _options.IsShown(GraphKeys.Of(b.Kind))))
         {
-            Shade(burst.Time, colors.Brush(GraphKeys.Of(burst.Kind), 0.18));
+            Shade(burst.Time, colors.Drawn(GraphKeys.Of(burst.Kind)));
             if (Visible(burst.Time) is { Seconds: >= 24 } x)
             {
                 var name = Text(GraphText.Name(burst.Kind), 12, Ink, FontWeights.SemiBold);
@@ -323,7 +323,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
         if (_options.IsShown(GraphKeys.NoDamage) && graph.NoDamage.Count > 0)
         {
-            var stripes = colors.Stripes(GraphKeys.NoDamage, 0.22);
+            var stripes = colors.Stripes(GraphKeys.NoDamage);
             foreach (var time in graph.NoDamage)
             {
                 Shade(time, stripes);
@@ -472,7 +472,7 @@ internal sealed partial class FightGraphView : FrameworkElement
                 ? GraphText.Percent(read.Percent) + (graph.Hp.Phases.Count > 1 ? $" (phase {read.Phase + 1})" : "") : "not read"), null));
         }
         var on = graph.Bursts.Where(b => b.Time.Contains(seconds)).Select(b => GraphText.Name(b.Kind))
-            .Concat(graph.Bars.Where(b => b.Bars.Any(t => t.Contains(seconds))).Select(b => _looks.Name(b.Id, graph.Fight))).ToList();
+            .Concat(graph.Bars.Where(b => (_options.IsShown(GraphKeys.Bar(GraphKeys.Buff(b.Id))) || _options.IsShown(GraphKeys.Buff(b.Id))) && b.Bars.Any(t => t.Contains(seconds))).Select(b => _looks.Name(b.Id, graph.Fight))).ToList();
         if (on.Count > 0)
         {
             lines.Add(("On: " + string.Join(", ", on), null));

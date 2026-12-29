@@ -22,7 +22,7 @@ internal sealed partial class FightGraphWindow
         {
             var name = GraphText.Name(burst.Kind);
             menu.Add(Item($"Zoom to this {name.ToLowerInvariant()}", () => Look(burst.Time.From - 2, burst.Time.Seconds + 4)));
-            menu.Add(Item($"Change colour of \"{name}\"", () => PickColor(GraphKeys.Of(burst.Kind))));
+            menu.Add(Item($"Colour and opacity of \"{name}\"", () => PickColor(GraphKeys.Of(burst.Kind))));
         }
         if (View.MaxFrom > 0)
         {
@@ -38,6 +38,20 @@ internal sealed partial class FightGraphWindow
         {
             menu.Add(Shown(GraphKeys.BossHp, "Boss HP"));
             menu.Add(Checked("Boss HP in its own graph", _options.SeparateBossHp, v => _options.SeparateBossHp = v));
+        }
+        var hidden = _graph.SkillIds.Select(GraphKeys.Skill).Concat(_graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => !_options.IsShown(GraphKeys.InRow(k))).ToList();
+        if (hidden.Count > 0)
+        {
+            var again = new MenuItem { Header = "Show again" };
+            foreach (var gone in hidden)
+            {
+                again.Items.Add(Item(_looks.Name(GraphKeys.IdOf(gone), _graph.Fight), () =>
+                {
+                    _options.Shown[GraphKeys.InRow(gone)] = true;
+                    Changed();
+                }));
+            }
+            menu.Add(again);
         }
         menu.AddRange([new Separator(), Item("Show and colours", () => ShowOptions(true)), Item("Reset all rows", ResetRows)]);
         return menu;
@@ -56,22 +70,19 @@ internal sealed partial class FightGraphWindow
             GraphKeys.Total => Checked("Flip", _options.FlipTotal, v => _options.FlipTotal = v),
             _ => Checked("Flip", _options.FlipBossHp, v => _options.FlipBossHp = v),
         };
-        return [ShowOrHide(key), flip, Item("Change colour", () => PickColor(key))];
+        return [ShowOrHide(key), flip, Item("Colour and opacity", () => PickColor(key))];
     }
 
     // One skill, buff or the bind.
     private IEnumerable<Control> ItemMenu(string key)
     {
         var name = _looks.Name(GraphKeys.IdOf(key), _graph!.Fight);
-        if (GraphKeys.IsSkill(key))
+        yield return GraphKeys.IsSkill(key) ? ShowOrHide(key, name) : new MenuItem
         {
-            yield return ShowOrHide(key, name);
-        }
-        else
-        {
-            yield return Checked($"Shade \"{name}\" in the chart", _options.IsShown(key), v => _options.Shown[key] = v);
-        }
-        yield return Item($"Change colour of \"{name}\"", () => PickColor(key));
+            Header = ShowPanel.RowAndShade(_options, key, name, new TextBlock { Text = name, Margin = new Thickness(0, 0, 16, 0) }, () => Changed()),
+            StaysOpenOnClick = true,
+        };
+        yield return Item($"Colour and opacity of \"{name}\"", () => PickColor(key));
         if (View.Rows.All.FirstOrDefault(r => r.Items.Contains(key)) is { Items.Count: > 1 } shared)
         {
             yield return Item($"Take \"{name}\" out of this row", () => View.Change(rows =>

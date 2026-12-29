@@ -13,6 +13,12 @@ internal static class BurstCooldowns
     /// <summary>The mini burst button's skill id. It is in saved settings and fights: never change it.</summary>
     public const string MiniBurstId = "skill-notifier-mini-burst";
 
+    /// <summary>The burst's buff icon: a dash and the character's id follow. It is in saved fights: never change it.</summary>
+    public const string BurstBuff = "skill-notifier-burst";
+
+    /// <summary>The same for the mini burst's. That buff also shows during a burst.</summary>
+    public const string MiniBurstBuff = "skill-notifier-miniburst";
+
     /// <summary>The numbers that are the burst's own use: 2 min, less what cooldown reduction takes off (about 25%).</summary>
     public static readonly (TimeSpan From, TimeSpan To) Burst = (TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(120));
 

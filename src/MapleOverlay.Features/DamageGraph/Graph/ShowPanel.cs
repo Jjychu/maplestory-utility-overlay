@@ -2,8 +2,10 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using MapleOverlay.Core.Alerts;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
@@ -62,22 +64,19 @@ internal sealed class ShowPanel : Border
             Item(GraphKeys.BossHp, "Boss HP");
         }
         Section("Shaded times");
-        foreach (var kind in graph.Bursts.Select(b => b.Kind).Distinct().Order())
+        Pairs([.. graph.Bursts.Select(b => b.Kind).Distinct().Order().Select(k => (GraphKeys.Of(k), GraphText.Name(k))), (GraphKeys.NoDamage, "No damage")]);
+        if (graph.Bars.Count > 0)
         {
-            Item(GraphKeys.Of(kind), GraphText.Name(kind));
+            Section("Bind, buffs and summons");
+            foreach (var bar in graph.Bars)
+            {
+                Item(GraphKeys.Buff(bar.Id), NameOf(bar.Id));
+            }
         }
-        foreach (var bar in graph.Bars)
-        {
-            Item(GraphKeys.Buff(bar.Id), NameOf(bar.Id));
-        }
-        Item(GraphKeys.NoDamage, "No damage");
         if (graph.SkillIds.Count > 0)
         {
             Section("Skills");
-            foreach (var id in graph.SkillIds)
-            {
-                Item(GraphKeys.Skill(id), NameOf(id));
-            }
+            Pairs([.. graph.SkillIds.Select(id => (GraphKeys.Skill(id), NameOf(id)))]);
         }
         Section("Options");
         if (!graph.Hp.IsEmpty)
@@ -94,10 +93,14 @@ internal sealed class ShowPanel : Border
         {
             Option("Flip boss HP", () => _options.FlipBossHp, v => _options.FlipBossHp = v);
         }
-        var reset = new Button { Content = "All colours to default", Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var veil = new StackPanel { Margin = new Thickness(0, 8, 12, 0), Children = { new TextBlock { Text = "Background of rows on the chart" } } };
+        veil.Children.Add(OpacityBox(GraphKeys.RowVeil, "Background of rows on the chart"));
+        _rows.Children.Add(veil);
+        var reset = new Button { Content = "Reset colours", ToolTip = "Puts all colours and opacities back as they were at first", Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         reset.Click += (_, _) =>
         {
             _options.Colors.Clear();
+            _options.Opacities.Clear();
             _changed();
             Show(graph);
         };
@@ -117,12 +120,57 @@ internal sealed class ShowPanel : Border
 
     private void Item(string key, string name)
     {
+        _rows.Children.Add(Line(key, name));
+        AddColorChoice(key, name);
+    }
+
+    // Two to a line; the colour choice of one opens under both.
+    private void Pairs(IReadOnlyList<(string Key, string Name)> items)
+    {
+        foreach (var pair in items.Chunk(2))
+        {
+            var both = new UniformGrid { Columns = 2 };
+            foreach (var (key, name) in pair)
+            {
+                both.Children.Add(Line(key, name));
+            }
+            _rows.Children.Add(both);
+            foreach (var (key, name) in pair)
+            {
+                AddColorChoice(key, name);
+            }
+        }
+    }
+
+    /// <summary>The name of the bind or a buff with its two switches beside it: its bar in a row, and its times shaded in the chart.</summary>
+    public static DockPanel RowAndShade(GraphOptions options, string key, string name, UIElement label, Action changed)
+    {
+        var line = new DockPanel();
+        foreach (var (text, switched, tip) in new[] { ("Shade", key, "Shade its times in the chart"), ("Row", GraphKeys.Bar(key), "Show its bar in a row") })
+        {
+            var toggle = new ToggleButton { Content = text, ToolTip = tip, IsChecked = options.IsShown(switched), VerticalAlignment = VerticalAlignment.Center };
+            toggle.SetResourceReference(StyleProperty, "SmallToggle");
+            AutomationProperties.SetName(toggle, $"{text} {name}");
+            toggle.Click += (_, _) =>
+            {
+                options.Shown[switched] = toggle.IsChecked == true;
+                changed();
+            };
+            DockPanel.SetDock(toggle, Dock.Right);
+            line.Children.Add(toggle);
+        }
+        line.Children.Add(label);
+        return line;
+    }
+
+    private DockPanel Line(string key, string name)
+    {
         var chip = new FrameworkElementFactory(typeof(Border));
         chip.SetValue(CornerRadiusProperty, new CornerRadius(4));
         chip.SetValue(BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
         var color = new Button
         {
-            Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Change the colour", Background = _colors().Brush(key),
+            Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Change the colour and opacity", Background = _colors().Brush(key),
             Template = new ControlTemplate(typeof(Button)) { VisualTree = chip },
         };
         _swatches[key] = color;
@@ -132,9 +180,29 @@ internal sealed class ShowPanel : Border
             _coloring = _coloring == key ? null : key;
             Show(_graph!);
         };
-        var box = Box(name, () => _options.IsShown(key), v => _options.Shown[key] = v);
+        var line = new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { color } };
         DockPanel.SetDock(color, Dock.Left);
-        _rows.Children.Add(new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { color, box } });
+        if (IsBar(key))
+        {
+            var label = new TextBlock { Text = name, ToolTip = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var switches = RowAndShade(_options, key, name, label, _changed);
+            switches.Margin = new Thickness(0, 0, 12, 0);
+            line.Children.Add(switches);
+        }
+        else
+        {
+            var box = Box(name, () => _options.IsShown(key), v => _options.Shown[key] = v);
+            box.ToolTip = name;
+            line.Children.Add(box);
+        }
+        return line;
+    }
+
+    private static bool IsBar(string key) => key == GraphKeys.Bind || GraphKeys.IsBuff(key);
+
+    private void AddColorChoice(string key, string name)
+    {
+        var bar = IsBar(key) ? GraphKeys.Bar(key) : null;
         if (_coloring != key)
         {
             return;
@@ -144,15 +212,40 @@ internal sealed class ShowPanel : Border
         {
             under.Children.Add(choice);
         }
+        under.Children.Add(Named(bar is null ? "Opacity" : "Bar opacity", OpacityBox(bar ?? key, $"Opacity of {name}")));
+        if (bar is not null)
+        {
+            under.Children.Add(Named("Shade opacity", OpacityBox(key, $"Opacity of the shading of {name}")));
+        }
         var original = new Button { Content = "Default", HorizontalAlignment = HorizontalAlignment.Left };
         original.Click += (_, _) =>
         {
             _options.Colors.Remove(key);
+            _options.Opacities.Remove(key);
+            _options.Opacities.Remove(bar ?? key);
             _changed();
             Show(_graph!);
         };
         under.Children.Add(original);
         _rows.Children.Add(under);
+    }
+
+    private static DockPanel Named(string text, UIElement control)
+    {
+        var caption = new TextBlock { Text = text, Width = 88, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(caption, Dock.Left);
+        return new DockPanel { Margin = new Thickness(0, 4, 12, 4), Children = { caption, control } };
+    }
+
+    private SliderBox OpacityBox(string key, string name)
+    {
+        var box = new NumberBox { Label = name, Minimum = 5, Maximum = 100, SmallChange = 5, Unit = "%", Value = Math.Round(_options.Opacity(key) * 100) };
+        box.ValueChanged += (_, _) =>
+        {
+            _options.Opacities[key] = box.Value / 100;
+            _changed();
+        };
+        return new SliderBox(box);
     }
 
     private void Option(string text, Func<bool> get, Action<bool> set, string? tip = null)

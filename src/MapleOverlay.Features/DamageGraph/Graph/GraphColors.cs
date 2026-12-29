@@ -35,6 +35,10 @@ internal sealed class GraphColors(GraphOptions options, bool dark)
         _ => Skills[SkillIndex(key)],
     };
 
+    /// <summary>A key's colour as solid as the player wants it.</summary>
+    /// <param name="opacityOf">The key its opacity is under, where that is another one.</param>
+    public Brush Drawn(string key, string? opacityOf = null) => Brush(key, options.Opacity(opacityOf ?? key));
+
     public Brush Brush(string key, double opacity = 1)
     {
         if (!_brushes.TryGetValue((key, opacity), out var brush))
@@ -48,9 +52,9 @@ internal sealed class GraphColors(GraphOptions options, bool dark)
     }
 
     /// <summary>Slanted stripes of a key's colour.</summary>
-    public Brush Stripes(string key, double opacity)
+    public Brush Stripes(string key)
     {
-        var brush = new DrawingBrush(new GeometryDrawing(null, new Pen(Brush(key, opacity), 2), new LineGeometry(new Point(0, 4), new Point(8, 4))))
+        var brush = new DrawingBrush(new GeometryDrawing(null, new Pen(Drawn(key), 2), new LineGeometry(new Point(0, 4), new Point(8, 4))))
         {
             TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 8, 8), ViewportUnits = BrushMappingMode.Absolute,
             Viewbox = new Rect(0, 0, 8, 8), ViewboxUnits = BrushMappingMode.Absolute, Transform = new RotateTransform(-45),

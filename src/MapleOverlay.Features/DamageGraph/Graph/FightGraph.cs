@@ -13,8 +13,9 @@ internal sealed class FightGraph
         Total = new ReadCurve(fight.Damage.Select(d => new CurvePoint(d.Seconds, d.Damage)), fight.Seconds);
         PerSecond = DamagePerSecond.Lines(Total);
         Hp = new BossPhases(fight.BossHp, fight.Seconds);
-        Bursts = BurstWindows.Find(fight);
-        Bars = BarRow.Find(fight);
+        var bars = BarRow.Find(fight);
+        Bursts = BurstWindows.Find(fight, bars);
+        Bars = [.. bars.Where(b => !BurstWindows.IsBurstBuff(b.Id))];
         Uses = SkillUse.Find(fight);
         SkillIds = [.. Uses.Select(u => u.Id).Distinct().OrderBy(id => id.TrimEnd([.. "0123456789"]), StringComparer.Ordinal).ThenBy(id => id.Length).ThenBy(id => id, StringComparer.Ordinal)];
         NoDamage = StillTimes.Find(Total);

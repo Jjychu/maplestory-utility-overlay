@@ -15,12 +15,25 @@ internal static class GraphKeys
     public const string Bind = "bind";
     public const string NoDamage = "no-damage";
 
-    private const string SkillPrefix = "skill:", BuffPrefix = "buff:";
+    /// <summary>The veil under rows that lie over the chart. It only has an opacity.</summary>
+    public const string RowVeil = "row-veil";
+
+    private const string SkillPrefix = "skill:", BuffPrefix = "buff:", BarPrefix = "bar:";
 
     public static string Skill(string id) => SkillPrefix + id;
 
+    /// <summary>
+    /// The bind or a buff: its place in the rows and its colour; as something shown or see-through it means its shading in
+    /// the chart (its bar has <see cref="Bar"/>).
+    /// </summary>
     /// <param name="id">Null for the bind.</param>
     public static string Buff(string? id) => id is null ? Bind : BuffPrefix + id;
+
+    /// <summary>The bar of the bind or a buff, from its <see cref="Buff"/> key.</summary>
+    public static string Bar(string buff) => BarPrefix + (IdOf(buff) ?? Bind);
+
+    /// <summary>What hides the thing with this key from its row.</summary>
+    public static string InRow(string key) => IsSkill(key) ? key : Bar(key);
 
     public static string Of(BurstKind kind) => kind switch
     {
@@ -36,6 +49,16 @@ internal static class GraphKeys
 
     public static bool IsBuff(string key) => key.StartsWith(BuffPrefix, StringComparison.Ordinal);
 
+    /// <summary>How solid it is drawn at first, from 0 to 1: shading lets the lines through.</summary>
+    public static double OpacityAtFirst(string key) => key switch
+    {
+        Burst or MiniBurst or UnknownBurst => 0.18,
+        NoDamage => 0.22,
+        RowVeil => 0.6,
+        _ when key == Bind || IsBuff(key) => 0.16,
+        _ => 1,
+    };
+
     /// <summary>The bind's and the buffs' shading and the total start hidden: the chart stays calm, and the bars show the times anyway.</summary>
     public static bool ShownAtFirst(string key) => key is not (Total or Bind) && !IsBuff(key);
 }
@@ -45,6 +68,7 @@ public sealed class GraphOptions
 {
     private Dictionary<string, bool> _shown = [];
     private Dictionary<string, string> _colors = [];
+    private Dictionary<string, double> _opacities = [];
     private Dictionary<string, int> _skillColors = [];
     private List<string> _recentColors = [];
     private Dictionary<string, List<GraphRow>> _rows = [];
@@ -73,6 +97,9 @@ public sealed class GraphOptions
     /// <summary>The colours the player picked, <c>#RRGGBB</c> by key.</summary>
     public Dictionary<string, string> Colors { get => _colors; set => _colors = value ?? []; }
 
+    /// <summary>How solid the player wants things, from 0 to 1 by key; what isn't in it is as at first.</summary>
+    public Dictionary<string, double> Opacities { get => _opacities; set => _opacities = value ?? []; }
+
     /// <summary>Which ready-made colour each skill was given when it was first seen, so it keeps it from fight to fight.</summary>
     public Dictionary<string, int> SkillColors { get => _skillColors; set => _skillColors = value ?? []; }
 
@@ -83,6 +110,9 @@ public sealed class GraphOptions
     public Dictionary<string, List<GraphRow>> Rows { get => _rows; set => _rows = value ?? []; }
 
     internal bool IsShown(string key) => Shown.TryGetValue(key, out var shown) ? shown : GraphKeys.ShownAtFirst(key);
+
+    internal double Opacity(string key) =>
+        Opacities.TryGetValue(key, out var own) && !double.IsNaN(own) ? Math.Clamp(own, 0, 1) : GraphKeys.OpacityAtFirst(key);
 
     /// <summary>Gives each skill without a colour the one that the fewest others in this fight have. True if one was given.</summary>
     internal bool GiveColors(IReadOnlyList<string> skillIds)

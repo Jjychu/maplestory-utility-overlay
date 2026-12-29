@@ -106,9 +106,9 @@ public class GraphRowsTests
     }
 
     [Fact]
-    public void Uses_within_a_second_and_a_half_are_one_dot_that_grows_to_twice_the_size()
+    public void Uses_close_together_are_one_dot_that_grows_to_twice_the_size()
     {
-        Assert.Equal([new UseGroup(1.5, 3), new UseGroup(4, 1)], UseGroup.Find([1, 1.5, 2, 4]));
+        Assert.Equal([new UseGroup(1.5, 3), new UseGroup(4, 1)], UseGroup.Find([1, 1.5, 2, 4], 1.5));
         Assert.Equal(2 * new UseGroup(0, 1).Radius(40), new UseGroup(0, 9).Radius(40), 6);
         Assert.All(new double[] { 5, 12, 18, 80 }, h => Assert.True(new UseGroup(0, 9).Radius(h) <= Math.Max(3, h / 2)));
     }

@@ -28,7 +28,7 @@ public class FightGraphWindowTests
         ["5-total-with-hp-flipped"] = (InventedFights.OnePhase, new() { FlipBossHp = true, Shown = { [GraphKeys.Total] = true } }, null),
         ["6-hp-in-own-graph"] = (InventedFights.ThreePhases, new() { SeparateBossHp = true, JoinPhases = false }, null),
         ["7-table-open"] = (InventedFights.ThreePhases, new() { TableOpen = true }, null),
-        ["8-show-and-colours"] = (InventedFights.BusyBurst, new() { Shown = { [GraphKeys.Bind] = true } }, w =>
+        ["8-show-and-colours"] = (InventedFights.BusyBurst, new() { Shown = { [GraphKeys.Bind] = true }, Opacities = { [GraphKeys.Damage] = 0.5 } }, w =>
         {
             w.ShowOptions(true);
             Arrange(w);
@@ -36,6 +36,12 @@ public class FightGraphWindowTests
         }),
         ["9-one-skill-stands-out"] = (InventedFights.BusyBurst, new(), w => w.View.Highlighted = "skill-notifier-1"),
         ["10-rows-moved"] = (InventedFights.ThreePhases, new() { Rows = { [""] = MovedRows() } }, null),
+        ["16-buffs-in-the-panel"] = (InventedFights.BusyBurst, new(), w =>
+        {
+            w.ShowOptions(true);
+            Arrange(w);
+            All<Button>(w).Single(b => Name(b) == "Colour of Fatal").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }),
         ["13-dots-with-counts"] = (InventedFights.BusyBurst, new() { Rows = { [""] =
         [
             new() { Items = ["skill:skill-notifier-1"], Place = RowPlace.Over, At = 0.9, Height = 30, Dots = true },
@@ -261,7 +267,7 @@ public class FightGraphWindowTests
         var bind = view.LaidRows.First(r => !r.Row.IsSkills).Row;
         Choose(window.MenuAt(Grip(view, bind)), "Move onto the chart");
         Assert.Equal(RowPlace.Over, bind.Place);
-        Choose(window.MenuAt(Grip(view, bind)), "Shade \"Bind\" in the chart");
+        Click(Toggle(window.MenuAt(Grip(view, bind)), "Shade Bind"));
         Assert.True(options.IsShown(GraphKeys.Bind));
 
         // The chart, in the first burst (0:05 to 0:35), and a skill's button.
@@ -273,8 +279,40 @@ public class FightGraphWindowTests
         Choose(window.MenuFor("skill:skill-notifier-33"), "Hide \"Skill 33\"");
         Assert.False(options.IsShown("skill:skill-notifier-33"));
 
+        // A buff can be hidden from its row, and comes back from the chart's menu.
+        var row = view.LaidRows.First(r => r.Items.Contains("buff:charge-1")).Row;
+        var split = window.MenuAt(Grip(view, row));
+        if (row.Items.Count > 1)
+        {
+            Choose(split, "Split into separate rows");
+        }
+        Click(Toggle(window.MenuAt(Grip(view, view.LaidRows.First(r => r.Items.Contains("buff:charge-1")).Row)), "Row Charge 1"));
+        Assert.DoesNotContain(view.LaidRows, r => r.Items.Contains("buff:charge-1"));
+        var again = window.MenuAt(new Point(x, view.ChartArea.Top + 10)).OfType<MenuItem>().Single(i => Text(i) == "Show again");
+        Choose([.. again.Items.OfType<Control>()], "Charge 1");
+        Assert.Contains(view.LaidRows, r => r.Items.Contains("buff:charge-1"));
+
         Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Reset all rows");
         Assert.Empty(options.Rows);
+        window.Close();
+    });
+
+    [Fact]
+    public void Opacity_is_kept_for_each_thing_and_reset_with_the_colours() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
+        window.ShowOptions(true);
+        All<Button>(window).Single(b => Name(b) == "Colour of Bind").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        MapleOverlay.Features.Common.NumberBox Slider(string label) => All<MapleOverlay.Features.Common.NumberBox>(window).Single(b => b.Label == label);
+        Assert.Equal((100, 16), (Slider("Opacity of Bind").Value, Slider("Opacity of the shading of Bind").Value));
+        Slider("Opacity of Bind").Value = 40;
+        Slider("Background of rows on the chart").Value = 25;
+
+        Assert.Equal((0.4, 0.16, 0.25), (options.Opacity("bar:bind"), options.Opacity(GraphKeys.Bind), options.Opacity(GraphKeys.RowVeil)));
+        Button(window, "Reset colours").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Empty(options.Opacities);
         window.Close();
     });
 
@@ -285,7 +323,7 @@ public class FightGraphWindowTests
         Arrange(window);
         var menu = new ContextMenu { Style = (Style)window.FindResource("ThemedMenu") };
         menu.Resources.MergedDictionaries.Add(window.Resources.MergedDictionaries[0]);
-        foreach (var item in window.MenuAt(Grip(window.View, window.View.LaidRows[0].Row)).SkipWhile(i => i is Separator))
+        foreach (var item in window.MenuAt(Grip(window.View, window.View.LaidRows.First(r => !r.Row.IsSkills).Row)).SkipWhile(i => i is Separator))
         {
             menu.Items.Add(item);
         }
@@ -311,6 +349,9 @@ public class FightGraphWindowTests
     }
 
     private static string Text(Control item) => item is MenuItem { Header: TextBlock text } ? text.Text : (item as MenuItem)?.Header as string ?? "";
+
+    private static ToggleButton Toggle(IReadOnlyList<Control> menu, string name) =>
+        menu.OfType<MenuItem>().Select(i => i.Header).OfType<DockPanel>().SelectMany(p => p.Children.OfType<ToggleButton>()).Single(t => Name(t) == name);
 
     private static void Choose(IReadOnlyList<Control> menu, string text) =>
         menu.Single(i => Text(i) == text).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -444,7 +485,7 @@ public class FightGraphWindowTests
         return pixels;
     }
 
-    private static void Click(CheckBox box)
+    private static void Click(ToggleButton box)
     {
         box.IsChecked = box.IsChecked != true;
         box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
