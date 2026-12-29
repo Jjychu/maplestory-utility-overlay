@@ -7,7 +7,7 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 /// <summary>The table under the graph: each burst, the rest and the whole fight.</summary>
 internal sealed class FightTableView : Grid
 {
-    private static readonly string[] Heads = ["", "Time", "Damage", "Share of the fight", "Boss HP lost", "Damage not read"];
+    private static readonly string[] Heads = ["", "Time", "Damage", "Share of the fight", "While bound", "Boss HP lost", "Damage not read"];
 
     public FightTableView()
     {
@@ -17,12 +17,11 @@ internal sealed class FightTableView : Grid
         }
     }
 
-    public void Show(FightGraph graph, Brush ink)
+    public void Show(FightGraph graph, GraphColors colors)
     {
         Children.Clear();
         RowDefinitions.Clear();
         AddRow([.. Heads], null, head: true, strong: false);
-        var colors = GraphColors.For(ink);
         foreach (var row in graph.Rows)
         {
             AddRow(
@@ -31,10 +30,11 @@ internal sealed class FightTableView : Grid
                     row.Time is { } time ? $"{GraphText.Time(time.From)} – {GraphText.Time(time.To)}" : "",
                     GraphText.Of(row.Damage, GraphText.Damage),
                     GraphText.Of(row.Share, s => GraphText.Percent(s * 100)),
+                    row.Bound is { Value: 0, Certainty: Certainty.Exact } ? "–" : GraphText.Of(row.Bound, GraphText.Damage),
                     GraphText.Of(row.HpLost, GraphText.Percent),
                     row.NotRead > 0 ? GraphText.Time(row.NotRead) : "",
                 ],
-                row.Kind == RowKind.Burst ? colors.Burst(row.Burst!.Value) : null, head: false, strong: row.Kind == RowKind.Whole);
+                row.Kind == RowKind.Burst ? colors.Brush(GraphKeys.Of(row.Burst!.Value)) : null, head: false, strong: row.Kind == RowKind.Whole);
         }
     }
 
@@ -54,7 +54,7 @@ internal sealed class FightTableView : Grid
                 Text = cells[i], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(i == 0 ? 22 : 8, 4, 8, 4),
                 TextAlignment = i == 0 ? TextAlignment.Left : TextAlignment.Right, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal,
             };
-            text.SetResourceReference(TextBlock.ForegroundProperty, head || i == 5 ? "Theme.Muted" : "Theme.Text");
+            text.SetResourceReference(TextBlock.ForegroundProperty, head || i == 6 ? "Theme.Muted" : "Theme.Text");
             Put(text, row, i);
         }
         if (mark is not null)

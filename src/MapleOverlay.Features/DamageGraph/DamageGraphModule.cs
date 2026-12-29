@@ -23,6 +23,9 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     /// <summary>How long <see cref="Stop"/> waits at most for fights still being written, so a stuck disk can't hang the app.</summary>
     internal static readonly TimeSpan StopWait = TimeSpan.FromSeconds(5);
 
+    /// <summary>The colours offered first in the graph window.</summary>
+    private static readonly string[] PresetColors = ["#4B9BF0", "#2BB39A", "#7BC043", "#F2C53C", "#D9742B", "#EF5350", "#E05A8A", "#9085E9"];
+
     private readonly IFightStore _store;
     private readonly Func<IFightTicker> _tickerFactory;
     private readonly List<IDisposable> _running = [];
@@ -149,7 +152,8 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         _window?.Close();
         var settings = _context?.Settings;
         _window = new FightGraphWindow(
-            browser, settings?.Get<DamageGraphSettings>().Graph ?? new GraphOptions(), SaveOptions, new SkillLooks(_context?.TemplateImages, _uses.Find));
+            browser, settings?.Get<DamageGraphSettings>().Graph ?? new GraphOptions(), SaveOptions, new SkillLooks(_context?.TemplateImages, _uses.Find),
+            (choice, recent) => _context?.Alerts.CreateColorOptions(choice, recent, PresetColors));
         _window.Closed += (sender, _) => _window = ReferenceEquals(sender, _window) ? null : _window;
         _window.Show();
         _window.Activate();

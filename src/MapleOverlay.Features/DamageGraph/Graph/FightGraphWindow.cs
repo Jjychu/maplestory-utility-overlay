@@ -2,12 +2,16 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
+using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
-/// <summary>Shows a saved fight: options, the graph and the table, with buttons to the fight before and after it.</summary>
+/// <summary>
+/// Shows a saved fight. The chart takes nearly all of the window; the quick buttons over it hide and show the lines and the
+/// skills, "Show and colours" has everything else, and the table under it opens on request.
+/// </summary>
 internal sealed class FightGraphWindow : Window
 {
     private readonly FightBrowser _browser;
@@ -15,39 +19,64 @@ internal sealed class FightGraphWindow : Window
     private readonly Action<GraphOptions> _save;
     private readonly ISkillLooks _looks;
     private readonly FightTableView _table = new();
-    private readonly TextBlock _title = new() { FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly Button _older = new() { Content = "‹ Older fight" };
-    private readonly Button _newer = new() { Content = "Newer fight ›", Margin = new Thickness(6, 0, 12, 0) };
-    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(122, 2, 52, 0) };
-    private readonly WrapPanel _skills = new() { Margin = new Thickness(0, 8, 0, 0) };
-    private readonly StackPanel _hpOptions = new() { Orientation = Orientation.Horizontal };
-    private readonly CheckBox _join;
+    private readonly TextBlock _lost = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0) };
+    private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Button _older = new() { Content = "‹", ToolTip = "Older fight", MinWidth = 28 };
+    private readonly Button _newer = new() { Content = "›", ToolTip = "Newer fight", MinWidth = 28, Margin = new Thickness(4, 0, 10, 0) };
+    private readonly Button _whole = new() { Content = "Whole fight", ToolTip = "Zoom out all the way", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly WrapPanel _quick = new() { Margin = new Thickness(0, 8, 0, 4) };
+    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(FightGraphView.Left, 2, FightGraphView.Right, 0) };
+    private readonly ShowPanel _show;
     private FightGraph? _graph;
 
     /// <param name="save">Called with the options after each change.</param>
-    public FightGraphWindow(FightBrowser browser, GraphOptions options, Action<GraphOptions> save, ISkillLooks looks)
+    /// <param name="colorChoice">Makes the app's colour controls for one colour; null gives none.</param>
+    public FightGraphWindow(
+        FightBrowser browser, GraphOptions options, Action<GraphOptions> save, ISkillLooks looks, Func<IGlowColorChoice, IRecentColors, object?>? colorChoice = null)
     {
         (_browser, _options, _save, _looks) = (browser, options, save, looks);
         Title = "Damage Graph";
         Width = 1180;
-        Height = 820;
-        MinWidth = 760;
+        Height = 760;
+        MinWidth = 640;
         MinHeight = 420;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ShowInTaskbar = true;
+        AutomationProperties.SetName(_older, "Older fight");
+        AutomationProperties.SetName(_newer, "Newer fight");
 
         View = new FightGraphView(looks);
-        View.Moved += () => _scroll.Value = View.From;
+        View.Moved += ShowPart;
         _scroll.ValueChanged += (_, _) => View.From = _scroll.Value;
         _older.Click += (_, _) => Step(_browser.Older);
         _newer.Click += (_, _) => Step(_browser.Newer);
-        _join = Check("Join phases", "The boss's HP counts down over all phases", () => _options.JoinPhases, v => _options.JoinPhases = v);
+        _whole.Click += (_, _) =>
+        {
+            View.Look(0, double.MaxValue);
+            ShowPart();
+        };
+        _show = new ShowPanel(options, looks, colorChoice ?? ((_, _) => null), () => Colors, () => Changed(fromPanel: true))
+        {
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
+        };
+        _showButton.Click += (_, _) => ShowOptions(_show!.Visibility != Visibility.Visible);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && _show.Visibility == Visibility.Visible)
+            {
+                ShowOptions(false);
+                e.Handled = true;
+            }
+        };
 
         Content = Build();
         Refresh();
     }
 
     public FightGraphView View { get; }
+
+    private GraphColors Colors => GraphColors.For(_options, TryFindResource("Theme.Text") as Brush ?? Brushes.White);
 
     /// <summary>Shows the fight the browser is at.</summary>
     public void Refresh()
@@ -59,16 +88,28 @@ internal sealed class FightGraphWindow : Window
         }
         _graph = new FightGraph(fight);
         _title.Text = fight.Describe();
-        _hpOptions.Visibility = _graph.Hp.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
-        _join.Visibility = _graph.Hp.Phases.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        ShowSkills(_graph);
-        View.Show(_graph, _options);
-        _scroll.Value = 0;
-        _scroll.Maximum = View.MaxFrom;
-        _scroll.ViewportSize = _scroll.LargeChange = View.Shown;
-        _scroll.SmallChange = 5;
-        _scroll.Visibility = View.MaxFrom > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _table.Show(_graph, TryFindResource("Theme.Text") as Brush ?? Brushes.White);
+        if (_options.GiveColors(_graph.SkillIds))
+        {
+            _save(_options);
+        }
+        var still = _graph.NoDamage;
+        _lost.Text = still.Count == 0
+            ? "No stretch of 3 seconds or more without damage."
+            : $"No damage for {GraphText.Time(still.Sum(s => s.Seconds))} in {still.Count} {(still.Count == 1 ? "stretch" : "stretches")} of 3 seconds or more.";
+        _lost.Visibility = _graph.Total.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
+        Redraw();
+        _show.Show(_graph);
+        ShowPart();
+    }
+
+    /// <summary>Opens or closes "Show and colours".</summary>
+    internal void ShowOptions(bool open)
+    {
+        _show.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (open && _graph is not null)
+        {
+            _show.Show(_graph);
+        }
     }
 
     private void Step(Func<bool> step)
@@ -77,126 +118,119 @@ internal sealed class FightGraphWindow : Window
         Refresh();
     }
 
-    private void Changed()
+    private void Changed(bool fromPanel = false)
     {
         _save(_options);
-        if (_graph is not null)
+        if (_graph is null)
         {
-            View.Show(_graph, _options);
+            return;
         }
+        Redraw();
+        if (!fromPanel && _show.Visibility == Visibility.Visible)
+        {
+            _show.Show(_graph);
+        }
+    }
+
+    private void Redraw()
+    {
+        View.Show(_graph!, _options);
+        ShowQuick(_graph!);
+        _table.Show(_graph!, Colors);
+    }
+
+    /// <summary>Sets the scroll bar to the part of the fight that is shown; it is there only while zoomed in.</summary>
+    private void ShowPart()
+    {
+        var from = View.From; // the bar moves the view while its limits change
+        _scroll.Maximum = View.MaxFrom;
+        _scroll.ViewportSize = _scroll.LargeChange = View.Shown;
+        _scroll.SmallChange = View.Shown / 20;
+        _scroll.Value = from;
+        var zoomed = View.MaxFrom > 0;
+        _scroll.Visibility = _whole.Visibility = zoomed ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private UIElement Build()
     {
-        var colors = GraphColors.For(TryFindResource("Theme.Text") as Brush ?? Brushes.White);
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        head.Children.Add(_older);
-        head.Children.Add(_newer);
-        head.Children.Add(_title);
-
-        // The names of the two lines are also the graph's key.
-        var damage = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 28, 4) };
-        damage.Children.Add(Key("Damage", colors.Damage, dashed: false));
-        AddChoice(damage, "per second", "total", () => _options.TotalDamage, v => _options.TotalDamage = v);
-        damage.Children.Add(Check("Flip", "Turn the damage scale upside down", () => _options.FlipDamage, v => _options.FlipDamage = v));
-
-        _hpOptions.Margin = new Thickness(0, 0, 0, 4);
-        _hpOptions.Children.Add(Key("Boss HP", colors.Hp, dashed: true));
-        AddChoice(_hpOptions, "over the damage", "own graph", () => _options.SeparateBossHp, v => _options.SeparateBossHp = v);
-        _hpOptions.Children.Add(Check("Flip", "Turn the HP scale upside down", () => _options.FlipBossHp, v => _options.FlipBossHp = v));
-        _hpOptions.Children.Add(_join);
-
-        var page = new StackPanel
+        var head = new DockPanel();
+        DockPanel.SetDock(_showButton, Dock.Right);
+        DockPanel.SetDock(_whole, Dock.Right);
+        foreach (var part in new UIElement[] { _older, _newer, _showButton, _whole, _title })
         {
-            Margin = new Thickness(14),
-            Children =
-            {
-                head,
-                Card(new WrapPanel { Children = { damage, _hpOptions } }, _skills),
-                Card(View, _scroll),
-                Card(_table),
-            },
+            head.Children.Add(part);
+        }
+        _lost.SetResourceReference(StyleProperty, "Muted");
+        var table = new Expander
+        {
+            Header = "Damage by burst", IsExpanded = _options.TableOpen, Margin = new Thickness(0, 6, 0, 0),
+            Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 260, Content = new StackPanel { Children = { _table, _lost } } },
         };
-        return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = page };
+        table.SetResourceReference(StyleProperty, "SubExpander");
+        table.Expanded += (_, _) => KeepTable(true);
+        table.Collapsed += (_, _) => KeepTable(false);
+
+        var page = new DockPanel { Margin = new Thickness(12, 10, 12, 10) };
+        DockPanel.SetDock(head, Dock.Top);
+        DockPanel.SetDock(_quick, Dock.Top);
+        DockPanel.SetDock(table, Dock.Bottom);
+        DockPanel.SetDock(_scroll, Dock.Bottom);
+        page.Children.Add(head);
+        page.Children.Add(_quick);
+        page.Children.Add(table);
+        page.Children.Add(_scroll);
+        page.Children.Add(new Grid { Children = { View, _show } });
+        return page;
     }
 
-    // One button for each skill used in this fight; what is hidden stays hidden in the next.
-    private void ShowSkills(FightGraph graph)
+    private void KeepTable(bool open)
     {
-        _skills.Children.Clear();
-        _skills.Visibility = graph.SkillIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _options.TableOpen = open;
+        _save(_options);
+    }
+
+    // A button for each line and each skill used in this fight; what is hidden stays hidden in the next.
+    private void ShowQuick(FightGraph graph)
+    {
+        var colors = Colors;
+        _quick.Children.Clear();
+        Chip(GraphKeys.Damage, "Damage", null, null);
+        if (_options.IsShown(GraphKeys.Total))
+        {
+            Chip(GraphKeys.Total, "Total", null, null);
+        }
+        if (!graph.Hp.IsEmpty)
+        {
+            Chip(GraphKeys.BossHp, "Boss HP", null, null);
+        }
         foreach (var id in graph.SkillIds)
         {
-            var name = _looks.Name(id, graph.Fight);
+            Chip(GraphKeys.Skill(id), $"{_looks.Name(id, graph.Fight)}  ×{graph.Uses.Count(u => u.Id == id)}", _looks.Picture(id), id);
+        }
+
+        void Chip(string key, string text, ImageSource? picture, string? skill)
+        {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(new SkillBadgeElement(_looks.Picture(id), FightGraphView.NumberOf(graph, id), 18));
-            row.Children.Add(new TextBlock { Text = $"{name}  ×{graph.Uses.Count(u => u.Id == id)}", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-            var chip = new CheckBox { Content = row, IsChecked = !_options.HiddenSkills.Contains(id), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Show or hide its uses on the graph" };
+            row.Children.Add(new Border { Width = 4, Height = 14, CornerRadius = new CornerRadius(2), Background = colors.Brush(key), Margin = new Thickness(0, 0, 6, 0) });
+            if (picture is not null)
+            {
+                row.Children.Add(new Image { Source = picture, Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0) });
+            }
+            row.Children.Add(new TextBlock { Text = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+            var chip = new CheckBox { Content = row, IsChecked = _options.IsShown(key), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Show or hide" };
             chip.SetResourceReference(StyleProperty, "Chip");
-            AutomationProperties.SetName(chip, name);
+            AutomationProperties.SetName(chip, skill is null ? text : _looks.Name(skill, graph.Fight));
             chip.Click += (_, _) =>
             {
-                _options.HiddenSkills.RemoveAll(h => h == id);
-                if (chip.IsChecked != true)
-                {
-                    _options.HiddenSkills.Add(id);
-                }
+                _options.Shown[key] = chip.IsChecked == true;
                 Changed();
             };
-            _skills.Children.Add(chip);
-        }
-    }
-
-    private void AddChoice(Panel to, string off, string on, Func<bool> get, Action<bool> set)
-    {
-        var group = Guid.NewGuid().ToString("N");
-        foreach (var value in new[] { false, true })
-        {
-            var button = new RadioButton { Content = value ? on : off, GroupName = group, IsChecked = get() == value };
-            button.SetResourceReference(StyleProperty, "Segment");
-            button.Checked += (_, _) =>
+            if (skill is not null)
             {
-                set(value);
-                Changed();
-            };
-            to.Children.Add(button);
+                chip.MouseEnter += (_, _) => View.Highlighted = skill;
+                chip.MouseLeave += (_, _) => View.Highlighted = null;
+            }
+            _quick.Children.Add(chip);
         }
-    }
-
-    private CheckBox Check(string text, string tip, Func<bool> get, Action<bool> set)
-    {
-        var box = new CheckBox { Content = text, ToolTip = tip, IsChecked = get(), Margin = new Thickness(8, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        box.Click += (_, _) =>
-        {
-            set(box.IsChecked == true);
-            Changed();
-        };
-        return box;
-    }
-
-    private static StackPanel Key(string name, Brush color, bool dashed)
-    {
-        var line = new Line { X2 = 22, Y1 = 1, Y2 = 1, StrokeThickness = 2.5, Stroke = color, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
-        if (dashed)
-        {
-            line.StrokeDashArray = [3, 1.6];
-        }
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 0),
-            Children = { line, new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center } },
-        };
-    }
-
-    private static Border Card(params UIElement[] rows)
-    {
-        var body = new StackPanel();
-        foreach (var row in rows)
-        {
-            body.Children.Add(row);
-        }
-        var card = new Border { Child = body };
-        card.SetResourceReference(StyleProperty, "Card");
-        return card;
     }
 }

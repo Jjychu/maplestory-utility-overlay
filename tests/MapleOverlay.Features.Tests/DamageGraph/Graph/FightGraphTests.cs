@@ -299,38 +299,46 @@ public class FightGraphTests
         Assert.True(Scale.Top(0, 5) > 0);
     }
 
-    // Markers
+    // Without damage
 
     [Fact]
-    public void Uses_that_would_cover_each_other_stack_upwards_from_the_line()
+    public void Three_seconds_without_damage_are_a_stretch_but_a_gap_or_less_is_not()
     {
-        var y = MarkerStack.Place([(100, 200), (100, 200), (100, 200), (300, 200)], 20, 0, 400);
+        DamageReading[] damage = [.. Steady(0, 10, 10), .. Steady(11, 14, 0, start: 100), .. Steady(15, 20, 10, start: 110), new(21, 160), new(22, 160), .. Steady(30, 33, 0, start: 160), new(34, 200)];
 
-        Assert.Equal([200, 180, 160, 200], y);
+        Assert.Equal([new Span(10, 14), new Span(30, 33)], Graph(34, damage).NoDamage);
     }
 
     [Fact]
-    public void Near_the_top_edge_they_go_under_the_line()
+    public void Damage_during_the_bind_is_counted_for_each_row()
     {
-        var y = MarkerStack.Place([(100, 25), (100, 25), (100, 25)], 20, 0, 400);
+        var graph = Graph(100, Steady(0, 100, 10), null, Use(10, Burst),
+            new(35, FightMarkTypes.BindAppeared, null), new(45, FightMarkTypes.BindEnded, null), new(60, FightMarkTypes.BindAppeared, null), new(70, FightMarkTypes.BindEnded, null));
 
-        Assert.Equal([25, 45, 65], y);
+        Assert.Equal([50d, 150, 200], graph.Rows.Select(r => Math.Round(r.Bound!.Value.Value, 6)));
+    }
+
+    // Options
+
+    [Fact]
+    public void Skills_of_a_fight_get_colours_of_their_own_and_keep_them()
+    {
+        var options = new GraphOptions();
+
+        Assert.True(options.GiveColors(["a", "b"]));
+        Assert.True(options.GiveColors(["c", "b"]));
+        Assert.False(options.GiveColors(["a", "c"]));
+        Assert.Equal((0, 1, 0), (options.SkillColors["a"], options.SkillColors["b"], options.SkillColors["c"]));
     }
 
     [Fact]
-    public void Many_uses_in_a_moment_never_cover_each_other_or_leave_the_graph()
+    public void Only_the_total_and_the_shading_of_the_bind_and_buffs_start_hidden()
     {
-        var marks = Enumerable.Range(0, 24).Select(i => (X: 100 + (i * 2.5), Y: 150 - (i * 3.0))).ToList();
-        var y = MarkerStack.Place(marks, 22, 0, 400);
+        var options = new GraphOptions();
 
-        for (var i = 0; i < marks.Count; i++)
-        {
-            Assert.InRange(y[i], 11, 389);
-            for (var j = 0; j < i; j++)
-            {
-                var distance = Math.Sqrt(Math.Pow(marks[i].X - marks[j].X, 2) + Math.Pow(y[i] - y[j], 2));
-                Assert.True(distance > 21.9, $"{i} and {j} are {distance} apart");
-            }
-        }
+        Assert.All([GraphKeys.Damage, GraphKeys.BossHp, GraphKeys.Burst, GraphKeys.NoDamage, GraphKeys.Skill("a")], k => Assert.True(options.IsShown(k)));
+        Assert.All([GraphKeys.Total, GraphKeys.Buff(null), GraphKeys.Buff("fatal")], k => Assert.False(options.IsShown(k)));
+        options.Shown[GraphKeys.Buff("fatal")] = true;
+        Assert.True(options.IsShown(GraphKeys.Buff("fatal")));
     }
 }

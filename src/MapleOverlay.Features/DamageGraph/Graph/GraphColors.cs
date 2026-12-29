@@ -1,0 +1,67 @@
+using System.Windows;
+using System.Windows.Media;
+using MapleOverlay.Core.Alerts;
+
+namespace MapleOverlay.Features.DamageGraph.Graph;
+
+/// <summary>The graph's colours: the player's own, else the ready-made ones for a dark or a light theme.</summary>
+internal sealed class GraphColors(GraphOptions options, bool dark)
+{
+    /// <summary>For the skills: as many as are told apart at a glance, and none like a line or a bar.</summary>
+    private static readonly string[] Skills =
+        ["#E05A8A", "#2BB39A", "#C9A227", "#EF5350", "#7BC043", "#4DB6E8", "#C77DFF", "#B08968"];
+
+    private readonly Dictionary<(string Key, double Opacity), Brush> _brushes = [];
+
+    public static int SkillCount => Skills.Length;
+
+    /// <param name="ink">The theme's text colour: light text means a dark theme.</param>
+    public static GraphColors For(GraphOptions options, Brush ink) =>
+        new(options, ink is not SolidColorBrush { Color: var c } || (0.3 * c.R) + (0.59 * c.G) + (0.11 * c.B) >= 128);
+
+    /// <summary>The colour of a key as <c>#RRGGBB</c>.</summary>
+    public string Hex(string key) => options.Colors.TryGetValue(key, out var own) && AlertColor.TryParse(own, out _) ? own : Default(key);
+
+    public string Default(string key) => key switch
+    {
+        GraphKeys.Damage => dark ? "#4B9BF0" : "#1F6FD0",
+        GraphKeys.Total => dark ? "#19B394" : "#0B8F73",
+        GraphKeys.BossHp => dark ? "#D9742B" : "#C85A08",
+        GraphKeys.Burst => dark ? "#F2C53C" : "#E0A800",
+        GraphKeys.MiniBurst => dark ? "#9085E9" : "#7A6BE0",
+        GraphKeys.Bind => dark ? "#5CB85C" : "#2E8B3D",
+        GraphKeys.UnknownBurst or GraphKeys.NoDamage => dark ? "#A2A8B5" : "#62626B",
+        _ when GraphKeys.IsBuff(key) => dark ? "#8795B8" : "#5F6F96",
+        _ => Skills[SkillIndex(key)],
+    };
+
+    public Brush Brush(string key, double opacity = 1)
+    {
+        if (!_brushes.TryGetValue((key, opacity), out var brush))
+        {
+            AlertColor.TryParse(Hex(key), out var color);
+            brush = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B)) { Opacity = opacity };
+            brush.Freeze();
+            _brushes[(key, opacity)] = brush;
+        }
+        return brush;
+    }
+
+    /// <summary>Slanted stripes of a key's colour.</summary>
+    public Brush Stripes(string key, double opacity)
+    {
+        var brush = new DrawingBrush(new GeometryDrawing(null, new Pen(Brush(key, opacity), 2), new LineGeometry(new Point(0, 4), new Point(8, 4))))
+        {
+            TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 8, 8), ViewportUnits = BrushMappingMode.Absolute,
+            Viewbox = new Rect(0, 0, 8, 8), ViewboxUnits = BrushMappingMode.Absolute, Transform = new RotateTransform(-45),
+        };
+        brush.Freeze();
+        return brush;
+    }
+
+    private int SkillIndex(string key)
+    {
+        var id = key[(key.IndexOf(':') + 1)..];
+        return options.SkillColors.TryGetValue(id, out var index) ? Math.Abs(index % Skills.Length) : 0;
+    }
+}

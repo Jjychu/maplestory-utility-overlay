@@ -23,12 +23,13 @@ internal enum RowKind
 /// <param name="Time">When it was; the rest has none.</param>
 /// <param name="Damage">Null if it isn't known.</param>
 /// <param name="Share">Of the whole fight's damage, 0 to 1.</param>
+/// <param name="Bound">Damage done while the boss was bound; null if the damage isn't known.</param>
 /// <param name="HpLost">HP points the boss lost, added up over the phases.</param>
 /// <param name="NotRead">Seconds of it in which the damage wasn't read.</param>
-internal sealed record TableRow(RowKind Kind, BurstKind? Burst, Span? Time, Amount? Damage, Amount? Share, Amount? HpLost, double NotRead)
+internal sealed record TableRow(RowKind Kind, BurstKind? Burst, Span? Time, Amount? Damage, Amount? Share, Amount? Bound, Amount? HpLost, double NotRead)
 {
     /// <summary>One row for each burst, then the rest and the whole fight.</summary>
-    public static IReadOnlyList<TableRow> Build(double length, ReadCurve total, BossPhases hp, IReadOnlyList<BurstWindow> bursts)
+    public static IReadOnlyList<TableRow> Build(double length, ReadCurve total, BossPhases hp, IReadOnlyList<BurstWindow> bursts, IReadOnlyList<Span> binds)
     {
         var fight = new Span(0, length);
         Amount? wholeDamage = total.IsEmpty
@@ -39,14 +40,14 @@ internal sealed record TableRow(RowKind Kind, BurstKind? Burst, Span? Time, Amou
         var rows = bursts.Select(b =>
         {
             var damage = DamageIn(total, b.Time);
-            return new TableRow(RowKind.Burst, b.Kind, b.Time, damage, ShareOf(damage, wholeDamage), HpIn(hp, b.Time), NotReadIn(total, b.Time));
+            return new TableRow(RowKind.Burst, b.Kind, b.Time, damage, ShareOf(damage, wholeDamage), BoundIn(total, b.Time, binds), HpIn(hp, b.Time), NotReadIn(total, b.Time));
         }).ToList();
 
-        var whole = new TableRow(RowKind.Whole, null, fight, wholeDamage, ShareOf(wholeDamage, wholeDamage), wholeHp, NotReadIn(total, fight));
+        var whole = new TableRow(RowKind.Whole, null, fight, wholeDamage, ShareOf(wholeDamage, wholeDamage), BoundIn(total, fight, binds), wholeHp, NotReadIn(total, fight));
         if (rows.Count > 0)
         {
             var rest = Less(wholeDamage, rows.Select(r => r.Damage));
-            rows.Add(new TableRow(RowKind.Rest, null, null, rest, ShareOf(rest, wholeDamage), Less(wholeHp, rows.Select(r => r.HpLost)),
+            rows.Add(new TableRow(RowKind.Rest, null, null, rest, ShareOf(rest, wholeDamage), Less(whole.Bound, rows.Select(r => r.Bound)), Less(wholeHp, rows.Select(r => r.HpLost)),
                 Math.Max(0, whole.NotRead - rows.Sum(r => r.NotRead))));
         }
         rows.Add(whole);
@@ -83,6 +84,23 @@ internal sealed record TableRow(RowKind Kind, BurstKind? Burst, Span? Time, Amou
             to = start >= time.From ? total.At(start) : null;
         }
         return from is { } a && to is { } b && b >= a ? new Amount(b - a, certainty) : null;
+    }
+
+    /// <summary>The damage done while the boss was bound, in a stretch of the fight.</summary>
+    private static Amount? BoundIn(ReadCurve total, Span time, IReadOnlyList<Span> binds)
+    {
+        if (total.IsEmpty)
+        {
+            return null;
+        }
+        var (sum, certainty) = (0d, Certainty.Exact);
+        foreach (var bind in binds.Where(b => b.Overlap(time) > 0))
+        {
+            var damage = DamageIn(total, new Span(Math.Max(bind.From, time.From), Math.Min(bind.To, time.To)));
+            sum += damage?.Value ?? 0;
+            certainty = damage is { Certainty: Certainty.Exact } ? certainty : Certainty.AtLeast;
+        }
+        return new Amount(sum, certainty);
     }
 
     private static Amount? HpIn(BossPhases hp, Span time) =>

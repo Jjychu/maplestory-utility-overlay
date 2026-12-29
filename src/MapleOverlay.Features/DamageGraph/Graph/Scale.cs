@@ -29,37 +29,3 @@ internal static class Scale
         return Math.Max(step, Math.Ceiling(peak * room / step) * step);
     }
 }
-
-/// <summary>Where the pictures of the skill uses go, so that none covers another.</summary>
-internal static class MarkerStack
-{
-    /// <summary>
-    /// The first picture at a place sits on the line; one that would cover it goes above, touching it, and so on up. Where
-    /// the top edge is reached, they go below the line instead. Sizes are in pixels, with y growing downwards.
-    /// </summary>
-    /// <param name="marks">Where each use is on the line, in the order of time.</param>
-    /// <returns>The middle of each picture's height, in the same order.</returns>
-    public static double[] Place(IReadOnlyList<(double X, double Y)> marks, double size, double top, double bottom)
-    {
-        var placed = new double[marks.Count];
-        var highest = top + (size / 2);
-        var lowest = Math.Max(highest, bottom - (size / 2));
-        for (var i = 0; i < marks.Count; i++)
-        {
-            var x = marks[i].X;
-            var start = Math.Clamp(marks[i].Y, highest, lowest);
-            // Marks come in order of time, so the near ones are the last placed.
-            var near = new List<(double Y, double Room)>();
-            for (var j = i - 1; j >= 0 && x - marks[j].X < size; j--)
-            {
-                var dx = x - marks[j].X;
-                near.Add((placed[j], Math.Sqrt((size * size) - (dx * dx))));
-            }
-            bool Free(double y) => near.TrueForAll(n => Math.Abs(n.Y - y) >= n.Room - 0.01);
-            var up = near.Select(n => n.Y - n.Room).Where(y => y <= start && y >= highest);
-            var down = near.Select(n => n.Y + n.Room).Where(y => y >= start && y <= lowest);
-            placed[i] = Free(start) ? start : up.OrderDescending().Concat(down.Order()).Where(Free).Append(start).First();
-        }
-        return placed;
-    }
-}

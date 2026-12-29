@@ -15,35 +15,36 @@ namespace MapleOverlay.App.Tests.DamageGraph;
 /// </summary>
 public class FightGraphWindowTests
 {
-    private const int Width = 1180;
+    private const int Width = 1180, Height = 740;
 
     public static TheoryData<string> Pictures => new(Views.Keys.ToArray());
 
-    private static readonly Dictionary<string, (Func<SavedFight> Fight, GraphOptions Options, double From, double? Pointed)> Views = new()
+    private static readonly Dictionary<string, (Func<SavedFight> Fight, GraphOptions Options, Action<FightGraphWindow>? Then)> Views = new()
     {
-        ["1-one-phase"] = (InventedFights.OnePhase, new(), 0, null),
-        ["2-three-phases-start"] = (InventedFights.ThreePhases, new(), 0, null),
-        ["3-three-phases-middle"] = (InventedFights.ThreePhases, new(), 80, null),
-        ["4-busy-burst"] = (InventedFights.BusyBurst, new(), 0, null),
-        ["5-pointing"] = (InventedFights.BusyBurst, new(), 0, 24.4),
-        ["6-total-with-hp-flipped"] = (InventedFights.OnePhase, new() { TotalDamage = true, FlipBossHp = true }, 0, null),
-        ["7-hp-in-own-graph"] = (InventedFights.ThreePhases, new() { SeparateBossHp = true, JoinPhases = false }, 60, null),
-        ["8-some-skills-hidden"] = (InventedFights.BusyBurst, new() { HiddenSkills = ["skill-notifier-1", "skill-notifier-2", "charge-3"] }, 0, null),
+        ["1-one-phase"] = (InventedFights.OnePhase, new(), null),
+        ["2-three-phases"] = (InventedFights.ThreePhases, new(), null),
+        ["3-zoomed-in"] = (InventedFights.ThreePhases, new(), w => w.View.Zoom(6, 500)),
+        ["4-pointing"] = (InventedFights.BusyBurst, new(), w => w.View.PointAt(24.4)),
+        ["5-total-with-hp-flipped"] = (InventedFights.OnePhase, new() { FlipBossHp = true, Shown = { [GraphKeys.Total] = true } }, null),
+        ["6-hp-in-own-graph"] = (InventedFights.ThreePhases, new() { SeparateBossHp = true, JoinPhases = false }, null),
+        ["7-table-open"] = (InventedFights.ThreePhases, new() { TableOpen = true }, null),
+        ["8-show-and-colours"] = (InventedFights.BusyBurst, new() { Shown = { [GraphKeys.Bind] = true } }, w =>
+        {
+            w.ShowOptions(true);
+            Arrange(w);
+            All<Button>(w).Single(b => Name(b) == "Colour of Boss HP").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }),
+        ["9-one-skill-stands-out"] = (InventedFights.BusyBurst, new(), w => w.View.Highlighted = "skill-notifier-1"),
     };
 
     [Theory]
     [MemberData(nameof(Pictures))]
     public void A_fight_is_drawn(string name) => StaThread.Run(() =>
     {
-        var (fight, options, from, pointed) = Views[name];
+        var (fight, options, then) = Views[name];
         var window = Open(new Store { ["a"] = fight() }, options, _ => { });
         Arrange(window);
-        window.View.From = from;
-        Arrange(window);
-        if (pointed is { } at)
-        {
-            window.View.PointAt(at);
-        }
+        then?.Invoke(window);
 
         var pixels = Render(window, name);
 
@@ -55,7 +56,7 @@ public class FightGraphWindowTests
     public void Older_and_newer_step_over_files_that_cannot_be_read_and_stop_at_the_ends() => StaThread.Run(() =>
     {
         var window = Open(new Store { ["1"] = InventedFights.OnePhase(), ["2"] = null, ["3"] = InventedFights.BusyBurst() }, new(), _ => { });
-        var (older, newer) = (Button(window, "‹ Older fight"), Button(window, "Newer fight ›"));
+        var (older, newer) = (Button(window, "‹"), Button(window, "›"));
         Assert.Equal((true, false), (older.IsEnabled, newer.IsEnabled));
         Assert.Contains(All<TextBlock>(window), t => t.Text.Contains("1:20 long"));
 
@@ -67,31 +68,73 @@ public class FightGraphWindowTests
     });
 
     [Fact]
-    public void Options_and_hidden_skills_are_saved_at_each_change() => StaThread.Run(() =>
+    public void What_is_shown_and_the_options_are_saved_at_each_change() => StaThread.Run(() =>
     {
         var saved = new List<string>();
-        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new(),
-            o => saved.Add($"{o.TotalDamage} {o.SeparateBossHp} {o.JoinPhases} {string.Join(",", o.HiddenSkills)}"));
+        var options = new GraphOptions { SkillColors = InventedFights.ThreePhases().Marks.Where(m => m.Id is not null).Select(m => m.Id!).Distinct().ToDictionary(id => id, _ => 0) };
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options,
+            o => saved.Add($"{o.SeparateBossHp} {o.JoinPhases} {string.Join(",", o.Shown.Select(s => $"{s.Key}={s.Value}"))}"));
         Arrange(window);
+        window.ShowOptions(true);
 
-        All<RadioButton>(window).Single(r => Equals(r.Content, "total")).IsChecked = true;
-        All<RadioButton>(window).Single(r => Equals(r.Content, "own graph")).IsChecked = true;
-        Click(All<CheckBox>(window).Single(c => Equals(c.Content, "Join phases")));
-        Click(All<CheckBox>(window).Single(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Skill 33"));
+        Click(Box(window, "Boss HP in its own graph"));
+        Click(Box(window, "Join phases"));
+        Click(Box(window, "Total damage"));
+        Click(All<CheckBox>(window).First(c => Name(c) == "Skill 33")); // the quick button
 
-        Assert.Equal(["True False True ", "True True True ", "True True False ", "True True False skill-notifier-33"], saved);
+        Assert.Equal(["True True ", "True False ", "True False total=True", "True False total=True,skill:skill-notifier-33=False"], saved);
+        Assert.All(All<CheckBox>(window).Where(c => Name(c) == "Skill 33"), c => Assert.False(c.IsChecked));
         window.Close();
     });
 
     [Fact]
-    public void A_run_without_a_boss_offers_no_hp_options() => StaThread.Run(() =>
+    public void A_picked_colour_is_kept_and_default_takes_it_back() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        MapleOverlay.Core.Alerts.IGlowColorChoice? choice = null;
+        var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { }, colorChoice: c => choice = c);
+        window.ShowOptions(true);
+        var swatch = All<Button>(window).Single(b => Name(b) == "Colour of Boss HP");
+        swatch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        choice!.GlowColor = "#112233";
+
+        Assert.Equal("#112233", options.Colors[GraphKeys.BossHp]);
+        Assert.Equal(Color.FromRgb(0x11, 0x22, 0x33), ((SolidColorBrush)All<Button>(window).Single(b => Name(b) == "Colour of Boss HP").Background).Color);
+        Button(window, "Default").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Empty(options.Colors);
+        window.Close();
+    });
+
+    [Fact]
+    public void Zooming_keeps_the_moment_pointed_at_and_stays_in_the_fight() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new(), _ => { });
+        Arrange(window);
+        var view = window.View;
+        Assert.Equal((0, 286), (view.From, view.Shown));
+        var width = view.ActualWidth - FightGraphView.Left - FightGraphView.Right;
+
+        view.Zoom(3, FightGraphView.Left + (width / 2));
+        Assert.Equal(143, view.From + (view.Shown / 2), 6);
+        view.Zoom(50, FightGraphView.Left);
+        Assert.Equal(FightGraphView.MinShown, view.Shown);
+        view.From = 1000;
+        Assert.Equal(276, view.From, 6);
+        Button(window, "Whole fight").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal((0, 286), (view.From, view.Shown));
+        window.Close();
+    });
+
+    [Fact]
+    public void A_run_without_a_boss_offers_nothing_about_hp() => StaThread.Run(() =>
     {
         var run = InventedFights.OnePhase() with { Kind = FightKind.Run, BossHp = [] };
         var window = Open(new Store { ["a"] = run }, new() { SeparateBossHp = true }, _ => { });
+        window.ShowOptions(true);
         Render(window, null);
 
-        var option = All<RadioButton>(window).Single(r => Equals(r.Content, "own graph"));
-        Assert.Equal(Visibility.Collapsed, ((FrameworkElement)option.Parent).Visibility);
+        Assert.DoesNotContain(All<CheckBox>(window), c => Name(c).Contains("HP"));
         window.Close();
     });
 
@@ -103,7 +146,8 @@ public class FightGraphWindowTests
         window.Close();
     }
 
-    private static FightGraphWindow Open(IFightStore store, GraphOptions options, Action<GraphOptions> save, ISkillLooks? looks = null)
+    private static FightGraphWindow Open(IFightStore store, GraphOptions options, Action<GraphOptions> save, ISkillLooks? looks = null,
+        Action<MapleOverlay.Core.Alerts.IGlowColorChoice>? colorChoice = null)
     {
         var images = new FakeTemplateImages();
         foreach (var (id, picture) in InventedFights.Pictures)
@@ -112,18 +156,21 @@ public class FightGraphWindowTests
         }
         var browser = new FightBrowser(store);
         Assert.True(browser.Newest());
-        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images));
+        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images), (choice, recent) =>
+        {
+            colorChoice?.Invoke(choice);
+            return new MapleOverlay.App.Alerts.ColorOptionsView(choice, recent);
+        });
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         return window;
     }
 
-    // As tall as the page needs, so that a picture shows all of it.
     private static Size Arrange(FightGraphWindow window)
     {
         var root = (FrameworkElement)window.Content;
-        root.Measure(new Size(Width, double.PositiveInfinity));
-        var size = new Size(Width, Math.Ceiling(root.DesiredSize.Height));
+        var size = new Size(Width, Height);
+        root.Measure(size);
         root.Arrange(new Rect(size));
         root.UpdateLayout();
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -159,6 +206,10 @@ public class FightGraphWindowTests
         box.IsChecked = box.IsChecked != true;
         box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
+
+    private static string Name(DependencyObject element) => System.Windows.Automation.AutomationProperties.GetName(element);
+
+    private static CheckBox Box(DependencyObject from, string name) => All<CheckBox>(from).Single(c => Name(c) == name);
 
     private static Button Button(DependencyObject from, string content) => All<Button>(from).Single(b => Equals(b.Content, content));
 

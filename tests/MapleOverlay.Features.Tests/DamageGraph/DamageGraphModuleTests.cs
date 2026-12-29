@@ -179,11 +179,11 @@ public class DamageGraphModuleTests
         section.Set(new OtherSettings { NextNumber = 7 });
 
         var settings = section.Get<DamageGraphSettings>();
-        settings.Graph.TotalDamage = true;
+        settings.Graph.FlipTotal = true;
         section.Set(settings);
 
         Assert.Equal(7, section.Get<OtherSettings>().NextNumber);
-        Assert.True(section.Get<DamageGraphSettings>().Graph.TotalDamage);
+        Assert.True(section.Get<DamageGraphSettings>().Graph.FlipTotal);
     }
 
     private sealed class OtherSettings

@@ -1,6 +1,6 @@
 # Post-fight damage graph
 
-Step 1 is built ([build notes](damage-graph-build.md)); step 2 is designed below, and its part "What gets recorded" is built (2026-12-29). Written 2026-12-28 from a design thread with the maintainer. Reading the game's Battle Analysis (BA) total was tested first with a throwaway script outside the repo, and passed (see "What was tested").
+Step 1 is built ([build notes](damage-graph-build.md)); step 2 is designed below; its part "What gets recorded" and the new graph window (A1) are built (2026-12-29). Written 2026-12-28 from a design thread with the maintainer. Reading the game's Battle Analysis (BA) total was tested first with a throwaway script outside the repo, and passed (see "What was tested").
 
 - **Goal:** after a boss fight, show what happened in it: the player's own damage per second and the boss's HP % over time, with the burst, mini burst and bind windows shaded and a mark where each watched skill was used. It answers "where did my damage come from, and what did I waste" without a video.
 - **Approach:**
@@ -37,20 +37,35 @@ Step 1 is built ([build notes](damage-graph-build.md)); step 2 is designed below
 
 ## Step 2 design (2026-12-29)
 
-Settled with the maintainer from a mockup drawn from two recorded fights. It is two pieces that can be built apart: **the graph window** and **what gets recorded**.
+Settled with the maintainer in two rounds: first from a mockup, then from pictures of the first window (which this replaces). Built in this order, with pictures and feedback after each: **A1** the window with the chart first *(built)*, **A2** movable rows, **A3** comparing bursts, **B** the settings page, **C** saved fights with a picture.
 
-**The graph window**
-- One graph, about 2 minutes to a screen width, with time below. Damage is a solid blue line with its scale on the left; boss HP is a dashed orange line with its scale on the right. The burst is shaded yellow and the mini burst violet, over the whole height, with their names on top.
-- **Options**, remembered between fights:
-  - Damage: **per second** (default, averaged over 3 s) or **total**.
-  - Boss HP: **overlaid** on the damage (default) or in a graph of its own under it.
-  - **Flip** for each line on its own, which turns its scale upside down. Total damage with the boss HP flipped lie on each other in a solo fight, which shows whether the two were read well.
-  - **Join phases** (only when the HP jumped back up; on by default): HP counts down over all phases, e.g. 300% to 0% for three. A line marks each phase.
-- **Skill uses are drawn on the damage line** as small round icons (the skill's own picture; a coloured number without one), stacked upwards, or under the line near the top edge, where they would cover each other. Many uses in a second are normal, because of skips. A button for each skill hides or shows it.
-- **Buffs, summons and the bind** are bars in rows under the graph, one row each (bind, Gene Iframe, Fatal and so on). One that was up when the fight began runs from the start.
-- Pointing at the graph reads that moment: time, damage per second, total so far, boss HP, skills used.
-- **Table** under it: one row for each burst and mini burst (time, damage, share of the fight, boss HP lost), then the rest and the whole fight. HP lost adds up over the phases.
-- A time that wasn't read is a gap in the line, labelled, and marked in the table. Burst windows run from the use for the seconds set for that burst. Two burst marks within 1.5 s of each other mean a use of unknown kind and are shown as such.
+**A1. The graph window: the chart first** *(built 2026-12-29)*
+- The chart is the main thing by far: the full width and nearly all the height, growing with the window. Everything else is thin or folded away.
+- **On top:** older and newer fight, the fight in a line, and quick buttons for damage, boss HP and each skill (picture, colour, number of uses). Pointing at a skill's button makes its lines stand out.
+- **"Show and colours"** opens a panel: show or hide each line, each shaded time and each skill, with a colour of its own (and back to default); flip each line; boss HP in its own graph; join phases. All remembered. Damage per second and total damage can be on together. At first the total and the shading of the bind and of buffs are off; bursts are shaded.
+- **Skill uses** are thin lines in the skill's colour, all in one thin row of their own right under the chart. The burst shading runs down through it. A skill keeps its colour from fight to fight.
+- **Bind, buffs and summons** are thin bars in rows below, always there.
+- It opens on the whole fight. The mouse wheel zooms at the pointer, dragging moves along.
+- **"Damage by burst"** is folded under the chart, with damage while the boss was bound. Stretches of 3 s or more without damage are striped in the chart and added up under the table. What wasn't read is never one.
+
+**A2. Movable rows**
+- Drag a row by its grip: above, below or **over** the chart. Drop a row or one skill on another row to combine them; drop a skill between rows to give it its own.
+- Drag a row's lower edge to resize it, up to a maximum. Each row of skills shows **lines or dots**. A dot grows when the same skill is used several times within about 1.5 s, with the count in it, to about twice the size.
+- Grips and buttons only show while pointing at a row. "Reset rows" puts all back.
+- Bind and buff bars move, resize and combine with each other the same way, but not with skills.
+- Remembered for each character, so new fights save the app's own number for the character (never the name). A skill with no place yet joins the first row of skills. A row whose skills weren't used in a fight is hidden for that fight.
+
+**A3. Comparing bursts:** folded under the chart; damage of the bursts laid over each other from their first second, also with bursts of other fights.
+
+**B. The settings page**
+- The last fight on top, with "Open graph" and "Saved fights". Then one list, "What gets recorded", in two parts: skills, and buffs and summons, with "+ Skill" and "+ Buff or summon".
+- What another feature records is in the list with its name on it ("From Skill Notifier"). What is switched off there is greyed out, "Off in Skill Notifier, not recorded", with a **Record** button that adds it to this list with the same slot or icon, name and picture.
+- "+ Buff or summon" adds a row whose icon is boxed in calibration. It is only recorded and never alerts.
+- A line says that damage, boss HP and the bind are always recorded. "Setting up the game" is folded at the bottom.
+
+**C. Saved fights**
+- A window of its own: fights by day with a small picture, time, length, damage and HP. The picked one has a large picture, rename, "Open graph", "Delete picture" and "Delete fight"; "Open folder" is here.
+- The app takes one picture of the game window when a boss fight starts (not for the dummy), 1280 wide, about 200 KB. It shows character names and chat, so it stays on the PC, can be deleted apart from its fight, and can be switched off ("Take a picture at the start"). The fight is saved also if the picture fails.
 
 **What gets recorded**
 - The Damage Graph page gets a **list of its own**, "Recorded skills", for each character: slots picked on the quickslot grid, recorded in fights and never alerting. What the other features already watch is recorded as before, so a skill in both is recorded once.

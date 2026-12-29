@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -13,7 +12,7 @@ internal interface ISkillLooks
     /// <param name="fight">Its own saved names come first, so an old fight reads as it did then.</param>
     string Name(string? id, SavedFight fight);
 
-    /// <summary>Null if there is none: the graph then shows a coloured number.</summary>
+    /// <summary>Null if there is none.</summary>
     ImageSource? Picture(string? id);
 }
 
@@ -62,42 +61,13 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
     }
 }
 
-/// <summary>A small round picture of a skill, or its number on a colour.</summary>
-internal static class SkillBadge
+/// <summary>Draws a skill's picture small, with slightly rounded corners.</summary>
+internal static class SkillPicture
 {
-    private static readonly Color[] Colors =
-    [
-        Rgb(0x39, 0x87, 0xE5), Rgb(0x19, 0x9E, 0x70), Rgb(0xD9, 0x59, 0x26), Rgb(0x90, 0x85, 0xE9),
-        Rgb(0xC9, 0x85, 0x00), Rgb(0xD5, 0x51, 0x81), Rgb(0x00, 0x83, 0x00), Rgb(0xE6, 0x67, 0x67),
-    ];
-
-    /// <param name="number">Counted from 1; it also picks the colour.</param>
-    /// <param name="ring">Drawn around it, so that it stands out from the line and its neighbours.</param>
-    public static void Draw(DrawingContext dc, Point center, double size, ImageSource? picture, int number, Pen? ring, double pixelsPerDip)
+    public static void Draw(DrawingContext dc, Rect at, ImageSource picture)
     {
-        var radius = (size / 2) - (ring is null ? 0 : ring.Thickness / 2);
-        if (picture is not null)
-        {
-            var brush = new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
-            RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
-            dc.DrawEllipse(Brushes.Black, null, center, radius, radius);
-            dc.DrawEllipse(brush, ring, center, radius, radius);
-            return;
-        }
-        dc.DrawEllipse(new SolidColorBrush(Colors[(number - 1) % Colors.Length]), ring, center, radius, radius);
-        var text = new FormattedText(number.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), size * 0.52, Brushes.White, pixelsPerDip);
-        dc.DrawText(text, new Point(center.X - (text.Width / 2), center.Y - (text.Height / 2)));
+        dc.PushClip(new RectangleGeometry(at, 3, 3));
+        dc.DrawImage(picture, at);
+        dc.Pop();
     }
-
-    private static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
-}
-
-/// <summary>A <see cref="SkillBadge"/> as an element, for the skill buttons.</summary>
-internal sealed class SkillBadgeElement(ImageSource? picture, int number, double size) : FrameworkElement
-{
-    protected override Size MeasureOverride(Size availableSize) => new(size, size);
-
-    protected override void OnRender(DrawingContext drawingContext) =>
-        SkillBadge.Draw(drawingContext, new Point(size / 2, size / 2), size, picture, number, null, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 }

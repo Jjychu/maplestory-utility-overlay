@@ -17,7 +17,8 @@ internal sealed class FightGraph
         Bars = BarRow.Find(fight);
         Uses = SkillUse.Find(fight);
         SkillIds = [.. Uses.Select(u => u.Id).Distinct().OrderBy(id => id.TrimEnd([.. "0123456789"]), StringComparer.Ordinal).ThenBy(id => id.Length).ThenBy(id => id, StringComparer.Ordinal)];
-        Rows = TableRow.Build(fight.Seconds, Total, Hp, Bursts);
+        NoDamage = StillTimes.Find(Total);
+        Rows = TableRow.Build(fight.Seconds, Total, Hp, Bursts, Bars.FirstOrDefault(b => b.Id is null)?.Bars ?? []);
     }
 
     public SavedFight Fight { get; }
@@ -32,6 +33,9 @@ internal sealed class FightGraph
     public IReadOnlyList<BurstWindow> Bursts { get; }
 
     public IReadOnlyList<BarRow> Bars { get; }
+
+    /// <summary>Where the damage was read and didn't go up for a while.</summary>
+    public IReadOnlyList<Span> NoDamage { get; }
 
     public IReadOnlyList<SkillUse> Uses { get; }
 

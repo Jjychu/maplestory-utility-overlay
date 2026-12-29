@@ -115,3 +115,31 @@ internal readonly record struct SkillUse(double Seconds, string Id)
         [.. fight.Marks.Where(m => m is { Type: FightMarkTypes.SkillUsed, Id: not null } && !BurstWindows.IsBurstButton(m.Id))
             .OrderBy(m => m.Seconds).Select(m => new SkillUse(m.Seconds, m.Id!))];
 }
+
+/// <summary>The times in which no damage was done, as far as it was read: a gap is never one.</summary>
+internal static class StillTimes
+{
+    public const double MinSeconds = 3;
+
+    public static IReadOnlyList<Span> Find(ReadCurve total)
+    {
+        var found = new List<Span>();
+        foreach (var run in total.Runs)
+        {
+            var from = 0;
+            for (var i = 1; i <= run.Count; i++)
+            {
+                if (i < run.Count && run[i].Value <= run[from].Value)
+                {
+                    continue;
+                }
+                if (run[i - 1].Seconds - run[from].Seconds >= MinSeconds)
+                {
+                    found.Add(new Span(run[from].Seconds, run[i - 1].Seconds));
+                }
+                from = i;
+            }
+        }
+        return found;
+    }
+}
