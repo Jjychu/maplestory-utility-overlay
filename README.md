@@ -30,7 +30,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Alternative looks:** a skill whose icon changes on the same slot (an upgrade or a stance) can have a second look with its own banner, sound, glow colours and screen effect; the one showing when the slot comes ready alerts. Add it with **+ Alt skill** on the Skill notifier page.
 - **Edit layout:** drag and resize the widgets and the alert banners where you want them.
 - **Banners page:** one page under **App > Banners** holds the banner settings (position, time, how banners stack and repeat, with Test and Reset) separately for skills, summons, Burst / Mini burst and Boss bind (1.5 s by default). Each has its own placeholder in edit layout, and so does the character detection banner.
-- **Looks:** a UI theme (Dark, Light or Warm) and a UI style (Normal or Compact), under **General > Appearance**.
+- **Looks:** a UI theme (Dark, Light or Warm) and a highlight colour, under **General > Appearance**.
 
 ### Screen effects in game
 
@@ -41,8 +41,8 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 </p>
 
 <p align="center">
-  <img src="docs/images/skill-notifier.png" width="49%" alt="The Skill notifier page in the Normal style: the quickslot bar with watched skills, burst and mini burst slots marked B and M, and the selected skill's Banner, Sound and Glow options.">
-  <img src="docs/images/screen-glow.png" width="49%" alt="The Skill notifier page in the Compact style: a slim sidebar, the skill slots in a list and the selected skill's glow settings (style, speed, colour, strength, fade, when it shows and its maximum duration).">
+  <img src="docs/images/skill-notifier.png" width="49%" alt="The Skill notifier page: the quickslot bar with watched skills, burst and mini burst slots marked B and M, and the selected skill's Banner, Sound and Glow options.">
+  <img src="docs/images/screen-glow.png" width="49%" alt="The Skill notifier page in an earlier layout: a slim sidebar, the skill slots in a list and the selected skill's glow settings (style, speed, colour, strength, fade, when it shows and its maximum duration).">
 </p>
 
 ### Administrator rights (optional)
