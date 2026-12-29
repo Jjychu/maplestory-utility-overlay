@@ -89,3 +89,18 @@ public sealed record QuickslotBarHidden(TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>The quickslot bar is showing again after <see cref="QuickslotBarHidden"/>.</summary>
 public sealed record QuickslotBarShown(TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
+/// The game's Battle Analysis panel was read. Raised when the total or the duration changes, and at least once a second
+/// while the panel can be read, so a longer silence means it could not be (covered, closed, a cutscene).
+/// </summary>
+/// <param name="TotalDamage">The whole total in damage points (the panel's <c>k</c> is worked in: 1,234k is 1,234,000).</param>
+/// <param name="Duration">The panel's own timer. It goes back to zero when the player resets the analysis.</param>
+public sealed record BattleAnalysisRead(long TotalDamage, TimeSpan Duration, TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
+/// The HP % under the boss's portrait was read. Raised when it changes, and at least once a second while it can be read,
+/// so a longer silence means it could not be.
+/// </summary>
+/// <param name="Percent">0 to 100, in steps of 0.1.</param>
+public sealed record BossHpRead(double Percent, TimeSpan Timestamp) : IOverlayEvent;
