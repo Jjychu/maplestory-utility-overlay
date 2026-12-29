@@ -38,6 +38,18 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
     /// </summary>
     internal static readonly TimeSpan LeadIn = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// The panel changes about once a second, so the last hits show only after the bar went: new damage up to this long
+    /// after the last HP reading still belongs to the fight.
+    /// </summary>
+    internal static readonly TimeSpan LastHits = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// A boss first read below this HP % was being fought before its bar was noticed: the run that led into the fight is
+    /// then its beginning. At or above it, that run was a warm-up and is dropped.
+    /// </summary>
+    internal const double SeenLateBelow = 90;
+
     // An analysis's start works out the same from each of its readings, give or take the panel's one-second steps. One
     // that starts this much later is not the same uninterrupted analysis.
     private static readonly TimeSpan StartMoved = TimeSpan.FromSeconds(3);
@@ -49,6 +61,9 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
     private readonly List<(TimeSpan At, string Type, string? Id)> _recent = [];
     private BattleAnalysisRead? _last;
     private Recording? _fight;
+
+    // The run a boss fight started in, recorded on beside the fight until the boss's first HP reading tells which to keep.
+    private Recording? _leadIn;
     private bool _bossOn;
 
     // When a boss was last known to be there; what Battle Analysis was doing up to then belongs to that boss.
@@ -67,7 +82,9 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         {
             return;
         }
+        var run = _fight;
         DropRun();
+        _leadIn = run;
         _fight = new Recording(FightKind.Boss, evt.Timestamp, _last?.TotalDamage);
         AddRecentMarks(_fight);
     }
@@ -82,7 +99,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         {
             // The event comes some time after the bar went (15 s by default). Where the HP can't be read, the last
             // damage is the nearest thing to the boss's end.
-            Finish(fight.LastHp ?? fight.LastDamageDone);
+            Finish(fight.LastHp is { } lastHp ? fight.LastDamageDoneBy(lastHp + LastHits) is { } hit && hit > lastHp ? hit : lastHp : fight.LastDamageDone);
         }
     }
 
@@ -92,6 +109,15 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         Advance(evt.Timestamp);
         if (_bossOn)
         {
+            if (_leadIn is { } leadIn && _fight is not null)
+            {
+                _leadIn = null;
+                if (evt.Percent < SeenLateBelow)
+                {
+                    leadIn.Kind = FightKind.Boss;
+                    _fight = leadIn;
+                }
+            }
             _fight?.Add(evt);
             return;
         }
@@ -117,6 +143,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         {
             _spent = evt.Duration > TimeSpan.Zero && (_spent || moved || reset || last is null);
             _fight?.Add(evt, reset);
+            _leadIn?.Add(evt, reset);
             return;
         }
 
@@ -207,6 +234,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         _recent.RemoveAll(m => at - m.At > JustBefore);
         _recent.Add((at, type, id));
         _fight?.Mark(at, type, id);
+        _leadIn?.Mark(at, type, id);
     }
 
     private void AddRecentMarks(Recording fight)
@@ -244,6 +272,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
     {
         var fight = _fight!;
         _fight = null;
+        _leadIn = null;
         if (end is { } at && at > fight.Start)
         {
             _finished(fight.Save(at, _clock.UtcNow - (_clock.Now - fight.Start)));
@@ -259,8 +288,9 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         private long? _countFrom = totalBefore;
         private long _beforeReset;
         private long _done;
+        private readonly List<TimeSpan> _hits = []; // the readings that showed new damage
 
-        public FightKind Kind => kind;
+        public FightKind Kind { get; set; } = kind;
 
         public TimeSpan Start { get; } = start;
 
@@ -270,7 +300,10 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         public TimeSpan? LastHp => _hp.Count > 0 ? _hp[^1].At : null;
 
         /// <summary>The last reading that showed new damage.</summary>
-        public TimeSpan? LastDamageDone { get; private set; }
+        public TimeSpan? LastDamageDone => _hits.Count > 0 ? _hits[^1] : null;
+
+        /// <summary>The last reading that showed new damage, up to <paramref name="at"/>.</summary>
+        public TimeSpan? LastDamageDoneBy(TimeSpan at) => _hits.FindLastIndex(h => h <= at) is >= 0 and var i ? _hits[i] : null;
 
         /// <summary>The last reading of either kind.</summary>
         public TimeSpan? LastReading => (LastHp, _damage.Count > 0 ? _damage[^1].At : (TimeSpan?)null) switch
@@ -292,7 +325,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
             var done = _beforeReset + (read.TotalDamage - _countFrom.Value);
             if (done > _done)
             {
-                LastDamageDone = read.Timestamp;
+                _hits.Add(read.Timestamp);
             }
             _done = done;
             _damage.Add((read.Timestamp, done));
@@ -306,7 +339,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
             double Seconds(TimeSpan at) => Math.Round((at - Start).TotalSeconds, 3);
             return new SavedFight
             {
-                Kind = kind,
+                Kind = Kind,
                 StartedUtc = startedUtc.ToUniversalTime(),
                 Seconds = Seconds(end),
                 Damage = [.. _damage.Where(d => During(d.At)).Select(d => new DamageReading(Seconds(d.At), d.Damage))],

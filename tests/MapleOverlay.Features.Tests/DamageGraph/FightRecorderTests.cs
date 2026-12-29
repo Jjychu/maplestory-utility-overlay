@@ -136,6 +136,41 @@ public class FightRecorderTests
     }
 
     [Fact]
+    public void The_last_hits_shown_just_after_the_bar_went_belong_to_the_fight()
+    {
+        Ba(9, 0, 0);
+        BossStarts(10);
+        Ba(20, 4000, 10);
+        Hp(20.5, 1.8);
+        Ba(21, 4700, 11);
+        Ba(24, 4800, 14); // too late: something else was hit
+        BossEnds(26);
+
+        var fight = Assert.Single(_saved);
+        Assert.Equal(11, fight.Seconds);
+        Assert.Equal([(10, 4000), (11, 4700)], Damage(fight));
+    }
+
+    [Fact]
+    public void A_boss_noticed_late_keeps_the_damage_done_before_its_bar_was_seen()
+    {
+        Runs(0, 30);
+        BossStarts(30);
+        Ba(31, 3100, 31);
+        Hp(31.5, 49);
+        Ba(32, 3300, 32);
+        Hp(33, 40);
+        BossEnds(48);
+
+        var fight = Assert.Single(_saved);
+        Assert.Equal(FightKind.Boss, fight.Kind);
+        Assert.Equal(33, fight.Seconds);
+        Assert.Equal((0, 0), Damage(fight).First());
+        Assert.Equal((32, 3300), Damage(fight).Last());
+        Assert.Equal([new HpReading(31.5, 49), new HpReading(33, 40)], fight.BossHp);
+    }
+
+    [Fact]
     public void An_analysis_started_again_in_a_fight_counts_from_zero_though_it_was_first_seen_later()
     {
         Ba(9, 1000, 5);
@@ -334,6 +369,7 @@ public class FightRecorderTests
     {
         Runs(0, 60);
         BossStarts(60.5);
+        Hp(60.8, 99.9);
         Runs(61, 100, totalAtFrom: 6100, durationAtFrom: 61);
         Hp(100.5, 0.2);
         Runs(101, 130, totalAtFrom: 10100, durationAtFrom: 101);
@@ -343,7 +379,7 @@ public class FightRecorderTests
 
         var fight = Assert.Single(_saved);
         Assert.Equal(FightKind.Boss, fight.Kind);
-        Assert.Equal(4000, fight.Damage[^1].Damage); // from 6,000 before the fight to 10,000 at its last reading
+        Assert.Equal(4200, fight.Damage[^1].Damage); // from 6,000 before the fight to 10,200, 2 s at most after its last HP reading
 
         Runs(301, 331); // reset: a run of its own again
         _recorder.Stop();
