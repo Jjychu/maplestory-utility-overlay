@@ -14,7 +14,7 @@ public class SwitchLabelTests
             folder = Path.GetDirectoryName(folder)!;
         }
         // A switch shows its state itself; "On" beside it is noise. Matches XAML attributes, object initialisers and Switch("On", ...).
-        var label = new Regex("""(Content|Text)\s*=\s*"On"|Switch\(\s*"On\"""");
+        var label = new Regex(@"(Content|Text)\s*=\s*""On""|Switch\(\s*""On""");
         var found = Directory.EnumerateFiles(Path.Combine(folder, "src"), "*", SearchOption.AllDirectories)
             .Where(f => f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".xaml", StringComparison.Ordinal))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
