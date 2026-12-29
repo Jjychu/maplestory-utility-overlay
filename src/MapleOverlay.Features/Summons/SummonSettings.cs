@@ -756,7 +756,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     }
 
     [JsonIgnore]
-    public string SlotText => Slot is { } slot ? $"Row {slot.Row + 1}, column {slot.Column + 1}" : "No slot picked (no glow)";
+    public string SlotText => Slot is { } slot ? $"Row {slot.Row + 1} \u2022 Slot {slot.Column + 1}" : "No slot picked";
 
     /// <summary>A summon the player added, which they can rename and remove.</summary>
     [JsonIgnore]

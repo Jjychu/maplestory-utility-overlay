@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
@@ -14,6 +15,9 @@ namespace MapleOverlay.Features.Charges;
 public sealed class ChargeSettingsView : UserControl
 {
     private const double PreviewSize = 80;
+
+    /// <summary>The icon in the editor's header, the size of the Skill and Summon Notifiers'.</summary>
+    private const double EditorIconSize = 40;
 
     private readonly ChargeTrackerModule _module;
     private readonly IModuleContext? _context;
@@ -303,7 +307,7 @@ public sealed class ChargeSettingsView : UserControl
     private bool Missing(ChargeSkill skill) => skill.IsBuff && _context?.TemplateImages.Get(skill.Id) is null;
 
     private string Source(ChargeSkill skill) =>
-        !skill.IsBuff ? skill.Slot is { } slot ? $"Quickslot, row {slot.Row + 1}, slot {slot.Column + 1}" : "No slot"
+        !skill.IsBuff ? skill.Slot is { } slot ? $"Row {slot.Row + 1} \u2022 Slot {slot.Column + 1}" : "No slot"
         : Missing(skill) ? "Buff: its icon isn't boxed yet, so it can't be seen" : "Buff icon";
 
     /// <summary>The skill's icon and count at <paramref name="size"/>, also while the game one waits for a boss fight.</summary>
@@ -334,9 +338,9 @@ public sealed class ChargeSettingsView : UserControl
     /// <summary>The selected skill's settings.</summary>
     private UIElement Detail(ChargeSkill skill)
     {
-        var header = new DockPanel();
-        var picture = Picture(skill, ChargeWidget.IconSize);
-        picture.Margin = new Thickness(0, 0, 12, 0);
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var picture = Picture(skill, EditorIconSize);
+        picture.Margin = new Thickness(0, 0, 8, 0);
         DockPanel.SetDock(picture, Dock.Left);
         header.Children.Add(picture);
         var on = new CheckBox { IsChecked = skill.Enabled, ToolTip = "Show this count" };
@@ -346,32 +350,27 @@ public sealed class ChargeSettingsView : UserControl
         on.VerticalAlignment = VerticalAlignment.Center;
         var test = new Button { Content = "Test", ToolTip = "Shows what is switched on, at full strength", Margin = new Thickness(0, 0, 10, 0) };
         test.Click += async (_, _) => await _module.Test(skill);
-        var corner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { test, on } };
+        var corner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { test, on } };
         DockPanel.SetDock(corner, Dock.Right);
         header.Children.Add(corner);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(NameLine(skill));
         var source = Muted(Source(skill));
+        source.Margin = default;
+        source.VerticalAlignment = VerticalAlignment.Center;
         if (Missing(skill))
         {
             source.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
         }
-        text.Children.Add(source);
+        var sourceLine = new WrapPanel { Children = { source } };
+        if (!skill.IsBuff)
+        {
+            sourceLine.Children.Add(SwapButton(skill));
+        }
+        text.Children.Add(sourceLine);
         header.Children.Add(text);
 
-        var change = Action(skill.IsBuff ? "Box its icon" : "Change slot");
-        change.Click += async (_, _) =>
-        {
-            if (skill.IsBuff)
-            {
-                _context?.Actions.Calibrate(skill.Id, redraw: !Missing(skill));
-            }
-            else
-            {
-                await PickSlot(skill);
-            }
-        };
         var clean = Action("Box a cleaner icon");
         clean.ToolTip = "An icon without the key label or number, e.g. from the skill menu";
         clean.Click += (_, _) => _context?.Actions.Calibrate(
@@ -386,7 +385,12 @@ public sealed class ChargeSettingsView : UserControl
             }
         };
         var others = new WrapPanel();
-        others.Children.Add(change);
+        if (skill.IsBuff)
+        {
+            var box = Action("Box its icon");
+            box.Click += (_, _) => _context?.Actions.Calibrate(skill.Id, redraw: !Missing(skill));
+            others.Children.Add(box);
+        }
         others.Children.Add(clean);
         delete.Margin = new Thickness(0, 12, 0, 0);
         var buttons = new DockPanel { VerticalAlignment = VerticalAlignment.Bottom };
@@ -395,9 +399,18 @@ public sealed class ChargeSettingsView : UserControl
         buttons.Children.Add(delete);
         buttons.Children.Add(others);
 
-        var top = new StackPanel();
-        top.Children.Add(header);
-        top.Children.Add(Alerts(skill));
+        var rows = new StackPanel();
+        rows.Children.Add(header);
+        var alerts = Alerts(skill, out var rail, out var glow);
+        rows.Children.Add(alerts);
+        var top = new Grid { Children = { rows } };
+        if (_context?.Alerts?.CreateGlowPreview(skill.Alert) is UIElement preview)
+        {
+            // In the header's space, while the Glow tab is open.
+            var shown = new Grid { Children = { preview } };
+            shown.SetBinding(VisibilityProperty, new Binding(nameof(IsVisible)) { Source = glow, Converter = new BooleanToVisibilityConverter() });
+            top.Children.Add(new HeaderPreview { Header = header, Rail = rail, Children = { shown } });
+        }
         var detail = new DockPanel { LastChildFill = false };
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(buttons, Dock.Bottom);
@@ -406,6 +419,21 @@ public sealed class ChargeSettingsView : UserControl
         return detail;
 
         static Button Action(string label) => new() { Content = label, Margin = new Thickness(0, 12, 8, 0) };
+    }
+
+    /// <summary>The small button after the slot: picks another one.</summary>
+    private Button SwapButton(ChargeSkill skill)
+    {
+        var swap = new Button
+        {
+            Content = new SwapIcon(), ToolTip = "Change slot", Height = 17, MinHeight = 0, Padding = new Thickness(5, 0, 5, 0),
+            Margin = new Thickness(5, -1, 0, -1), VerticalAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        swap.SetResourceReference(StyleProperty, "Plain");
+        System.Windows.Automation.AutomationProperties.SetName(swap, "Change slot");
+        swap.Click += async (_, _) => await PickSlot(skill);
+        return swap;
     }
 
     /// <summary>The name with a pencil beside it; the pencil opens the name for editing, as on the other pages.</summary>
@@ -447,10 +475,10 @@ public sealed class ChargeSettingsView : UserControl
     }
 
     /// <summary>The number that sets things off, then what goes off: banner and sound on one tab, an icon glow on the other.</summary>
-    private UIElement Alerts(ChargeSkill skill)
+    private UIElement Alerts(ChargeSkill skill, out FrameworkElement tabRail, out FrameworkElement glowTab)
     {
         var alert = skill.Alert;
-        var page = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        var page = new StackPanel();
 
         var boss = new CheckBox { IsChecked = skill.BossFightsOnly };
         boss.SetResourceReference(StyleProperty, "Switch");
@@ -527,8 +555,7 @@ public sealed class ChargeSettingsView : UserControl
         System.Windows.Automation.AutomationProperties.SetName(speed, "Speed");
         speed.ValueChanged += (_, _) => alert.GlowSpeed = (int)Math.Round(speed.Value);
         var colors = _context?.Alerts?.CreateColorOptions(alert, _module) as UIElement;
-        var preview = _context?.Alerts?.CreateGlowPreview(alert) as UIElement;
-        // Appearance on the left, when and how strongly on the right, with the preview centred under them.
+        // Appearance on the left, when and how strongly on the right.
         var look = new StackPanel
         {
             Children = { new SettingHeading("Appearance"), new SettingRow("Where", where), new SettingRow("Style", style),
@@ -544,10 +571,6 @@ public sealed class ChargeSettingsView : UserControl
         foreach (var row in new[] { from, peak, first, last })
         {
             timing.Children.Add(row);
-        }
-        if (preview is not null)
-        {
-            timing.Children.Add(new Viewbox { Child = preview, Width = 120, Height = 90, Margin = new Thickness(0, -10, 0, 0) });
         }
         var columns = new Grid();
         columns.ColumnDefinitions.Add(new ColumnDefinition());
@@ -584,6 +607,7 @@ public sealed class ChargeSettingsView : UserControl
         rail.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         page.Children.Add(rail);
         page.Children.Add(pages);
+        (tabRail, glowTab) = (rail, glow);
 
         return page;
 

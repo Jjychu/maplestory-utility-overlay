@@ -226,7 +226,7 @@ public class AlternativeLookTests
         StartModule();
         var (_, look) = Pair();
 
-        Assert.Equal("Alternative look of \"Stance\" on row 1, column 3.", look.Status);
+        Assert.Equal("Alternative look of \"Stance\": Row 1 \u2022 Slot 3", look.Status);
     }
 
     private void StartModule()

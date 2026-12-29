@@ -47,12 +47,12 @@
              same as in SkillDetail, which the code goes by. -->
         <DataTemplate x:Key="SkillDetail">
             <Border Background="Transparent">
+                <Grid>
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,4">
+                    <DockPanel x:Name="SkillHeader" Margin="0,0,0,4">
                         <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding Enabled}"
                                   VerticalAlignment="Center" Margin="10,0,0,0"
                                   ToolTip="Alerts for this skill on or off. Its settings are kept." />
-                        <Button DockPanel.Dock="Right" Content="Change slot" Tag="{Binding}" Click="OnPickSlotClick" Margin="6,0,0,0" VerticalAlignment="Center" />
                         <Button DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center" Margin="6,0,0,0"
                                 ToolTip="Try the open tab's alert now (on Burst and Mini burst, the open part of it). Shows nothing while that tab's switch is off." />
                         <!-- Only on a skill that has an alternative look: "Alt" on the main skill, "Main" on the alternative look. -->
@@ -95,12 +95,13 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Border DockPanel.Dock="Left" Width="26" Height="26" Margin="0,0,8,0" CornerRadius="4"
+                        <Border DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,8,0" CornerRadius="4"
                                 Background="{DynamicResource Theme.Bg}">
                             <Image Source="{Binding ShownIcon, Converter={StaticResource Icon}}" />
                         </Border>
-                        <!-- One line: name, pencil and where the skill is. -->
-                        <WrapPanel VerticalAlignment="Center">
+                        <!-- The name and its pencil over where the skill is, together no taller than the icon. -->
+                        <StackPanel VerticalAlignment="Center">
+                            <WrapPanel>
                                 <Grid MaxWidth="170" HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <TextBlock x:Name="NameText" Text="{Binding Name}" FontWeight="SemiBold"
                                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -110,7 +111,9 @@
                                 </Grid>
                             <Button x:Name="RenameButton" Content="✎" Style="{DynamicResource Plain}" Margin="6,0,0,0" VerticalAlignment="Center"
                                     ToolTip="Rename" AutomationProperties.Name="Rename" Click="OnRenameClick" />
-                            <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,8,0">
+                            </WrapPanel>
+                            <WrapPanel>
+                            <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,4,0">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{DynamicResource Theme.Warn}" />
@@ -122,7 +125,12 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                        </WrapPanel>
+                            <Button Style="{DynamicResource Plain}" Tag="{Binding}" Click="OnPickSlotClick" Height="17" MinHeight="0" Padding="5,0" Margin="1,-1,0,-1" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12"
+                                    ToolTip="Change slot" AutomationProperties.Name="Change slot">
+                                <common:SwapIcon />
+                            </Button>
+                            </WrapPanel>
+                        </StackPanel>
                     </DockPanel>
 
                     <Grid x:Name="AlertGrid">
@@ -216,7 +224,6 @@
 <StackPanel Grid.Column="2"><common:SettingHeading Text="Timing and trigger" />
 <common:SettingRow Label="Length"><common:SliderBox><common:NumberBox x:Name="SGlowMilliseconds1" Minimum="100" Maximum="30000" SmallChange="100" DisplayScale="0.001" NumberFormat="0.0" Unit=" s" Label="Length" AutomationProperties.Name="Length" Value="{Binding GlowMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
 <common:SettingRow Label="Fade" ToolTip="How long the glow takes to fade out when you use the skill"><common:SliderBox><common:NumberBox x:Name="SGlowStopFadeMilliseconds1" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
-<Viewbox Width="120" Height="90" HorizontalAlignment="Center" Margin="0,-10,0,0"><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></Viewbox>
 </StackPanel>
 </Grid>
 </StackPanel>
@@ -236,7 +243,6 @@
 <common:SettingRow Label="When" x:Name="GlowWhenRow"><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Every time" IsChecked="{Binding GlowOnSkipOnly, Converter={StaticResource Not}}" /><RadioButton Style="{DynamicResource Segment}" Content="Skips only" IsChecked="{Binding GlowOnSkipOnly}" ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." /></StackPanel></common:SettingRow>
 <common:SettingRow Label="Early" x:Name="GlowAtReadyRow" Visibility="Collapsed" ToolTip="What the ready glow does if the early warning's glow is still showing when the skill is ready. Using the skill ends them either way."><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Skip" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Skip}" ToolTip="The early one goes on until the ready length is up or the skill is used, and the ready one is not shown" /><RadioButton Style="{DynamicResource Segment}" Content="Replace" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Replace}" ToolTip="The ready one replaces the early one" /><RadioButton Style="{DynamicResource Segment}" Content="Overlap" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Overlap}" ToolTip="The ready one shows over the early one: both are on screen" /></StackPanel></common:SettingRow>
 <common:SettingRow x:Name="GlowResetRow" Label="Can reset mid-cooldown" Visibility="{Binding GlowOnSkipOnly, Converter={StaticResource Visible}}" ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it."><CheckBox Style="{DynamicResource FillBox}" IsChecked="{Binding ResetsMidCooldown}" AutomationProperties.Name="Can reset mid-cooldown" /></common:SettingRow>
-<Viewbox Width="120" Height="90" HorizontalAlignment="Center" Margin="0,-10,0,0"><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></Viewbox>
 </StackPanel>
 </Grid>
 
@@ -270,6 +276,16 @@
                         </WrapPanel>
                     </DockPanel>
                 </StackPanel>
+                <common:HeaderPreview Header="{Binding ElementName=SkillHeader}" Rail="{Binding ElementName=AlertTabs}">
+                    <!-- Each follows the part of the Glow tab that is open. -->
+                    <Grid Visibility="{Binding IsVisible, ElementName=GlowEarlyLook, Converter={StaticResource Visible}}">
+                        <Grid DataContext="{Binding EarlyLook}"><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></Grid>
+                    </Grid>
+                    <Grid Visibility="{Binding IsVisible, ElementName=GlowOptions, Converter={StaticResource Visible}}">
+                        <ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" />
+                    </Grid>
+                </common:HeaderPreview>
+                </Grid>
             </Border>
         </DataTemplate>
     </UserControl.Resources>

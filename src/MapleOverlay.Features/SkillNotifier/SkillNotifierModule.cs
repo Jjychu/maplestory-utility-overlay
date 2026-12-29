@@ -1273,11 +1273,11 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private string StatusOf(WatchedSkill skill, bool located) => skill.Slot switch
     {
         _ when Settings.MainOf(skill) is { } main && skill.Slot is { } shared && !IsMissing(shared) =>
-            $"Alternative look of \"{main.Name}\" on row {shared.Row + 1}, column {shared.Column + 1}."
-            + (located ? "" : " Its place on screen isn't known at this size yet."),
+            $"Alternative look of \"{main.Name}\": Row {shared.Row + 1} \u2022 Slot {shared.Column + 1}"
+            + (located ? "" : ". Its place on screen isn't known at this size yet."),
         { } slot when IsMissing(slot) => $"Slot missing: the bar has only {_context!.Quickslots.Columns} columns.",
-        { } slot => $"Row {slot.Row + 1}, column {slot.Column + 1}."
-            + (located ? "" : " Its place on screen isn't known at this size yet."),
+        { } slot => $"Row {slot.Row + 1} \u2022 Slot {slot.Column + 1}"
+            + (located ? "" : ". Its place on screen isn't known at this size yet."),
         null when skill.IsReadyCheck => "Pick the slot of the button that runs the whole sequence.",
         null => located ? "Using the box from calibration." : "Pick the skill's slot.",
     };

@@ -100,7 +100,7 @@ public class SkillNotifierModuleTests
         Assert.Equal(FakeQuickslots.Box(new(1, 2)), Assert.Single(_alerts.Glows).Target);
         Assert.Equal(4, _alerts.BannerIcons.Single()!.Width);
         Assert.Equal(new QuickslotWatch(skill.Id, new(1, 2), null).Slot, _module.QuickslotWatches.Single().Slot);
-        Assert.Equal("Row 2, column 3.", skill.Status);
+        Assert.Equal("Row 2 \u2022 Slot 3", skill.Status);
     }
 
     [Fact]
