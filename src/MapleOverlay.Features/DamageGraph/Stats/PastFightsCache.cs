@@ -1,3 +1,5 @@
+using MapleOverlay.Features.DamageGraph.Graph;
+
 namespace MapleOverlay.Features.DamageGraph.Stats;
 
 /// <summary>
@@ -7,19 +9,20 @@ namespace MapleOverlay.Features.DamageGraph.Stats;
 internal sealed class FightFiguresCache
 {
     private readonly object _lock = new();
-    private readonly Dictionary<string, FightFigures> _known = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (FightFigures Figures, BurstRules Rules)> _known = new(StringComparer.Ordinal);
     private int _forgotten;
 
     /// <summary>The figures of a fight, read now if they aren't known; null if it can't be read.</summary>
-    public FightFigures? Of(IFightStore store, string name)
+    public FightFigures? Of(IFightStore store, string name, Func<string?, BurstRules>? rules = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         int forgotten;
         lock (_lock)
         {
-            if (_known.TryGetValue(name, out var known))
+            // Those worked out when something else counted as a burst are of no use.
+            if (_known.TryGetValue(name, out var known) && known.Rules == RulesOf(known.Figures.Character))
             {
-                return known;
+                return known.Figures;
             }
             forgotten = _forgotten;
         }
@@ -27,15 +30,17 @@ internal sealed class FightFiguresCache
         {
             return null;
         }
-        var figures = FightFigures.From(fight);
+        var figures = FightFigures.From(fight, RulesOf(fight.Character));
         lock (_lock)
         {
             if (forgotten == _forgotten) // else it may have been read before the change it was forgotten for
             {
-                _known[name] = figures;
+                _known[name] = (figures, RulesOf(fight.Character));
             }
         }
         return figures;
+
+        BurstRules RulesOf(string? character) => rules?.Invoke(character) ?? BurstRules.Usual;
     }
 
     /// <summary>The fight was changed or deleted.</summary>

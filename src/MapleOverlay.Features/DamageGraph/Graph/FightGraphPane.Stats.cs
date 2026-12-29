@@ -92,9 +92,10 @@ internal sealed partial class FightGraphPane
     private async void Compare(string name, CancellationTokenSource stop)
     {
         var (store, figures) = (_browser.Store, _browser.Figures);
+        var (rules, active) = (new Dictionary<string, BurstRules>(_options.Bursts), _character); // as they are now
         try
         {
-            var found = await Task.Run(() => PastFights.Compare(store, name, figures, stop.Token), stop.Token);
+            var found = await Task.Run(() => PastFights.Compare(store, name, figures, stop.Token, who => rules.GetValueOrDefault(who ?? active) ?? BurstRules.Usual), stop.Token);
             if (!stop.IsCancellationRequested)
             {
                 _comparison = found;

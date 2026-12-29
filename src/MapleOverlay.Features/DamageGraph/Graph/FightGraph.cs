@@ -10,9 +10,12 @@ internal sealed record Moment(double Seconds, double? PerSecond, double? Total, 
 internal sealed class FightGraph
 {
     private readonly HashSet<int> _hidden = [];
+    private readonly IReadOnlyList<BarRow> _bars; // also the bursts' buffs
+    private BurstRules _rules;
     private (DpsWay Way, bool Joined, bool Fold, string Hidden) _counted;
 
-    public FightGraph(SavedFight fight)
+    /// <param name="rules">What counts as a burst; null for the usual.</param>
+    public FightGraph(SavedFight fight, BurstRules? rules = null)
     {
         ArgumentNullException.ThrowIfNull(fight);
         Fight = fight = BurstWindows.WithoutFalseUses(fight);
@@ -21,13 +24,40 @@ internal sealed class FightGraph
         Phases = Hp.Times(fight.Seconds);
         Shown = [new Span(0, fight.Seconds)];
         Count(new DpsWay(DpsWay.AtFirst));
-        var bars = BarRow.Find(fight);
-        Bursts = BurstWindows.Find(fight, bars);
-        Bars = [.. bars.Where(b => !BurstCooldowns.IsBurstBuff(b.Id))]; // those are the windows
+        _bars = BarRow.Find(fight);
+        Bars = [.. _bars.Where(b => !BurstCooldowns.IsBurstBuff(b.Id))]; // those are the windows
         Uses = SkillUse.Find(fight);
         SkillIds = [.. Uses.Select(u => u.Id).Distinct().OrderBy(id => id.TrimEnd([.. "0123456789"]), StringComparer.Ordinal).ThenBy(id => id.Length).ThenBy(id => id, StringComparer.Ordinal)];
         NoDamage = StillTimes.Find(Total, Hp.Transitions);
-        Rows = TableRow.Build(fight.Seconds, Total, Hp, Bursts, Bars.FirstOrDefault(b => b.Id is null)?.Bars ?? []);
+        _rules = rules ?? BurstRules.Usual;
+        (Bursts, Rows) = FindBursts();
+    }
+
+    /// <summary>Counts something else as a burst. False if it is what counts already.</summary>
+    public bool Define(BurstRules rules)
+    {
+        if (rules == _rules)
+        {
+            return false;
+        }
+        _rules = rules;
+        (Bursts, Rows) = FindBursts();
+        return true;
+    }
+
+    private (IReadOnlyList<BurstWindow>, IReadOnlyList<TableRow>) FindBursts()
+    {
+        var bursts = BurstWindows.Find(Fight, _bars, _rules);
+        return (bursts, TableRow.Build(Fight.Seconds, Total, Hp, bursts, Bars.FirstOrDefault(b => b.Id is null)?.Bars ?? []));
+    }
+
+    /// <summary>It is known which burst it was, and nothing cut it short.</summary>
+    public bool IsWhole(BurstKind kind, Span time)
+    {
+        const double Tolerance = 0.05; // shorter by no more than this isn't cut short
+        return kind != BurstKind.Unknown && (_rules.Of(kind).FollowsBuff
+            ? time.From > 0 && time.To < Fight.Seconds && !Bursts.Any(b => b.Time.From == time.To)
+            : time.Seconds >= _rules.Length(kind) - Tolerance);
     }
 
     public SavedFight Fight { get; }
@@ -58,7 +88,7 @@ internal sealed class FightGraph
 
     public BossPhases Hp { get; }
 
-    public IReadOnlyList<BurstWindow> Bursts { get; }
+    public IReadOnlyList<BurstWindow> Bursts { get; private set; }
 
     public IReadOnlyList<BarRow> Bars { get; }
 
@@ -70,7 +100,7 @@ internal sealed class FightGraph
     /// <summary>The skills used, each once, in an order that doesn't depend on when they were used.</summary>
     public IReadOnlyList<string> SkillIds { get; }
 
-    public IReadOnlyList<TableRow> Rows { get; }
+    public IReadOnlyList<TableRow> Rows { get; private set; }
 
     /// <summary>Some of the fight isn't shown: hidden phases or folded transitions.</summary>
     public bool IsCut => _hidden.Count > 0 || (_counted.Fold && Hp.Transitions.Count > 0);

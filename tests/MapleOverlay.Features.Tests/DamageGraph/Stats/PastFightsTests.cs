@@ -1,5 +1,6 @@
 using MapleOverlay.Features.Common;
 using MapleOverlay.Features.DamageGraph;
+using MapleOverlay.Features.DamageGraph.Graph;
 using MapleOverlay.Features.DamageGraph.Stats;
 
 namespace MapleOverlay.Features.Tests.DamageGraph.Stats;
@@ -33,6 +34,18 @@ public class PastFightsTests
         Assert.Equal(new ComparedFigure(Figure.Best30, 900, 300, 700, 1200, false), comparison.Figures[2]);
         Assert.True(Compare("5").Figures[1].IsBest);
         Assert.False(Compare("5").Figures[3].IsBest); // no share in bursts in any: not better
+    }
+
+    [Fact]
+    public void All_fights_are_compared_with_what_counts_as_a_burst_now()
+    {
+        _store.Add("2", Fight(20, burst: true)).Add("1", Fight(10, burst: true));
+        double? Average(BurstRules? rules) => PastFights.Compare(_store, "2", _cache, CancellationToken.None, who => who == "one" && rules is not null ? rules : new())
+            .Figures.Single(f => f.Figure == Figure.AverageBurst).Average;
+
+        Assert.Equal(300, Average(null));
+        Assert.Equal(150, Average(new() { Burst = new() { Seconds = 15 } }));
+        Assert.Equal(300, Average(null));
     }
 
     [Fact]

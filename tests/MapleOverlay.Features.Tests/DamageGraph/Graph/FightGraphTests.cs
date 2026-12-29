@@ -340,6 +340,63 @@ public class FightGraphTests
         Assert.Equal(BurstKind.Unknown, Assert.Single(Graph(60, null, null, [Use(3, Burst), Use(3, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 4, 20)]).Bursts).Kind);
     }
 
+    private static BurstRules Rules(string? burst = null, double seconds = 0, bool whileUp = false, string? mini = null) =>
+        new() { Burst = new() { Start = burst, Seconds = seconds, WhileUp = whileUp }, MiniBurst = new() { Start = mini } };
+
+    [Fact]
+    public void The_player_chooses_how_long_a_burst_lasts()
+    {
+        var graph = Graph(200, Steady(0, 200, 10), null, Use(5, Burst), Use(65, Mini));
+
+        Assert.True(graph.Define(Rules(seconds: 40)));
+        Assert.False(graph.Define(Rules(seconds: 40)));
+
+        Assert.Equal([new Span(5, 45), new Span(65, 85)], graph.Bursts.Select(b => b.Time));
+        Assert.Equal(new Amount(400, Certainty.Exact), graph.Rows[0].Damage);
+        Assert.True(graph.IsWhole(BurstKind.Burst, new Span(5, 45)));
+        Assert.False(graph.IsWhole(BurstKind.Burst, new Span(5, 35)));
+        graph.Define(Rules(seconds: double.NaN)); // a spoiled settings file
+        Assert.Equal(new Span(5, 35), graph.Bursts[0].Time);
+    }
+
+    [Fact]
+    public void A_burst_can_start_with_a_skill_and_then_its_button_does_not_count()
+    {
+        // The skill is used again during the burst; the mini burst keeps its button.
+        var graph = Graph(200, null, null, Use(5, "a"), Use(20, "a"), Use(35, "a"), Use(80, Burst), Use(150, Mini));
+
+        graph.Define(Rules("skill:a"));
+
+        Assert.Equal([new(BurstKind.Burst, new Span(5, 35)), new(BurstKind.Burst, new Span(35, 65)), new BurstWindow(BurstKind.MiniBurst, new Span(150, 170))], graph.Bursts);
+        Assert.Equal(["a"], graph.SkillIds); // it stays in its row
+        graph.Define(Rules("skill:never used"));
+        Assert.Equal([BurstKind.MiniBurst], graph.Bursts.Select(b => b.Kind));
+    }
+
+    [Fact]
+    public void A_burst_can_last_as_long_as_a_buff()
+    {
+        var graph = Graph(200, null, null, [new(12, FightMarkTypes.BuffDisappeared, "b"), new(50, FightMarkTypes.BuffAppeared, "b"), new(68, FightMarkTypes.BuffDisappeared, "b"),
+            new(190, FightMarkTypes.BuffAppeared, "b"), Use(60, "a")]);
+
+        graph.Define(Rules("buff:b", whileUp: true, mini: "skill:a"));
+        Assert.Equal([new Span(0, 12), new Span(50, 68), new Span(190, 200)], graph.Bursts.Select(b => b.Time)); // the mini burst is during one
+        Assert.Equal([false, true, false], graph.Bursts.Select(b => graph.IsWhole(b.Kind, b.Time))); // the first and last go on outside of the fight
+
+        graph.Define(Rules("buff:b", seconds: 15));
+        Assert.Equal([new Span(0, 12), new Span(50, 65), new Span(190, 200)], graph.Bursts.Select(b => b.Time));
+    }
+
+    [Fact]
+    public void The_damage_since_a_burst_started_is_told()
+    {
+        var graph = Graph(200, Steady(0, 100, 10), null, Use(20, Burst), Use(90, Burst), Use(150, Burst));
+
+        string At(int burst, double seconds) => GraphText.Since(graph.Bursts[burst], seconds, graph.Total);
+        Assert.Equal(["Damage since it started: 0", "Damage since it started: 125", "Damage since it started: at least 100", "Damage since it started: not read"],
+            [At(0, 20), At(0, 32.5), At(1, 110), At(2, 160)]);
+    }
+
     // Bars and uses
 
     [Fact]

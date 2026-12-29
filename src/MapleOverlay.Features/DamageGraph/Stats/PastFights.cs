@@ -6,13 +6,14 @@ namespace MapleOverlay.Features.DamageGraph.Stats;
 internal static class PastFights
 {
     /// <summary>Reads the fights the cache doesn't know yet: not for the UI thread.</summary>
-    public static Comparison Compare(IFightStore store, string name, FightFiguresCache cache, CancellationToken stop)
+    /// <param name="rules">What counts as a burst for a character, asked on this thread; the usual if left out.</param>
+    public static Comparison Compare(IFightStore store, string name, FightFiguresCache cache, CancellationToken stop, Func<string?, BurstRules>? rules = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(cache);
         stop.ThrowIfCancellationRequested();
-        if (cache.Of(store, name) is not { } own)
+        if (cache.Of(store, name, rules) is not { } own)
         {
             return new Comparison(0, null, []);
         }
@@ -31,7 +32,7 @@ internal static class PastFights
                 isOlder = true;
                 continue;
             }
-            if (cache.Of(store, other) is not { } fight || !fight.IsLike(own))
+            if (cache.Of(store, other, rules) is not { } fight || !fight.IsLike(own))
             {
                 continue;
             }
@@ -56,10 +57,10 @@ internal static class PastFights
 /// <param name="Values">Only the figures that are known exactly.</param>
 internal sealed record FightFigures(FightKind Kind, string? Character, string? Boss, IReadOnlyDictionary<Figure, double> Values)
 {
-    public static FightFigures From(SavedFight fight)
+    public static FightFigures From(SavedFight fight, BurstRules rules)
     {
         ArgumentNullException.ThrowIfNull(fight);
-        var stats = FightStats.Of(new FightGraph(fight), new StatChoices()); // no choice changes any of the figures
+        var stats = FightStats.Of(new FightGraph(fight, rules), new StatChoices()); // no choice changes any of the figures
         var values = new Dictionary<Figure, double>();
         Add(Figure.ActiveDps, stats.ActiveDps);
         Add(Figure.Damage, Exact(stats.Damage));

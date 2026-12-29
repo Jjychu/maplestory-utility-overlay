@@ -234,7 +234,7 @@ internal sealed partial class FightGraphPane : UserControl
         {
             return;
         }
-        (_graph, _shownName) = (new FightGraph(fight), _browser.Name);
+        (_graph, _shownName) = (new FightGraph(fight, _options.Bursts.GetValueOrDefault(fight.Character ?? _character)), _browser.Name);
         ShowTitle(fight);
         Recording.Close(); // of the fight before
         if (_options.GiveColors(_graph.SkillIds))
@@ -480,6 +480,11 @@ internal sealed partial class FightGraphPane : UserControl
 
     private void Redraw()
     {
+        var otherBursts = _graph!.Define(Rules);
+        if (otherBursts)
+        {
+            _stats = null;
+        }
         _options.FindSharedLines(_rows!.All);
         View.Show(_graph!, _options, _rows);
         ShowLock();
@@ -487,7 +492,7 @@ internal sealed partial class FightGraphPane : UserControl
         ShowQuick(_graph!);
         ShowPart();
         _table.Show(_graph!, Colors);
-        FillStats(compare: false);
+        FillStats(compare: otherBursts);
     }
 
     /// <summary>Sets the scroll bar to the part of the fight that is shown; it is there only while zoomed in.</summary>
@@ -714,6 +719,7 @@ internal sealed partial class FightGraphPane : UserControl
         var (phases, left) = (graph.Phases.Count, graph.Phases.Count - graph.Hidden.Count);
         Drop(left == phases ? "Phases" : $"Phases ({left} of {phases})", phases > 1 ? "Which of the boss's phases are shown, and whether the numbers start over in each"
             : graph.Hp.IsEmpty ? "The boss's HP wasn't read in this fight, so its phases aren't known" : "This fight has only one phase", PickPhases, phases > 1);
+        Drop("Bursts", "What a burst and a mini burst start with, and how long they last", PickBursts);
         Drop("Flip", "Turn scales upside down", PickFlips);
         Drop("Grid lines", "How many grid lines the chart has", PickGrid);
 

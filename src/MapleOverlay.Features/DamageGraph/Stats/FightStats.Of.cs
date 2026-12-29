@@ -45,7 +45,7 @@ internal sealed partial record FightStats
             MiniBurstDps = Rate(total, Inside(active, TimesOf(BurstKind.MiniBurst))),
             NormalDps = Rate(total, Without(active, graph.Bursts.Select(b => b.Time))),
             Bursts = bursts,
-            Groups = GroupsOf(bursts),
+            Groups = GroupsOf(graph, bursts),
             Binds = binds,
             BindSeconds = Merge(binds.Select(b => b.Time)).Sum(b => b.Seconds),
             BindDamage = bindDamage,
@@ -118,7 +118,7 @@ internal sealed partial record FightStats
         var rows = graph.Rows.Where(r => r.Kind == RowKind.Burst).ToList(); // one for each window, in the same order
         var origins = choices.Origin is { } origin
             ? graph.Fight.Marks.Where(m => m.Type == FightMarkTypes.SkillUsed && m.Id == origin).Select(m => m.Seconds).ToList() : null;
-        var best = rows.Where(r => IsWhole(r.Burst!.Value, r.Time!.Value, r.Damage)).GroupBy(r => r.Burst!.Value)
+        var best = rows.Where(r => IsWhole(graph, r.Burst!.Value, r.Time!.Value, r.Damage)).GroupBy(r => r.Burst!.Value)
             .ToDictionary(g => g.Key, g => g.Max(r => r.Damage!.Value.Value));
         var numbers = new Dictionary<BurstKind, int>();
         return [.. windows.Select((window, i) =>
@@ -129,7 +129,7 @@ internal sealed partial record FightStats
             return new BurstStats(kind, numbers[kind], time, origins?.Exists(at => IsFor(at, i)), row.Damage, row.Share,
                 [.. Openings.Select(o => time.Seconds >= o - Tolerance ? TableRow.DamageIn(graph.Total, time with { To = Math.Min(time.To, time.From + o) }) : null)],
                 row.HpLost,
-                !IsWhole(kind, time, row.Damage) ? null : best[kind] > 0 ? 1 - (row.Damage!.Value.Value / best[kind]) : 0);
+                !IsWhole(graph, kind, time, row.Damage) ? null : best[kind] > 0 ? 1 - (row.Damage!.Value.Value / best[kind]) : 0);
         })];
 
         // A use belongs to the window it is in; only one in none may be for the next.
@@ -143,15 +143,10 @@ internal sealed partial record FightStats
     }
 
     /// <summary>It lasted as long as its kind does, and its damage is known exactly: it can be compared with others.</summary>
-    private static bool IsWhole(BurstKind kind, Span time, Amount? damage) =>
-        damage is { Certainty: Certainty.Exact } && kind switch
-        {
-            BurstKind.Burst => time.Seconds >= BurstWindows.BurstSeconds - Tolerance,
-            BurstKind.MiniBurst => time.Seconds >= BurstWindows.MiniBurstSeconds - Tolerance,
-            _ => false,
-        };
+    private static bool IsWhole(FightGraph graph, BurstKind kind, Span time, Amount? damage) =>
+        damage is { Certainty: Certainty.Exact } && graph.IsWhole(kind, time);
 
-    private static List<BurstGroup> GroupsOf(List<BurstStats> bursts)
+    private static List<BurstGroup> GroupsOf(FightGraph graph, List<BurstStats> bursts)
     {
         var big = bursts.Where(b => b.Kind == BurstKind.Burst).ToList();
         var groups = new List<(string Name, IEnumerable<BurstStats> Bursts)> { ("Bursts", big) };
@@ -161,7 +156,7 @@ internal sealed partial record FightStats
             groups.Add(("Without Origin", big.Where(b => b.WithOrigin == false)));
         }
         groups.Add(("Mini bursts", bursts.Where(b => b.Kind == BurstKind.MiniBurst)));
-        return [.. groups.Select(g => (g.Name, Bursts: g.Bursts.Where(b => IsWhole(b.Kind, b.Time, b.Damage)).ToList())).Where(g => g.Bursts.Count > 0).Select(g =>
+        return [.. groups.Select(g => (g.Name, Bursts: g.Bursts.Where(b => IsWhole(graph, b.Kind, b.Time, b.Damage)).ToList())).Where(g => g.Bursts.Count > 0).Select(g =>
         {
             var damage = g.Bursts.Select(b => b.Damage!.Value.Value).ToList();
             return new BurstGroup(g.Name, damage.Count, damage.Average(), damage.Max(), damage.Min(),

@@ -754,7 +754,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         [
             (GraphText.Time(graph.Clock(seconds), tenths: true), null),
             .. graph.Hp.Transitions.Where(t => t.Contains(seconds)).Select(t => ($"Transition to phase {graph.PhaseAt(t.To) + 1}", (string?)null)),
-            .. graph.Bursts.Where(b => b.Time.Contains(seconds)).Select(b => (GraphText.Into(b, seconds), (string?)null)),
+            .. graph.Bursts.Where(b => b.Time.Contains(seconds)).SelectMany(b => new[] { (GraphText.Into(b, seconds), (string?)null), (GraphText.Since(b, seconds, graph.Total), null) }),
             ($"DPS, {GraphText.Dps(graph.Dps, graph.StartsOver)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
             ((graph.StartsOver ? $"Total in phase {graph.PhaseAt(seconds) + 1}: " : "Total so far: ")
                 + (moment.Total is { } total ? (moment.AtLeast ? "at least " : "") + GraphText.Damage(total) : "not read"), null),

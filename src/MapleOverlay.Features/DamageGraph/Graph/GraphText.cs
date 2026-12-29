@@ -50,6 +50,10 @@ internal static class GraphText
     public static string Into(BurstWindow burst, double seconds) =>
         $"{Name(burst.Kind)}: {Time(Math.Floor(seconds - burst.Time.From))} of {Time(burst.Time.Seconds)}";
 
+    /// <summary>The damage done from a burst's start to a moment in it: "Damage since it started: 12.5T".</summary>
+    public static string Since(BurstWindow burst, double seconds, ReadCurve total) =>
+        "Damage since it started: " + (TableRow.DamageIn(total, burst.Time with { To = seconds }) is { } done ? Of(done, Damage) : "not read");
+
     /// <summary>What can stand over a burst, from the longest to the shortest: with its name, without it, rounded, and without the share.</summary>
     public static IReadOnlyList<string> BurstLabels(BurstKind? kind, Amount? damage, Amount? share)
     {

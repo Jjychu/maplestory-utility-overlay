@@ -58,7 +58,8 @@ internal static class BurstWindows
     /// read. A burst wins: a mini burst that overlaps one isn't a window.
     /// </summary>
     /// <param name="buffs">Every bar of the fight, also those of the bursts' buffs.</param>
-    public static IReadOnlyList<BurstWindow> Find(SavedFight fight, IReadOnlyList<BarRow> buffs)
+    /// <param name="rules">What the player says a burst is. One that starts with something else than its button is found from that alone.</param>
+    public static IReadOnlyList<BurstWindow> Find(SavedFight fight, IReadOnlyList<BarRow> buffs, BurstRules rules)
     {
         List<Span> Up(string buff) => [.. buffs.Where(b => BurstCooldowns.IsBuff(b.Id, buff)).SelectMany(b => b.Bars)];
         var (burstUp, miniUp) = (Up(BurstCooldowns.BurstBuff), Up(BurstCooldowns.MiniBurstBuff));
@@ -82,9 +83,15 @@ internal static class BurstWindows
         var windows = uses.Select(u => new BurstWindow(
             Came(burstUp, u.At) ? BurstKind.Burst
                 : u.Kind == BurstKind.Unknown && burstUp.Count > 0 && Came(miniUp, u.At) && u.At + BuffWithin <= fight.Seconds ? BurstKind.MiniBurst : u.Kind,
-            new Span(u.At, u.At))).Select(w => w with { Time = new Span(w.Time.From, w.Time.From + Length(w.Kind)) }).ToList();
+            new Span(u.At, u.At))).Select(w => w with { Time = new Span(w.Time.From, w.Time.From + rules.Length(w.Kind)) }).ToList();
         AddUnseen(burstUp, BurstKind.Burst);
         AddUnseen(miniUp, BurstKind.MiniBurst);
+
+        // Only now: the buttons tell a mini burst from a burst even if just one of them counts.
+        List<BurstWindow> own = [.. new[] { BurstKind.Burst, BurstKind.MiniBurst }.Where(k => rules.Of(k).Start is not null).SelectMany(k => FromStart(fight, buffs, k, rules))];
+        windows.RemoveAll(w => w.Kind != BurstKind.Unknown ? rules.Of(w.Kind).Start is not null
+            : (rules.Burst.Start is not null && rules.MiniBurst.Start is not null) || own.Exists(o => o.Time.Overlap(w.Time) > 0));
+        windows.AddRange(own);
 
         var bursts = windows.Where(w => w.Kind == BurstKind.Burst).ToList();
         windows = [.. windows.Where(w => w.Kind == BurstKind.Burst || !bursts.Exists(b => b.Time.Overlap(w.Time) > 0)).OrderBy(w => w.Time.From)];
@@ -101,13 +108,32 @@ internal static class BurstWindows
             {
                 if (!windows.Exists(w => w.Time.Overlap(buff) > 0 && (w.Kind == kind || w.Kind != BurstKind.MiniBurst)))
                 {
-                    windows.Add(new BurstWindow(kind, buff with { To = Math.Min(buff.To, buff.From + Length(kind)) }));
+                    windows.Add(new BurstWindow(kind, buff with { To = Math.Min(buff.To, buff.From + rules.Length(kind)) }));
                 }
             }
         }
     }
 
-    private static double Length(BurstKind kind) => kind == BurstKind.Burst ? BurstSeconds : MiniBurstSeconds;
+    // From each use of a skill, or each time a buff came up, that isn't in the window before.
+    private static List<BurstWindow> FromStart(SavedFight fight, IReadOnlyList<BarRow> buffs, BurstKind kind, BurstRules rules)
+    {
+        var (rule, length) = (rules.Of(kind), rules.Length(kind));
+        var id = GraphKeys.IdOf(rule.Start!);
+        var starts = GraphKeys.IsSkill(rule.Start!)
+            ? fight.Marks.Where(m => m.Type == FightMarkTypes.SkillUsed && m.Id == id).OrderBy(m => m.Seconds).Select(m => new Span(m.Seconds, m.Seconds + length))
+            : (buffs.FirstOrDefault(b => b.Id == id)?.Bars ?? []).Select(b => rule.FollowsBuff ? b
+                : b.From <= 0 ? b with { To = Math.Min(b.To, length) } // up when the fight began: nobody knows since when
+                : b with { To = b.From + length });
+        var found = new List<BurstWindow>();
+        foreach (var time in starts)
+        {
+            if (found.Count == 0 || time.From >= found[^1].Time.To)
+            {
+                found.Add(new BurstWindow(kind, time));
+            }
+        }
+        return found;
+    }
 }
 
 /// <summary>One row under the graph: when a buff, a summon or the bind (<see cref="Id"/> null) was up.</summary>

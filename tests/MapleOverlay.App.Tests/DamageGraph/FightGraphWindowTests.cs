@@ -94,6 +94,37 @@ public class FightGraphWindowTests
         }),
     };
 
+    [Fact]
+    public void What_counts_as_a_burst_is_chosen_for_the_character_and_saved() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var saved = "";
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, o => saved = System.Text.Json.JsonSerializer.Serialize(o));
+        Arrange(window);
+        window.Pane.PickBursts(null);
+        Arrange(window);
+        ComboBox Start(string kind) => All<ComboBox>(window).Single(b => Name(b) == $"{kind} starts with");
+        CheckBox WhileUp(string kind) => All<CheckBox>(window).Single(b => Name(b) == $"{kind}: as long as it is up");
+        void Pick(ComboBox box, string name) => box.SelectedItem = box.Items.Cast<object>().Single(i => i.ToString() == name);
+        var usual = All<Button>(window).Single(b => Equals(b.Content, "Back to the usual"));
+        Assert.Equal(("The burst button", Visibility.Collapsed, false), (Start("Burst").SelectedItem.ToString(), WhileUp("Burst").Visibility, usual.IsEnabled));
+
+        Pick(Start("Burst"), "Fatal");
+        Assert.Equal(Visibility.Visible, WhileUp("Burst").Visibility);
+        Click(WhileUp("Burst"));
+        Pick(Start("Mini burst"), "Skill 33");
+
+        Assert.Equal(new BurstRules { Burst = new() { Start = "buff:fatal", WhileUp = true }, MiniBurst = new() { Start = "skill:skill-notifier-33" } }, options.Bursts[""]);
+        Assert.Equal(options.Bursts[""], System.Text.Json.JsonSerializer.Deserialize<GraphOptions>(saved)!.Bursts[""]);
+        window.Pane.View.PointAt(new FightGraph(InventedFights.ThreePhases(), options.Bursts[""]).Bursts[1].Time.From + 4);
+        Render(window, "61-what-a-burst-is");
+
+        usual.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Empty(options.Bursts);
+        Assert.Equal("The burst button", Start("Burst").SelectedItem.ToString());
+        window.Close();
+    });
+
     internal static List<GraphRow> MovedRows() =>
     [
         new() { Items = ["skill:skill-notifier-1"], Place = RowPlace.Over, At = 0.86, Height = 26, Dots = true },

@@ -24,6 +24,10 @@ internal sealed partial class FightGraphPane
             menu.Add(Item($"Zoom to this {name.ToLowerInvariant()}", () => Look(View.Packed(burst.Time.From) - 2, View.Packed(burst.Time.To) - View.Packed(burst.Time.From) + 4)));
             menu.Add(Item($"Colour and opacity of \"{name}\"", () => PickColor(GraphKeys.Of(burst.Kind))));
         }
+        if (menu.Count > 0)
+        {
+            menu.Add(Item("What counts as a burst", () => PickBursts(null)));
+        }
         if (seconds is { } watched && _browser.Current?.Recording is not null)
         {
             menu.Add(Item($"Watch from {GraphText.Time(_graph!.Clock(watched))}", () => Watch(watched)));
