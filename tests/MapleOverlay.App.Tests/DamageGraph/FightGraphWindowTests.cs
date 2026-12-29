@@ -28,7 +28,7 @@ public class FightGraphWindowTests
         ["5-total-with-hp-flipped"] = (InventedFights.OnePhase, new() { FlipBossHp = true, Shown = { [GraphKeys.Total] = true } }, null),
         ["6-hp-in-own-graph"] = (InventedFights.ThreePhases, new() { SeparateBossHp = true, JoinPhases = false }, null),
         ["7-table-open"] = (InventedFights.ThreePhases, new() { TableOpen = true }, null),
-        ["8-show-and-colours"] = (InventedFights.BusyBurst, new() { Shown = { [GraphKeys.Bind] = true }, Opacities = { [GraphKeys.Damage] = 0.5 } }, w =>
+        ["8-show-and-colours"] = (InventedFights.BusyBurst, new() { Shown = { [GraphKeys.Bind] = true }, OpenLists = { "Skills", "Buffs and summons", "Unused" }, Unused = { "skill:skill-notifier-5", "buff:charge-1" }, Opacities = { [GraphKeys.Damage] = 0.5 } }, w =>
         {
             w.ShowOptions(true);
             Arrange(w);
@@ -36,7 +36,9 @@ public class FightGraphWindowTests
         }),
         ["9-one-skill-stands-out"] = (InventedFights.BusyBurst, new(), w => w.View.Highlighted = "skill-notifier-1"),
         ["10-rows-moved"] = (InventedFights.ThreePhases, new() { Rows = { [""] = MovedRows() } }, null),
-        ["16-buffs-in-the-panel"] = (InventedFights.BusyBurst, new(), w =>
+        ["20-lines-only"] = (InventedFights.OnePhase, new() { FillDamage = false, RowLines = false, Grid = GridLines.None }, w => w.PickGrid(null)),
+        ["21-panel-as-it-opens"] = (InventedFights.BusyBurst, new(), w => w.ShowOptions(true)),
+        ["16-buffs-in-the-panel"] = (InventedFights.BusyBurst, new() { OpenLists = { "Buffs and summons" } }, w =>
         {
             w.ShowOptions(true);
             Arrange(w);
@@ -115,13 +117,145 @@ public class FightGraphWindowTests
         Arrange(window);
         window.ShowOptions(true);
 
-        Click(Box(window, "Boss HP in its own graph"));
+        Click(Box(window, "Separate HP"));
         Click(Box(window, "Join phases"));
         Click(All<CheckBox>(window).First(c => Name(c) == "Total damage")); // the quick button
         Click(Box(window, "Skill 33"));
 
         Assert.Equal(["True True ", "True False ", "True False total=False", "True False total=False,skill:skill-notifier-33=False"], saved);
         Assert.All(All<CheckBox>(window).Where(c => Name(c) == "Total damage"), c => Assert.False(c.IsChecked));
+        window.Close();
+    });
+
+    [Fact]
+    public void What_is_not_used_moves_to_its_own_list_and_out_of_the_graph_until_it_is_used_again() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions { Shown = { [GraphKeys.Bind] = true } };
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
+        Arrange(window);
+        window.ShowOptions(true);
+        IEnumerable<string> Drawn() => window.View.LaidRows.SelectMany(r => r.Items);
+        string Lists() => string.Join(" ", All<Expander>(window).Where(e => Name(e) != "").Select(e => e.Header));
+        void Press(string name) => All<Button>(window).Single(b => Name(b) == name).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.DoesNotContain("Unused", Lists());
+        var before = Drawn().ToList();
+
+        Press("Don't use Skill 33");
+        Press("Don't use Bind");
+
+        Assert.Equal(before.Except(["skill:skill-notifier-33", "bind"]), Drawn());
+        Assert.False(options.IsShown(GraphKeys.Bind) || options.IsShown("bar:bind"));
+        Assert.EndsWith("Unused (2)", Lists());
+        Assert.DoesNotContain(window.MenuAt(new Point(window.View.Left + 20, window.View.ChartArea.Top + 10)), i => Text(i) == "Show again");
+        Press("Use Skill 33");
+        Press("Use Bind");
+        Assert.Equal(before, Drawn());
+        Assert.True(options.IsShown(GraphKeys.Bind));
+        Choose(window.MenuAt(Use(window.View, "skill:skill-notifier-33")), "Move \"Skill 33\" to Unused");
+        Assert.Equal(["skill:skill-notifier-33"], options.Unused);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_drop_downs_stay_as_they_were_left() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
+        window.ShowOptions(true);
+        var skills = All<Expander>(window).Single(e => Name(e) == "Skills");
+        Assert.False(skills.IsExpanded);
+
+        skills.IsExpanded = true;
+
+        window.ShowOptions(false);
+        window.ShowOptions(true);
+        Assert.True(All<Expander>(window).Single(e => Name(e) == "Skills").IsExpanded);
+        Assert.Equal(["Skills"], options.OpenLists);
+        window.Close();
+    });
+
+    [Fact]
+    public void Show_and_colours_can_have_its_own_window_and_go_back() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions { OpenLists = { "Skills" } };
+        var window = Open(new Store { ["a"] = InventedFights.BusyBurst() }, options, _ => { });
+        Arrange(window);
+        window.ShowOptions(true);
+        Assert.Null(window.PanelWindow);
+
+        Button(window, "Open in its own window").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        Assert.True(options.ShowInWindow);
+        var own = window.PanelWindow!;
+        own.Resources.MergedDictionaries.Add(window.Resources.MergedDictionaries[0]);
+        own.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
+        Assert.Empty(All<ShowPanel>(window));
+        ArrangeIn(own, new Size(344, 590));
+        All<Button>(own).Single(b => Name(b) == "Colour of Boss HP").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.NotNull(own.Card.About); // over the panel, not over the chart
+        ArrangeIn(own, new Size(344, 590));
+        Save((Visual)own.Content, new Size(344, 590), "22-panel-in-its-own-window");
+        Click(Box(own, "Skill 1"));
+        Assert.DoesNotContain(window.View.LaidRows, r => r.Items.Contains("skill:skill-notifier-1"));
+
+        own.Close();
+        Assert.Null(window.PanelWindow);
+        window.ShowOptions(true);
+        Assert.NotNull(window.PanelWindow);
+        Button(window.PanelWindow!, "Put back over the chart").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Null(window.PanelWindow);
+        Assert.Equal(Visibility.Visible, All<ShowPanel>(window).Single().Visibility);
+        Assert.False(options.ShowInWindow);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_window_of_show_and_colours_lies_beside_the_graph_keeps_its_place_and_closes_with_it() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, new() { ShowInWindow = true }, _ => { });
+        // Off the screens and without taking the focus.
+        (window.WindowStartupLocation, window.Left, window.Top, window.ShowActivated, window.ShowInTaskbar) = (WindowStartupLocation.Manual, -9000, -9000, false, false);
+        window.Show();
+        window.ShowOptions(true);
+        var own = window.PanelWindow!;
+        Assert.True(own.IsVisible);
+        Assert.Same(window, own.Owner);
+        Assert.True(own.Left >= window.Left + window.ActualWidth);
+        own.Top = -8800;
+        own.Close();
+        window.ShowOptions(true);
+        Assert.Equal(-8800, window.PanelWindow!.Top, 0);
+        own = window.PanelWindow;
+
+        window.Close();
+
+        Assert.False(own.IsVisible);
+        Assert.Null(window.PanelWindow);
+    });
+
+    private static void ArrangeIn(Window window, Size size)
+    {
+        var root = (FrameworkElement)window.Content;
+        root.Measure(size);
+        root.Arrange(new Rect(size));
+        root.UpdateLayout();
+    }
+
+    [Fact]
+    public void The_lines_of_the_rows_the_grid_and_the_fill_can_be_left_out() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
+        var all = Render(window, null);
+        Click(Box(window, "Row lines"));
+        var noRowLines = Render(window, null);
+        Click(Box(window, "Fill DPS"));
+        var noFill = Render(window, null);
+        window.PickGrid(null);
+        All<RadioButton>(window).Single(b => Equals(b.Content, "None")).IsChecked = true;
+
+        Assert.Equal((false, false, GridLines.None), (options.RowLines, options.FillDamage, options.Grid));
+        Assert.False(all.SequenceEqual(noRowLines) || noRowLines.SequenceEqual(noFill));
         window.Close();
     });
 

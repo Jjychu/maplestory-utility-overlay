@@ -241,7 +241,10 @@ internal sealed partial class FightGraphView : FrameworkElement
             var fill = colors.Brush(GraphKeys.Damage, 0.15 * _options.Opacity(GraphKeys.Damage));
             foreach (var run in graph.PerSecond)
             {
-                Fill(dc, fill, [.. run.Select(p => new Point(XOf(p.Seconds), damage.Y(p.Value)))], damage.Y(0));
+                if (_options.FillDamage)
+                {
+                    Fill(dc, fill, [.. run.Select(p => new Point(XOf(p.Seconds), damage.Y(p.Value)))], damage.Y(0));
+                }
                 Line(dc, pen, pen.Brush, run.Select(p => new Point(XOf(p.Seconds), damage.Y(p.Value))));
             }
             dc.Pop();
@@ -281,7 +284,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         return _options.Grid switch
         {
             GridLines.Many when !ofHpAlone => phases switch { 1 => 10, 2 => 8, 3 => 12, _ => 2 * phases },
-            GridLines.Few => few,
+            GridLines.Few or GridLines.None => few,
             _ => phases == 1 ? (ofHpAlone ? 4 : 5) : 2 * phases,
         };
     }
@@ -414,7 +417,10 @@ internal sealed partial class FightGraphView : FrameworkElement
         for (var i = 0; i < texts.Count - 1; i++)
         {
             var y = Math.Round(plot.Bottom - (plot.Height * i / scales[0].Parts)) + 0.5;
-            dc.DrawLine(grid, new Point(plot.Left, y), new Point(plot.Right, y));
+            if (i == 0 || _options.Grid != GridLines.None)
+            {
+                dc.DrawLine(grid, new Point(plot.Left, y), new Point(plot.Right, y));
+            }
             dc.DrawText(texts[i], new Point(Left - 8 - texts[i].Width, y - (texts[i].Height / 2)));
         }
         if (scales[0].Key != GraphKeys.BossHp || !Separate)

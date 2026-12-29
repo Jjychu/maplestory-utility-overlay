@@ -3,6 +3,7 @@ using MapleOverlay.Features.Charges;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.Features.Summons;
+using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.Features.Tests;
 
@@ -43,6 +44,23 @@ public class WatchedItemsTests
 
         summon.GlowWhenReady = false;
         Assert.Contains(new WatchedItem(summon.Id, "Fountain", IsBuff: true), module.WatchedItems);
+    }
+
+    [Fact]
+    public void A_summon_and_a_buff_with_a_count_show_their_clean_icon_not_the_slots_picture()
+    {
+        var boxed = FakeTemplateImages.Solid(32, 32, 1, 2, 3);
+        var onCooldown = FakeTemplateImages.Solid(32, 32, 9, 9, 9);
+        var summons = new SummonTimersModule();
+        var summon = summons.Settings.AddClassSummon("Fountain")!;
+        summon.Picture = SlotPicture.From(onCooldown);
+        Assert.Equal(onCooldown.Bgra.ToArray(), summons.WatchedItems.Single(i => i.Id == summon.Id).Picture!.Bgra.ToArray());
+        summon.Icon = boxed;
+        Assert.Same(boxed, summons.WatchedItems.Single(i => i.Id == summon.Id).Picture);
+
+        var charges = new ChargeTrackerModule();
+        charges.AddBuff()!.CleanPicture = ChargePicture.From(boxed);
+        Assert.Equal(boxed.Bgra.ToArray(), charges.WatchedItems[0].Picture!.Bgra.ToArray());
     }
 
     [Fact]

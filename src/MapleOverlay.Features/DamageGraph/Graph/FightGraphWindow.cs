@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>
 /// Shows a saved fight. The chart takes nearly all of the window; the quick buttons over it hide and show the lines, the
-/// rows name the skills, "Show and colours" has everything else, and the table under it opens on request.
+/// rows name the skills, the options are beside the buttons, "Show and colours" has everything else, and the table under it opens on request.
 /// </summary>
 internal sealed partial class FightGraphWindow : Window
 {
@@ -40,6 +40,9 @@ internal sealed partial class FightGraphWindow : Window
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
     private readonly DockPanel _timeline = new() { Margin = new Thickness(0, 2, 0, 0) };
     private readonly ShowPanel _show;
+    private readonly Grid _chart = new();
+    private ShowWindow? _showWindow;
+    private Rect? _showedAt;
     private FightGraph? _graph;
     private GraphRows? _rows;
 
@@ -75,11 +78,11 @@ internal sealed partial class FightGraphWindow : Window
         _pick.Click += (_, _) => PickFight();
         _lock.Click += (_, _) => Lock(_lock.IsChecked == true);
         _colorChoice = colorChoice ?? ((_, _) => null);
-        _show = new ShowPanel(options, looks, (key, from) => PickColor(key, from), () => Colors, () => Changed(fromPanel: true), ResetRows)
+        _show = new ShowPanel(options, looks, (key, from) => PickColor(key, from), () => Colors, () => Changed(fromPanel: true), ResetRows, MovePanel)
         {
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
         };
-        _showButton.Click += (_, _) => ShowOptions(_show!.Visibility != Visibility.Visible);
+        _showButton.Click += (_, _) => ShowOptions(!IsPanelOpen);
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && View.CancelDrag())
@@ -91,7 +94,7 @@ internal sealed partial class FightGraphWindow : Window
                 CloseCard();
                 e.Handled = true;
             }
-            else if (e.Key == Key.Escape && _show.Visibility == Visibility.Visible)
+            else if (e.Key == Key.Escape && IsPanelOpen && _showWindow is null)
             {
                 ShowOptions(false);
                 e.Handled = true;
@@ -101,6 +104,7 @@ internal sealed partial class FightGraphWindow : Window
         PreviewMouseDown += (_, e) => _card.Pressed(e);
         SizeChanged += (_, _) => _card.Place();
         AddMenu(View, () => MenuAt(Mouse.GetPosition(View)));
+        Closed += (_, _) => _showWindow?.Close();
         Content = Build();
         Refresh();
     }
@@ -134,14 +138,64 @@ internal sealed partial class FightGraphWindow : Window
         ShowPart();
     }
 
-    /// <summary>Opens or closes "Show and colours".</summary>
+    /// <summary>The window "Show and colours" is in, if it has one of its own now.</summary>
+    internal ShowWindow? PanelWindow => _showWindow;
+
+    private bool IsPanelOpen => _show.Visibility == Visibility.Visible;
+
+    /// <summary>Opens or closes "Show and colours", over the chart or in its own window as the player chose.</summary>
     internal void ShowOptions(bool open)
     {
+        if (open && _options.ShowInWindow && _showWindow is null)
+        {
+            OpenPanelWindow();
+        }
+        else if (!open && _showWindow is { } window)
+        {
+            window.Close();
+        }
         _show.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (open && _graph is not null)
         {
             _show.Show(_graph);
         }
+    }
+
+    private void OpenPanelWindow()
+    {
+        _chart.Children.Remove(_show);
+        var window = _showWindow = new ShowWindow(_show);
+        _show.Alone = true;
+        (_show.HorizontalAlignment, _show.VerticalAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        window.Closing += (_, _) => _showedAt = window.IsLoaded ? window.RestoreBounds : _showedAt;
+        window.Closed += (_, _) =>
+        {
+            ((Grid)window.Content).Children.Remove(_show);
+            _showWindow = null;
+            _show.Alone = false;
+            (_show.HorizontalAlignment, _show.VerticalAlignment, _show.Visibility) = (HorizontalAlignment.Right, VerticalAlignment.Top, Visibility.Collapsed);
+            _chart.Children.Add(_show);
+        };
+        if (!IsVisible)
+        {
+            return;
+        }
+        window.ShowActivated = IsActive;
+        window.Owner = this; // stays over the graph and closes with it
+        window.PlaceBeside(this);
+        if (_showedAt is { IsEmpty: false } at)
+        {
+            (window.Left, window.Top, window.Width, window.Height) = (at.Left, at.Top, at.Width, at.Height);
+        }
+        window.Show();
+    }
+
+    private void MovePanel()
+    {
+        ShowOptions(false);
+        _options.ShowInWindow = !_options.ShowInWindow;
+        _save(_options);
+        ShowOptions(true);
     }
 
     private string RowsOf => _graph!.Fight.Character ?? _character;
@@ -226,8 +280,10 @@ internal sealed partial class FightGraphWindow : Window
 
     private void OpenCard(string about, string title, double width, FrameworkElement? from, UIElement content)
     {
-        var on = (FrameworkElement)Content;
-        _card.Open(about, title, width, content, from is null ? Mouse.GetPosition(on) : from.TranslatePoint(new Point(0, from.ActualHeight + 4), on));
+        // In the window of what was clicked.
+        var card = _showWindow is { } other && from is not null && ((Visual)other.Content).IsAncestorOf(from) ? other.Card : _card;
+        var on = (FrameworkElement)card.Parent;
+        card.Open(about, title, width, content, from is null ? Mouse.GetPosition(on) : from.TranslatePoint(new Point(0, from.ActualHeight + 4), on));
     }
 
     private void CloseCard() => _card.Close();
@@ -256,7 +312,7 @@ internal sealed partial class FightGraphWindow : Window
             return;
         }
         Redraw();
-        if (!fromPanel && _show.Visibility == Visibility.Visible)
+        if (!fromPanel && IsPanelOpen)
         {
             _show.Show(_graph);
         }
@@ -346,7 +402,11 @@ internal sealed partial class FightGraphWindow : Window
         page.Children.Add(_quick);
         page.Children.Add(table);
         page.Children.Add(_timeline);
-        page.Children.Add(new Grid { Children = { View, _lock, _show } });
+        foreach (var part in new UIElement[] { View, _lock, _show })
+        {
+            _chart.Children.Add(part);
+        }
+        page.Children.Add(_chart);
         return new Grid { Children = { page, _card } };
     }
 
@@ -356,7 +416,49 @@ internal sealed partial class FightGraphWindow : Window
         _save(_options);
     }
 
-    // A button for each line; what is hidden stays hidden in the next fight. The skills are named beside their rows.
+    /// <summary>Opens the choice of which scales are upside down.</summary>
+    internal void PickFlips(FrameworkElement? from)
+    {
+        var boxes = new StackPanel();
+        boxes.Children.Add(Option("Flip damage per second", _options.FlipDamage, v => _options.FlipDamage = v));
+        boxes.Children.Add(Option("Flip total damage", _options.FlipTotal, v => _options.FlipTotal = v));
+        if (!_graph!.Hp.IsEmpty)
+        {
+            boxes.Children.Add(Option("Flip boss HP", _options.FlipBossHp, v => _options.FlipBossHp = v));
+        }
+        OpenCard("flips", "Upside down", 220, from, boxes);
+    }
+
+    /// <summary>Opens the choice of how many grid lines the chart has.</summary>
+    internal void PickGrid(FrameworkElement? from)
+    {
+        var choice = new StackPanel();
+        foreach (var grid in GridChoices)
+        {
+            var one = new RadioButton { Content = grid.ToString(), IsChecked = _options.Grid == grid, Margin = new Thickness(0, 4, 0, 4) };
+            one.Checked += (_, _) =>
+            {
+                _options.Grid = grid;
+                Changed();
+            };
+            choice.Children.Add(one);
+        }
+        OpenCard("grid", "Grid lines", 180, from, choice);
+    }
+
+    private CheckBox Option(string text, bool now, Action<bool> set, string? tip = null)
+    {
+        var box = new CheckBox { Content = new TextBlock { Text = text }, IsChecked = now, ToolTip = tip, Margin = new Thickness(0, 4, 0, 4), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(box, text);
+        box.Click += (_, _) =>
+        {
+            set(box.IsChecked == true);
+            Changed();
+        };
+        return box;
+    }
+
+    // A button for each line, then the graph's options; what is hidden stays hidden in the next fight. The skills are named beside their rows.
     private void ShowQuick(FightGraph graph)
     {
         var colors = Colors;
@@ -371,6 +473,38 @@ internal sealed partial class FightGraphWindow : Window
         if (!graph.Hp.IsEmpty)
         {
             Chip(GraphKeys.BossHp, "Boss HP");
+        }
+
+        var line = new Border { Width = 1, Height = 16, Margin = new Thickness(6, 0, 12, 4) };
+        line.SetResourceReference(Border.BackgroundProperty, "Theme.Control");
+        _quick.Children.Add(line);
+        Setting("Fill DPS", _options.FillDamage, v => _options.FillDamage = v, "Fill the area under the DPS line");
+        Setting("Row lines", _options.RowLines, v => _options.RowLines = v, "A thin line along each row of skills and buffs");
+        if (!graph.Hp.IsEmpty)
+        {
+            Setting("Separate HP", _options.SeparateBossHp, v => _options.SeparateBossHp = v, "Boss HP in its own graph under the damage");
+        }
+        if (graph.Hp.Phases.Count > 1)
+        {
+            Setting("Join phases", _options.JoinPhases, v => _options.JoinPhases = v, "The boss's HP counts down over all phases");
+        }
+        Drop("Flip", "Turn scales upside down", PickFlips);
+        Drop("Grid lines", "How many grid lines the chart has", PickGrid);
+
+        void Setting(string text, bool now, Action<bool> set, string tip)
+        {
+            var box = Option(text, now, set, tip);
+            (box.FontSize, box.Margin) = (12, new Thickness(0, 0, 14, 4));
+            _quick.Children.Add(box);
+        }
+
+        void Drop(string text, string tip, Action<FrameworkElement?> open)
+        {
+            var button = new Button { Content = text + "  ▾", ToolTip = tip, FontSize = 12, Margin = new Thickness(-4, 0, 10, 4) };
+            button.SetResourceReference(StyleProperty, "Plain");
+            AutomationProperties.SetName(button, text);
+            button.Click += (_, _) => open(button);
+            _quick.Children.Add(button);
         }
 
         void Chip(string key, string text)

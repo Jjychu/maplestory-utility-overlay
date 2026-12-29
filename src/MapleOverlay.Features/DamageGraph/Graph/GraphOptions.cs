@@ -32,6 +32,10 @@ internal static class GraphKeys
     /// <summary>The bar of the bind or a buff, from its <see cref="Buff"/> key.</summary>
     public static string Bar(string buff) => BarPrefix + (IdOf(buff) ?? Bind);
 
+    /// <summary>The skill, buff or bind something belongs to: the <see cref="Buff"/> key of a <see cref="Bar"/>, else the key itself.</summary>
+    public static string ThingOf(string key) =>
+        !key.StartsWith(BarPrefix, StringComparison.Ordinal) ? key : key[BarPrefix.Length..] is Bind ? Bind : BuffPrefix + key[BarPrefix.Length..];
+
     /// <summary>What hides the thing with this key from its row.</summary>
     public static string InRow(string key) => IsSkill(key) ? key : Bar(key);
 
@@ -69,6 +73,9 @@ public enum GridLines
     Few = 0,
     Some = 1,
     Many = 2,
+
+    /// <summary>The numbers of <see cref="Few"/> without their lines.</summary>
+    None = 3,
 }
 
 /// <summary>How the graph window shows a fight; remembered from one fight to the next.</summary>
@@ -80,6 +87,7 @@ public sealed class GraphOptions
     private Dictionary<string, int> _skillColors = [];
     private List<string> _recentColors = [];
     private Dictionary<string, List<GraphRow>> _rows = [];
+    private HashSet<string> _unused = [], _openLists = [];
 
     /// <summary>The boss's HP in a graph of its own under the damage instead of over it.</summary>
     public bool SeparateBossHp { get; set; }
@@ -97,6 +105,21 @@ public sealed class GraphOptions
     public bool JoinPhases { get; set; } = true;
 
     public GridLines Grid { get; set; }
+
+    /// <summary>The area under the damage per second is filled, not only its line drawn.</summary>
+    public bool FillDamage { get; set; } = true;
+
+    /// <summary>Each row has a thin line from one end to the other.</summary>
+    public bool RowLines { get; set; } = true;
+
+    /// <summary>"Show and colours" opens in a window of its own instead of over the chart.</summary>
+    public bool ShowInWindow { get; set; }
+
+    /// <summary>Skills, buffs and the bind the player doesn't want in any graph, by key. They are recorded all the same.</summary>
+    public HashSet<string> Unused { get => _unused; set => _unused = value ?? []; }
+
+    /// <summary>The drop-downs of "Show and colours" that are open, by name.</summary>
+    public HashSet<string> OpenLists { get => _openLists; set => _openLists = value ?? []; }
 
     /// <summary>The rows can't be moved, combined or resized, so nothing moves by accident.</summary>
     public bool Locked { get; set; }
@@ -130,7 +153,10 @@ public sealed class GraphOptions
     /// <summary>The rows as the player arranged them, by the character's id; a character without any has the usual ones.</summary>
     public Dictionary<string, List<GraphRow>> Rows { get => _rows; set => _rows = value ?? []; }
 
-    internal bool IsShown(string key) => Shown.TryGetValue(key, out var shown) ? shown : GraphKeys.ShownAtFirst(key);
+    internal bool IsUnused(string key) => Unused.Contains(GraphKeys.ThingOf(key));
+
+    /// <summary>Whether it was shown and is used.</summary>
+    internal bool IsShown(string key) => !IsUnused(key) && (Shown.TryGetValue(key, out var shown) ? shown : GraphKeys.ShownAtFirst(key));
 
     internal double Opacity(string key) =>
         Opacities.TryGetValue(key, out var own) && !double.IsNaN(own) ? Math.Clamp(own, 0, 1) : GraphKeys.OpacityAtFirst(key);

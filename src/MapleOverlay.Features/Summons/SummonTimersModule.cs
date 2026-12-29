@@ -91,8 +91,9 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Picture?.ToImage()))
         .ToList();
 
+    // The boxed icon comes first: the slot's picture may have been taken on cooldown, with the number on it.
     public IReadOnlyList<WatchedItem> WatchedItems =>
-        [.. Settings.Summons.Select(s => new WatchedItem(s.Id, s.Name, IsSlotWatched(s) ? s.Slot : null, s.Enabled, s.Picture?.ToImage(), IsBuff: true))];
+        [.. Settings.Summons.Select(s => new WatchedItem(s.Id, s.Name, IsSlotWatched(s) ? s.Slot : null, s.Enabled, s.Icon ?? s.Picture?.ToImage(), IsBuff: true))];
 
     private static bool IsSlotWatched(Summon summon) => summon is { Enabled: true, Glow: true, GlowWhenReady: true, Slot: not null };
 

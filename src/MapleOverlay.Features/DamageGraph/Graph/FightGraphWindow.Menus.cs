@@ -40,7 +40,7 @@ internal sealed partial class FightGraphWindow
             menu.Add(Shown(GraphKeys.BossHp, "Boss HP"));
             menu.Add(Checked("Boss HP in its own graph", _options.SeparateBossHp, v => _options.SeparateBossHp = v));
         }
-        var hidden = _graph.SkillIds.Select(GraphKeys.Skill).Concat(_graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => !_options.IsShown(GraphKeys.InRow(k))).ToList();
+        var hidden = _graph.SkillIds.Select(GraphKeys.Skill).Concat(_graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => !_options.IsUnused(k) && !_options.IsShown(GraphKeys.InRow(k))).ToList();
         if (hidden.Count > 0)
         {
             var again = new MenuItem { Header = "Show again" };
@@ -54,7 +54,7 @@ internal sealed partial class FightGraphWindow
             }
             menu.Add(again);
         }
-        menu.AddRange([new Separator(), GridMenu(), Item("Show and colours", () => ShowOptions(true)), .. LockAndReset()]);
+        menu.AddRange([new Separator(), GridMenu(), Checked("Row lines", _options.RowLines, v => _options.RowLines = v), Item("Show and colours", () => ShowOptions(true)), .. LockAndReset()]);
         return menu;
     }
 
@@ -67,10 +67,12 @@ internal sealed partial class FightGraphWindow
         }
     }
 
+    private static GridLines[] GridChoices => [GridLines.None, GridLines.Few, GridLines.Some, GridLines.Many];
+
     private MenuItem GridMenu()
     {
         var menu = new MenuItem { Header = "Grid lines" };
-        foreach (var grid in Enum.GetValues<GridLines>())
+        foreach (var grid in GridChoices)
         {
             menu.Items.Add(Checked(grid.ToString(), _options.Grid == grid, _ => _options.Grid = grid));
         }
@@ -86,7 +88,7 @@ internal sealed partial class FightGraphWindow
             GraphKeys.Total => Checked("Flip", _options.FlipTotal, v => _options.FlipTotal = v),
             _ => Checked("Flip", _options.FlipBossHp, v => _options.FlipBossHp = v),
         };
-        return [ShowOrHide(key), flip, .. key == GraphKeys.Damage ? [Item("How DPS is counted", () => PickDps(null))] : Array.Empty<Control>(), Item("Colour and opacity", () => PickColor(key))];
+        return [ShowOrHide(key), flip, .. key == GraphKeys.Damage ? [Checked("Fill", _options.FillDamage, v => _options.FillDamage = v), Item("How DPS is counted", () => PickDps(null))] : Array.Empty<Control>(), Item("Colour and opacity", () => PickColor(key))];
     }
 
     // One skill, buff or the bind.
@@ -99,6 +101,11 @@ internal sealed partial class FightGraphWindow
             StaysOpenOnClick = true,
         };
         yield return Item($"Colour and opacity of \"{name}\"", () => PickColor(key));
+        yield return Item($"Move \"{name}\" to Unused", () =>
+        {
+            _options.Unused.Add(key);
+            Changed();
+        });
         if (!_options.Locked && View.Rows.All.FirstOrDefault(r => r.Items.Contains(key)) is { Items.Count: > 1 } shared)
         {
             yield return Item($"Take \"{name}\" out of this row", () => View.Change(rows =>

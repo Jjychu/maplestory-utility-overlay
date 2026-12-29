@@ -65,6 +65,7 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - DPS has a light fill, boss HP is thin, bursts are fainter with a strip, their damage and share. Few grid lines at first, more on request.
 - Colours open in a small card, opacity goes in steps of 1%. A click on the fight's line lists all fights by day.
 - Buttons for zooming and moving along, and a lock that keeps the rows in place.
+- Options (fill, row lines, HP apart, join phases, flips, grid lines) are on the line of the quick buttons. "Show and colours" has skills, buffs and "Unused" in drop-downs and can have its own window.
 - Not taken from the mockup: big numbers in the header, quieter buttons, a colour of its own for each buff.
 
 **A3. Comparing bursts:** folded under the chart; damage of the bursts laid over each other from their first second, also with bursts of other fights.

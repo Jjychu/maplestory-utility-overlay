@@ -350,7 +350,10 @@ internal sealed partial class FightGraphView
         if (row.Row.IsSkills)
         {
             var line = Math.Round(row.Row.Dots ? area.Top + (area.Height / 2) : area.Bottom - 1) + 0.5;
-            dc.DrawLine(grid, new Point(area.Left, line), new Point(area.Right, line));
+            if (_options.RowLines)
+            {
+                dc.DrawLine(grid, new Point(area.Left, line), new Point(area.Right, line));
+            }
             foreach (var key in row.Items)
             {
                 Uses(dc, graph, GraphKeys.IdOf(key)!, row, colors);
@@ -363,7 +366,10 @@ internal sealed partial class FightGraphView
             {
                 var middle = Math.Round(area.Top + ((i + 0.5) * lane));
                 var thick = Math.Clamp(Math.Round(lane * 0.4), 3, 30);
-                dc.DrawLine(grid, new Point(area.Left, middle + 0.5), new Point(area.Right, middle + 0.5));
+                if (_options.RowLines)
+                {
+                    dc.DrawLine(grid, new Point(area.Left, middle + 0.5), new Point(area.Right, middle + 0.5));
+                }
                 foreach (var bar in graph.Bars.First(b => GraphKeys.Buff(b.Id) == row.Items[i]).Bars)
                 {
                     if (Visible(bar) is { } shown)
