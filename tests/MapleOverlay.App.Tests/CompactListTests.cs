@@ -23,20 +23,11 @@ public sealed class CompactListTests
         }
     }
 
-    private static IEnumerable<Button> Rows(SkillNotifierSettingsView view) =>
-        ((Panel)((ScrollViewer)LogicalTreeHelper.FindLogicalNode(view, "SkillRows")!).Content).Children.OfType<Button>();
+    private static IEnumerable<Button> Cells(SkillNotifierSettingsView view) =>
+        ((Panel)LogicalTreeHelper.FindLogicalNode(view, "SlotGrid")!).Children.OfType<Button>();
 
     [Fact]
-    public void Normal_keeps_the_page_as_it_was() => StaThread.Run(() =>
-    {
-        var settings = new SkillNotifierSettings();
-        settings.AddSkill("One");
-        var view = new SkillNotifierSettingsView(settings, _ => { });
-        Assert.Null(LogicalTreeHelper.FindLogicalNode(view, "SkillRows"));
-    });
-
-    [Fact]
-    public void Compact_lists_every_skill_and_the_bursts_as_rows_and_picking_one_selects_it() => StaThread.Run(() =>
+    public void Compact_keeps_the_slot_grid_with_the_boss_options_under_it() => StaThread.Run(() =>
     {
         var settings = new SkillNotifierSettings();
         var first = settings.AddSkill("One")!;
@@ -47,10 +38,11 @@ public sealed class CompactListTests
         quickslots.SetUp(8);
         var view = new SkillNotifierSettingsView(settings, _ => { }, quickslots, actions: new Compact());
 
-        var rows = Rows(view).ToList();
-        Assert.Equal(2 + settings.ReadyChecks.Count, rows.Count);
-        var two = rows.Single(r => ReferenceEquals(r.Tag, second));
-        two.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(16, Cells(view).Count());
+        var bar = (Panel)LogicalTreeHelper.FindLogicalNode(view, "BarStack")!;
+        var boss = (FrameworkElement)LogicalTreeHelper.FindLogicalNode(view, "BossFightRow")!;
+        Assert.Contains(bar.Children.OfType<Border>(), line => line.Child is DockPanel panel && panel.Children.Contains(boss));
+        Cells(view).Single(c => ReferenceEquals(c.Tag, second)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Same(second, view.Selected);
     });
 
@@ -63,27 +55,5 @@ public sealed class CompactListTests
         page.Show(1);
         Assert.Equal(1, page.Shown);
         Assert.True(cards[1].IsExpanded);
-    });
-
-    [Fact]
-    public void An_alternative_look_is_drawn_inside_its_main_skills_icon_not_as_an_icon_of_its_own() => StaThread.Run(() =>
-    {
-        var settings = new SkillNotifierSettings();
-        var main = settings.AddSkill("Stance")!;
-        main.Slot = new QuickslotSlot(0, 1);
-        var look = settings.AddSkill("Stance alt")!;
-        look.Slot = main.Slot;
-        look.AlternativeOf = main.Id;
-        var quickslots = new FakeQuickslots();
-        quickslots.SetUp(8);
-        var view = new SkillNotifierSettingsView(settings, _ => { }, quickslots, actions: new Compact());
-
-        var rows = Rows(view).ToList();
-        Assert.DoesNotContain(rows, r => ReferenceEquals(r.Tag, look));
-        var icon = rows.Single(r => ReferenceEquals(r.Tag, main));
-        var corner = ((Grid)icon.Content).Children.OfType<Button>().Single();
-        Assert.Same(look, corner.Tag);
-        corner.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Same(look, view.Selected);
     });
 }

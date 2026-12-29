@@ -333,6 +333,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         AddButton.IsEnabled = Settings.Skills.Count < SkillNotifierSettings.MaxSkills;
         AddAltButton.IsEnabled = AddButton.IsEnabled && Settings.Skills.Any(s => Settings.AlternativeLookOf(s) is null && !s.IsAlternative);
         AltViewToggle.IsChecked = _showAlt;
+        ShowSkillSet();
         BarSummary.Text = _quickslots.BarSummary ?? (_quickslots.IsSetUp ? $"{_quickslots.Columns} columns" : "Bar not set up");
         BarSummary.SetResourceReference(TextBlock.ForegroundProperty, _quickslots.IsSetUp ? "Theme.Muted" : "Theme.Warn");
         FillPresets();
@@ -429,12 +430,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             _parts[key] = "Ready"; // a new detail opens on the ready alert
         }
-        var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
+        var detail = (FrameworkElement)((DataTemplate)Resources[Compact ? "SkillDetailCompact" : "SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
-        if (Compact)
-        {
-            ApplyCompactDetail(detail);
-        }
         detail.DataContext = _selected;
         DetailHost.Content = detail;
         if (LogicalTreeHelper.FindLogicalNode(detail, _tab + "Tab") is RadioButton tab)
@@ -673,7 +670,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         OffBarSection.Visibility = OffBarList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         DrawBurstStatus();
-        DrawList();
         NoSkillsText.Visibility = Settings.Skills.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -709,6 +705,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         BurstChips.Children.Clear();
         foreach (var check in Settings.ReadyChecks)
         {
+            // Compact: one on the grid has its letter there, so only the others get a chip.
+            if (Compact && check.Slot is { } shown && shown.Column < _quickslots.Columns)
+            {
+                continue;
+            }
             var picked = check.Slot is not null;
             var on = picked && check.Enabled;
             var text = new TextBlock
@@ -768,6 +769,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}: " + (skill?.Name ?? "empty")
                 + (look is not null ? $" and its alternative look \"{look.Name}\"" : ""),
         };
+        if (Compact)
+        {
+            button.Width = button.Height = 28;
+        }
         button.SetResourceReference(Control.BackgroundProperty, "Theme.Bg");
         button.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
         button.SetResourceReference(
@@ -1501,6 +1506,16 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
             host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings);
+            // Compact: the page's own trigger rows go into the panel's timing column.
+            if (Compact && host.Content is IExtraRows panel && DetailHost.Content is DependencyObject detail
+                && LogicalTreeHelper.FindLogicalNode(detail, "BorderExtras") is StackPanel extras)
+            {
+                foreach (var row in extras.Children.OfType<FrameworkElement>().ToList())
+                {
+                    extras.Children.Remove(row);
+                    panel.AddRow(row);
+                }
+            }
         }
     }
 

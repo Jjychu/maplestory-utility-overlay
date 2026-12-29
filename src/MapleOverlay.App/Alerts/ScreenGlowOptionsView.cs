@@ -19,8 +19,14 @@ namespace MapleOverlay.App.Alerts;
 /// One thing's screen glow: a timeline of its layers, and under it the settings of the one picked, layer 1, layer 2 or
 /// the plain glow. The same panel on every page that has a screen glow.
 /// </summary>
-internal sealed class ScreenGlowOptionsView : StackPanel
+internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
 {
+    // Compact: the settings are rows in two headed columns, appearance on the left, timing and trigger on the right.
+    private readonly bool _compact = AppTheme.IsCompact;
+    private readonly StackPanel _timing = new();
+    private readonly StackPanel _extra = new();
+    private readonly SettingHeading _appearanceHeading = new("Appearance");
+    private StackPanel? _appearance;
     private readonly IScreenGlowChoice _choice;
     private readonly ScreenGlowOptions? _second;
     private readonly ScreenGlowTimeline _timeline = new();
@@ -39,20 +45,19 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly NumberBox _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 1);
     private readonly NumberBox _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
     private readonly NumberBox _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 1);
-    private readonly StackPanel _sizeRow;
+    private readonly FrameworkElement _sizeRow;
     private readonly CheckBox[] _sides = [Corner("Top", "Top side"), Corner("Right", "Right side"), Corner("Bottom", "Bottom side"), Corner("Left", "Left side")];
-    private readonly StackPanel _sideRow;
+    private readonly FrameworkElement _sideRow;
     private readonly NumberBox _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 1);
     private readonly NumberBox _stays = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 500);
     private readonly NumberBox _fadeIn = Slide(0, ScreenGlowLimits.MaxFadeInMilliseconds, 100);
     private readonly NumberBox _fadeOut = Slide(0, ScreenGlowLimits.MaxFadeMilliseconds, 100);
-    private readonly StackPanel _barBox;
+    private readonly FrameworkElement _barBox;
     private readonly CheckBox[] _corners = [Corner("◤", "Top left"), Corner("◥", "Top right"), Corner("◢", "Bottom right"), Corner("◣", "Bottom left")];
-    private readonly StackPanel _cornerRow;
-    private readonly StackPanel _paceRow;
-    private readonly StackPanel _speedRow;
-    private readonly StackPanel _rampRow;
-    private readonly TextBlock _speedLabel;
+    private readonly FrameworkElement _cornerRow;
+    private readonly FrameworkElement _paceRow;
+    private readonly FrameworkElement _speedRow;
+    private readonly FrameworkElement _rampRow;
     private readonly FrameworkElement _leadBox;
     private readonly StackPanel _layer = new();
     private readonly HashSet<NumberBox> _moving = [];
@@ -185,11 +190,13 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Children.Add(_cost);
         Children.Add(_off);
 
-        _barBox = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How far each bar reaches in, as a share of the screen's height",
-            Children = { new TextBlock { Text = "Size", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _bar },
-        };
+        _barBox = _compact
+            ? new SettingRow("Size", new SliderBox(_bar)) { ToolTip = "How far each bar reaches in, as a share of the screen's height" }
+            : new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How far each bar reaches in, as a share of the screen's height",
+                Children = { new TextBlock { Text = "Size", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _bar },
+            };
         // In reading order; the boxes' places in the list are their bits.
         var corners = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var i in new[] { 0, 1, 3, 2 })
@@ -205,7 +212,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             };
             corners.Children.Add(_corners[i]);
         }
-        _cornerRow = Pair("Corners", corners);
+        _cornerRow = Field("Corners", corners);
         var sides = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var i in new[] { 0, 2, 3, 1 }) // Top, Bottom, Left, Right
         {
@@ -220,21 +227,27 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             };
             sides.Children.Add(_sides[i]);
         }
-        _sideRow = Pair("Sides", sides);
-        _sizeRow = Pair("Size", _size);
-        _paceRow = Pair("Speed", _pace);
-        _speedRow = Pair("Speed", _speed);
-        _speedLabel = (TextBlock)_speedRow.Children[0];
-        _rampRow = Pair("Ramp time", _ramp);
-        // Settings that go together share a line, which wraps where the window is too narrow for it.
-        _cells.Children.Add(Line(Pair("Pattern", new WrapPanel { Children = { _pattern, _barBox, _repeat } }), _paceRow, Pair("Strength", _strength)));
-        _cells.Children.Add(Line(_sizeRow, _sideRow, _cornerRow));
-        _cells.Children.Add(_colourHost);
-        _cells.Children.Add(Line(Pair("Opacity", _motion), _speedRow, _rampRow));
-        _layer.Children.Add(_cells);
-        _leadBox = Pair("Start early", _lead);
-        _layer.Children.Add(Line((StackPanel)_leadBox, Pair("Stays", _stays), Pair("Fade in", _fadeIn), Pair("Fade out", _fadeOut)));
-        Children.Add(_layer);
+        _sideRow = Field("Sides", sides);
+        _sizeRow = Field("Size", _size);
+        _paceRow = Field("Speed", _pace);
+        _speedRow = Field("Cycle speed", _speed);
+        _rampRow = Field("Ramp time", _ramp);
+        _leadBox = Field("Start early", _lead);
+        if (_compact)
+        {
+            BuildColumns();
+        }
+        else
+        {
+            // Settings that go together share a line, which wraps where the window is too narrow for it.
+            _cells.Children.Add(Line(Field("Pattern", new WrapPanel { Children = { _pattern, _barBox, _repeat } }), _paceRow, Field("Strength", _strength)));
+            _cells.Children.Add(Line(_sizeRow, _sideRow, _cornerRow));
+            _cells.Children.Add(_colourHost);
+            _cells.Children.Add(Line(Field("Opacity", _motion), _speedRow, _rampRow));
+            _layer.Children.Add(_cells);
+            _layer.Children.Add(Line(_leadBox, Field("Stays", _stays), Field("Fade in", _fadeIn), Field("Fade out", _fadeOut)));
+            Children.Add(_layer);
+        }
 
         Loaded += (_, _) =>
         {
@@ -492,6 +505,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel
             ? Visibility.Visible : Visibility.Collapsed;
         _off.Visibility = layer is null ? Visibility.Visible : Visibility.Collapsed;
         _layer.Visibility = layer is null ? Visibility.Collapsed : Visibility.Visible;
+        _appearanceHeading.Text = _second is null ? "Appearance" : $"Appearance · {(_tab == GlowTab ? "Glow" : $"Layer {_tab + 1}")}";
+        if (_appearance is not null)
+        {
+            // The page's own rows (when it shows) stay while a switched off layer's settings go.
+            _appearance.Visibility = _timing.Visibility = _layer.Visibility;
+        }
         _timeline.Show([LayerOf(0), LayerOf(1), LayerOf(GlowTab)], _choice.HasLead);
         if (layer is null)
         {
@@ -530,7 +549,6 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         _filling = false;
         _leadBox.Visibility = _choice.HasLead ? Visibility.Visible : Visibility.Collapsed;
         _paceRow.Visibility = ScreenGlowLimits.Moves(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
-        _speedLabel.Text = "Cycle speed"; // of the opacity change; the motion's own name would not fit
         _speedRow.Visibility = ScreenGlowMotions.Repeats(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _rampRow.Visibility = ScreenGlowMotions.IsRamp(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
         _cornerRow.Visibility = ScreenGlowLimits.HasCorners(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
@@ -620,7 +638,58 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         Children = { new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, control },
     };
 
-    private static WrapPanel Line(params StackPanel[] pairs)
+    public void AddRow(FrameworkElement row) => _extra.Children.Add(row);
+
+    // A setting with its label: close beside its control, or a whole row of a column, with a slider for a number.
+    private FrameworkElement Field(string label, FrameworkElement control) => _compact
+        ? new SettingRow(label, control is NumberBox box ? new SliderBox(box) : control)
+        : Pair(label, control);
+
+    private void BuildColumns()
+    {
+        _appearance = new StackPanel { Children = { _appearanceHeading } };
+        _pattern.Width = 160;
+        _motion.Width = 160;
+        foreach (var row in new[]
+                 {
+                     Field("Pattern", new StackPanel { Orientation = Orientation.Horizontal, Children = { _pattern, _repeat } }), _barBox,
+                     _sizeRow, _sideRow, _cornerRow, new SettingRow { Control = _colourHost }, _paceRow, Field("Strength", _strength),
+                     Field("Opacity", _motion), _speedRow, _rampRow,
+                 })
+        {
+            _appearance.Children.Add(row);
+        }
+        foreach (var row in new[] { _leadBox, Field("Stays", _stays), Field("Fade in", _fadeIn), Field("Fade out", _fadeOut) })
+        {
+            _timing.Children.Add(row);
+        }
+        var right = new StackPanel { Children = { new SettingHeading("Timing and trigger"), _timing, _extra } };
+        var columns = new Grid();
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetColumn(right, 2);
+        columns.Children.Add(_appearance);
+        columns.Children.Add(right);
+        // One under the other where two would be too narrow to read.
+        columns.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged)
+            {
+                return;
+            }
+            var narrow = e.NewSize.Width < 500;
+            columns.ColumnDefinitions[1].Width = new GridLength(narrow ? 0 : 16);
+            columns.ColumnDefinitions[2].Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            Grid.SetColumn(right, narrow ? 0 : 2);
+            Grid.SetRow(right, narrow ? 1 : 0);
+        };
+        Children.Add(columns);
+    }
+
+    private static WrapPanel Line(params FrameworkElement[] pairs)
     {
         var line = new WrapPanel();
         foreach (var pair in pairs)

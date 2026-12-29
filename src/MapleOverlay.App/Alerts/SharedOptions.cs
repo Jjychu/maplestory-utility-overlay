@@ -70,7 +70,9 @@ internal sealed class SoundOptionsView : DockPanel
         SetDock(play, Dock.Right);
         Children.Add(play);
 
-        var volume = VolumeBox();
+        // Compact: a slider beside the volume's number.
+        var box = VolumeBox();
+        FrameworkElement volume = AppTheme.IsCompact ? new SliderBox(box) { Width = 160, Margin = new Thickness(8, 0, 0, 0) } : box;
         SetDock(volume, Dock.Right);
         Children.Add(volume);
 
