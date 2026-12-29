@@ -44,6 +44,7 @@ public partial class App : Application
     private RecalibrationPrompt? _recalibration;
     private IClock? _clock;
     private LivePipeline? _pipeline;
+    private LastGameSize? _lastGameSize;
     private ProfileTemplateImages? _templateImages;
     private DebugWindow? _debugWindow;
     private QuickslotService? _quickslots;
@@ -154,7 +155,9 @@ public partial class App : Application
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
         var calibrationSettings = Settings.Global(CalibrationSettings.SectionKey);
-        _quickslots = new QuickslotService(barSettings, calibrationSettings, _profiles, _gameWindow, _screenshots);
+        _lastGameSize = new LastGameSize(Settings.Global(LastGameSizeSettings.SectionKey), _gameWindow);
+        _quickslots = new QuickslotService(
+            barSettings, calibrationSettings, _profiles, _gameWindow, _screenshots, _lastGameSize.AtStart);
         _quickslots.SetupRequested = ShowBarSetup;
         _quickslots.SetupViewFactory = () => new QuickslotSetupPanel(
             _quickslots, _gameWindow, _screenshots,
@@ -179,7 +182,7 @@ public partial class App : Application
             Settings.Global(ScreenEffectPresets.SectionKey));
         alerts.EditLayoutRequested = StartEditLayout;
         _alerts = alerts;
-        _templateImages = new ProfileTemplateImages(_profiles, _quickslots.CurrentUiScale, _gameWindow);
+        _templateImages = new ProfileTemplateImages(_profiles, _quickslots.CurrentUiScale, _gameWindow, _lastGameSize.AtStart);
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
@@ -1126,6 +1129,7 @@ public partial class App : Application
         _quickMenu?.CloseOnce();
         _debugWindow?.Close();
         _quickslots?.Dispose();
+        _lastGameSize?.Dispose();
         _overlayGate?.Dispose();
         _pipeline?.Dispose(); // stops capture and the game window tracker
         _profile?.Dispose();
