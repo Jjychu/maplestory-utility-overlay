@@ -512,7 +512,6 @@ public sealed class ChargeSettingsView : UserControl
             },
         };
 
-        var glow = new StackPanel();
         var where = Choice(
             [("Tracker icon", (true, false)), (skill.IsBuff ? "Buff icon" : "Quickslot icon", (false, true)), ("Both", (true, true))],
             (alert.GlowTracker, alert.GlowGame), v => (alert.GlowTracker, alert.GlowGame) = v);
@@ -545,18 +544,18 @@ public sealed class ChargeSettingsView : UserControl
         {
             timing.Children.Add(row);
         }
-        if (preview is not null)
-        {
-            timing.Children.Add(new Viewbox { Child = preview, Width = 120, Height = 90, Margin = new Thickness(0, -10, 0, 0) });
-        }
-        var columns = new Grid();
-        columns.ColumnDefinitions.Add(new ColumnDefinition());
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
-        columns.ColumnDefinitions.Add(new ColumnDefinition());
-        Grid.SetColumn(timing, 2);
-        columns.Children.Add(look);
-        columns.Children.Add(timing);
-        glow.Children.Add(columns);
+        // The rows at the top of the column, and the preview in the middle of what is left of it.
+        DockPanel.SetDock(timing, Dock.Top);
+        var right = new DockPanel { Children = { timing } };
+        right.Children.Add(new PreviewSlot { Child = preview });
+        // The two columns are the Glow tab itself, so they stretch to the height the tabs share.
+        var glow = new Grid();
+        glow.ColumnDefinitions.Add(new ColumnDefinition());
+        glow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        glow.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(right, 2);
+        glow.Children.Add(look);
+        glow.Children.Add(right);
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
         // The tabs share one cell and the closed one is hidden, not collapsed: the page is as tall as the taller one

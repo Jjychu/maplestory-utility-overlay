@@ -213,11 +213,12 @@
 <common:SettingRow Label="Strength"><common:SliderBox><common:NumberBox x:Name="SGlowIntensity1" Minimum="0.1" Maximum="1" SmallChange="0.01" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" /></common:SliderBox></common:SettingRow>
 <common:SettingRow Label=""><ContentControl Focusable="False" Loaded="OnColorHostLoaded" /></common:SettingRow>
 </StackPanel>
-<StackPanel Grid.Column="2"><common:SettingHeading Text="Timing and trigger" />
+<DockPanel Grid.Column="2"><StackPanel DockPanel.Dock="Top"><common:SettingHeading Text="Timing and trigger" />
 <common:SettingRow Label="Length"><common:SliderBox><common:NumberBox x:Name="SGlowMilliseconds1" Minimum="100" Maximum="30000" SmallChange="100" DisplayScale="0.001" NumberFormat="0.0" Unit=" s" Label="Length" AutomationProperties.Name="Length" Value="{Binding GlowMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
 <common:SettingRow Label="Fade" ToolTip="How long the glow takes to fade out when you use the skill"><common:SliderBox><common:NumberBox x:Name="SGlowStopFadeMilliseconds1" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
-<Viewbox Width="120" Height="90" HorizontalAlignment="Center" Margin="0,-10,0,0"><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></Viewbox>
 </StackPanel>
+<common:PreviewSlot><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></common:PreviewSlot>
+</DockPanel>
 </Grid>
 </StackPanel>
 <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" Visibility="{Binding Glow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
@@ -230,14 +231,15 @@
 <common:SettingRow Label="Strength"><common:SliderBox><common:NumberBox x:Name="SGlowIntensity2" Minimum="0.1" Maximum="1" SmallChange="0.01" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" /></common:SliderBox></common:SettingRow>
 <common:SettingRow Label=""><ContentControl Focusable="False" Loaded="OnColorHostLoaded" /></common:SettingRow>
 </StackPanel>
-<StackPanel Grid.Column="2"><common:SettingHeading Text="Timing and trigger" />
+<DockPanel Grid.Column="2"><StackPanel DockPanel.Dock="Top"><common:SettingHeading Text="Timing and trigger" />
 <common:SettingRow Label="Max duration" ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case the use wasn't seen)."><common:SliderBox><common:NumberBox x:Name="SGlowMilliseconds2" Minimum="100" Maximum="30000" SmallChange="100" DisplayScale="0.001" NumberFormat="0.0" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
 <common:SettingRow Label="Fade" ToolTip="How long the glow takes to fade out when you use the skill"><common:SliderBox><common:NumberBox x:Name="SGlowStopFadeMilliseconds2" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
 <common:SettingRow Label="When" x:Name="GlowWhenRow"><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Every time" IsChecked="{Binding GlowOnSkipOnly, Converter={StaticResource Not}}" /><RadioButton Style="{DynamicResource Segment}" Content="Skips only" IsChecked="{Binding GlowOnSkipOnly}" ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." /></StackPanel></common:SettingRow>
 <common:SettingRow Label="Early" x:Name="GlowAtReadyRow" Visibility="Collapsed" ToolTip="What the ready glow does if the early warning's glow is still showing when the skill is ready. Using the skill ends them either way."><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Skip" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Skip}" ToolTip="The early one goes on until the ready length is up or the skill is used, and the ready one is not shown" /><RadioButton Style="{DynamicResource Segment}" Content="Replace" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Replace}" ToolTip="The ready one replaces the early one" /><RadioButton Style="{DynamicResource Segment}" Content="Overlap" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Overlap}" ToolTip="The ready one shows over the early one: both are on screen" /></StackPanel></common:SettingRow>
 <common:SettingRow x:Name="GlowResetRow" Label="Can reset mid-cooldown" Visibility="{Binding GlowOnSkipOnly, Converter={StaticResource Visible}}" ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it."><CheckBox Style="{DynamicResource FillBox}" IsChecked="{Binding ResetsMidCooldown}" AutomationProperties.Name="Can reset mid-cooldown" /></common:SettingRow>
-<Viewbox Width="120" Height="90" HorizontalAlignment="Center" Margin="0,-10,0,0"><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></Viewbox>
 </StackPanel>
+<common:PreviewSlot><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></common:PreviewSlot>
+</DockPanel>
 </Grid>
 
 </StackPanel></StackPanel>

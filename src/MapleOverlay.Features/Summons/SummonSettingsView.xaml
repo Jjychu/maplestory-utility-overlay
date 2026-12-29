@@ -178,7 +178,8 @@
                                                 <common:SettingRow Label="Strength"><common:SliderBox><common:NumberBox x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" SmallChange="0.01" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" /></common:SliderBox></common:SettingRow>
                                                 <common:SettingRow><ContentControl Focusable="False" Loaded="OnColorHostLoaded" /></common:SettingRow>
                                             </StackPanel>
-                                            <StackPanel Grid.Column="2">
+                                            <DockPanel Grid.Column="2">
+                                                <StackPanel DockPanel.Dock="Top">
                                                 <common:SettingHeading Text="Timing and trigger" />
                                                 <StackPanel x:Name="StopsRows" Visibility="{Binding GlowWhenReady, Converter={StaticResource Not}, ConverterParameter=Visibility}">
                                                     <common:SettingRow Label="Max duration" ToolTip="The glow stays until you recast the summon, but stops after this long at the latest (in case that wasn't seen). Recasting always ends it."><common:SliderBox><common:NumberBox x:Name="MGlowSeconds1" Minimum="1" Maximum="60" SmallChange="0.1" NumberFormat="0.0" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" /></common:SliderBox></common:SettingRow>
@@ -191,10 +192,11 @@
                                                     <RadioButton Style="{DynamicResource Segment}" Content="Each warning" IsChecked="{Binding GlowWhenReady, Converter={StaticResource Not}}" />
                                                     <RadioButton Style="{DynamicResource Segment}" Content="Off CD" IsChecked="{Binding GlowWhenReady}" ToolTip="Starts when the slot comes off cooldown and lasts until you use it" />
                                                 </StackPanel></common:SettingRow>
-                                                <Viewbox Width="120" Height="90" HorizontalAlignment="Center" Margin="0,-10,0,0">
+                                                </StackPanel>
+                                                <common:PreviewSlot>
                                                     <ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" />
-                                                </Viewbox>
-                                            </StackPanel>
+                                                </common:PreviewSlot>
+                                            </DockPanel>
                                         </Grid>
                                     </StackPanel>
                                 </StackPanel>
