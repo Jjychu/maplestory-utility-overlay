@@ -48,6 +48,12 @@ public static class FightMarkTypes
     /// <summary>A watched skill came off cooldown. Fights saved before 2026-12-29 have none.</summary>
     public const string SkillReady = "skill-ready";
 
+    /// <summary>
+    /// The skill-ready mark right after this one, at the same moment, came of a cooldown that was skipped or reset. In
+    /// fights saved before there was this mark, only a ready within a second of the use tells it.
+    /// </summary>
+    public const string CooldownSkipped = "cooldown-skipped";
+
     /// <summary>The quickslots couldn't be seen from here on for a moment (no id): what was known of ready skills no longer holds.</summary>
     public const string SkillsUnseen = "skills-unseen";
 }

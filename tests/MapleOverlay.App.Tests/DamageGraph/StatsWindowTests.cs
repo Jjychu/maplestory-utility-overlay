@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using TextRange = System.Windows.Documents.TextRange;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -31,7 +30,6 @@ public class StatsWindowTests
     public void The_page_is_drawn(string name, double width) => StaThread.Run(() =>
     {
         var window = Open(name switch { "71-stats-little" => InventedStats.Little(), "74-stats-run" => InventedStats.Run(), _ => InventedStats.Full() });
-        window.ShowComparison(name switch { "71-stats-little" => new Comparison(0, null, [], NeedsBoss: true), "74-stats-run" => new Comparison(0, null, []), _ => InventedStats.Compared() });
         if (width == 760)
         {
             All<Button>(window).Where(b => Name(b).StartsWith("Burst 2,", StringComparison.Ordinal)).ToList().ForEach(Click);
@@ -63,7 +61,6 @@ public class StatsWindowTests
         Assert.StartsWith("Stats: Run without a boss", window.Title);
         Assert.DoesNotContain(Texts(window), t => t.Contains("Recorded on"));
         Assert.Equal(Visibility.Collapsed, ((UIElement)Boss(window).Parent).Visibility);
-        Assert.Equal(Visibility.Collapsed, Group(window, "Boss").Visibility);
         window.Close();
     });
 
@@ -74,8 +71,8 @@ public class StatsWindowTests
 
         Assert.Superset(new HashSet<string>
         {
-            "5.4T/s", "3:57 of doing damage", "4.9T/s", "1,286.4T", "4:46", "2:07 – 2:37, 21%", "52%", "3.1× your normal",
-            "Without Origin", "15% below your best", "Best", "≥ 78.2T", "7 of 10 s", "8.2 s", "1.8 s after ready", "about 2", "none", "69.2%",
+            "5.4T/s", "3:57 of doing damage", "4.9T/s", "1,286.4T", "4:46", "52%", "3.1× your normal",
+            "Without Origin", "15% below your best", "Best", "≥ 78.2T", "7 of 10 s", "8.2 s", "1.8 s after ready", "about 2", "none", "Off cooldown", "From skips", "17",
         }, Texts(window).ToHashSet());
         Assert.Contains("without phase changes", All<Border>(window).Select(b => b.ToolTip).OfType<string>().Single(t => t.Contains("do count in it")));
         window.Close();
@@ -90,10 +87,11 @@ public class StatsWindowTests
         Assert.DoesNotContain("Origin", texts);
         Assert.DoesNotContain("Boss HP lost", texts);
         Assert.DoesNotContain("Average delay", texts);
+        Assert.DoesNotContain("From skips", texts);
         Assert.DoesNotContain("0T", texts);
         Assert.DoesNotContain("Damage during it", texts);
         Assert.Contains("Total damage, at least", texts);
-        Assert.Contains("Delay and missed uses need a fight recorded from now on.", texts);
+        Assert.Contains("Skips, delay and missed uses need a fight recorded from now on.", texts);
         Assert.Contains("No bind was recorded in this fight.", texts);
 
         window.Show(InventedStats.Run());
@@ -115,12 +113,12 @@ public class StatsWindowTests
         Assert.Equal("Shown on the graph", AutomationProperties.GetItemStatus(burst));
         Click(burst);
         Assert.Equal("", AutomationProperties.GetItemStatus(burst));
-        Click(Time(window, "Best 30 seconds, 2:07 – 2:37"));
+        Click(Time(window, "Longest time without damage, 1:38 – 1:46"));
         window.Show(InventedStats.Full());
-        Assert.Equal("Shown on the graph", AutomationProperties.GetItemStatus(Time(window, "Best 30 seconds, 2:07 – 2:37")));
+        Assert.Equal("Shown on the graph", AutomationProperties.GetItemStatus(Time(window, "Longest time without damage, 1:38 – 1:46")));
         window.Show(InventedStats.Little());
 
-        Assert.Equal([new Span(126, 156), null, new Span(127, 157), null], pointed);
+        Assert.Equal([new Span(126, 156), null, new Span(98, 106.2), null], pointed);
         window.Close();
         Assert.Equal(4, pointed.Count);
     });
@@ -177,32 +175,12 @@ public class StatsWindowTests
     });
 
     [Fact]
-    public void The_comparison_comes_later_and_goes_with_its_fight() => StaThread.Run(() =>
+    public void Only_these_groups_are_there() => StaThread.Run(() =>
     {
         var window = Open(InventedStats.Full());
-        Assert.Contains("Reading your other fights…", Texts(window));
 
-        window.ShowComparison(InventedStats.Compared());
-
-        Assert.Contains("Beside 6 other fights of this boss on this character.", Texts(window));
-        Assert.Equal(2, Texts(window).Count(t => t == "Personal best"));
-        var cells = All<TextBlock>(window).Select(t => new TextRange(t.ContentStart, t.ContentEnd).Text).ToList();
-        Assert.Contains("5T/s  +8%", cells);
-        Assert.Contains("1,301T  −1%", cells);
-        Assert.Contains("49%  +3 points", cells);
-        Assert.Contains("52%  same", cells);
-
-        window.Show(InventedStats.Full());
-        Assert.Contains("Personal best", Texts(window));
-        window.Show(InventedStats.Run());
-        Assert.Contains("Reading your other fights…", Texts(window));
-        window.ShowComparison(new Comparison(0, null, []));
-        Assert.Contains("No other run on this character yet.", Texts(window));
-        window.Show(InventedStats.Little());
-        window.ShowComparison(new Comparison(0, null, [], NeedsBoss: true));
-        Assert.Contains("Name the boss above to compare this fight with your others of it.", Texts(window));
-        window.ShowComparison(null);
-        Assert.Contains("Reading your other fights…", Texts(window));
+        Assert.Equal(["Overview", "Burst", "Bind", "Ring of Restraint", "Skills and wasted time"], All<Expander>(window).Select(Name));
+        Assert.DoesNotContain(Texts(window), t => t.StartsWith("Best 30", StringComparison.Ordinal));
         window.Close();
     });
 
@@ -228,17 +206,24 @@ public class StatsWindowTests
 
     [Theory]
     [InlineData(760, 0)]
-    [InlineData(520, 1)]
-    [InlineData(500, 2)]
-    public void Without_room_the_first_seconds_of_a_burst_go_under_it(double width, int folded) => StaThread.Run(() =>
+    [InlineData(520, 2)]
+    [InlineData(500, 3)]
+    public void Without_room_some_columns_go_under_their_row(double width, int folded) => StaThread.Run(() =>
     {
         var window = Open(InventedStats.Full());
-        window.ShowComparison(InventedStats.Compared());
         Arrange(window, new Size(width, 2400));
 
         Assert.Equal(folded, All<StatsTable>(window).Count(t => t.Folded));
         window.Close();
     });
+
+    [Fact]
+    public void Uses_that_are_neither_off_cooldown_nor_from_a_skip_are_told()
+    {
+        Assert.Null(StatsText.Unsplit(new("a", 5, 0, null, null) { OffCooldown = 3, FromSkips = 2 }));
+        Assert.StartsWith("For 2 more uses", StatsText.Unsplit(new("a", 7, 0, null, null) { OffCooldown = 3, FromSkips = 2 }));
+        Assert.Equal("This skill wasn't seen coming ready.", StatsText.Unsplit(new("a", 7, 0, null, null)));
+    }
 
     [Fact]
     public void Numbers_are_written_as_they_are_known()
@@ -247,9 +232,6 @@ public class StatsWindowTests
         Assert.Equal("The damage wasn't read in this fight.", StatsText.Read(0));
         Assert.Equal(("<1%", "0%"), (StatsText.Share(0.001), StatsText.Share(0)));
         Assert.Equal(("–", "", "Best"), (StatsText.AgainstBest(null, false), StatsText.AgainstBest(0, true), StatsText.AgainstBest(0, false)));
-        Assert.Null(StatsText.Change(Figure.Damage, 5, null));
-        Assert.Null(StatsText.Change(Figure.Damage, 5, 0));
-        Assert.Equal(("−1 point", -1), StatsText.Change(Figure.BurstShare, 0.4, 0.41));
     }
 
     private static StatsWindow Open(StatsPage page)

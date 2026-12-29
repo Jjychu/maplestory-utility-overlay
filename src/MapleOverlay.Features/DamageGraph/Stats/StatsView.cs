@@ -15,8 +15,7 @@ internal sealed partial class StatsView : StackPanel
 {
     private readonly ISkillLooks _looks;
     private readonly List<(Button Button, Span Time)> _times = [];
-    private readonly StackPanel _overview = new(), _shares = new(), _bursts = new(), _binds = new(), _ror = new(), _skills = new(), _boss = new(), _compared = new();
-    private readonly Expander _bossGroup;
+    private readonly StackPanel _overview = new(), _shares = new(), _bursts = new(), _binds = new(), _ror = new(), _skills = new();
     private readonly ComboBox _originBox = StatsParts.Choice("Origin skill"), _rorBox = StatsParts.Choice("Ring of Restraint");
     private readonly NumberBox _before = Seconds("Seconds before the burst", 0, StatChoices.MostBefore), _lasts = Seconds("Seconds Ring of Restraint lasts", 1, StatChoices.MostRorSeconds);
     private readonly StackPanel _beforeLine, _lastsLine;
@@ -36,8 +35,6 @@ internal sealed partial class StatsView : StackPanel
         Group("Bind", _binds);
         Group("Ring of Restraint", Choices(Line("Skill or buff", _rorBox), _lastsLine), _ror);
         Group("Skills and wasted time", _skills);
-        _bossGroup = Group("Boss", _boss);
-        Group("Compared with past fights", _compared);
         _originBox.SelectionChanged += (_, _) => Choose(c => c.Origin = Picked(_originBox));
         _rorBox.SelectionChanged += (_, _) => Choose(c => c.Ror = Picked(_rorBox));
         _before.ValueChanged += (_, _) => Choose(c => c.OriginBefore = _before.Value);
@@ -55,7 +52,7 @@ internal sealed partial class StatsView : StackPanel
     {
         (_page, _choices) = (page, Copy(page.Choices));
         _times.Clear();
-        foreach (var part in new[] { _overview, _shares, _bursts, _binds, _ror, _skills, _boss })
+        foreach (var part in new[] { _overview, _shares, _bursts, _binds, _ror, _skills })
         {
             part.Children.Clear();
         }
@@ -66,11 +63,6 @@ internal sealed partial class StatsView : StackPanel
         FillBinds(page);
         FillRor(page);
         FillSkills(page);
-        FillBoss(page);
-        if (another)
-        {
-            ShowComparison(null);
-        }
         if (_on is { } on && (another || !_times.Exists(t => t.Time == on)))
         {
             LetGo();
@@ -112,7 +104,7 @@ internal sealed partial class StatsView : StackPanel
         var button = new Button
         {
             Content = content ?? new TextBlock { Text = StatsText.Between(time), FontSize = 12 }, Padding = new Thickness(6, 1, 6, 1),
-            Cursor = Cursors.Hand, ToolTip = "Show on the graph", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand, ToolTip = "Show on the graph, and in the recording while it is open", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(button, $"{what}, {StatsText.Between(time)}");
         button.MouseEnter += (_, _) => button.SetResourceReference(Control.ForegroundProperty, "Theme.Accent");
@@ -171,7 +163,7 @@ internal sealed partial class StatsView : StackPanel
     private static StatChoices Copy(StatChoices from) =>
         new() { Origin = from.Origin, OriginBefore = from.OriginBefore, Ror = from.Ror, RorSeconds = from.RorSeconds };
 
-    private Expander Group(string name, params UIElement[] parts)
+    private void Group(string name, params UIElement[] parts)
     {
         var body = new StackPanel();
         foreach (var part in parts)
@@ -182,7 +174,6 @@ internal sealed partial class StatsView : StackPanel
         group.SetResourceReference(StyleProperty, "CompactSection");
         AutomationProperties.SetName(group, name);
         Children.Add(group);
-        return group;
     }
 
     private static NumberBox Seconds(string label, double least, double most)

@@ -1105,8 +1105,9 @@ public class FightGraphWindowTests
         Assert.Contains(stats.Page!.SkillIds, id => id == "skill-notifier-1");
         Assert.NotNull(stats.Page!.Stats.ActiveDps);
 
-        Press(All<Button>(stats).Single(b => Name(b).StartsWith("Best 30 seconds,", StringComparison.Ordinal)));
-        Assert.Equal(30, pane.View.Marked!.Value.Seconds, 6);
+        Press(All<Button>(stats).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal)));
+        Assert.Equal(stats.Page!.Stats.Bursts[0].Time, pane.View.Marked);
+        Assert.Null(pane.Recording.Shown); // a time doesn't open a recording
         Choose(stats.BossMenu(), "Zakum");
         Assert.Equal("Zakum", store["2"]!.Boss);
         Assert.Equal("Zakum", stats.Page!.Fight.Boss);
@@ -1140,6 +1141,40 @@ public class FightGraphWindowTests
 
         Choose(pane.Recording.Menu("1", store["1"]!), "Remove the recording's link");
         Assert.Equal((null, null), (store["1"]!.Recording, pane.Recording.Shown));
+    });
+
+    [Fact]
+    public void A_time_in_stats_is_gone_to_in_the_open_recording() => StaThread.Run(() =>
+    {
+        var video = Path.GetTempFileName(); // empty: the test says when it is open
+        try
+        {
+            var store = new Store { ["1"] = InventedFights.ThreePhases() with { Recording = video, RecordingStart = 100 } };
+            var window = Open(store, new(), _ => { });
+            Arrange(window);
+            var pane = window.Pane;
+            pane.Recording.Watch("1", store["1"]!, 0);
+            var player = pane.Recording.Shown!;
+            player.Opened(6000);
+            pane.ShowStats(true);
+            var burst = pane.StatsShown!.Page!.Stats.Bursts[0].Time;
+            var time = All<Button>(pane.StatsShown).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal));
+
+            Press(time);
+            Assert.Equal(100 + burst.From, player.VideoSeconds, 6);
+            Assert.Equal(burst.From, pane.View.Playing!.Value, 6);
+
+            player.GoTo(burst.To);
+            Press(time); // let go: the recording stays where it is
+            Assert.Null(pane.View.Marked);
+            Assert.Equal(100 + burst.To, player.VideoSeconds, 6);
+            pane.Leave();
+            window.Close();
+        }
+        finally
+        {
+            File.Delete(video);
+        }
     });
 
     [Fact]

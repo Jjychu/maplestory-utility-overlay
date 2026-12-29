@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Markup;
 using System.Windows.Media;
 
@@ -59,20 +58,6 @@ internal static class StatsParts
 
     public static TextBlock[] Heads(params string[] heads) =>
         [.. heads.Select((h, i) => i == 0 ? Text(h, "Theme.Muted") : Cell(h, brush: "Theme.Muted"))];
-
-    /// <summary>A number with another one's difference to it, green above and red below.</summary>
-    public static TextBlock WithChange(string value, (string Text, int Sign)? change)
-    {
-        var cell = Cell("");
-        cell.Inlines.Add(new Run(value));
-        if (change is { } c)
-        {
-            var run = new Run("  " + c.Text);
-            run.SetResourceReference(TextElement.ForegroundProperty, c.Sign switch { > 0 => "Theme.Ok", < 0 => "Theme.DangerText", _ => "Theme.Muted" });
-            cell.Inlines.Add(run);
-        }
-        return cell;
-    }
 
     /// <summary>A number with what it is above it, and perhaps something about it below.</summary>
     public static StackPanel Fact(string caption, string value, string? below = null, double size = 16, string? tip = null) =>

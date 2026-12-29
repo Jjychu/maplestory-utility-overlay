@@ -9,44 +9,6 @@ namespace MapleOverlay.Features.DamageGraph.Stats;
 /// <summary>What stands in each group.</summary>
 internal sealed partial class StatsView
 {
-    /// <summary>The numbers of the fight before, the average and the best, and what this one is beside them.</summary>
-    /// <param name="comparison">Null while it is being worked out.</param>
-    public void ShowComparison(Comparison? comparison)
-    {
-        _compared.Children.Clear();
-        if (_page is null)
-        {
-            return;
-        }
-        var about = Note(StatsText.About(comparison, _page.Fight.Kind));
-        about.Margin = new Thickness(0, 0, 0, 4);
-        _compared.Children.Add(about);
-        if (comparison is not { NeedsBoss: false, Others: > 0, Figures.Count: > 0 })
-        {
-            return;
-        }
-        var table = Table();
-        table.Add(Heads("", "This fight", "Last fight", "Average", "Best"));
-        foreach (var f in comparison.Figures)
-        {
-            var name = new StackPanel { Children = { Text(StatsText.Name(f.Figure)) }, VerticalAlignment = VerticalAlignment.Center };
-            if (f.IsBest)
-            {
-                name.Children.Add(Badge("Personal best"));
-            }
-            var now = Cell(StatsText.Write(f.Figure, f.Now));
-            now.FontWeight = FontWeights.SemiBold;
-            table.Add(
-                [
-                    name, now,
-                    WithChange(StatsText.Write(f.Figure, f.Last), StatsText.Change(f.Figure, f.Now, f.Last)),
-                    WithChange(StatsText.Write(f.Figure, f.Average), StatsText.Change(f.Figure, f.Now, f.Average)),
-                    Cell(StatsText.Write(f.Figure, f.Best)),
-                ]);
-        }
-        _compared.Children.Add(table);
-    }
-
     private void FillOverview(StatsPage page)
     {
         var stats = page.Stats;
@@ -57,20 +19,6 @@ internal sealed partial class StatsView
         var total = Tile(Fact(stats.Damage?.Certainty switch { Certainty.AtLeast => "Total damage, at least", Certainty.AtMost => "Total damage, at most", _ => "Total damage" },
             StatsText.Damage(stats.Damage?.Value), size: 20), StatsText.WhyInexact(stats.Damage));
         var length = Tile(Fact("Fight length", GraphText.Time(stats.Length), size: 20), null);
-        FrameworkElement best;
-        if (stats.Best30 is { } b)
-        {
-            var fact = Fact("Best 30 seconds", StatsText.Short(b.Damage, GraphText.Damage), StatsText.Between(b.Time) + (b.Share is null ? "" : $", {StatsText.Short(b.Share, StatsText.Share)}"), size: 20);
-            fact.Margin = default;
-            var button = TimeButton(b.Time, "Best 30 seconds", fact);
-            (button.Padding, button.HorizontalAlignment, button.VerticalAlignment, button.HorizontalContentAlignment) =
-                (new Thickness(11, 7, 11, 7), HorizontalAlignment.Stretch, VerticalAlignment.Stretch, HorizontalAlignment.Left);
-            best = button;
-        }
-        else
-        {
-            best = Tile(Fact("Best 30 seconds", StatsText.Unknown, size: 20), null);
-        }
         var tiles = new Grid
         {
             Margin = new Thickness(0, 0, -6, 0),
@@ -78,7 +26,8 @@ internal sealed partial class StatsView
             RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto } },
         };
         Grid.SetRowSpan(active, 2);
-        foreach (var (tile, row, column) in new[] { (active, 0, 0), (average, 0, 1), (total, 0, 2), (length, 1, 1), (best, 1, 2) })
+        Grid.SetColumnSpan(length, 2);
+        foreach (var (tile, row, column) in new[] { (active, 0, 0), (average, 0, 1), (total, 0, 2), (length, 1, 1) })
         {
             tile.Margin = new Thickness(0, 0, 6, 6);
             Grid.SetRow(tile, row);
@@ -249,23 +198,27 @@ internal sealed partial class StatsView
 
         if (stats.Skills.Count > 0)
         {
-            var table = Table();
-            table.Add(Heads(["Skill", "Uses", "In burst", .. stats.HasReadyTimes ? ["Average delay", "Missed uses"] : Array.Empty<string>()]));
+            var table = stats.HasReadyTimes ? Table(2, 3) : Table();
+            table.Add(Heads(["Skill", "Uses", .. stats.HasReadyTimes ? ["Off cooldown", "From skips"] : Array.Empty<string>(), "In burst", .. stats.HasReadyTimes ? ["Average delay", "Missed uses"] : Array.Empty<string>()]));
             foreach (var skill in stats.Skills)
             {
                 table.Add(
                     [
-                        Named(skill.Id), Cell($"{skill.Uses}"), Cell($"{skill.InBurst}"),
+                        Named(skill.Id), Cell($"{skill.Uses}"),
+                        .. stats.HasReadyTimes
+                            ? [Cell(StatsText.Count(skill.OffCooldown), StatsText.Unsplit(skill)), Cell(StatsText.Count(skill.FromSkips), StatsText.Unsplit(skill))]
+                            : Array.Empty<FrameworkElement>(),
+                        Cell($"{skill.InBurst}"),
                         .. stats.HasReadyTimes
                             ? [Cell(skill.Delay is { } d ? $"{StatsText.Seconds(d)} after ready" : StatsText.Unknown), Cell(StatsText.Missed(skill.Missed))]
                             : Array.Empty<FrameworkElement>(),
-                    ]);
+                    ], stats.HasReadyTimes && skill.OffCooldown is not null ? Split(skill) : null);
             }
             table.Margin = new Thickness(0, 8, 0, 0);
             _skills.Children.Add(table);
             _skills.Children.Add(Note(stats.HasReadyTimes
-                ? "Holding a skill for a burst also counts as delay."
-                : "Delay and missed uses need a fight recorded from now on."));
+                ? "Off cooldown: used after the cooldown ran out. From skips: used after it was skipped or reset. Holding a skill for a burst also counts as delay."
+                : "Skips, delay and missed uses need a fight recorded from now on."));
         }
         if (stats.Buffs.Count > 0)
         {
@@ -284,17 +237,6 @@ internal sealed partial class StatsView
             }
             table.Margin = new Thickness(0, 14, 0, 0);
             _skills.Children.Add(table);
-        }
-    }
-
-    private void FillBoss(StatsPage page)
-    {
-        var stats = page.Stats;
-        _bossGroup.Visibility = page.Fight.BossHp.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _boss.Children.Add(Fact("HP lost per minute", StatsText.Short(stats.HpPerMinute, GraphText.Percent), tip: StatsText.WhyInexact(stats.HpPerMinute)));
-        if (stats.Bursts.Any(b => b.HpLost is not null))
-        {
-            _boss.Children.Add(Text("The HP lost in each burst is in the list of bursts above.", "Theme.Muted"));
         }
     }
 
@@ -319,6 +261,14 @@ internal sealed partial class StatsView
         return under;
     }
 
+    // The two kinds of uses in a line under a row whose columns gave way.
+    private static TextBlock Split(SkillStats skill)
+    {
+        var split = Note($"{skill.OffCooldown} off cooldown, {skill.FromSkips} from skips");
+        (split.Margin, split.ToolTip) = (new Thickness(28, 0, 0, 2), StatsText.Unsplit(skill)); // under the name
+        return split;
+    }
+
     private DockPanel Named(string id) => StatsParts.Named(_looks.Name(id, _page!.Fight), _looks.Picture(id));
 
     private static TextBlock Of(Amount? amount, bool share = false) =>
@@ -333,13 +283,5 @@ internal sealed partial class StatsView
         var tile = new Border { Child = fact, ToolTip = tip, Padding = new Thickness(12, 8, 12, 8), CornerRadius = new CornerRadius(6) };
         tile.SetResourceReference(Border.BackgroundProperty, "Theme.Panel");
         return tile;
-    }
-
-    private static Border Badge(string text)
-    {
-        var badge = new Border { Child = Text(text, size: 11), Padding = new Thickness(5, 0, 5, 1), Margin = new Thickness(0, 2, 0, 1), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left };
-        badge.SetResourceReference(Border.BackgroundProperty, "Theme.AccentSoft");
-        badge.SetResourceReference(Border.BorderBrushProperty, "Theme.AccentLine");
-        return badge;
     }
 }

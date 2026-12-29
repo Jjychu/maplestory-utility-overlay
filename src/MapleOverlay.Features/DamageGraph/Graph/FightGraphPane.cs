@@ -250,7 +250,7 @@ internal sealed partial class FightGraphPane : UserControl
         Redraw();
         _show.Show(_graph);
         ShowPart();
-        FillStats(compare: true);
+        FillStats();
         Captioned?.Invoke();
     }
 
@@ -267,7 +267,6 @@ internal sealed partial class FightGraphPane : UserControl
     internal void Reread(string name)
     {
         _lines.Remove(name);
-        _browser.Figures.Forget(name);
         _browser.Refresh();
         (_older.IsEnabled, _newer.IsEnabled) = (_browser.HasOlder, _browser.HasNewer);
         if (name == _browser.Name && _browser.Read(name) is { } fight)
@@ -276,7 +275,7 @@ internal sealed partial class FightGraphPane : UserControl
             ShowTitle(fight);
             Captioned?.Invoke();
         }
-        FillStats(compare: true);
+        FillStats();
     }
 
     /// <summary>The window "Show and colours" is in, if it has one of its own now.</summary>
@@ -480,8 +479,7 @@ internal sealed partial class FightGraphPane : UserControl
 
     private void Redraw()
     {
-        var otherBursts = _graph!.Define(Rules);
-        if (otherBursts)
+        if (_graph!.Define(Rules))
         {
             _stats = null;
         }
@@ -492,7 +490,7 @@ internal sealed partial class FightGraphPane : UserControl
         ShowQuick(_graph!);
         ShowPart();
         _table.Show(_graph!, Colors);
-        FillStats(compare: otherBursts);
+        FillStats();
     }
 
     /// <summary>Sets the scroll bar to the part of the fight that is shown; it is there only while zoomed in.</summary>

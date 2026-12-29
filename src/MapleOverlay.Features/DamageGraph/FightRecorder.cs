@@ -240,6 +240,10 @@ public sealed class FightRecorder(
         }
         if (!evt.Missed && countsUse?.Invoke(evt.SkillId) != false)
         {
+            if (evt.Skipped)
+            {
+                Mark(evt.Timestamp, FightMarkTypes.CooldownSkipped, evt.SkillId);
+            }
             Mark(evt.Timestamp, FightMarkTypes.SkillReady, evt.SkillId);
         }
     }

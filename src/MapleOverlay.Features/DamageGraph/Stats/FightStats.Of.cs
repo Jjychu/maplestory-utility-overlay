@@ -5,8 +5,6 @@ namespace MapleOverlay.Features.DamageGraph.Stats;
 /// <summary>Works the numbers out from a fight's readings.</summary>
 internal sealed partial record FightStats
 {
-    private const double BestSeconds = 30;
-
     /// <summary>A stretch that is shorter than it should be by no more than this isn't cut short.</summary>
     private const double Tolerance = 0.05;
 
@@ -36,7 +34,6 @@ internal sealed partial record FightStats
             Dps = lengthOfPhases > 0 ? whole.Damage?.Value / lengthOfPhases : null,
             ActiveDps = Rate(total, active),
             ActiveSeconds = active.Sum(a => a.Seconds),
-            Best30 = BestOf(graph),
             BurstShare = ShareIn(BurstKind.Burst),
             MiniBurstShare = ShareIn(BurstKind.MiniBurst),
             UnknownShare = graph.Bursts.Any(b => b.Kind == BurstKind.Unknown) ? ShareIn(BurstKind.Unknown) : null,
@@ -61,7 +58,6 @@ internal sealed partial record FightStats
                 var up = Without(b.Bars, transitions).Sum(s => s.Seconds);
                 return new BuffStats(b.Id!, up, lengthOfPhases > 0 ? up / lengthOfPhases : 0);
             })],
-            HpPerMinute = whole.HpLost is { } lost && lengthOfPhases > 0 ? lost with { Value = lost.Value * 60 / lengthOfPhases } : null,
         };
 
         IEnumerable<Span> TimesOf(BurstKind kind) => graph.Bursts.Where(b => b.Kind == kind).Select(b => b.Time);
@@ -90,26 +86,6 @@ internal sealed partial record FightStats
         return list.Exists(p => p is not null)
             ? new Amount(list.Sum(p => p?.Value ?? 0), list.TrueForAll(p => p is { Certainty: Certainty.Exact }) ? Certainty.Exact : Certainty.AtLeast)
             : null;
-    }
-
-    /// <summary>
-    /// The total runs straight from one reading to the next, so the best stretch is one that starts or ends at a reading. One
-    /// that starts or ends in a gap isn't looked at: how much was done in it isn't known.
-    /// </summary>
-    private static DamageStretch? BestOf(FightGraph graph)
-    {
-        var (total, length) = (graph.Total, graph.Fight.Seconds);
-        var starts = total.Runs.SelectMany(r => r).SelectMany(p => new[] { p.Seconds, p.Seconds - BestSeconds }).Append(0).Append(length - BestSeconds);
-        var (best, most) = ((Span?)null, double.MinValue);
-        foreach (var from in starts.Where(f => f >= 0 && f + BestSeconds <= length).Order())
-        {
-            var time = new Span(from, from + BestSeconds);
-            if (total.At(time.From) is not null && total.At(time.To) is not null && TableRow.DamageIn(total, time) is { } damage && damage.Value > most)
-            {
-                (best, most) = (time, damage.Value);
-            }
-        }
-        return best is { } found ? Stretch(graph, found) : null;
     }
 
     private static List<BurstStats> BurstsOf(FightGraph graph, StatChoices choices)
@@ -186,26 +162,38 @@ internal sealed partial record FightStats
         return [.. graph.SkillIds.Select(id =>
         {
             var uses = graph.Uses.Where(u => u.Id == id).ToList();
-            var (delay, missed) = WaitsOf(id, marks, graph.Hp.Transitions, graph.Fight.Seconds);
-            return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds))), delay, missed);
+            var (delay, missed, ran, skipped) = WaitsOf(id, marks, graph.Hp.Transitions, graph.Fight.Seconds);
+            return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds))), delay, missed) { OffCooldown = ran, FromSkips = skipped };
         })];
     }
 
-    /// <summary>How long a skill stood ready before it was used, and how many uses would have fitted in all the time it stood ready.</summary>
-    private static (double? Delay, int? Missed) WaitsOf(string id, List<FightMark> marks, IReadOnlyList<Span> transitions, double length)
+    /// <summary>
+    /// How long a skill stood ready before it was used, how many uses would have fitted in all the time it stood ready, and
+    /// how many uses came after a cooldown that ran out and after one that was skipped.
+    /// </summary>
+    private static (double? Delay, int? Missed, int? Ran, int? Skipped) WaitsOf(string id, List<FightMark> marks, IReadOnlyList<Span> transitions, double length)
     {
         const double Skipped = 1; // ready sooner than this after a use: that use had no cooldown
         var (delays, cooldowns) = (new List<double>(), new List<double>());
         double? ready = null, used = null; // the last mark of the skill, if nothing was unseen since
+        var (ran, skips, seenReady) = (0, 0, false);
+        bool? skipped = false; // how it came ready, null if that wasn't seen; before its first use it just was
+        double? skippedAt = null;
         foreach (var mark in marks)
         {
             if (mark.Type == FightMarkTypes.SkillsUnseen)
             {
-                (ready, used) = (null, null);
+                (ready, used, skipped) = (null, null, null);
+            }
+            else if (mark.Id == id && mark.Type == FightMarkTypes.CooldownSkipped)
+            {
+                skippedAt = mark.Seconds;
             }
             else if (mark.Id == id && mark.Type == FightMarkTypes.SkillReady)
             {
-                if (used is { } last && mark.Seconds - last >= Skipped)
+                skipped = skippedAt == mark.Seconds || mark.Seconds - used < Skipped;
+                seenReady = true;
+                if (used is { } last && skipped == false)
                 {
                     cooldowns.Add(mark.Seconds - last);
                 }
@@ -217,18 +205,20 @@ internal sealed partial record FightStats
                 {
                     delays.Add(Standing(since, mark.Seconds));
                 }
-                (ready, used) = (null, mark.Seconds);
+                ran += skipped == false ? 1 : 0;
+                skips += skipped == true ? 1 : 0;
+                (ready, used, skipped) = (null, mark.Seconds, null);
             }
         }
         double? delay = delays.Count > 0 ? delays.Average() : null;
         if (cooldowns.Count == 0 || (delays.Count == 0 && ready is null))
         {
-            return (delay, null);
+            return (delay, null, seenReady ? ran : null, seenReady ? skips : null);
         }
         cooldowns.Sort();
         var cooldown = (cooldowns[(cooldowns.Count - 1) / 2] + cooldowns[cooldowns.Count / 2]) / 2;
         var standing = delays.Sum() + (ready is { } open ? Standing(open, length) : 0);
-        return (delay, (int)Math.Floor((standing / cooldown) + 1e-9)); // the sums may be a hair below a whole number
+        return (delay, (int)Math.Floor((standing / cooldown) + 1e-9), ran, skips); // the sums may be a hair below a whole number
 
         double Standing(double from, double to) => to - from - transitions.Sum(t => t.Overlap(new Span(from, to)));
     }

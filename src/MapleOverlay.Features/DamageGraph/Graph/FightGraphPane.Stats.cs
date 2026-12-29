@@ -7,8 +7,6 @@ internal sealed partial class FightGraphPane
 {
     private StatsWindow? _statsWindow;
     private (FightGraph Of, StatChoices Choices, FightStats Stats)? _stats;
-    private Comparison? _comparison;
-    private CancellationTokenSource? _comparing;
 
     internal StatsWindow? StatsShown => _statsWindow;
 
@@ -25,21 +23,27 @@ internal sealed partial class FightGraphPane
             return;
         }
         var window = _statsWindow = new StatsWindow(_looks);
-        window.Pointed += time => View.Marked = time;
+        window.Pointed += time =>
+        {
+            View.Marked = time;
+            if (time is { } stretch)
+            {
+                Recording.GoTo(stretch.From);
+            }
+        };
         window.ChoicesChanged += choices =>
         {
             _options.Stats[RowsOf] = choices;
             _save(_options);
-            FillStats(compare: false);
+            FillStats();
         };
         window.BossNamed += boss => Keep(_browser.Name!, "name the boss", () => _browser.Store.SetBoss(_browser.Name!, boss));
         window.Closed += (_, _) =>
         {
             _statsWindow = null;
-            _comparing?.Cancel();
             View.Marked = null;
         };
-        FillStats(compare: true);
+        FillStats();
         if (IsVisible && System.Windows.Window.GetWindow(this) is { } own)
         {
             window.Owner = own; // closes with the graph
@@ -63,8 +67,7 @@ internal sealed partial class FightGraphPane
         return true;
     }
 
-    /// <param name="compare">Also looks at the other fights anew.</param>
-    private void FillStats(bool compare)
+    private void FillStats()
     {
         if (_statsWindow is not { } window || _graph is null || _browser.Current is not { } fight)
         {
@@ -76,40 +79,6 @@ internal sealed partial class FightGraphPane
             _stats = known = (_graph, choices, FightStats.Of(_graph, choices));
         }
         window.Show(new StatsPage(fight, CharacterOf(fight), known.Stats, choices, _graph.SkillIds, [.. _graph.Bars.Select(b => b.Id).OfType<string>()], Colors, _options.BossNames));
-        if (!compare)
-        {
-            window.ShowComparison(_comparison);
-            return;
-        }
-        _comparing?.Cancel();
-        var stop = _comparing = new CancellationTokenSource();
-        _comparison = null;
-        window.ShowComparison(null);
-        Compare(_browser.Name!, stop);
-    }
-
-    // Reads the other fights, which can take a moment, without holding up the window.
-    private async void Compare(string name, CancellationTokenSource stop)
-    {
-        var (store, figures) = (_browser.Store, _browser.Figures);
-        var (rules, active) = (new Dictionary<string, BurstRules>(_options.Bursts), _character); // as they are now
-        try
-        {
-            var found = await Task.Run(() => PastFights.Compare(store, name, figures, stop.Token, who => rules.GetValueOrDefault(who ?? active) ?? BurstRules.Usual), stop.Token);
-            if (!stop.IsCancellationRequested)
-            {
-                _comparison = found;
-                _statsWindow?.ShowComparison(found);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Another fight is shown by now, or the window was closed.
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            System.Diagnostics.Trace.TraceWarning($"Couldn't compare the fights: {ex.Message}");
-        }
     }
 
     // Until the player chooses: the ones that are called so. Kept as long as the fight is shown, so that nothing is worked out twice.

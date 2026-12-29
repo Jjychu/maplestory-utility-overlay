@@ -13,7 +13,6 @@ internal static class InventedStats
     public static StatsPage Full() => Page(InventedFights.ThreePhases() with { Names = Names, Boss = "Pink Bean" }, new FightStats
     {
         Length = 286, ReadShare = 0.96, Damage = Exact(1286.4 * Trillion), Dps = 4.9 * Trillion, ActiveDps = 5.42 * Trillion, ActiveSeconds = 237,
-        Best30 = new DamageStretch(new Span(127, 157), Exact(274.6 * Trillion), Exact(0.213)),
         BurstShare = Exact(0.524), MiniBurstShare = Exact(0.142), UnknownShare = Exact(0.061), OutsideShare = Exact(0.273),
         BurstDps = 8.6 * Trillion, MiniBurstDps = 5.1 * Trillion, NormalDps = 2.8 * Trillion,
         Bursts =
@@ -47,11 +46,10 @@ internal static class InventedStats
         HasReadyTimes = true,
         Skills =
         [
-            new("skill-notifier-1", 24, 11, 0.6, 0), new("skill-notifier-2", 13, 6, 1.8, 1),
-            new("skill-notifier-4", 8, 3, 6.2, 2), new("charge-3", 10, 4, 2.4, 1), new("skill-notifier-33", 4, 2, null, null),
+            new("skill-notifier-1", 24, 11, 0.6, 0) { OffCooldown = 17, FromSkips = 7 }, new("skill-notifier-2", 13, 6, 1.8, 1) { OffCooldown = 9, FromSkips = 3 },
+            new("skill-notifier-4", 8, 3, 6.2, 2) { OffCooldown = 8, FromSkips = 0 }, new("charge-3", 10, 4, 2.4, 1) { OffCooldown = 10, FromSkips = 0 }, new("skill-notifier-33", 4, 2, null, null),
         ],
         Buffs = [new("fatal", 95, 0.365), new("charge-1", 90, 0.346), new("summon-janus", 180, 0.692)],
-        HpPerMinute = Exact(69.2),
     }, new StatChoices { Origin = "skill-notifier-33", OriginBefore = 3, Ror = "charge-3" });
 
     /// <summary>An older boss fight of which little was read, with nothing chosen.</summary>
@@ -70,16 +68,6 @@ internal static class InventedStats
     {
         Length = 120, ReadShare = 1, Damage = Exact(320 * Trillion), Dps = 2.7 * Trillion, ActiveDps = 2.7 * Trillion, ActiveSeconds = 120, OutsideShare = Exact(1),
     }, new StatChoices { Ror = "charge-3" }) with { CharacterName = null };
-
-    /// <summary>Beside six others: better than all of them in one number, worse than the last in another.</summary>
-    public static Comparison Compared() => new(6, "before",
-    [
-        new(Figure.ActiveDps, 5.42 * Trillion, 5.02 * Trillion, 4.8 * Trillion, 5.3 * Trillion, true),
-        new(Figure.Damage, 1286.4 * Trillion, 1301 * Trillion, 1243 * Trillion, 1322 * Trillion, false),
-        new(Figure.Best30, 274.6 * Trillion, 268 * Trillion, 251 * Trillion, 270.2 * Trillion, true),
-        new(Figure.AverageBurst, 224.7 * Trillion, 236 * Trillion, 220 * Trillion, 248 * Trillion, false),
-        new(Figure.BurstShare, 0.524, 0.49, 0.524, 0.58, false),
-    ]);
 
     private static IReadOnlyDictionary<string, string> Names { get; } = new Dictionary<string, string>
     {

@@ -69,56 +69,21 @@ internal static class StatsText
     public static string InBurst(DamageStretch stretch) =>
         string.Create(Inv, $"{Math.Min(stretch.InBurst, stretch.Time.Seconds):0} of {stretch.Time.Seconds:0} s");
 
+    public static string Count(int? count) => count is { } c ? $"{c}" : Unknown;
+
+    /// <summary>Why the uses off cooldown and from skips aren't all uses; null where they are.</summary>
+    public static string? Unsplit(SkillStats skill) => (skill.Uses - skill.OffCooldown - skill.FromSkips) switch
+    {
+        null => "This skill wasn't seen coming ready.",
+        1 => "For 1 more use it wasn't seen how the skill came ready.",
+        > 1 and var more => $"For {more} more uses it wasn't seen how the skill came ready.",
+        _ => null,
+    };
+
     public static string Missed(int? missed) => missed switch
     {
         null => Unknown,
         0 => "none",
         { } m => $"about {m}",
     };
-
-    public static string Name(Figure figure) => figure switch
-    {
-        Figure.ActiveDps => "Active DPS",
-        Figure.Damage => "Total damage",
-        Figure.Best30 => "Best 30 seconds",
-        Figure.AverageBurst => "Average burst",
-        _ => "Damage in burst",
-    };
-
-    public static string Write(Figure figure, double? value) => value is not { } v ? Unknown : figure switch
-    {
-        Figure.ActiveDps => GraphText.Rate(v),
-        Figure.BurstShare => Share(v),
-        _ => GraphText.Damage(v),
-    };
-
-    /// <summary>
-    /// How far this fight is above (1) or below (-1) another: "+8%", or "+3 points" for a share, as a percentage of a
-    /// percentage misleads. Null without the other.
-    /// </summary>
-    public static (string Text, int Sign)? Change(Figure figure, double now, double? before)
-    {
-        if (before is not { } b || (figure != Figure.BurstShare && b <= 0))
-        {
-            return null;
-        }
-        var change = (int)Math.Round((figure == Figure.BurstShare ? now - b : (now - b) / b) * 100);
-        var unit = figure != Figure.BurstShare ? "%" : Math.Abs(change) == 1 ? " point" : " points";
-        return change == 0 ? ("same", 0) : ($"{(change > 0 ? "+" : "−")}{Math.Abs(change)}{unit}", Math.Sign(change));
-    }
-
-    /// <summary>Why there is nothing to compare, or beside how many others the fight is.</summary>
-    public static string About(Comparison? comparison, FightKind kind)
-    {
-        var (one, more) = kind == FightKind.Boss ? ("fight of this boss", "fights of this boss") : ("run", "runs");
-        return comparison switch
-        {
-            null => "Reading your other fights…",
-            { NeedsBoss: true } => "Name the boss above to compare this fight with your others of it.",
-            { Others: 0 } => $"No other {one} on this character yet.",
-            { Figures.Count: 0 } => "There is nothing to compare: the damage wasn't read.",
-            { Others: 1 } => $"Beside 1 other {one} on this character.",
-            _ => $"Beside {comparison.Others} other {more} on this character.",
-        };
-    }
 }

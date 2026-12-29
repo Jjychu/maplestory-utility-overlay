@@ -1,6 +1,5 @@
 using System.Windows;
 using MapleOverlay.Features.DamageGraph.Graph;
-using MapleOverlay.Features.DamageGraph.Stats;
 
 namespace MapleOverlay.Features.DamageGraph;
 
@@ -8,7 +7,6 @@ namespace MapleOverlay.Features.DamageGraph;
 public sealed partial class DamageGraphModule
 {
     private readonly List<FightGraphWindow> _windows = []; // the one last in front is the last
-    private readonly FightFiguresCache _figures = new();
     private SavedFightsWindow? _fightsWindow;
 
     /// <summary>Puts a window on the screen; tests leave it off.</summary>
@@ -19,7 +17,7 @@ public sealed partial class DamageGraphModule
     /// <summary>Opens a graph window at the newest saved fight.</summary>
     public void OpenGraph()
     {
-        var browser = new FightBrowser(_store, _figures);
+        var browser = new FightBrowser(_store);
         if (browser.Newest())
         {
             OpenGraphs([browser.Name!], GraphPlace.OwnWindows);
@@ -49,7 +47,7 @@ public sealed partial class DamageGraphModule
 
     private FightGraphWindow? NewWindow(string name)
     {
-        var browser = new FightBrowser(_store, _figures);
+        var browser = new FightBrowser(_store);
         if (!browser.Go(name))
         {
             return null;
@@ -125,7 +123,6 @@ public sealed partial class DamageGraphModule
         {
             SaveOptions(options);
         }
-        _figures.Forget(name);
         _windows.ForEach(w => w.Reread(name));
         FightSaved?.Invoke(this, EventArgs.Empty);
     }

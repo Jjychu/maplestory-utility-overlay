@@ -76,7 +76,6 @@ public class FightStatsTests
         Assert.Equal((Exact(0), Exact(0), null, Exact(1)), (stats.BurstShare, stats.MiniBurstShare, stats.UnknownShare, stats.OutsideShare));
         Assert.Null(stats.BurstDps);
         Assert.Null(stats.MiniBurstDps);
-        Assert.Null(stats.HpPerMinute);
         Assert.Empty(stats.NoDamage);
         Assert.Empty(stats.Groups);
     }
@@ -87,7 +86,7 @@ public class FightStatsTests
         var stats = Stats(Graph(60, null, null, [Use(5, Burst), .. Bind(10, 20)]));
 
         Assert.Equal((0d, 0d), (stats.ReadShare, stats.ActiveSeconds));
-        Assert.Equal((null, null, null, null), (stats.Damage, stats.Dps, stats.ActiveDps, stats.Best30));
+        Assert.Equal((null, null, null), (stats.Damage, stats.Dps, stats.ActiveDps));
         Assert.Equal((null, null, null), (stats.BurstShare, stats.MiniBurstShare, stats.OutsideShare));
         Assert.Equal((null, null, 10d), (stats.BindDamage, stats.BindShare, stats.BindSeconds));
         Assert.Null(Assert.Single(stats.Bursts).BelowBest);
@@ -151,43 +150,7 @@ public class FightStatsTests
         var before = Stats(graph);
         graph.Pick(0, false);
 
-        Assert.Equal((before.Damage, before.ActiveDps, before.Best30), (Stats(graph).Damage, Stats(graph).ActiveDps, Stats(graph).Best30));
-    }
-
-    // Best 30 seconds
-
-    [Fact]
-    public void The_best_thirty_seconds_are_found_wherever_they_begin()
-    {
-        var stats = Stats(Graph(100, Damage((37, 10), (67, 50), (100, 10)), null, Use(50, Burst)));
-
-        Assert.Equal((new Span(37, 67), Exact(1500)), (stats.Best30!.Time, stats.Best30.Damage));
-        Assert.Equal(1500 / 2200d, stats.Best30.Share!.Value.Value, 9);
-        Assert.Equal(17, stats.Best30.InBurst);
-    }
-
-    [Fact]
-    public void The_best_thirty_seconds_may_have_a_gap_inside_but_not_at_an_end()
-    {
-        var inside = Stats(Graph(100, Unread(Damage((37, 10), (67, 50), (100, 10)), 45, 55)));
-        Assert.Equal((new Span(37, 67), Exact(1500)), (inside.Best30!.Time, inside.Best30.Damage));
-
-        // Nothing is read from 30 to 45, so the best can only start at 30 (1220) or from 45 on (1180).
-        var edge = Stats(Graph(100, Unread(Damage((37, 10), (67, 50), (100, 10)), 30, 45)));
-        Assert.Equal((new Span(30, 60), Exact(70 + (23 * 50))), (edge.Best30!.Time, edge.Best30.Damage));
-    }
-
-    [Fact]
-    public void A_fight_under_thirty_seconds_has_no_best_thirty()
-    {
-        Assert.Null(Stats(Graph(29.9, Damage((29, 10)))).Best30);
-        Assert.Equal(new Span(0, 30), Stats(Graph(30, Damage((30, 10)))).Best30!.Time);
-    }
-
-    [Fact]
-    public void Nothing_is_the_best_thirty_where_no_thirty_seconds_have_both_ends_read()
-    {
-        Assert.Null(Stats(Graph(60, [.. Damage((60, 10)).Where(r => r.Seconds is >= 20 and <= 40)])).Best30);
+        Assert.Equal((before.Damage, before.ActiveDps), (Stats(graph).Damage, Stats(graph).ActiveDps));
     }
 
     // Bursts
@@ -385,6 +348,9 @@ public class FightStatsTests
 
     private static SkillStats Skill(FightGraph graph) => Stats(graph).Skills.Single(s => s.Id == "a");
 
+    private static (string Id, int Uses, int InBurst, double? Delay, int? Missed) Numbers(FightGraph graph) =>
+        Skill(graph) is var s ? (s.Id, s.Uses, s.InBurst, s.Delay, s.Missed) : default;
+
     [Fact]
     public void Uses_are_counted_and_how_many_were_in_a_burst_of_any_kind()
     {
@@ -400,15 +366,15 @@ public class FightStatsTests
         // Cooldown 20: ready at 30 and 60, used 10 s and 30 s later: 40 s are 2 uses.
         var graph = Graph(100, null, null, Use(10, "a"), Ready(30), Use(40, "a"), Ready(60), Use(90, "a"));
 
-        Assert.Equal(new SkillStats("a", 3, 0, 20, 2), Skill(graph));
+        Assert.Equal(("a", 3, 0, 20, 2), Numbers(graph));
         Assert.True(Stats(graph).HasReadyTimes);
     }
 
     [Fact]
     public void A_skill_that_stands_ready_at_the_end_misses_uses_but_has_no_delay()
     {
-        Assert.Equal(new SkillStats("a", 1, 0, null, 3), Skill(Graph(90, null, null, Use(10, "a"), Ready(30))));
-        Assert.Equal(new SkillStats("a", 1, 0, null, 2), Skill(Graph(89, null, null, Use(10, "a"), Ready(30))));
+        Assert.Equal(("a", 1, 0, null, 3), Numbers(Graph(90, null, null, Use(10, "a"), Ready(30))));
+        Assert.Equal(("a", 1, 0, null, 2), Numbers(Graph(89, null, null, Use(10, "a"), Ready(30))));
     }
 
     [Fact]
@@ -417,23 +383,23 @@ public class FightStatsTests
         // Ready at 30 and used at 60, but nothing was there to hit from 40 to 50; then ready for the last 10 s.
         var graph = Graph(90, null, Transition40To50(90), Use(10, "a"), Ready(30), Use(60, "a"), Ready(80));
 
-        Assert.Equal(new SkillStats("a", 2, 0, 20, 1), Skill(graph)); // 30 s of a cooldown of 20
+        Assert.Equal(("a", 2, 0, 20, 1), Numbers(graph)); // 30 s of a cooldown of 20
     }
 
     [Fact]
     public void What_was_unseen_between_ready_and_used_gives_no_delay_and_no_cooldown()
     {
-        Assert.Equal(new SkillStats("a", 2, 0, null, null), Skill(Graph(100, null, null, Use(10, "a"), Unseen(20), Ready(30), Unseen(35), Use(40, "a"))));
+        Assert.Equal(("a", 2, 0, null, null), Numbers(Graph(100, null, null, Use(10, "a"), Unseen(20), Ready(30), Unseen(35), Use(40, "a"))));
         // Ready twice: a use between wasn't seen. Only the second time counts.
-        Assert.Equal(new SkillStats("a", 2, 0, 5, 0), Skill(Graph(100, null, null, Use(10, "a"), Ready(30), Ready(60), Use(65, "a"))));
+        Assert.Equal(("a", 2, 0, 5, 0), Numbers(Graph(100, null, null, Use(10, "a"), Ready(30), Ready(60), Use(65, "a"))));
         // Unseen at the end: nobody knows whether it still stood ready.
-        Assert.Equal(new SkillStats("a", 1, 0, null, null), Skill(Graph(100, null, null, Use(10, "a"), Ready(30), Unseen(35))));
+        Assert.Equal(("a", 1, 0, null, null), Numbers(Graph(100, null, null, Use(10, "a"), Ready(30), Unseen(35))));
     }
 
     [Fact]
     public void Without_a_cooldown_no_missed_uses_are_told()
     {
-        Assert.Equal(new SkillStats("a", 1, 0, 25, null), Skill(Graph(100, null, null, Ready(5), Use(30, "a"))));
+        Assert.Equal(("a", 1, 0, 25, null), Numbers(Graph(100, null, null, Ready(5), Use(30, "a"))));
     }
 
     [Fact]
@@ -442,7 +408,7 @@ public class FightStatsTests
         // The use at 40 made it ready at once.
         var graph = Graph(100, null, null, Use(10, "a"), Ready(30), Use(40, "a"), Ready(40), Use(50, "a"));
 
-        Assert.Equal(new SkillStats("a", 3, 0, 10, 1), Skill(graph));
+        Assert.Equal(("a", 3, 0, 10, 1), Numbers(graph));
     }
 
     [Fact]
@@ -451,7 +417,7 @@ public class FightStatsTests
         // 20, 20 and 50 s; ready for 60 s in all.
         var graph = Graph(150, null, null, Use(0, "a"), Ready(20), Use(20, "a"), Ready(40), Use(40, "a"), Ready(90));
 
-        Assert.Equal(new SkillStats("a", 3, 0, 0, 3), Skill(graph));
+        Assert.Equal(("a", 3, 0, 0, 3), Numbers(graph));
     }
 
     [Fact]
@@ -459,10 +425,44 @@ public class FightStatsTests
     {
         var graph = Graph(100, null, null, Use(10, "a"), Use(12, "b"), Ready(30), Ready(32, "b"), Use(35, "b"), Use(50, "a"));
 
-        Assert.Equal(new SkillStats("a", 2, 0, 20, 1), Skill(graph));
+        Assert.Equal(("a", 2, 0, 20, 1), Numbers(graph));
     }
 
-    // Buffs and boss
+    private static FightMark Skip(double at, string id = "a") => new(at, FightMarkTypes.CooldownSkipped, id);
+
+    private static (int? OffCooldown, int? FromSkips) Split(params FightMark[] marks) =>
+        Skill(Graph(100, null, null, marks)) is var s ? (s.OffCooldown, s.FromSkips) : default;
+
+    [Fact]
+    public void Uses_are_told_apart_by_how_the_skill_came_ready()
+    {
+        // Ready from before the fight, skipped twice at once, then run out.
+        Assert.Equal((2, 2), Split(Use(10, "a"), Ready(10), Use(12, "a"), Ready(12.5), Use(14, "a"), Ready(34), Use(40, "a")));
+        // Reset some time after the use: only the mark tells it from a cooldown that ran out.
+        Assert.Equal((1, 1), Split(Use(10, "a"), Skip(18), Ready(18), Use(20, "a")));
+        Assert.Equal((2, 0), Split(Use(10, "a"), Ready(18), Use(20, "a")));
+        // It is of that ready alone, and of that skill.
+        Assert.Equal((2, 1), Split(Use(10, "a"), Skip(18), Ready(18), Use(20, "a"), Skip(40, "b"), Ready(40), Use(41, "a")));
+    }
+
+    [Fact]
+    public void Uses_after_an_unseen_ready_are_neither_kind()
+    {
+        Assert.Equal((1, 0), Split(Use(10, "a"), Unseen(20), Use(40, "a"), Ready(60)));
+        Assert.Equal((1, 0), Split(Use(10, "a"), Use(30, "a"), Ready(50)));
+        Assert.Equal((null, null), Split(Use(10, "a"), Use(30, "a")));
+    }
+
+    [Fact]
+    public void A_reset_is_not_taken_for_a_short_cooldown()
+    {
+        // The middle of 20 and 25 s, without the 5; ready for 40 s.
+        var skill = Skill(Graph(100, null, null, Use(10, "a"), Ready(30), Use(30, "a"), Skip(35), Ready(35), Use(35, "a"), Ready(60)));
+
+        Assert.Equal((2, 1, 1), (skill.OffCooldown, skill.FromSkips, skill.Missed));
+    }
+
+    // Buffs
 
     [Fact]
     public void Uptime_of_buffs_leaves_out_changes_of_phase_and_the_bind()
@@ -472,14 +472,5 @@ public class FightStatsTests
         var buff = Assert.Single(stats.Buffs);
         Assert.Equal(("one", 20d), (buff.Id, buff.Seconds));
         Assert.Equal(20 / 60d, buff.Share, 9);
-    }
-
-    [Fact]
-    public void Hp_lost_in_a_minute_without_the_changes_of_phase()
-    {
-        // 60 points in 70 s, 10 of them a change of phase in the same bar.
-        Near(Exact(60), Stats(Graph(70, null, Transition40To50(70))).HpPerMinute);
-        // The end wasn't read.
-        Near(AtLeast(30), Stats(Graph(120, null, Falling(0, 60, 100, 40))).HpPerMinute);
     }
 }

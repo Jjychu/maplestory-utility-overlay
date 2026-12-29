@@ -23,7 +23,7 @@ internal sealed class StatsWindow : Window
     private readonly StatsView _view;
     private readonly Grid _root = new() { Focusable = true, FocusVisualStyle = null };
     private readonly TextBlock _name = StatsParts.Strong("", 18), _about = StatsParts.Text("", "Theme.Muted"), _read = StatsParts.Note("");
-    private readonly TextBox _boss = new() { MaxLength = 40, Width = 200, ToolTip = "Which boss this was, so that its fights can be compared. Enter saves it, Esc puts the old name back." };
+    private readonly TextBox _boss = new() { MaxLength = 40, Width = 200, ToolTip = "Which boss this was; Saved fights shows it too. Enter saves it, Esc puts the old name back." };
     private readonly Button _bosses = new() { Content = "▾", ToolTip = "Names used before", Margin = new Thickness(4, 0, 0, 0) };
     private readonly StackPanel _bossLine;
     private StatsPage? _page;
@@ -67,7 +67,7 @@ internal sealed class StatsWindow : Window
         };
     }
 
-    /// <summary>A stat with a time was clicked: that stretch is shown on the graph; null when it is let go.</summary>
+    /// <summary>A stat with a time was clicked: that stretch is shown on the graph and gone to in the recording; null when it is let go.</summary>
     public event Action<Span?>? Pointed;
 
     /// <summary>The player chose which skill is what; with all choices.</summary>
@@ -96,9 +96,6 @@ internal sealed class StatsWindow : Window
         }
         _view.Show(page, another);
     }
-
-    /// <summary>Shows the fight beside the ones before; null while that is being worked out.</summary>
-    public void ShowComparison(Comparison? comparison) => _view.ShowComparison(comparison);
 
     /// <summary>What is shown now.</summary>
     internal StatsPage? Page => _page;

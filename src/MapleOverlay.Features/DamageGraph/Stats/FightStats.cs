@@ -24,7 +24,17 @@ internal sealed record BurstGroup(string Name, int Count, double? Average, doubl
 /// <summary>One skill.</summary>
 /// <param name="Delay">The average seconds between ready and used; null if no such time was seen.</param>
 /// <param name="Missed">About how many more uses would have fitted in the time it stood ready; null if it can't be told.</param>
-internal sealed record SkillStats(string Id, int Uses, int InBurst, double? Delay, int? Missed);
+internal sealed record SkillStats(string Id, int Uses, int InBurst, double? Delay, int? Missed)
+{
+    /// <summary>
+    /// Uses after the cooldown had run out, the first of the fight among them, and uses after it was skipped or reset. Both null
+    /// if the skill was never seen coming ready; together fewer than <see cref="Uses"/> where that wasn't seen for some.
+    /// </summary>
+    public int? OffCooldown { get; init; }
+
+    /// <inheritdoc cref="OffCooldown"/>
+    public int? FromSkips { get; init; }
+}
 
 /// <summary>One buff.</summary>
 /// <param name="Share">Of the fight without the changes of phase, 0 to 1.</param>
@@ -53,9 +63,6 @@ internal sealed partial record FightStats
     public double? ActiveDps { get; init; }
 
     public double ActiveSeconds { get; init; }
-
-    /// <summary>The 30 seconds with the most damage.</summary>
-    public DamageStretch? Best30 { get; init; }
 
     public Amount? BurstShare { get; init; }
 
@@ -102,7 +109,4 @@ internal sealed partial record FightStats
     public bool HasReadyTimes { get; init; }
 
     public IReadOnlyList<BuffStats> Buffs { get; init; } = [];
-
-    /// <summary>HP points lost in each minute of the fight without the changes of phase.</summary>
-    public Amount? HpPerMinute { get; init; }
 }

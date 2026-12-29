@@ -711,7 +711,7 @@ public class FightRecorderTests
         Assert.Equal(
             [
                 new FightMark(2, "skill-ready", "a"), new FightMark(5, "skill-used", "a"), new FightMark(10, "skill-ready", "a"),
-                new FightMark(11, "skill-used", "a"), new FightMark(11, "skill-ready", "a"),
+                new FightMark(11, "skill-used", "a"), new FightMark(11, "cooldown-skipped", "a"), new FightMark(11, "skill-ready", "a"),
             ],
             Assert.Single(_saved).Marks);
     }

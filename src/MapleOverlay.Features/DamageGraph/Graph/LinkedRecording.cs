@@ -95,5 +95,8 @@ internal sealed class LinkedRecording(FrameworkElement owner, IFightStore store,
         window.GoTo(seconds);
     }
 
+    /// <summary>To a moment of the fight in the recording if it is open; its window stays where it is.</summary>
+    public void GoTo(double seconds) => Shown?.GoTo(seconds);
+
     public void Close() => Shown?.Close();
 }

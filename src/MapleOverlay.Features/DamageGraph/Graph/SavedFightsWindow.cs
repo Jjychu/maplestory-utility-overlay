@@ -307,7 +307,7 @@ internal sealed partial class SavedFightsWindow : Window
         {
             var bossLabel = new TextBlock { Text = "Boss", VerticalAlignment = VerticalAlignment.Center, Width = notesLabel.Width };
             DockPanel.SetDock(bossLabel, Dock.Left);
-            var boss = TextKept("Boss", fight.Boss, "Which boss it was. Fights of the same boss can be compared in Stats.",
+            var boss = TextKept("Boss", fight.Boss, "Which boss it was.",
                 text => Edit(name, "name the boss", () => _store.SetBoss(name, text)));
             words.Children.Insert(1, new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { bossLabel, boss } });
         }
