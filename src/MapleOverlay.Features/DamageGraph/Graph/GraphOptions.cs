@@ -52,15 +52,23 @@ internal static class GraphKeys
     /// <summary>How solid it is drawn at first, from 0 to 1: shading lets the lines through.</summary>
     public static double OpacityAtFirst(string key) => key switch
     {
-        Burst or MiniBurst or UnknownBurst => 0.18,
+        Burst or MiniBurst or UnknownBurst => 0.1,
         NoDamage => 0.22,
         RowVeil => 0.6,
         _ when key == Bind || IsBuff(key) => 0.16,
         _ => 1,
     };
 
-    /// <summary>The bind's and the buffs' shading and the total start hidden: the chart stays calm, and the bars show the times anyway.</summary>
-    public static bool ShownAtFirst(string key) => key is not (Total or Bind) && !IsBuff(key);
+    /// <summary>The bind's and the buffs' shading start hidden: the chart stays calm, and the bars show the times anyway.</summary>
+    public static bool ShownAtFirst(string key) => key != Bind && !IsBuff(key);
+}
+
+/// <summary>How many lines and numbers the scales have. The numbers are in the settings file.</summary>
+public enum GridLines
+{
+    Few = 0,
+    Some = 1,
+    Many = 2,
 }
 
 /// <summary>How the graph window shows a fight; remembered from one fight to the next.</summary>
@@ -87,6 +95,19 @@ public sealed class GraphOptions
 
     /// <summary>The HP counts down over all phases instead of starting again at 100% in each.</summary>
     public bool JoinPhases { get; set; } = true;
+
+    public GridLines Grid { get; set; }
+
+    /// <summary>The rows can't be moved, combined or resized, so nothing moves by accident.</summary>
+    public bool Locked { get; set; }
+
+    /// <summary>The damage per second is the average of the whole fight so far instead of the last <see cref="DpsSeconds"/>.</summary>
+    public bool DpsOfWholeFight { get; set; }
+
+    public double DpsSeconds { get; set; } = DpsWay.AtFirst;
+
+    internal DpsWay Dps => DpsOfWholeFight ? DpsWay.WholeFight
+        : new(double.IsNaN(DpsSeconds) ? DpsWay.AtFirst : Math.Clamp(DpsSeconds, DpsWay.Fewest, DpsWay.Most));
 
     /// <summary>The table under the graph is open.</summary>
     public bool TableOpen { get; set; }

@@ -13,7 +13,7 @@ internal sealed class FightGraph
         ArgumentNullException.ThrowIfNull(fight);
         Fight = fight;
         Total = new ReadCurve(fight.Damage.Select(d => new CurvePoint(d.Seconds, d.Damage)), fight.Seconds);
-        PerSecond = DamagePerSecond.Lines(Total);
+        PerSecond = DamagePerSecond.Lines(Total, Dps);
         Hp = new BossPhases(fight.BossHp, fight.Seconds);
         var bars = BarRow.Find(fight);
         Bursts = BurstWindows.Find(fight, bars);
@@ -29,7 +29,10 @@ internal sealed class FightGraph
     /// <summary>The damage done so far.</summary>
     public ReadCurve Total { get; }
 
-    public IReadOnlyList<IReadOnlyList<CurvePoint>> PerSecond { get; }
+    /// <summary>How <see cref="PerSecond"/> is counted.</summary>
+    public DpsWay Dps { get; private set; } = new(DpsWay.AtFirst);
+
+    public IReadOnlyList<IReadOnlyList<CurvePoint>> PerSecond { get; private set; }
 
     public BossPhases Hp { get; }
 
@@ -47,6 +50,14 @@ internal sealed class FightGraph
 
     public IReadOnlyList<TableRow> Rows { get; }
 
+    public void Count(DpsWay way)
+    {
+        if (way != Dps)
+        {
+            (Dps, PerSecond) = (way, DamagePerSecond.Lines(Total, way));
+        }
+    }
+
     /// <summary>The average damage per second over a gap, from the totals on both sides of it; null without one of them.</summary>
     public double? AverageOver(Span gap) =>
         !Total.IsEmpty && gap.From >= Total.First.Seconds && gap.To <= Total.Last.Seconds
@@ -54,7 +65,7 @@ internal sealed class FightGraph
 
     /// <param name="near">Uses up to this many seconds away count as made then.</param>
     public Moment At(double seconds, double near = 0.5) => new(
-        seconds, DamagePerSecond.At(Total, seconds), Total.At(seconds), Hp.At(seconds),
+        seconds, DamagePerSecond.At(Total, seconds, Dps), Total.At(seconds), Hp.At(seconds),
         [.. Uses.Where(u => Math.Abs(u.Seconds - seconds) <= near)]);
 
     /// <summary>

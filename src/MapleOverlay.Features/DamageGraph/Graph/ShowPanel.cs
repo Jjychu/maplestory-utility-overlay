@@ -1,39 +1,33 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using MapleOverlay.Core.Alerts;
-using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>
 /// "Show and colours": everything the graph can show, each with a box and its colour, and the graph's other options. A click
-/// on a colour opens the app's colour choice under it.
+/// on a colour opens its card (<see cref="ColorCard"/>).
 /// </summary>
 internal sealed class ShowPanel : Border
 {
     private readonly GraphOptions _options;
     private readonly ISkillLooks _looks;
-    private readonly Func<IGlowColorChoice, IRecentColors, object?> _colorChoice;
+    private readonly Action<string, FrameworkElement> _pickColor;
     private readonly Action _changed, _resetRows;
     private readonly StackPanel _rows = new();
-    private readonly Recent _recent;
     private FightGraph? _graph;
     private readonly Func<GraphColors> _colors;
     private readonly Dictionary<string, Button> _swatches = [];
-    private string? _coloring;
 
-    /// <param name="colorChoice">Makes the app's colour controls; null where there are none.</param>
+    /// <param name="pickColor">Opens the colour choice of a key beside what was clicked.</param>
     /// <param name="colors">The colours as they are now.</param>
     /// <param name="changed">Called after each change of the options.</param>
     /// <param name="resetRows">Puts this character's rows back as they were at first.</param>
-    public ShowPanel(GraphOptions options, ISkillLooks looks, Func<IGlowColorChoice, IRecentColors, object?> colorChoice, Func<GraphColors> colors, Action changed, Action resetRows)
+    public ShowPanel(GraphOptions options, ISkillLooks looks, Action<string, FrameworkElement> pickColor, Func<GraphColors> colors, Action changed, Action resetRows)
     {
-        (_options, _looks, _colorChoice, _colors, _changed, _resetRows) = (options, looks, colorChoice, colors, changed, resetRows);
-        _recent = new Recent(options, changed);
+        (_options, _looks, _pickColor, _colors, _changed, _resetRows) = (options, looks, pickColor, colors, changed, resetRows);
         Width = 300;
         Padding = new Thickness(14, 10, 6, 10);
         CornerRadius = new CornerRadius(8);
@@ -43,12 +37,13 @@ internal sealed class ShowPanel : Border
         Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _rows, Focusable = false };
     }
 
-    /// <summary>Opens the colour choice of one thing.</summary>
-    public void Color(string key)
+    /// <summary>Shows a colour that was just picked.</summary>
+    public void Recolor(string key)
     {
-        _coloring = key;
-        Show(_graph!);
-        _swatches.GetValueOrDefault(key)?.BringIntoView();
+        if (_swatches.TryGetValue(key, out var swatch))
+        {
+            swatch.Background = _colors().Brush(key);
+        }
     }
 
     public void Show(FightGraph graph)
@@ -93,8 +88,9 @@ internal sealed class ShowPanel : Border
         {
             Option("Flip boss HP", () => _options.FlipBossHp, v => _options.FlipBossHp = v);
         }
+        _rows.Children.Add(GridChoice());
         var veil = new StackPanel { Margin = new Thickness(0, 8, 12, 0), Children = { new TextBlock { Text = "Background of rows on the chart" } } };
-        veil.Children.Add(OpacityBox(GraphKeys.RowVeil, "Background of rows on the chart"));
+        veil.Children.Add(ColorCard.OpacityBox(_options, GraphKeys.RowVeil, "Background of rows on the chart", _changed));
         _rows.Children.Add(veil);
         var reset = new Button { Content = "Reset colours", ToolTip = "Puts all colours and opacities back as they were at first", Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         reset.Click += (_, _) =>
@@ -118,13 +114,9 @@ internal sealed class ShowPanel : Border
         _rows.Children.Add(text);
     }
 
-    private void Item(string key, string name)
-    {
-        _rows.Children.Add(Line(key, name));
-        AddColorChoice(key, name);
-    }
+    private void Item(string key, string name) => _rows.Children.Add(Line(key, name));
 
-    // Two to a line; the colour choice of one opens under both.
+    // Two to a line.
     private void Pairs(IReadOnlyList<(string Key, string Name)> items)
     {
         foreach (var pair in items.Chunk(2))
@@ -135,10 +127,6 @@ internal sealed class ShowPanel : Border
                 both.Children.Add(Line(key, name));
             }
             _rows.Children.Add(both);
-            foreach (var (key, name) in pair)
-            {
-                AddColorChoice(key, name);
-            }
         }
     }
 
@@ -163,6 +151,29 @@ internal sealed class ShowPanel : Border
         return line;
     }
 
+    private DockPanel GridChoice()
+    {
+        var line = new DockPanel { Margin = new Thickness(0, 6, 12, 0) };
+        var toggles = new List<ToggleButton>();
+        foreach (var grid in Enum.GetValues<GridLines>().Reverse())
+        {
+            var toggle = new ToggleButton { Content = grid.ToString(), IsChecked = _options.Grid == grid, VerticalAlignment = VerticalAlignment.Center };
+            toggle.SetResourceReference(StyleProperty, "SmallToggle");
+            AutomationProperties.SetName(toggle, $"{grid} grid lines");
+            toggle.Click += (_, _) =>
+            {
+                _options.Grid = grid;
+                toggles.ForEach(t => t.IsChecked = t == toggle);
+                _changed();
+            };
+            DockPanel.SetDock(toggle, Dock.Right);
+            toggles.Add(toggle);
+            line.Children.Add(toggle);
+        }
+        line.Children.Add(new TextBlock { Text = "Grid lines", VerticalAlignment = VerticalAlignment.Center });
+        return line;
+    }
+
     private DockPanel Line(string key, string name)
     {
         var chip = new FrameworkElementFactory(typeof(Border));
@@ -175,11 +186,7 @@ internal sealed class ShowPanel : Border
         };
         _swatches[key] = color;
         AutomationProperties.SetName(color, $"Colour of {name}");
-        color.Click += (_, _) =>
-        {
-            _coloring = _coloring == key ? null : key;
-            Show(_graph!);
-        };
+        color.Click += (_, _) => _pickColor(key, color);
         var line = new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { color } };
         DockPanel.SetDock(color, Dock.Left);
         if (IsBar(key))
@@ -199,54 +206,6 @@ internal sealed class ShowPanel : Border
     }
 
     private static bool IsBar(string key) => key == GraphKeys.Bind || GraphKeys.IsBuff(key);
-
-    private void AddColorChoice(string key, string name)
-    {
-        var bar = IsBar(key) ? GraphKeys.Bar(key) : null;
-        if (_coloring != key)
-        {
-            return;
-        }
-        var under = new StackPanel { Margin = new Thickness(26, 2, 0, 6) };
-        if (_colorChoice(new Choice(this, key), _recent) is UIElement choice)
-        {
-            under.Children.Add(choice);
-        }
-        under.Children.Add(Named(bar is null ? "Opacity" : "Bar opacity", OpacityBox(bar ?? key, $"Opacity of {name}")));
-        if (bar is not null)
-        {
-            under.Children.Add(Named("Shade opacity", OpacityBox(key, $"Opacity of the shading of {name}")));
-        }
-        var original = new Button { Content = "Default", HorizontalAlignment = HorizontalAlignment.Left };
-        original.Click += (_, _) =>
-        {
-            _options.Colors.Remove(key);
-            _options.Opacities.Remove(key);
-            _options.Opacities.Remove(bar ?? key);
-            _changed();
-            Show(_graph!);
-        };
-        under.Children.Add(original);
-        _rows.Children.Add(under);
-    }
-
-    private static DockPanel Named(string text, UIElement control)
-    {
-        var caption = new TextBlock { Text = text, Width = 88, VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(caption, Dock.Left);
-        return new DockPanel { Margin = new Thickness(0, 4, 12, 4), Children = { caption, control } };
-    }
-
-    private SliderBox OpacityBox(string key, string name)
-    {
-        var box = new NumberBox { Label = name, Minimum = 5, Maximum = 100, SmallChange = 5, Unit = "%", Value = Math.Round(_options.Opacity(key) * 100) };
-        box.ValueChanged += (_, _) =>
-        {
-            _options.Opacities[key] = box.Value / 100;
-            _changed();
-        };
-        return new SliderBox(box);
-    }
 
     private void Option(string text, Func<bool> get, Action<bool> set, string? tip = null)
     {
@@ -271,41 +230,4 @@ internal sealed class ShowPanel : Border
         return box;
     }
 
-    /// <summary>The colour of one thing, as the colour controls take it.</summary>
-    private sealed class Choice(ShowPanel panel, string key) : IGlowColorChoice
-    {
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public string GlowColor
-        {
-            get => panel._colors().Hex(key);
-            set
-            {
-                if (value != GlowColor && AlertColor.TryParse(value, out _))
-                {
-                    panel._options.Colors[key] = value;
-                    panel._changed();
-                    // The controls stay as they are: the player may still be dragging in the picker.
-                    panel._swatches[key].Background = panel._colors().Brush(key);
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GlowColor)));
-                }
-            }
-        }
-    }
-
-    private sealed class Recent(GraphOptions options, Action changed) : IRecentColors
-    {
-        private const int Most = 3;
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public List<string> RecentColors => options.RecentColors;
-
-        public void RememberColor(string color)
-        {
-            options.RecentColors = [.. options.RecentColors.Where(c => c != color).Prepend(color).Take(Most)];
-            changed();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RecentColors)));
-        }
-    }
 }

@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
-/// <summary>The right-click menus: on a skill's or a line's button, on a row and what is in it, and on the chart.</summary>
+/// <summary>The right-click menus: on a line's button, on a row and what is in it, and on the chart.</summary>
 internal sealed partial class FightGraphWindow
 {
     /// <summary>Where a row goes that is put on the chart from the menu: low, where it covers the least.</summary>
@@ -15,7 +15,7 @@ internal sealed partial class FightGraphWindow
         var (row, key, seconds) = View.Find(at);
         if (row is not null)
         {
-            return [.. key is null ? [] : ItemMenu(key), .. RowMenu(row.Row), new Separator(), Item("Reset all rows", ResetRows)];
+            return [.. key is null ? [] : ItemMenu(key), .. _options.Locked ? [] : RowMenu(row.Row), new Separator(), .. LockAndReset()];
         }
         var menu = new List<Control>();
         if (seconds is { } moment && _graph!.Bursts.Where(b => b.Time.Contains(moment)).Select(b => (BurstWindow?)b).FirstOrDefault() is { } burst)
@@ -33,6 +33,7 @@ internal sealed partial class FightGraphWindow
             menu.Add(new Separator());
         }
         menu.Add(Shown(GraphKeys.Damage, "Damage per second"));
+        menu.Add(Item("How DPS is counted", () => PickDps(null)));
         menu.Add(Shown(GraphKeys.Total, "Total damage"));
         if (!_graph!.Hp.IsEmpty)
         {
@@ -53,24 +54,39 @@ internal sealed partial class FightGraphWindow
             }
             menu.Add(again);
         }
-        menu.AddRange([new Separator(), Item("Show and colours", () => ShowOptions(true)), Item("Reset all rows", ResetRows)]);
+        menu.AddRange([new Separator(), GridMenu(), Item("Show and colours", () => ShowOptions(true)), .. LockAndReset()]);
+        return menu;
+    }
+
+    private IEnumerable<Control> LockAndReset()
+    {
+        yield return Checked("Lock the rows", _options.Locked, v => _options.Locked = v);
+        if (!_options.Locked)
+        {
+            yield return Item("Reset all rows", ResetRows);
+        }
+    }
+
+    private MenuItem GridMenu()
+    {
+        var menu = new MenuItem { Header = "Grid lines" };
+        foreach (var grid in Enum.GetValues<GridLines>())
+        {
+            menu.Items.Add(Checked(grid.ToString(), _options.Grid == grid, _ => _options.Grid = grid));
+        }
         return menu;
     }
 
     /// <summary>The menu for a button over the chart.</summary>
     internal IReadOnlyList<Control> MenuFor(string key)
     {
-        if (GraphKeys.IsSkill(key))
-        {
-            return [.. ItemMenu(key)];
-        }
         var flip = key switch
         {
             GraphKeys.Damage => Checked("Flip", _options.FlipDamage, v => _options.FlipDamage = v),
             GraphKeys.Total => Checked("Flip", _options.FlipTotal, v => _options.FlipTotal = v),
             _ => Checked("Flip", _options.FlipBossHp, v => _options.FlipBossHp = v),
         };
-        return [ShowOrHide(key), flip, Item("Colour and opacity", () => PickColor(key))];
+        return [ShowOrHide(key), flip, .. key == GraphKeys.Damage ? [Item("How DPS is counted", () => PickDps(null))] : Array.Empty<Control>(), Item("Colour and opacity", () => PickColor(key))];
     }
 
     // One skill, buff or the bind.
@@ -83,7 +99,7 @@ internal sealed partial class FightGraphWindow
             StaysOpenOnClick = true,
         };
         yield return Item($"Colour and opacity of \"{name}\"", () => PickColor(key));
-        if (View.Rows.All.FirstOrDefault(r => r.Items.Contains(key)) is { Items.Count: > 1 } shared)
+        if (!_options.Locked && View.Rows.All.FirstOrDefault(r => r.Items.Contains(key)) is { Items.Count: > 1 } shared)
         {
             yield return Item($"Take \"{name}\" out of this row", () => View.Change(rows =>
                 rows.Move(shared, key, new RowDrop(shared.Place, Before: shared, At: shared.At - 0.05))));
@@ -165,17 +181,5 @@ internal sealed partial class FightGraphWindow
         var item = new MenuItem { Header = new TextBlock { Text = text } };
         item.Click += (_, _) => does();
         return item;
-    }
-
-    private void PickColor(string key)
-    {
-        ShowOptions(true);
-        _show.Color(key);
-    }
-
-    private void Look(double from, double seconds)
-    {
-        View.Look(from, seconds);
-        ShowPart();
     }
 }

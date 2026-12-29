@@ -12,7 +12,7 @@ internal static class Scale
         }
         var raw = max / steps;
         var power = Math.Pow(10, Math.Floor(Math.Log10(raw)));
-        foreach (var factor in new[] { 1, 2, 2.5, 5 })
+        foreach (var factor in new[] { 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 })
         {
             if (raw <= factor * power * 1.000001)
             {
@@ -20,12 +20,5 @@ internal static class Scale
             }
         }
         return 10 * power;
-    }
-
-    /// <summary>The top of a scale that has room above <paramref name="peak"/> and ends on a round number.</summary>
-    public static double Top(double peak, int steps, double room = 1.15)
-    {
-        var step = Step(peak * room, steps);
-        return Math.Max(step, Math.Ceiling(peak * room / step) * step);
     }
 }

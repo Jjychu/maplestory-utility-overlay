@@ -59,6 +59,14 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - Bind and buff bars move, resize and combine with each other the same way, but not with skills.
 - Remembered for each character, so new fights save the app's own number for the character (never the name). A skill with no place yet joins the first row of skills. A row whose skills weren't used in a fight is hidden for that fight.
 
+**A2b. Polish** *(built 2026-12-29, from a mockup with switches; replaces what A1 and A2 say about the same things)*
+- The scales of DPS, total damage and boss HP are all on the left, side by side with slashes, in the colours of their lines and at the same grid lines. Pictures and names of the rows are on the right; long names end in "…".
+- On top only DPS, total damage and boss HP; no buttons for skills. DPS is the average of the last x seconds (5 at first) or of the whole fight so far.
+- DPS has a light fill, boss HP is thin, bursts are fainter with a strip, their damage and share. Few grid lines at first, more on request.
+- Colours open in a small card, opacity goes in steps of 1%. A click on the fight's line lists all fights by day.
+- Buttons for zooming and moving along, and a lock that keeps the rows in place.
+- Not taken from the mockup: big numbers in the header, quieter buttons, a colour of its own for each buff.
+
 **A3. Comparing bursts:** folded under the chart; damage of the bursts laid over each other from their first second, also with bursts of other fights.
 
 **B. The settings page** *(built 2026-12-29, before A3; "Saved fights" comes with C, until then "Open folder")*

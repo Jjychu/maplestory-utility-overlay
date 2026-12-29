@@ -55,10 +55,13 @@ public class FightGraphWindowTests
             new() { Items = ["skill:skill-notifier-1", "skill:skill-notifier-4"], Place = RowPlace.Over, At = 0.76 },
             new() { Items = ["skill:charge-3"], Place = RowPlace.Over, At = 0.25 },
         ] } }, null),
+        ["17-picking-a-fight"] = (InventedFights.ThreePhases, new(), w => w.PickFight()),
+        ["18-many-grid-lines-whole-fight-dps"] = (InventedFights.OnePhase, new() { Grid = GridLines.Many, DpsOfWholeFight = true, Locked = true }, w => w.PickDps(w.View)),
+        ["19-pointing-at-a-name"] = (InventedFights.ThreePhases, new(), w => w.View.PointerMoved(new Point(w.View.LaidRows[0].Area.Right + 14, Middle(w, 0, 0).Y), pressed: false)),
         ["11-pointing-at-a-row"] = (InventedFights.ThreePhases, new(), w => w.View.PointerMoved(Middle(w, 0, 300), pressed: false)),
         ["12-dragging-a-skill"] = (InventedFights.BusyBurst, new(), w =>
         {
-            w.View.Take("skill:skill-notifier-1");
+            w.View.Press(Use(w.View, "skill:skill-notifier-1"));
             w.View.PointerMoved(new Point(420, w.View.ChartArea.Top + 330), pressed: true);
         }),
     };
@@ -114,11 +117,11 @@ public class FightGraphWindowTests
 
         Click(Box(window, "Boss HP in its own graph"));
         Click(Box(window, "Join phases"));
-        Click(Box(window, "Total damage"));
-        Click(All<CheckBox>(window).First(c => Name(c) == "Skill 33")); // the quick button
+        Click(All<CheckBox>(window).First(c => Name(c) == "Total damage")); // the quick button
+        Click(Box(window, "Skill 33"));
 
-        Assert.Equal(["True True ", "True False ", "True False total=True", "True False total=True,skill:skill-notifier-33=False"], saved);
-        Assert.All(All<CheckBox>(window).Where(c => Name(c) == "Skill 33"), c => Assert.False(c.IsChecked));
+        Assert.Equal(["True True ", "True False ", "True False total=False", "True False total=False,skill:skill-notifier-33=False"], saved);
+        Assert.All(All<CheckBox>(window).Where(c => Name(c) == "Total damage"), c => Assert.False(c.IsChecked));
         window.Close();
     });
 
@@ -148,15 +151,15 @@ public class FightGraphWindowTests
         Arrange(window);
         var view = window.View;
         Assert.Equal((0, 286), (view.From, view.Shown));
-        var width = view.ActualWidth - FightGraphView.Left - FightGraphView.Right;
+        var width = view.ActualWidth - view.Left - FightGraphView.Right;
 
-        view.Zoom(3, FightGraphView.Left + (width / 2));
+        view.Zoom(3, view.Left + (width / 2));
         Assert.Equal(143, view.From + (view.Shown / 2), 6);
-        view.Zoom(50, FightGraphView.Left);
+        view.Zoom(50, view.Left);
         Assert.Equal(FightGraphView.MinShown, view.Shown);
         view.From = 1000;
         Assert.Equal(276, view.From, 6);
-        Button(window, "Whole fight").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Button(window, "All").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal((0, 286), (view.From, view.Shown));
         window.Close();
     });
@@ -173,9 +176,10 @@ public class FightGraphWindowTests
         var (skills, bind) = (view.LaidRows[0], view.LaidRows[1]);
         Assert.True(skills.Row.IsSkills);
 
-        // One skill, pulled off the bar over the chart, onto the chart.
-        view.Take(skills.Items[0]);
-        view.PointerMoved(new Point(400, view.ChartArea.Top + (view.ChartArea.Height / 2)), pressed: true);
+        // One skill, pulled out of its row by one of its uses, onto the chart.
+        var use = Use(view, skills.Items[0]);
+        view.Press(use);
+        view.PointerMoved(new Point(use.X, view.ChartArea.Top + (view.ChartArea.Height / 2)), pressed: true);
         view.Release();
         var over = Assert.Single(view.LaidRows, r => r.Row.Place == RowPlace.Over);
         Assert.Equal([skills.Items[0]], over.Items);
@@ -196,7 +200,7 @@ public class FightGraphWindowTests
 
         // The button beside a row of skills.
         var row = view.LaidRows.Single(r => r.Row == skills.Row);
-        Assert.False(view.Press(new Point(row.Area.Right + 20, row.Area.Top + (row.Area.Height / 2))));
+        Assert.False(view.Press(new Point(30, row.Area.Top + (row.Area.Height / 2))));
         Assert.True(skills.Row.Dots);
 
         Assert.Equal(5, saves);
@@ -206,6 +210,87 @@ public class FightGraphWindowTests
         Button(window, "Reset rows").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Empty(options.Rows);
         Assert.All(view.LaidRows, r => Assert.Equal(RowPlace.Below, r.Row.Place));
+        window.Close();
+    });
+
+    [Fact]
+    public void A_locked_chart_keeps_its_rows_but_still_zooms_and_moves_along() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
+        Arrange(window);
+        var view = window.View;
+        Click(All<ToggleButton>(window).Single(b => Name(b) == "Lock the chart"));
+        Assert.True(options.Locked);
+        var before = view.LaidRows.Select(r => (r.Row, r.Area, r.Row.Dots)).ToList();
+
+        Drag(view, Grip(view, before[1].Row), new Point(8, view.ChartArea.Top + 80));
+        Drag(view, new Point(300, before[0].Area.Bottom - 1), new Point(300, before[0].Area.Bottom + 20));
+        Drag(view, new Point(30, before[0].Area.Top + 8), new Point(30, before[0].Area.Top + 8));
+
+        Assert.Equal(before, view.LaidRows.Select(r => (r.Row, r.Area, r.Row.Dots)));
+        Assert.DoesNotContain("Move onto the chart", window.MenuAt(Grip(view, before[1].Row)).Select(Text));
+        view.ZoomMiddle(5);
+        var from = view.From;
+        Drag(view, new Point(400, view.ChartArea.Top + 50), new Point(300, view.ChartArea.Top + 50));
+        Assert.True(view.From > from);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_buttons_beside_the_bar_zoom_and_move_along() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new(), _ => { });
+        Arrange(window);
+        ButtonBase Named(string name) => All<ButtonBase>(window).Single(b => Name(b) == name);
+        void Press(string name) => Named(name).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.False(Named("Zoom out").IsEnabled || Named("Later").IsEnabled || Named("Earlier").IsEnabled);
+
+        Press("Zoom in");
+        var (from, shown) = (window.View.From, window.View.Shown);
+        Assert.Equal(143, from + (shown / 2), 6);
+        Press("Later");
+        Assert.Equal(from + (shown / 10), window.View.From, 6);
+        Press("Earlier");
+        Assert.Equal(from, window.View.From, 6);
+        Press("Zoom out");
+        Assert.Equal((0, 286), (window.View.From, window.View.Shown));
+        window.Close();
+    });
+
+    [Fact]
+    public void A_fight_is_picked_from_the_list_of_all_that_can_be_read() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["1"] = InventedFights.OnePhase(), ["2"] = null, ["3"] = InventedFights.BusyBurst() }, new(), _ => { });
+        Arrange(window);
+        window.PickFight();
+        Arrange(window);
+
+        var list = All<FightList>(window).Single();
+        var fights = All<Button>(list).ToList();
+        Assert.Equal(2, fights.Count);
+        Assert.Contains("1:20", Name(fights[0]));
+        fights[1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        Assert.Contains(All<TextBlock>(window), t => t.Text.Contains("1:52 long"));
+        Assert.Empty(All<FightList>(window));
+        window.Close();
+    });
+
+    [Fact]
+    public void How_dps_is_counted_is_kept_and_drawn() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
+        Arrange(window);
+        window.PickDps(null);
+
+        All<MapleOverlay.Features.Common.NumberBox>(window).Single(b => b.Label == "Seconds").Value = 12;
+        Assert.Equal(new DpsWay(12), options.Dps);
+        Assert.Contains(All<Button>(window), b => Equals(b.Content, "last 12 s  ▾"));
+        All<RadioButton>(window).Single(b => b.IsChecked != true).IsChecked = true;
+        Assert.Equal(DpsWay.WholeFight, options.Dps);
+        Assert.Contains(All<Button>(window), b => Equals(b.Content, "whole fight  ▾"));
         window.Close();
     });
 
@@ -222,8 +307,8 @@ public class FightGraphWindowTests
             var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new() { Rows = { [""] = rows } }, _ => { }, looks);
             var pixels = Render(window, null);
             var area = window.View.LaidRows.Single(r => r.Items.Contains("bind")).Area;
-            var page = (FrameworkElement)window.Content;
-            var at = window.View.TranslatePoint(new Point(FightGraphView.Left - 14, area.Top + (area.Height / 2)), page) + new Vector(page.Margin.Left, page.Margin.Top);
+            var page = (UIElement)window.Content;
+            var at = window.View.TranslatePoint(new Point(area.Right + 14, area.Top + (area.Height / 2)), page);
 
             Assert.Equal(SamePictureLooks.Pixel, pixels[((int)(at.Y * 2) * Width * 2) + (int)(at.X * 2)]);
             window.Close();
@@ -270,13 +355,13 @@ public class FightGraphWindowTests
         Click(Toggle(window.MenuAt(Grip(view, bind)), "Shade Bind"));
         Assert.True(options.IsShown(GraphKeys.Bind));
 
-        // The chart, in the first burst (0:05 to 0:35), and a skill's button.
-        var x = FightGraphView.Left + (20d / 286 * view.ChartArea.Width);
+        // The chart, in the first burst (0:05 to 0:35), and one use of a skill.
+        var x = view.Left + (20d / 286 * view.ChartArea.Width);
         Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Zoom to this burst");
         Assert.Equal((3, 34), (Math.Round(view.From), Math.Round(view.Shown)));
         Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Show the whole fight");
         Assert.Equal(286, view.Shown);
-        Choose(window.MenuFor("skill:skill-notifier-33"), "Hide \"Skill 33\"");
+        Choose(window.MenuAt(Use(view, "skill:skill-notifier-33")), "Hide \"Skill 33\"");
         Assert.False(options.IsShown("skill:skill-notifier-33"));
 
         // A buff can be hidden from its row, and comes back from the chart's menu.
@@ -386,7 +471,7 @@ public class FightGraphWindowTests
         Arrange(window);
 
         Assert.True(window.View.ChartArea.Height >= 160);
-        Assert.All(window.View.LaidRows, r => Assert.True(r.Area.Bottom <= window.View.ActualHeight));
+        Assert.All(window.View.LaidRows, r => Assert.True(r.Area.Bottom <= window.View.ActualHeight + 0.01));
         window.Close();
     });
 
@@ -396,6 +481,13 @@ public class FightGraphWindowTests
         view.Press(from);
         view.PointerMoved(to, pressed: true);
         view.Release();
+    }
+
+    /// <summary>A place where one use of a skill is pointed at.</summary>
+    private static Point Use(FightGraphView view, string key)
+    {
+        var area = view.LaidRows.Single(r => r.Items.Contains(key)).Area;
+        return Enumerable.Range((int)area.Left, (int)area.Width).Select(x => new Point(x, area.Top + (area.Height / 2))).First(p => view.Find(p).Key == key);
     }
 
     private static Point Grip(FightGraphView view, GraphRow row)

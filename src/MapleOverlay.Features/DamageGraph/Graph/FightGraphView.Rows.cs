@@ -11,7 +11,7 @@ internal sealed partial class FightGraphView
     /// <summary>How far the mouse moves before a press is a drag.</summary>
     private const double DragFrom = 5;
 
-    private const double Edge = 3, GripWidth = 16;
+    private const double Edge = 3, GripWidth = 16, LabelGap = 8, LabelWidth = Right - LabelGap - 4;
 
     private GraphRows _rows = new(null, [], []);
     private Dragged? _drag;
@@ -53,7 +53,7 @@ internal sealed partial class FightGraphView
     {
         var row = RowAt(at);
         double? seconds = at.X >= Left && at.X <= Left + PlotWidth ? _from + ((at.X - Left) / PlotWidth * _shown) : null;
-        return (row, row is null ? null : row.Items.Count == 1 ? row.Items[0] : seconds is null ? null : ItemAt(row, at), seconds);
+        return (row, row is null ? null : row.Items.Count == 1 ? row.Items[0] : seconds is null ? IconAt(row, at) : ItemAt(row, at), seconds);
     }
 
     /// <summary>What a row is called in this fight; null if nothing of it shows.</summary>
@@ -64,16 +64,6 @@ internal sealed partial class FightGraphView
     {
         change(_rows);
         Changed();
-    }
-
-    /// <summary>Starts dragging one skill, as when its button is pulled off the bar over the chart.</summary>
-    public void Take(string key)
-    {
-        if (_rows.All.FirstOrDefault(r => r.Items.Contains(key)) is { } row)
-        {
-            CaptureMouse(); // ends a drag before it
-            _drag = new Dragged(DragKind.Move, default, _from, row, key);
-        }
     }
 
     /// <summary>Ends a drag and leaves everything where it was. False if there was none.</summary>
@@ -97,7 +87,7 @@ internal sealed partial class FightGraphView
     internal bool Press(Point at)
     {
         _pointed = at;
-        var over = RowAt(at);
+        var over = _options.Locked ? null : RowAt(at);
         if (over is not null && Switch(over).Contains(at) && over.Row.IsSkills)
         {
             over.Row.Dots = !over.Row.Dots;
@@ -117,9 +107,13 @@ internal sealed partial class FightGraphView
         {
             _drag = _drag with { Row = over.Row };
         }
-        else if (over.Row.Items.Count > 1 && ItemAt(over, at) is { } item)
+        else if (over.Items.Count > 1 && (at.X > over.Area.Right ? IconAt(over, at) : ItemAt(over, at)) is { } item)
         {
             _drag = _drag with { Row = over.Row, Item = item };
+        }
+        else if (at.X > over.Area.Right)
+        {
+            _drag = _drag with { Row = over.Row };
         }
         return true;
     }
@@ -148,14 +142,15 @@ internal sealed partial class FightGraphView
             }
         }
         var over = Dragging ? null : RowAt(at);
+        Highlighted = over is not null && at.X > over.Area.Right && Find(at).Key is { } named && GraphKeys.IsSkill(named) ? GraphKeys.IdOf(named) : null;
         Cursor = _drag switch
         {
             { Kind: DragKind.Move } => Cursors.SizeAll,
             { Kind: DragKind.Resize } => Cursors.SizeNS,
-            _ when over is null => null,
+            _ when over is null || _options.Locked => null,
             _ when over.Row.IsSkills && Switch(over).Contains(at) => Cursors.Hand,
             _ when EdgeAt(over, at) is not null => Cursors.SizeNS,
-            _ when at.X < Left => Cursors.SizeAll,
+            _ when at.X < Left || at.X > Left + PlotWidth => Cursors.SizeAll,
             _ => null,
         };
         DrawPointer();
@@ -251,7 +246,7 @@ internal sealed partial class FightGraphView
         row.Area.Bottom - at.Y <= Edge ? false : row.Row.Place == RowPlace.Below && at.Y - row.Area.Top < Edge ? true : null;
 
     /// <summary>The button that changes a row of skills between lines and dots.</summary>
-    private static Rect Switch(LaidRow row) => new(row.Area.Right + 6, row.Area.Top + ((row.Area.Height - 16) / 2), 44, 16);
+    private static Rect Switch(LaidRow row) => new(GripWidth + 2, row.Area.Top + ((row.Area.Height - 16) / 2), 44, 16);
 
     /// <summary>What of a row is under the mouse.</summary>
     private string? ItemAt(LaidRow row, Point at)
@@ -310,56 +305,46 @@ internal sealed partial class FightGraphView
     }
 
     /// <summary>
-    /// The pictures of what is in a row: up to three left of the chart wherever the row lies, more in the place of its name.
-    /// True if the name is still to be written.
+    /// Where the pictures of what is in a row are, right of the chart. Empty if there are too many to tell apart, or none.
     /// </summary>
-    private bool Pictures(DrawingContext dc, LaidRow row)
+    private List<(string Key, Rect Place, ImageSource Picture)> Icons(LaidRow row)
     {
-        const int MostLeft = 3;
         const double Gap = 2;
-        var (area, over) = (row.Area, row.Row.Place == RowPlace.Over);
-        var pictures = row.Items.Select(i => _looks.Picture(GraphKeys.IdOf(i))).OfType<ImageSource>().ToList();
+        var pictures = row.Items.Select(i => (Key: i, Picture: _looks.Picture(GraphKeys.IdOf(i)))).Where(p => p.Picture is not null).ToList();
         if (pictures.Count == 0)
         {
-            return true;
+            return [];
         }
-        var left = pictures.Count <= MostLeft;
-        var size = Math.Min(16, area.Height);
-        var width = (pictures.Count * (size + Gap)) - Gap;
-        if (!left && !over && width > Right - 8)
+        var size = Math.Min(Math.Min(16, row.Area.Height), ((LabelWidth + Gap) / pictures.Count) - Gap);
+        var y = row.Area.Top + ((row.Area.Height - size) / 2);
+        return size < 9 ? [] : [.. pictures.Select((p, i) => (p.Key, new Rect(row.Area.Right + LabelGap + (i * (size + Gap)), y, size, size), p.Picture!))];
+    }
+
+    private string? IconAt(LaidRow row, Point at) => Icons(row).Where(i => at.X >= i.Place.Left - 1 && at.X <= i.Place.Right + 1).Select(i => i.Key).FirstOrDefault();
+
+    /// <summary>The pictures and the name of a row, right of the chart wherever the row lies. A name that is too long ends in "…".</summary>
+    private void Label(DrawingContext dc, LaidRow row, FightGraph graph, Brush ink)
+    {
+        const double MinName = 34;
+        var icons = Icons(row);
+        foreach (var (_, place, picture) in icons)
         {
-            size = ((Right - 8 + Gap) / pictures.Count) - Gap;
-            width = Right - 8;
+            SkillPicture.Draw(dc, place, picture);
         }
-        if (size < 9 || (!left && pictures.Count < row.Items.Count))
+        var x = icons.Count > 0 ? icons[^1].Place.Right + 5 : row.Area.Right + LabelGap;
+        var room = row.Area.Right + LabelGap + LabelWidth - x;
+        if (room >= MinName)
         {
-            return true; // too many to tell apart, or some without a picture: the names say more
+            var name = Text(NameOf(row, graph), 11, ink);
+            (name.MaxTextWidth, name.MaxLineCount, name.Trimming) = (room, 1, TextTrimming.CharacterEllipsis);
+            dc.DrawText(name, new Point(x, row.Area.Top + ((row.Area.Height - name.Height) / 2)));
         }
-        var x = left ? Left - 6 - width : over ? area.Left + 4 : area.Right + 6;
-        var y = area.Top + ((area.Height - size) / 2);
-        if (left && over && pictures.Count > 1)
-        {
-            dc.DrawRectangle(Resource("Theme.Bg", Brushes.Black), null, new Rect(x - 2, y, width + 4, size)); // a number of the scale may be there
-        }
-        foreach (var picture in pictures)
-        {
-            SkillPicture.Draw(dc, new Rect(x, y, size, size), picture);
-            x += size + Gap;
-        }
-        return left && !(over && pictures.Count == row.Items.Count); // over the chart a name is in the way
     }
 
     private void Row(DrawingContext dc, FightGraph graph, LaidRow row, GraphColors colors, Pen grid, Brush ink)
     {
-        var (area, over) = (row.Area, row.Row.Place == RowPlace.Over);
-        var named = Pictures(dc, row);
-        // Beside the chart is the HP scale, so a row over it has its name inside, behind what it shows.
-        var name = Text(NameOf(row, graph), 11, ink);
-        (name.MaxTextWidth, name.MaxLineCount, name.Trimming) = (over ? 100 : Right - 8, 1, TextTrimming.CharacterEllipsis);
-        if (named)
-        {
-            dc.DrawText(name, new Point(over ? area.Left + 4 : area.Right + 6, over ? area.Top + 1 : area.Top + ((area.Height - name.Height) / 2)));
-        }
+        var area = row.Area;
+        Label(dc, row, graph, ink);
 
         dc.PushClip(new RectangleGeometry(area));
         if (row.Row.IsSkills)
@@ -464,8 +449,17 @@ internal sealed partial class FightGraphView
         {
             return Dragging;
         }
+        if (at.X > over.Area.Right && !Dragging)
+        {
+            FullName(dc, graph, over, at);
+        }
+        if (_options.Locked)
+        {
+            return false;
+        }
         var muted = Resource("Theme.Muted", Brushes.Gray);
         dc.DrawRectangle(null, new Pen(Resource("Theme.Control", Brushes.Gray), 1), over.Area);
+        dc.DrawRectangle(Resource("Theme.Bg", Brushes.Black), null, new Rect(0, over.Area.Top + ((over.Area.Height - 16) / 2), Left - 2, 16)); // over the scales
         for (var i = 0; i < 6; i++)
         {
             dc.DrawEllipse(muted, null, new Point(6 + ((i % 2) * 5), over.Area.Top + (over.Area.Height / 2) + (((i / 2) - 1) * 4)), 1.4, 1.4);
@@ -474,11 +468,24 @@ internal sealed partial class FightGraphView
         if (over.Row.IsSkills && !Dragging)
         {
             var button = Switch(over);
-            dc.DrawRectangle(Resource("Theme.Bg", Brushes.Black), null, new Rect(over.Area.Right + 1, button.Y, Right - 1, button.Height)); // over the name
             var text = Text(over.Row.Dots ? "Lines" : "Dots", 11, Ink);
             dc.DrawRoundedRectangle(Resource("Theme.Control", Brushes.DimGray), null, button, 4, 4);
             dc.DrawText(text, new Point(button.X + ((button.Width - text.Width) / 2), button.Y + ((button.Height - text.Height) / 2)));
         }
         return Dragging;
+    }
+
+    /// <summary>The whole name of what is pointed at beside the chart, where there may be no room for it.</summary>
+    private void FullName(DrawingContext dc, FightGraph graph, LaidRow row, Point at)
+    {
+        var name = Find(at).Key is not { } key ? string.Join(", ", row.Items.Select(i => _looks.Name(GraphKeys.IdOf(i), graph.Fight)))
+            : _looks.Name(GraphKeys.IdOf(key), graph.Fight) + (GraphKeys.IsSkill(key) ? $"  ×{graph.Uses.Count(u => u.Id == GraphKeys.IdOf(key))}" : "");
+        var text = Text(name, 12, Ink);
+        text.MaxTextWidth = 320;
+        var size = new Size(text.Width + 14, text.Height + 8);
+        var above = row.Area.Top - size.Height - 4;
+        var box = new Rect(new Point(Math.Max(2, ActualWidth - size.Width - 2), above >= 0 ? above : row.Area.Bottom + 4), size);
+        dc.DrawRoundedRectangle(Resource("Theme.Panel", Brushes.Black), new Pen(Resource("Theme.Control", Brushes.Gray), 1), box, 5, 5);
+        dc.DrawText(text, new Point(box.X + 7, box.Y + 4));
     }
 }

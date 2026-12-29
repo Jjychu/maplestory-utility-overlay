@@ -121,44 +121,73 @@ internal sealed class ReadCurve
     }
 }
 
-/// <summary>Damage per second from the total: at each moment the average of the 3 s around it, or of what was read of them.</summary>
+/// <summary>How the damage per second is counted at each moment.</summary>
+/// <param name="Last">Over this many seconds before it; null for all of the fight so far.</param>
+internal readonly record struct DpsWay(double? Last)
+{
+    public const double Fewest = 1, Most = 60, AtFirst = 5;
+
+    public static DpsWay WholeFight { get; } = new(null);
+}
+
+/// <summary>Damage per second from the total. Each moment counts what came before it, or as much of that as was read.</summary>
 internal static class DamagePerSecond
 {
-    public const double Average = 3;
-
-    /// <summary>A stretch read for a shorter time than this gives no rate.</summary>
-    public const double MinRun = 1;
+    /// <summary>Less than this many seconds give no rate.</summary>
+    public const double MinRead = 1;
 
     private const double Step = 0.25;
 
     /// <summary>One line for each stretch of the total without a gap.</summary>
-    public static IReadOnlyList<IReadOnlyList<CurvePoint>> Lines(ReadCurve total)
+    public static IReadOnlyList<IReadOnlyList<CurvePoint>> Lines(ReadCurve total, DpsWay way)
     {
         var lines = new List<IReadOnlyList<CurvePoint>>();
-        foreach (var run in total.Runs.Where(IsLongEnough))
+        foreach (var run in total.Runs)
         {
             var line = new List<CurvePoint>();
-            for (var at = run[0].Seconds; at < run[^1].Seconds; at += Step)
+            for (var at = Math.Max(run[0].Seconds, Start(total, run, way) + MinRead); at < run[^1].Seconds; at += Step)
             {
-                line.Add(new CurvePoint(at, Rate(run, at)));
+                Add(at);
             }
-            line.Add(new CurvePoint(run[^1].Seconds, Rate(run, run[^1].Seconds)));
-            lines.Add(line);
+            Add(run[^1].Seconds);
+            if (line.Count > 0)
+            {
+                lines.Add(line);
+            }
+
+            void Add(double at)
+            {
+                if (Rate(total, run, at, way) is { } rate)
+                {
+                    line.Add(new CurvePoint(at, rate));
+                }
+            }
         }
         return lines;
     }
 
-    /// <summary>Null where the total wasn't read.</summary>
-    public static double? At(ReadCurve total, double seconds) =>
-        total.Runs.FirstOrDefault(r => IsLongEnough(r) && seconds >= r[0].Seconds && seconds <= r[^1].Seconds) is { } run
-            ? Rate(run, seconds) : null;
+    /// <summary>Null where the total wasn't read, or not for long enough.</summary>
+    public static double? At(ReadCurve total, double seconds, DpsWay way) =>
+        total.Runs.FirstOrDefault(r => seconds >= r[0].Seconds && seconds <= r[^1].Seconds) is { } run ? Rate(total, run, seconds, way) : null;
 
-    private static bool IsLongEnough(IReadOnlyList<CurvePoint> run) => run[^1].Seconds - run[0].Seconds >= MinRun;
+    // The last seconds are never counted over a gap: nobody knows when in it the damage was done. The whole fight's are, as
+    // each reading is a full total. It counts from the start of the fight, but a late first total of 0 may be where the
+    // counting began.
+    private static double Start(ReadCurve total, IReadOnlyList<CurvePoint> run, DpsWay way) =>
+        way.Last is not null ? run[0].Seconds : total.First.Value > 0 || total.GapAt(0) is null ? 0 : total.First.Seconds;
 
-    private static double Rate(IReadOnlyList<CurvePoint> run, double at)
+    private static double? Rate(ReadCurve total, IReadOnlyList<CurvePoint> run, double at, DpsWay way)
     {
-        var from = Math.Max(run[0].Seconds, at - (Average / 2));
-        var to = Math.Min(run[^1].Seconds, at + (Average / 2));
-        return (ReadCurve.Within(run, to) - ReadCurve.Within(run, from)) / (to - from);
+        var start = Start(total, run, way);
+        if (at - start < MinRead - 1e-9)
+        {
+            return null;
+        }
+        if (way.Last is not { } last)
+        {
+            return ReadCurve.Within(run, at) / (at - start);
+        }
+        var from = Math.Max(start, at - Math.Max(MinRead, last));
+        return (ReadCurve.Within(run, at) - ReadCurve.Within(run, from)) / (at - from);
     }
 }

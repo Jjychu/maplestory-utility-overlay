@@ -27,26 +27,44 @@ public class FightGraphTests
     // Damage
 
     [Fact]
-    public void Steady_damage_gives_the_same_rate_throughout_also_at_both_ends()
+    public void Steady_damage_gives_the_same_rate_once_a_second_was_read()
     {
         var graph = Graph(20, Steady(0, 20, 50));
 
         var line = Assert.Single(graph.PerSecond);
-        Assert.Equal((0, 20), (line[0].Seconds, line[^1].Seconds));
+        Assert.Equal((1, 20), (line[0].Seconds, line[^1].Seconds));
         Assert.All(line, p => Assert.Equal(50, p.Value, 6));
         Assert.Empty(graph.Total.Gaps);
     }
 
     [Fact]
-    public void A_hit_is_averaged_over_the_three_seconds_around_it()
+    public void A_hit_counts_in_the_last_seconds_the_player_chose()
     {
         // 300 between seconds 10 and 11, nothing else.
         var graph = Graph(20, Enumerable.Range(0, 21).Select(s => new DamageReading(s, s <= 10 ? 0 : 300)));
 
-        Assert.Equal(100, graph.At(10.5).PerSecond!.Value, 6);
-        Assert.Equal(50, graph.At(9).PerSecond!.Value, 6);
-        Assert.Equal(0, graph.At(8.4).PerSecond!.Value, 6);
-        Assert.Equal(0, graph.At(12.6).PerSecond!.Value, 6);
+        double[] At(params double[] times) => [.. times.Select(t => Math.Round(graph.At(t).PerSecond!.Value, 6))];
+        Assert.Equal([0, 30, 60, 60, 30, 0], At(10, 10.5, 11, 15, 15.5, 16)); // 5 s at first
+        graph.Count(new DpsWay(1));
+        Assert.Equal([0, 150, 300, 150, 0], At(10, 10.5, 11, 11.5, 12));
+        Assert.Equal(300, graph.PerSecond.Single().Max(p => p.Value), 6);
+        Assert.Null(graph.At(0.5).PerSecond);
+    }
+
+    [Fact]
+    public void The_whole_fights_average_counts_the_damage_over_a_gap_too()
+    {
+        var graph = Graph(40, [.. Steady(0, 10, 10), .. Steady(20, 40, 10, start: 600)]);
+        graph.Count(DpsWay.WholeFight);
+
+        Assert.Equal((10d, 30d, 20d), (graph.At(5).PerSecond, graph.At(20).PerSecond, graph.At(40).PerSecond));
+        Assert.Null(graph.At(15).PerSecond);
+        Assert.Equal(2, graph.PerSecond.Count);
+
+        // A late first total of 0 may be where the counting began.
+        var late = Graph(20, Steady(10, 20, 50));
+        late.Count(DpsWay.WholeFight);
+        Assert.Equal(50, late.At(15).PerSecond!.Value, 6);
     }
 
     [Fact]
@@ -310,16 +328,17 @@ public class FightGraphTests
     [Theory]
     [InlineData(100, 4, 25)]
     [InlineData(37, 4, 10)]
-    [InlineData(3.1e12, 5, 1e12)]
+    [InlineData(3.1e12, 5, 8e11)]
     [InlineData(0, 5, 1)]
     public void Steps_are_round(double max, int steps, double expected) => Assert.Equal(expected, Scale.Step(max, steps));
 
-    [Fact]
-    public void The_top_of_a_scale_leaves_room_above_the_peak()
-    {
-        Assert.Equal(12, Scale.Top(10, 6));
-        Assert.True(Scale.Top(0, 5) > 0);
-    }
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(373.6e12, "374T")]
+    [InlineData(1120.7e12, "1,120T")]
+    [InlineData(1.25e12, "1.3T")]
+    [InlineData(85.44e9, "85.4B")]
+    public void Numbers_of_a_scale_are_short(double damage, string expected) => Assert.Equal(expected, GraphText.OnScale(damage));
 
     // Without damage
 
@@ -354,13 +373,20 @@ public class FightGraphTests
     }
 
     [Fact]
-    public void Only_the_total_and_the_shading_of_the_bind_and_buffs_start_hidden()
+    public void Only_the_shading_of_the_bind_and_buffs_start_hidden()
     {
         var options = new GraphOptions();
 
-        Assert.All([GraphKeys.Damage, GraphKeys.BossHp, GraphKeys.Burst, GraphKeys.NoDamage, GraphKeys.Skill("a")], k => Assert.True(options.IsShown(k)));
-        Assert.All([GraphKeys.Total, GraphKeys.Buff(null), GraphKeys.Buff("fatal")], k => Assert.False(options.IsShown(k)));
+        Assert.All([GraphKeys.Damage, GraphKeys.Total, GraphKeys.BossHp, GraphKeys.Burst, GraphKeys.NoDamage, GraphKeys.Skill("a")], k => Assert.True(options.IsShown(k)));
+        Assert.All([GraphKeys.Buff(null), GraphKeys.Buff("fatal")], k => Assert.False(options.IsShown(k)));
         options.Shown[GraphKeys.Buff("fatal")] = true;
         Assert.True(options.IsShown(GraphKeys.Buff("fatal")));
+    }
+
+    [Fact]
+    public void Fights_are_listed_under_the_day_they_were()
+    {
+        var today = new DateTime(2026, 1, 2);
+        Assert.Equal(["Today", "Yesterday", "Wed 31 Dec 2025"], new[] { 0, 1, 2 }.Select(d => FightList.Day(today.AddDays(-d), today)));
     }
 }

@@ -21,7 +21,20 @@ internal static class GraphText
 
     public static string Damage(double damage) => SavedFight.Short((long)Math.Round(damage));
 
+    /// <summary>Three digits at most, for a scale: 1.25T, 85.4T, 374T, 1,120T.</summary>
+    public static string OnScale(double damage)
+    {
+        if (damage <= 0)
+        {
+            return "0";
+        }
+        var unit = Math.Pow(10, Math.Floor(Math.Log10(damage)) - 2);
+        return Damage(Math.Round(damage / unit) * unit);
+    }
+
     public static string Rate(double perSecond) => Damage(perSecond) + "/s";
+
+    public static string Dps(DpsWay way) => way.Last is { } last ? string.Create(Inv, $"last {last:0.#} s") : "whole fight";
 
     public static string Percent(double percent) => string.Create(Inv, $"{percent:0.0}%");
 

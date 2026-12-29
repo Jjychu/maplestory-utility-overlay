@@ -5,6 +5,12 @@ internal sealed class FightBrowser(IFightStore store)
 {
     private string? _name;
 
+    /// <summary>The name of the fight shown now, or null.</summary>
+    public string? Name => _name;
+
+    /// <summary>The names of all fights, newest first.</summary>
+    public IReadOnlyList<string> Names => store.List();
+
     /// <summary>The fight shown now, or null.</summary>
     public SavedFight? Current { get; private set; }
 
@@ -19,6 +25,21 @@ internal sealed class FightBrowser(IFightStore store)
     public bool Older() => MoveTo(store.List().Where(IsOlder));
 
     public bool Newer() => MoveTo(store.List().Where(IsNewer).Reverse());
+
+    /// <summary>One fight without going to it; null if it can't be read.</summary>
+    public SavedFight? Read(string name) => store.Load(name);
+
+    /// <summary>Goes to a fight. False, with nothing changed, if it can't be read.</summary>
+    public bool Go(string name)
+    {
+        if (store.Load(name) is not { } fight)
+        {
+            return false;
+        }
+        (_name, Current) = (name, fight);
+        Refresh();
+        return true;
+    }
 
     /// <summary>Looks again whether there are fights on both sides, after one was saved.</summary>
     public void Refresh()

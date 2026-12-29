@@ -17,8 +17,10 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>The fewest seconds shown at once.</summary>
     public const double MinShown = 10;
 
-    /// <summary>The room beside the chart, for the scales, and the pictures and names of the rows.</summary>
-    public const double Left = 74, Right = 92;
+    /// <summary>The room right of the chart, for the pictures and names of the rows.</summary>
+    public const double Right = 150;
+
+    private const double MinLeft = 74;
 
     private const double Top = 22, HpSpace = 12, RowSpace = 6, TimeHeight = 22, MinPlot = 160;
     private const double ZoomStep = 1.25;
@@ -48,6 +50,9 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     /// <summary>The part shown was changed with the mouse.</summary>
     public event Action? Moved;
+
+    /// <summary>The room left of the chart: as wide as the longest numbers beside it.</summary>
+    public double Left { get; private set; } = MinLeft;
 
     /// <summary>The first second shown.</summary>
     public double From
@@ -91,10 +96,10 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     private double PlotWidth => Math.Max(1, ActualWidth - Left - Right);
 
-    private Rect DamagePlot => _frame.Plot with { Height = Separate ? Math.Round((_frame.Plot.Height - HpSpace) * 0.72) : _frame.Plot.Height };
+    private Rect DamagePlot => _frame.Plot with { Height = Separate ? Math.Max(0, Math.Round((_frame.Plot.Height - HpSpace) * 0.72)) : _frame.Plot.Height };
 
     private Rect HpPlot => Separate
-        ? new(Left, DamagePlot.Bottom + HpSpace, _frame.Plot.Width, _frame.Plot.Bottom - DamagePlot.Bottom - HpSpace) : _frame.Plot;
+        ? new(Left, DamagePlot.Bottom + HpSpace, _frame.Plot.Width, Math.Max(0, _frame.Plot.Bottom - DamagePlot.Bottom - HpSpace)) : _frame.Plot;
 
     public void Show(FightGraph graph, GraphOptions options, GraphRows rows)
     {
@@ -104,7 +109,10 @@ internal sealed partial class FightGraphView : FrameworkElement
             _pointed = null;
             (_from, _shown) = (0, Math.Max(1, graph.Fight.Seconds));
         }
+        graph.Count(options.Dps);
         (_graph, _options, _rows) = (graph, options, rows);
+        var colors = GraphColors.For(options, Ink);
+        Left = Math.Ceiling(Math.Max(MinLeft, ScaleGroups(graph).SelectMany(g => ScaleTexts(g, colors)).Max(t => (double?)t.Width + 12) ?? 0));
         InvalidateMeasure();
         LayAgain();
     }
@@ -138,6 +146,9 @@ internal sealed partial class FightGraphView : FrameworkElement
         Moved?.Invoke();
     }
 
+    /// <summary>Zooms around the middle of what is shown.</summary>
+    internal void ZoomMiddle(double steps) => Zoom(steps, Left + (PlotWidth / 2));
+
     protected override Visual GetVisualChild(int index) => _pointer;
 
     protected override Size MeasureOverride(Size availableSize) => new(
@@ -154,7 +165,7 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
-        _pointed = null;
+        (_pointed, Highlighted) = (null, null);
         DrawPointer();
     }
 
@@ -189,13 +200,9 @@ internal sealed partial class FightGraphView : FrameworkElement
         var (damage, total, hp) = (DamageScale(graph), TotalScale(graph), HpScale(graph));
 
         Shades(dc, graph, colors);
-        if (ShowsDamage || ShowsTotal)
+        foreach (var group in ScaleGroups(graph))
         {
-            Grid(dc, DamagePlot, grid, muted, ShowsDamage ? damage : total, left: true);
-        }
-        if (HasHp)
-        {
-            Grid(dc, HpPlot, Separate || !(ShowsDamage || ShowsTotal) ? grid : null, muted, hp, left: false);
+            Grid(dc, group, grid, colors);
         }
         dc.DrawLine(grid, new Point(DamagePlot.Left, DamagePlot.Bottom + 0.5), new Point(DamagePlot.Right, DamagePlot.Bottom + 0.5));
         TimeScale(dc, muted);
@@ -215,7 +222,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         dc.Pop();
         if (HasHp)
         {
-            var pen = new Pen(colors.Drawn(GraphKeys.BossHp), 2) { DashStyle = new DashStyle([4, 2.5], 0), DashCap = PenLineCap.Flat, LineJoin = PenLineJoin.Round };
+            var pen = new Pen(colors.Drawn(GraphKeys.BossHp), 1.5) { LineJoin = PenLineJoin.Round };
             dc.PushClip(new RectangleGeometry(Rect.Inflate(HpPlot, 0, 2)));
             for (var i = 0; i < graph.Hp.Phases.Count; i++)
             {
@@ -229,20 +236,15 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
         if (ShowsDamage)
         {
-            var pen = new Pen(colors.Drawn(GraphKeys.Damage), 2.2) { LineJoin = PenLineJoin.Round };
+            var pen = new Pen(colors.Drawn(GraphKeys.Damage), 2) { LineJoin = PenLineJoin.Round };
             dc.PushClip(new RectangleGeometry(Rect.Inflate(DamagePlot, 0, 2)));
+            var fill = colors.Brush(GraphKeys.Damage, 0.15 * _options.Opacity(GraphKeys.Damage));
             foreach (var run in graph.PerSecond)
             {
+                Fill(dc, fill, [.. run.Select(p => new Point(XOf(p.Seconds), damage.Y(p.Value)))], damage.Y(0));
                 Line(dc, pen, pen.Brush, run.Select(p => new Point(XOf(p.Seconds), damage.Y(p.Value))));
             }
             dc.Pop();
-        }
-        if (ShowsDamage && ShowsTotal && !graph.Total.IsEmpty && XOf(graph.Total.Last.Seconds) <= DamagePlot.Right + 1)
-        {
-            // The scale on the left is the other line's: the end of this one says what it comes to.
-            var text = Text(GraphText.Damage(graph.Total.Last.Value) + " total", 12, Ink, FontWeights.SemiBold);
-            var y = Math.Clamp(total.Y(graph.Total.Last.Value) + 6, DamagePlot.Top, DamagePlot.Bottom - text.Height);
-            dc.DrawText(text, new Point(XOf(graph.Total.Last.Seconds) - text.Width - 4, y));
         }
         if (graph.Total.IsEmpty && (ShowsDamage || ShowsTotal))
         {
@@ -258,8 +260,12 @@ internal sealed partial class FightGraphView : FrameworkElement
     }
 
     /// <summary>A scale over the height of a plot.</summary>
-    private readonly record struct Axis(Rect Plot, double Max, double Step, bool Flipped, Func<double, string> Write)
+    /// <param name="Parts">How many parts the grid lines divide it into: the same for all scales of a plot.</param>
+    private readonly record struct Axis(string Key, string Heading, Rect Plot, double Max, int Parts, bool Flipped, Func<double, string> Write)
     {
+        /// <summary>The number at a grid line, counted from the bottom.</summary>
+        public string At(int line) => Write(Max * (Flipped ? Parts - line : line) / Parts);
+
         public double Y(double value)
         {
             var part = value / Max * Plot.Height;
@@ -267,22 +273,69 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
     }
 
+    /// <summary>Into how many parts the grid lines divide a plot: round numbers for the boss's HP where that shows.</summary>
+    private int Parts(FightGraph graph, bool ofHpAlone = false)
+    {
+        var phases = HasHp ? Math.Max(1, (int)Math.Round(graph.Hp.Full(_options.JoinPhases) / 100)) : 1;
+        var few = phases switch { 1 when ofHpAlone => 2, 1 or 2 => 4, _ => phases };
+        return _options.Grid switch
+        {
+            GridLines.Many when !ofHpAlone => phases switch { 1 => 10, 2 => 8, 3 => 12, _ => 2 * phases },
+            GridLines.Few => few,
+            _ => phases == 1 ? (ofHpAlone ? 4 : 5) : 2 * phases,
+        };
+    }
+
     private Axis DamageScale(FightGraph graph)
     {
         var peak = graph.PerSecond.SelectMany(l => l).Select(p => p.Value).DefaultIfEmpty(0).Max();
-        return new Axis(DamagePlot, Scale.Top(peak, 6, 1.05), Scale.Step(peak * 1.05, 6), _options.FlipDamage, GraphText.Rate);
+        var parts = Parts(graph);
+        return new Axis(GraphKeys.Damage, "DPS", DamagePlot, parts * Scale.Step(peak * 1.05, parts), parts, _options.FlipDamage, GraphText.OnScale);
     }
 
-    private Axis TotalScale(FightGraph graph)
+    private Axis TotalScale(FightGraph graph) =>
+        new(GraphKeys.Total, "Total", DamagePlot, graph.TotalScale(_options.JoinPhases), Parts(graph), _options.FlipTotal, GraphText.OnScale);
+
+    private Axis HpScale(FightGraph graph) => new(
+        GraphKeys.BossHp, "HP", HpPlot, graph.Hp.Full(_options.JoinPhases), Parts(graph, Separate), _options.FlipBossHp, v => v.ToString("0", CultureInfo.InvariantCulture) + "%");
+
+    /// <summary>The scales that are shown, those of one plot together.</summary>
+    private List<Axis[]> ScaleGroups(FightGraph graph)
     {
-        var max = graph.TotalScale(_options.JoinPhases);
-        return new Axis(DamagePlot, max, Scale.Step(max, 6), _options.FlipTotal, GraphText.Damage);
+        var damage = new List<Axis>();
+        if (ShowsDamage)
+        {
+            damage.Add(DamageScale(graph));
+        }
+        if (ShowsTotal)
+        {
+            damage.Add(TotalScale(graph));
+        }
+        if (HasHp && !Separate)
+        {
+            damage.Add(HpScale(graph));
+        }
+        return [.. new[] { damage.ToArray(), Separate ? [HpScale(graph)] : [] }.Where(g => g.Length > 0)];
     }
 
-    private Axis HpScale(FightGraph graph)
+    /// <summary>The numbers at each grid line of a plot from the bottom up, side by side in their lines' colours, and last the heading.</summary>
+    private List<FormattedText> ScaleTexts(Axis[] scales, GraphColors colors)
     {
-        var full = graph.Hp.Full(_options.JoinPhases);
-        return new Axis(HpPlot, full, Scale.Step(full, Separate ? 3 : 6), _options.FlipBossHp, v => v.ToString("0", CultureInfo.InvariantCulture) + "%");
+        return [.. Enumerable.Range(0, scales[0].Parts + 1).Select(i => Side(a => a.At(i), FontWeights.Normal)), Side(a => a.Heading, FontWeights.SemiBold)];
+
+        FormattedText Side(Func<Axis, string> write, FontWeight weight)
+        {
+            const string Between = " / ";
+            var parts = scales.Select(write).ToList();
+            var text = Text(string.Join(Between, parts), 11, Resource("Theme.Muted", Brushes.Gray), weight);
+            var at = 0;
+            for (var i = 0; i < parts.Count; i++)
+            {
+                text.SetForegroundBrush(colors.Brush(scales[i].Key), at, parts[i].Length);
+                at += parts[i].Length + Between.Length;
+            }
+            return text;
+        }
     }
 
     private double XOf(double seconds) => Left + ((seconds - _from) / _shown * PlotWidth);
@@ -311,14 +364,16 @@ internal sealed partial class FightGraphView : FrameworkElement
                 Shade(time, colors.Drawn(GraphKeys.Buff(bar.Id)));
             }
         }
-        foreach (var burst in graph.Bursts.Where(b => _options.IsShown(GraphKeys.Of(b.Kind))))
+        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => _options.IsShown(GraphKeys.Of(b.First.Kind))).ToList();
+        for (var i = 0; i < bursts.Count; i++)
         {
+            var (burst, row) = bursts[i];
             Shade(burst.Time, colors.Drawn(GraphKeys.Of(burst.Kind)));
-            if (Visible(burst.Time) is { Seconds: >= 24 } x)
+            if (Visible(burst.Time) is { } x)
             {
-                var name = Text(GraphText.Name(burst.Kind), 12, Ink, FontWeights.SemiBold);
-                (name.MaxLineCount, name.Trimming, name.MaxTextWidth) = (1, TextTrimming.CharacterEllipsis, x.Seconds);
-                dc.DrawText(name, new Point(x.From + 2, Top - 19));
+                dc.DrawRectangle(colors.Brush(GraphKeys.Of(burst.Kind)), null, new Rect(x.From, Top - 3, x.Seconds, 3));
+                var end = i + 1 < bursts.Count ? Math.Min(Left + PlotWidth, XOf(bursts[i + 1].First.Time.From) - 6) : Left + PlotWidth;
+                BurstLabel(dc, burst, row, x, end);
             }
         }
         if (_options.IsShown(GraphKeys.NoDamage) && graph.NoDamage.Count > 0)
@@ -331,26 +386,48 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
     }
 
-    private void Grid(DrawingContext dc, Rect plot, Pen? grid, Brush ink, Axis axis, bool left)
+    /// <summary>A burst's name with its damage and share, as much of it as fits before <paramref name="end"/>.</summary>
+    private void BurstLabel(DrawingContext dc, BurstWindow burst, TableRow row, Span x, double end)
     {
-        for (var i = 0; i * axis.Step <= axis.Max * 1.0001; i++)
+        var name = GraphText.Name(burst.Kind);
+        var damage = row.Damage is null ? "" : "  " + GraphText.Of(row.Damage, GraphText.Damage)
+            + (row.Share is { } share ? $", {(share.Value * 100).ToString("0", CultureInfo.InvariantCulture)}%" : "");
+        var text = Text(name + damage, 12, Ink);
+        text.SetFontWeight(FontWeights.SemiBold, 0, name.Length);
+        if (text.Width > end - x.From)
         {
-            var value = i * axis.Step;
-            var y = Math.Round(axis.Y(value)) + 0.5;
-            if (grid is not null)
+            if (x.Seconds < 24)
             {
-                dc.DrawLine(grid, new Point(plot.Left, y), new Point(plot.Right, y));
+                return;
             }
-            var text = Text(axis.Write(value), 11, ink);
-            dc.DrawText(text, new Point(left ? plot.Left - 26 - text.Width : plot.Right + 6, y - (text.Height / 2)));
+            text = Text(name, 12, Ink, FontWeights.SemiBold);
+            (text.MaxLineCount, text.Trimming, text.MaxTextWidth) = (1, TextTrimming.CharacterEllipsis, Math.Max(1, end - x.From));
+        }
+        dc.DrawText(text, new Point(x.From, Top - 21));
+    }
+
+    /// <summary>The grid lines of a plot with the numbers of its scales beside them.</summary>
+    private void Grid(DrawingContext dc, Axis[] scales, Pen grid, GraphColors colors)
+    {
+        var plot = scales[0].Plot;
+        var texts = ScaleTexts(scales, colors);
+        for (var i = 0; i < texts.Count - 1; i++)
+        {
+            var y = Math.Round(plot.Bottom - (plot.Height * i / scales[0].Parts)) + 0.5;
+            dc.DrawLine(grid, new Point(plot.Left, y), new Point(plot.Right, y));
+            dc.DrawText(texts[i], new Point(Left - 8 - texts[i].Width, y - (texts[i].Height / 2)));
+        }
+        if (scales[0].Key != GraphKeys.BossHp || !Separate)
+        {
+            dc.DrawText(texts[^1], new Point(Left - 8 - texts[^1].Width, plot.Top - 8 - texts[^1].Height));
         }
     }
 
     private void TimeScale(DrawingContext dc, Brush ink)
     {
-        const double Room = 60;
+        var room = _options.Grid switch { GridLines.Many => 45, GridLines.Some => 60, _ => 110 };
         double[] steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
-        var step = steps.FirstOrDefault(s => s / _shown * PlotWidth >= Room, 1200);
+        var step = steps.FirstOrDefault(s => s / _shown * PlotWidth >= room, 1200);
         for (var at = Math.Ceiling(_from / step) * step; at <= _from + _shown + 0.001; at += step)
         {
             var text = Text(GraphText.Time(at), 11, ink);
@@ -421,6 +498,23 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
     }
 
+    private static void Fill(DrawingContext dc, Brush fill, List<Point> line, double zero)
+    {
+        if (line.Count < 2)
+        {
+            return;
+        }
+        var area = new StreamGeometry();
+        using (var to = area.Open())
+        {
+            to.BeginFigure(new Point(line[0].X, zero), true, true);
+            to.PolyLineTo(line, false, false);
+            to.LineTo(new Point(line[^1].X, zero), false, false);
+        }
+        area.Freeze();
+        dc.DrawGeometry(fill, null, area);
+    }
+
     private static void Line(DrawingContext dc, Pen pen, Brush dot, IEnumerable<Point> points)
     {
         var list = points.ToList();
@@ -463,7 +557,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         var lines = new List<(string Text, string? Id)>
         {
             (GraphText.Time(seconds, tenths: true), null),
-            ("Damage per second: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
+            ($"DPS, {GraphText.Dps(graph.Dps)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
             ("Total so far: " + (moment.Total is { } total ? GraphText.Damage(total) : "not read"), null),
         };
         if (!graph.Hp.IsEmpty)
