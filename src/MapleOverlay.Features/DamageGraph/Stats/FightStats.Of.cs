@@ -210,9 +210,9 @@ internal sealed partial record FightStats
             }
             else if (mark.Id == id && mark.Type == FightMarkTypes.SkillReady)
             {
-                if (mark.Seconds - used >= Skipped)
+                if (used is { } last && mark.Seconds - last >= Skipped)
                 {
-                    cooldowns.Add(mark.Seconds - used.Value);
+                    cooldowns.Add(mark.Seconds - last);
                 }
                 (ready, used) = (mark.Seconds, null);
             }

@@ -209,6 +209,7 @@ internal sealed partial class SavedFightsWindow
                 ? [Menus.Item("Open graph", () => _openGraphs(names, GraphPlace.OwnWindows))]
                 : new Control[] { Menus.Item("Open in one window", () => _openGraphs(names, GraphPlace.OneWindow)), Menus.Item("Open in own windows", () => _openGraphs(names, GraphPlace.OwnWindows)) },
             Menus.Item("Add to open graph", () => _openGraphs(names, GraphPlace.OpenWindow)),
+            .. names.Count == 1 && _store.Load(name) is { } fight ? Recording.Menu(name, fight) : [],
             new Separator(), group, new Separator(),
             Menus.Item(names.Count == 1 ? "Delete picture" : "Delete pictures", () => DeletePictures(names)),
             Menus.Item(names.Count == 1 ? "Delete fight" : "Delete fights", () => DeleteFights(names)),

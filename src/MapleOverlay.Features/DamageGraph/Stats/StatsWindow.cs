@@ -100,6 +100,9 @@ internal sealed class StatsWindow : Window
     /// <summary>Shows the fight beside the ones before; null while that is being worked out.</summary>
     public void ShowComparison(Comparison? comparison) => _view.ShowComparison(comparison);
 
+    /// <summary>What is shown now.</summary>
+    internal StatsPage? Page => _page;
+
     /// <summary>The names used before, to pick one from.</summary>
     internal IReadOnlyList<Control> BossMenu() =>
         [.. _page!.BossNames.Select(name => Menus.Item(name, () =>

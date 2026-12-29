@@ -16,7 +16,11 @@ public sealed class DamageGraphSettings
     public const int MaxShortestSeconds = 600, DefaultShortestSeconds = 10;
 
     /// <summary>Whether a banner says that a fight is being recorded, as it starts.</summary>
-    public bool BannerAtStart { get; set; }
+    [JsonPropertyName("recordingBanner")] // "bannerAtStart" was off until the player turned it on
+    public bool BannerAtStart { get; set; } = true;
+
+    /// <summary>Whether a banner says that a fight was saved.</summary>
+    public bool BannerWhenSaved { get; set; } = true;
 
     /// <summary>A fight or run shorter than this isn't saved.</summary>
     public int ShortestSeconds { get; set; } = DefaultShortestSeconds;

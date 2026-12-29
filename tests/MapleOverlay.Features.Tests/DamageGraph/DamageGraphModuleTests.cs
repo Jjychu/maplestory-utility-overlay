@@ -45,20 +45,23 @@ public class DamageGraphModuleTests
     }
 
     [Fact]
-    public void A_banner_says_once_that_a_fight_is_recorded_if_the_player_wants_it()
+    public void Banners_say_once_that_a_fight_is_recorded_and_that_it_was_saved_unless_switched_off()
     {
         var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
         _module.Start();
-        BossFight();
-        Assert.Empty(banner.Banners); // off at first
-
-        _module.BannerAtStart = true;
         Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
         Assert.Equal(["Recording this fight"], banner.Banners);
         _clock.AdvanceSeconds(20);
         Publish(new BossHpRead(50, _clock.Now), new BossFightStarted(_clock.Now), new BossHpRead(40, _clock.Now));
         Assert.Single(banner.Banners);
         _module.Stop();
+        Assert.Equal(["Recording this fight", "Fight saved: 0:20"], banner.Banners);
+
+        (_module.BannerAtStart, _module.BannerWhenSaved) = (false, false);
+        _module.Start();
+        BossFight();
+        _module.Stop();
+        Assert.Equal((2, 2), (banner.Banners.Count, _store.Saved.Count));
     }
 
     private void Publish(params IOverlayEvent[] events)

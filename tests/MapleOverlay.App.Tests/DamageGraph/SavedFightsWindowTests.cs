@@ -192,6 +192,25 @@ public class SavedFightsWindowTests
     });
 
     [Fact]
+    public void A_recording_is_linked_to_the_picked_fight_watched_and_unlinked() => StaThread.Run(() =>
+    {
+        const string Video = @"C:\nowhere\fight.mp4";
+        var window = Open();
+        window.Recording.PickVideo = () => Video;
+        Press(Button(window, "Link recording"));
+        Assert.Equal((Video, Video), (_store.Fights["5"]!.Recording, window.Recording.Shown!.Path));
+        Assert.Equal(["5"], _edited);
+        Assert.Equal(Video, Button(window, "Recording  ▾").ToolTip);
+        Assert.Contains(window.MenuOf("5").OfType<MenuItem>(), i => i.Header as string == "Watch the recording" || (i.Header as TextBlock)?.Text == "Watch the recording");
+        Render(window, "45-recording-linked");
+
+        window.Recording.Menu("5", _store.Fights["5"]!)[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal((null, null), (_store.Fights["5"]!.Recording, window.Recording.Shown));
+        Assert.NotNull(Button(window, "Link recording"));
+        window.Close();
+    });
+
+    [Fact]
     public void The_character_and_the_boss_show_with_a_fight_and_the_boss_can_be_named() => StaThread.Run(() =>
     {
         _store.Fights["5"] = _store.Fights["5"]! with { Character = "character-1" };
@@ -357,6 +376,8 @@ public class SavedFightsWindowTests
         public void SetGroup(string name, string? group) => Fights[name] = Fights[name]! with { Group = group };
 
         public void SetBoss(string name, string? boss) => Fights[name] = Fights[name]! with { Boss = boss };
+
+        public void SetRecording(string name, string? path, double? start) => Fights[name] = Fights[name]! with { Recording = path, RecordingStart = start };
 
         public void Delete(string name)
         {

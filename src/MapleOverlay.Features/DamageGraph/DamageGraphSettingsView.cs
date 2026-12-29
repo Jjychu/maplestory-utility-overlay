@@ -90,12 +90,17 @@ public sealed class DamageGraphSettingsView : UserControl
         banner.SetResourceReference(StyleProperty, "Switch");
         AutomationProperties.SetName(banner, "Banner when recording starts");
         banner.Click += (_, _) => _module.BannerAtStart = banner.IsChecked == true;
+        var savedBanner = new CheckBox { IsChecked = _module.BannerWhenSaved };
+        savedBanner.SetResourceReference(StyleProperty, "Switch");
+        AutomationProperties.SetName(savedBanner, "Banner when a fight is saved");
+        savedBanner.Click += (_, _) => _module.BannerWhenSaved = savedBanner.IsChecked == true;
         var look = new Button { Content = "Banner settings", ToolTip = "Open the Banners page (under App): where it shows and how long", Margin = new Thickness(0, 0, 10, 0) };
         look.Click += (_, _) => context?.Actions.OpenSettingsPage(AppPages.Banners);
         page.Children.Add(Card(
             new TextBlock { Text = "Recording", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
             new SettingRow("Shortest fight to save", shortest) { BorderThickness = new Thickness(0), ToolTip = "Shorter boss fights and training runs aren't kept" },
             new SettingRow("Banner when recording starts", new StackPanel { Orientation = Orientation.Horizontal, Children = { look, banner } }) { BorderThickness = new Thickness(0) },
+            new SettingRow("Banner when a fight is saved", savedBanner) { BorderThickness = new Thickness(0) },
             new SettingRow("Picture at the start", picture) { BorderThickness = new Thickness(0) }, about));
 
         page.Children.Add(new RecordedListCard(_module, context));

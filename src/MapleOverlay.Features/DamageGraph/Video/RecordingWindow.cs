@@ -187,7 +187,8 @@ internal sealed class RecordingWindow : Window
         _media = media;
         _screen.Child = media;
         media.Source = new Uri(System.IO.Path.GetFullPath(path));
-        media.Pause(); // opens it
+        media.Play(); // opens it; Pause alone doesn't always
+        media.Pause();
     }
 
     /// <summary>To a moment of the fight; plays on or stays paused. Before the video is open the wish is kept.</summary>

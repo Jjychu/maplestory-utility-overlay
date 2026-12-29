@@ -29,8 +29,11 @@ internal sealed class FightGraphWindow : Window
     /// <param name="save">Called with the options after each change.</param>
     /// <param name="character">The active character's id: a fight that doesn't say whose it is opens with its rows.</param>
     /// <param name="colorChoice">Makes the app's colour controls for one colour; null gives none.</param>
+    /// <param name="characterName">The name of a character by its id.</param>
+    /// <param name="edited">Called with the name of a fight that something was saved with here; it has to come back through <see cref="Reread"/>.</param>
     public FightGraphWindow(
-        FightBrowser browser, GraphOptions options, Action<GraphOptions> save, ISkillLooks looks, string? character = null, Func<IGlowColorChoice, IRecentColors, object?>? colorChoice = null)
+        FightBrowser browser, GraphOptions options, Action<GraphOptions> save, ISkillLooks looks, string? character = null, Func<IGlowColorChoice, IRecentColors, object?>? colorChoice = null,
+        Func<string, string?>? characterName = null, Action<string>? edited = null)
     {
         (_browser, _options) = (browser, options);
         Width = 1180;
@@ -47,7 +50,7 @@ internal sealed class FightGraphWindow : Window
                 save(all);
                 CatchUp(except: pane);
                 OptionsChanged?.Invoke(this);
-            }, looks, character, colorChoice);
+            }, looks, character, colorChoice, characterName, edited);
             pane.Another += (name, here) =>
             {
                 if (!here || !Add(name))
@@ -91,7 +94,7 @@ internal sealed class FightGraphWindow : Window
         {
             options.Sync = on;
             save(options);
-            Link(_pane);
+            Link(_pane!); // there once anything can be clicked
             OptionsChanged?.Invoke(this);
         };
         _both.Moved += by => Both(p => p.Look(p.View.From + by, p.View.Shown), p => p.View.MaxFrom > 0);

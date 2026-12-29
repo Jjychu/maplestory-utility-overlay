@@ -54,6 +54,19 @@ internal sealed partial class SavedFightsWindow : Window
         Func<string, string?>? characterName = null)
     {
         (_store, _openGraphs, _edited, _confirm, _characterName) = (store, openGraphs, edited, confirm, characterName);
+        Recording = new LinkedRecording(this, store, (name, what, change) =>
+        {
+            if (!Edit(name, what, change))
+            {
+                return false;
+            }
+            if (_picked.Count == 1 && Picked == name)
+            {
+                ShowPicked();
+            }
+            return true;
+        });
+        Closed += (_, _) => Recording.Close();
         Title = "Saved fights";
         Width = 960;
         Height = 680;
@@ -259,7 +272,7 @@ internal sealed partial class SavedFightsWindow : Window
             Margin = new Thickness(0, 12, 0, 0),
             Children =
             {
-                Primary("Open graph", () => _openGraphs([name], GraphPlace.OwnWindows)), AddToOpen([name]), GroupButton([name]),
+                Primary("Open graph", () => _openGraphs([name], GraphPlace.OwnWindows)), AddToOpen([name]), RecordingButton(name, fight), GroupButton([name]),
                 deletePicture, Danger("Delete fight", () => DeleteFights([name])),
             },
         };
@@ -352,6 +365,32 @@ internal sealed partial class SavedFightsWindow : Window
         Reread(name);
         _edited(name);
         return true;
+    }
+
+    internal LinkedRecording Recording { get; }
+
+    private Button RecordingButton(string name, SavedFight fight)
+    {
+        if (fight.Recording is not { } path)
+        {
+            var link = Plain("Link recording", () => Recording.Link(name, fight));
+            link.ToolTip = "Link a video of this fight, to watch it here or beside its graph";
+            return link;
+        }
+        Button? button = null;
+        button = Plain("Recording  ▾", () => Menus.Open(button!, Recording.Menu(name, fight)));
+        button.ToolTip = path;
+        return button;
+    }
+
+    /// <summary>Something was saved with a fight in a graph window.</summary>
+    public void Changed(string name)
+    {
+        Reread(name);
+        if (_picked.Count == 1 && Picked == name)
+        {
+            ShowPicked();
+        }
     }
 
     // After a change to one fight, its row alone.

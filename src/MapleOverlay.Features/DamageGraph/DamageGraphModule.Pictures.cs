@@ -26,6 +26,13 @@ public sealed partial class DamageGraphModule
         set => Choose(s => s.BannerAtStart = value);
     }
 
+    /// <summary>Whether a banner says that a fight was saved.</summary>
+    public bool BannerWhenSaved
+    {
+        get => Choices.BannerWhenSaved;
+        set => Choose(s => s.BannerWhenSaved = value);
+    }
+
     /// <summary>A fight or run shorter than this many seconds isn't saved.</summary>
     public int ShortestSeconds
     {
@@ -56,6 +63,13 @@ public sealed partial class DamageGraphModule
         {
             _context?.Alerts?.FightBanner.Show(kind == FightKind.Boss ? "Recording this fight" : "Recording this run", icon: null, ModuleId);
         }
+    }
+
+    private void AnnounceSaved(SavedFight fight, bool saved)
+    {
+        var what = fight.Kind == FightKind.Boss ? "Fight" : "Run";
+        var damage = fight.Damage.Count > 0 ? $", {GraphText.Damage(fight.Damage[^1].Damage)}" : "";
+        _context?.Alerts?.FightBanner.Show(saved ? $"{what} saved: {GraphText.Time(fight.Seconds)}{damage}" : $"{what} couldn't be saved", icon: null, ModuleId);
     }
 
     private void OnFightStarted(FightRecorder recorder, BossFightStarted evt)

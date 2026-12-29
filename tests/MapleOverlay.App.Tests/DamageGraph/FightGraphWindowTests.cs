@@ -1061,8 +1061,67 @@ public class FightGraphWindowTests
         window.Close();
     }
 
+    [Fact]
+    public void Stats_follow_the_fight_mark_a_stretch_and_name_the_boss() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions { BossNames = ["Zakum"] };
+        var store = new Store { ["2"] = InventedFights.ThreePhases(), ["1"] = InventedFights.BusyBurst() };
+        var window = Open(store, options, _ => { });
+        Arrange(window);
+        var pane = window.Pane;
+        pane.ShowStats(true);
+        var stats = pane.StatsShown!;
+        Assert.Contains(stats.Page!.SkillIds, id => id == "skill-notifier-1");
+        Assert.NotNull(stats.Page!.Stats.ActiveDps);
+
+        Press(All<Button>(stats).Single(b => Name(b).StartsWith("Best 30 seconds,", StringComparison.Ordinal)));
+        Assert.Equal(30, pane.View.Marked!.Value.Seconds, 6);
+        Choose(stats.BossMenu(), "Zakum");
+        Assert.Equal("Zakum", store["2"]!.Boss);
+        Assert.Equal("Zakum", stats.Page!.Fight.Boss);
+
+        Press(All<Button>(window).Single(b => Name(b) == "Older fight"));
+        Assert.Same(store["1"], stats.Page!.Fight);
+        Assert.Null(pane.View.Marked);
+        window.Close();
+        pane.Leave();
+        Assert.Null(pane.StatsShown);
+    });
+
+    [Fact]
+    public void A_recording_is_linked_watched_from_the_chart_and_unlinked() => StaThread.Run(() =>
+    {
+        var store = new Store { ["1"] = InventedFights.ThreePhases() };
+        var window = Open(store, new(), _ => { });
+        Arrange(window);
+        var pane = window.Pane;
+        var on = new Point(pane.View.ChartArea.Left + 200, pane.View.ChartArea.Top + 100);
+        Assert.DoesNotContain(pane.MenuAt(on), i => Text(i).StartsWith("Watch from", StringComparison.Ordinal));
+        pane.Recording.PickVideo = () => null;
+        Press(All<Button>(window).Single(b => b.Content as string == "Recording"));
+        Assert.Null(store["1"]!.Recording);
+
+        pane.Recording.PickVideo = () => @"C:\nowhere\fight.mp4";
+        Press(All<Button>(window).Single(b => b.Content as string == "Recording"));
+        Assert.Equal(@"C:\nowhere\fight.mp4", store["1"]!.Recording);
+        Assert.Equal(@"C:\nowhere\fight.mp4", pane.Recording.Shown!.Path);
+        Assert.Contains(pane.MenuAt(on), i => Text(i).StartsWith("Watch from", StringComparison.Ordinal));
+
+        Choose(pane.Recording.Menu("1", store["1"]!), "Remove the recording's link");
+        Assert.Equal((null, null), (store["1"]!.Recording, pane.Recording.Shown));
+    });
+
+    [Fact]
+    public void The_title_names_the_character_the_fight_was_recorded_on() => StaThread.Run(() =>
+    {
+        var store = new Store { ["1"] = InventedFights.ThreePhases() with { Character = "id-1" } };
+        var window = Open(store, new(), _ => { }, characterName: id => id == "id-1" ? "Hero" : null);
+        Arrange(window);
+        Assert.Contains(All<TextBlock>(window), t => t.Text.Contains(", on Hero", StringComparison.Ordinal));
+    });
+
     private static FightGraphWindow Open(IFightStore store, GraphOptions options, Action<GraphOptions> save, ISkillLooks? looks = null,
-        Action<MapleOverlay.Core.Alerts.IGlowColorChoice>? colorChoice = null)
+        Action<MapleOverlay.Core.Alerts.IGlowColorChoice>? colorChoice = null, Func<string, string?>? characterName = null)
     {
         var images = new FakeTemplateImages();
         foreach (var (id, picture) in InventedFights.Pictures)
@@ -1075,7 +1134,7 @@ public class FightGraphWindowTests
         {
             colorChoice?.Invoke(choice);
             return new MapleOverlay.App.Alerts.ColorOptionsView(choice, recent);
-        });
+        }, characterName: characterName);
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         return window;
@@ -1116,6 +1175,8 @@ public class FightGraphWindowTests
         return pixels;
     }
 
+    private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
     private static void Click(ToggleButton box)
     {
         box.IsChecked = box is RadioButton || box.IsChecked != true;
@@ -1144,5 +1205,9 @@ public class FightGraphWindowTests
         public SavedFight? LoadLast() => List().Select(Load).FirstOrDefault(f => f is not null);
 
         public void Save(SavedFight fight) => throw new NotSupportedException();
+
+        public void SetBoss(string name, string? boss) => this[name] = this[name]! with { Boss = boss };
+
+        public void SetRecording(string name, string? path, double? start) => this[name] = this[name]! with { Recording = path, RecordingStart = start };
     }
 }

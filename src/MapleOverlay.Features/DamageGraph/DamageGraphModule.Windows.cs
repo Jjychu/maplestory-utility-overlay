@@ -1,5 +1,6 @@
 using System.Windows;
 using MapleOverlay.Features.DamageGraph.Graph;
+using MapleOverlay.Features.DamageGraph.Stats;
 
 namespace MapleOverlay.Features.DamageGraph;
 
@@ -7,6 +8,7 @@ namespace MapleOverlay.Features.DamageGraph;
 public sealed partial class DamageGraphModule
 {
     private readonly List<FightGraphWindow> _windows = []; // the one last in front is the last
+    private readonly FightFiguresCache _figures = new();
     private SavedFightsWindow? _fightsWindow;
 
     /// <summary>Puts a window on the screen; tests leave it off.</summary>
@@ -17,7 +19,7 @@ public sealed partial class DamageGraphModule
     /// <summary>Opens a graph window at the newest saved fight.</summary>
     public void OpenGraph()
     {
-        var browser = new FightBrowser(_store);
+        var browser = new FightBrowser(_store, _figures);
         if (browser.Newest())
         {
             OpenGraphs([browser.Name!], GraphPlace.OwnWindows);
@@ -47,15 +49,19 @@ public sealed partial class DamageGraphModule
 
     private FightGraphWindow? NewWindow(string name)
     {
-        var browser = new FightBrowser(_store);
+        var browser = new FightBrowser(_store, _figures);
         if (!browser.Go(name))
         {
             return null;
         }
-        var options = _windows.FirstOrDefault()?.Options ?? _context?.Settings.Get<DamageGraphSettings>().Graph ?? new GraphOptions();
+        var options = Options;
         var window = new FightGraphWindow(
             browser, options, SaveOptions, new SkillLooks(_context?.TemplateImages, _uses.Find),
-            _characterId, (choice, recent) => _context?.Alerts.CreateColorOptions(choice, recent, PresetColors));
+            _characterId, (choice, recent) => _context?.Alerts.CreateColorOptions(choice, recent, PresetColors), CharacterName, name =>
+            {
+                OnFightEdited(name);
+                _fightsWindow?.Changed(name);
+            });
         window.OptionsChanged += from =>
         {
             foreach (var other in _windows.Where(w => w != from).ToList())
@@ -88,7 +94,7 @@ public sealed partial class DamageGraphModule
     {
         if (_fightsWindow is null)
         {
-            _fightsWindow = new SavedFightsWindow(_store, OpenGraphs, OnFightEdited, (title, question, action) => _context?.Actions.Confirm(title, question, action) == true);
+            _fightsWindow = new SavedFightsWindow(_store, OpenGraphs, OnFightEdited, (title, question, action) => _context?.Actions.Confirm(title, question, action) == true, CharacterName);
             FightSaved += OnSavedWhileOpen;
             _fightsWindow.Closed += (_, _) =>
             {
@@ -103,13 +109,23 @@ public sealed partial class DamageGraphModule
     private void OnSavedWhileOpen(object? sender, EventArgs e) =>
         _fightsWindow?.Dispatcher.BeginInvoke(() => _fightsWindow?.Refresh());
 
-    // A fight was renamed or deleted: the page's last fight and the open graphs show it too.
+    private string? CharacterName(string id) => _context?.Character?.NameOf(id);
+
+    private GraphOptions Options => _windows.FirstOrDefault()?.Options ?? _context?.Settings.Get<DamageGraphSettings>().Graph ?? new GraphOptions();
+
+    // Something was saved with a fight, or it was deleted: the page's last fight and the open graphs show it too.
     private void OnFightEdited(string name)
     {
         lock (_lastGate)
         {
             _lastKnown = false;
         }
+        var options = Options;
+        if (options.Remember(_store.Load(name)?.Boss))
+        {
+            SaveOptions(options);
+        }
+        _figures.Forget(name);
         _windows.ForEach(w => w.Reread(name));
         FightSaved?.Invoke(this, EventArgs.Empty);
     }

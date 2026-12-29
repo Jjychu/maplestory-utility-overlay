@@ -200,10 +200,11 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     private void Save(SavedFight fight)
     {
         var picture = TakenFor(fight);
-        _saving = _saving.ContinueWith(_ => Write(fight, picture), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        var tell = BannerWhenSaved;
+        _saving = _saving.ContinueWith(_ => Write(fight, picture, tell), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
-    private void Write(SavedFight fight, byte[]? picture)
+    private void Write(SavedFight fight, byte[]? picture, bool tell)
     {
         var saved = false;
         try
@@ -227,6 +228,10 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         try
         {
             FightSaved?.Invoke(this, EventArgs.Empty);
+            if (tell)
+            {
+                AnnounceSaved(fight, saved);
+            }
         }
         catch (Exception ex)
         {

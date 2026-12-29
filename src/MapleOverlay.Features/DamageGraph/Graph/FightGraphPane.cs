@@ -40,6 +40,10 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Button _close = new() { Content = "✕", ToolTip = "Close this graph", Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _setups = new() { Content = "Setups", ToolTip = "Save how the graph looks now, or use a look you saved", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly Button _statsButton = new() { Content = "Stats", ToolTip = "The fight in numbers: bursts, binds, skills, wasted time", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly Button _recordingButton = new() { Content = "Recording", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly Func<string, string?> _characterName;
+    private readonly Action<string> _edited;
     private readonly WrapPanel _quick = new() { Margin = new Thickness(0, 8, 0, 4) };
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
     private readonly StackPanel _zoom = new() { Orientation = Orientation.Horizontal };
@@ -56,9 +60,13 @@ internal sealed partial class FightGraphPane : UserControl
     /// <param name="save">Called with the options after each change.</param>
     /// <param name="character">The active character's id: a fight that doesn't say whose it is opens with its rows.</param>
     /// <param name="colorChoice">Makes the app's colour controls for one colour; null gives none.</param>
+    /// <param name="characterName">The name of a character by its id; null where it isn't known.</param>
+    /// <param name="edited">Called with the name of a fight that something was saved with here; it has to come back through <see cref="Reread"/>.</param>
     public FightGraphPane(
-        FightBrowser browser, GraphOptions options, Action<GraphOptions> save, ISkillLooks looks, string? character = null, Func<IGlowColorChoice, IRecentColors, object?>? colorChoice = null)
+        FightBrowser browser, GraphOptions options, Action<GraphOptions> save, ISkillLooks looks, string? character = null, Func<IGlowColorChoice, IRecentColors, object?>? colorChoice = null,
+        Func<string, string?>? characterName = null, Action<string>? edited = null)
     {
+        (_characterName, _edited) = (characterName ?? (_ => null), edited ?? Reread);
         (_browser, _options, _save, _looks) = (browser, options, save, looks);
         _character = character ?? "";
         AutomationProperties.SetName(_older, "Older fight");
@@ -99,6 +107,11 @@ internal sealed partial class FightGraphPane : UserControl
         };
         _showButton.Click += (_, _) => ShowOptions(!IsPanelOpen);
         _setups.Click += (_, _) => Menus.Open(_setups, SetupMenu());
+        _statsButton.Click += (_, _) => ShowStats(_statsWindow is null);
+        _recordingButton.Click += (_, _) => RecordingClicked();
+        Recording = new LinkedRecording(this, _browser.Store, Keep);
+        Recording.At += at => View.Playing = at;
+        View.Picked += Watch;
         AutomationProperties.SetName(_close, "Close this graph");
         _add.Click += (_, _) => PickAnother();
         _own.Click += (_, _) => MoveOut?.Invoke();
@@ -179,7 +192,12 @@ internal sealed partial class FightGraphPane : UserControl
     }
 
     /// <summary>It is taken off its window: what it opened closes with it.</summary>
-    public void Leave() => _showWindow?.Close();
+    public void Leave()
+    {
+        _showWindow?.Close();
+        _statsWindow?.Close();
+        Recording.Close();
+    }
 
     /// <summary>The options, which all open graphs share, were changed in another one.</summary>
     public void CatchUp()
@@ -217,7 +235,8 @@ internal sealed partial class FightGraphPane : UserControl
             return;
         }
         (_graph, _shownName) = (new FightGraph(fight), _browser.Name);
-        (_title.Text, _title.ToolTip) = (fight.Describe() + "  ▾", fight.Notes);
+        ShowTitle(fight);
+        Recording.Close(); // of the fight before
         if (_options.GiveColors(_graph.SkillIds))
         {
             _save(_options);
@@ -231,21 +250,33 @@ internal sealed partial class FightGraphPane : UserControl
         Redraw();
         _show.Show(_graph);
         ShowPart();
+        FillStats(compare: true);
         Captioned?.Invoke();
     }
+
+    private void ShowTitle(SavedFight fight)
+    {
+        var who = CharacterOf(fight) is { } name ? $", on {name}" : "";
+        (_title.Text, _title.ToolTip) = (fight.Describe() + who + "  ▾", fight.Notes);
+        _recordingButton.ToolTip = fight.Recording is null ? "Link a video of this fight, to watch any moment of the graph" : "Watch this fight. Double-click the chart to go to a moment";
+    }
+
+    private string? CharacterOf(SavedFight fight) => fight.Character is { } id ? _characterName(id) : null;
 
     /// <summary>A fight was renamed or deleted in the window of the saved fights.</summary>
     internal void Reread(string name)
     {
         _lines.Remove(name);
+        _browser.Figures.Forget(name);
         _browser.Refresh();
         (_older.IsEnabled, _newer.IsEnabled) = (_browser.HasOlder, _browser.HasNewer);
         if (name == _browser.Name && _browser.Read(name) is { } fight)
         {
             _browser.Go(name);
-            (_title.Text, _title.ToolTip) = (fight.Describe() + "  ▾", fight.Notes);
+            ShowTitle(fight);
             Captioned?.Invoke();
         }
+        FillStats(compare: true);
     }
 
     /// <summary>The window "Show and colours" is in, if it has one of its own now.</summary>
@@ -339,11 +370,11 @@ internal sealed partial class FightGraphPane : UserControl
     }
 
     /// <summary>Opens the list of saved fights.</summary>
-    internal void PickFight() => OpenCard("fights", "Saved fights", 460, _pick, new FightList(_browser, _lines, name =>
+    internal void PickFight() => OpenCard("fights", "Saved fights", 550, _pick, new FightList(_browser, _lines, name =>
     {
         CloseCard();
         Step(() => _browser.Go(name));
-    }));
+    }, _characterName));
 
     /// <summary>Opens the list of saved fights to open one more of.</summary>
     internal void PickAnother()
@@ -355,9 +386,9 @@ internal sealed partial class FightGraphPane : UserControl
         {
             CloseCard();
             Another?.Invoke(name, apart.IsChecked != true);
-        });
+        }, _characterName);
         list.Whole = new DockPanel { Children = { apart, list } };
-        OpenCard("another", "Open another fight", 460, _add, list.Whole);
+        OpenCard("another", "Open another fight", 550, _add, list.Whole);
     }
 
     /// <summary>Opens the choice of how the damage per second is counted.</summary>
@@ -456,6 +487,7 @@ internal sealed partial class FightGraphPane : UserControl
         ShowQuick(_graph!);
         ShowPart();
         _table.Show(_graph!, Colors);
+        FillStats(compare: false);
     }
 
     /// <summary>Sets the scroll bar to the part of the fight that is shown; it is there only while zoomed in.</summary>
@@ -495,13 +527,13 @@ internal sealed partial class FightGraphPane : UserControl
     private UIElement Build()
     {
         var head = new DockPanel();
-        foreach (var button in new[] { _close, _own, _add, _showButton, _setups })
+        foreach (var button in new[] { _close, _own, _add, _showButton, _setups, _recordingButton, _statsButton })
         {
             DockPanel.SetDock(button, Dock.Right);
         }
         _pick.Content = _title;
         _pick.SetResourceReference(StyleProperty, "Plain");
-        foreach (var part in new UIElement[] { _older, _newer, _close, _own, _add, _showButton, _setups, _pick })
+        foreach (var part in new UIElement[] { _older, _newer, _close, _own, _add, _showButton, _setups, _recordingButton, _statsButton, _pick })
         {
             head.Children.Add(part);
         }

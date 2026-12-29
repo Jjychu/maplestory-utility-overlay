@@ -71,6 +71,12 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - 5 s or more without an HP reading is a transition: shaded, named, and a new phase after it, also when both phases share one HP bar *(built 2026-12-29)*.
 - Not taken from the mockup: big numbers in the header, quieter buttons, a colour of its own for each buff.
 
+**A2c. Stats, recordings, transitions** *(built 2026-12-29; what each does is in the spec)*
+- "Stats" opens a window with the fight in numbers: overview on top, then bursts, binds, Ring of Restraint, skills and wasted time, the boss, and past fights. A click on a time marks it on the graph.
+- "Recording" links a video of the fight, which plays beside the graph with a line on it at that moment.
+- DPS never counts transitions; "Fold transitions" also takes them out of the timeline. Leave it off to have the times match a recording.
+- Graphs and lists name the character a fight was recorded on.
+
 **A3. Comparing bursts:** folded under the chart; damage of the bursts laid over each other from their first second, also with bursts of other fights.
 
 **B. The settings page** *(built 2026-12-29, before A3)*
@@ -83,7 +89,7 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - A window of its own: fights by day with a small picture, time, length, damage and HP. The picked one has a large picture, rename, "Open graph", "Delete picture" and "Delete fight"; "Open folder" is here.
 - Fights can be sorted into groups (folders), chosen in a column at the left under "Recent", and several picked at once. Graphs of several fights open in own windows or two in one, which are pointed at together and have one bar that moves both, with a Sync button. *(added 2026-12-29)*
 - The app takes one picture of the game window when a boss fight starts (not for the dummy), 1280 wide, about 200 KB. It shows character names and chat, so it stays on the PC, can be deleted apart from its fight, and can be switched off ("Picture at the start"). The fight is saved also if the picture fails.
-- The player sets the shortest fight to save (10 s at first, boss fights and runs alike), and can have a banner say that recording has started; its place and time are a card on the Banners page.
+- The player sets the shortest fight to save (10 s at first, boss fights and runs alike), and banners say that recording has started and that the fight was saved (each can be switched off); their place and time are a card on the Banners page.
 - "Setups" in the graph window saves the look under a name and uses it again on any fight.
 
 **What gets recorded**

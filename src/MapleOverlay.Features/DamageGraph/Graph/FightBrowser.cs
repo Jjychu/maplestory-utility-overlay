@@ -1,9 +1,16 @@
+using MapleOverlay.Features.DamageGraph.Stats;
+
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>Steps through the saved fights, skipping files that can't be read. Looks at the folder anew at each step.</summary>
-internal sealed class FightBrowser(IFightStore store)
+/// <param name="figures">What was worked out of fights read before, to compare with; shared by all that show the same fights.</param>
+internal sealed class FightBrowser(IFightStore store, FightFiguresCache? figures = null)
 {
     private string? _name;
+
+    public IFightStore Store => store;
+
+    public FightFiguresCache Figures { get; } = figures ?? new FightFiguresCache();
 
     /// <summary>The name of the fight shown now, or null.</summary>
     public string? Name => _name;
@@ -27,7 +34,7 @@ internal sealed class FightBrowser(IFightStore store)
     public bool Newer() => MoveTo(store.List().Where(IsNewer).Reverse());
 
     /// <summary>One more for the same fights, not at any yet.</summary>
-    public FightBrowser Another() => new(store);
+    public FightBrowser Another() => new(store, Figures);
 
     /// <summary>One fight without going to it; null if it can't be read.</summary>
     public SavedFight? Read(string name) => store.Load(name);
