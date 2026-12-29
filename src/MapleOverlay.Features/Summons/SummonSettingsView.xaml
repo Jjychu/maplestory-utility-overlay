@@ -48,8 +48,10 @@
                             <!-- The quickslot that glows, as on the Skill Notifier's header. -->
                             <WrapPanel>
                                 <TextBlock Text="{Binding SlotText}" FontSize="11" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,4,0" />
-                                <Button x:Name="PickSlotButton" Content="&#8644;" Tag="{Binding}" Click="OnPickSlotClick" Margin="1,-1,0,-1" Style="{DynamicResource Plain}" Height="17" MinHeight="0" Padding="5,0" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12"
-                                        ToolTip="Change slot: the quickslot that glows. Pick it while the skill is off cooldown." AutomationProperties.Name="Change slot" />
+                                <Button x:Name="PickSlotButton" Tag="{Binding}" Click="OnPickSlotClick" Margin="1,-1,0,-1" Style="{DynamicResource Plain}" Height="17" MinHeight="0" Padding="5,0" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12"
+                                        ToolTip="Change slot: the quickslot that glows. Pick it while the skill is off cooldown." AutomationProperties.Name="Change slot">
+                                    <common:SwapIcon />
+                                </Button>
                             </WrapPanel>
                         </StackPanel>
                     </DockPanel>

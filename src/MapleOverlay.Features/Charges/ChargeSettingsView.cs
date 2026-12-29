@@ -426,9 +426,9 @@ public sealed class ChargeSettingsView : UserControl
     {
         var swap = new Button
         {
-            Content = "\u21c4", ToolTip = "Change slot", Height = 17, MinHeight = 0, Padding = new Thickness(5, 0, 5, 0),
+            Content = new SwapIcon(), ToolTip = "Change slot", Height = 17, MinHeight = 0, Padding = new Thickness(5, 0, 5, 0),
             Margin = new Thickness(5, -1, 0, -1), VerticalAlignment = VerticalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center, FontSize = 12,
+            VerticalContentAlignment = VerticalAlignment.Center,
         };
         swap.SetResourceReference(StyleProperty, "Plain");
         System.Windows.Automation.AutomationProperties.SetName(swap, "Change slot");

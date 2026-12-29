@@ -125,8 +125,10 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <Button Content="&#8644;" Style="{DynamicResource Plain}" Tag="{Binding}" Click="OnPickSlotClick" Height="17" MinHeight="0" Padding="5,0" Margin="1,-1,0,-1" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12"
-                                    ToolTip="Change slot" AutomationProperties.Name="Change slot" />
+                            <Button Style="{DynamicResource Plain}" Tag="{Binding}" Click="OnPickSlotClick" Height="17" MinHeight="0" Padding="5,0" Margin="1,-1,0,-1" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12"
+                                    ToolTip="Change slot" AutomationProperties.Name="Change slot">
+                                <common:SwapIcon />
+                            </Button>
                             </WrapPanel>
                         </StackPanel>
                     </DockPanel>
