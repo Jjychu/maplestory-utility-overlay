@@ -89,6 +89,24 @@ public sealed class GraphSetup
     public GraphOptions Look { get; set; } = new();
 }
 
+/// <summary>What the player said about a character's skills for the statistics. The ids are those of the fight's marks.</summary>
+public sealed class StatChoices
+{
+    public const double MostBefore = 30, MostRorSeconds = 60, DefaultRorSeconds = 15;
+
+    /// <summary>The skill whose use makes a burst an Origin burst; null if not chosen.</summary>
+    public string? Origin { get; set; }
+
+    /// <summary>A use up to this many seconds before a burst counts for it too: some classes use Origin first.</summary>
+    public double OriginBefore { get; set; }
+
+    /// <summary>The skill or buff that is Ring of Restraint; null if not chosen.</summary>
+    public string? Ror { get; set; }
+
+    /// <summary>How long it lasts, where only its uses are recorded and not its buff.</summary>
+    public double RorSeconds { get; set; } = DefaultRorSeconds;
+}
+
 /// <summary>How the graph window shows a fight; remembered from one fight to the next.</summary>
 public sealed class GraphOptions
 {
@@ -100,6 +118,7 @@ public sealed class GraphOptions
     private Dictionary<string, List<GraphRow>> _rows = [];
     private HashSet<string> _unused = [], _openLists = [];
     private List<GraphSetup> _setups = [];
+    private Dictionary<string, StatChoices> _stats = [];
 
     /// <summary>The boss's HP in a graph of its own under the damage instead of over it.</summary>
     public bool SeparateBossHp { get; set; }
@@ -176,6 +195,9 @@ public sealed class GraphOptions
 
     /// <summary>The rows as the player arranged them, by the character's id; a character without any has the usual ones.</summary>
     public Dictionary<string, List<GraphRow>> Rows { get => _rows; set => _rows = value ?? []; }
+
+    /// <summary>What the statistics need to know, by character id (empty for none).</summary>
+    public Dictionary<string, StatChoices> Stats { get => _stats; set => _stats = value ?? []; }
 
     /// <summary>The setups the player saved, by name.</summary>
     public List<GraphSetup> Setups { get => _setups; set => _setups = value ?? []; }

@@ -1,0 +1,110 @@
+using MapleOverlay.Features.DamageGraph.Graph;
+
+namespace MapleOverlay.Features.DamageGraph.Stats;
+
+/// <summary>A stretch of the fight and the damage done in it.</summary>
+/// <param name="Share">Of the whole fight's damage, 0 to 1.</param>
+internal sealed record DamageStretch(Span Time, Amount? Damage, Amount? Share)
+{
+    /// <summary>How many seconds of it were in a burst or mini burst.</summary>
+    public double InBurst { get; init; }
+}
+
+/// <summary>One burst or mini burst.</summary>
+/// <param name="Number">Counted from 1 in the order of time, bursts and mini bursts each for themselves.</param>
+/// <param name="WithOrigin">Whether Origin was used in it, or shortly before as chosen; null if no skill was chosen as Origin.</param>
+/// <param name="Opening">The damage of its first <see cref="FightStats.Openings"/> seconds; null where it is shorter than that or wasn't read.</param>
+/// <param name="BelowBest">How far its damage is below the best of its kind, 0 to 1; 0 for the best, null where it isn't known exactly.</param>
+internal sealed record BurstStats(
+    BurstKind Kind, int Number, Span Time, bool? WithOrigin, Amount? Damage, Amount? Share, IReadOnlyList<Amount?> Opening, Amount? HpLost, double? BelowBest);
+
+/// <summary>The bursts of one sort together. Only those whose damage is known exactly and that weren't cut short count.</summary>
+internal sealed record BurstGroup(string Name, int Count, double? Average, double? Best, double? Worst, IReadOnlyList<double?> AverageOpening);
+
+/// <summary>One skill.</summary>
+/// <param name="Delay">The average seconds between ready and used; null if no such time was seen.</param>
+/// <param name="Missed">About how many more uses would have fitted in the time it stood ready; null if it can't be told.</param>
+internal sealed record SkillStats(string Id, int Uses, int InBurst, double? Delay, int? Missed);
+
+/// <summary>One buff.</summary>
+/// <param name="Share">Of the fight without the changes of phase, 0 to 1.</param>
+internal sealed record BuffStats(string Id, double Seconds, double Share);
+
+/// <summary>
+/// The numbers of one fight. What wasn't read is never taken for a time without damage; a number that part of is missing from
+/// says so (<see cref="Certainty"/>) or is null.
+/// </summary>
+internal sealed record FightStats
+{
+    /// <summary>The first seconds of a burst that are looked at by themselves.</summary>
+    public static readonly double[] Openings = [14, 20, 24];
+
+    public required double Length { get; init; }
+
+    /// <summary>In how much of the fight the damage was read, 0 to 1.</summary>
+    public double ReadShare { get; init; }
+
+    public Amount? Damage { get; init; }
+
+    /// <summary>Damage per second over the whole fight.</summary>
+    public double? Dps { get; init; }
+
+    /// <summary>Damage per second without the changes of phase, stretches without damage and what wasn't read.</summary>
+    public double? ActiveDps { get; init; }
+
+    public double ActiveSeconds { get; init; }
+
+    /// <summary>The 30 seconds with the most damage.</summary>
+    public DamageStretch? Best30 { get; init; }
+
+    public Amount? BurstShare { get; init; }
+
+    public Amount? MiniBurstShare { get; init; }
+
+    /// <summary>Of bursts that may be either; null if there is none.</summary>
+    public Amount? UnknownShare { get; init; }
+
+    public Amount? OutsideShare { get; init; }
+
+    /// <summary>Active damage per second in bursts, in mini bursts and outside of both.</summary>
+    public double? BurstDps { get; init; }
+
+    public double? MiniBurstDps { get; init; }
+
+    public double? NormalDps { get; init; }
+
+    public IReadOnlyList<BurstStats> Bursts { get; init; } = [];
+
+    /// <summary>"Bursts", "With Origin", "Without Origin" and "Mini bursts", those there are.</summary>
+    public IReadOnlyList<BurstGroup> Groups { get; init; } = [];
+
+    public IReadOnlyList<DamageStretch> Binds { get; init; } = [];
+
+    public double BindSeconds { get; init; }
+
+    public Amount? BindDamage { get; init; }
+
+    public Amount? BindShare { get; init; }
+
+    /// <summary>Each time Ring of Restraint was on; empty if it wasn't chosen or used.</summary>
+    public IReadOnlyList<DamageStretch> Ror { get; init; } = [];
+
+    public Amount? RorDamage { get; init; }
+
+    public Amount? RorShare { get; init; }
+
+    /// <summary>The stretches of 3 s or more in which the damage was read and didn't go up, without the changes of phase.</summary>
+    public IReadOnlyList<Span> NoDamage { get; init; } = [];
+
+    public IReadOnlyList<SkillStats> Skills { get; init; } = [];
+
+    /// <summary>False in fights saved before ready times were: then no skill has a delay.</summary>
+    public bool HasReadyTimes { get; init; }
+
+    public IReadOnlyList<BuffStats> Buffs { get; init; } = [];
+
+    /// <summary>HP points lost in each minute of the fight without the changes of phase.</summary>
+    public Amount? HpPerMinute { get; init; }
+
+    public static FightStats Of(FightGraph graph, StatChoices choices) => throw new NotImplementedException();
+}

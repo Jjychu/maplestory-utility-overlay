@@ -44,6 +44,12 @@ public static class FightMarkTypes
     public const string BuffDisappeared = "buff-disappeared";
     public const string BindAppeared = "bind-appeared";
     public const string BindEnded = "bind-ended";
+
+    /// <summary>A watched skill came off cooldown. Fights saved before 2026-12-29 have none.</summary>
+    public const string SkillReady = "skill-ready";
+
+    /// <summary>The quickslots couldn't be seen from here on for a moment (no id): what was known of ready skills no longer holds.</summary>
+    public const string SkillsUnseen = "skills-unseen";
 }
 
 /// <summary>
@@ -74,6 +80,18 @@ public sealed record SavedFight
     /// <summary>The group the player put the fight in; null for one in no group.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Group { get; init; }
+
+    /// <summary>The boss as the player named it, so that its fights can be compared; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Boss { get; init; }
+
+    /// <summary>The video file of the fight that the player linked; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Recording { get; init; }
+
+    /// <summary>The second of the video at which the fight starts (below 0: it started before the video); null if it isn't known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? RecordingStart { get; init; }
 
     /// <summary>How long the fight lasted.</summary>
     public required double Seconds { get; init; }

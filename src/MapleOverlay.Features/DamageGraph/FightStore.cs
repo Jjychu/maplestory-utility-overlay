@@ -46,6 +46,16 @@ public interface IFightStore
     {
     }
 
+    /// <summary>Names the boss of a fight; null or blank takes it away. May throw.</summary>
+    void SetBoss(string name, string? boss)
+    {
+    }
+
+    /// <summary>Links a video file to a fight, with the second at which the fight starts in it; null takes the link away. May throw.</summary>
+    void SetRecording(string name, string? path, double? start)
+    {
+    }
+
     /// <summary>Deletes a fight and its picture. May throw.</summary>
     void Delete(string name)
     {
