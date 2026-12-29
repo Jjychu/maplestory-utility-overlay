@@ -156,6 +156,11 @@ internal static class GlowVisuals
     /// <summary>The corner rounding of a square pulse, as a share of its half-size: barely rounded, like the game's icon.</summary>
     public const double SquarePulseCornerShare = 0.12;
 
+    /// <summary>How rounded the icon's own corners are, as a share of its side (the widgets cut their icons the same).</summary>
+    public const double IconCornerShare = 0.1;
+
+    private static double IconCorner(double w, double h) => Math.Min(w, h) * IconCornerShare;
+
     /// <summary>The Radiate halo's blur in pixels: soft, but at most 40 % of the margin so the halo stays tight.</summary>
     public static double RadiateHaloBlur(GlowGeometry glow) => Math.Max(1, Math.Min(glow.Ring * 2.5, glow.Spread * 0.4));
 
@@ -228,7 +233,7 @@ internal static class GlowVisuals
         {
             Width = w,
             Height = h,
-            CornerRadius = new CornerRadius(ring * 1.5),
+            CornerRadius = new CornerRadius(IconCorner(w, h)),
             Background = new RadialGradientBrush(new GradientStopCollection { clear, tinted }) { RadiusX = 0.71, RadiusY = 0.71 },
         };
         Place(canvas, tint, m, m);
@@ -238,7 +243,7 @@ internal static class GlowVisuals
         tinted.BeginAnimation(GradientStop.OffsetProperty, Once(0, 1.3, tintLength, tintBegin));
 
         // The white flash on top of the tint.
-        var flash = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(ring * 1.5), Background = Brushes.White };
+        var flash = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(IconCorner(w, h)), Background = Brushes.White };
         Place(canvas, flash, m, m);
         flash.BeginAnimation(UIElement.OpacityProperty, Once(0.9, 0, TimeSpan.FromMilliseconds(220)));
 
@@ -532,7 +537,7 @@ internal static class GlowVisuals
         Width = w,
         Height = h,
         BorderThickness = new Thickness(thickness),
-        CornerRadius = new CornerRadius(ring * 2),
+        CornerRadius = new CornerRadius(Math.Max(0, IconCorner(w, h) - thickness / 2)),
         BorderBrush = new SolidColorBrush(Lighten(c, 0.25)),
         Opacity = opacity,
         Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = blur, Opacity = 1 },
@@ -551,7 +556,7 @@ internal static class GlowVisuals
         var ring = glow.Ring / scale;
         var canvas = new Canvas { IsHitTestVisible = false };
 
-        var flash = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(ring * 1.5), Background = new SolidColorBrush(Lighten(c, 0.5)), Opacity = 0 };
+        var flash = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(IconCorner(w, h)), Background = new SolidColorBrush(Lighten(c, 0.5)), Opacity = 0 };
         Place(canvas, flash, m, m);
         flash.BeginAnimation(UIElement.OpacityProperty, Sampled(LockOnPeriod, 30, t => LockOnFlash(GlowMotion.Phase(t, LockOnPeriod)), speed: speed));
 
@@ -597,7 +602,7 @@ internal static class GlowVisuals
         var canvas = new Canvas { IsHitTestVisible = false };
         canvas.Children.Add(Drawn(CellBorder(c, w, h, ring, Math.Max(3, ring * 3), ring * 0.8, 0.85), m, m, glow, scale));
 
-        var clip = new Canvas { Width = w, Height = h, ClipToBounds = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), ring * 1.5, ring * 1.5), IsHitTestVisible = false };
+        var clip = new Canvas { Width = w, Height = h, ClipToBounds = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), IconCorner(w, h), IconCorner(w, h)), IsHitTestVisible = false };
         Place(canvas, clip, m, m);
         var band = w * 0.22;
         var slant = h * 0.3;
@@ -738,7 +743,7 @@ internal static class GlowVisuals
         var canvas = new Canvas { IsHitTestVisible = false };
         canvas.Children.Add(Drawn(CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.35), m, m, glow, scale));
 
-        var clip = new Canvas { Width = w, Height = h, IsHitTestVisible = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), ring * 1.5, ring * 1.5) };
+        var clip = new Canvas { Width = w, Height = h, IsHitTestVisible = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), IconCorner(w, h), IconCorner(w, h)) };
         Place(canvas, clip, m, m);
         var spin = new RotateTransform(0, w / 2, h / 2);
         var wedge = new Canvas { Width = w, Height = h, IsHitTestVisible = false, RenderTransform = spin };
@@ -796,7 +801,7 @@ internal static class GlowVisuals
         var canvas = new Canvas { IsHitTestVisible = false };
         canvas.Children.Add(Drawn(CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.4), m, m, glow, scale));
 
-        var clip = new Canvas { Width = w, Height = h, IsHitTestVisible = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), ring * 1.5, ring * 1.5) };
+        var clip = new Canvas { Width = w, Height = h, IsHitTestVisible = false, Clip = new RectangleGeometry(new Rect(0, 0, w, h), IconCorner(w, h), IconCorner(w, h)) };
         Place(canvas, clip, m, m);
         var move = new TranslateTransform();
         var trailHeight = h * 0.4;
@@ -872,7 +877,7 @@ internal static class GlowVisuals
         sign.Children.Add(Drawn(CellBorder(c, w, h, ring, Math.Max(3, halo), ring * 0.9, 1), m, m, glow, scale));
         var inner = new Border
         {
-            Width = w - 2 * ring, Height = h - 2 * ring, CornerRadius = new CornerRadius(ring), Opacity = 0.6,
+            Width = w - 2 * ring, Height = h - 2 * ring, CornerRadius = new CornerRadius(Math.Max(0, IconCorner(w, h) - ring)), Opacity = 0.6,
             BorderThickness = new Thickness(Math.Max(1, ring * 0.35)), BorderBrush = Brushes.White,
         };
         Place(sign, inner, m + ring, m + ring);
