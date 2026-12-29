@@ -106,7 +106,7 @@ internal sealed record TableRow(RowKind Kind, BurstKind? Burst, Span? Time, Amou
     private static Amount? HpIn(BossPhases hp, Span time) =>
         hp.Lost(time) is { } lost ? new Amount(lost.Lost, lost.Complete ? Certainty.Exact : Certainty.AtLeast) : null;
 
-    private static Amount? ShareOf(Amount? part, Amount? whole) =>
+    internal static Amount? ShareOf(Amount? part, Amount? whole) =>
         part is { } p && whole is { Certainty: Certainty.Exact, Value: > 0 } w ? new Amount(p.Value / w.Value, p.Certainty) : null;
 
     private static Amount? Less(Amount? whole, IEnumerable<Amount?> parts)
