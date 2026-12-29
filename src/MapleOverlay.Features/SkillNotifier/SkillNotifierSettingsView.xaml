@@ -95,10 +95,12 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Border DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,8,0" CornerRadius="4"
-                                Background="{DynamicResource Theme.Bg}">
+                        <!-- Opens the quickslot grid on its own (SkillPopup), to go to another skill from here. -->
+                        <Button x:Name="SkillIconButton" DockPanel.Dock="Left" Style="{StaticResource SlotCell}" Width="40" Height="40"
+                                Margin="0,0,8,0" BorderThickness="0" Background="{DynamicResource Theme.Bg}" Cursor="Hand"
+                                Click="OnSkillIconClick" ToolTip="Go to another skill" AutomationProperties.Name="Go to another skill">
                             <Image Source="{Binding ShownIcon, Converter={StaticResource Icon}}" />
-                        </Border>
+                        </Button>
                         <!-- The name and its pencil over where the skill is, together no taller than the icon. -->
                         <StackPanel VerticalAlignment="Center">
                             <WrapPanel>
@@ -399,6 +401,21 @@
                 </StackPanel>
             </Border>
             <ContentControl x:Name="DetailHost" Focusable="False" />
+            <!-- The grid above again, without the rest of its card: opened by the selected skill's icon. -->
+            <Popup x:Name="SkillPopup" Placement="Custom" StaysOpen="True" AllowsTransparency="True">
+                <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
+                        CornerRadius="8" Padding="8" TextElement.Foreground="{DynamicResource Theme.Text}">
+                    <StackPanel>
+                        <!-- Which set the popup shows; the page keeps its own until a skill is clicked. The labels are
+                             TextBlocks: the settings window puts a margin round plain text, which would be cut off here. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <RadioButton x:Name="SkillPopupMain" FontSize="10" Height="18" AutomationProperties.Name="Skills" Style="{DynamicResource SmallSegment}" Click="OnSkillPopupSetClick"><TextBlock Text="Skills" /></RadioButton>
+                            <RadioButton x:Name="SkillPopupAlt" FontSize="10" Height="18" AutomationProperties.Name="Alt skills" Style="{DynamicResource SmallSegment}" Click="OnSkillPopupSetClick"><TextBlock Text="Alt skills" /></RadioButton>
+                        </StackPanel>
+                        <UniformGrid x:Name="SkillPopupGrid" Rows="2" />
+                    </StackPanel>
+                </Border>
+            </Popup>
         </StackPanel>
 
         <StackPanel x:Name="BurstSection" Visibility="Collapsed">
