@@ -18,11 +18,11 @@ public sealed class ChargeSettingsView : UserControl
 
     private readonly ChargeTrackerModule _module;
     private readonly IModuleContext? _context;
-    private const double BoxHeight = 340;
 
     private readonly StackPanel _list = new();
     private readonly Grid _detail = new();
     private UIElement _box = new Border();
+    private UIElement? _editor; // the Compact style's settings card, under the icons
     private ChargeSkill? _selected;
     private string _tab = "Alerts";
     private readonly TextBlock _character = Muted("");
@@ -100,6 +100,10 @@ public sealed class ChargeSettingsView : UserControl
     private UIElement Build()
     {
         var page = new StackPanel { Margin = new Thickness(4) };
+        if (Compact)
+        {
+            page.MaxWidth = 760; // wider, and a row's label and control drift too far apart
+        }
 
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var editLayout = new Button
@@ -116,6 +120,10 @@ public sealed class ChargeSettingsView : UserControl
         header.Children.Add(editLayout);
         var title = new TextBlock { Text = "Charge Tracker", Margin = new Thickness(0) };
         title.SetResourceReference(StyleProperty, "PageTitle");
+        if (Compact)
+        {
+            title.FontSize = 16;
+        }
         var heading = new StackPanel();
         heading.Children.Add(title);
         heading.Children.Add(_character);
@@ -144,11 +152,23 @@ public sealed class ChargeSettingsView : UserControl
         _add.Children.Add(_addBuff);
         var toolbar = new DockPanel { Margin = new Thickness(0, 8, 0, 10), LastChildFill = false };
         DockPanel.SetDock(look, Dock.Right);
-        toolbar.Children.Add(look);
-        toolbar.Children.Add(_add);
-        page.Children.Add(toolbar);
+        _box = BuildBox();
+        if (Compact)
+        {
+            // The title's line holds the look, and the icons' card the two add buttons.
+            look.Margin = new Thickness(0, 0, 8, 0);
+            DockPanel.SetDock(look, Dock.Right);
+            header.Children.Insert(header.Children.IndexOf(heading), look);
+            header.Margin = new Thickness(0, 0, 0, 6);
+        }
+        else
+        {
+            toolbar.Children.Add(look);
+            toolbar.Children.Add(_add);
+            page.Children.Add(toolbar);
+        }
         _skills.Children.Add(_empty);
-        _skills.Children.Add(_box = BuildBox());
+        _skills.Children.Add(_box);
         page.Children.Add(_skills);
         BuildLook();
         page.Children.Add(_look);
@@ -253,40 +273,33 @@ public sealed class ChargeSettingsView : UserControl
 
     private bool Compact => _context?.Actions.CompactLayout == true;
 
-    /// <summary>The box holding the list and the selected skill's settings.</summary>
+    /// <summary>
+    /// The list and the selected skill's settings: side by side, or in the Compact style the icons in a card across the
+    /// top and the settings' card below, as the Skill Notifier's page.
+    /// </summary>
     private UIElement BuildBox()
     {
-        var grid = new Grid();
         var detail = new Border { Child = _detail, VerticalAlignment = VerticalAlignment.Top };
-        if (!Compact)
-        {
-            detail.SetResourceReference(StyleProperty, "Card");
-        }
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = Compact ? GridLength.Auto : new GridLength(160) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var column = new Border { Child = _list, Margin = new Thickness(0, 0, 12, 0) };
+        detail.SetResourceReference(StyleProperty, "Card");
         if (Compact)
         {
-            detail.VerticalAlignment = VerticalAlignment.Stretch;
+            _list.Orientation = Orientation.Horizontal;
+            DockPanel.SetDock(_add, Dock.Right);
+            var bar = new Border { Child = new DockPanel { Children = { _add, _list } } };
+            bar.SetResourceReference(StyleProperty, "Card");
+            bar.Margin = new Thickness(0, 0, 0, 8);
+            bar.Padding = new Thickness(8, 4, 8, 4);
+            _editor = detail;
+            return new StackPanel { Children = { bar, detail } };
         }
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var column = new Border { Child = _list, Margin = new Thickness(0, 0, 12, 0) };
         Grid.SetColumn(detail, 1);
         grid.Children.Add(column);
         grid.Children.Add(detail);
-        if (!Compact)
-        {
-            return grid;
-        }
-        column.BorderThickness = new Thickness(0, 0, 1, 0);
-        column.Padding = new Thickness(0, 0, 4, 0);
-        column.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
-        var box = new Border
-        {
-            Child = grid, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10),
-            MinHeight = BoxHeight,
-        };
-        box.SetResourceReference(Border.BackgroundProperty, "Theme.CardFill");
-        box.SetResourceReference(Border.BorderBrushProperty, "Theme.CardLine");
-        return box;
+        return grid;
     }
 
     private void Select(ChargeSkill skill)
@@ -307,7 +320,8 @@ public sealed class ChargeSettingsView : UserControl
         }
         _list.Children.Clear();
         _detail.Children.Clear();
-        _box.Visibility = _selected is null ? Visibility.Collapsed : Visibility.Visible;
+        // In the Compact style the icons' card holds the add buttons, so only the settings below it go.
+        (_editor ?? _box).Visibility = _selected is null ? Visibility.Collapsed : Visibility.Visible;
         _empty.Visibility = _selected is null ? Visibility.Visible : Visibility.Collapsed;
         foreach (var skill in _module.Skills)
         {
@@ -347,6 +361,7 @@ public sealed class ChargeSettingsView : UserControl
         if (Compact)
         {
             row.Width = row.Height = 36;
+            row.Margin = new Thickness(0, 0, 4, 0);
             row.Padding = new Thickness(0);
             row.Content = picture;
             return row;
@@ -528,28 +543,65 @@ public sealed class ChargeSettingsView : UserControl
             ToolTip = "Open the Banners page (under App): how banners look and behave",
         };
         defaults.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
-        var alerts = new StackPanel { Children = { Line(banner, "Banner", defaults), Line(sound, "Sound", null), soundOptions } };
+        var alerts = Compact
+            ? new StackPanel { Children = { Head(banner, "Banner", defaults), Head(sound, "Sound", null), soundOptions } }
+            : new StackPanel { Children = { Line(banner, "Banner", defaults), Line(sound, "Sound", null), soundOptions } };
 
-        var glow = new StackPanel { Children = { build, opacity } };
+        var glow = new StackPanel();
         var where = Choice(
             [("Tracker icon", (true, false)), (skill.IsBuff ? "Buff icon" : "Quickslot icon", (false, true)), ("Both", (true, true))],
             (alert.GlowTracker, alert.GlowGame), v => (alert.GlowTracker, alert.GlowGame) = v);
-        glow.Children.Add(Row("Where", where));
         var styles = GlowStyles.All.Where(s => !HiddenEffects.IsHidden(s.Style) || s.Style == alert.GlowStyle)
             .Select(s => (s.Label, (GlowStyle?)s.Style));
-        glow.Children.Add(Row("Style", Choice([("Default", null), .. styles], alert.GlowStyle, v => alert.GlowStyle = v)));
-        // The preview sits beside the colours, as on the other Glow tabs.
+        var style = Choice([("Default", null), .. styles], alert.GlowStyle, v => alert.GlowStyle = v);
         var colors = _context?.Alerts?.CreateColorOptions(alert, _module) as UIElement;
-        if (_context?.Alerts?.CreateGlowPreview(alert) is UIElement preview)
+        var preview = _context?.Alerts?.CreateGlowPreview(alert) as UIElement;
+        if (Compact)
         {
-            var beside = new PreviewBeside();
-            beside.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { Host(colors, true) } });
-            beside.Children.Add(preview);
-            glow.Children.Add(beside);
+            // Appearance on the left, when and how strongly on the right, with the preview centred under them.
+            var look = new StackPanel
+            {
+                Children = { new SettingHeading("Appearance"), new SettingRow("Where", where), new SettingRow("Style", style) },
+            };
+            if (colors is not null)
+            {
+                look.Children.Add(Host(colors, true));
+            }
+            var timing = new StackPanel { Children = { new SettingHeading("Timing and trigger") } };
+            build.Margin = opacity.Margin = new Thickness(0, 6, 0, 0);
+            timing.Children.Add(build);
+            timing.Children.Add(opacity);
+            if (preview is not null)
+            {
+                timing.Children.Add(new Viewbox { Child = preview, Width = 180, Height = 135, Margin = new Thickness(0, 8, 0, 0) });
+            }
+            var columns = new Grid();
+            columns.ColumnDefinitions.Add(new ColumnDefinition());
+            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+            columns.ColumnDefinitions.Add(new ColumnDefinition());
+            Grid.SetColumn(timing, 2);
+            columns.Children.Add(look);
+            columns.Children.Add(timing);
+            glow.Children.Add(columns);
         }
-        else if (colors is not null)
+        else
         {
-            glow.Children.Add(Host(colors, true));
+            glow.Children.Add(build);
+            glow.Children.Add(opacity);
+            glow.Children.Add(Row("Where", where));
+            glow.Children.Add(Row("Style", style));
+            // The preview sits beside the colours, as on the other Glow tabs.
+            if (preview is not null)
+            {
+                var beside = new PreviewBeside();
+                beside.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { Host(colors, true) } });
+                beside.Children.Add(preview);
+                glow.Children.Add(beside);
+            }
+            else if (colors is not null)
+            {
+                glow.Children.Add(Host(colors, true));
+            }
         }
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
@@ -639,6 +691,20 @@ public sealed class ChargeSettingsView : UserControl
             line.Children.Add(box);
             line.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
             line.Children.Add(rest ?? new Control { Focusable = false });
+            return line;
+        }
+
+        // The Compact style's heading of a part: its box, then its name, and what goes with it at the right.
+        static DockPanel Head(CheckBox box, string text, FrameworkElement? rest)
+        {
+            box.Margin = new Thickness(0, 0, 6, 0);
+            var line = new DockPanel { Margin = new Thickness(0, 4, 0, 4), Children = { box } };
+            if (rest is not null)
+            {
+                DockPanel.SetDock(rest, Dock.Right);
+                line.Children.Add(rest);
+            }
+            line.Children.Add(new SettingHeading(text) { BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center });
             return line;
         }
 

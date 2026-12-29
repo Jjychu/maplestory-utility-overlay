@@ -515,26 +515,25 @@
 </StackPanel>
 <Grid>
 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
-<StackPanel><common:SettingHeading Text="Banner" />
-<common:SettingRow Label="Show banner"><StackPanel Orientation="Horizontal"><Button x:Name="BannerDefaultsButton" Content="Banner defaults" Margin="0,0,10,0" Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave" /><CheckBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center" AutomationProperties.Name="Show banner" ToolTip="Show a banner when this skill is ready" /></StackPanel></common:SettingRow>
-</StackPanel>
+<DockPanel VerticalAlignment="Top">
+<CheckBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Show banner" ToolTip="Show a banner when this skill is ready" />
+<Button x:Name="BannerDefaultsButton" DockPanel.Dock="Right" Content="Banner defaults" Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave" />
+<common:SettingHeading Text="Banner" BorderThickness="0" VerticalAlignment="Center" />
+</DockPanel>
 <StackPanel Grid.Column="2" x:Name="CountdownRow" Visibility="Collapsed" ToolTip="For this long before it is ready the banner counts down a second at a time. Off: no countdown.">
 <StackPanel.IsEnabled><MultiBinding Converter="{StaticResource AnyOn}" Mode="OneWay"><Binding Path="ShowBanner" /><Binding Path="TickSound" /></MultiBinding></StackPanel.IsEnabled>
-<common:SettingHeading Text="Countdown" />
-<common:SettingRow Label="Count from"><common:SliderBox><common:NumberBox x:Name="SCountdownSeconds1" Minimum="0" Maximum="30" SmallChange="1" Unit=" s" OffAtZero="True" Label="Countdown" AutomationProperties.Name="Countdown" Value="{Binding CountdownSeconds, Delay=250}" /></common:SliderBox></common:SettingRow>
+<common:SettingRow Label="Count from" BorderThickness="0"><common:SliderBox><common:NumberBox x:Name="SCountdownSeconds1" Minimum="0" Maximum="30" SmallChange="1" Unit=" s" OffAtZero="True" Label="Countdown" AutomationProperties.Name="Countdown" Value="{Binding CountdownSeconds, Delay=250}" /></common:SliderBox></common:SettingRow>
 </StackPanel>
 </Grid>
-<DockPanel Margin="0,6,0,0">
-<CheckBox DockPanel.Dock="Right" x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center" AutomationProperties.Name="Sound" ToolTip="Play a sound when this skill is ready" />
-<common:SettingHeading Text="Sound" BorderThickness="0" />
-</DockPanel>
-<Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Theme.Line}" Padding="0,6,0,0">
+<StackPanel Orientation="Horizontal" Margin="0,12,0,4">
+<CheckBox x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Sound" ToolTip="Play a sound when this skill is ready" />
+<common:SettingHeading Text="Sound" BorderThickness="0" VerticalAlignment="Center" />
+</StackPanel>
 <StackPanel x:Name="SoundPanel">
 <StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound}" ToolTip="Plays at each early warning time on the line above"><ContentControl Focusable="False" Loaded="OnWarnHostLoaded" /></StackPanel>
 <ContentControl Focusable="False" Loaded="OnSoundHostLoaded" IsEnabled="{Binding PlaySound}" />
 <StackPanel x:Name="TickRow" Visibility="Collapsed"><ContentControl Focusable="False" Loaded="OnTickHostLoaded" /></StackPanel>
 </StackPanel>
-</Border>
 </StackPanel>
 <StackPanel x:Name="GlowPanel">
 <WrapPanel x:Name="GlowSubTabs" Margin="0,0,0,4" Visibility="Collapsed">
@@ -553,6 +552,7 @@
 <StackPanel Grid.Column="2"><common:SettingHeading Text="Timing and trigger" />
 <common:SettingRow Label="Length"><common:SliderBox><common:NumberBox x:Name="SGlowMilliseconds1" Minimum="100" Maximum="30000" SmallChange="100" DisplayScale="0.001" NumberFormat="0.0" Unit=" s" Label="Length" AutomationProperties.Name="Length" Value="{Binding GlowMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
 <common:SettingRow Label="Fade" ToolTip="How long the glow takes to fade out when you use the skill"><common:SliderBox><common:NumberBox x:Name="SGlowStopFadeMilliseconds1" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
+<Viewbox Width="180" Height="135" HorizontalAlignment="Center" Margin="0,8,0,0"><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></Viewbox>
 </StackPanel>
 </Grid>
 </StackPanel>
@@ -572,6 +572,7 @@
 <common:SettingRow Label="When" x:Name="GlowWhenRow"><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Every time" IsChecked="{Binding GlowOnSkipOnly, Converter={StaticResource Not}}" /><RadioButton Style="{DynamicResource Segment}" Content="Skips only" IsChecked="{Binding GlowOnSkipOnly}" ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." /></StackPanel></common:SettingRow>
 <common:SettingRow Label="Early" x:Name="GlowAtReadyRow" Visibility="Collapsed" ToolTip="What the ready glow does if the early warning's glow is still showing when the skill is ready. Using the skill ends them either way."><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Skip" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Skip}" ToolTip="The early one goes on until the ready length is up or the skill is used, and the ready one is not shown" /><RadioButton Style="{DynamicResource Segment}" Content="Replace" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Replace}" ToolTip="The ready one replaces the early one" /><RadioButton Style="{DynamicResource Segment}" Content="Overlap" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Overlap}" ToolTip="The ready one shows over the early one: both are on screen" /></StackPanel></common:SettingRow>
 <common:SettingRow x:Name="GlowResetRow" Label="Can reset mid-cooldown" Visibility="{Binding GlowOnSkipOnly, Converter={StaticResource Visible}}" ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it."><CheckBox Style="{DynamicResource FillBox}" IsChecked="{Binding ResetsMidCooldown}" AutomationProperties.Name="Can reset mid-cooldown" /></common:SettingRow>
+<Viewbox Width="180" Height="135" HorizontalAlignment="Center" Margin="0,8,0,0"><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></Viewbox>
 </StackPanel>
 </Grid>
 

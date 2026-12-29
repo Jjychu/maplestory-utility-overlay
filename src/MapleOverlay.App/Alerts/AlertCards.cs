@@ -1,3 +1,4 @@
+using MapleOverlay.App.Theme;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -252,12 +253,19 @@ internal sealed class BannerSettingsCard : AlertCard
         var children = new List<UIElement>
         {
             PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
-            PlacementAndTime(),
-            Beside("Several banners", CombineBox),
         };
-        if (skill)
+        if (AppTheme.IsCompact)
         {
-            children.Add(Beside("Same skill again", RepeatBox));
+            children.Add(CompactColumns(skill));
+        }
+        else
+        {
+            children.Add(PlacementAndTime());
+            children.Add(Beside("Several banners", CombineBox));
+            if (skill)
+            {
+                children.Add(Beside("Same skill again", RepeatBox));
+            }
         }
         // Reset at the right, the test buttons before it.
         Reset.Margin = new Thickness(0, 6, 0, 0); // level with the test buttons
@@ -274,6 +282,43 @@ internal sealed class BannerSettingsCard : AlertCard
         }
         Content = content;
         Reload();
+    }
+
+    /// <summary>The Compact style: where and how long on the left, what several banners do on the right.</summary>
+    private Grid CompactColumns(bool skill)
+    {
+        BannerSeconds.Label = "Time";
+        System.Windows.Automation.AutomationProperties.SetName(BannerSeconds, "Time");
+        System.Windows.Automation.AutomationProperties.SetName(Placement, "Position");
+        System.Windows.Automation.AutomationProperties.SetName(CombineBox, "Several banners");
+        System.Windows.Automation.AutomationProperties.SetName(RepeatBox, "Same skill again");
+        Edit.Margin = new Thickness(6, 0, 0, 0);
+        var where = new StackPanel
+        {
+            Children =
+            {
+                new SettingHeading("Placement"),
+                new SettingRow("Position", new StackPanel { Orientation = Orientation.Horizontal, Children = { Placement, Edit } }),
+                new SettingRow("Time", new SliderBox(BannerSeconds)),
+            },
+        };
+        // The choices' texts are long, so each sits under its name.
+        var several = new StackPanel { Children = { new SettingHeading("Several banners"), CombineBox } };
+        CombineBox.Margin = new Thickness(0, 4, 0, 6);
+        if (skill)
+        {
+            RepeatBox.Margin = new Thickness(0, 4, 0, 0);
+            several.Children.Add(new SettingHeading("Same skill again"));
+            several.Children.Add(RepeatBox);
+        }
+        var columns = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(several, 2);
+        columns.Children.Add(where);
+        columns.Children.Add(several);
+        return columns;
     }
 
     /// <summary>"Position [spot] [Edit]  Time [s]" on one line, which wraps where the window is too narrow.</summary>

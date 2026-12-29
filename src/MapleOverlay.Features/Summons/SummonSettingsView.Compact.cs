@@ -1,61 +1,78 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Windows.Media;
 using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.Summons;
 
 /// <summary>
-/// The Compact style of the Summon Notifier page: one box with a slim column of summon icons on the left and the selected
-/// summon's editor beside it, its glow options in two columns. It rearranges the same controls
-/// as the Normal page; nothing here changes what a setting does.
+/// The Compact style of the Summon Notifier page, laid out as the Skill Notifier's: the preset beside the title, the
+/// summons' icons in a card across the top, and the selected summon's editor below in headed columns of rows
+/// (the "SummonDetailCompact" template). It moves the Normal page's controls; nothing here changes what a setting does.
 /// </summary>
 public partial class SummonSettingsView
 {
     private const double IconSize = 36;
-    private const double BoxHeight = 340;
+
+    /// <summary>The widest the page grows: wider, and a row's label and control drift too far apart.</summary>
+    private const double CompactWidth = 760;
 
     private void ApplyCompactPage()
     {
-        // The header row gets "+ Add class summon" and, while an icon is missing, "Calibrate the icons".
-        foreach (var button in new Button[] { AddButton, CalibrateButton })
-        {
-            ((Panel)button.Parent).Children.Remove(button);
-            button.Margin = new Thickness(8, 0, 0, 0);
-            PresetRow.Children.Add(button);
-        }
+        var page = (Panel)Content;
+        page.MaxWidth = CompactWidth;
 
-        var list = (Panel)SummonList.Parent;
-        ListColumn.Width = GridLength.Auto;
-        list.Margin = new Thickness(0);
-        var column = new Border
+        // The title's line: the preset, then Edit layout, Undo all and the preset menu.
+        var header = (DockPanel)UndoButton.Parent;
+        var heading = header.Children.OfType<StackPanel>().Single();
+        ((TextBlock)heading.Children[0]).FontSize = 16;
+        var presetLabel = (FrameworkElement)PresetRow.Children[0];
+        var presetBox = (FrameworkElement)PresetRow.Children[1];
+        presetBox.Width = 130;
+        foreach (var moved in new FrameworkElement[] { presetLabel, presetBox, MoreButton, MoreMenu, CalibrateButton })
         {
-            BorderThickness = new Thickness(0, 0, 1, 0),
-            Padding = new Thickness(0, 0, 4, 0),
-            Margin = new Thickness(0, 0, 12, 0),
-        };
-        column.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
-        var grid = ListAndEditor;
-        var root = (Panel)grid.Parent;
-        var at = root.Children.IndexOf(grid);
-        root.Children.RemoveAt(at);
-        grid.Children.Remove(list);
-        column.Child = list;
-        Grid.SetColumn(column, 0);
-        grid.Children.Add(column);
-        DetailHost.VerticalAlignment = VerticalAlignment.Stretch;
-        var box = new Border
+            PresetRow.Children.Remove(moved);
+        }
+        header.Children.Remove(UndoButton);
+        header.Children.Remove(EditLayoutButton);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        EditLayoutButton.Margin = new Thickness(10, 0, 0, 0);
+        UndoButton.Margin = new Thickness(6, 0, 0, 0);
+        foreach (var tool in new FrameworkElement[] { presetLabel, presetBox, EditLayoutButton, UndoButton, MoreButton, MoreMenu })
         {
-            Child = grid,
+            tools.Children.Add(tool);
+        }
+        DockPanel.SetDock(tools, Dock.Right);
+        header.Children.Insert(0, tools);
+        header.Margin = new Thickness(0, 0, 0, 6);
+        page.Children.Remove(PresetRow);
+        page.Children.Remove(BuffHint); // the add button's tip says the same
+
+        // The summons across the top, with the add button (and "Calibrate the icons" while one is missing) at the right.
+        var list = (Panel)AddButton.Parent;
+        list.Children.Remove(AddButton);
+        list.Children.Remove(SummonList);
+        SummonList.Orientation = Orientation.Horizontal;
+        ListAndEditor.Children.Remove(list);
+        ListAndEditor.ColumnDefinitions.RemoveAt(0);
+        Grid.SetColumn(DetailHost, 0);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        AddButton.Margin = new Thickness(8, 0, 0, 0);
+        CalibrateButton.Margin = new Thickness(8, 0, 0, 0);
+        buttons.Children.Add(CalibrateButton);
+        buttons.Children.Add(AddButton);
+        DockPanel.SetDock(buttons, Dock.Right);
+        var bar = new Border
+        {
+            Child = new DockPanel { Children = { buttons, SummonList } },
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(10),
-            MinHeight = BoxHeight,
+            Padding = new Thickness(8, 6, 8, 6),
+            Margin = new Thickness(0, 0, 0, 8),
         };
-        box.SetResourceReference(Border.BackgroundProperty, "Theme.CardFill");
-        box.SetResourceReference(Border.BorderBrushProperty, "Theme.CardLine");
-        root.Children.Insert(at, box);
+        bar.SetResourceReference(Border.BackgroundProperty, "Theme.CardFill");
+        bar.SetResourceReference(Border.BorderBrushProperty, "Theme.CardLine");
+        page.Children.Insert(page.Children.IndexOf(ListAndEditor), bar);
     }
 
     private Button CompactRow(Summon summon, Border frame)
@@ -71,7 +88,7 @@ public partial class SummonSettingsView
             Width = IconSize,
             Height = IconSize,
             Padding = new Thickness(0),
-            Margin = new Thickness(0, 2, 0, 2),
+            Margin = new Thickness(0, 0, 4, 0),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
         };
@@ -81,65 +98,5 @@ public partial class SummonSettingsView
         row.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(Summon.Name)) { Source = summon });
         row.Click += (_, _) => Select(summon);
         return row;
-    }
-
-    /// <summary>The editor shares the page box, and its buttons form a bar along the bottom.</summary>
-    private static void ApplyCompactDetail(DependencyObject detail)
-    {
-        var root = (Border)detail;
-        root.Background = Brushes.Transparent;
-        root.BorderThickness = new Thickness(0);
-        root.Padding = new Thickness(0);
-
-        if (root.Child is StackPanel content
-            && LogicalTreeHelper.FindLogicalNode(detail, "UndoSummonButton") is Button undo
-            && undo.Parent is WrapPanel bar
-            && bar.Children.OfType<Button>().LastOrDefault(b => Equals(b.Content, "Delete")) is { } remove)
-        {
-            bar.Children.Remove(remove);
-            content.Children.Remove(bar);
-            remove.Margin = new Thickness(6, 0, 0, 4);
-            bar.Margin = new Thickness(0);
-            DockPanel.SetDock(remove, Dock.Right);
-            var dock = new DockPanel { Margin = new Thickness(0, 6, 0, 0), LastChildFill = true };
-            DockPanel.SetDock(dock, Dock.Bottom);
-            dock.Children.Add(remove);
-            dock.Children.Add(bar);
-            root.Child = null;
-            var frame = new DockPanel { LastChildFill = true };
-            frame.Children.Add(dock);
-            frame.Children.Add(content);
-            root.Child = frame;
-        }
-        else if (LogicalTreeHelper.FindLogicalNode(detail, "UndoSummonButton") is Button { Parent: WrapPanel only } && root.Child is StackPanel kept)
-        {
-            // A class summon can't be removed, so there is nothing to put at the right: the bar goes to the bottom as it is.
-            kept.Children.Remove(only);
-            var frame = new DockPanel { LastChildFill = true };
-            DockPanel.SetDock(only, Dock.Bottom);
-            only.Margin = new Thickness(0, 6, 0, 0);
-            root.Child = null;
-            frame.Children.Add(only);
-            frame.Children.Add(kept);
-            root.Child = frame;
-        }
-
-        // Where the glow's slot is: the picture's place, then Change and Remove beside it on the same line.
-        if (LogicalTreeHelper.FindLogicalNode(detail, "PickSlotButton") is Button pick
-            && pick.Parent is WrapPanel slotButtons && slotButtons.Parent is StackPanel slotColumn)
-        {
-            slotColumn.Orientation = Orientation.Horizontal;
-            foreach (var text in slotColumn.Children.OfType<TextBlock>())
-            {
-                text.Margin = new Thickness(0, 0, 12, 0);
-                text.VerticalAlignment = VerticalAlignment.Center;
-            }
-            slotButtons.VerticalAlignment = VerticalAlignment.Center;
-            if (slotColumn.Parent is Grid slotGrid && slotGrid.ColumnDefinitions.Count > 0)
-            {
-                slotGrid.ColumnDefinitions[0].Width = GridLength.Auto;
-                slotGrid.VerticalAlignment = VerticalAlignment.Center;
-            }
-        }
     }
 }

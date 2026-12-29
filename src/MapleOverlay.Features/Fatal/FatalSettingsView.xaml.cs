@@ -59,6 +59,10 @@ public partial class FatalSettingsView : UserControl
             }
         };
         _timeline.CanRemove = _ => _timeline.Times.Count > 1; // the last one stays: the switch is how the sound is turned off
+        if (_context?.Actions.CompactLayout == true)
+        {
+            ApplyCompactPage();
+        }
 
         DataContextChanged += (_, e) =>
         {
@@ -97,6 +101,61 @@ public partial class FatalSettingsView : UserControl
             }
         };
         Refresh();
+    }
+
+    // The Compact style, laid out as the Skill Notifier's page: headed rows with the preview centred beside them, and
+    // the sound's box to the left of its name.
+    private void ApplyCompactPage()
+    {
+        var page = (FrameworkElement)Content;
+        page.MaxWidth = 760;
+        ((TextBlock)TitleRow.Children[2]).FontSize = 16;
+
+        var stage = (Border)Preview.Parent;
+        var icon = (Panel)IconCard.Child;
+        var digitStyle = (Panel)DigitStyleBox.Parent;
+        var digitSize = (Panel)DigitSize.Parent;
+        var choices = (Panel)ModeChoices.Parent;
+        ((Panel)stage.Parent).Children.Remove(stage);
+        choices.Children.Remove(ModeChoices);
+        digitStyle.Children.Remove(DigitStyleBox);
+        digitSize.Children.Remove(DigitSize);
+        digitSize.Children.Remove(ResetDigitsButton);
+        ((Panel)DigitColorHost.Parent).Children.Remove(DigitColorHost);
+        icon.Children.Clear();
+
+        var size = new DockPanel();
+        DockPanel.SetDock(ResetDigitsButton, Dock.Right);
+        size.Children.Add(ResetDigitsButton);
+        size.Children.Add(new SliderBox(DigitSize));
+        var sizeRow = new SettingRow("Digit size", size);
+        size.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var rows = new StackPanel
+        {
+            Children =
+            {
+                new SettingHeading("Icon"),
+                new SettingRow("Show", ModeChoices),
+                new SettingRow("Digit style", DigitStyleBox),
+                sizeRow,
+                new SettingRow { Control = DigitColorHost },
+            },
+        };
+        var columns = new Grid();
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        columns.Children.Add(rows);
+        stage.HorizontalAlignment = HorizontalAlignment.Center;
+        stage.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(stage, 2);
+        columns.Children.Add(stage);
+        icon.Children.Add(columns);
+
+        var line = (Panel)SoundSwitch.Parent;
+        SoundSwitch.Margin = new Thickness(0, 0, 6, 0);
+        line.Children.RemoveAt(1);
+        line.Children.Add(new SettingHeading("Sound") { BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center });
     }
 
     private FatalSettings? Settings => DataContext as FatalSettings;

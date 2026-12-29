@@ -177,13 +177,9 @@ public partial class SummonSettingsView : UserControl
                 DetailHost.Content = null;
                 return;
             }
-            var built = (FrameworkElement)((DataTemplate)Resources["SummonDetail"]).LoadContent();
+            var built = (FrameworkElement)((DataTemplate)Resources[_actions.CompactLayout ? "SummonDetailCompact" : "SummonDetail"]).LoadContent();
             RadioGroups.Scope(built, ++_detailBuilt);
             built.DataContext = _selected;
-            if (_actions.CompactLayout)
-            {
-                ApplyCompactDetail(built);
-            }
             DetailHost.Content = built;
             Part<RadioButton>(_tab + "Tab").IsChecked = true;
             ShowTab();
