@@ -118,6 +118,37 @@ public class FocusGatedGameWindowTrackerTests
     }
 
     [Fact]
+    public void A_test_keeps_the_widgets_up_over_the_settings_window_until_the_last_one_ends()
+    {
+        var h = new Harness();
+        h.Foreground.Pid = OwnPid;
+        h.SettingsInFront = true;
+        h.Gate.Reevaluate();
+
+        var first = h.Gate.KeepShown();
+        Assert.Equal(Game, h.Gate.State);
+        var second = h.Gate.KeepShown();
+        first.Dispose();
+        first.Dispose();
+        Assert.Equal(Game, h.Gate.State);
+
+        second.Dispose();
+        Assert.Equal(GameWindowState.NotFound, h.Gate.State);
+    }
+
+    [Fact]
+    public void A_test_does_not_show_the_widgets_over_another_program()
+    {
+        var h = new Harness();
+        h.Foreground.Pid = OtherPid;
+        h.Gate.Reevaluate();
+
+        using var hold = h.Gate.KeepShown();
+
+        Assert.Equal(GameWindowState.NotFound, h.Gate.State);
+    }
+
+    [Fact]
     public void Edit_layout_forces_visibility_and_leaving_it_hides_again()
     {
         var h = new Harness();

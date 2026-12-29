@@ -62,7 +62,7 @@ internal static class OverlayVisibility
 /// <summary>
 /// Wraps the game window tracker for the overlay and the debug view: reports the game's state while the overlay
 /// should show, and <see cref="GameWindowState.NotFound"/> (hidden) otherwise. The settings window in front hides it,
-/// as another program would; this app's other windows (dialogs, calibration, quick menu) leave it as it was, so a
+/// as another program would (except while <see cref="KeepShown"/> holds them up for a test); this app's other windows (dialogs, calibration, quick menu) leave it as it was, so a
 /// dialog opened from settings doesn't bring the widgets back over other programs. Focus is polled on the UI thread
 /// (every 250 ms, matching the window tracker) because focus changes don't change the game window's state.
 /// Alerts, calibration and capture use the unwrapped tracker. It is also the <see cref="IGameFocus"/> the glow alert
@@ -78,6 +78,7 @@ internal sealed class FocusGatedGameWindowTracker : IGameWindowTracker, IGameFoc
     private readonly Func<bool> _isSettingsInFront;
     private readonly DispatcherTimer? _timer;
     private GameWindowState _state;
+    private int _holds;
 
     /// <param name="startTimer">True in the app; tests pass false and call <see cref="Reevaluate"/> themselves.</param>
     public FocusGatedGameWindowTracker(
@@ -132,6 +133,31 @@ internal sealed class FocusGatedGameWindowTracker : IGameWindowTracker, IGameFoc
         }
     }
 
+    /// <summary>
+    /// Until disposed, the settings window in front no longer hides the overlay. Another program in front still does.
+    /// </summary>
+    public IDisposable KeepShown()
+    {
+        _holds++;
+        Reevaluate();
+        return new Hold(this);
+    }
+
+    private sealed class Hold(FocusGatedGameWindowTracker owner) : IDisposable
+    {
+        private bool _released;
+
+        public void Dispose()
+        {
+            if (!_released)
+            {
+                _released = true;
+                owner._holds--;
+                owner.Reevaluate();
+            }
+        }
+    }
+
     public void Dispose()
     {
         _timer?.Stop();
@@ -151,7 +177,7 @@ internal sealed class FocusGatedGameWindowTracker : IGameWindowTracker, IGameFoc
         var show = OverlayVisibility.ShouldShow(game, foreground, _ownProcessId, hide, editing);
         if (show && hide && !editing && game.ProcessId != 0 && foreground == _ownProcessId)
         {
-            show = !_isSettingsInFront() && _state.CanOverlay;
+            show = _holds > 0 || (!_isSettingsInFront() && _state.CanOverlay);
         }
         return (show ? game : GameWindowState.NotFound, OverlayVisibility.IsGameFocused(game, foreground, _ownProcessId));
     }

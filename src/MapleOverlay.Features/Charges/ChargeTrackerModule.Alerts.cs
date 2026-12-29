@@ -148,12 +148,18 @@ public sealed partial class ChargeTrackerModule
     }
 
     /// <summary>Everything the skill has switched on, at full strength, for three seconds: the settings page's Test button.</summary>
-    public async void Test(ChargeSkill skill)
+    public async Task Test(ChargeSkill skill)
     {
         ArgumentNullException.ThrowIfNull(skill);
+        // The settings window is in front, which hides the widgets, and one "only in boss fights" hides itself too.
+        var shown = _context?.Actions.KeepWidgetsShown();
+        var model = Model(skill.Id);
+        model.IsVisible = true;
         Announce(skill, skill.Alert.At);
         Effects(skill, skill.Alert.ToPercent / 100.0);
         await Task.Delay(TimeSpan.FromSeconds(3));
+        shown?.Dispose(); // first, so no glow is left where the widget was
+        Apply(skill.Id, model);
         Effects(skill, _shown.GetValueOrDefault(skill.Id).Opacity); // back to what the count calls for
     }
 }

@@ -103,6 +103,53 @@ public class ChargeTrackerModuleTests
     }
 
     [Fact]
+    public async Task Test_holds_the_widgets_on_screen_and_shows_a_boss_only_one_until_it_ends()
+    {
+        var actions = new HoldingActions();
+        var module = new ChargeTrackerModule();
+        module.Initialize(new TestContext(_bus, new FakeClock(), _settings, _images) { Actions = actions });
+        module.Start();
+        var skill = module.AddQuickslotSkill(new QuickslotSlot(0, 0), null)!;
+        module.SetBossFightsOnly(skill, true);
+        var model = module.Model(skill.Id);
+        Assert.False(model.IsVisible);
+
+        var test = module.Test(skill);
+
+        Assert.Equal(1, actions.Held);
+        Assert.True(model.IsVisible);
+
+        await test;
+
+        Assert.Equal(0, actions.Held);
+        Assert.False(model.IsVisible);
+    }
+
+    private sealed class HoldingActions : IAppActions
+    {
+        public int Held { get; private set; }
+
+        public IDisposable KeepWidgetsShown()
+        {
+            Held++;
+            return new Release(() => Held--);
+        }
+
+        public void EditLayout()
+        {
+        }
+
+        public void Calibrate()
+        {
+        }
+
+        private sealed class Release(Action release) : IDisposable
+        {
+            public void Dispose() => release();
+        }
+    }
+
+    [Fact]
     public void A_turned_off_skill_is_not_watched()
     {
         var module = Started();
@@ -216,6 +263,8 @@ public class ChargeTrackerModuleTests
         public IQuickslots Quickslots { get; init; } = NoQuickslots.Instance;
 
         public ITemplateImages TemplateImages { get; } = images;
+
+        public IAppActions Actions { get; init; } = NoAppActions.Instance;
     }
 
     private sealed class OneCell : IQuickslots

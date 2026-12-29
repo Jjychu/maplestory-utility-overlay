@@ -344,7 +344,7 @@ public sealed class ChargeSettingsView : UserControl
         on.Click += (_, _) => _module.SetEnabled(skill, on.IsChecked == true);
         on.VerticalAlignment = VerticalAlignment.Center;
         var test = new Button { Content = "Test", ToolTip = "Shows what is switched on, at full strength", Margin = new Thickness(0, 0, 10, 0) };
-        test.Click += (_, _) => _module.Test(skill);
+        test.Click += async (_, _) => await _module.Test(skill);
         var corner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { test, on } };
         DockPanel.SetDock(corner, Dock.Right);
         header.Children.Add(corner);
