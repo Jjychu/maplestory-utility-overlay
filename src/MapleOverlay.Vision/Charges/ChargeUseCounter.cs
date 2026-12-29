@@ -13,7 +13,10 @@ internal sealed class ChargeUseCounter(string id, int most)
     /// <summary>How long a new count has to stay.</summary>
     public static readonly TimeSpan Settle = TimeSpan.FromSeconds(0.4);
 
-    /// <summary>How long no number has to stay to be zero when no cooldown shows either: something may cover the slot.</summary>
+    /// <summary>The count last believed; null before the first.</summary>
+    public int? Count => _count;
+
+    /// <summary>How long no number has to stay to be zero when no cooldown shows either.</summary>
     public static readonly TimeSpan SettleBlank = TimeSpan.FromSeconds(2);
 
     /// <summary>After a longer time unseen the count says nothing about uses: it may be another character's.</summary>
@@ -26,7 +29,7 @@ internal sealed class ChargeUseCounter(string id, int most)
     private TimeSpan _nextSince;
     private bool _wasUnseen;
 
-    /// <param name="read">The number on the slot; null for none.</param>
+    /// <param name="read">The number on the slot; null for none, with the icon in sight.</param>
     /// <param name="onCooldown">A cooldown shows on the slot.</param>
     public void Look(int? read, bool onCooldown, TimeSpan at, IEventPublisher events)
     {

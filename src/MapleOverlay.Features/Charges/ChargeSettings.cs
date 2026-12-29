@@ -51,9 +51,6 @@ public sealed class ChargeSkill
     /// </summary>
     public ChargePicture? CleanPicture { get; set; }
 
-    /// <summary>No number on the icon is a count of 0. Off: it couldn't be read, and the last number stays.</summary>
-    public bool NoNumberIsZero { get; set; }
-
     public ChargeUse UsedWhen { get; set; }
 
     /// <summary>The number for <see cref="ChargeUse.AtNumber"/>.</summary>

@@ -42,20 +42,66 @@ public class ChargeDetectorTests
         Assert.Equal(12, Assert.Single(events.Counts).Count);
     }
 
-    [Fact]
-    public void A_quickslot_icon_that_shows_no_number_on_two_looks_counts_as_zero()
+    // The slot after its number was read; then it is changed and looked at for a second.
+    private static List<int> CountsAfter(Action<CapturedFrame> change, string file = "quickslot-1-140959")
     {
         var detector = new ChargeSlotDetector(Width, Height, [("charge-1", new QuickslotBox(40, 20, 32, 32), null)]);
         var events = new Recorder();
+        detector.Process(Frame("quickslot-1-140959", 40, 20), events);
+        for (var at = 0.1; at < 1; at += 0.1)
+        {
+            var frame = Frame(file, 40, 20, at);
+            change(frame);
+            detector.Process(frame, events);
+        }
+        return [.. events.Counts.Select(c => c.Count)];
+    }
 
-        detector.Process(Frame("quickslot-5-140927", 40, 20), events);
-        detector.Process(Frame("quickslot-5-140927", 40, 20), events);
-        detector.Process(Frame("none-quickslot-140927", 40, 20, seconds: 1), events);
-        Assert.Equal([5], events.Counts.Select(c => c.Count)); // one blank look keeps the count
+    private static void Paint(CapturedFrame frame, int x, int y, int width, int height, Func<byte, byte> color)
+    {
+        var pixels = System.Runtime.InteropServices.MemoryMarshal.AsMemory(frame.Pixels).Span;
+        for (var row = 20 + y; row < 20 + y + height; row++)
+        {
+            foreach (ref var value in pixels.Slice(((row * Width) + 40 + x) * 4, width * 4))
+            {
+                value = color(value);
+            }
+        }
+    }
 
-        detector.Process(Frame("none-quickslot-140927", 40, 20, seconds: 1.1), events);
+    private static void TakeNumberAway(CapturedFrame frame) => Paint(frame, 19, 19, 11, 10, _ => 150);
 
-        Assert.Equal([(5, false), (0, true)], events.Counts.Select(c => (c.Count, c.NoNumber)));
+    [Fact]
+    public void An_icon_in_sight_without_a_number_is_at_zero_also_dimmed_with_a_cooldown_over_it()
+    {
+        Assert.Equal([1, 0], CountsAfter(TakeNumberAway));
+        Assert.Equal([1, 0], CountsAfter(frame =>
+        {
+            TakeNumberAway(frame);
+            Paint(frame, 0, 8, 32, 24, v => (byte)(v * 0.45)); // the sweep
+            Paint(frame, 10, 10, 12, 9, _ => 200); // about where its number is
+        }));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 32, 32)]
+    [InlineData(0, 14, 32, 18)]
+    [InlineData(12, 0, 20, 32)]
+    [InlineData(14, 16, 18, 16)] // only the corner with the number
+    public void A_covered_icon_keeps_its_last_number(int x, int y, int width, int height) =>
+        Assert.Equal([1], CountsAfter(frame => Paint(frame, x, y, width, height, _ => 40)));
+
+    [Fact]
+    public void One_look_without_a_number_changes_nothing()
+    {
+        var looks = 0;
+        Assert.Equal([1], CountsAfter(frame =>
+        {
+            if (looks++ % 3 == 0)
+            {
+                TakeNumberAway(frame);
+            }
+        }));
     }
 
     [Fact]
@@ -234,7 +280,7 @@ public class ChargeDetectorTests
             detector.Process(new CapturedFrame(Width, Height, Width * 4, empty, TimeSpan.FromSeconds(i * 0.2)), events);
         }
 
-        Assert.Equal([(12, false), (0, false)], events.Counts.Select(c => (c.Count, c.NoNumber)));
+        Assert.Equal([12, 0], events.Counts.Select(c => c.Count));
     }
 
     private static byte[] Icon(string name)

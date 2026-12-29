@@ -15,8 +15,7 @@ public sealed record WatchedItem(
 
 /// <summary>When a count says that its skill was used.</summary>
 /// <param name="At">When it reaches this number; null: when it goes back to 0, or starts over at 1.</param>
-/// <param name="NoNumberIsZero">No number on the icon is a count of 0, not one that couldn't be read.</param>
-public sealed record CountRule(int? At, bool NoNumberIsZero);
+public sealed record CountRule(int? At);
 
 /// <summary>
 /// Implemented by a module that has skills, buffs or summons watched, so another module can name and picture them

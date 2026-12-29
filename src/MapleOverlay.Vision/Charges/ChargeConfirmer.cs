@@ -5,9 +5,10 @@ namespace MapleOverlay.Vision.Charges;
 /// <summary>
 /// Publishes <see cref="ChargeCountRead"/> when the count changes: at once for a clean read, so fast counts keep up, and
 /// after the same count on two looks in a row for a poorer one or one far from the last (<see cref="Step"/>), which may be
-/// misread. Some skills show no number at zero, so two looks in a row that see none publish 0, marked as "no number"; a single one (a flash over the icon) keeps the last count, as does a time it
-/// can't be seen (<see cref="Hold"/>). On the quickslot bar, which fades out and in around a cutscene and is misread for some
-/// frames then, a far count, and any new one after the bar was gone, has to stay for a moment.
+/// misread. Many icons show no number at zero, so two looks in a row that see the icon without one publish 0; a single one
+/// (a flash over the icon) keeps the last count, as does a time the icon can't be seen (<see cref="Hold"/>). On the quickslot
+/// bar, which fades out and in around a cutscene and is misread for some frames then, a far count, no number, and any new
+/// count after the bar was gone have to stay for a moment.
 /// </summary>
 internal sealed class ChargeConfirmer(string id, bool onBar = false)
 {
@@ -24,31 +25,30 @@ internal sealed class ChargeConfirmer(string id, bool onBar = false)
     private TimeSpan? _doubtedSince;
     private bool _wasGone;
     private int? _last;
-    private (int Count, bool NoNumber)? _published;
-    private bool _blank;
+    private int? _published;
+    private int _blanks;
+    private TimeSpan _blankSince;
+
+    /// <summary>The count last believed.</summary>
+    public int? Last => _last;
 
     public void Look(int? read, bool sure, TimeSpan timestamp, IEventPublisher events)
     {
-        if (read is { } count)
+        _blanks = read is null ? _blanks + 1 : 0;
+        if (_blanks == 1)
         {
-            if (IsBelieved(count, sure, timestamp))
-            {
-                (_doubtedSince, _wasGone) = (null, false);
-                _last = count;
-                Publish(count, false, timestamp, events);
-            }
+            (_blankSince, _doubtedSince) = (timestamp, null);
         }
-        else if (_blank && _published != (0, false)) // known to be zero already
+        if (read is { } count ? IsBelieved(count, sure, timestamp) : IsZero(timestamp))
         {
-            Publish(0, true, timestamp, events);
+            (_last, _doubtedSince, _wasGone) = (read ?? 0, null, false);
+            Publish(read ?? 0, timestamp, events);
         }
         _candidate = read;
-        _blank = read is null;
-        if (read is null)
-        {
-            _doubtedSince = null;
-        }
     }
+
+    private bool IsZero(TimeSpan at) =>
+        _blanks > 1 && (!onBar || _last is null or 0 || at - _blankSince >= (_wasGone ? BackFor : FarFor));
 
     private bool IsBelieved(int count, bool sure, TimeSpan at)
     {
@@ -76,7 +76,7 @@ internal sealed class ChargeConfirmer(string id, bool onBar = false)
     {
         _candidate = null;
         _last = 0;
-        Publish(0, false, timestamp, events);
+        Publish(0, timestamp, events);
     }
 
     /// <summary>The icon can't be seen (the bar is hidden or covered): nothing is learned from this frame.</summary>
@@ -84,7 +84,7 @@ internal sealed class ChargeConfirmer(string id, bool onBar = false)
     {
         _candidate = null;
         _doubtedSince = null;
-        _blank = false;
+        _blanks = 0;
     }
 
     /// <summary>
@@ -93,12 +93,12 @@ internal sealed class ChargeConfirmer(string id, bool onBar = false)
     /// </summary>
     public void Forget() => (_published, _wasGone) = (null, true);
 
-    private void Publish(int count, bool noNumber, TimeSpan timestamp, IEventPublisher events)
+    private void Publish(int count, TimeSpan timestamp, IEventPublisher events)
     {
-        if (_published != (count, noNumber))
+        if (_published != count)
         {
-            _published = (count, noNumber);
-            events.Publish(new ChargeCountRead(id, count, timestamp, noNumber));
+            _published = count;
+            events.Publish(new ChargeCountRead(id, count, timestamp));
         }
     }
 }

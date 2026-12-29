@@ -17,10 +17,6 @@ internal sealed class CountedUses(Func<string, WatchedItem?> find, Action<Charge
             _last.Remove(evt.Id);
             return;
         }
-        if (evt.NoNumber && !rule.NoNumberIsZero)
-        {
-            return; // couldn't be read: the last number stands
-        }
         var known = _last.TryGetValue(evt.Id, out var last);
         _last[evt.Id] = (evt.Count, item.IsBuff);
         if (known && IsUse(rule, last.Count, evt.Count))

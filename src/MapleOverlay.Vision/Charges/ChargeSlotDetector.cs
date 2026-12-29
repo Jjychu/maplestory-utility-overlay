@@ -7,7 +7,7 @@ using MapleOverlay.Vision.Quickslot;
 namespace MapleOverlay.Vision.Charges;
 
 /// <summary>
-/// Reads the counts of watched quickslot cells, holding while the bar isn't on screen. After that, or after a time
+/// Reads the counts of watched quickslot cells, holding while the bar isn't on screen or something covers the icon. After that, or after a time
 /// without frames (the game was minimized), each count is published again, changed or not. Of some cells the uses are told
 /// instead (<see cref="ChargeUseCounter"/>).
 /// </summary>
@@ -18,8 +18,8 @@ public sealed class ChargeSlotDetector : IDetector
     /// <summary>Frames further apart than this: detection was paused in between.</summary>
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(0.5);
 
-    private readonly (QuickslotBox Box, ChargeConfirmer Count)[] _cells;
-    private readonly (QuickslotBox Box, ChargeUseCounter Uses)[] _used;
+    private readonly (QuickslotBox Box, ChargeConfirmer Count, IconLook Look)[] _cells;
+    private readonly (QuickslotBox Box, ChargeUseCounter Uses, IconLook Look)[] _used;
     private readonly int _width;
     private readonly int _height;
     private readonly QuickslotBarDetector? _bar;
@@ -32,8 +32,8 @@ public sealed class ChargeSlotDetector : IDetector
         _width = clientWidth;
         _height = clientHeight;
         _bar = bar;
-        _cells = [.. cells.Where(c => c.CountUses is null).Select(c => (c.Box, new ChargeConfirmer(c.Id, onBar: true)))];
-        _used = [.. cells.Where(c => c.CountUses is not null).Select(c => (c.Box, new ChargeUseCounter(c.Id, c.CountUses!.Value)))];
+        _cells = [.. cells.Where(c => c.CountUses is null).Select(c => (c.Box, new ChargeConfirmer(c.Id, onBar: true), new IconLook()))];
+        _used = [.. cells.Where(c => c.CountUses is not null).Select(c => (c.Box, new ChargeUseCounter(c.Id, c.CountUses!.Value), new IconLook()))];
         RegionsOfInterest = [.. cells.Select(c => new ClientRect(c.Box.X, c.Box.Y, c.Box.Width, c.Box.Height))];
     }
 
@@ -49,12 +49,12 @@ public sealed class ChargeSlotDetector : IDetector
         ArgumentNullException.ThrowIfNull(events);
         if (frame.Width != _width || frame.Height != _height || _bar?.IsShowing(frame) == false)
         {
-            foreach (var (_, count) in _cells)
+            foreach (var (_, count, _) in _cells)
             {
                 count.Hold();
                 count.Forget();
             }
-            foreach (var (_, uses) in _used)
+            foreach (var (_, uses, _) in _used)
             {
                 uses.Unseen(frame.Timestamp);
             }
@@ -62,27 +62,39 @@ public sealed class ChargeSlotDetector : IDetector
         }
         var paused = _last is { } last && frame.Timestamp - last > Pause;
         _last = frame.Timestamp;
-        foreach (var (box, count) in _cells)
+        foreach (var (box, count, look) in _cells)
         {
             if (paused)
             {
                 count.Forget();
             }
             var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width, out var sure);
-            if (read is null && ChargeCountReader.IsWashedOut(frame, box.X, box.Y, box.Width))
+            if (read is null && !IsInSight(frame, box, look))
             {
-                count.Hold(); // the flash after a use: not the same as no number
+                count.Hold(); // not the same as no number
                 continue;
             }
             count.Look(read, sure, frame.Timestamp, events);
+            if (read is not null && sure && read == count.Last)
+            {
+                look.Learn(frame, box);
+            }
         }
-        foreach (var (box, uses) in _used)
+        foreach (var (box, uses, look) in _used)
         {
-            var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width);
-            if (read is not null || !ChargeCountReader.IsWashedOut(frame, box.X, box.Y, box.Width))
+            var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width, out var sure);
+            if (read is not null || IsInSight(frame, box, look))
             {
                 uses.Look(read, CooldownSlotReader.Read(frame, box).HasNumber, frame.Timestamp, events);
             }
+            if (read is not null && sure && read == uses.Count)
+            {
+                look.Learn(frame, box);
+            }
         }
     }
+
+    // Neither covered nor behind the white flash after a use.
+    private static bool IsInSight(CapturedFrame frame, QuickslotBox box, IconLook look) =>
+        !ChargeCountReader.IsWashedOut(frame, box.X, box.Y, box.Width) && look.IsInSight(frame, box);
 }

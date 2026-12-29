@@ -189,7 +189,7 @@ public class RecordedSkillsTests
         Assert.Equal(new Dictionary<string, string> { [plain.Id] = "Skill 1", [ascent.Id] = "Ascent" }, fight.Names);
     }
 
-    private static Func<TimeSpan, IOverlayEvent> Count(string id, int count, bool noNumber = false) => at => new ChargeCountRead(id, count, at, noNumber);
+    private static Func<TimeSpan, IOverlayEvent> Count(string id, int count) => at => new ChargeCountRead(id, count, at);
 
     [Fact]
     public void Another_features_count_tells_a_use_when_it_reaches_the_number_set_there()
@@ -197,7 +197,7 @@ public class RecordedSkillsTests
         _context.Others =
         [
             new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-1", "Orbit", A)]),
-            new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(5, false)), new WatchedItem("charge-2", "Off", B, IsOn: false, UsedBy: new CountRule(5, false))]),
+            new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(5)), new WatchedItem("charge-2", "Off", B, IsOn: false, UsedBy: new CountRule(5))]),
         ];
 
         var fight = Fight(
@@ -209,18 +209,15 @@ public class RecordedSkillsTests
     }
 
     [Fact]
-    public void Another_features_count_tells_a_use_when_it_goes_back_to_zero_but_not_when_it_cannot_be_read()
+    public void Another_features_count_tells_a_use_when_it_goes_back_to_zero()
     {
-        _context.Others = [new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(null, false))])];
-        Assert.Equal([(4, "charge-1"), (6, "charge-1")], Uses(Fight(
-            Count("charge-1", 9), Count("charge-1", 0, noNumber: true), Count("charge-1", 9), Count("charge-1", 0),
+        _context.Others = [new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(null))])];
+        Assert.Equal([(2, "charge-1"), (4, "charge-1")], Uses(Fight(
+            Count("charge-1", 9), Count("charge-1", 0),
             Count("charge-1", 8), Count("charge-1", 1), Count("charge-1", 2), Count("charge-1", 1))));
 
         // Nothing is known of what happened while the bar was hidden.
         Assert.Empty(Uses(Fight(Count("charge-1", 9), at => new QuickslotBarHidden(at), at => new QuickslotBarShown(at), Count("charge-1", 0))));
-
-        _context.Others = [new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(null, true))])];
-        Assert.Equal([(2, "charge-1")], Uses(Fight(Count("charge-1", 9), Count("charge-1", 0, noNumber: true))));
     }
 
     [Fact]
