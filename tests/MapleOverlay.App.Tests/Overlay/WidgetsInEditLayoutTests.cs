@@ -56,6 +56,13 @@ public class WidgetsInEditLayoutTests
         Render(window, $"edit-layout-{(calibrated ? "calibrated" : "placeholder")}");
         Assert.All(hosts, h => Assert.True(h.ActualWidth >= 32 && h.Grip.Visibility == Visibility.Visible));
 
+        Assert.All(hosts, h =>
+        {
+            var tag = h.LabelBounds;
+            Assert.True(tag.Bottom <= 0 && tag.Height > 0, $"The name tag covers the widget: {tag}");
+            Assert.Equal(0, tag.Left);
+        });
+
         var before = hosts.Select(h => h.ActualWidth).ToList();
         foreach (var host in hosts)
         {
@@ -63,6 +70,11 @@ public class WidgetsInEditLayoutTests
         }
         Render(window, $"edit-layout-{(calibrated ? "calibrated" : "placeholder")}-resized");
         Assert.Equal(before.Select(w => w * 2), hosts.Select(h => h.ActualWidth));
+
+        hosts[0].Position = new PixelPoint(300, 0);
+        window.MoveWidget(fatal.Id, hosts[0].Position);
+        Render(window, null);
+        Assert.True(hosts[0].LabelBounds.Top >= hosts[0].ActualHeight); // no room above: below instead
 
         overlay.SetEditLayout(false);
         Render(window, null);
