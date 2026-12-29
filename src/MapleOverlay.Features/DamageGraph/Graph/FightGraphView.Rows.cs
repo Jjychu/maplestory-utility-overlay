@@ -11,10 +11,15 @@ internal sealed partial class FightGraphView
     /// <summary>How far the mouse moves before a press is a drag.</summary>
     private const double DragFrom = 5;
 
-    private const double Edge = 3, GripWidth = 16, LabelGap = 8, LabelWidth = Right - LabelGap - 4;
+    private const double Edge = 3, GripWidth = 16, LabelGap = 8;
 
     private GraphRows _rows = new(null, [], []);
     private Dragged? _drag;
+
+    /// <summary>The room for the "…" after pictures.</summary>
+    private const double More = 10;
+
+    private double LabelWidth => Right - LabelGap - 4;
 
     private enum DragKind
     {
@@ -23,7 +28,12 @@ internal sealed partial class FightGraphView
         Pan,
         Move,
         Resize,
+        ChartWidth,
+        ChartHeight,
     }
+
+    /// <summary>The player dragged an edge of the chart; true once it is let go.</summary>
+    public event Action<bool>? ChartResized;
 
     /// <summary>The player moved or changed a row.</summary>
     public event Action? RowsChanged;
@@ -43,7 +53,7 @@ internal sealed partial class FightGraphView
 
     internal Rect ChartArea => _frame.Plot;
 
-    private bool Dragging => _drag is { Kind: DragKind.Move or DragKind.Resize };
+    private bool Dragging => _drag is { Kind: DragKind.Move or DragKind.Resize or DragKind.ChartWidth or DragKind.ChartHeight };
 
     /// <summary>The rows as they are now.</summary>
     internal GraphRows Rows => _rows;
@@ -52,7 +62,7 @@ internal sealed partial class FightGraphView
     internal (LaidRow? Row, string? Key, double? Seconds) Find(Point at)
     {
         var row = RowAt(at);
-        double? seconds = at.X >= Left && at.X <= Left + PlotWidth ? _from + ((at.X - Left) / PlotWidth * _shown) : null;
+        double? seconds = at.X >= Left && at.X <= Left + PlotWidth ? SecondsAt(at.X) : null;
         return (row, row is null ? null : row.Items.Count == 1 ? row.Items[0] : seconds is null ? IconAt(row, at) : ItemAt(row, at), seconds);
     }
 
@@ -77,6 +87,11 @@ internal sealed partial class FightGraphView
         {
             row.Height = drag.Height;
         }
+        else if (_drag is { Kind: DragKind.ChartWidth or DragKind.ChartHeight } edge)
+        {
+            SetSize(edge.Kind, edge.Height);
+            ChartResized?.Invoke(true);
+        }
         EndDrag();
         ReleaseMouseCapture();
         LayAgain();
@@ -87,10 +102,22 @@ internal sealed partial class FightGraphView
     internal bool Press(Point at)
     {
         _pointed = at;
-        var over = _options.Locked ? null : RowAt(at);
-        if (over is not null && Switch(over).Contains(at) && over.Row.IsSkills)
+        if (ChartEdgeAt(at) is { } side)
         {
-            over.Row.Dots = !over.Row.Dots;
+            _drag = new Dragged(side, at, _from, Height: side == DragKind.ChartWidth ? Right : _frame.Plot.Height);
+            return true;
+        }
+        var over = _options.Locked ? null : RowAt(at);
+        if (over is not null && Switch(over).Contains(at) && HasSwitch(over))
+        {
+            if (over.Row.IsSkills)
+            {
+                over.Row.Dots = !over.Row.Dots;
+            }
+            else
+            {
+                GraphRows.Stack(over.Row, !over.Row.Stacked);
+            }
             Changed();
             return false;
         }
@@ -140,15 +167,22 @@ internal sealed partial class FightGraphView
                 GraphRows.Resize(drag.Row!, drag.Height + (drag.ByTop ? -moved.Y : moved.Y));
                 LayAgain();
             }
+            else if (drag.Kind is DragKind.ChartWidth or DragKind.ChartHeight)
+            {
+                SetSize(drag.Kind, drag.Height + (drag.Kind == DragKind.ChartWidth ? -moved.X : moved.Y));
+                ChartResized?.Invoke(false);
+            }
         }
         var over = Dragging ? null : RowAt(at);
         Highlighted = over is not null && at.X > over.Area.Right && Find(at).Key is { } named && GraphKeys.IsSkill(named) ? GraphKeys.IdOf(named) : null;
         Cursor = _drag switch
         {
             { Kind: DragKind.Move } => Cursors.SizeAll,
-            { Kind: DragKind.Resize } => Cursors.SizeNS,
+            { Kind: DragKind.Resize or DragKind.ChartHeight } => Cursors.SizeNS,
+            { Kind: DragKind.ChartWidth } => Cursors.SizeWE,
+            _ when ChartEdgeAt(at) is { } side => side == DragKind.ChartWidth ? Cursors.SizeWE : Cursors.SizeNS,
             _ when over is null || _options.Locked => null,
-            _ when over.Row.IsSkills && Switch(over).Contains(at) => Cursors.Hand,
+            _ when HasSwitch(over) && Switch(over).Contains(at) => Cursors.Hand,
             _ when EdgeAt(over, at) is not null => Cursors.SizeNS,
             _ when at.X < Left || at.X > Left + PlotWidth => Cursors.SizeAll,
             _ => null,
@@ -169,10 +203,60 @@ internal sealed partial class FightGraphView
         {
             Changed();
         }
+        else if (drag?.Kind is DragKind.ChartWidth or DragKind.ChartHeight)
+        {
+            ChartResized?.Invoke(true);
+        }
         else
         {
             DrawPointer();
         }
+    }
+
+    /// <summary>The chart's right or lower edge, just outside it, where it is dragged to make the chart wider or higher.</summary>
+    private DragKind? ChartEdgeAt(Point at)
+    {
+        const double Reach = 6;
+        var plot = _frame.Plot;
+        if (_options.Locked || _graph is null)
+        {
+            return null;
+        }
+        return at.X >= plot.Right && at.X < plot.Right + Reach && at.Y >= plot.Top && at.Y < plot.Bottom ? DragKind.ChartWidth
+            : at.Y >= plot.Bottom && at.Y < plot.Bottom + Reach && at.X >= plot.Left && at.X < plot.Right ? DragKind.ChartHeight : null;
+    }
+
+    private void SetSize(DragKind edge, double size)
+    {
+        if (edge == DragKind.ChartWidth)
+        {
+            _options.NamesWidth = size;
+            _options.NamesWidth = Right; // within its limits
+        }
+        else
+        {
+            // As high as there is room for stays so in a larger window.
+            _options.ChartHeight = size >= RoomForChart() ? 0 : Math.Max(MinPlot, size);
+        }
+        LayAgain();
+    }
+
+    /// <summary>Puts one edge of the chart back where it was at first, or both.</summary>
+    internal void ResetSize() => (_options.NamesWidth, _options.ChartHeight) = (RightAtFirst, 0);
+
+    private void ResetSize(DragKind edge)
+    {
+        SetSize(edge, edge == DragKind.ChartWidth ? RightAtFirst : double.MaxValue);
+        ChartResized?.Invoke(true);
+    }
+
+    private double RoomForChart()
+    {
+        var kept = _options.ChartHeight;
+        _options.ChartHeight = 0;
+        var room = Lay().Plot.Height;
+        _options.ChartHeight = kept;
+        return room;
     }
 
     private void EndDrag()
@@ -186,6 +270,7 @@ internal sealed partial class FightGraphView
 
     private void Changed()
     {
+        _options.FindSharedLines(_rows.All);
         LayAgain();
         RowsChanged?.Invoke();
     }
@@ -223,6 +308,10 @@ internal sealed partial class FightGraphView
         above.ForEach(r => Put(r.Row, r.Items));
         y += above.Count > 0 ? RowSpace : 0;
         var height = Math.Max(MinPlot, ActualHeight - y - RowSpace - TimeHeight - (below.Sum(r => r.Row.Height) * part) - RowSpace);
+        if (_options.ChartHeight > 0)
+        {
+            height = Math.Clamp(_options.ChartHeight, MinPlot, height);
+        }
         var plot = new Rect(Left, y, PlotWidth, height);
         foreach (var (row, items) in rows.Where(r => r.Row.Place == RowPlace.Over))
         {
@@ -245,7 +334,10 @@ internal sealed partial class FightGraphView
     private static bool? EdgeAt(LaidRow row, Point at) =>
         row.Area.Bottom - at.Y <= Edge ? false : row.Row.Place == RowPlace.Below && at.Y - row.Area.Top < Edge ? true : null;
 
-    /// <summary>The button that changes a row of skills between lines and dots.</summary>
+    /// <summary>Skills change between lines and dots, buffs that share a row between one line and one under the other.</summary>
+    private static bool HasSwitch(LaidRow row) => row.Row.IsSkills || row.Items.Count > 1;
+
+    /// <summary>The button that does it.</summary>
     private static Rect Switch(LaidRow row) => new(GripWidth + 2, row.Area.Top + ((row.Area.Height - 16) / 2), 44, 16);
 
     /// <summary>What of a row is under the mouse.</summary>
@@ -253,12 +345,80 @@ internal sealed partial class FightGraphView
     {
         if (row.Row.IsSkills)
         {
-            var uses = _graph!.Uses.Where(u => row.Items.Contains(GraphKeys.Skill(u.Id))).Select(u => (u.Id, Away: Math.Abs(XOf(u.Seconds) - at.X))).ToList();
+            var uses = _graph!.Uses.Where(u => _graph.IsShown(u.Seconds) && row.Items.Contains(GraphKeys.Skill(u.Id))).Select(u => (u.Id, Away: Math.Abs(XOf(u.Seconds) - at.X))).ToList();
             var reach = row.Row.Dots ? 8 : 4;
             return uses.Count > 0 && uses.MinBy(u => u.Away) is var near && near.Away <= reach ? GraphKeys.Skill(near.Id) : null;
         }
+        if (OnOneLine(row))
+        {
+            return Pieces(row).Where(p => at.X >= p.Place.Left - 3 && at.X <= p.Place.Right + 3)
+                .OrderBy(p => Math.Abs(at.Y - p.Place.Top - (p.Place.Height / 2))).Select(p => p.Piece.Key).FirstOrDefault();
+        }
         var item = row.Items[Math.Clamp((int)((at.Y - row.Area.Top) / row.Area.Height * row.Items.Count), 0, row.Items.Count - 1)];
-        return _graph!.Bars.First(b => GraphKeys.Buff(b.Id) == item).Bars.Any(b => XOf(b.From) - 3 <= at.X && XOf(b.To) + 3 >= at.X) ? item : null;
+        return _graph!.Bars.First(b => GraphKeys.Buff(b.Id) == item).Bars.Any(b => Visible(b) is { } x && x.From - 3 <= at.X && x.To + 3 >= at.X) ? item : null;
+    }
+
+    private static bool OnOneLine(LaidRow row) => !row.Row.IsSkills && row.Items.Count > 1 && !row.Row.Stacked;
+
+    /// <summary>The bars of a row on one line. Where several are up at once, each has its part of the line's height.</summary>
+    private IEnumerable<(BarPiece Piece, Rect Place)> Pieces(LaidRow row)
+    {
+        var thick = Math.Max(6, Math.Round(row.Area.Height * 0.78));
+        var top = Math.Round(row.Area.Top + ((row.Area.Height - thick) / 2));
+        foreach (var piece in BarPiece.OneLine([.. row.Items.Select(i => (i, _graph!.Bars.First(b => GraphKeys.Buff(b.Id) == i).Bars))]))
+        {
+            if (Visible(piece.Time) is { } x)
+            {
+                var part = thick / piece.Of;
+                var (left, right) = (Math.Round(x.From), Math.Round(x.To)); // whole pixels: no seams between pieces
+                yield return (piece, new Rect(left, top + (piece.Lane * part), Math.Max(1, right - left), Math.Max(1, part - (piece.Lane < piece.Of - 1 ? 1 : 0))));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The bars of a row on one line: whole where one thing is up, divided where several are. Each bar starts with its
+    /// picture and name, as much of them as there is room for.
+    /// </summary>
+    private void OneLine(DrawingContext dc, FightGraph graph, LaidRow row, GraphColors colors)
+    {
+        var pieces = Pieces(row).ToList();
+        foreach (var (piece, place) in pieces)
+        {
+            dc.DrawRectangle(colors.Drawn(piece.Key, GraphKeys.Bar(piece.Key)), null, place);
+        }
+        foreach (var bars in pieces.GroupBy(p => p.Piece.Key))
+        {
+            double? end = null; // of the bar that has its name already
+            var last = double.NaN;
+            foreach (var (piece, place) in bars)
+            {
+                if (piece.Time.From != last)
+                {
+                    end = null;
+                    dc.DrawRectangle(Ink, null, new Rect(place.Left, place.Top, 1, place.Height)); // where it starts
+                }
+                last = piece.Time.To;
+                var size = Math.Min(14, place.Height);
+                if (end is not null || size < 9 || place.Width < size + 3)
+                {
+                    continue;
+                }
+                end = place.Right;
+                var x = place.Left + 2;
+                if (_looks.Picture(GraphKeys.IdOf(piece.Key)) is { } picture)
+                {
+                    SkillPicture.Draw(dc, new Rect(x, place.Top + ((place.Height - size) / 2), size, size), picture);
+                    x += size + 3;
+                }
+                if (place.Right - x >= MinText && place.Height >= 12)
+                {
+                    var name = Text(_looks.Name(GraphKeys.IdOf(piece.Key), graph.Fight), 10, Brushes.Black);
+                    Trim(name, place.Right - x - 2);
+                    dc.DrawText(name, new Point(x, place.Top + ((place.Height - name.Height) / 2)));
+                }
+            }
+        }
     }
 
     /// <summary>Where what is dragged would go if let go now; null if it stays.</summary>
@@ -268,8 +428,10 @@ internal sealed partial class FightGraphView
         {
             return null;
         }
+        const double Rim = 20, Free = 8; // the chart's own edges are for right above and right under it; the last of them also where a row lies there
+        var plot = _frame.Plot;
         var whole = drag.Item is null || row.Items.Count == 1;
-        foreach (var other in _frame.Rows.Where(r => at.Y >= r.Area.Top && at.Y < r.Area.Bottom).OrderBy(r => r.Row.Place != RowPlace.Over))
+        foreach (var other in _frame.Rows.Where(r => !(r.Row.Place == RowPlace.Over && (at.Y > plot.Bottom - Free || at.Y < plot.Top + Free)) && at.Y >= r.Area.Top && at.Y < r.Area.Bottom).OrderBy(r => r.Row.Place != RowPlace.Over))
         {
             var (over, quarter) = (other.Row.Place == RowPlace.Over, other.Area.Height / 4);
             var middle = over || (at.Y >= other.Area.Top + quarter && at.Y < other.Area.Bottom - quarter);
@@ -282,8 +444,6 @@ internal sealed partial class FightGraphView
                 return new RowDrop(other.Row.Place, Into: other.Row);
             }
         }
-        const double Rim = 8; // the chart's own edges are for right above and right under it
-        var plot = _frame.Plot;
         if (at.Y > plot.Top + Rim && at.Y < plot.Bottom - Rim)
         {
             var height = whole ? row.Height : GraphRows.DefaultHeight;
@@ -305,7 +465,7 @@ internal sealed partial class FightGraphView
     }
 
     /// <summary>
-    /// Where the pictures of what is in a row are, right of the chart. Empty if there are too many to tell apart, or none.
+    /// Where the pictures of what is in a row are, right of the chart; the first ones if there isn't room for all.
     /// </summary>
     private List<(string Key, Rect Place, ImageSource Picture)> Icons(LaidRow row)
     {
@@ -316,8 +476,14 @@ internal sealed partial class FightGraphView
             return [];
         }
         var size = Math.Min(Math.Min(16, row.Area.Height), ((LabelWidth + Gap) / pictures.Count) - Gap);
+        if (size < 9)
+        {
+            // The first of them; "…" stands for the rest.
+            size = Math.Min(12, row.Area.Height);
+            pictures = [.. pictures.Take(Math.Max(1, (int)((LabelWidth - More) / (size + Gap))))];
+        }
         var y = row.Area.Top + ((row.Area.Height - size) / 2);
-        return size < 9 ? [] : [.. pictures.Select((p, i) => (p.Key, new Rect(row.Area.Right + LabelGap + (i * (size + Gap)), y, size, size), p.Picture!))];
+        return [.. pictures.Select((p, i) => (p.Key, new Rect(row.Area.Right + LabelGap + (i * (size + Gap)), y, size, size), p.Picture!))];
     }
 
     private string? IconAt(LaidRow row, Point at) => Icons(row).Where(i => at.X >= i.Place.Left - 1 && at.X <= i.Place.Right + 1).Select(i => i.Key).FirstOrDefault();
@@ -333,10 +499,11 @@ internal sealed partial class FightGraphView
         }
         var x = icons.Count > 0 ? icons[^1].Place.Right + 5 : row.Area.Right + LabelGap;
         var room = row.Area.Right + LabelGap + LabelWidth - x;
-        if (room >= MinName)
+        var more = icons.Count > 0 && icons.Count < row.Items.Count(i => _looks.Picture(GraphKeys.IdOf(i)) is not null);
+        if (room >= (more ? 6 : icons.Count > 0 ? MinName : 1))
         {
-            var name = Text(NameOf(row, graph), 11, ink);
-            (name.MaxTextWidth, name.MaxLineCount, name.Trimming) = (room, 1, TextTrimming.CharacterEllipsis);
+            var name = Text(more ? "…" : NameOf(row, graph), Math.Clamp(row.Area.Height, 7, 11), ink);
+            Trim(name, room);
             dc.DrawText(name, new Point(x, row.Area.Top + ((row.Area.Height - name.Height) / 2)));
         }
     }
@@ -358,6 +525,15 @@ internal sealed partial class FightGraphView
             {
                 Uses(dc, graph, GraphKeys.IdOf(key)!, row, colors);
             }
+        }
+        else if (OnOneLine(row))
+        {
+            if (_options.RowLines)
+            {
+                var middle = Math.Round(area.Top + (area.Height / 2)) + 0.5;
+                dc.DrawLine(grid, new Point(area.Left, middle), new Point(area.Right, middle));
+            }
+            OneLine(dc, graph, row, colors);
         }
         else
         {
@@ -386,7 +562,7 @@ internal sealed partial class FightGraphView
     {
         var (area, stands) = (row.Area, _highlighted == id);
         var brush = _highlighted is null ? colors.Drawn(GraphKeys.Skill(id)) : colors.Brush(GraphKeys.Skill(id), stands ? 1 : 0.2);
-        var times = graph.Uses.Where(u => u.Id == id).Select(u => u.Seconds);
+        var times = graph.Uses.Where(u => u.Id == id && graph.IsShown(u.Seconds)).Select(u => u.Seconds);
         if (!row.Row.Dots)
         {
             var width = stands ? 3 : 2;
@@ -450,6 +626,10 @@ internal sealed partial class FightGraphView
             dc.DrawText(text, new Point(box.X + 7, box.Y + 4));
             return true;
         }
+        if (EdgeHandles(dc, at, accent))
+        {
+            return true;
+        }
         var over = _drag is { Kind: DragKind.Resize, Row: { } sized } ? _frame.Rows.FirstOrDefault(r => r.Row == sized) : RowAt(at);
         if (over is null)
         {
@@ -471,14 +651,35 @@ internal sealed partial class FightGraphView
             dc.DrawEllipse(muted, null, new Point(6 + ((i % 2) * 5), over.Area.Top + (over.Area.Height / 2) + (((i / 2) - 1) * 4)), 1.4, 1.4);
         }
         dc.DrawRectangle(accent, null, new Rect(Left + (PlotWidth / 2) - 14, over.Area.Bottom - 1, 28, 2));
-        if (over.Row.IsSkills && !Dragging)
+        if (HasSwitch(over) && !Dragging)
         {
             var button = Switch(over);
-            var text = Text(over.Row.Dots ? "Lines" : "Dots", 11, Ink);
+            var text = Text(over.Row.IsSkills ? over.Row.Dots ? "Lines" : "Dots" : over.Row.Stacked ? "1 line" : "Stack", 11, Ink);
             dc.DrawRoundedRectangle(Resource("Theme.Control", Brushes.DimGray), null, button, 4, 4);
             dc.DrawText(text, new Point(button.X + ((button.Width - text.Width) / 2), button.Y + ((button.Height - text.Height) / 2)));
         }
         return Dragging;
+    }
+
+    /// <summary>A handle in the middle of the chart's right and lower edge. True if one is pointed at or dragged.</summary>
+    private bool EdgeHandles(DrawingContext dc, Point at, Brush accent)
+    {
+        var plot = _frame.Plot;
+        var edge = _drag is { Kind: DragKind.ChartWidth or DragKind.ChartHeight } drag ? drag.Kind : Dragging ? null : ChartEdgeAt(at);
+        if (_options.Locked || (edge is null && (_drag is not null || !plot.Contains(at))))
+        {
+            return false;
+        }
+        var muted = Resource("Theme.Muted", Brushes.Gray);
+        dc.DrawRoundedRectangle(edge == DragKind.ChartWidth ? accent : muted, null, new Rect(plot.Right + 1, plot.Top + (plot.Height / 2) - 16, 4, 32), 2, 2);
+        dc.DrawRoundedRectangle(edge == DragKind.ChartHeight ? accent : muted, null, new Rect(plot.Left + (plot.Width / 2) - 16, plot.Bottom + 1, 32, 4), 2, 2);
+        if (edge is { } one)
+        {
+            var pen = new Pen(accent, 1);
+            var (from, to) = one == DragKind.ChartWidth ? (plot.TopRight, plot.BottomRight) : (plot.BottomLeft, plot.BottomRight);
+            dc.DrawLine(pen, from, to);
+        }
+        return edge is not null;
     }
 
     /// <summary>The whole name of what is pointed at beside the chart, where there may be no room for it.</summary>

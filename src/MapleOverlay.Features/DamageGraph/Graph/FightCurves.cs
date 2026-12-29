@@ -105,6 +105,18 @@ internal sealed class ReadCurve
         return seconds < First.Seconds ? First.Value : Last.Value;
     }
 
+    /// <summary>The part of a line in a stretch of time, with a point of its own at each cut; empty if there is none.</summary>
+    public static IReadOnlyList<CurvePoint> Cut(IReadOnlyList<CurvePoint> line, Span time)
+    {
+        var (from, to) = (Math.Max(line[0].Seconds, time.From), Math.Min(line[^1].Seconds, time.To));
+        if (to < from || (to == from && line.Count > 1))
+        {
+            return [];
+        }
+        return line.Count == 1 || (from == line[0].Seconds && to == line[^1].Seconds) ? line
+            : [new(from, Within(line, from)), .. line.Where(p => p.Seconds > from && p.Seconds < to), new(to, Within(line, to))];
+    }
+
     /// <summary>The value at a time inside <paramref name="run"/>.</summary>
     internal static double Within(IReadOnlyList<CurvePoint> run, double seconds)
     {
@@ -139,17 +151,23 @@ internal static class DamagePerSecond
     private const double Step = 0.25;
 
     /// <summary>One line for each stretch of the total without a gap.</summary>
-    public static IReadOnlyList<IReadOnlyList<CurvePoint>> Lines(ReadCurve total, DpsWay way)
+    /// <param name="phase">Only in this part of the fight, and counted as if it began there.</param>
+    public static IReadOnlyList<IReadOnlyList<CurvePoint>> Lines(ReadCurve total, DpsWay way, Span? phase = null)
     {
         var lines = new List<IReadOnlyList<CurvePoint>>();
         foreach (var run in total.Runs)
         {
             var line = new List<CurvePoint>();
-            for (var at = Math.Max(run[0].Seconds, Start(total, run, way) + MinRead); at < run[^1].Seconds; at += Step)
+            var (from, to) = (Math.Max(run[0].Seconds, phase?.From ?? 0), Math.Min(run[^1].Seconds, phase?.To ?? double.MaxValue));
+            if (to < from)
+            {
+                continue;
+            }
+            for (var at = Math.Max(from, Start(total, run, way, phase).Seconds + MinRead); at < to; at += Step)
             {
                 Add(at);
             }
-            Add(run[^1].Seconds);
+            Add(to);
             if (line.Count > 0)
             {
                 lines.Add(line);
@@ -157,7 +175,7 @@ internal static class DamagePerSecond
 
             void Add(double at)
             {
-                if (Rate(total, run, at, way) is { } rate)
+                if (Rate(total, run, at, way, phase) is { } rate)
                 {
                     line.Add(new CurvePoint(at, rate));
                 }
@@ -167,27 +185,41 @@ internal static class DamagePerSecond
     }
 
     /// <summary>Null where the total wasn't read, or not for long enough.</summary>
-    public static double? At(ReadCurve total, double seconds, DpsWay way) =>
-        total.Runs.FirstOrDefault(r => seconds >= r[0].Seconds && seconds <= r[^1].Seconds) is { } run ? Rate(total, run, seconds, way) : null;
+    public static double? At(ReadCurve total, double seconds, DpsWay way, Span? phase = null) =>
+        total.Runs.FirstOrDefault(r => seconds >= r[0].Seconds && seconds <= r[^1].Seconds) is { } run ? Rate(total, run, seconds, way, phase) : null;
 
-    // The last seconds are never counted over a gap: nobody knows when in it the damage was done. The whole fight's are, as
-    // each reading is a full total. It counts from the start of the fight, but a late first total of 0 may be where the
-    // counting began.
-    private static double Start(ReadCurve total, IReadOnlyList<CurvePoint> run, DpsWay way) =>
-        way.Last is not null ? run[0].Seconds : total.First.Value > 0 || total.GapAt(0) is null ? 0 : total.First.Seconds;
-
-    private static double? Rate(ReadCurve total, IReadOnlyList<CurvePoint> run, double at, DpsWay way)
+    /// <summary>
+    /// Where the damage of a phase, or of the whole fight, is counted from: the time and the total then. A phase that began
+    /// while the total wasn't read counts from the first reading in it: what was done before that isn't known.
+    /// </summary>
+    public static CurvePoint CountedFrom(ReadCurve total, Span? phase)
     {
-        var start = Start(total, run, way);
-        if (at - start < MinRead - 1e-9)
+        if (phase is { From: > 0 } p)
+        {
+            return total.At(p.From) is { } value ? new(p.From, value)
+                : total.GapAt(p.From)!.Value.To is var end && total.At(end) is { } after ? new(end, after) : new(p.From, total.Last.Value);
+        }
+        // Each reading is a full total, so it counts from the start of the fight, but a late first total of 0 may be where
+        // the counting began.
+        return new(total.First.Value > 0 || total.GapAt(0) is null ? 0 : total.First.Seconds, 0);
+    }
+
+    // The last seconds are never counted over a gap: nobody knows when in it the damage was done.
+    private static CurvePoint Start(ReadCurve total, IReadOnlyList<CurvePoint> run, DpsWay way, Span? phase) =>
+        way.Last is not null ? new(Math.Max(run[0].Seconds, phase?.From ?? 0), 0) : CountedFrom(total, phase);
+
+    private static double? Rate(ReadCurve total, IReadOnlyList<CurvePoint> run, double at, DpsWay way, Span? phase)
+    {
+        var start = Start(total, run, way, phase);
+        if (at - start.Seconds < MinRead - 1e-9)
         {
             return null;
         }
         if (way.Last is not { } last)
         {
-            return ReadCurve.Within(run, at) / (at - start);
+            return (ReadCurve.Within(run, at) - start.Value) / (at - start.Seconds);
         }
-        var from = Math.Max(start, at - Math.Max(MinRead, last));
+        var from = Math.Max(start.Seconds, at - Math.Max(MinRead, last));
         return (ReadCurve.Within(run, at) - ReadCurve.Within(run, from)) / (at - from);
     }
 }

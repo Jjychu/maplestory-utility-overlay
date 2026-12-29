@@ -38,6 +38,7 @@ internal sealed partial class FightGraphWindow : Window
     private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
     private readonly WrapPanel _quick = new() { Margin = new Thickness(0, 8, 0, 4) };
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
+    private readonly StackPanel _zoom = new() { Orientation = Orientation.Horizontal };
     private readonly DockPanel _timeline = new() { Margin = new Thickness(0, 2, 0, 0) };
     private readonly ShowPanel _show;
     private readonly Grid _chart = new();
@@ -57,8 +58,8 @@ internal sealed partial class FightGraphWindow : Window
         Title = "Damage Graph";
         Width = 1180;
         Height = 760;
-        MinWidth = 640;
-        MinHeight = 420;
+        MinWidth = 480;
+        MinHeight = 380;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ShowInTaskbar = true;
         AutomationProperties.SetName(_older, "Older fight");
@@ -67,6 +68,15 @@ internal sealed partial class FightGraphWindow : Window
         View = new FightGraphView(looks);
         View.Moved += ShowPart;
         View.RowsChanged += KeepRows;
+        View.ChartResized += done =>
+        {
+            PlaceTimeline();
+            if (done)
+            {
+                _save(_options);
+            }
+        };
+        View.SizeChanged += (_, _) => PlaceTimeline();
         _scroll.ValueChanged += (_, _) => View.From = _scroll.Value;
         _older.Click += (_, _) => Step(_browser.Older);
         _newer.Click += (_, _) => Step(_browser.Newer);
@@ -208,6 +218,10 @@ internal sealed partial class FightGraphWindow : Window
     {
         _options.Rows[RowsOf] = [.. _rows!.All];
         _save(_options);
+        if (IsPanelOpen)
+        {
+            _show.Show(_graph!); // buffs that share a line have other colours
+        }
     }
 
     private void ResetRows()
@@ -234,7 +248,7 @@ internal sealed partial class FightGraphWindow : Window
     /// <summary>Opens the choice of how the damage per second is counted.</summary>
     internal void PickDps(FrameworkElement? from)
     {
-        var whole = new RadioButton { Content = "Average of the whole fight so far", IsChecked = _options.DpsOfWholeFight, Margin = new Thickness(0, 4, 0, 4) };
+        var whole = new RadioButton { Content = _graph!.StartsOver ? "Average of the whole phase so far" : "Average of the whole fight so far", IsChecked = _options.DpsOfWholeFight, Margin = new Thickness(0, 4, 0, 4) };
         var last = new RadioButton { Content = "Average of the last seconds:", IsChecked = !_options.DpsOfWholeFight, Margin = new Thickness(0, 4, 0, 4) };
         var box = new NumberBox { Label = "Seconds", Minimum = DpsWay.Fewest, Maximum = DpsWay.Most, SmallChange = 1, Unit = " s", Value = _options.Dps.Last ?? _options.DpsSeconds };
         whole.Checked += (_, _) => Count(true);
@@ -320,10 +334,12 @@ internal sealed partial class FightGraphWindow : Window
 
     private void Redraw()
     {
-        View.Show(_graph!, _options, _rows!);
+        _options.FindSharedLines(_rows!.All);
+        View.Show(_graph!, _options, _rows);
         ShowLock();
         PlaceTimeline();
         ShowQuick(_graph!);
+        ShowPart();
         _table.Show(_graph!, Colors);
     }
 
@@ -350,7 +366,13 @@ internal sealed partial class FightGraphWindow : Window
     }
 
     // The bar as wide as the chart, the buttons beside it.
-    private void PlaceTimeline() => _earlier.Margin = new Thickness(View.Left - 28, 0, 0, 0);
+    private void PlaceTimeline()
+    {
+        const double Buttons = 126;
+        _earlier.Margin = new Thickness(View.Left - 28, 0, 0, 0);
+        _zoom.Width = Math.Max(Buttons, View.Right - 24);
+        _lock.Margin = new Thickness(0, 0, View.Right - 30, 0);
+    }
 
     private UIElement Build()
     {
@@ -362,7 +384,10 @@ internal sealed partial class FightGraphWindow : Window
         {
             head.Children.Add(part);
         }
-        var zoom = new StackPanel { Orientation = Orientation.Horizontal, Width = FightGraphView.Right - 24, Children = { _out, _in, _whole } };
+        foreach (var button in new[] { _out, _in, _whole })
+        {
+            _zoom.Children.Add(button);
+        }
         _in.Margin = new Thickness(4, 0, 0, 0);
         foreach (var step in new[] { _earlier, _later })
         {
@@ -374,14 +399,13 @@ internal sealed partial class FightGraphWindow : Window
             AutomationProperties.SetName(button, name);
         }
         DockPanel.SetDock(_earlier, Dock.Left);
-        DockPanel.SetDock(zoom, Dock.Right);
+        DockPanel.SetDock(_zoom, Dock.Right);
         DockPanel.SetDock(_later, Dock.Right);
-        foreach (var part in new UIElement[] { _earlier, zoom, _later, _scroll })
+        foreach (var part in new UIElement[] { _earlier, _zoom, _later, _scroll })
         {
             _timeline.Children.Add(part);
         }
         _lock.Content = _lockIcon;
-        _lock.Margin = new Thickness(0, 0, FightGraphView.Right - 30, 0);
         _lock.SetResourceReference(StyleProperty, "IconToggle");
         _lost.SetResourceReference(StyleProperty, "Muted");
         var table = new Expander
@@ -429,6 +453,44 @@ internal sealed partial class FightGraphWindow : Window
         OpenCard("flips", "Upside down", 220, from, boxes);
     }
 
+    /// <summary>Opens the choice of which phases of the open fight are shown, and whether the numbers start over in each.</summary>
+    internal void PickPhases(FrameworkElement? from)
+    {
+        var graph = _graph!;
+        var choice = new StackPanel();
+        var boxes = new List<CheckBox>();
+        for (var i = 0; i < graph.Phases.Count; i++)
+        {
+            var phase = i;
+            var time = graph.Phases[i];
+            var box = Option($"Phase {i + 1}, {GraphText.Time(time.From)} to {GraphText.Time(time.To)}", !graph.Hidden.Contains(i), v =>
+            {
+                graph.Pick(phase, v);
+                KeepOne();
+            });
+            boxes.Add(box);
+            choice.Children.Add(box);
+        }
+        KeepOne();
+        var numbers = new TextBlock { Text = "DPS, total damage and boss HP", FontSize = 12, Margin = new Thickness(0, 10, 0, 2) };
+        numbers.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        choice.Children.Add(numbers);
+        foreach (var (text, joined) in new[] { ("Go on over all phases", true), ("Start over in each phase", false) })
+        {
+            var one = new RadioButton { Content = text, IsChecked = _options.JoinPhases == joined, Margin = new Thickness(0, 4, 0, 4) };
+            one.Checked += (_, _) =>
+            {
+                _options.JoinPhases = joined;
+                Changed();
+            };
+            choice.Children.Add(one);
+        }
+        OpenCard("phases", "Phases", 260, from, choice);
+
+        // The last one shown can't be left out too.
+        void KeepOne() => boxes.ForEach(b => b.IsEnabled = b.IsChecked != true || boxes.Count(o => o.IsChecked == true) > 1);
+    }
+
     /// <summary>Opens the choice of how many grid lines the chart has.</summary>
     internal void PickGrid(FrameworkElement? from)
     {
@@ -464,7 +526,7 @@ internal sealed partial class FightGraphWindow : Window
         var colors = Colors;
         _quick.Children.Clear();
         Chip(GraphKeys.Damage, "DPS");
-        var way = new Button { Content = GraphText.Dps(graph.Dps) + "  ▾", ToolTip = "How DPS is counted", FontSize = 12, Margin = new Thickness(-2, 0, 10, 4) };
+        var way = new Button { Content = GraphText.Dps(graph.Dps, graph.StartsOver) + "  ▾", ToolTip = "How DPS is counted", FontSize = 12, Margin = new Thickness(-2, 0, 10, 4) };
         way.SetResourceReference(StyleProperty, "Plain");
         AutomationProperties.SetName(way, "How DPS is counted");
         way.Click += (_, _) => PickDps(way);
@@ -486,7 +548,8 @@ internal sealed partial class FightGraphWindow : Window
         }
         if (graph.Hp.Phases.Count > 1)
         {
-            Setting("Join phases", _options.JoinPhases, v => _options.JoinPhases = v, "The boss's HP counts down over all phases");
+            var left = graph.Phases.Count - graph.Hidden.Count;
+            Drop(graph.Hidden.Count == 0 ? "Phases" : $"Phases ({left} of {graph.Phases.Count})", "Which of the boss's phases are shown, and whether the numbers start over in each", PickPhases);
         }
         Drop("Flip", "Turn scales upside down", PickFlips);
         Drop("Grid lines", "How many grid lines the chart has", PickGrid);

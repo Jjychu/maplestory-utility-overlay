@@ -17,8 +17,11 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>The fewest seconds shown at once.</summary>
     public const double MinShown = 10;
 
-    /// <summary>The room right of the chart, for the pictures and names of the rows.</summary>
-    public const double Right = 150;
+    /// <summary>The room right of the chart at first, for the pictures and names of the rows.</summary>
+    public const double RightAtFirst = 150;
+
+    /// <summary>The least room there: for one picture.</summary>
+    public const double MinRight = 44;
 
     private const double MinLeft = 74;
 
@@ -34,6 +37,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     private FightGraph? _graph;
     private GraphOptions _options = new();
     private string? _highlighted;
+    private IReadOnlyList<Span>? _parts;
     private double _from;
     private double _shown = MinShown;
     private Point? _pointed;
@@ -54,7 +58,10 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>The room left of the chart: as wide as the longest numbers beside it.</summary>
     public double Left { get; private set; } = MinLeft;
 
-    /// <summary>The first second shown.</summary>
+    /// <summary>The room right of the chart, as wide as the player made it. The chart keeps the larger part.</summary>
+    public double Right => Math.Clamp(double.IsNaN(_options.NamesWidth) ? RightAtFirst : _options.NamesWidth, MinRight, Math.Max(MinRight, (ActualWidth - Left) * 0.45));
+
+    /// <summary>The first second shown, of the phases that aren't left out.</summary>
     public double From
     {
         get => _from;
@@ -82,7 +89,7 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     protected override int VisualChildrenCount => 1;
 
-    private double Length => Math.Max(1, _graph?.Fight.Seconds ?? 1);
+    private double Length => Math.Max(1, _graph?.Shown.Sum(s => s.Seconds) ?? 1);
 
     private Brush Ink => (Brush)GetValue(InkProperty);
 
@@ -104,13 +111,14 @@ internal sealed partial class FightGraphView : FrameworkElement
     public void Show(FightGraph graph, GraphOptions options, GraphRows rows)
     {
         EndDrag();
-        if (!ReferenceEquals(graph, _graph))
+        var other = !ReferenceEquals(graph.Shown, _parts); // another fight or other phases
+        graph.Count(options.Dps, options.JoinPhases);
+        (_graph, _options, _rows, _parts) = (graph, options, rows, graph.Shown);
+        if (other)
         {
             _pointed = null;
-            (_from, _shown) = (0, Math.Max(1, graph.Fight.Seconds));
+            (_from, _shown) = (0, Length);
         }
-        graph.Count(options.Dps);
-        (_graph, _options, _rows) = (graph, options, rows);
         var colors = GraphColors.For(options, Ink);
         Left = Math.Ceiling(Math.Max(MinLeft, ScaleGroups(graph).SelectMany(g => ScaleTexts(g, colors)).Max(t => (double?)t.Width + 12) ?? 0));
         InvalidateMeasure();
@@ -171,7 +179,11 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        if (Press(e.GetPosition(this)))
+        if (e.ClickCount == 2 && ChartEdgeAt(e.GetPosition(this)) is { } edge)
+        {
+            ResetSize(edge);
+        }
+        else if (Press(e.GetPosition(this)))
         {
             CaptureMouse();
         }
@@ -214,7 +226,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         if (ShowsTotal)
         {
             var pen = new Pen(colors.Drawn(GraphKeys.Total), 2) { DashStyle = new DashStyle([1, 1.6], 0), DashCap = PenLineCap.Flat, LineJoin = PenLineJoin.Round };
-            foreach (var run in graph.Total.Runs)
+            foreach (var run in graph.Totals)
             {
                 Line(dc, pen, pen.Brush, run.Select(p => new Point(XOf(p.Seconds), total.Y(p.Value))));
             }
@@ -226,7 +238,11 @@ internal sealed partial class FightGraphView : FrameworkElement
             dc.PushClip(new RectangleGeometry(Rect.Inflate(HpPlot, 0, 2)));
             for (var i = 0; i < graph.Hp.Phases.Count; i++)
             {
-                var added = graph.Hp.Added(i, _options.JoinPhases);
+                if (graph.Hidden.Contains(i))
+                {
+                    continue;
+                }
+                var added = graph.Hp.Added(i, !graph.StartsOver, graph.Hidden);
                 foreach (var run in graph.Hp.Phases[i].Runs)
                 {
                     Line(dc, pen, pen.Brush, run.Select(p => new Point(XOf(p.Seconds), hp.Y(p.Value + added))));
@@ -252,6 +268,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         if (graph.Total.IsEmpty && (ShowsDamage || ShowsTotal))
         {
             var none = Text("No damage was read in this fight. Was Battle Analysis open and running?", 13, muted);
+            Trim(none, DamagePlot.Width);
             dc.DrawText(none, new Point(DamagePlot.Left + ((DamagePlot.Width - none.Width) / 2), DamagePlot.Top + 40));
         }
 
@@ -279,7 +296,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>Into how many parts the grid lines divide a plot: round numbers for the boss's HP where that shows.</summary>
     private int Parts(FightGraph graph, bool ofHpAlone = false)
     {
-        var phases = HasHp ? Math.Max(1, (int)Math.Round(graph.Hp.Full(_options.JoinPhases) / 100)) : 1;
+        var phases = HasHp ? Math.Max(1, (int)Math.Round(graph.Hp.Full(!graph.StartsOver, graph.Hidden) / 100)) : 1;
         var few = phases switch { 1 when ofHpAlone => 2, 1 or 2 => 4, _ => phases };
         return _options.Grid switch
         {
@@ -297,10 +314,10 @@ internal sealed partial class FightGraphView : FrameworkElement
     }
 
     private Axis TotalScale(FightGraph graph) =>
-        new(GraphKeys.Total, "Total", DamagePlot, graph.TotalScale(_options.JoinPhases), Parts(graph), _options.FlipTotal, GraphText.OnScale);
+        new(GraphKeys.Total, "Total", DamagePlot, graph.TotalScale(), Parts(graph), _options.FlipTotal, GraphText.OnScale);
 
     private Axis HpScale(FightGraph graph) => new(
-        GraphKeys.BossHp, "HP", HpPlot, graph.Hp.Full(_options.JoinPhases), Parts(graph, Separate), _options.FlipBossHp, v => v.ToString("0", CultureInfo.InvariantCulture) + "%");
+        GraphKeys.BossHp, "HP", HpPlot, graph.Hp.Full(!graph.StartsOver, graph.Hidden), Parts(graph, Separate), _options.FlipBossHp, v => v.ToString("0", CultureInfo.InvariantCulture) + "%");
 
     /// <summary>The scales that are shown, those of one plot together.</summary>
     private List<Axis[]> ScaleGroups(FightGraph graph)
@@ -341,7 +358,30 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
     }
 
-    private double XOf(double seconds) => Left + ((seconds - _from) / _shown * PlotWidth);
+    private double XOf(double seconds) => Left + ((Packed(seconds) - _from) / _shown * PlotWidth);
+
+    /// <summary>How many shown seconds of the fight come before a moment: phases that are left out take no room.</summary>
+    internal double Packed(double seconds) =>
+        _graph is { Shown.Count: > 0, Hidden.Count: > 0 } graph ? graph.Shown.Sum(s => Math.Clamp(seconds, s.From, s.To) - s.From) : seconds;
+
+    /// <summary>The moment of the fight at a place of the chart.</summary>
+    private double SecondsAt(double x)
+    {
+        var packed = _from + ((x - Left) / PlotWidth * _shown);
+        if (_graph is not { Hidden.Count: > 0 } graph)
+        {
+            return packed;
+        }
+        foreach (var part in graph.Shown)
+        {
+            if (packed < part.Seconds)
+            {
+                return part.From + packed;
+            }
+            packed -= part.Seconds;
+        }
+        return graph.Shown[^1].To + packed;
+    }
 
     /// <summary>The part of a stretch of time that is shown, in pixels, or null.</summary>
     private Span? Visible(Span time)
@@ -367,7 +407,7 @@ internal sealed partial class FightGraphView : FrameworkElement
                 Shade(time, colors.Drawn(GraphKeys.Buff(bar.Id)));
             }
         }
-        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => _options.IsShown(GraphKeys.Of(b.First.Kind))).ToList();
+        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => _options.IsShown(GraphKeys.Of(b.First.Kind)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
         for (var i = 0; i < bursts.Count; i++)
         {
             var (burst, row) = bursts[i];
@@ -389,23 +429,30 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
     }
 
-    /// <summary>A burst's name with its damage and share, as much of it as fits before <paramref name="end"/>.</summary>
+    /// <summary>
+    /// A burst's name with its damage and share before <paramref name="end"/>. Without room for all of it the name goes
+    /// first (the strip's colour tells the kind), then the decimals, then the share.
+    /// </summary>
     private void BurstLabel(DrawingContext dc, BurstWindow burst, TableRow row, Span x, double end)
     {
-        var name = GraphText.Name(burst.Kind);
-        var damage = row.Damage is null ? "" : "  " + GraphText.Of(row.Damage, GraphText.Damage)
-            + (row.Share is { } share ? $", {(share.Value * 100).ToString("0", CultureInfo.InvariantCulture)}%" : "");
-        var text = Text(name + damage, 12, Ink);
-        text.SetFontWeight(FontWeights.SemiBold, 0, name.Length);
-        if (text.Width > end - x.From)
+        var room = end - x.From;
+        if (room < MinText)
         {
-            if (x.Seconds < 24)
-            {
-                return;
-            }
-            text = Text(name, 12, Ink, FontWeights.SemiBold);
-            (text.MaxLineCount, text.Trimming, text.MaxTextWidth) = (1, TextTrimming.CharacterEllipsis, Math.Max(1, end - x.From));
+            return;
         }
+        var name = GraphText.Name(burst.Kind);
+        var labels = GraphText.BurstLabels(burst.Kind, row.Damage, row.Share);
+        var texts = labels.Select((label, i) =>
+        {
+            var made = Text(label, 12, Ink);
+            if (i == 0)
+            {
+                made.SetFontWeight(FontWeights.SemiBold, 0, name.Length);
+            }
+            return made;
+        }).ToList();
+        var text = texts.Find(t => t.Width <= room) ?? texts[^1];
+        Trim(text, room);
         dc.DrawText(text, new Point(x.From, Top - 21));
     }
 
@@ -431,28 +478,49 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     private void TimeScale(DrawingContext dc, Brush ink)
     {
-        var room = _options.Grid switch { GridLines.Many => 45, GridLines.Some => 60, _ => 110 };
+        double room = _options.Grid switch { GridLines.Many => 45, GridLines.Some => 60, _ => 110 };
+        room = Math.Min(room, Math.Max(40, PlotWidth / 4));
         double[] steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
         var step = steps.FirstOrDefault(s => s / _shown * PlotWidth >= room, 1200);
-        for (var at = Math.Ceiling(_from / step) * step; at <= _from + _shown + 0.001; at += step)
+        var (first, last, free) = (SecondsAt(Left), SecondsAt(Left + PlotWidth), double.MinValue);
+        foreach (var part in _graph!.Hidden.Count > 0 ? _graph.Shown : [new Span(first, last)])
         {
-            var text = Text(GraphText.Time(at), 11, ink);
-            dc.DrawText(text, new Point(XOf(at) - (text.Width / 2), _frame.TimeTop + 4));
+            for (var at = Math.Ceiling(Math.Max(part.From, first) / step) * step; at <= Math.Min(part.To, last) + 0.001; at += step)
+            {
+                var text = Text(GraphText.Time(at), 11, ink);
+                var x = XOf(at) - (text.Width / 2);
+                if (x >= free) // two parts may meet right after a number
+                {
+                    dc.DrawText(text, new Point(x, _frame.TimeTop + 4));
+                    free = x + text.Width + 4;
+                }
+            }
         }
     }
 
     private void Phases(DrawingContext dc, FightGraph graph, Brush ink)
     {
         var line = new Pen(ink, 1.5);
-        for (var i = 1; i < graph.Hp.Phases.Count; i++)
+        // The first phase is named only where others are left out.
+        var shown = Enumerable.Range(0, graph.Hp.Phases.Count).Where(i => !graph.Hidden.Contains(i) && (i > 0 || graph.Hidden.Count > 0)).ToList();
+        for (var n = 0; n < shown.Count; n++)
         {
-            var x = XOf(graph.Hp.Phases[i].First.Seconds);
+            var x = XOf(graph.Phases[shown[n]].From);
             if (x < Left || x > Left + PlotWidth)
             {
                 continue;
             }
-            dc.DrawLine(line, new Point(x, _frame.Plot.Top), new Point(x, _frame.TimeTop));
-            var text = Text($"Phase {i + 1}", 12, Ink, FontWeights.SemiBold);
+            if (shown[n] > 0)
+            {
+                dc.DrawLine(line, new Point(x, _frame.Plot.Top), new Point(x, _frame.TimeTop));
+            }
+            var text = Text($"Phase {shown[n] + 1}", 12, Ink, FontWeights.SemiBold);
+            var next = n + 1 < shown.Count ? XOf(graph.Phases[shown[n + 1]].From) - 4 : double.MaxValue;
+            if (next - x - 5 < MinText)
+            {
+                continue;
+            }
+            Trim(text, next - x - 5);
             var fits = x + 5 + text.Width <= Left + PlotWidth;
             dc.DrawText(text, new Point(fits ? x + 5 : x - 5 - text.Width, _frame.Plot.Top + 2));
         }
@@ -487,10 +555,11 @@ internal sealed partial class FightGraphView : FrameworkElement
         var text = Text(label, 12, ink);
         var center = new Point(x.From + (x.Seconds / 2), plot.Top + (plot.Height * height));
         var upright = x.Seconds < text.Width + 8;
-        if (upright && (x.Seconds < text.Height || plot.Height < text.Width))
+        if (upright && (x.Seconds < text.Height || plot.Height < 2 * MinText))
         {
             return; // no room: pointing at it tells
         }
+        Trim(text, (upright ? plot.Height : x.Seconds) - 8);
         if (upright)
         {
             dc.PushTransform(new RotateTransform(-90, center.X, center.Y));
@@ -551,8 +620,8 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             return;
         }
-        var seconds = _from + ((pointed.X - Left) / PlotWidth * _shown);
-        if (seconds > graph.Fight.Seconds)
+        var seconds = SecondsAt(pointed.X);
+        if (seconds > graph.Shown[^1].To)
         {
             return;
         }
@@ -560,19 +629,20 @@ internal sealed partial class FightGraphView : FrameworkElement
         var moment = graph.At(seconds, Math.Max(0.3, 6 / PlotWidth * _shown));
         dc.DrawLine(new Pen(Ink, 1), new Point(pointed.X, Top), new Point(pointed.X, _frame.Bottom));
 
-        var lines = new List<(string Text, string? Id)>
-        {
+        List<(string Text, string? Id)> lines =
+        [
             (GraphText.Time(seconds, tenths: true), null),
-            ($"DPS, {GraphText.Dps(graph.Dps)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
-            ("Total so far: " + (moment.Total is { } total ? GraphText.Damage(total) : "not read"), null),
-        };
+            .. graph.Bursts.Where(b => b.Time.Contains(seconds)).Select(b => (GraphText.Into(b, seconds), (string?)null)),
+            ($"DPS, {GraphText.Dps(graph.Dps, graph.StartsOver)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
+            ((graph.StartsOver ? $"Total in phase {graph.PhaseAt(seconds) + 1}: " : "Total so far: ")
+                + (moment.Total is { } total ? (moment.AtLeast ? "at least " : "") + GraphText.Damage(total) : "not read"), null),
+        ];
         if (!graph.Hp.IsEmpty)
         {
             lines.Add(("Boss HP: " + (moment.BossHp is { } read
                 ? GraphText.Percent(read.Percent) + (graph.Hp.Phases.Count > 1 ? $" (phase {read.Phase + 1})" : "") : "not read"), null));
         }
-        var on = graph.Bursts.Where(b => b.Time.Contains(seconds)).Select(b => GraphText.Name(b.Kind))
-            .Concat(graph.Bars.Where(b => (_options.IsShown(GraphKeys.Bar(GraphKeys.Buff(b.Id))) || _options.IsShown(GraphKeys.Buff(b.Id))) && b.Bars.Any(t => t.Contains(seconds))).Select(b => _looks.Name(b.Id, graph.Fight))).ToList();
+        var on = graph.Bars.Where(b => (_options.IsShown(GraphKeys.Bar(GraphKeys.Buff(b.Id))) || _options.IsShown(GraphKeys.Buff(b.Id))) && b.Bars.Any(t => t.Contains(seconds))).Select(b => _looks.Name(b.Id, graph.Fight)).ToList();
         if (on.Count > 0)
         {
             lines.Add(("On: " + string.Join(", ", on), null));
@@ -601,6 +671,18 @@ internal sealed partial class FightGraphView : FrameworkElement
                 left += 28;
             }
             dc.DrawText(texts[i], new Point(left, middle - (texts[i].Height / 2)));
+        }
+    }
+
+    /// <summary>The least room for a text that is cut short.</summary>
+    private const double MinText = 20;
+
+    /// <summary>Ends a text with "…" where it is wider than the room for it.</summary>
+    private static void Trim(FormattedText text, double room)
+    {
+        if (text.Width > room)
+        {
+            (text.MaxLineCount, text.Trimming, text.MaxTextWidth) = (1, TextTrimming.CharacterEllipsis, Math.Max(1, room));
         }
     }
 

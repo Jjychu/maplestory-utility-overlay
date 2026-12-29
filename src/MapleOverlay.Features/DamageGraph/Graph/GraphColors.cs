@@ -11,6 +11,10 @@ internal sealed class GraphColors(GraphOptions options, bool dark)
     private static readonly string[] Skills =
         ["#E05A8A", "#2BB39A", "#C9A227", "#EF5350", "#7BC043", "#4DB6E8", "#C77DFF", "#B08968"];
 
+    /// <summary>For buffs that share a line: calmer than the skills. The first is what every buff has in a row of its own.</summary>
+    private static readonly string[] Buffs = ["#8795B8", "#C98F6B", "#6DB3A2", "#AE8AC4", "#BDB064", "#C97F8C"],
+        BuffsOnLight = ["#7D8DB5", "#BC7F58", "#4F9A88", "#9A72B3", "#A89A45", "#B8687A"];
+
     private readonly Dictionary<(string Key, double Opacity), Brush> _brushes = [];
 
     public static int SkillCount => Skills.Length;
@@ -31,7 +35,8 @@ internal sealed class GraphColors(GraphOptions options, bool dark)
         GraphKeys.MiniBurst => dark ? "#9085E9" : "#7A6BE0",
         GraphKeys.Bind => dark ? "#5CB85C" : "#2E8B3D",
         GraphKeys.UnknownBurst or GraphKeys.NoDamage => dark ? "#A2A8B5" : "#62626B",
-        _ when GraphKeys.IsBuff(key) => dark ? "#8795B8" : "#5F6F96",
+        _ when GraphKeys.IsBuff(key) => options.SharedLines.TryGetValue(key, out var place)
+            ? (dark ? Buffs : BuffsOnLight)[place % Buffs.Length] : dark ? Buffs[0] : "#5F6F96",
         _ => Skills[SkillIndex(key)],
     };
 

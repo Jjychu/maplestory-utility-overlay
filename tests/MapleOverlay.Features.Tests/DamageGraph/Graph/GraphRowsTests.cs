@@ -76,6 +76,40 @@ public class GraphRowsTests
     }
 
     [Fact]
+    public void On_one_line_bars_are_whole_alone_and_divided_where_they_overlap()
+    {
+        var pieces = BarPiece.OneLine(
+        [
+            ("a", [new Span(0, 10), new Span(30, 40)]),
+            ("b", [new Span(5, 20)]),
+            ("c", [new Span(20, 25), new Span(30, 40)]),
+        ]);
+
+        Assert.Equal(
+            [
+                new("a", new Span(0, 5), 0, 1), new("a", new Span(5, 10), 0, 2), new("b", new Span(5, 10), 1, 2), new("b", new Span(10, 20), 0, 1),
+                new("c", new Span(20, 25), 0, 1), new("a", new Span(30, 40), 0, 2), new("c", new Span(30, 40), 1, 2),
+            ],
+            pieces);
+        Assert.Empty(BarPiece.OneLine([]));
+    }
+
+    [Fact]
+    public void Stacked_bars_get_the_height_they_need_and_stay_stacked()
+    {
+        var rows = New();
+        var (bind, buff) = (rows.All[1], rows.All[2]);
+        buff.Height = GraphRows.MinHeight;
+        rows.Move(bind, null, new RowDrop(RowPlace.Below, Into: buff));
+        Assert.Equal((false, GraphRows.MinHeight), (buff.Stacked, buff.Height));
+
+        GraphRows.Stack(buff, true);
+
+        Assert.Equal((true, 18), (buff.Stacked, buff.Height));
+        Assert.True(New(rows.All).All[1].Stacked);
+    }
+
+    [Fact]
     public void A_shared_row_splits_into_rows_where_it_was()
     {
         var rows = New();

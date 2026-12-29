@@ -101,7 +101,7 @@ public sealed class GraphOptions
     /// <summary>The HP scale upside down.</summary>
     public bool FlipBossHp { get; set; }
 
-    /// <summary>The HP counts down over all phases instead of starting again at 100% in each.</summary>
+    /// <summary>The HP counts down and the damage adds up over all phases, instead of both, and the DPS, starting over in each.</summary>
     public bool JoinPhases { get; set; } = true;
 
     public GridLines Grid { get; set; }
@@ -111,6 +111,12 @@ public sealed class GraphOptions
 
     /// <summary>Each row has a thin line from one end to the other.</summary>
     public bool RowLines { get; set; } = true;
+
+    /// <summary>How wide the names right of the chart are: the chart has the rest.</summary>
+    public double NamesWidth { get; set; } = FightGraphView.RightAtFirst;
+
+    /// <summary>The chart's height; 0 for all there is room for.</summary>
+    public double ChartHeight { get; set; }
 
     /// <summary>"Show and colours" opens in a window of its own instead of over the chart.</summary>
     public bool ShowInWindow { get; set; }
@@ -152,6 +158,18 @@ public sealed class GraphOptions
 
     /// <summary>The rows as the player arranged them, by the character's id; a character without any has the usual ones.</summary>
     public Dictionary<string, List<GraphRow>> Rows { get => _rows; set => _rows = value ?? []; }
+
+    /// <summary>The place of each buff among those it shares a line with now, so that they get different colours.</summary>
+    internal Dictionary<string, int> SharedLines { get; } = new(StringComparer.Ordinal);
+
+    internal void FindSharedLines(IEnumerable<GraphRow> rows)
+    {
+        SharedLines.Clear();
+        foreach (var (key, place) in rows.Where(r => !r.Stacked && r.Items.Count > 1).SelectMany(r => r.Items.Where(GraphKeys.IsBuff).Select((key, i) => (key, i))))
+        {
+            SharedLines[key] = place;
+        }
+    }
 
     internal bool IsUnused(string key) => Unused.Contains(GraphKeys.ThingOf(key));
 

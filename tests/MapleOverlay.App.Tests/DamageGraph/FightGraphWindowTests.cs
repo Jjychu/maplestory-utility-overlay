@@ -36,6 +36,26 @@ public class FightGraphWindowTests
         }),
         ["9-one-skill-stands-out"] = (InventedFights.BusyBurst, new(), w => w.View.Highlighted = "skill-notifier-1"),
         ["10-rows-moved"] = (InventedFights.ThreePhases, new() { Rows = { [""] = MovedRows() } }, null),
+        ["23-narrow-names-low-chart"] = (InventedFights.ThreePhases, new() { NamesWidth = 60, ChartHeight = 300, Rows = { [""] = MovedRows() } }, w => w.View.PointerMoved(new Point(w.View.ChartArea.Right + 2, 100), pressed: false)),
+        ["24-small-window"] = (InventedFights.ThreePhases, new(), null),
+        ["25-one-line-and-stacked"] = (InventedFights.ThreePhases, new() { Rows = { [""] =
+        [
+            new() { Items = ["bind", "buff:fatal", "buff:charge-1", "buff:summon-janus"], Height = 26 },
+            new() { Items = ["skill:skill-notifier-1"] },
+        ] } }, null),
+        ["26-phases-start-over"] = (InventedFights.ThreePhases, new() { JoinPhases = false }, w => w.PickPhases(null)),
+        ["27-phases-1-and-3"] = (InventedFights.ThreePhases, new(), w =>
+        {
+            w.PickPhases(null);
+            Click(All<CheckBox>(w).Single(b => Name(b).StartsWith("Phase 2,", StringComparison.Ordinal)));
+        }),
+        ["28-phase-2-alone-starting-over"] = (InventedFights.ThreePhases, new() { JoinPhases = false }, w =>
+        {
+            w.PickPhases(null);
+            Click(All<CheckBox>(w).Single(b => Name(b).StartsWith("Phase 1,", StringComparison.Ordinal)));
+            Click(All<CheckBox>(w).Single(b => Name(b).StartsWith("Phase 3,", StringComparison.Ordinal)));
+            w.View.PointerMoved(new Point(w.View.Left + 300, 200), pressed: false);
+        }),
         ["20-lines-only"] = (InventedFights.OnePhase, new() { FillDamage = false, RowLines = false, Grid = GridLines.None }, w => w.PickGrid(null)),
         ["21-panel-as-it-opens"] = (InventedFights.BusyBurst, new(), w => w.ShowOptions(true)),
         ["16-buffs-in-the-panel"] = (InventedFights.BusyBurst, new() { OpenLists = { "Buffs and summons" } }, w =>
@@ -118,7 +138,8 @@ public class FightGraphWindowTests
         window.ShowOptions(true);
 
         Click(Box(window, "Separate HP"));
-        Click(Box(window, "Join phases"));
+        window.PickPhases(null);
+        All<RadioButton>(window).Single(b => Equals(b.Content, "Start over in each phase")).IsChecked = true;
         Click(All<CheckBox>(window).First(c => Name(c) == "Total damage")); // the quick button
         Click(Box(window, "Skill 33"));
 
@@ -195,6 +216,18 @@ public class FightGraphWindowTests
         Assert.NotNull(own.Card.About); // over the panel, not over the chart
         ArrangeIn(own, new Size(344, 590));
         Save((Visual)own.Content, new Size(344, 590), "22-panel-in-its-own-window");
+        // Side by side once there is room, and back.
+        var lines = All<TextBlock>(own).Single(t => t.Text == "Lines");
+        var shaded = All<TextBlock>(own).Single(t => t.Text == "Shaded times");
+        Point At(UIElement text) => text.TranslatePoint(default, All<ShowPanel>(own).Single());
+        Assert.True(At(shaded).X == At(lines).X && At(shaded).Y > At(lines).Y);
+        ArrangeIn(own, new Size(1000, 480));
+        Assert.True(At(shaded).X > At(lines).X + 200 && At(shaded).Y == At(lines).Y);
+        own.Card.Close();
+        ArrangeIn(own, new Size(1000, 480));
+        Save((Visual)own.Content, new Size(1000, 480), "29-panel-in-a-wide-window");
+        ArrangeIn(own, new Size(344, 590));
+        Assert.Equal(At(lines).X, At(shaded).X);
         Click(Box(own, "Skill 1"));
         Assert.DoesNotContain(window.View.LaidRows, r => r.Items.Contains("skill:skill-notifier-1"));
 
@@ -285,7 +318,7 @@ public class FightGraphWindowTests
         Arrange(window);
         var view = window.View;
         Assert.Equal((0, 286), (view.From, view.Shown));
-        var width = view.ActualWidth - view.Left - FightGraphView.Right;
+        var width = view.ActualWidth - view.Left - view.Right;
 
         view.Zoom(3, view.Left + (width / 2));
         Assert.Equal(143, view.From + (view.Shown / 2), 6);
@@ -344,6 +377,123 @@ public class FightGraphWindowTests
         Button(window, "Reset rows").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Empty(options.Rows);
         Assert.All(view.LaidRows, r => Assert.Equal(RowPlace.Below, r.Row.Place));
+        window.Close();
+    });
+
+    [Fact]
+    public void The_chart_is_made_wider_and_lower_by_its_edges_and_kept_so() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var saves = 0;
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => saves++);
+        Arrange(window);
+        var view = window.View;
+        saves = 0;
+        var (chart, left) = (view.ChartArea, view.Left);
+
+        Drag(view, new Point(chart.Right + 2, chart.Top + 50), new Point(chart.Right + 72, chart.Top + 90));
+        Drag(view, new Point(400, chart.Bottom + 2), new Point(440, chart.Bottom - 98));
+        Arrange(window);
+
+        Assert.Equal((chart.Width + 70, chart.Height - 100), (view.ChartArea.Width, view.ChartArea.Height));
+        Assert.Equal((2, 80, 0d), (saves, options.NamesWidth, view.From));
+        Drag(view, new Point(chart.Right + 72, chart.Top + 50), new Point(5000, chart.Top + 50));
+        Assert.Equal(FightGraphView.MinRight, view.Right);
+        Drag(view, new Point(400, view.ChartArea.Bottom + 2), new Point(400, 5000));
+        Assert.Equal(0, options.ChartHeight); // all the room there is, also in a larger window
+
+        // Cancelled, locked and reset.
+        view.Press(new Point(400, view.ChartArea.Bottom + 2));
+        view.PointerMoved(new Point(400, view.ChartArea.Bottom - 60), pressed: true);
+        Assert.True(options.ChartHeight > 0);
+        Assert.True(view.CancelDrag());
+        Assert.Equal(0, options.ChartHeight);
+        options.Locked = true;
+        Drag(view, new Point(view.ChartArea.Right + 2, 100), new Point(view.ChartArea.Right - 200, 100));
+        Assert.Equal(FightGraphView.MinRight, view.Right);
+        options.Locked = false;
+        Choose(window.MenuAt(new Point(left + 30, 60)), "Reset the chart's size");
+        Assert.Equal(chart, view.ChartArea);
+        window.Close();
+    });
+
+    [Fact]
+    public void Buffs_that_share_a_row_are_on_one_line_until_they_are_stacked() => StaThread.Run(() =>
+    {
+        var rows = new List<GraphRow> { new() { Items = ["buff:fatal", "buff:summon-janus"] } };
+        var options = new GraphOptions { Rows = { [""] = rows } };
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
+        var oneLine = Render(window, null);
+        var view = window.View;
+        FightGraphView.LaidRow Shared() => view.LaidRows.Single(r => r.Items.Contains("buff:fatal"));
+        var area = Shared().Area;
+        Point At(double seconds, double part) => new(view.Left + (seconds / 286 * view.ChartArea.Width), area.Top + (area.Height * part));
+        // Fatal is up from the start; Janus joins it at 0:12: each has half of the line then.
+        Assert.Equal(("buff:fatal", "buff:fatal"), (view.Find(At(5, 0.3)).Key, view.Find(At(5, 0.7)).Key));
+        Assert.Equal(("buff:fatal", "buff:summon-janus"), (view.Find(At(17, 0.3)).Key, view.Find(At(17, 0.7)).Key));
+
+        Assert.False(view.Press(new Point(30, area.Top + (area.Height / 2))));
+
+        Assert.True(Shared().Row.Stacked);
+        Assert.False(oneLine.SequenceEqual(Render(window, null)));
+        Choose(window.MenuAt(Grip(view, Shared().Row)), "Show on one line");
+        Assert.False(Shared().Row.Stacked);
+        window.Close();
+    });
+
+    [Fact]
+    public void A_phase_that_is_left_out_takes_no_room_and_the_last_one_stays() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new(), _ => { });
+        Arrange(window);
+        var view = window.View;
+        var phases = new FightGraph(InventedFights.ThreePhases()).Phases;
+        window.PickPhases(null);
+        CheckBox Phase(int n) => All<CheckBox>(window).Single(b => Name(b).StartsWith($"Phase {n},", StringComparison.Ordinal));
+        double? At(double part) => view.Find(new Point(view.Left + (part * view.ChartArea.Width), view.ChartArea.Top + 5)).Seconds;
+
+        Click(Phase(2));
+
+        Assert.Equal(phases[0].Seconds + phases[2].Seconds, view.Shown, 6);
+        Assert.Equal((0, phases[2].To), (At(0)!.Value, Math.Round(At(1)!.Value, 6)));
+        Assert.Equal(phases[2].From + 1, At((phases[0].Seconds + 1) / view.Shown)!.Value, 6);
+        Assert.Contains(All<Button>(window), b => Name(b) == "Phases (2 of 3)");
+        Click(Phase(1));
+        Assert.False(Phase(3).IsEnabled);
+        Assert.Equal(phases[2].Seconds, view.Shown, 6);
+        Click(Phase(1));
+        Click(Phase(2));
+        Assert.Equal((InventedFights.ThreePhases().Seconds, true), (view.Shown, Phase(3).IsEnabled));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(-15)] // still on the chart
+    [InlineData(-3)]
+    [InlineData(3)]
+    [InlineData(8)]
+    public void A_row_of_skills_can_be_put_right_under_the_chart(double y) => StaThread.Run(() =>
+    {
+        const string One = "skill:skill-notifier-1", Two = "skill:skill-notifier-2";
+        var options = new GraphOptions { Rows = { [""] = [new() { Items = [One] }, new() { Items = [Two] }, new() { Items = ["bind"] }] } };
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
+        Arrange(window);
+        var view = window.View;
+        List<GraphRow> Below() => [.. view.LaidRows.Where(r => r.Row.Place == RowPlace.Below).Select(r => r.Row)];
+        GraphRow Of(string key) => view.LaidRows.Single(r => r.Items.Contains(key)).Row;
+
+        Drag(view, Grip(view, Of(Two)), new Point(300, view.ChartArea.Bottom + y));
+        Assert.Equal(Two, Below()[0].Items[0]);
+
+        // Also where another row lies at the chart's lower edge.
+        view.Change(rows => rows.Move(Of(One), null, new RowDrop(RowPlace.Over, At: 1)));
+        view.Change(rows => rows.Move(Of("bind"), null, new RowDrop(RowPlace.Below, Below()[0])));
+        Drag(view, Grip(view, Of(Two)), new Point(300, view.ChartArea.Bottom + Math.Max(y, -3)));
+        Assert.Equal((Two, RowPlace.Over), (Below()[0].Items[0], Of(One).Place));
+
+        Choose(window.MenuAt(Grip(view, Of("bind"))), "Move right under the chart");
+        Assert.Equal("bind", Below()[0].Items[0]);
+        Assert.DoesNotContain("Move right under the chart", window.MenuAt(Grip(view, Of("bind"))).Select(Text));
         window.Close();
     });
 
@@ -676,10 +826,10 @@ public class FightGraphWindowTests
         return window;
     }
 
-    private static Size Arrange(FightGraphWindow window)
+    private static Size Arrange(FightGraphWindow window, Size? to = null)
     {
         var root = (FrameworkElement)window.Content;
-        var size = new Size(Width, Height);
+        var size = to ?? new Size(Width, Height);
         root.Measure(size);
         root.Arrange(new Rect(size));
         root.UpdateLayout();
@@ -689,7 +839,7 @@ public class FightGraphWindowTests
 
     private static int[] Render(FightGraphWindow window, string? name)
     {
-        var size = Arrange(window);
+        var size = Arrange(window, name == "24-small-window" ? new Size(520, 420) : null);
         var picture = new RenderTargetBitmap((int)size.Width * 2, (int)size.Height * 2, 192, 192, PixelFormats.Pbgra32);
         var back = new DrawingVisual();
         using (var dc = back.RenderOpen())

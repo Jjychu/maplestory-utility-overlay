@@ -21,7 +21,7 @@ internal sealed partial class FightGraphWindow
         if (seconds is { } moment && _graph!.Bursts.Where(b => b.Time.Contains(moment)).Select(b => (BurstWindow?)b).FirstOrDefault() is { } burst)
         {
             var name = GraphText.Name(burst.Kind);
-            menu.Add(Item($"Zoom to this {name.ToLowerInvariant()}", () => Look(burst.Time.From - 2, burst.Time.Seconds + 4)));
+            menu.Add(Item($"Zoom to this {name.ToLowerInvariant()}", () => Look(View.Packed(burst.Time.From) - 2, View.Packed(burst.Time.To) - View.Packed(burst.Time.From) + 4)));
             menu.Add(Item($"Colour and opacity of \"{name}\"", () => PickColor(GraphKeys.Of(burst.Kind))));
         }
         if (View.MaxFrom > 0)
@@ -39,6 +39,10 @@ internal sealed partial class FightGraphWindow
         {
             menu.Add(Shown(GraphKeys.BossHp, "Boss HP"));
             menu.Add(Checked("Boss HP in its own graph", _options.SeparateBossHp, v => _options.SeparateBossHp = v));
+            if (_graph.Phases.Count > 1)
+            {
+                menu.Add(Item("Phases", () => PickPhases(null)));
+            }
         }
         var hidden = _graph.SkillIds.Select(GraphKeys.Skill).Concat(_graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => !_options.IsUnused(k) && !_options.IsShown(GraphKeys.InRow(k))).ToList();
         if (hidden.Count > 0)
@@ -64,6 +68,14 @@ internal sealed partial class FightGraphWindow
         if (!_options.Locked)
         {
             yield return Item("Reset all rows", ResetRows);
+            if (_options.ChartHeight > 0 || _options.NamesWidth != FightGraphView.RightAtFirst)
+            {
+                yield return Item("Reset the chart's size", () =>
+                {
+                    View.ResetSize();
+                    Changed();
+                });
+            }
         }
     }
 
@@ -130,9 +142,17 @@ internal sealed partial class FightGraphWindow
             }
             yield return combine;
         }
+        if (!row.IsSkills && row.Items.Count > 1)
+        {
+            yield return Item(row.Stacked ? "Show on one line" : "Show one under the other", () => View.Change(_ => GraphRows.Stack(row, !row.Stacked)));
+        }
         if (row.IsSkills)
         {
             yield return Item(row.Dots ? "Show as lines" : "Show as dots", () => View.Change(_ => row.Dots = !row.Dots));
+        }
+        if (View.LaidRows.FirstOrDefault(r => r.Row.Place == RowPlace.Below)?.Row is { } first && first != row)
+        {
+            yield return Item("Move right under the chart", () => View.Change(rows => rows.Move(row, null, new RowDrop(RowPlace.Below, first))));
         }
         foreach (var (place, text) in new[] { (RowPlace.Above, "Move above the chart"), (RowPlace.Over, "Move onto the chart"), (RowPlace.Below, "Move below the chart") })
         {

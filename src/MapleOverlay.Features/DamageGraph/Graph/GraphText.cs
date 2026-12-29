@@ -34,7 +34,8 @@ internal static class GraphText
 
     public static string Rate(double perSecond) => Damage(perSecond) + "/s";
 
-    public static string Dps(DpsWay way) => way.Last is { } last ? string.Create(Inv, $"last {last:0.#} s") : "whole fight";
+    public static string Dps(DpsWay way, bool perPhase = false) =>
+        way.Last is { } last ? string.Create(Inv, $"last {last:0.#} s") : perPhase ? "whole phase" : "whole fight";
 
     public static string Percent(double percent) => string.Create(Inv, $"{percent:0.0}%");
 
@@ -44,6 +45,24 @@ internal static class GraphText
         BurstKind.MiniBurst => "Mini burst",
         _ => "Burst or mini burst",
     };
+
+    /// <summary>How far into a burst a moment is: "Burst: 0:12 of 0:30".</summary>
+    public static string Into(BurstWindow burst, double seconds) =>
+        $"{Name(burst.Kind)}: {Time(Math.Floor(seconds - burst.Time.From))} of {Time(burst.Time.Seconds)}";
+
+    /// <summary>What can stand over a burst, from the longest to the shortest: with its name, without it, rounded, and without the share.</summary>
+    public static IReadOnlyList<string> BurstLabels(BurstKind? kind, Amount? damage, Amount? share)
+    {
+        if (damage is null)
+        {
+            return [Name(kind)];
+        }
+        var part = share is { } s ? string.Create(Inv, $", {s.Value * 100:0}%") : "";
+        var (exact, round) = (Signs(Of(damage, Damage)), Signs(Of(damage, OnScale)));
+        return [$"{Name(kind)}  {Of(damage, Damage)}{part}", exact + part, round + part, round + " …", round];
+
+        static string Signs(string text) => text.Replace("at least ", "≥", StringComparison.Ordinal).Replace("at most ", "≤", StringComparison.Ordinal);
+    }
 
     /// <summary>A table number; "–" where it isn't known.</summary>
     public static string Of(Amount? amount, Func<double, string> write) => amount is not { } a ? "–" : a.Certainty switch

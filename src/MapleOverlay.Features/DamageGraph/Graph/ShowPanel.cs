@@ -16,7 +16,7 @@ internal sealed class ShowPanel : Border
     private readonly ISkillLooks _looks;
     private readonly Action<string, FrameworkElement> _pickColor;
     private readonly Action _changed, _resetRows, _move;
-    private readonly StackPanel _rows = new();
+    private readonly Columns _rows = new() { Space = 12 };
     private readonly Button _place = new() { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
     private Panel _into;
     private bool _alone;
@@ -86,9 +86,8 @@ internal sealed class ShowPanel : Border
         DropDown("Skills", [.. skills.Where(s => !_options.IsUnused(s.Key))]);
         DropDown("Buffs and summons", [.. bars.Where(b => !_options.IsUnused(b.Key))]);
         DropDown("Unused", [.. skills.Concat(bars).Where(t => _options.IsUnused(t.Key))]);
-        var veil = new StackPanel { Margin = new Thickness(0, 14, 12, 0), Children = { new TextBlock { Text = "Background of rows on the chart" } } };
+        var veil = new StackPanel { Margin = new Thickness(0, 0, 12, 0), Children = { new TextBlock { Text = "Background of rows on the chart" } } };
         veil.Children.Add(ColorCard.OpacityBox(_options, GraphKeys.RowVeil, "Background of rows on the chart", _changed));
-        _rows.Children.Add(veil);
         var reset = new Button { Content = "Reset colours", ToolTip = "Puts all colours and opacities back as they were at first", Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         reset.Click += (_, _) =>
         {
@@ -99,16 +98,18 @@ internal sealed class ShowPanel : Border
         };
         var rows = new Button { Content = "Reset rows", ToolTip = "Puts this character's rows back as they were at first", Margin = new Thickness(8, 12, 0, 0) };
         rows.Click += (_, _) => _resetRows();
-        _rows.Children.Add(new WrapPanel { Children = { reset, rows } });
+        veil.Children.Add(new WrapPanel { Children = { reset, rows } });
+        _rows.Children.Add(veil);
 
         string NameOf(string? id) => _looks.Name(id, graph.Fight);
     }
 
     private void Section(string name)
     {
-        var text = new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(0, _rows.Children.Count == 0 ? 0 : 12, 0, 2) };
+        var text = new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(0, 0, 0, 2) };
         text.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-        _rows.Children.Add(text);
+        _into = new StackPanel { Children = { text } };
+        _rows.Children.Add(_into);
     }
 
     private void Item(string key, string name) => _into.Children.Add(Line(key, name));
@@ -120,8 +121,8 @@ internal sealed class ShowPanel : Border
         {
             return;
         }
-        var list = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
-        var drop = new Expander { Header = $"{name} ({items.Count})", Content = list, IsExpanded = _options.OpenLists.Contains(name), Margin = new Thickness(0, 12, 0, 0) };
+        var list = new Columns { Margin = new Thickness(0, 0, 12, 0) };
+        var drop = new Expander { Header = $"{name} ({items.Count})", Content = list, IsExpanded = _options.OpenLists.Contains(name) };
         drop.SetResourceReference(StyleProperty, "SubExpander");
         AutomationProperties.SetName(drop, name);
         drop.Expanded += (_, _) => Keep(true);
@@ -143,7 +144,7 @@ internal sealed class ShowPanel : Border
             line.Children.Add(unused ? new TextBlock { Text = called, ToolTip = called, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center } : Line(key, called));
             list.Children.Add(line);
         }
-        _into.Children.Add(drop);
+        _rows.Children.Add(drop);
 
         void Keep(bool open)
         {

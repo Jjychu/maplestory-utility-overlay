@@ -31,11 +31,16 @@ internal sealed class BossPhases
 
     public bool IsEmpty => Phases.Count == 0;
 
-    /// <summary>What is added to a phase's HP % when the phases are joined: 100 for each phase still to come.</summary>
-    public double Added(int phase, bool joined) => joined ? 100 * (Phases.Count - 1 - phase) : 0;
+    /// <summary>What is added to a phase's HP % when the phases are joined: 100 for each one still to come that isn't hidden.</summary>
+    public double Added(int phase, bool joined, IReadOnlySet<int>? hidden = null) =>
+        joined ? 100 * Enumerable.Range(phase + 1, Phases.Count - phase - 1).Count(i => hidden?.Contains(i) != true) : 0;
 
-    /// <summary>The top of the scale: 100, or 100 for each phase when they are joined.</summary>
-    public double Full(bool joined) => joined ? 100 * Math.Max(1, Phases.Count) : 100;
+    /// <summary>The top of the scale: 100, or 100 for each phase that isn't hidden when they are joined.</summary>
+    public double Full(bool joined, IReadOnlySet<int>? hidden = null) => joined ? 100 * Math.Max(1, Phases.Count - (hidden?.Count ?? 0)) : 100;
+
+    /// <summary>When each phase was on: from its first reading to that of the next. All of the fight if no HP was read.</summary>
+    public IReadOnlyList<Span> Times(double length) => IsEmpty ? [new Span(0, length)]
+        : [.. Phases.Select((p, i) => new Span(i == 0 ? 0 : p.First.Seconds, i + 1 < Phases.Count ? Phases[i + 1].First.Seconds : length))];
 
     /// <summary>The phase and the HP % read in it at a time, or null where it wasn't read.</summary>
     public (int Phase, double Percent)? At(double seconds)

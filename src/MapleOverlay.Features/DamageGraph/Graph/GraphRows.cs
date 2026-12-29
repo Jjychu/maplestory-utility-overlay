@@ -29,6 +29,9 @@ public sealed class GraphRow
     /// <summary>Skill uses as dots instead of lines.</summary>
     public bool Dots { get; set; }
 
+    /// <summary>Buffs that share the row lie under each other, not on one line.</summary>
+    public bool Stacked { get; set; }
+
     internal bool IsSkills => Items.Count > 0 && GraphKeys.IsSkill(Items[0]);
 }
 
@@ -41,7 +44,7 @@ internal sealed class GraphRows
 {
     public const double DefaultHeight = 18, MinHeight = 12, MaxHeight = 80;
 
-    /// <summary>What each buff in a shared row needs, so its bar can still be seen.</summary>
+    /// <summary>What each buff in a stacked row needs, so its bar can still be seen.</summary>
     private const double LaneHeight = 9;
 
     private readonly List<GraphRow> _rows;
@@ -60,7 +63,7 @@ internal sealed class GraphRows
             items = [.. items.Where(i => GraphKeys.IsSkill(i) == GraphKeys.IsSkill(items[0]) && known.Add(i))];
             if (items.Count > 0)
             {
-                _rows.Add(new GraphRow { Items = items, Place = row!.Place, At = Within(row.At, 0, 1), Height = Within(row.Height, MinHeight, MaxHeight), Dots = row.Dots });
+                _rows.Add(new GraphRow { Items = items, Place = row!.Place, At = Within(row.At, 0, 1), Height = Within(row.Height, MinHeight, MaxHeight), Dots = row.Dots, Stacked = row.Stacked });
             }
         }
         var free = skills.Where(known.Add).ToList();
@@ -97,9 +100,9 @@ internal sealed class GraphRows
         if (to.Into is { } into)
         {
             into.Items.AddRange(moving.Items);
-            if (!into.IsSkills)
+            if (into.Stacked)
             {
-                into.Height = Math.Clamp(into.Items.Count * LaneHeight, into.Height, MaxHeight);
+                Stack(into, true);
             }
             _rows.Remove(moving);
             return;
@@ -126,6 +129,16 @@ internal sealed class GraphRows
         {
             Items = [item], Place = row.Place, Dots = row.Dots, At = Within(row.At + (i * 0.05), 0, 1),
         }));
+    }
+
+    /// <summary>Puts the buffs of a row under each other, with the height they need, or on one line.</summary>
+    public static void Stack(GraphRow row, bool stacked)
+    {
+        row.Stacked = stacked;
+        if (stacked)
+        {
+            row.Height = Math.Max(row.Height, Math.Min(row.Items.Count * LaneHeight, MaxHeight));
+        }
     }
 
     public static void Resize(GraphRow row, double height) => row.Height = Within(height, MinHeight, MaxHeight);

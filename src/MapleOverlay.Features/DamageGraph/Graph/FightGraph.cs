@@ -3,18 +3,24 @@ using MapleOverlay.Features.Common;
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>What was read at one moment of a fight. A number that wasn't read is null.</summary>
-internal sealed record Moment(double Seconds, double? PerSecond, double? Total, (int Phase, double Percent)? BossHp, IReadOnlyList<SkillUse> Uses);
+/// <param name="AtLeast">The total is counted from the start of its phase and more may have been done in it: the damage wasn't read then.</param>
+internal sealed record Moment(double Seconds, double? PerSecond, double? Total, (int Phase, double Percent)? BossHp, IReadOnlyList<SkillUse> Uses, bool AtLeast = false);
 
 /// <summary>Everything the graph window shows of one saved fight, worked out from its readings. Nothing is guessed: what wasn't read is a gap.</summary>
 internal sealed class FightGraph
 {
+    private readonly HashSet<int> _hidden = [];
+    private (DpsWay Way, bool Joined, string Hidden) _counted;
+
     public FightGraph(SavedFight fight)
     {
         ArgumentNullException.ThrowIfNull(fight);
         Fight = fight;
         Total = new ReadCurve(fight.Damage.Select(d => new CurvePoint(d.Seconds, d.Damage)), fight.Seconds);
-        PerSecond = DamagePerSecond.Lines(Total, Dps);
         Hp = new BossPhases(fight.BossHp, fight.Seconds);
+        Phases = Hp.Times(fight.Seconds);
+        Shown = [new Span(0, fight.Seconds)];
+        Count(new DpsWay(DpsWay.AtFirst));
         var bars = BarRow.Find(fight);
         Bursts = BurstWindows.Find(fight, bars);
         Bars = [.. bars.Where(b => !BurstCooldowns.IsBurstBuff(b.Id))]; // those are the windows
@@ -30,9 +36,25 @@ internal sealed class FightGraph
     public ReadCurve Total { get; }
 
     /// <summary>How <see cref="PerSecond"/> is counted.</summary>
-    public DpsWay Dps { get; private set; } = new(DpsWay.AtFirst);
+    public DpsWay Dps => _counted.Way;
 
-    public IReadOnlyList<IReadOnlyList<CurvePoint>> PerSecond { get; private set; }
+    /// <summary>Damage, DPS and boss HP start over in each phase.</summary>
+    public bool StartsOver => !_counted.Joined && Phases.Count > 1;
+
+    /// <summary>The lines of the damage per second in the phases that are shown.</summary>
+    public IReadOnlyList<IReadOnlyList<CurvePoint>> PerSecond { get; private set; } = [];
+
+    /// <summary>The lines of the total damage in the phases that are shown, each from 0 if they start over.</summary>
+    public IReadOnlyList<IReadOnlyList<CurvePoint>> Totals { get; private set; } = [];
+
+    /// <summary>When each of the boss's phases was on.</summary>
+    public IReadOnlyList<Span> Phases { get; }
+
+    /// <summary>The phases that are left out.</summary>
+    public IReadOnlySet<int> Hidden => _hidden;
+
+    /// <summary>The parts of the fight that are shown: all of it, or without the hidden phases.</summary>
+    public IReadOnlyList<Span> Shown { get; private set; }
 
     public BossPhases Hp { get; }
 
@@ -50,13 +72,60 @@ internal sealed class FightGraph
 
     public IReadOnlyList<TableRow> Rows { get; }
 
-    public void Count(DpsWay way)
+    /// <param name="joined">The numbers run on over all phases instead of starting over in each.</param>
+    public void Count(DpsWay way, bool joined = true)
     {
-        if (way != Dps)
+        var now = (way, joined, string.Join(",", _hidden.Order()));
+        if (now == _counted)
         {
-            (Dps, PerSecond) = (way, DamagePerSecond.Lines(Total, way));
+            return;
         }
+        _counted = now;
+        if (Total.IsEmpty)
+        {
+            return;
+        }
+        if (StartsOver)
+        {
+            var shown = Phases.Where((_, i) => !_hidden.Contains(i)).ToList();
+            PerSecond = [.. shown.SelectMany(p => DamagePerSecond.Lines(Total, way, p))];
+            Totals = [.. shown.SelectMany(p =>
+            {
+                var before = DamagePerSecond.CountedFrom(Total, p).Value;
+                return Total.Runs.Select(r => ReadCurve.Cut(r, p)).Where(r => r.Count > 0).Select(r => (IReadOnlyList<CurvePoint>)[.. r.Select(c => c with { Value = c.Value - before })]);
+            })];
+            return;
+        }
+        (PerSecond, Totals) = (InShown(DamagePerSecond.Lines(Total, way)), InShown(Total.Runs));
+
+        IReadOnlyList<IReadOnlyList<CurvePoint>> InShown(IReadOnlyList<IReadOnlyList<CurvePoint>> lines) =>
+            _hidden.Count == 0 ? lines : [.. lines.SelectMany(l => Shown.Select(s => ReadCurve.Cut(l, s))).Where(l => l.Count > 0)];
     }
+
+    /// <summary>Shows a phase or leaves it out; one always stays.</summary>
+    public void Pick(int phase, bool shown)
+    {
+        if (shown ? !_hidden.Remove(phase) : _hidden.Count >= Phases.Count - 1 || !_hidden.Add(phase))
+        {
+            return;
+        }
+        var parts = new List<Span>();
+        foreach (var time in Phases.Where((_, i) => !_hidden.Contains(i)))
+        {
+            if (parts.Count > 0 && parts[^1].To == time.From)
+            {
+                parts[^1] = parts[^1] with { To = time.To };
+                continue;
+            }
+            parts.Add(time);
+        }
+        Shown = parts;
+        Count(_counted.Way, _counted.Joined);
+    }
+
+    public bool IsShown(double seconds) => Shown.Any(s => s.Contains(seconds));
+
+    public int PhaseAt(double seconds) => Math.Max(0, Phases.ToList().FindLastIndex(p => p.From <= seconds));
 
     /// <summary>The average damage per second over a gap, from the totals on both sides of it; null without one of them.</summary>
     public double? AverageOver(Span gap) =>
@@ -64,27 +133,33 @@ internal sealed class FightGraph
         && Total.At(gap.From) is { } before && Total.At(gap.To) is { } after ? (after - before) / gap.Seconds : null;
 
     /// <param name="near">Uses up to this many seconds away count as made then.</param>
-    public Moment At(double seconds, double near = 0.5) => new(
-        seconds, DamagePerSecond.At(Total, seconds, Dps), Total.At(seconds), Hp.At(seconds),
-        [.. Uses.Where(u => Math.Abs(u.Seconds - seconds) <= near)]);
+    public Moment At(double seconds, double near = 0.5)
+    {
+        Span? phase = StartsOver ? Phases[PhaseAt(seconds)] : null;
+        var total = Total.At(seconds);
+        var fromPhase = total is not null && phase is { From: > 0 };
+        return new(
+            seconds, DamagePerSecond.At(Total, seconds, Dps, phase), fromPhase ? total - DamagePerSecond.CountedFrom(Total, phase).Value : total, Hp.At(seconds),
+            [.. Uses.Where(u => Math.Abs(u.Seconds - seconds) <= near && IsShown(u.Seconds))], fromPhase && Total.At(phase!.Value.From) is null);
+    }
 
     /// <summary>
     /// The top of the total's scale. The damage and the HP lost start at the same height and end at the same height, so with
-    /// the HP upside down the two lines lie on each other when the player did all the damage at the rate the HP fell.
+    /// the HP upside down the two lines lie on each other when the player did all the damage at the rate the HP fell. Not
+    /// where the phases start over or some are left out: then it is the most damage shown.
     /// </summary>
-    public double TotalScale(bool joined)
+    public double TotalScale()
     {
-        if (Total.IsEmpty || Total.Last.Value <= 0)
+        var most = Totals.SelectMany(l => l).Select(p => p.Value).DefaultIfEmpty(0).Max();
+        if (most <= 0)
         {
             return 1;
         }
-        var total = Total.Last.Value;
-        if (Hp.IsEmpty || (Hp.Phases.Count > 1 && !joined))
+        if (Hp.IsEmpty || StartsOver || _hidden.Count > 0)
         {
-            return total;
+            return most;
         }
-        var full = Hp.Full(joined);
-        var lost = 1 - (Hp.Phases[^1].Last.Value / full);
-        return lost >= 0.1 ? total / lost : total; // hardly any HP gone: the scale would be mostly empty
+        var lost = 1 - (Hp.Phases[^1].Last.Value / Hp.Full(joined: true));
+        return lost >= 0.1 ? most / lost : most; // hardly any HP gone: the scale would be mostly empty
     }
 }

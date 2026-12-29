@@ -118,13 +118,69 @@ public class FightGraphTests
         Assert.True(graph.Total.IsEmpty && graph.Hp.IsEmpty);
         Assert.Empty(graph.PerSecond);
         Assert.Empty(graph.Total.Gaps);
-        Assert.Equal(1, graph.TotalScale(true));
+        Assert.Equal(1, graph.TotalScale());
         var row = Assert.Single(graph.Rows);
         Assert.Equal((RowKind.Whole, null, null, null), (row.Kind, row.Damage, row.Share, row.HpLost));
         Assert.Null(graph.At(5).BossHp);
     }
 
     // Phases
+
+    private static FightGraph TwoPhases(IEnumerable<DamageReading>? damage = null) =>
+        Graph(40, damage ?? [.. Steady(0, 20, 10), .. Steady(21, 40, 30, start: 230)], [.. Falling(0, 19, 100, 5), .. Falling(20, 40, 100, 0)]);
+
+    [Fact]
+    public void Damage_and_dps_start_over_in_each_phase_on_request()
+    {
+        var graph = TwoPhases();
+        Assert.Equal((350d, 350 / 25d), (graph.At(25).Total, Whole(true)));
+
+        Assert.Equal(150 / 5d, Whole(false));
+        Assert.True(graph.StartsOver);
+        Assert.Equal((150d, false), (graph.At(25).Total, graph.At(25).AtLeast));
+        Assert.Equal([new Span(0, 20), new Span(20, 40)], graph.Phases);
+        Assert.Equal([(0d, 200d), (0d, 600d)], graph.Totals.Select(l => (l[0].Value, l[^1].Value)));
+        // The last seconds don't reach back into the phase before.
+        graph.Count(new DpsWay(10), joined: false);
+        Assert.Equal((10d, 30d), (graph.At(19).PerSecond, graph.At(22).PerSecond));
+        Assert.Null(graph.At(20.5).PerSecond);
+        Assert.True(graph.PerSecond[1][0].Seconds >= 21);
+
+        double? Whole(bool joined)
+        {
+            graph.Count(DpsWay.WholeFight, joined);
+            return graph.At(25).PerSecond;
+        }
+    }
+
+    [Fact]
+    public void A_phase_that_began_unread_counts_at_least_what_was_read()
+    {
+        var graph = TwoPhases([.. Steady(0, 15, 10), .. Steady(24, 40, 30, start: 320)]);
+        graph.Count(DpsWay.WholeFight, joined: false);
+
+        Assert.Equal((30d, true, 30d), (graph.At(25).Total, graph.At(25).AtLeast, graph.At(25).PerSecond));
+        Assert.Equal((100d, false), (graph.At(10).Total, graph.At(10).AtLeast));
+        Assert.Null(graph.At(22).Total);
+    }
+
+    [Fact]
+    public void Phases_can_be_left_out_but_not_all()
+    {
+        var graph = TwoPhases();
+
+        graph.Pick(0, false);
+        graph.Pick(1, false);
+
+        Assert.Equal([0], graph.Hidden);
+        Assert.Equal([new Span(20, 40)], graph.Shown);
+        Assert.Equal((100d, 0d), (graph.Hp.Full(true, graph.Hidden), graph.Hp.Added(1, true, graph.Hidden)));
+        Assert.Equal((200d, 800d), (graph.Totals.Single()[0].Value, graph.Totals.Single()[^1].Value)); // still the total of the fight
+        Assert.All(graph.PerSecond.SelectMany(l => l), p => Assert.InRange(p.Seconds, 20, 40));
+        graph.Pick(0, true);
+        Assert.Equal([new Span(0, 40)], graph.Shown);
+        Assert.Equal(800, graph.TotalScale(), 6);
+    }
 
     [Fact]
     public void Hp_that_jumps_up_by_more_than_twenty_points_begins_a_phase()
@@ -318,11 +374,13 @@ public class FightGraphTests
     [Fact]
     public void The_totals_scale_makes_damage_and_flipped_hp_meet_at_the_end()
     {
-        Assert.Equal(1000, Graph(100, Steady(0, 100, 10), Falling(0, 100, 100, 0)).TotalScale(true), 6);
-        Assert.Equal(2000, Graph(100, Steady(0, 100, 10), Falling(0, 100, 100, 50)).TotalScale(true), 6); // half the boss
-        Assert.Equal(1000, Graph(100, Steady(0, 100, 10), Falling(0, 100, 100, 99)).TotalScale(true), 6);
+        Assert.Equal(1000, Graph(100, Steady(0, 100, 10), Falling(0, 100, 100, 0)).TotalScale(), 6);
+        Assert.Equal(2000, Graph(100, Steady(0, 100, 10), Falling(0, 100, 100, 50)).TotalScale(), 6); // half the boss
+        Assert.Equal(1000, Graph(100, Steady(0, 100, 10), Falling(0, 100, 100, 99)).TotalScale(), 6);
         var phases = Graph(21, Steady(0, 21, 10), [.. Falling(0, 10, 100, 0), .. Falling(11, 21, 100, 50)]);
-        Assert.Equal((280, 210), (Math.Round(phases.TotalScale(true)), Math.Round(phases.TotalScale(false))));
+        Assert.Equal(280, Math.Round(phases.TotalScale()));
+        phases.Count(phases.Dps, joined: false);
+        Assert.Equal(110, phases.TotalScale()); // the most in one phase
     }
 
     [Theory]
@@ -339,6 +397,39 @@ public class FightGraphTests
     [InlineData(1.25e12, "1.3T")]
     [InlineData(85.44e9, "85.4B")]
     public void Numbers_of_a_scale_are_short(double damage, string expected) => Assert.Equal(expected, GraphText.OnScale(damage));
+
+    [Theory]
+    [InlineData(5, "Burst: 0:00 of 0:30")]
+    [InlineData(17.9, "Burst: 0:12 of 0:30")]
+    [InlineData(35, "Burst: 0:30 of 0:30")]
+    public void A_moment_tells_how_far_into_the_burst_it_is(double at, string expected) =>
+        Assert.Equal(expected, GraphText.Into(new BurstWindow(BurstKind.Burst, new Span(5, 35)), at));
+
+    [Fact]
+    public void A_burst_label_loses_the_name_first_then_decimals_then_the_share()
+    {
+        Assert.Equal(
+            ["Burst  214.8T, 19%", "214.8T, 19%", "215T, 19%", "215T …", "215T"],
+            GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact)));
+        Assert.Equal("≥50.9T, 5%", GraphText.BurstLabels(BurstKind.MiniBurst, new Amount(50.9e12, Certainty.AtLeast), new Amount(0.05, Certainty.AtLeast))[1]);
+        Assert.Equal(["Mini burst"], GraphText.BurstLabels(BurstKind.MiniBurst, null, null));
+    }
+
+    [Fact]
+    public void Buffs_that_share_a_line_get_different_colours_unless_the_player_picked_one()
+    {
+        var options = new GraphOptions { Colors = { ["buff:c"] = "#112233" } };
+        var colors = new GraphColors(options, dark: true);
+        var usual = colors.Hex("buff:a");
+        Assert.Equal(usual, colors.Hex("buff:b"));
+
+        options.FindSharedLines([new() { Items = ["bind", "buff:a", "buff:b", "buff:c"] }, new() { Items = ["buff:d", "buff:e"], Stacked = true }]);
+
+        Assert.Equal(4, new[] { "bind", "buff:a", "buff:b", "buff:c" }.Select(colors.Hex).Distinct().Count());
+        Assert.Equal(("#112233", usual, usual), (colors.Hex("buff:c"), colors.Hex("buff:d"), colors.Hex("buff:e")));
+        options.FindSharedLines([]);
+        Assert.Equal(usual, colors.Hex("buff:b"));
+    }
 
     // Without damage
 
