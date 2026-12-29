@@ -47,7 +47,7 @@ public sealed class SlotPicture
 }
 
 /// <summary>One summon the player can be warned about, and how. Its icon is calibrated under <see cref="Id"/>.</summary>
-public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Serialization.IJsonOnDeserialized
+public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System.Text.Json.Serialization.IJsonOnDeserialized
 {
     /// <summary>Below zero: that long after the summon ran out, if it wasn't recast.</summary>
     public const int MinWarnSeconds = -30;
@@ -785,6 +785,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         get => _icon;
         internal set => Set(ref _icon, value, saved: false);
     }
+
+    TemplateImageData? IIconSource.IconImage => Icon;
 
     internal Summon Copy()
     {

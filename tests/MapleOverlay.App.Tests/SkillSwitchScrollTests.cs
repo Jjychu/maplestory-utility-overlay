@@ -20,9 +20,11 @@ public class SkillSwitchScrollTests
         public IFlashService Flash => _fake.Flash;
         public ISoundService Sound => _fake.Sound;
         public object? CreateSoundOptions(ISoundChoice choice, string name) => new SoundOptionsView(choice, Sound, name);
-        public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
+        public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null, IIconSource? icon = null) =>
+            new ColorOptionsView(choice, recent, presets, icon);
         public object? CreateGlowPreview(IGlowPreviewChoice choice) => new GlowPreview(choice);
-        public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => new ScreenGlowOptionsView(choice, recent);
+        public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent, IIconSource? icon = null) =>
+            new ScreenGlowOptionsView(choice, recent, icon: icon);
     }
 
     [Theory]

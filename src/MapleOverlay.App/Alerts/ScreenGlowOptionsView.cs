@@ -66,6 +66,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private ColorOptionsView? _colour;
     private IScreenGlowChoice? _colourOf;
     private readonly IRecentColors _recent;
+    private readonly IIconSource? _icon;
     private int _tab;
     private bool? _listsBasics;
     private bool _filling;
@@ -74,11 +75,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private readonly ComboBox _preset = new() { Margin = new Thickness(0, 0, 6, 0) };
     private readonly Button _presetMenu = new() { Content = "Manage\u2026", Margin = new Thickness(6, 0, 0, 0), ToolTip = "Save over, rename or delete your presets" };
 
-    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, ScreenEffectPresets? presets = null)
+    public ScreenGlowOptionsView(IScreenGlowChoice choice, IRecentColors recent, ScreenEffectPresets? presets = null, IIconSource? icon = null)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
         _presets = presets;
+        _icon = icon;
         _second = choice.Second;
         _tab = ScreenGlowLimits.IsBasic(choice.Pattern) ? GlowTab : 0;
 
@@ -505,7 +507,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         if (!ReferenceEquals(_colourOf, layer))
         {
             _colourOf = layer;
-            _colour = new ColorOptionsView(layer, _recent);
+            _colour = new ColorOptionsView(layer, _recent, icon: _icon);
             _colourHost.Content = _colour;
         }
         // A slider the player is still moving keeps its place: another change must not pull it back to the saved value.

@@ -673,7 +673,7 @@ public partial class SummonSettingsView : UserControl
     {
         if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
         {
-            host.Content = _alerts?.CreateScreenGlowOptions(summon.BorderGlowOptions, Settings);
+            host.Content = _alerts?.CreateScreenGlowOptions(summon.BorderGlowOptions, Settings, summon);
         }
     }
 
@@ -681,7 +681,7 @@ public partial class SummonSettingsView : UserControl
     {
         if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
         {
-            host.Content = _alerts?.CreateColorOptions(summon, Settings);
+            host.Content = _alerts?.CreateColorOptions(summon, Settings, icon: summon);
         }
     }
 

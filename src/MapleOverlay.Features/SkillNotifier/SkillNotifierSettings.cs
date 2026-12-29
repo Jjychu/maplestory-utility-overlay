@@ -32,7 +32,7 @@ internal sealed class ReadyWithEarlyConverter() : LenientEnumConverter<ReadyWith
 /// <see cref="Slot"/> on the quickslot bar (skills added before slots existed have a cell boxed in the calibration
 /// instead, under their <see cref="Id"/>); the quickslot detector publishes <c>SkillReady</c> with the id.
 /// </summary>
-public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewChoice, System.Text.Json.Serialization.IJsonOnDeserialized
+public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewChoice, IIconSource, System.Text.Json.Serialization.IJsonOnDeserialized
 {
     public const string DefaultName = "Skill";
 
@@ -1190,6 +1190,8 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     /// <summary>The picture to show: the chosen one, else the one from the slot.</summary>
     [JsonIgnore]
     public SkillIcon? ShownIcon => _displayIcon ?? _icon;
+
+    TemplateImageData? IIconSource.IconImage => ShownIcon?.ToImage();
 
     [JsonIgnore]
     public bool HasDisplayIcon => _displayIcon is not null;

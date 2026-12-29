@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
 using MapleOverlay.Features.Common;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using Button = System.Windows.Controls.Button;
 using Binding = System.Windows.Data.Binding;
@@ -234,21 +235,24 @@ internal sealed class SoundOptionsView : DockPanel
     }
 }
 
-/// <summary>One thing's own glow colour: presets, the colours last picked in the picker, the picker and the current colour.</summary>
+/// <summary>One thing's own glow colour: presets, the colours last picked in the picker, a bright colour from its icon, the picker and the current colour.</summary>
 internal sealed class ColorOptionsView : DockPanel
 {
     private readonly IGlowColorChoice _choice;
     private readonly IRecentColors _recent;
+    private readonly IIconSource? _icon;
+    private readonly Button _iconSwatch;
     private readonly RightWrapPanel _swatches = new();
     private readonly List<Button> _recentSwatches = [];
     private int _presetCount;
     private readonly Border _current;
 
     public ColorOptionsView(
-        IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null)
+        IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null, IIconSource? icon = null)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
+        _icon = icon;
         Margin = new Thickness(0, 0, 0, 4);
 
         // The label is apart from the swatches, so what wraps stays under them.
@@ -262,6 +266,9 @@ internal sealed class ColorOptionsView : DockPanel
             swatches.Children.Add(Swatch(color, color));
             _presetCount++;
         }
+        // Square like an icon, so it isn't taken for a preset.
+        _iconSwatch = Swatch(AlertColor.DefaultGlow.ToHex(), "", corner: 4);
+        swatches.Children.Add(_iconSwatch);
         var more = new Button { Content = "+", ToolTip = "Pick any colour", Margin = new Thickness(4, 0, 8, 0) };
         more.Click += (_, _) => OpenPicker(more);
         var picked = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { more } };
@@ -297,11 +304,19 @@ internal sealed class ColorOptionsView : DockPanel
         {
             _choice.PropertyChanged += OnChanged;
             _recent.PropertyChanged += OnChanged;
+            if (_icon is not null)
+            {
+                _icon.PropertyChanged += OnIconChanged;
+            }
         }
         else
         {
             _choice.PropertyChanged -= OnChanged;
             _recent.PropertyChanged -= OnChanged;
+            if (_icon is not null)
+            {
+                _icon.PropertyChanged -= OnIconChanged;
+            }
         }
     }
 
@@ -313,8 +328,23 @@ internal sealed class ColorOptionsView : DockPanel
         }
     }
 
+    private void OnIconChanged(object? sender, PropertyChangedEventArgs e) => RefreshIcon();
+
+    private void RefreshIcon()
+    {
+        var color = IconColor.Of(_icon?.IconImage)?.ToHex();
+        _iconSwatch.Visibility = color is null ? Visibility.Collapsed : Visibility.Visible;
+        if (color is not null && (string?)_iconSwatch.ToolTip != IconTip(color))
+        {
+            (_iconSwatch.Tag, _iconSwatch.Background, _iconSwatch.ToolTip) = (color, BrushOf(color), IconTip(color));
+        }
+    }
+
+    private static string IconTip(string color) => $"The icon's colour: {color}";
+
     private void Refresh()
     {
+        RefreshIcon();
         // In the same row of swatches as the others, so they wrap one by one where the room ends.
         foreach (var old in _recentSwatches)
         {
@@ -336,11 +366,11 @@ internal sealed class ColorOptionsView : DockPanel
             ? new SolidColorBrush(Color.FromRgb(parsed.R, parsed.G, parsed.B))
             : Brushes.Transparent;
 
-    /// <summary>A round button showing its colour; clicking picks it.</summary>
-    private Button Swatch(string color, string tip)
+    /// <summary>A button (round by default) showing its colour; clicking picks the one in its Tag.</summary>
+    private Button Swatch(string color, string tip, double corner = 10)
     {
         var circle = new FrameworkElementFactory(typeof(Border));
-        circle.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        circle.SetValue(Border.CornerRadiusProperty, new CornerRadius(corner));
         circle.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         circle.SetValue(Border.BorderBrushProperty, Brushes.Gray);
         circle.SetBinding(Border.BackgroundProperty, new Binding(nameof(Button.Background)) { RelativeSource = RelativeSource.TemplatedParent });
@@ -354,7 +384,44 @@ internal sealed class ColorOptionsView : DockPanel
             Tag = color,
             Template = new ControlTemplate(typeof(Button)) { VisualTree = circle },
         };
-        button.Click += (_, _) => _choice.GlowColor = color;
+        button.Click += (_, _) => _choice.GlowColor = (string)button.Tag;
+        return button;
+    }
+
+    /// <summary>The pop-up's button that picks the icon's colour: the icon, the colour and what it does; null without an icon.</summary>
+    internal static Button? FromIcon(TemplateImageData? icon, ColorPicker picker)
+    {
+        if (icon is null || IconColor.Of(icon) is not { } color)
+        {
+            return null;
+        }
+        var picture = System.Windows.Media.Imaging.BitmapSource.Create(
+            icon.Width, icon.Height, 96, 96, PixelFormats.Bgr32, null, icon.Bgra.ToArray(), icon.Width * 4);
+        picture.Freeze();
+        var sample = new Border
+        {
+            Width = 20,
+            Height = 20,
+            Margin = new Thickness(6, 0, 8, 0),
+            CornerRadius = new CornerRadius(4),
+            Background = BrushOf(color.ToHex()),
+        };
+        var button = new Button
+        {
+            Content = new StackPanel
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                Children =
+                {
+                    new System.Windows.Controls.Image { Source = picture, Width = 20, Height = 20 },
+                    sample,
+                    new TextBlock { Text = "Use the icon's colour", VerticalAlignment = VerticalAlignment.Center },
+                },
+            },
+            ToolTip = IconTip(color.ToHex()),
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        button.Click += (_, _) => picker.Pick(color);
         return button;
     }
 
@@ -368,7 +435,13 @@ internal sealed class ColorOptionsView : DockPanel
         }
         string? picked = null;
         picker.Picked += color => _choice.GlowColor = picked = color;
-        var box = new Border { Child = picker, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        var content = new StackPanel();
+        if (FromIcon(_icon?.IconImage, picker) is { } fromIcon)
+        {
+            content.Children.Add(fromIcon);
+        }
+        content.Children.Add(picker);
+        var box = new Border { Child = content, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
         box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
         box.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
         var popup = new Popup

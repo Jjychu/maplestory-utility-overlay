@@ -5,12 +5,13 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.Charges;
 
 /// <summary>State of one tracked skill's widget.</summary>
-public sealed class ChargeWidgetModel : INotifyPropertyChanged
+public sealed class ChargeWidgetModel : IIconSource
 {
     /// <summary>The count shown in edit layout.</summary>
     public const int SampleCount = 10;
@@ -24,6 +25,8 @@ public sealed class ChargeWidgetModel : INotifyPropertyChanged
     private bool _isVisible = true;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    TemplateImageData? IIconSource.IconImage => Icon;
 
     /// <summary>The count last read; null before the first.</summary>
     public int? Count

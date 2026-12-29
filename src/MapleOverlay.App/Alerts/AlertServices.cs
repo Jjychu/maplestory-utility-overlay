@@ -79,10 +79,11 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     public object? CreateSoundOptions(ISoundChoice choice, string name) => new SoundOptionsView(choice, Sound, name);
 
-    public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null) =>
-        new ColorOptionsView(choice, recent, presets: presets);
+    public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null, IIconSource? icon = null) =>
+        new ColorOptionsView(choice, recent, presets, icon);
 
-    public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => new ScreenGlowOptionsView(choice, recent, _screenEffectPresets);
+    public object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent, IIconSource? icon = null) =>
+        new ScreenGlowOptionsView(choice, recent, _screenEffectPresets, icon);
 
     public void ManageEffects()
     {
