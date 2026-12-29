@@ -1,0 +1,109 @@
+using System.IO;
+using System.Text.Json;
+using MapleOverlay.Features.DamageGraph;
+
+namespace MapleOverlay.Features.Tests.DamageGraph;
+
+public sealed class FightFileStoreTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "MapleOverlayTests", Guid.NewGuid().ToString("N"), "fights");
+    private readonly FightFileStore _store;
+
+    public FightFileStoreTests() => _store = new FightFileStore(_folder);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(Path.GetDirectoryName(_folder)))
+        {
+            Directory.Delete(Path.GetDirectoryName(_folder)!, recursive: true);
+        }
+    }
+
+    // Started at a local time, so the file name is the same whatever the time zone of the PC.
+    private static SavedFight Fight(double seconds = 65.25, int minute = 5) => new()
+    {
+        Kind = FightKind.Boss,
+        StartedUtc = new DateTimeOffset(new DateTime(2026, 3, 4, 21, minute, 6, DateTimeKind.Local)).ToUniversalTime(),
+        Seconds = seconds,
+        Damage = [new DamageReading(0.5, 0), new DamageReading(1.625, 2_205_460_638_112_000)],
+        BossHp = [new HpReading(0.25, 100), new HpReading(65.25, 0.1)],
+        Marks = [new FightMark(3, FightMarkTypes.SkillUsed, "skill-notifier-1"), new FightMark(4, FightMarkTypes.BindAppeared, null)],
+    };
+
+    [Fact]
+    public void A_fight_comes_back_as_it_was_saved_from_a_file_named_by_its_local_time()
+    {
+        Assert.Null(_store.LoadLast()); // no folder yet
+
+        _store.Save(Fight());
+
+        Assert.Equal(["2026-03-04_21-05-06.json"], Directory.GetFiles(_folder).Select(Path.GetFileName));
+        var (saved, loaded) = (Fight(), _store.LoadLast()!);
+        Assert.Equal(saved.Kind, loaded.Kind);
+        Assert.Equal(saved.StartedUtc, loaded.StartedUtc);
+        Assert.Equal(saved.Seconds, loaded.Seconds);
+        Assert.Equal(saved.Damage, loaded.Damage);
+        Assert.Equal(saved.BossHp, loaded.BossHp);
+        Assert.Equal(saved.Marks, loaded.Marks);
+    }
+
+    [Fact]
+    public void The_file_holds_exactly_the_agreed_fields_and_short_arrays()
+    {
+        _store.Save(Fight());
+
+        using var json = JsonDocument.Parse(File.ReadAllText(Directory.GetFiles(_folder).Single()));
+        var root = json.RootElement;
+        Assert.Equal(
+            ["version", "kind", "startedUtc", "seconds", "damage", "bossHp", "marks"], // no name of any kind
+            root.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(1, root.GetProperty("version").GetInt32());
+        Assert.Equal("boss", root.GetProperty("kind").GetString());
+        Assert.Equal("[[0.5,0],[1.625,2205460638112000]]", root.GetProperty("damage").GetRawText());
+        Assert.Equal("[[0.25,100],[65.25,0.1]]", root.GetProperty("bossHp").GetRawText());
+        Assert.Equal("[[3,\"skill-used\",\"skill-notifier-1\"],[4,\"bind-appeared\",null]]", root.GetProperty("marks").GetRawText());
+    }
+
+    [Fact]
+    public void Two_fights_with_the_same_start_are_both_kept_and_the_later_one_is_the_last()
+    {
+        _store.Save(Fight(seconds: 10));
+        _store.Save(Fight(seconds: 20));
+
+        Assert.Equal(2, Directory.GetFiles(_folder, "*.json").Length);
+        Assert.Equal(20, _store.LoadLast()!.Seconds);
+    }
+
+    [Fact]
+    public void Files_that_cannot_be_used_are_passed_over_and_left_alone()
+    {
+        _store.Save(Fight(seconds: 10));
+        File.WriteAllText(Path.Combine(_folder, "2027-01-01_00-00-00.json"), "{ \"version\": 1, \"kind\"");
+        File.WriteAllText(Path.Combine(_folder, "2027-01-02_00-00-00.json"), "{ \"version\": 1 }");
+        File.WriteAllText(
+            Path.Combine(_folder, "2027-01-03_00-00-00.json"),
+            "{ \"version\": 2, \"kind\": \"boss\", \"startedUtc\": \"2027-01-03T00:00:00+00:00\", \"seconds\": 5 }");
+        File.WriteAllText(Path.Combine(_folder, "2027-01-04_00-00-00.json.tmp"), "half");
+
+        Assert.Equal(10, _store.LoadLast()!.Seconds);
+        Assert.Equal(5, Directory.GetFiles(_folder).Length);
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_made_throws_for_the_module_to_report()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_folder)!);
+        File.WriteAllText(_folder, "a file where the folder should be");
+
+        Assert.ThrowsAny<Exception>(() => _store.Save(Fight()));
+    }
+
+    [Fact]
+    public void The_line_on_the_page_says_what_when_how_long_and_how_much()
+    {
+        Assert.Equal("Boss fight, 2026-03-04 21:05, 1:05 long, 2,205.5T damage, boss HP 100.0% to 0.1%", Fight().Describe());
+        var run = Fight(seconds: 600) with { Kind = FightKind.Run, Damage = [], BossHp = [] };
+        Assert.Equal("Run without a boss, 2026-03-04 21:05, 10:00 long, no damage read", run.Describe());
+        Assert.Equal(["950", "12.5M", "3B", "1T"], new[] { 950, 12_500_000, 3_000_000_000, 1_000_000_000_000 }.Select(SavedFight.Short));
+    }
+}

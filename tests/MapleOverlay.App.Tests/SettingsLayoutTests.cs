@@ -9,6 +9,7 @@ using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Settings;
 using MapleOverlay.App.Updates;
 using MapleOverlay.Core.Alerts;
+using MapleOverlay.Features.DamageGraph;
 using MapleOverlay.Features.Fatal;
 using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.Features.Summons;
@@ -54,6 +55,38 @@ public class SettingsLayoutTests
     {
         StaThread.Run(() => AssertFits(new BossFightsPageView(
             new BossFightSettingsView(new InMemorySettingsSection(BossFightSettings.SectionKey)))));
+    }
+
+    [Fact]
+    public void Damage_graph_page_fits_the_narrowest_window_and_shows_the_last_fight()
+    {
+        StaThread.Run(() =>
+        {
+            var store = new OneFight();
+            var view = new DamageGraphSettingsView(new DamageGraphModule(store, () => throw new InvalidOperationException()));
+            Assert.Equal("No fight saved yet.", view.LastFightText);
+            AssertFits(view);
+
+            store.Fight = new SavedFight
+            {
+                Kind = FightKind.Boss, StartedUtc = DateTimeOffset.UnixEpoch, Seconds = 3725,
+                Damage = [new DamageReading(1, 2_205_460_638_112_000)], BossHp = [new HpReading(0, 100), new HpReading(3725, 0.1)],
+            };
+            view = new DamageGraphSettingsView(new DamageGraphModule(store, () => throw new InvalidOperationException()));
+            Assert.Equal(store.Fight.Describe(), view.LastFightText);
+            AssertFits(view);
+        });
+    }
+
+    private sealed class OneFight : IFightStore
+    {
+        public SavedFight? Fight { get; set; }
+
+        public string Folder => "";
+
+        public void Save(SavedFight fight) => throw new NotSupportedException();
+
+        public SavedFight? LoadLast() => Fight;
     }
 
     [Fact]

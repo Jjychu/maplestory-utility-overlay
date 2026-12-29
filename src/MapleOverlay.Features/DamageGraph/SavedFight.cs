@@ -1,0 +1,178 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace MapleOverlay.Features.DamageGraph;
+
+/// <summary>What was recorded.</summary>
+public enum FightKind
+{
+    /// <summary>A fight with a boss HP bar.</summary>
+    Boss,
+
+    /// <summary>A Battle Analysis run with no boss bar (the training dummy).</summary>
+    Run,
+}
+
+/// <summary>One reading of the damage done, written as <c>[seconds, damage]</c>.</summary>
+/// <param name="Seconds">Seconds since the fight started.</param>
+/// <param name="Damage">Damage points done in this fight so far.</param>
+[JsonConverter(typeof(DamageReadingConverter))]
+public readonly record struct DamageReading(double Seconds, long Damage);
+
+/// <summary>One reading of the boss's HP, written as <c>[seconds, percent]</c>.</summary>
+[JsonConverter(typeof(HpReadingConverter))]
+public readonly record struct HpReading(double Seconds, double Percent);
+
+/// <summary>Something that happened during the fight, written as <c>[seconds, type, id]</c>.</summary>
+/// <param name="Type">One of <see cref="FightMarkTypes"/>.</param>
+/// <param name="Id">The skill's or buff's icon id; null for the bind.</param>
+[JsonConverter(typeof(FightMarkConverter))]
+public readonly record struct FightMark(double Seconds, string Type, string? Id);
+
+/// <summary>The <see cref="FightMark.Type"/> values. They are in saved files: never change one.</summary>
+public static class FightMarkTypes
+{
+    public const string SkillUsed = "skill-used";
+    public const string BuffAppeared = "buff-appeared";
+    public const string BuffDisappeared = "buff-disappeared";
+    public const string BindAppeared = "bind-appeared";
+    public const string BindEnded = "bind-ended";
+}
+
+/// <summary>
+/// A recorded fight as it is saved. It holds readings only, nothing worked out from them: a silence of more than about a
+/// second between two readings means the panel or the number couldn't be read then, and is a gap. Never add the
+/// character's name.
+/// </summary>
+public sealed record SavedFight
+{
+    /// <summary>The format written by this version; a file with a higher one is not read.</summary>
+    public const int CurrentVersion = 1;
+
+    public int Version { get; init; } = CurrentVersion;
+
+    [JsonConverter(typeof(FightKindConverter))]
+    public required FightKind Kind { get; init; }
+
+    public required DateTimeOffset StartedUtc { get; init; }
+
+    /// <summary>How long the fight lasted.</summary>
+    public required double Seconds { get; init; }
+
+    /// <summary>
+    /// Damage counted from the last total before the fight, so the first reading can be above 0. Readings that show no
+    /// new damage are kept: they tell "no damage" from "not read".
+    /// </summary>
+    public IReadOnlyList<DamageReading> Damage { get; init; } = [];
+
+    public IReadOnlyList<HpReading> BossHp { get; init; } = [];
+
+    public IReadOnlyList<FightMark> Marks { get; init; } = [];
+
+    /// <summary>The fight in a line, for the settings page (in the PC's own time).</summary>
+    public string Describe()
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var length = TimeSpan.FromSeconds(Math.Round(Seconds));
+        var parts = new List<string>
+        {
+            Kind == FightKind.Boss ? "Boss fight" : "Run without a boss",
+            StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv),
+            string.Create(inv, $"{(int)length.TotalMinutes}:{length.Seconds:00} long"),
+            Damage.Count > 0 ? $"{Short(Damage[^1].Damage)} damage" : "no damage read",
+        };
+        if (BossHp.Count > 0)
+        {
+            parts.Add(string.Create(inv, $"boss HP {BossHp[0].Percent:0.0}% to {BossHp[^1].Percent:0.0}%"));
+        }
+        return string.Join(", ", parts);
+    }
+
+    /// <summary>A damage number as players write it: 387.2T, 1,250.4T, 12.5B.</summary>
+    internal static string Short(long damage)
+    {
+        var (divisor, unit) = damage switch
+        {
+            >= 1_000_000_000_000 => (1e12, "T"),
+            >= 1_000_000_000 => (1e9, "B"),
+            >= 1_000_000 => (1e6, "M"),
+            _ => (1d, ""),
+        };
+        return (damage / divisor).ToString("#,0.#", CultureInfo.InvariantCulture) + unit;
+    }
+}
+
+internal sealed class FightKindConverter() : JsonStringEnumConverter<FightKind>(JsonNamingPolicy.CamelCase, allowIntegerValues: false);
+
+/// <summary>Reads and writes one short array, so a long fight stays a small file.</summary>
+internal abstract class ArrayConverter<T> : JsonConverter<T>
+{
+    public sealed override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            throw new JsonException("Expected an array.");
+        }
+        reader.Read();
+        var seconds = reader.GetDouble();
+        reader.Read();
+        var value = ReadRest(ref reader, seconds);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.EndArray)
+        {
+            throw new JsonException("Expected the end of the array.");
+        }
+        return value;
+    }
+
+    public sealed override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        WriteItems(writer, value);
+        writer.WriteEndArray();
+    }
+
+    /// <summary>The reader is on the item after the seconds; it is left on the last item.</summary>
+    protected abstract T ReadRest(ref Utf8JsonReader reader, double seconds);
+
+    protected abstract void WriteItems(Utf8JsonWriter writer, T value);
+}
+
+internal sealed class DamageReadingConverter : ArrayConverter<DamageReading>
+{
+    protected override DamageReading ReadRest(ref Utf8JsonReader reader, double seconds) => new(seconds, reader.GetInt64());
+
+    protected override void WriteItems(Utf8JsonWriter writer, DamageReading value)
+    {
+        writer.WriteNumberValue(value.Seconds);
+        writer.WriteNumberValue(value.Damage);
+    }
+}
+
+internal sealed class HpReadingConverter : ArrayConverter<HpReading>
+{
+    protected override HpReading ReadRest(ref Utf8JsonReader reader, double seconds) => new(seconds, reader.GetDouble());
+
+    protected override void WriteItems(Utf8JsonWriter writer, HpReading value)
+    {
+        writer.WriteNumberValue(value.Seconds);
+        writer.WriteNumberValue(value.Percent);
+    }
+}
+
+internal sealed class FightMarkConverter : ArrayConverter<FightMark>
+{
+    protected override FightMark ReadRest(ref Utf8JsonReader reader, double seconds)
+    {
+        var type = reader.GetString() ?? throw new JsonException("A mark needs a type.");
+        reader.Read();
+        return new FightMark(seconds, type, reader.GetString());
+    }
+
+    protected override void WriteItems(Utf8JsonWriter writer, FightMark value)
+    {
+        writer.WriteNumberValue(value.Seconds);
+        writer.WriteStringValue(value.Type);
+        writer.WriteStringValue(value.Id);
+    }
+}

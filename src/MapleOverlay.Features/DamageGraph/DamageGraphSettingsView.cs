@@ -1,0 +1,107 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using MapleOverlay.Features.Common;
+
+namespace MapleOverlay.Features.DamageGraph;
+
+/// <summary>
+/// The Damage Graph page: what it records, what the game needs for it, the last saved fight and the folder. Built in code,
+/// in the arrangement of the other feature pages; there is nothing to set yet.
+/// </summary>
+public sealed class DamageGraphSettingsView : UserControl
+{
+    private readonly DamageGraphModule _module;
+    private readonly TextBlock _last = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly TextBlock _failed = new()
+    {
+        Text = "The newest fight couldn't be saved. The reason is in log.txt in the settings folder.",
+        TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed,
+    };
+
+    public DamageGraphSettingsView(DamageGraphModule module)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        _module = module;
+        Content = Build();
+        Loaded += (_, _) =>
+        {
+            _module.FightSaved -= OnFightSaved;
+            _module.FightSaved += OnFightSaved;
+            Refresh();
+        };
+        Unloaded += (_, _) => _module.FightSaved -= OnFightSaved;
+        Refresh();
+    }
+
+    /// <summary>The line about the last saved fight.</summary>
+    internal string LastFightText => _last.Text;
+
+    private void OnFightSaved(object? sender, EventArgs e) => Dispatcher.BeginInvoke(Refresh);
+
+    private void Refresh()
+    {
+        _last.Text = _module.LastFight()?.Describe() ?? "No fight saved yet.";
+        _failed.Visibility = _module.SaveFailed ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private UIElement Build()
+    {
+        var page = new StackPanel { Margin = new Thickness(4) };
+        page.MaxWidth = 760; // as the other pages
+
+        var title = new TextBlock { Text = "Damage Graph", Margin = new Thickness(0, 0, 0, 10) };
+        title.SetResourceReference(StyleProperty, "PageTitle");
+        title.FontSize = 16;
+        page.Children.Add(title);
+
+        page.Children.Add(Card(
+            new SettingHeading("What it records"),
+            Paragraph("Each boss fight, and each training dummy run of 10 seconds or more: your damage, the boss's HP %, the skills "
+                + "you used, your buffs and the boss's bind, over time. The graph that shows them isn't built yet; for now the fights are saved."),
+            new SettingHeading("In the game") { Margin = new Thickness(0, 10, 0, 0) },
+            Paragraph("Open Battle Analysis and start it before the fight, and keep its small panel in sight. MapleOverlay only reads "
+                + "it, it can't start it for you. If it stops when the boss changes phase, start it again: the damage is added up. While the panel is hidden or covered, the damage has a gap."),
+            Paragraph("The numbers are read only where the game draws its UI at a whole scale: 1280x720, or the Ideal UI size at higher resolutions.")));
+
+        var open = new Button { Content = "Open folder", VerticalAlignment = VerticalAlignment.Center, ToolTip = "The saved fights, one file each" };
+        open.Click += (_, _) => OpenFolder(_module.Folder);
+        DockPanel.SetDock(open, Dock.Right);
+        var heading = new TextBlock { Text = "Last saved fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _last.SetResourceReference(StyleProperty, "Muted");
+        _failed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
+        page.Children.Add(Card(new DockPanel { Children = { open, heading } }, _last, _failed));
+        return page;
+    }
+
+    private static Border Card(params UIElement[] rows)
+    {
+        var body = new StackPanel();
+        foreach (var row in rows)
+        {
+            body.Children.Add(row);
+        }
+        var card = new Border { Child = body };
+        card.SetResourceReference(StyleProperty, "Card");
+        return card;
+    }
+
+    private static TextBlock Paragraph(string text) => new()
+    {
+        Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
+    };
+
+    private static void OpenFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Couldn't open the fights folder: {ex.Message}");
+        }
+    }
+}

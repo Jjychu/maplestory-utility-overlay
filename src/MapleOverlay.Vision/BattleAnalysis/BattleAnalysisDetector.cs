@@ -1,0 +1,154 @@
+using MapleOverlay.Core;
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Detection;
+using MapleOverlay.Core.Events;
+
+namespace MapleOverlay.Vision.BattleAnalysis;
+
+/// <summary>
+/// Finds the game's Battle Analysis panel (<see cref="BattleAnalysisPanelFinder"/>) and publishes its total damage and
+/// duration as <see cref="BattleAnalysisRead"/> (<see cref="BattleAnalysisTextReader"/>). Needs no calibration. It asks for
+/// the whole frame only for the one it searches; then for the panel alone, or for nothing until the next search. Every
+/// frame is read on its own: a total that fell is published as read.
+/// </summary>
+public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
+{
+    public const string DetectorId = "battle-analysis";
+
+    /// <summary>The time between two searches of the whole frame while no panel is found.</summary>
+    public static readonly TimeSpan SearchEvery = TimeSpan.FromSeconds(5);
+
+    /// <summary>A label gone this long (a cutscene, a window over it, the panel moved or closed) is searched for again.</summary>
+    public static readonly TimeSpan LostAfter = TimeSpan.FromSeconds(3);
+
+    /// <summary>The time between two looks at a known panel. The game changes it about once a second.</summary>
+    public static readonly TimeSpan ReadEvery = TimeSpan.FromMilliseconds(250);
+
+    // An unchanged reading is published again at the first look after this long. Less than a second by more than the time
+    // between two looks (up to about 330 ms at low capture rates), so at least one goes out every second.
+    private static readonly TimeSpan RepeatAfter = TimeSpan.FromMilliseconds(650);
+
+    private static readonly IReadOnlyList<ClientRect> Nothing = [];
+
+    private readonly int _width;
+    private readonly int _height;
+    private readonly int _scale;
+    private volatile IReadOnlyList<ClientRect>? _regions; // null: the whole frame, to search it
+    private PanelOrigin? _panel;
+    private TimeSpan _nextSearch;
+    private TimeSpan _lastLook;
+    private TimeSpan? _goneSince;
+    private BattleAnalysisReading? _published;
+    private TimeSpan _publishedAt;
+
+    /// <param name="scale">The game's UI scale; only whole numbers are read (see <see cref="IsSupported"/>).</param>
+    public BattleAnalysisDetector(int clientWidth, int clientHeight, double scale)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientWidth);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientHeight);
+        if (!IsSupported(scale))
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale), scale, "Only whole UI scales can be read.");
+        }
+        _width = clientWidth;
+        _height = clientHeight;
+        _scale = (int)scale;
+    }
+
+    /// <summary>The text is matched pixel by pixel, which a scale like 1.5 blurs.</summary>
+    public static bool IsSupported(double scale) => scale is >= 1 and <= 8 && scale == Math.Floor(scale);
+
+    public string Id => DetectorId;
+
+    public CalibrationRequirements CalibrationRequirements => CalibrationRequirements.None;
+
+    public IReadOnlyList<ClientRect>? RegionsOfInterest => _regions;
+
+    public event EventHandler? RegionsChanged;
+
+    public void Process(CapturedFrame frame, IEventPublisher events)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        ArgumentNullException.ThrowIfNull(events);
+        if (frame.Width != _width || frame.Height != _height)
+        {
+            return;
+        }
+        if (_panel is { } panel)
+        {
+            Look(frame, panel, events);
+        }
+        else if (_regions is null)
+        {
+            Search(frame, events);
+        }
+        else if (frame.Timestamp >= _nextSearch)
+        {
+            ChangeRegions(null);
+        }
+    }
+
+    private void Search(CapturedFrame frame, IEventPublisher events)
+    {
+        if (frame.ReadRegions is not null)
+        {
+            return; // read before the whole frame was asked for
+        }
+        _panel = BattleAnalysisPanelFinder.Find(frame, _scale);
+        if (_panel is not { } panel)
+        {
+            _nextSearch = frame.Timestamp + SearchEvery;
+            ChangeRegions(Nothing);
+            return;
+        }
+        _goneSince = null;
+        Read(frame, panel, events);
+        ChangeRegions([BattleAnalysisTextReader.Area(panel, _scale, _width, _height)]);
+    }
+
+    private void Look(CapturedFrame frame, PanelOrigin panel, IEventPublisher events)
+    {
+        var sinceLast = frame.Timestamp - _lastLook;
+        if ((sinceLast >= TimeSpan.Zero && sinceLast < ReadEvery)
+            || (frame.ReadRegions is { } read && !ReadRegions.Covers(read, _regions![0])))
+        {
+            return;
+        }
+        if (BattleAnalysisPanelFinder.IsLabelAt(frame, panel, _scale))
+        {
+            _goneSince = null;
+            Read(frame, panel, events);
+            return;
+        }
+        _lastLook = frame.Timestamp;
+        _goneSince ??= frame.Timestamp;
+        if (frame.Timestamp - _goneSince >= LostAfter)
+        {
+            _panel = null;
+            ChangeRegions(null);
+        }
+    }
+
+    private void Read(CapturedFrame frame, PanelOrigin panel, IEventPublisher events)
+    {
+        _lastLook = frame.Timestamp;
+        if (!BattleAnalysisTextReader.TryRead(frame, panel, _scale, out var reading))
+        {
+            return;
+        }
+        var sincePublished = frame.Timestamp - _publishedAt;
+        if (reading == _published && sincePublished >= TimeSpan.Zero && sincePublished < RepeatAfter)
+        {
+            return;
+        }
+        _published = reading;
+        _publishedAt = frame.Timestamp;
+        events.Publish(new BattleAnalysisRead(reading.TotalDamage, reading.Duration, frame.Timestamp));
+    }
+
+    private void ChangeRegions(IReadOnlyList<ClientRect>? regions)
+    {
+        _regions = regions;
+        RegionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+}

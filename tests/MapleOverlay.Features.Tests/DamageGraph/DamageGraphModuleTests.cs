@@ -1,0 +1,232 @@
+using System.IO;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.Core.Events;
+using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.DamageGraph;
+using MapleOverlay.TestSupport;
+
+namespace MapleOverlay.Features.Tests.DamageGraph;
+
+public class DamageGraphModuleTests
+{
+    private readonly FakeClock _clock = new(TimeSpan.FromSeconds(100));
+    private readonly ManualUiDispatcher _dispatcher = new();
+    private readonly List<Exception> _handlerErrors = [];
+    private readonly EventBus _bus;
+    private readonly ManualTicker _ticker = new();
+    private readonly FakeStore _store = new();
+    private readonly DamageGraphModule _module;
+
+    public DamageGraphModuleTests()
+    {
+        _bus = new EventBus(_dispatcher, _handlerErrors.Add);
+        _module = new DamageGraphModule(_store, () => _ticker);
+        _module.Initialize(new Context(_bus, _clock));
+    }
+
+    private void Publish(params IOverlayEvent[] events)
+    {
+        foreach (var evt in events)
+        {
+            _bus.Publish(evt);
+        }
+        _dispatcher.RunPending();
+    }
+
+    private void BossFight(double seconds = 30)
+    {
+        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        _clock.AdvanceSeconds(seconds);
+        Publish(new BossHpRead(1, _clock.Now));
+        _clock.AdvanceSeconds(15);
+        Publish(new BossFightEnded(_clock.Now));
+    }
+
+    [Fact]
+    public void Asks_for_the_readings_and_needs_no_calibration_and_has_no_widget()
+    {
+        Assert.Equal("damage-graph", _module.Id);
+        Assert.Equal("Damage Graph", _module.DisplayName);
+        Assert.IsAssignableFrom<IFightReadingsWatcher>(_module);
+        Assert.Empty(_module.CalibrationRequirements.Regions);
+        Assert.Empty(_module.CalibrationRequirements.Icons);
+        Assert.Null(_module.CreateWidget());
+    }
+
+    [Fact]
+    public void Every_event_kind_reaches_the_saved_fight()
+    {
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now), new BattleAnalysisRead(1000, TimeSpan.FromSeconds(64), _clock.Now));
+        _clock.AdvanceSeconds(1);
+        Publish(
+            new SkillUsed("a", _clock.Now), new BuffAppeared("b", _clock.Now), new BuffDisappeared("b", _clock.Now),
+            new BossBindAppeared(_clock.Now), new BossBindEnded(_clock.Now),
+            new BattleAnalysisRead(1500, TimeSpan.FromSeconds(65), _clock.Now), new BossHpRead(98.7, _clock.Now));
+        Publish(new BossFightEnded(_clock.Now));
+        _module.Stop();
+
+        var fight = Assert.Single(_store.Saved);
+        Assert.Equal([new DamageReading(0, 0), new DamageReading(1, 500)], fight.Damage);
+        Assert.Equal([new HpReading(1, 98.7)], fight.BossHp);
+        Assert.Equal(["skill-used", "buff-appeared", "buff-disappeared", "bind-appeared", "bind-ended"], fight.Marks.Select(m => m.Type));
+        Assert.Empty(_handlerErrors);
+    }
+
+    [Fact]
+    public void A_pause_does_not_end_a_fight()
+    {
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        _clock.AdvanceSeconds(10);
+        Publish(new DetectionPaused(_clock.Now), new DetectionPaused(_clock.Now, Resumes: true));
+        _clock.AdvanceSeconds(60);
+        _ticker.Tick();
+        Publish(new BossHpRead(40, _clock.Now), new BossFightEnded(_clock.Now));
+        _module.Stop();
+
+        Assert.Equal(70, Assert.Single(_store.Saved).Seconds);
+    }
+
+    [Fact]
+    public void The_ticker_closes_a_fight_nothing_is_read_for_any_more()
+    {
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now));
+        _clock.AdvanceSeconds(20);
+        Publish(new BossHpRead(70, _clock.Now));
+        _clock.AdvanceSeconds(300);
+        _ticker.Tick();
+        _module.Stop();
+
+        Assert.Equal(20, Assert.Single(_store.Saved).Seconds);
+    }
+
+    [Fact]
+    public void Stopping_saves_the_fight_that_is_on_and_waits_for_it_to_be_written()
+    {
+        _store.Delay = TimeSpan.FromMilliseconds(200);
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now));
+        _clock.AdvanceSeconds(5);
+        Publish(new BossHpRead(70, _clock.Now));
+
+        _module.Stop();
+
+        Assert.Equal(5, Assert.Single(_store.Saved).Seconds);
+        Assert.False(_module.IsRunning);
+        Assert.False(_ticker.Running);
+        BossFight(); // nothing listens now
+        Assert.Single(_store.Saved);
+    }
+
+    [Fact]
+    public void Saving_happens_off_the_thread_events_arrive_on()
+    {
+        _module.Start();
+        BossFight();
+        _module.Stop();
+
+        Assert.NotEqual(Environment.CurrentManagedThreadId, Assert.Single(_store.Threads));
+    }
+
+    [Fact]
+    public void Started_again_it_records_anew()
+    {
+        _module.Start();
+        BossFight();
+        _module.Stop();
+        _module.Start();
+        BossFight(40);
+        _module.Stop();
+
+        Assert.Equal([30, 40], _store.Saved.Select(f => f.Seconds));
+    }
+
+    [Fact]
+    public void A_failing_disk_costs_that_fight_only()
+    {
+        _store.Fails = true;
+        _module.Start();
+        BossFight();
+        _module.Stop();
+        Assert.True(_module.SaveFailed);
+        Assert.Null(_module.LastFight());
+
+        _store.Fails = false;
+        _module.Start();
+        BossFight(40);
+        _module.Stop();
+
+        Assert.False(_module.SaveFailed);
+        Assert.Equal(40, _module.LastFight()!.Seconds);
+        Assert.Empty(_handlerErrors);
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_read_counts_as_no_fight()
+    {
+        _store.LoadFails = true;
+
+        Assert.Null(_module.LastFight());
+    }
+
+    private sealed class FakeStore : IFightStore
+    {
+        public List<SavedFight> Saved { get; } = [];
+
+        public List<int> Threads { get; } = [];
+
+        public bool Fails { get; set; }
+
+        public bool LoadFails { get; set; }
+
+        public TimeSpan Delay { get; set; }
+
+        public string Folder => "";
+
+        public void Save(SavedFight fight)
+        {
+            Thread.Sleep(Delay);
+            if (Fails)
+            {
+                throw new IOException("The disk is full.");
+            }
+            Threads.Add(Environment.CurrentManagedThreadId);
+            Saved.Add(fight);
+        }
+
+        public SavedFight? LoadLast() => LoadFails ? throw new UnauthorizedAccessException() : Saved.LastOrDefault();
+    }
+
+    private sealed class ManualTicker : IFightTicker, IDisposable
+    {
+        private Action? _onTick;
+
+        public bool Running => _onTick is not null;
+
+        public IDisposable Start(Action onTick)
+        {
+            _onTick = onTick;
+            return this;
+        }
+
+        public void Tick() => _onTick?.Invoke();
+
+        public void Dispose() => _onTick = null;
+    }
+
+    private sealed class Context(IEventSubscriber events, IClock clock) : IModuleContext
+    {
+        public IEventSubscriber Events => events;
+
+        public IClock Clock => clock;
+
+        public ISettingsSection Settings { get; } = new InMemorySettingsSection("damage-graph");
+
+        public IAlertServices Alerts { get; } = new FakeAlertServices();
+
+        public ITemplateImages TemplateImages { get; } = new FakeTemplateImages();
+    }
+}
