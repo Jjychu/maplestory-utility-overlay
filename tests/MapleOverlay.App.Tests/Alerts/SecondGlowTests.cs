@@ -155,6 +155,55 @@ public class SecondGlowTests
         });
     }
 
+    [Fact]
+    public void The_timeline_rises_through_a_fade_in_and_falls_again()
+    {
+        StaThread.Run(() =>
+        {
+            var layer = new ScreenGlowOptions { Intensity = 0.5, Milliseconds = 4000, FadeInMilliseconds = 500, FadeMilliseconds = 1000 };
+
+            Assert.Equal([(0, 0), (0.5, 0.5), (3, 0.5), (4, 0)], ScreenGlowTimeline.Curve(layer, 0));
+        });
+    }
+
+    [Fact]
+    public void A_slider_still_moving_is_written_to_its_own_layer_when_another_is_picked()
+    {
+        StaThread.Run(() =>
+        {
+            var glow = new Glow { Pattern = ScreenGlowPattern.Rain };
+            glow.Layer.Enabled = true;
+            glow.Layer.Pattern = ScreenGlowPattern.Aurora;
+            var view = new ScreenGlowOptionsView(glow, new Recent());
+            var strength = Find<System.Windows.Controls.Slider>(view).Single(s => System.Windows.Automation.AutomationProperties.GetName(s) == "Strength");
+
+            strength.Value = 0.3;
+            view.Pick(1);
+
+            Assert.Equal((0.3, ScreenGlowLimits.DefaultIntensity), (Math.Round(glow.Intensity, 3), glow.Layer.Intensity));
+            Assert.Equal(ScreenGlowLimits.DefaultIntensity, strength.Value, 3);
+        });
+    }
+
+    [Fact]
+    public void Each_layer_shows_its_own_pattern_under_it()
+    {
+        StaThread.Run(() =>
+        {
+            var glow = new Glow { Pattern = ScreenGlowPattern.Rain };
+            glow.Layer.Enabled = true;
+            glow.Layer.Pattern = ScreenGlowPattern.Aurora;
+
+            var patterns = Find<ScreenGlowPatternView>(new ScreenGlowOptionsView(glow, new Recent())).ToList();
+
+            Assert.Equal([Visibility.Visible, Visibility.Visible, Visibility.Collapsed], patterns.Select(p => p.Visibility));
+            Assert.Equal(["Rain", "Aurora"], patterns.Take(2).Select(p => Find<ComboBox>(p).Single().SelectedItem.ToString()));
+        });
+    }
+
+    private static IEnumerable<T> Find<T>(DependencyObject root) => LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()
+        .SelectMany(c => (c is T found ? new[] { found } : []).Concat(Find<T>(c)));
+
     [Theory]
     [InlineData(15, 4)]
     [InlineData((int)(ScreenCorners.TopLeft | ScreenCorners.BottomRight), 2)]

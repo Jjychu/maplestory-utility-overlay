@@ -14,9 +14,18 @@ public class TimelineLineTests
             timeline.Play(0);
             Assert.False(timeline.HasAnimatedProperties);
 
-            timeline.Show([new ScreenGlowOptions { Milliseconds = 3000 }, null, null], hasLead: false);
+            var layer = new ScreenGlowOptions { Milliseconds = 3000 };
+            timeline.Show(layer, ScreenGlowTimeline.Axis.Of([layer, null, null], hasLead: false), hasLead: false);
             timeline.Play(0);
             Assert.True(timeline.HasAnimatedProperties);
         });
+    }
+
+    [Fact]
+    public void A_lane_spans_the_earliest_start_and_the_longest_stay()
+    {
+        ScreenGlowOptions[] layers = [new() { LeadSeconds = 3, Milliseconds = 1000 }, new() { LeadSeconds = 1, Milliseconds = 4000 }];
+        Assert.Equal(new ScreenGlowTimeline.Axis(3, 4), ScreenGlowTimeline.Axis.Of(layers, hasLead: true));
+        Assert.Equal(new ScreenGlowTimeline.Axis(0, 4), ScreenGlowTimeline.Axis.Of(layers, hasLead: false));
     }
 }
