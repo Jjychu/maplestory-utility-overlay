@@ -25,7 +25,7 @@ public class WatchedItemsTests
         var items = module.WatchedItems;
 
         Assert.Equal(new WatchedItem(on.Id, "Orbit", A), items[0]);
-        Assert.Equal(new WatchedItem(off.Id, "Shield", null, IsOn: false), items[1]);
+        Assert.Equal(new WatchedItem(off.Id, "Shield", null, IsOn: false, OffSlot: new QuickslotSlot(0, 2)), items[1]);
         Assert.Contains(items, i => i.Id == "skill-notifier-mini-burst" && i.Name.Length > 0);
         // Every cell it asks to have watched is there with its slot.
         Assert.All(module.QuickslotWatches, w => Assert.Contains(items, i => i.Id == w.SkillId && i.Slot == w.Slot && i.IsOn));
@@ -39,10 +39,10 @@ public class WatchedItemsTests
         summon.Enabled = true;
         summon.Slot = A;
         summon.Glow = summon.GlowWhenReady = true;
-        Assert.Contains(new WatchedItem(summon.Id, "Fountain", A), module.WatchedItems);
+        Assert.Contains(new WatchedItem(summon.Id, "Fountain", A, IsBuff: true), module.WatchedItems);
 
         summon.GlowWhenReady = false;
-        Assert.Contains(new WatchedItem(summon.Id, "Fountain"), module.WatchedItems);
+        Assert.Contains(new WatchedItem(summon.Id, "Fountain", IsBuff: true), module.WatchedItems);
     }
 
     [Fact]
@@ -52,9 +52,9 @@ public class WatchedItemsTests
         module.AddQuickslotSkill(A, null);
         var buff = module.AddBuff()!;
 
-        Assert.Equal([new WatchedItem(buff.Id, buff.Name)], module.WatchedItems);
+        Assert.Equal([new WatchedItem(buff.Id, buff.Name, IsBuff: true)], module.WatchedItems);
     }
 
     [Fact]
-    public void Fatal_is_named() => Assert.Equal([new WatchedItem("fatal", "Fatal")], new FatalModule().WatchedItems);
+    public void Fatal_is_named() => Assert.Equal([new WatchedItem("fatal", "Fatal", IsBuff: true)], new FatalModule().WatchedItems);
 }

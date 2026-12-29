@@ -23,12 +23,6 @@ internal static class BurstWindows
 
     public static bool IsBurstButton(string? id) => id is BurstCooldowns.BurstId or BurstCooldowns.MiniBurstId;
 
-    /// <summary>The buffs of the two bursts are the windows, not rows of their own.</summary>
-    public static bool IsBurstBuff(string? id) => Is(id, BurstCooldowns.BurstBuff) || Is(id, BurstCooldowns.MiniBurstBuff);
-
-    // The character's id follows, unless there was none.
-    private static bool Is(string? id, string buff) => id is not null && (id == buff || id.StartsWith(buff + "-", StringComparison.Ordinal));
-
     /// <summary>A burst's buff icon is read this soon after its use.</summary>
     private const double BuffWithin = 4;
 
@@ -40,7 +34,7 @@ internal static class BurstWindows
     /// <param name="buffs">Every bar of the fight, also those of the bursts' buffs.</param>
     public static IReadOnlyList<BurstWindow> Find(SavedFight fight, IReadOnlyList<BarRow> buffs)
     {
-        List<Span> Up(string buff) => [.. buffs.Where(b => Is(b.Id, buff)).SelectMany(b => b.Bars)];
+        List<Span> Up(string buff) => [.. buffs.Where(b => BurstCooldowns.IsBuff(b.Id, buff)).SelectMany(b => b.Bars)];
         var (burstUp, miniUp) = (Up(BurstCooldowns.BurstBuff), Up(BurstCooldowns.MiniBurstBuff));
         static bool Came(List<Span> up, double use) => up.Exists(b => b.From >= use - 1 && b.From <= use + BuffWithin);
 

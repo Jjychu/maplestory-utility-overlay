@@ -237,6 +237,77 @@ public class RecordedSkillsTests
         Assert.Equal([(3, own.Id), (4, "skill-notifier-2")], Uses(fight));
     }
 
+    [Fact]
+    public void An_own_buff_is_boxed_in_the_buff_bar_saved_and_recorded_with_its_name()
+    {
+        Assert.Empty(_module.CalibrationRequirements.Icons);
+        var told = 0;
+        _module.RecordedBuffsChanged += (_, _) => told++;
+        var skill = _module.AddSkill(A, null)!;
+        var buff = _module.AddBuff()!;
+        _module.RenameBuff(buff, " Holy ");
+
+        Assert.Equal(("damage-graph-1", "damage-graph-buff-2"), (skill.Id, buff.Id));
+        Assert.Equal(3, told);
+        var icon = Assert.Single(_module.CalibrationRequirements.Icons);
+        Assert.Equal((buff.Id, "Holy icon"), (icon.IconId, icon.DisplayName));
+        Assert.Equal(["buff-bar", "buff-favorites"], icon.SearchRegionIds);
+        Assert.True(_module.OwnsBuffIcon(buff.Id));
+        Assert.False(_module.OwnsBuffIcon("summon-1"));
+        Assert.Equal([buff.Id], NewModule().RecordedBuffIds);
+
+        var fight = Fight(at => new BuffAppeared(buff.Id, at), at => new BuffDisappeared(buff.Id, at));
+        Assert.Equal([(1, buff.Id), (2, buff.Id)], fight.Marks.Select(m => (m.Seconds, m.Id)));
+        Assert.Equal("Holy", fight.Names[buff.Id]);
+
+        _module.RemoveBuff(buff);
+        Assert.Empty(NewModule().Buffs);
+    }
+
+    [Fact]
+    public void What_is_off_elsewhere_is_recorded_only_once_it_is_taken_into_the_own_list()
+    {
+        var skill = new WatchedItem("skill-notifier-1", "Orbit", null, IsOn: false, OffSlot: B, Picture: FakeTemplateImages.Solid(2, 2, 1, 2, 3));
+        var summon = new WatchedItem("summon-1", "Fountain", IsOn: false, IsBuff: true);
+        var burst = new WatchedItem("skill-notifier-miniburst-one", "Mini burst buff", IsOn: false, IsBuff: true);
+        _context.Others = [new WatchedFeature("Skill Notifier", true, [skill, burst]), new WatchedFeature("Summon Notifier", true, [summon])];
+        SavedFight Seen() => Fight(at => new BuffAppeared(summon.Id, at), at => new BuffAppeared(burst.Id, at), at => new BuffAppeared("unknown", at));
+        Assert.Equal([burst.Id, "unknown"], Seen().Marks.Select(m => m.Id));
+
+        Assert.True(_module.Record(skill));
+        Assert.True(_module.Record(summon));
+        Assert.False(_module.Record(summon)); // already there
+
+        var own = Assert.Single(_module.Skills);
+        Assert.Equal(("Orbit", B, 2), (own.Name, own.Slot!.Value, own.Picture!.Width));
+        Assert.Equal(summon.Id, Assert.Single(_module.CalibrationRequirements.Icons).IconId); // the icon it has already
+        Assert.Equal([summon.Id, burst.Id, "unknown"], Seen().Marks.Select(m => m.Id));
+    }
+
+    [Fact]
+    public void The_list_says_what_the_other_features_record_and_what_of_the_rest_it_can_take()
+    {
+        var own = new RecordedSkill { Id = "damage-graph-1", Name = "Mine", Slot = C };
+        WatchedFeature[] features =
+        [
+            new("Skill Notifier", true,
+            [
+                new WatchedItem("skill-notifier-1", "On", A), new WatchedItem("skill-notifier-2", "Its other look", IsOn: false, OffSlot: A),
+                new WatchedItem("skill-notifier-3", "Off", IsOn: false, OffSlot: B), new WatchedItem("skill-notifier-4", "No slot", IsOn: false),
+                new WatchedItem("skill-notifier-5", "Mine too", C), new WatchedItem("skill-notifier-burst", "Burst", IsOn: false, OffSlot: new QuickslotSlot(1, 1)),
+                new WatchedItem("skill-notifier-burst-one", "Burst buff", IsBuff: true),
+            ]),
+            new("Summon Notifier", false, [new WatchedItem("summon-1", "Fountain", IsBuff: true), new WatchedItem("summon-2", "Janus", IsBuff: true)]),
+        ];
+
+        var list = OtherRecording.Find(features, [own], [new RecordedBuff { Id = "summon-2", Name = "Janus" }]);
+
+        Assert.Equal(
+            [("On", null, false), ("Its other look", OtherRecording.Off.SlotRecorded, false), ("Off", OtherRecording.Off.SwitchedOff, true),
+                ("No slot", OtherRecording.Off.SwitchedOff, false), ("Burst", OtherRecording.Off.Bursts, false), ("Fountain", (OtherRecording.Off?)OtherRecording.Off.SwitchedOff, true)],
+            list.Select(o => (o.Item.Name, o.Why, o.CanRecord)));
+    }
+
     private sealed class Store : IFightStore
     {
         public List<SavedFight> Saved { get; } = [];

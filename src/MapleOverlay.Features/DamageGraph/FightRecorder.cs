@@ -15,12 +15,14 @@ namespace MapleOverlay.Features.DamageGraph;
 /// </remarks>
 /// <param name="clock">For the wall-clock time a fight started at.</param>
 /// <param name="finished">Called with each fight worth saving.</param>
+/// <param name="countsBuff">False for a buff that isn't to be recorded, though its icon is seen. Null: every buff counts.</param>
 /// <param name="countsUse">
 /// False for a skill whose use is already counted under another id, or by its charges. Null: every use counts.
 /// </param>
 /// <param name="nameOf">What the player calls the skill or buff with this id now; null where it isn't known.</param>
 public sealed class FightRecorder(
-    IClock clock, Action<SavedFight> finished, Func<string, bool>? countsUse = null, Func<string, string?>? nameOf = null)
+    IClock clock, Action<SavedFight> finished, Func<string, bool>? countsUse = null, Func<string, string?>? nameOf = null,
+    Func<string, bool>? countsBuff = null)
 {
     /// <summary>A boss fight with no reading of either kind for this long is over: the game was closed.</summary>
     public static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(5);
@@ -272,9 +274,17 @@ public sealed class FightRecorder(
         _burstNumbers.Add((evt.Timestamp, evt.Remaining));
     }
 
-    public void On(BuffAppeared evt) => Mark(evt.Timestamp, FightMarkTypes.BuffAppeared, evt.BuffId);
+    public void On(BuffAppeared evt) => MarkBuff(evt.Timestamp, FightMarkTypes.BuffAppeared, evt.BuffId);
 
-    public void On(BuffDisappeared evt) => Mark(evt.Timestamp, FightMarkTypes.BuffDisappeared, evt.BuffId);
+    public void On(BuffDisappeared evt) => MarkBuff(evt.Timestamp, FightMarkTypes.BuffDisappeared, evt.BuffId);
+
+    private void MarkBuff(TimeSpan at, string type, string id)
+    {
+        if (countsBuff?.Invoke(id) != false)
+        {
+            Mark(at, type, id);
+        }
+    }
 
     public void On(BossBindAppeared evt) => Mark(evt.Timestamp, FightMarkTypes.BindAppeared, null);
 

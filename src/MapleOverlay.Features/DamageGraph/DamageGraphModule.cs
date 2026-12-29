@@ -13,7 +13,7 @@ namespace MapleOverlay.Features.DamageGraph;
 /// binds come from what the other features watch and from a list of the module's own (<see cref="Skills"/>), which
 /// nothing alerts for.
 /// </summary>
-public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWatcher, IQuickslotWatcher, IChargeWatcher
+public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWatcher, IQuickslotWatcher, IChargeWatcher, IBuffRecorder
 {
     public const string ModuleId = "damage-graph";
 
@@ -49,15 +49,26 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         ArgumentNullException.ThrowIfNull(tickerFactory);
         _store = store;
         _tickerFactory = tickerFactory;
-        _uses = new UseSources(() => Skills, () => OtherFeatures);
+        _uses = new UseSources(() => Skills, () => OtherFeatures, () => Buffs);
     }
 
     public string Id => ModuleId;
 
     public string DisplayName => "Damage Graph";
 
-    /// <summary>None: the panel is searched for, and the HP % has a fixed place.</summary>
-    public CalibrationRequirements CalibrationRequirements => CalibrationRequirements.None;
+    /// <summary>
+    /// The icons of the recorded buffs. Nothing else: the panel is searched for, and the HP % has a fixed place. Read again
+    /// each time.
+    /// </summary>
+    public CalibrationRequirements CalibrationRequirements => Buffs.Count == 0
+        ? CalibrationRequirements.None
+        : new CalibrationRequirements(
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff bar"), new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true)],
+            Buffs.Select(b => new IconRequirement(
+                b.Id, $"{b.Name} icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites],
+                "Box its icon in the buff bar while it is fresh, before a number shows on it. Too quick to screenshot? Use \"Record\".",
+                "Don't take the icon once a countdown number has appeared on it or it has darkened.",
+                IsOptional: true))); // the page says when one is missing; it is no reason to ask for calibration
 
     public bool IsRunning => _running.Count > 0;
 
@@ -101,7 +112,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         {
             return;
         }
-        var recorder = _recorder = new FightRecorder(context.Clock, fight => Save(fight with { Character = _characterId }), _uses.Counts, _uses.NameOf);
+        var recorder = _recorder = new FightRecorder(context.Clock, fight => Save(fight with { Character = _characterId }), _uses.Counts, _uses.NameOf, _uses.CountsBuff);
         // DetectionPaused doesn't end a fight: a pause is a gap in the readings.
         _running.Add(context.Events.Subscribe<BossFightStarted>(recorder.On));
         _running.Add(context.Events.Subscribe<BossFightEnded>(recorder.On));

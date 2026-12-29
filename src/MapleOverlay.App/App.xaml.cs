@@ -124,12 +124,6 @@ public partial class App : Application
         var watchers = _modules.Modules.OfType<IQuickslotWatcher>().ToArray();
         var watches = new ModuleWatches(_modules.Modules, id => _overlay?.IsEnabled(id) ?? true);
         var countdownWatchers = _modules.Modules.OfType<IBuffCountdownWatcher>().ToArray();
-        CountdownIcons Countdowns() => new(
-            countdownWatchers
-                .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
-                .SelectMany(w => w.CountdownIconIds)
-                .ToHashSet(StringComparer.Ordinal),
-            id => countdownWatchers.Any(w => w.OwnsIcon(id)));
         var chargeWatchers = _modules.Modules.OfType<IChargeWatcher>().ToArray();
         var fightWatchers = _modules.Modules.OfType<IFightReadingsWatcher>().ToArray();
         bool FightReadings() => fightWatchers.Any(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? false));
@@ -142,10 +136,10 @@ public partial class App : Application
         _gameArea = new GameAreaStore(Settings.Global(GameAreaSettings.SectionKey));
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
-            () => barSettings.Get<QuickslotBarSettings>().Setup(), watches.Quickslots, Countdowns, () => _gameArea!.Current,
+            () => barSettings.Get<QuickslotBarSettings>().Setup(), watches.Quickslots, watches.Countdowns, () => _gameArea!.Current,
             weakMatch: OnScaledIconWeak,
             rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()),
-            charges: watches.Charges, ownsChargeIcon: id => chargeWatchers.Any(w => w.OwnsChargeIcon(id)),
+            charges: watches.Charges, ownsChargeIcon: watches.OwnsCharge,
             fightReadings: FightReadings);
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
@@ -217,7 +211,11 @@ public partial class App : Application
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
             bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions,
             () => watches.Features(module.Id)));
-        var reloadCells = ReloadWhenCellsChange(watchers, watches.Quickslots, countdownWatchers, Countdowns, barSettings, chargeWatchers, watches.Charges, FightReadings);
+        var reloadCells = ReloadWhenCellsChange(watchers, watches.Quickslots, countdownWatchers, watches.Countdowns, barSettings, chargeWatchers, watches.Charges, FightReadings);
+        foreach (var recorder in _modules.Modules.OfType<IBuffRecorder>())
+        {
+            recorder.RecordedBuffsChanged += (_, _) => reloadCells();
+        }
         _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
         _overlay.ModuleEnabledChanged += (_, _) =>
         {

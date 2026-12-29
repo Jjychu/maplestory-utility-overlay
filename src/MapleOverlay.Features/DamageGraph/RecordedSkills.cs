@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MapleOverlay.Core;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.DamageGraph;
 
@@ -42,17 +43,31 @@ public sealed class RecordedSkill
     public RecordedPicture? Picture { get; set; }
 }
 
-/// <summary>A character's recorded skills.</summary>
+/// <summary>One buff or summon recorded in fights that never alerts, known by its calibrated icon.</summary>
+public sealed class RecordedBuff
+{
+    /// <summary>The ids of icons boxed for this list start with this. Ids are in saved fights: never change it.</summary>
+    public const string IdPrefix = "damage-graph-buff-";
+
+    /// <summary>The icon's id: one of this list's own, or that of a feature it is switched off in, whose icon is used.</summary>
+    public string Id { get; set; } = "";
+
+    public string Name { get; set; } = "";
+}
+
+/// <summary>A character's recorded skills and buffs.</summary>
 public sealed class RecordedSkillsSettings
 {
     public List<RecordedSkill> Skills { get; set; } = [];
+
+    public List<RecordedBuff> Buffs { get; set; } = [];
 
     /// <summary>Whatever else is in the section, kept as it is when this is saved.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Others { get; set; }
 }
 
-/// <summary>Shared by all characters: the number of the next skill, so that an id is never given out twice.</summary>
+/// <summary>Shared by all characters: the number of the next skill or buff, so that an id is never given out twice.</summary>
 public sealed class RecordedSkillsShared
 {
     public int NextNumber { get; set; } = 1;
@@ -67,7 +82,9 @@ public sealed class RecordedSkillsShared
 /// </summary>
 /// <param name="own">The module's own skills now.</param>
 /// <param name="others">What the other features have set up now.</param>
-internal sealed class UseSources(Func<IReadOnlyList<RecordedSkill>> own, Func<IReadOnlyList<WatchedFeature>> others)
+/// <param name="ownBuffs">The module's own buffs now.</param>
+internal sealed class UseSources(
+    Func<IReadOnlyList<RecordedSkill>> own, Func<IReadOnlyList<WatchedFeature>> others, Func<IReadOnlyList<RecordedBuff>> ownBuffs)
 {
     /// <summary>
     /// False for a slot of an own skill with charges (its count is what tells a use), and for any feature but the first
@@ -90,11 +107,25 @@ internal sealed class UseSources(Func<IReadOnlyList<RecordedSkill>> own, Func<IR
         return first is null || first.Items.Any(i => i.Id == skillId);
     }
 
+    /// <summary>
+    /// False for a buff that is switched off where it is set up and isn't in the module's own list: its icon may be seen
+    /// all the same. The bursts' buffs always count, as they tell which burst it was.
+    /// </summary>
+    public bool CountsBuff(string id)
+    {
+        var off = others().Where(f => f.Items.Any(i => i.Id == id)).ToList();
+        return off.Count == 0 || BurstCooldowns.IsBurstBuff(id) || ownBuffs().Any(b => b.Id == id) || off.Any(f => f.IsOn && f.Items.Any(i => i.Id == id && i.IsOn));
+    }
+
     public string? NameOf(string id) => Find(id)?.Name;
 
     /// <summary>The skill, buff or summon with an id, as it is set up now; null if nothing is.</summary>
     public WatchedItem? Find(string id) =>
         own().FirstOrDefault(s => s.Id == id) is { } skill
             ? new WatchedItem(skill.Id, skill.Name, skill.Slot, Picture: skill.Picture?.ToImage())
-            : others().SelectMany(f => f.Items).FirstOrDefault(i => i.Id == id);
+            : ownBuffs().FirstOrDefault(b => b.Id == id) is { } buff
+            ? new WatchedItem(buff.Id, buff.Name, IsBuff: true, Picture: Elsewhere(id)?.Picture)
+            : Elsewhere(id);
+
+    private WatchedItem? Elsewhere(string id) => others().SelectMany(f => f.Items).FirstOrDefault(i => i.Id == id);
 }

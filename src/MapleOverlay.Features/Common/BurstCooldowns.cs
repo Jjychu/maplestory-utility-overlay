@@ -19,6 +19,11 @@ internal static class BurstCooldowns
     /// <summary>The same for the mini burst's. That buff also shows during a burst.</summary>
     public const string MiniBurstBuff = "skill-notifier-miniburst";
 
+    public static bool IsBurstBuff(string? id) => IsBuff(id, BurstBuff) || IsBuff(id, MiniBurstBuff);
+
+    /// <param name="buff"><see cref="BurstBuff"/> or <see cref="MiniBurstBuff"/>; the character's id follows, unless there was none.</param>
+    public static bool IsBuff(string? id, string buff) => id is not null && (id == buff || id.StartsWith(buff + "-", StringComparison.Ordinal));
+
     /// <summary>The numbers that are the burst's own use: 2 min, less what cooldown reduction takes off (about 25%).</summary>
     public static readonly (TimeSpan From, TimeSpan To) Burst = (TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(120));
 

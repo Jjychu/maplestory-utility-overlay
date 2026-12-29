@@ -6,7 +6,10 @@ namespace MapleOverlay.Core;
 /// <param name="Slot">The quickslot whose uses are published under <paramref name="Id"/> now; null if none is.</param>
 /// <param name="Picture">The picture the feature keeps of it, so another can show it; null without one or when it is a calibrated icon.</param>
 /// <param name="IsOn">False for one the player switched off: it isn't watched, only its name is known.</param>
-public sealed record WatchedItem(string Id, string Name, QuickslotSlot? Slot = null, bool IsOn = true, TemplateImageData? Picture = null);
+/// <param name="IsBuff">True for a buff or summon, which is known by its icon in the buff bar; false for a skill.</param>
+/// <param name="OffSlot">The quickslot of a skill that is switched off, so another feature can offer to watch it.</param>
+public sealed record WatchedItem(
+    string Id, string Name, QuickslotSlot? Slot = null, bool IsOn = true, TemplateImageData? Picture = null, bool IsBuff = false, QuickslotSlot? OffSlot = null);
 
 /// <summary>
 /// Implemented by a module that has skills, buffs or summons watched, so another module can name and picture them

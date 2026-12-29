@@ -8,8 +8,8 @@ using MapleOverlay.Features.Common;
 namespace MapleOverlay.Features.DamageGraph;
 
 /// <summary>
-/// The Damage Graph page: what it records, what the game needs for it, the list of recorded skills
-/// (<see cref="RecordedSkillsCard"/>), the last saved fight and the folder. Built in code, in the arrangement of the other feature pages. The graph's own options are in its window.
+/// The Damage Graph page: the last saved fight, what gets recorded (<see cref="RecordedListCard"/>) and, folded, what the
+/// game needs for it. Built in code, in the arrangement of the other feature pages. The graph's own options are in its window.
 /// </summary>
 public sealed class DamageGraphSettingsView : UserControl
 {
@@ -59,26 +59,35 @@ public sealed class DamageGraphSettingsView : UserControl
         title.FontSize = 16;
         page.Children.Add(title);
 
-        page.Children.Add(Card(
-            new SettingHeading("What it records"),
-            Paragraph("Each boss fight, and each training dummy run of 10 seconds or more: your damage, the boss's HP %, the skills "
-                + "you used, your buffs and the boss's bind, over time. Open graph shows them after the fight; it never opens by itself."),
-            new SettingHeading("In the game") { Margin = new Thickness(0, 10, 0, 0) },
-            Paragraph("Open Battle Analysis and start it before the fight, and keep its small panel in sight. MapleOverlay only reads "
-                + "it, it can't start it for you. If it stops when the boss changes phase, start it again: the damage is added up. While the panel is hidden or covered, the damage has a gap."),
-            Paragraph("The numbers are read only where the game draws its UI at a whole scale: 1280x720, or the Ideal UI size at higher resolutions.")));
-
-        page.Children.Add(new RecordedSkillsCard(_module, context));
-
         var open = new Button { Content = "Open folder", VerticalAlignment = VerticalAlignment.Center, ToolTip = "The saved fights, one file each" };
         open.Click += (_, _) => OpenFolder(_module.Folder);
+        _graph.SetResourceReference(StyleProperty, "Primary");
         _graph.Click += (_, _) => _module.OpenGraph();
         DockPanel.SetDock(open, Dock.Right);
         DockPanel.SetDock(_graph, Dock.Right);
-        var heading = new TextBlock { Text = "Last saved fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var heading = new TextBlock { Text = "Last fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _last.SetResourceReference(StyleProperty, "Muted");
         _failed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
         page.Children.Add(Card(new DockPanel { Children = { open, _graph, heading } }, _last, _failed));
+
+        page.Children.Add(new RecordedListCard(_module, context));
+
+        var setup = new Expander
+        {
+            Header = "Setting up the game",
+            Content = new StackPanel
+            {
+                Children =
+                {
+                    Paragraph("Open Battle Analysis and start it before the fight, and keep its small panel in sight. MapleOverlay only reads "
+                        + "it, it can't start it for you. If it stops when the boss changes phase, start it again: the damage is added up. While the panel is hidden or covered, the damage has a gap."),
+                    Paragraph("The numbers are read only where the game draws its UI at a whole scale: 1280x720, or the Ideal UI size at higher resolutions."),
+                    Paragraph("Each boss fight is saved, and each training dummy run of 10 seconds or more. The graph never opens by itself."),
+                },
+            },
+        };
+        setup.SetResourceReference(StyleProperty, "CardExpander");
+        page.Children.Add(setup);
         return page;
     }
 

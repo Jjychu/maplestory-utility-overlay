@@ -1,3 +1,5 @@
+using MapleOverlay.Features.Common;
+
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>What was read at one moment of a fight. A number that wasn't read is null.</summary>
@@ -15,7 +17,7 @@ internal sealed class FightGraph
         Hp = new BossPhases(fight.BossHp, fight.Seconds);
         var bars = BarRow.Find(fight);
         Bursts = BurstWindows.Find(fight, bars);
-        Bars = [.. bars.Where(b => !BurstWindows.IsBurstBuff(b.Id))];
+        Bars = [.. bars.Where(b => !BurstCooldowns.IsBurstBuff(b.Id))]; // those are the windows
         Uses = SkillUse.Find(fight);
         SkillIds = [.. Uses.Select(u => u.Id).Distinct().OrderBy(id => id.TrimEnd([.. "0123456789"]), StringComparer.Ordinal).ThenBy(id => id.Length).ThenBy(id => id, StringComparer.Ordinal)];
         NoDamage = StillTimes.Find(Total);

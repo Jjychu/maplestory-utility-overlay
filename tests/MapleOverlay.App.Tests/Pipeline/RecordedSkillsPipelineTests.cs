@@ -63,6 +63,27 @@ public sealed class RecordedSkillsPipelineTests : IDisposable
         new CalibrationProfileStore(_root), () => "default", () => new QuickslotBarSetup(QuickslotAlignment.Left, 15),
         _watches.Quickslots, charges: _watches.Charges).Load(new PixelSize(1280, 720));
 
+    [Fact]
+    public void A_recorded_buffs_icon_is_looked_for_as_its_own_feature_would_and_only_while_the_module_is_on()
+    {
+        var count = _charges.AddBuff()!;
+        _off.Add(_charges.Id);
+        var own = _graph.AddBuff()!;
+        Assert.True(_watches.Countdowns().Owned(own.Id)); // so it isn't looked for once it is deleted
+        Assert.Equal([own.Id], _watches.Countdowns().Watched);
+        Assert.DoesNotContain(_watches.Charges(), c => c.Id == count.Id);
+
+        _graph.Record(new WatchedItem(count.Id, "Stacks", IsBuff: true));
+        _graph.Record(new WatchedItem("fatal", "Fatal", IsBuff: true)); // always found as it is
+        Assert.Contains(new ChargeWatch(count.Id, null), _watches.Charges());
+        Assert.Equal([own.Id], _watches.Countdowns().Watched);
+        _off.Remove(_charges.Id);
+        Assert.Single(_watches.Charges(), c => c.Id == count.Id);
+
+        _off.Add(_graph.Id);
+        Assert.Empty(_watches.Countdowns().Watched);
+    }
+
     private string AddNotified(QuickslotSlot slot)
     {
         var skill = _skills.Settings.AddSkill("Ultimate")!;

@@ -61,7 +61,7 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 
 **A3. Comparing bursts:** folded under the chart; damage of the bursts laid over each other from their first second, also with bursts of other fights.
 
-**B. The settings page**
+**B. The settings page** *(built 2026-12-29, before A3; "Saved fights" comes with C, until then "Open folder")*
 - The last fight on top, with "Open graph" and "Saved fights". Then one list, "What gets recorded", in two parts: skills, and buffs and summons, with "+ Skill" and "+ Buff or summon".
 - What another feature records is in the list with its name on it ("From Skill Notifier"). What is switched off there is greyed out, "Off in Skill Notifier, not recorded", with a **Record** button that adds it to this list with the same slot or icon, name and picture.
 - "+ Buff or summon" adds a row whose icon is boxed in calibration. It is only recorded and never alerts.

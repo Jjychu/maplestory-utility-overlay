@@ -56,7 +56,7 @@ public sealed class FatalModule : IFeatureModule, ILayoutPreview, IWatchedItems
 
     public string DisplayName => "Fatal Tracker";
 
-    public IReadOnlyList<WatchedItem> WatchedItems { get; } = [new WatchedItem(FatalIconId, "Fatal")];
+    public IReadOnlyList<WatchedItem> WatchedItems { get; } = [new WatchedItem(FatalIconId, "Fatal", IsBuff: true)];
 
     public CalibrationRequirements CalibrationRequirements => Requirements;
 

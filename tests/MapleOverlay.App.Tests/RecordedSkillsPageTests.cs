@@ -15,7 +15,7 @@ using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
 
-/// <summary>The "Recorded skills" card on the Damage Graph page, with the app's theme.</summary>
+/// <summary>"What gets recorded" on the Damage Graph page, with the app's theme.</summary>
 public class RecordedSkillsPageTests
 {
     private readonly Context _context = new();
@@ -69,13 +69,13 @@ public class RecordedSkillsPageTests
     public void Skills_are_picked_on_the_bar_moved_renamed_marked_and_deleted() => StaThread.Run(() =>
     {
         Show();
-        Assert.Contains("None yet.", Texts());
+        Assert.Contains("No skills yet.", Texts());
 
         _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(0, 2), Picture(200, 90, 40)), new PickedSlot(new QuickslotSlot(1, 5), null)];
-        Click("+ Add skill");
+        Click("+ Skill");
         Assert.Equal(["Skill 1", "Skill 2"], _module.Skills.Select(s => s.Name));
         Assert.Contains("Row 1 • Slot 3", Texts());
-        Assert.DoesNotContain("None yet.", Texts());
+        Assert.DoesNotContain("No skills yet.", Texts());
         Assert.True(_context.Bar.Asked!.Multiple);
 
         _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 0), null)];
@@ -110,7 +110,7 @@ public class RecordedSkillsPageTests
     {
         _context.Bar.IsSetUp = false;
         Show();
-        Click("+ Add skill");
+        Click("+ Skill");
         Assert.Equal(1, _context.Bar.Setups);
         Assert.Null(_context.Bar.Asked);
     });
@@ -131,16 +131,23 @@ public class RecordedSkillsPageTests
         [
             new WatchedFeature("Skill Notifier", true,
                 [new WatchedItem("skill-notifier-1", "Orbit", new QuickslotSlot(1, 5)), new WatchedItem("skill-notifier-burst", "Burst", new QuickslotSlot(0, 0)),
-                new WatchedItem("skill-notifier-2", "Switched off", null, IsOn: false)]),
-            new WatchedFeature("Summon Notifier", true, [new WatchedItem("summon-1", "Gene Iframe"), new WatchedItem("summon-janus", "Janus")]),
-            new WatchedFeature("Charge Tracker", false, [new WatchedItem("charge-1", "Stacks")]),
+                new WatchedItem("skill-notifier-2", "Switched off", null, IsOn: false, OffSlot: new QuickslotSlot(0, 7), Picture: Picture(90, 90, 220))]),
+            new WatchedFeature("Summon Notifier", true, [new WatchedItem("summon-1", "Gene Iframe", IsBuff: true), new WatchedItem("summon-janus", "Janus", IsBuff: true, IsOn: false)]),
+            new WatchedFeature("Charge Tracker", false, [new WatchedItem("charge-1", "Stacks", IsBuff: true)]),
         ];
+        _module.AddBuff();
+        var boxed = _module.AddBuff()!;
+        _module.RenameBuff(boxed, "Holy Symbol");
+        _context.Images.Set(boxed.Id, Picture(230, 200, 60));
+        _context.Images.Set("summon-1", Picture(120, 200, 230));
         Show(name: "damage-graph-page");
 
         var texts = Texts();
-        Assert.Contains("Skill Notifier: Orbit, Burst", texts);
-        Assert.Contains("Summon Notifier: Gene Iframe, Janus", texts);
-        Assert.DoesNotContain(texts, t => t.Contains("Stacks"));
+        Assert.Contains("From Skill Notifier", texts);
+        Assert.Contains("From Summon Notifier", texts);
+        Assert.Contains("Off in Skill Notifier, not recorded", texts);
+        Assert.Contains("Off in Charge Tracker, not recorded", texts);
+        Assert.Contains("Its icon isn't boxed yet, so it isn't recorded", texts);
         Assert.Contains("Also in Skill Notifier, recorded once", texts);
 
         Show(450, "damage-graph-page-narrow");
@@ -151,6 +158,25 @@ public class RecordedSkillsPageTests
             var bounds = e.TransformToAncestor(_host!).TransformBounds(new Rect(e.RenderSize));
             Assert.True(bounds.Left >= 0 && bounds.Right <= 450.5, $"{e} ends at {bounds.Right}");
         });
+    });
+
+    [Fact]
+    public void What_is_off_elsewhere_is_taken_with_Record_and_a_new_buff_is_boxed_in_calibration() => StaThread.Run(() =>
+    {
+        _context.OtherFeatures =
+        [
+            new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-2", "Orbit", null, IsOn: false, OffSlot: new QuickslotSlot(0, 7))]),
+            new WatchedFeature("Summon Notifier", true, [new WatchedItem("summon-janus", "Janus", IsBuff: true, IsOn: false)]),
+        ];
+        Show();
+        Click("Record Orbit");
+        Click("Record Janus");
+        _view!.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+        Assert.Equal(("Orbit", new QuickslotSlot(0, 7)), (_module.Skills[0].Name, _module.Skills[0].Slot!.Value));
+        Assert.Equal("summon-janus", Assert.Single(_module.Buffs).Id);
+
+        Click("+ Buff or summon");
+        Assert.Equal((_module.Buffs[1].Id, false), _context.App.Boxed);
     });
 
     /// <summary>A made-up icon: a disc on a dark ground.</summary>
@@ -219,6 +245,10 @@ public class RecordedSkillsPageTests
 
         public bool Confirm(string title, string question, string action) => Answer;
 
+        public (string Id, bool Redraw)? Boxed { get; private set; }
+
+        public void Calibrate(string stepId, bool redraw) => Boxed = (stepId, redraw);
+
         public void EditLayout()
         {
         }
@@ -238,7 +268,9 @@ public class RecordedSkillsPageTests
 
         public IAlertServices Alerts { get; } = new FakeAlertServices();
 
-        public ITemplateImages TemplateImages { get; } = new FakeTemplateImages();
+        public FakeTemplateImages Images { get; } = new();
+
+        public ITemplateImages TemplateImages => Images;
 
         public Bar Bar { get; } = new();
 
