@@ -50,7 +50,7 @@
             <Border Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}" BorderThickness="1"
                     CornerRadius="10" Padding="14,10">
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
+                    <DockPanel Margin="0,0,0,4">
                         <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding Enabled}"
                                   VerticalAlignment="Center" Margin="10,0,0,0"
                                   ToolTip="Warnings for this summon on or off. Its settings are kept." />
@@ -77,7 +77,7 @@
                     </DockPanel>
 
                     <!-- The sections: a list on the left, the open one's settings on the right. -->
-                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0">
                         <Grid x:Name="AlertGrid">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />

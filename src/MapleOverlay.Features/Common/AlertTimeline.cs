@@ -19,15 +19,18 @@ namespace MapleOverlay.Features.Common;
 /// </summary>
 public sealed class AlertTimeline : FrameworkElement
 {
-    internal const double DotSize = 24;
-    private const double IconHeight = 18;
+    internal const double DotSize = 22;
+    private const double IconHeight = 13;
     private const double Spacing = DotSize + 2;
-    private const double Pad = 16;
-    private const double DotTop = IconHeight + 2;
+    private const double Pad = 14;
+    private const double DotTop = IconHeight;
     private const double LineY = DotTop + (DotSize / 2);
-    private const double SoundTop = DotTop + DotSize + 2;
-    private const double LabelTop = SoundTop + IconHeight + 1;
-    private const double FullHeight = LabelTop + 16;
+    private const double SoundTop = DotTop + DotSize;
+    private const double LabelHeight = 13;
+
+    // The end labels sit beside the line where the line keeps at least this much width, under the icons where it doesn't.
+    private const double NarrowestBesideLabels = 300;
+
     private const double DragThreshold = 3;
     private const int Soon = 10;
 
@@ -65,7 +68,31 @@ public sealed class AlertTimeline : FrameworkElement
     // Without the icons everything moves up by the banner icon's room.
     private double Lift => DotsOnly ? IconHeight : 0;
 
-    private double CanvasHeight => DotsOnly ? FullHeight - (2 * IconHeight) - 1 : FullHeight;
+    private double _leftPad = Pad;
+    private double _rightPad = Pad;
+    private bool _labelsBeside;
+
+    // The height of the line with its dots and icons, without the labels.
+    private double Strip => DotsOnly ? DotSize + 2 : SoundTop + IconHeight;
+
+    private double CanvasHeight => _labelsBeside ? Strip : Strip + LabelHeight - (DotsOnly ? 0 : 1);
+
+    // Times after the end have "0" under the line, so their labels stay there too.
+    private void Fit(double width)
+    {
+        var left = TextWidth(_leftText);
+        var right = TextWidth(_rightText);
+        _labelsBeside = _min >= 0 && width - left - right - (2 * (Pad + 4)) >= NarrowestBesideLabels;
+        _leftPad = _labelsBeside ? left + Pad + 4 : Pad;
+        _rightPad = _labelsBeside ? right + Pad + 4 : Pad;
+    }
+
+    private static double TextWidth(string text)
+    {
+        var block = new TextBlock { Text = text, FontSize = 11 };
+        block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return block.DesiredSize.Width;
+    }
 
     /// <param name="min">The latest time (the right end); below 0 for times after the end.</param>
     /// <param name="max">The earliest (the left end).</param>
@@ -135,6 +162,7 @@ public sealed class AlertTimeline : FrameworkElement
     protected override Size MeasureOverride(Size availableSize)
     {
         var width = double.IsInfinity(availableSize.Width) ? 300 : availableSize.Width;
+        Fit(width);
         _canvas.Height = CanvasHeight;
         _canvas.Measure(new Size(width, CanvasHeight));
         return new Size(0, CanvasHeight);
@@ -217,11 +245,11 @@ public sealed class AlertTimeline : FrameworkElement
         ];
     }
 
-    private double Track => Math.Max(1, _canvas.ActualWidth - (2 * Pad));
+    private double Track => Math.Max(1, _canvas.ActualWidth - _leftPad - _rightPad);
 
     internal double XOf(double time)
     {
-        var x = Pad;
+        var x = _leftPad;
         foreach (var (from, to, share) in Stretches())
         {
             if (share <= 0)
@@ -239,7 +267,7 @@ public sealed class AlertTimeline : FrameworkElement
 
     internal int TimeAt(double x)
     {
-        var start = Pad;
+        var start = _leftPad;
         foreach (var (from, to, share) in Stretches())
         {
             var width = share * Track;
@@ -262,7 +290,7 @@ public sealed class AlertTimeline : FrameworkElement
         }
         for (var i = x.Length - 1; i >= 0; i--)
         {
-            var most = i == x.Length - 1 ? Pad + Track : x[i + 1] - Spacing;
+            var most = i == x.Length - 1 ? _leftPad + Track : x[i + 1] - Spacing;
             x[i] = Math.Min(x[i], most);
         }
         return _times.Zip(x).ToDictionary(p => p.First, p => p.Second);
@@ -277,7 +305,8 @@ public sealed class AlertTimeline : FrameworkElement
         {
             return;
         }
-        Line(Pad, Pad + Track, 2, "Theme.Control");
+        Fit(_canvas.ActualWidth);
+        Line(_leftPad, _leftPad + Track, 2, "Theme.Control");
         if (Countdown > 0)
         {
             var from = XOf(Math.Min(Countdown, _max));
@@ -294,11 +323,19 @@ public sealed class AlertTimeline : FrameworkElement
                 }
             }
         }
-        Label(_leftText, Pad, HorizontalAlignment.Left);
-        Label(_rightText, Pad + Track, HorizontalAlignment.Right);
+        if (_labelsBeside)
+        {
+            Label(_leftText, 4, HorizontalAlignment.Left, LineY - Lift - 8);
+            Label(_rightText, _canvas.ActualWidth - 4, HorizontalAlignment.Right, LineY - Lift - 8);
+        }
+        else
+        {
+            Label(_leftText, _leftPad, HorizontalAlignment.Left, Strip - 1);
+            Label(_rightText, _leftPad + Track, HorizontalAlignment.Right, Strip - 1);
+        }
         if (_min < 0)
         {
-            Label("0", XOf(0), HorizontalAlignment.Center);
+            Label("0", XOf(0), HorizontalAlignment.Center, Strip - 1);
         }
         foreach (var (time, x) in Places())
         {
@@ -321,7 +358,7 @@ public sealed class AlertTimeline : FrameworkElement
         _canvas.Children.Add(element);
     }
 
-    private void Label(string text, double x, HorizontalAlignment align)
+    private void Label(string text, double x, HorizontalAlignment align, double top)
     {
         var label = new TextBlock { Text = text, FontSize = 11, IsHitTestVisible = false };
         label.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
@@ -332,7 +369,7 @@ public sealed class AlertTimeline : FrameworkElement
             HorizontalAlignment.Left => x - 4,
             HorizontalAlignment.Right => x - width + 4,
             _ => x - (width / 2),
-        }, DotsOnly ? DotTop + DotSize + 2 - Lift : LabelTop);
+        }, top);
     }
 
     private string Name(int time) => time == Fixed ? "the end" : $"{time.ToString(CultureInfo.InvariantCulture)} s";
@@ -409,7 +446,7 @@ public sealed class AlertTimeline : FrameworkElement
 
     private static Button Icon(string name, string glyph, bool on, string tip, Action toggle)
     {
-        var picture = new TextBlock { Text = glyph, FontFamily = Icons, FontSize = 12, Opacity = on ? 1 : 0.3 };
+        var picture = new TextBlock { Text = glyph, FontFamily = Icons, FontSize = 11, Opacity = on ? 1 : 0.3 };
         picture.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Text");
         var button = new Button
         {

@@ -381,7 +381,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Line" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" Padding="0,6,0,4">
+                    <Border x:Name="Line" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent" Padding="0,3,0,4">
                         <ContentPresenter>
                             <ContentPresenter.Resources>
                                 <Style TargetType="TextBlock">

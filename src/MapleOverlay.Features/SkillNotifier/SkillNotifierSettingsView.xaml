@@ -48,7 +48,7 @@
             <Border Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}" BorderThickness="1"
                     CornerRadius="10" Padding="14,10">
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
+                    <DockPanel Margin="0,0,0,4">
                         <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding Enabled}"
                                   VerticalAlignment="Center" Margin="10,0,0,0"
                                   ToolTip="Alerts for this skill on or off. Its settings are kept." />
@@ -99,8 +99,8 @@
                                 Background="{DynamicResource Theme.Bg}">
                             <Image Source="{Binding ShownIcon, Converter={StaticResource Icon}}" />
                         </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
+                        <!-- One line: name, pencil and where the skill is. -->
+                        <WrapPanel VerticalAlignment="Center">
                                 <Grid MaxWidth="170" HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <TextBlock x:Name="NameText" Text="{Binding Name}" FontWeight="SemiBold"
                                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -110,8 +110,7 @@
                                 </Grid>
                                 <Button x:Name="RenameButton" Content="✎" Style="{DynamicResource Plain}" Margin="6,0,0,0" ToolTip="Rename"
                                         Click="OnRenameClick" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap">
+                            <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,8,0">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{DynamicResource Theme.Warn}" />
@@ -123,14 +122,14 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                        </StackPanel>
+                        </WrapPanel>
                     </DockPanel>
 
                     <!-- A slot with two looks: both listed here (filled in by code). -->
-                    <StackPanel x:Name="LooksRow" Margin="0,0,0,8" Visibility="Collapsed" />
+                    <StackPanel x:Name="LooksRow" Margin="0,0,0,4" Visibility="Collapsed" />
 
                     <!-- The four alerts: a list on the left, the open one's settings on the right. -->
-                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0">
                         <Grid x:Name="AlertGrid">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />

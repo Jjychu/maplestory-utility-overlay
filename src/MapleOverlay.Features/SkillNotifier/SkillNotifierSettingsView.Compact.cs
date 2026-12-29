@@ -140,7 +140,7 @@ public partial class SkillNotifierSettingsView
             if (Ancestors(nameText).OfType<DockPanel>().FirstOrDefault() is { } head
                 && head.Children.OfType<Border>().FirstOrDefault(b => b is { Width: 30, Height: 30 }) is { } picture)
             {
-                picture.Width = picture.Height = 48;
+                picture.Width = picture.Height = 36;
                 picture.Margin = new Thickness(0, 0, 12, 0);
             }
         }

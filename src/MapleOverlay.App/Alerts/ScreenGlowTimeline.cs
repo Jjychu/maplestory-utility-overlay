@@ -22,9 +22,10 @@ namespace MapleOverlay.App.Alerts;
 /// </summary>
 internal sealed class ScreenGlowTimeline : FrameworkElement
 {
-    internal const double Row = 20;
+    internal const double Row = 16;
+    private const double Bar = 10; // drawn in the middle of its row
     private const int Rows = 3;
-    internal const double Gap = 3;
+    internal const double Gap = 2;
     private const double Caption = 14;
     private const int Shades = 5;
     private const int MostBlocks = 64;
@@ -120,7 +121,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         for (var row = 0; row < Rows; row++)
         {
             var y = row * (Row + Gap);
-            dc.DrawRectangle(track, null, new Rect(0, y, width, Row));
+            dc.DrawRectangle(track, null, new Rect(0, y + (Row - Bar) / 2, width, Bar));
             if (layers[row] is not { } layer || total <= 0)
             {
                 continue;
@@ -135,7 +136,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
                 if (blocks[i] > 0)
                 {
                     var brush = new SolidColorBrush(Color.FromArgb((byte)Math.Round(blocks[i] * 255), colour.R, colour.G, colour.B));
-                    dc.DrawRectangle(brush, null, new Rect(x + i * step, y, Math.Max(1, step - 1), Row));
+                    dc.DrawRectangle(brush, null, new Rect(x + i * step, y + (Row - Bar) / 2, Math.Max(1, step - 1), Bar));
                 }
             }
         }
