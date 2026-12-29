@@ -41,11 +41,13 @@ public sealed class RecordedSkillsPipelineTests : IDisposable
         _graph = new DamageGraphModule(_fights, () => new NoTicker());
         IFeatureModule[] modules = [_skills, _charges, _graph];
         _watches = new ModuleWatches(modules, id => !_off.Contains(id));
+        var bar = new FakeQuickslots();
+        bar.SetUp(15);
         foreach (var module in modules)
         {
             module.Initialize(new ModuleContext(
                 _bus, new FakeClock(), new InMemorySettingsSection(module.Id), _alerts, new FakeTemplateImages(),
-                otherFeatures: () => _watches.Features(module.Id)));
+                bar, otherFeatures: () => _watches.Features(module.Id)));
         }
     }
 

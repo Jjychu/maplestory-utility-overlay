@@ -1,6 +1,6 @@
 # Post-fight damage graph
 
-Step 1 is built ([build notes](damage-graph-build.md)); step 2 is designed below. Written 2026-12-28 from a design thread with the maintainer. Reading the game's Battle Analysis (BA) total was tested first with a throwaway script outside the repo, and passed (see "What was tested").
+Step 1 is built ([build notes](damage-graph-build.md)); step 2 is designed below, and its part "What gets recorded" is built (2026-12-29). Written 2026-12-28 from a design thread with the maintainer. Reading the game's Battle Analysis (BA) total was tested first with a throwaway script outside the repo, and passed (see "What was tested").
 
 - **Goal:** after a boss fight, show what happened in it: the player's own damage per second and the boss's HP % over time, with the burst, mini burst and bind windows shaded and a mark where each watched skill was used. It answers "where did my damage come from, and what did I waste" without a video.
 - **Approach:**

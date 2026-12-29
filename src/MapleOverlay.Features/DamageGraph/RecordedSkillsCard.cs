@@ -124,6 +124,7 @@ internal sealed class RecordedSkillsCard : Border
             if (_context?.Actions.Confirm("Delete", $"Stop recording \"{skill.Name}\"? Saved fights keep it.", "Delete") == true)
             {
                 _module.RemoveSkill(skill);
+                Refresh();
             }
         };
         var charges = new CheckBox

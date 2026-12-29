@@ -29,6 +29,7 @@ public class RecordedSkillsPageTests
     {
         if (_view is null)
         {
+            _ = Application.Current; // the theme's address needs it (see Gotchas in decisions.md)
             _view = new DamageGraphSettingsView(_module, _context);
             _host = new Grid { UseLayoutRounding = true };
             _host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
