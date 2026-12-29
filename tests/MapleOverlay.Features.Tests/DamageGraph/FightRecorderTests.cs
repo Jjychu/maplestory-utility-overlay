@@ -483,7 +483,7 @@ public class FightRecorderTests
 
     private void Number(double at, string id, double left) => _recorder.On(new CooldownRead(id, S(left), S(at)));
 
-    /// <summary>A boss fight from 10 s to 100 s with these events in it; returns its skill marks.</summary>
+    /// <summary>A boss fight from 10 s to 100 s with these events in it; returns its skill uses.</summary>
     private IEnumerable<(double, string?)> MarksOf(Action events)
     {
         BossStarts(10);
@@ -491,7 +491,7 @@ public class FightRecorderTests
         events();
         Hp(100, 1);
         BossEnds(115);
-        return Assert.Single(_saved).Marks.Select(m => (m.Seconds, m.Id));
+        return Assert.Single(_saved).Marks.Where(m => m.Type == FightMarkTypes.SkillUsed).Select(m => (m.Seconds, m.Id));
     }
 
     [Theory]
@@ -694,5 +694,63 @@ public class FightRecorderTests
         recorder.On(new BossFightEnded(S(55)));
 
         Assert.Equal([new FightMark(4, "skill-used", "b")], Assert.Single(_saved).Marks);
+    }
+
+    [Fact]
+    public void When_a_skill_came_ready_is_kept_after_the_use_the_flash_told_of()
+    {
+        BossStarts(10);
+        Hp(10, 100);
+        Ready(12, "a");
+        Used(15, "a");
+        Ready(20, "a");
+        Ready(21, "a", skipped: true); // up already: used and reset
+        Hp(40, 1);
+        BossEnds(55);
+
+        Assert.Equal(
+            [
+                new FightMark(2, "skill-ready", "a"), new FightMark(5, "skill-used", "a"), new FightMark(10, "skill-ready", "a"),
+                new FightMark(11, "skill-used", "a"), new FightMark(11, "skill-ready", "a"),
+            ],
+            Assert.Single(_saved).Marks);
+    }
+
+    [Fact]
+    public void A_skill_only_seen_ready_has_no_moment_it_came_ready()
+    {
+        BossStarts(10);
+        Hp(10, 100);
+        _recorder.On(new SkillSeenReady("a", S(12)));
+        Ready(13, "b", missed: true);
+        Restarted(14, 15, "c");
+        Hp(40, 1);
+        BossEnds(55);
+
+        Assert.Equal([new FightMark(5, "skill-used", "c")], Assert.Single(_saved).Marks);
+    }
+
+    [Fact]
+    public void Slots_out_of_sight_are_marked_once_until_something_else_is()
+    {
+        void Unseen(double at)
+        {
+            _clock.AdvanceSeconds(at - _clock.Now.TotalSeconds);
+            _recorder.QuickslotsUnseen();
+        }
+
+        BossStarts(10);
+        Hp(10, 100);
+        Unseen(12);
+        Unseen(13); // detection paused right after the bar went
+        Used(15, "a");
+        Unseen(20);
+        Unseen(30);
+        Hp(40, 1);
+        BossEnds(55);
+
+        Assert.Equal(
+            [new FightMark(2, "skills-unseen", null), new FightMark(5, "skill-used", "a"), new FightMark(10, "skills-unseen", null)],
+            Assert.Single(_saved).Marks);
     }
 }

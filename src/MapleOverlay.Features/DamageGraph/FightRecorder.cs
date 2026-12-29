@@ -227,12 +227,20 @@ public sealed class FightRecorder(
         MarkUse(evt.Timestamp, evt.SkillId);
     }
 
+    /// <summary>
+    /// Also kept as the moment the skill came ready, after the use it tells of; not where it was only seen ready
+    /// (<see cref="SkillReady.Missed"/>), as that moment isn't known.
+    /// </summary>
     public void On(SkillReady evt)
     {
         ArgumentNullException.ThrowIfNull(evt);
         if (!_up.Add(evt.SkillId) && !evt.Missed)
         {
             MarkUse(evt.Timestamp, evt.SkillId);
+        }
+        if (!evt.Missed && countsUse?.Invoke(evt.SkillId) != false)
+        {
+            Mark(evt.Timestamp, FightMarkTypes.SkillReady, evt.SkillId);
         }
     }
 
@@ -265,7 +273,14 @@ public sealed class FightRecorder(
     }
 
     /// <summary>The bar went or detection paused: a skill may be used unseen, so none is known to be ready.</summary>
-    public void QuickslotsUnseen() => _up.Clear();
+    public void QuickslotsUnseen()
+    {
+        _up.Clear();
+        if (_recent is not [.., { Type: FightMarkTypes.SkillsUnseen }]) // once until something else is marked
+        {
+            Mark(_clock.Now, FightMarkTypes.SkillsUnseen, null);
+        }
+    }
 
     public void On(CooldownRead evt)
     {

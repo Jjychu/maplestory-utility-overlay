@@ -128,22 +128,35 @@ public sealed class FightFileStore(string folder, Action<string>? recycle = null
         }
     }
 
-    public void Rename(string name, string? title) => Set(name, "title", title);
+    public void Rename(string name, string? title) => Set(name, ("title", Word(title)));
 
-    public void SetNotes(string name, string? notes) => Set(name, "notes", notes);
+    public void SetNotes(string name, string? notes) => Set(name, ("notes", Word(notes)));
 
-    public void SetGroup(string name, string? group) => Set(name, "group", group);
+    public void SetGroup(string name, string? group) => Set(name, ("group", Word(group)));
 
-    // Only the one word is touched: whatever else the file holds stays as it was written.
-    private void Set(string name, string field, string? text)
+    public void SetBoss(string name, string? boss) => Set(name, ("boss", Word(boss)));
+
+    public void SetRecording(string name, string? path, double? start)
+    {
+        var video = Word(path);
+        Set(name, ("recording", video), ("recordingStart", video is not null && start is { } at ? JsonValue.Create(at) : null));
+    }
+
+    private static JsonNode? Word(string? text) => string.IsNullOrWhiteSpace(text) ? null : JsonValue.Create(text.Trim());
+
+    // Only these fields are touched, a null one taken out: whatever else the file holds stays as it was written.
+    private void Set(string name, params (string Field, JsonNode? Value)[] fields)
     {
         ArgumentNullException.ThrowIfNull(name);
         var path = PathOf(name, ".json");
         var file = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
-        file.Remove(field);
-        if (!string.IsNullOrWhiteSpace(text))
+        foreach (var (field, value) in fields)
         {
-            file[field] = text.Trim();
+            file.Remove(field);
+            if (value is not null)
+            {
+                file[field] = value;
+            }
         }
         Write(path, JsonSerializer.SerializeToUtf8Bytes(file, Options), replace: true);
     }

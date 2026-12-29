@@ -192,6 +192,8 @@ internal sealed class CharacterStore
 
         public string Name => store.Active.Name;
 
+        public string? NameOf(string id) => store.Characters.FirstOrDefault(c => c.Id == id)?.Name;
+
         public ISettingsSection Settings => store.SectionOf(store.Active.Id, moduleId);
 
         public event EventHandler? Changed
