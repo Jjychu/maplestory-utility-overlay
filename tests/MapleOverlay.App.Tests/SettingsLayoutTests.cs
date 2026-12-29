@@ -198,7 +198,7 @@ public class SettingsLayoutTests
     }
 
     [Fact]
-    public void Summon_notifier_page_hints_that_buffs_work_too()
+    public void Summon_notifier_add_button_says_buffs_work_too()
     {
         StaThread.Run(() =>
         {
@@ -206,7 +206,6 @@ public class SettingsLayoutTests
             view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
             view.Arrange(new Rect(view.DesiredSize));
             view.UpdateLayout();
-            Assert.Contains("any buff", ((TextBlock)Find(view, "BuffHint")).Text);
             Assert.Contains("any other buff", (string)((Button)Find(view, "AddButton")).ToolTip);
         });
     }
@@ -263,7 +262,7 @@ public class SettingsLayoutTests
             view.Measure(new Size(smallest, double.PositiveInfinity));
             view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
             view.UpdateLayout();
-            ((Button)Find(view, "DefaultsButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            ((Button)view.FindName("DefaultsButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             for (var i = 0; i < 2; i++)
             {
                 Expand(view);

@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
-using MapleOverlay.App.Theme;
 using MapleOverlay.Features.Common;
 using MapleOverlay.Core.Alerts;
 using Button = System.Windows.Controls.Button;
@@ -70,9 +69,9 @@ internal sealed class SoundOptionsView : DockPanel
         SetDock(play, Dock.Right);
         Children.Add(play);
 
-        // Compact: a slider beside the volume's number.
+        // A slider beside the volume's number.
         var box = VolumeBox();
-        FrameworkElement volume = AppTheme.IsCompact ? new SliderBox(box) { Width = 160, Margin = new Thickness(8, 0, 0, 0) } : box;
+        FrameworkElement volume = new SliderBox(box) { Width = 160, Margin = new Thickness(8, 0, 0, 0) };
         SetDock(volume, Dock.Right);
         Children.Add(volume);
 
@@ -257,6 +256,7 @@ internal sealed class ColorOptionsView : DockPanel
         SetDock(caption, Dock.Left);
         Children.Add(caption);
         var swatches = _swatches;
+        swatches.HorizontalAlignment = System.Windows.HorizontalAlignment.Right; // as every setting's control
         Children.Add(swatches);
         foreach (var color in presets ?? PresetColors)
         {

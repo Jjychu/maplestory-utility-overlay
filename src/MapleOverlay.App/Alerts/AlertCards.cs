@@ -254,19 +254,7 @@ internal sealed class BannerSettingsCard : AlertCard
         {
             PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
         };
-        if (AppTheme.IsCompact)
-        {
-            children.Add(CompactColumns(skill));
-        }
-        else
-        {
-            children.Add(PlacementAndTime());
-            children.Add(Beside("Several banners", CombineBox));
-            if (skill)
-            {
-                children.Add(Beside("Same skill again", RepeatBox));
-            }
-        }
+        children.Add(Columns(skill));
         // Reset at the right, the test buttons before it.
         Reset.Margin = new Thickness(0, 6, 0, 0); // level with the test buttons
         DockPanel.SetDock(Reset, Dock.Right);
@@ -284,8 +272,8 @@ internal sealed class BannerSettingsCard : AlertCard
         Reload();
     }
 
-    /// <summary>The Compact style: where and how long on the left, what several banners do on the right.</summary>
-    private Grid CompactColumns(bool skill)
+    /// <summary>Where and how long on the left, what several banners do on the right.</summary>
+    private Grid Columns(bool skill)
     {
         BannerSeconds.Label = "Time";
         System.Windows.Automation.AutomationProperties.SetName(BannerSeconds, "Time");
@@ -319,39 +307,6 @@ internal sealed class BannerSettingsCard : AlertCard
         columns.Children.Add(where);
         columns.Children.Add(several);
         return columns;
-    }
-
-    /// <summary>"Position [spot] [Edit]  Time [s]" on one line, which wraps where the window is too narrow.</summary>
-    private WrapPanel PlacementAndTime()
-    {
-        BannerSeconds.Label = "Time";
-        System.Windows.Automation.AutomationProperties.SetName(BannerSeconds, "Time");
-        System.Windows.Automation.AutomationProperties.SetName(Placement, "Position");
-        static TextBlock Name(string text) => new() { Text = text, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        return new WrapPanel
-        {
-            Children =
-            {
-                new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3), Children = { Name("Position"), Placement } },
-                Edit,
-                new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3), Children = { Name("Time"), BannerSeconds } },
-            },
-        };
-    }
-
-    /// <summary>A label beside its dropdown; above it where the card is too narrow to read both.</summary>
-    private static DockPanel Beside(string label, ComboBox box)
-    {
-        System.Windows.Automation.AutomationProperties.SetName(box, label);
-        var text = new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { text, box } };
-        row.SizeChanged += (_, e) =>
-        {
-            var above = e.NewSize.Width < 340;
-            DockPanel.SetDock(text, above ? Dock.Top : Dock.Left);
-            text.HorizontalAlignment = above ? System.Windows.HorizontalAlignment.Left : System.Windows.HorizontalAlignment.Stretch;
-        };
-        return row;
     }
 
     private static string TestTextFor(BannerKind kind) => kind switch

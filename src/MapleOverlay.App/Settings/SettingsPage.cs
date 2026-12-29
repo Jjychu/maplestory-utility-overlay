@@ -35,9 +35,6 @@ internal sealed record SettingsPage(string Title, object Content) : INotifyPrope
 
     public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
 
-    /// <summary>The page's picture in the Compact rail.</summary>
-    public string Glyph => PageIcons.For(Title);
-
     /// <summary>The on/off switch beside a feature; null for pages without one.</summary>
     public PageSwitch? Switch { get; init; }
 

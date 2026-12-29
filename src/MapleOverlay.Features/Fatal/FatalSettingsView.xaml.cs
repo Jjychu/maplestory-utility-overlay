@@ -59,10 +59,7 @@ public partial class FatalSettingsView : UserControl
             }
         };
         _timeline.CanRemove = _ => _timeline.Times.Count > 1; // the last one stays: the switch is how the sound is turned off
-        if (_context?.Actions.CompactLayout == true)
-        {
-            ApplyCompactPage();
-        }
+        ArrangePage();
 
         DataContextChanged += (_, e) =>
         {
@@ -103,9 +100,9 @@ public partial class FatalSettingsView : UserControl
         Refresh();
     }
 
-    // The Compact style, laid out as the Skill Notifier's page: headed rows with the preview centred beside them, and
+    // Laid out as the Skill Notifier's page: headed rows with the preview centred beside them, and
     // the sound's box to the left of its name.
-    private void ApplyCompactPage()
+    private void ArrangePage()
     {
         var page = (FrameworkElement)Content;
         page.MaxWidth = 760;
@@ -125,8 +122,8 @@ public partial class FatalSettingsView : UserControl
         icon.Children.Clear();
 
         var size = new DockPanel();
-        DockPanel.SetDock(ResetDigitsButton, Dock.Right);
-        size.Children.Add(ResetDigitsButton);
+        ResetDigitsButton.Margin = new Thickness(0, 0, 8, 0);
+        size.Children.Add(ResetDigitsButton); // left of the slider, so the number ends where the other controls do
         size.Children.Add(new SliderBox(DigitSize));
         var sizeRow = new SettingRow("Digit size", size);
         size.HorizontalAlignment = HorizontalAlignment.Stretch;

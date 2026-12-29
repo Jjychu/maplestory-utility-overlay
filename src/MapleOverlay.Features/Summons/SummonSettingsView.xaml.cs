@@ -49,10 +49,7 @@ public partial class SummonSettingsView : UserControl
         _alerts = alerts;
         _actions = actions ?? NoAppActions.Instance;
         InitializeComponent();
-        if (_actions.CompactLayout)
-        {
-            ApplyCompactPage();
-        }
+        ArrangePage();
         DataContext = settings;
         RememberForUndo();
 
@@ -177,7 +174,7 @@ public partial class SummonSettingsView : UserControl
                 DetailHost.Content = null;
                 return;
             }
-            var built = (FrameworkElement)((DataTemplate)Resources[_actions.CompactLayout ? "SummonDetailCompact" : "SummonDetail"]).LoadContent();
+            var built = (FrameworkElement)((DataTemplate)Resources["SummonDetail"]).LoadContent();
             RadioGroups.Scope(built, ++_detailBuilt);
             built.DataContext = _selected;
             DetailHost.Content = built;
@@ -236,38 +233,31 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
+    /// <summary>One summon in the list: its icon.</summary>
     private Button Row(Summon summon)
     {
         var picture = new Image();
         picture.SetBinding(Image.SourceProperty, new Binding(nameof(Summon.Icon)) { Source = summon, Converter = new IconImageConverter() });
-        var frame = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 7, 0), Child = picture };
-        frame.SetResourceReference(Border.BackgroundProperty, "Theme.Bg");
-
-        var name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        name.SetBinding(TextBlock.TextProperty, new Binding(nameof(Summon.Name)) { Source = summon });
-        var status = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap };
-        status.SetBinding(TextBlock.TextProperty, new Binding(nameof(Summon.Status)) { Source = summon });
-        var style = new Style(typeof(TextBlock));
-        style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("Theme.Muted")));
-        var missing = new DataTrigger { Binding = new Binding(nameof(Summon.IsMissing)) { Source = summon }, Value = true };
-        missing.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("Theme.Warn")));
-        style.Triggers.Add(missing);
-        status.Style = style;
-
-        DockPanel.SetDock(frame, Dock.Left);
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, status } };
-        if (_actions.CompactLayout)
+        var frame = new Border
         {
-            return CompactRow(summon, frame);
-        }
+            Width = IconSize - 6, Height = IconSize - 6, CornerRadius = new CornerRadius(4), Child = picture,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        frame.SetResourceReference(Border.BackgroundProperty, "Theme.Bg");
         var row = new Button
         {
-            Style = (Style)Resources["SummonRow"],
             Tag = summon,
-            Content = new DockPanel { Children = { frame, text } },
+            Content = frame,
+            Width = IconSize,
+            Height = IconSize,
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 0, 4, 0),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
         };
-        row.SetResourceReference(Control.BackgroundProperty, "Theme.Card");
-        row.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
+        row.SetResourceReference(StyleProperty, "Plain");
+        row.SetResourceReference(BackgroundProperty, "Theme.Bg");
+        row.SetBinding(ToolTipProperty, new Binding(nameof(Summon.Name)) { Source = summon });
         row.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(Summon.Name)) { Source = summon });
         row.Click += (_, _) => Select(summon);
         return row;

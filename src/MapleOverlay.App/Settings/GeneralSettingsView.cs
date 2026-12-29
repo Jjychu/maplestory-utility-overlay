@@ -20,7 +20,7 @@ internal sealed class GeneralSettingsView : StackPanel
 
     public GeneralSettingsView(OverlaySettingsView overlay, CalibrationPromptSettingsView calibrationPrompt, UpdatesSettingsView updates,
         QuickMenuSettingsView? quickMenu = null, Troubleshooting? troubleshooting = null, AppearanceSettingsView? appearance = null,
-        CharacterDetectSettingsView? characterDetect = null, bool compact = false)
+        CharacterDetectSettingsView? characterDetect = null)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         ArgumentNullException.ThrowIfNull(calibrationPrompt);
@@ -28,10 +28,8 @@ internal sealed class GeneralSettingsView : StackPanel
         Margin = new Thickness(4);
         Children.Add(SettingsUi.Title(Title));
 
-        // One column, in this order. Compact folds each part into a section: Appearance open, the rest closed.
-        UIElement Part(string title, UIElement content) => compact
-            ? SettingsUi.Section(title, content, open: title == "Appearance")
-            : SettingsUi.Card(title, content);
+        // One column, in this order, each part a folding section: Appearance open, the rest closed.
+        UIElement Part(string title, UIElement content) => SettingsUi.Section(title, content, open: title == "Appearance");
         if (appearance is not null)
         {
             Children.Add(Part("Appearance", appearance));
@@ -49,17 +47,10 @@ internal sealed class GeneralSettingsView : StackPanel
         Children.Add(Part("Updates", updates));
         if (troubleshooting is not null)
         {
-            if (compact)
-            {
-                var body = TroubleshootingBody(troubleshooting, out var debugBox);
-                var section = SettingsUi.Section("Troubleshooting", body);
-                section.IsVisibleChanged += (_, _) => debugBox.IsChecked = troubleshooting.DebugViewOn();
-                Children.Add(section);
-            }
-            else
-            {
-                Children.Add(Card(troubleshooting));
-            }
+            var body = TroubleshootingBody(troubleshooting, out var debugBox);
+            var section = SettingsUi.Section("Troubleshooting", body);
+            section.IsVisibleChanged += (_, _) => debugBox.IsChecked = troubleshooting.DebugViewOn();
+            Children.Add(section);
         }
     }
 

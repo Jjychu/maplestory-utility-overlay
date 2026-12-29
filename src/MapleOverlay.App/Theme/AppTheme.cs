@@ -11,13 +11,6 @@ internal enum ThemeKind
     Warm,
 }
 
-/// <summary>How the settings window is laid out. Saved by name in the "appearance" section, separate from the theme.</summary>
-internal enum StyleKind
-{
-    Normal,
-    Compact,
-}
-
 /// <summary>
 /// Switches the app's colours: replaces the theme's brushes in the application resources, so every window that refers
 /// to them with DynamicResource follows. The highlight colour is its own setting and applies on every theme.
@@ -27,14 +20,10 @@ internal static class AppTheme
 {
     public static ThemeKind Kind { get; private set; } = ThemeKind.Dark;
 
-    public static StyleKind Style { get; private set; } = StyleKind.Normal;
-
     /// <summary>The card colour of the theme in use: accent shades are mixed against it.</summary>
     public static Color Card => Palette(Kind)["Theme.Card"];
 
     public static bool IsLight => Kind == ThemeKind.Light;
-
-    public static bool IsCompact => Style == StyleKind.Compact;
 
     /// <summary>Settings pages draw no boxes around their groups of options.</summary>
     public static bool IsBorderless { get; private set; }
@@ -48,21 +37,10 @@ internal static class AppTheme
         (ThemeKind.Warm, "Warm"),
     ];
 
-    public static IReadOnlyList<(StyleKind Kind, string Name)> StyleChoices { get; } =
-    [
-        (StyleKind.Normal, "Normal"),
-        (StyleKind.Compact, "Compact"),
-    ];
-
     /// <summary>A saved name as a theme; anything unknown (also the removed MapleStory looks) is <see cref="ThemeKind.Dark"/>.</summary>
     public static ThemeKind Parse(string? name) =>
         Enum.TryParse<ThemeKind>(name, ignoreCase: true, out var kind) && Enum.IsDefined(kind) && !int.TryParse(name, out _)
             ? kind : ThemeKind.Dark;
-
-    /// <summary>A saved name as a style; anything unknown is <see cref="StyleKind.Normal"/>.</summary>
-    public static StyleKind ParseStyle(string? name) =>
-        Enum.TryParse<StyleKind>(name, ignoreCase: true, out var kind) && Enum.IsDefined(kind) && !int.TryParse(name, out _)
-            ? kind : StyleKind.Normal;
 
     /// <summary>The colour brushes of a theme, by resource key. Every theme has the same keys.</summary>
     public static IReadOnlyDictionary<string, Color> Palette(ThemeKind kind) => kind switch
@@ -124,10 +102,9 @@ internal static class AppTheme
     };
 
     /// <summary>Uses <paramref name="kind"/> from now on; windows already open follow where they refer to the theme dynamically.</summary>
-    public static void Apply(ThemeKind kind, string? accent, StyleKind style = StyleKind.Normal, bool borderless = false)
+    public static void Apply(ThemeKind kind, string? accent, bool borderless = false)
     {
         Kind = kind;
-        Style = style;
         IsBorderless = borderless;
         if (Application.Current is { } app && app.Dispatcher.CheckAccess())
         {

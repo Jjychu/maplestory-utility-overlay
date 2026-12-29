@@ -7,27 +7,14 @@ using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
 
-/// <summary>The Compact style's list + editor arrangement of the skill, summon and banner pages.</summary>
-public sealed class CompactListTests
+/// <summary>How the skill and banner pages are arranged.</summary>
+public sealed class PageArrangementTests
 {
-    private sealed class Compact : IAppActions
-    {
-        public bool CompactLayout => true;
-
-        public void EditLayout()
-        {
-        }
-
-        public void Calibrate()
-        {
-        }
-    }
-
     private static IEnumerable<Button> Cells(SkillNotifierSettingsView view) =>
         ((Panel)LogicalTreeHelper.FindLogicalNode(view, "SlotGrid")!).Children.OfType<Button>();
 
     [Fact]
-    public void Compact_keeps_the_slot_grid_with_the_boss_options_under_it() => StaThread.Run(() =>
+    public void The_slot_grid_stays_with_the_boss_options_under_it() => StaThread.Run(() =>
     {
         var settings = new SkillNotifierSettings();
         var first = settings.AddSkill("One")!;
@@ -36,7 +23,7 @@ public sealed class CompactListTests
         second.Slot = new QuickslotSlot(0, 1);
         var quickslots = new FakeQuickslots();
         quickslots.SetUp(8);
-        var view = new SkillNotifierSettingsView(settings, _ => { }, quickslots, actions: new Compact());
+        var view = new SkillNotifierSettingsView(settings, _ => { }, quickslots);
 
         Assert.Equal(16, Cells(view).Count());
         var bar = (Panel)LogicalTreeHelper.FindLogicalNode(view, "BarStack")!;
@@ -47,7 +34,7 @@ public sealed class CompactListTests
     });
 
     [Fact]
-    public void Banners_page_shows_one_source_at_a_time_in_both_styles() => StaThread.Run(() =>
+    public void Banners_page_shows_one_source_at_a_time() => StaThread.Run(() =>
     {
         var cards = new[] { new Expander { Header = "A" }, new Expander { Header = "B" } };
         var page = new BannersSettingsView(cards);

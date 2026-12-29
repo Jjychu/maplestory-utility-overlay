@@ -21,8 +21,7 @@ namespace MapleOverlay.App.Alerts;
 /// </summary>
 internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
 {
-    // Compact: the settings are rows in two headed columns, appearance on the left, timing and trigger on the right.
-    private readonly bool _compact = AppTheme.IsCompact;
+    // The settings are rows in two headed columns, appearance on the left, timing and trigger on the right.
     private readonly StackPanel _timing = new();
     private readonly StackPanel _extra = new();
     private readonly SettingHeading _appearanceHeading = new("Appearance");
@@ -46,7 +45,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private readonly NumberBox _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
     private readonly NumberBox _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 1);
     private readonly FrameworkElement _sizeRow;
-    private readonly CheckBox[] _sides = [Corner("Top", "Top side"), Corner("Right", "Right side"), Corner("Bottom", "Bottom side"), Corner("Left", "Left side")];
+    private readonly CheckBox[] _sides = [Corner("▀", "Top side"), Corner("▐", "Right side"), Corner("▄", "Bottom side"), Corner("▌", "Left side")];
     private readonly FrameworkElement _sideRow;
     private readonly NumberBox _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 1);
     private readonly NumberBox _stays = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 500);
@@ -190,13 +189,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         Children.Add(_cost);
         Children.Add(_off);
 
-        _barBox = _compact
-            ? new SettingRow("Size", new SliderBox(_bar)) { ToolTip = "How far each bar reaches in, as a share of the screen's height" }
-            : new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), ToolTip = "How far each bar reaches in, as a share of the screen's height",
-                Children = { new TextBlock { Text = "Size", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, _bar },
-            };
+        _barBox = new SettingRow("Size", new SliderBox(_bar)) { ToolTip = "How far each bar reaches in, as a share of the screen's height" };
         // In reading order; the boxes' places in the list are their bits.
         var corners = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var i in new[] { 0, 1, 3, 2 })
@@ -233,21 +226,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         _speedRow = Field("Cycle speed", _speed);
         _rampRow = Field("Ramp time", _ramp);
         _leadBox = Field("Start early", _lead);
-        if (_compact)
-        {
-            BuildColumns();
-        }
-        else
-        {
-            // Settings that go together share a line, which wraps where the window is too narrow for it.
-            _cells.Children.Add(Line(Field("Pattern", new WrapPanel { Children = { _pattern, _barBox, _repeat } }), _paceRow, Field("Strength", _strength)));
-            _cells.Children.Add(Line(_sizeRow, _sideRow, _cornerRow));
-            _cells.Children.Add(_colourHost);
-            _cells.Children.Add(Line(Field("Opacity", _motion), _speedRow, _rampRow));
-            _layer.Children.Add(_cells);
-            _layer.Children.Add(Line(_leadBox, Field("Stays", _stays), Field("Fade in", _fadeIn), Field("Fade out", _fadeOut)));
-            Children.Add(_layer);
-        }
+        BuildColumns();
 
         Loaded += (_, _) =>
         {
@@ -630,20 +609,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         return box;
     }
 
-    /// <summary>A label close to its control.</summary>
-    private static StackPanel Pair(string label, FrameworkElement control) => new()
-    {
-        Orientation = Orientation.Horizontal,
-        Margin = new Thickness(0, 0, 16, 6),
-        Children = { new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, control },
-    };
-
     public void AddRow(FrameworkElement row) => _extra.Children.Add(row);
 
-    // A setting with its label: close beside its control, or a whole row of a column, with a slider for a number.
-    private FrameworkElement Field(string label, FrameworkElement control) => _compact
-        ? new SettingRow(label, control is NumberBox box ? new SliderBox(box) : control)
-        : Pair(label, control);
+    // A setting with its label: a row of a column, with a slider for a number.
+    private static SettingRow Field(string label, FrameworkElement control) =>
+        new(label, control is NumberBox box ? new SliderBox(box) : control);
 
     private void BuildColumns()
     {
@@ -687,16 +657,6 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
             Grid.SetRow(right, narrow ? 1 : 0);
         };
         Children.Add(columns);
-    }
-
-    private static WrapPanel Line(params FrameworkElement[] pairs)
-    {
-        var line = new WrapPanel();
-        foreach (var pair in pairs)
-        {
-            line.Children.Add(pair);
-        }
-        return line;
     }
 
     private static NumberBox Slide(double min, double max, double step) => new() { Maximum = max, Minimum = min, SmallChange = step };

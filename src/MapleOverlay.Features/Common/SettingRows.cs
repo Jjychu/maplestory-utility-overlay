@@ -5,7 +5,7 @@ using System.Windows.Markup;
 
 namespace MapleOverlay.Features.Common;
 
-// The pieces of the Compact style's settings: headed columns of rows, each with its label on the left, its control on
+// The pieces of the settings pages: headed columns of rows, each with its label on the left, its control on
 // the right and a thin rule under it.
 
 /// <summary>One setting: the label on the left, the control on the right. Without a label the control fills the row.</summary>
@@ -71,6 +71,10 @@ public sealed class SettingRow : Border
             return;
         }
         _control.VerticalAlignment = VerticalAlignment.Center;
+        if (_control is ContentControl host)
+        {
+            host.HorizontalContentAlignment = HorizontalAlignment.Stretch; // so what it shows can reach the right edge
+        }
         if (_control is not SliderBox && _label.Visibility == Visibility.Visible)
         {
             _control.HorizontalAlignment = HorizontalAlignment.Right;

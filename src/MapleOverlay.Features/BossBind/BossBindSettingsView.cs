@@ -42,7 +42,6 @@ public sealed class BossBindSettingsView : UserControl
     private readonly StackPanel _soundBody = new();
     private readonly CheckBox _alertsBox = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0), ToolTip = "Banner and sound, both on or both off" };
     private FrameworkElement _countdownRow = null!;
-    private bool Compact => _context?.Actions.CompactLayout == true;
     private readonly Dictionary<string, UIElement> _pages = [];
     private bool _filling;
 
@@ -82,10 +81,7 @@ public sealed class BossBindSettingsView : UserControl
     private UIElement Build()
     {
         var page = new StackPanel { Margin = new Thickness(4) };
-        if (Compact)
-        {
-            page.MaxWidth = 760; // wider, and a row's label and control drift too far apart
-        }
+        page.MaxWidth = 760; // wider, and a row's label and control drift too far apart
 
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         _undo.ToolTip = "This page back to how it was when you opened this window";
@@ -104,10 +100,7 @@ public sealed class BossBindSettingsView : UserControl
         DockPanel.SetDock(editLayout, Dock.Right);
         var title = new TextBlock { Text = "Boss Bind", Margin = new Thickness(0) };
         title.SetResourceReference(StyleProperty, "PageTitle");
-        if (Compact)
-        {
-            title.FontSize = 16;
-        }
+        title.FontSize = 16;
         header.Children.Add(_undo);
         header.Children.Add(editLayout);
         header.Children.Add(title);
@@ -190,21 +183,12 @@ public sealed class BossBindSettingsView : UserControl
                 _settings.CountdownSeconds = (int)Math.Round(e.NewValue);
             }
         };
-        var countdownRow = new DockPanel
+        System.Windows.Automation.AutomationProperties.SetName(_countdown, "Countdown");
+        var countdown = _countdownRow = new SettingRow("Countdown", new SliderBox(_countdown))
         {
-            Margin = new Thickness(0, 6, 0, 8),
+            BorderThickness = new Thickness(0),
             ToolTip = "For this long before the bind ends the banner counts down a second at a time. Off: no countdown.",
         };
-        System.Windows.Automation.AutomationProperties.SetName(_countdown, "Countdown");
-        countdownRow.Children.Add(new TextBlock { Text = "Countdown", Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-        countdownRow.Children.Add(_countdown);
-        FrameworkElement countdown = countdownRow;
-        if (Compact)
-        {
-            countdownRow.Children.Remove(_countdown);
-            countdown = new SettingRow("Countdown", new SliderBox(_countdown)) { BorderThickness = new Thickness(0), ToolTip = countdownRow.ToolTip };
-        }
-        _countdownRow = countdown;
         _glowOff.SetResourceReference(StyleProperty, "Muted");
 
         _soundBody.Children.Add(_soundHost);
@@ -219,31 +203,22 @@ public sealed class BossBindSettingsView : UserControl
         };
         banner.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
         var alertsPage = new StackPanel { Children = { timesPage } };
-        if (Compact)
-        {
-            // Banner and Countdown side by side, then Sound: each headed, its box to the left of its name.
-            var columns = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-            columns.ColumnDefinitions.Add(new ColumnDefinition());
-            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
-            columns.ColumnDefinitions.Add(new ColumnDefinition());
-            banner.HorizontalAlignment = HorizontalAlignment.Right;
-            var bannerHead = Head("banner", "Banner", "Show a banner at each time", on => _settings.ShowBanner = on, banner);
-            bannerHead.VerticalAlignment = VerticalAlignment.Top;
-            columns.Children.Add(bannerHead);
-            countdown.Margin = new Thickness(0);
-            Grid.SetColumn(countdown, 2);
-            columns.Children.Add(countdown);
-            alertsPage.Children.Add(columns);
-            var soundHead = Head("sound", "Sound", "Play a sound at each time", on => _settings.PlaySound = on, null);
-            soundHead.Margin = new Thickness(0, 12, 0, 4);
-            alertsPage.Children.Add(soundHead);
-        }
-        else
-        {
-            alertsPage.Children.Add(countdown);
-            alertsPage.Children.Add(SwitchLine("banner", "Banner", "Show a banner at each time", on => _settings.ShowBanner = on, banner));
-            alertsPage.Children.Add(SwitchLine("sound", "Sound", "Play a sound at each time", on => _settings.PlaySound = on, null));
-        }
+        // Banner and Countdown side by side, then Sound: each headed, its box to the left of its name.
+        var columns = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        banner.HorizontalAlignment = HorizontalAlignment.Right;
+        var bannerHead = Head("banner", "Banner", "Show a banner at each time", on => _settings.ShowBanner = on, banner);
+        bannerHead.VerticalAlignment = VerticalAlignment.Top;
+        columns.Children.Add(bannerHead);
+        countdown.Margin = new Thickness(0);
+        Grid.SetColumn(countdown, 2);
+        columns.Children.Add(countdown);
+        alertsPage.Children.Add(columns);
+        var soundHead = Head("sound", "Sound", "Play a sound at each time", on => _settings.PlaySound = on, null);
+        soundHead.Margin = new Thickness(0, 12, 0, 4);
+        alertsPage.Children.Add(soundHead);
         alertsPage.Children.Add(_soundBody);
         alertsPage.Children.Add(_tickHost);
 
@@ -291,7 +266,6 @@ public sealed class BossBindSettingsView : UserControl
         var endCard = new Border();
         endCard.SetResourceReference(StyleProperty, "Card");
         var endBody = new StackPanel();
-        endBody.Children.Add(new TextBlock { Text = "End alert timing", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
         _endDelay.ValueChanged += (_, e) =>
         {
             if (!_filling)
@@ -299,42 +273,23 @@ public sealed class BossBindSettingsView : UserControl
                 _settings.EndDelayMilliseconds = (int)Math.Round(e.NewValue);
             }
         };
-        var endRow = new DockPanel
-        {
-            Margin = new Thickness(0, 0, 0, 4),
-            ToolTip = "How long after the bind's estimated end \"Boss bind ended\" comes. Raise it if the alert comes early, lower it if it comes late.",
-        };
         System.Windows.Automation.AutomationProperties.SetName(_endDelay, "Delay");
-        endRow.Children.Add(new TextBlock { Text = "Delay", Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-        endRow.Children.Add(_endDelay);
-        endBody.Children.Add(endRow);
         var endReset = new Button
         {
-            Content = "Reset", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 8),
+            Content = "Reset", Margin = new Thickness(0, 0, 8, 0),
             ToolTip = $"Back to {BossBindSettings.DefaultEndDelayMilliseconds / 1000.0:0.00} s",
         };
         endReset.Click += (_, _) => _settings.EndDelayMilliseconds = BossBindSettings.DefaultEndDelayMilliseconds;
-        endBody.Children.Add(endReset);
-        var endHint = new TextBlock
+        var delay = new DockPanel();
+        delay.Children.Add(endReset); // left of the slider, so the number ends where the other controls do
+        delay.Children.Add(new SliderBox(_endDelay));
+        endBody.Children.Add(new SettingHeading("End alert timing"));
+        endBody.Children.Add(new SettingRow("Delay", delay)
         {
-            Text = "How long after the bind's estimated end \"Boss bind ended\" comes. Raise it if it comes early, lower it if late.",
-            TextWrapping = TextWrapping.Wrap,
-        };
-        endHint.SetResourceReference(StyleProperty, "Muted");
-        endBody.Children.Add(endHint);
-        if (Compact)
-        {
-            endRow.Children.Remove(_endDelay);
-            endBody.Children.Clear();
-            endReset.Margin = new Thickness(8, 0, 0, 0);
-            var delay = new DockPanel();
-            DockPanel.SetDock(endReset, Dock.Right);
-            delay.Children.Add(endReset);
-            delay.Children.Add(new SliderBox(_endDelay));
-            endBody.Children.Add(new SettingHeading("End alert timing"));
-            endBody.Children.Add(new SettingRow("Delay", delay) { BorderThickness = new Thickness(0), ToolTip = endRow.ToolTip });
-            delay.HorizontalAlignment = HorizontalAlignment.Stretch;
-        }
+            BorderThickness = new Thickness(0),
+            ToolTip = "How long after the bind's estimated end \"Boss bind ended\" comes. Raise it if the alert comes early, lower it if it comes late.",
+        });
+        delay.HorizontalAlignment = HorizontalAlignment.Stretch;
         endCard.Child = endBody;
         page.Children.Add(endCard);
 
@@ -360,30 +315,15 @@ public sealed class BossBindSettingsView : UserControl
         pages.Children.Add(page);
     }
 
-    // One line of the Alerts tab: its own box and name, then what goes with it.
-    private DockPanel SwitchLine(string key, string text, string tip, Action<bool> set, UIElement? rest)
-    {
-        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0), ToolTip = tip };
-        box.SetResourceReference(StyleProperty, "FillBox");
-        box.Click += (_, _) => set(box.IsChecked == true);
-        _switches[key] = box;
-        var line = new DockPanel { Margin = new Thickness(0, 0, 0, rest is null ? 6 : 10) };
-        line.Children.Add(box);
-        line.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
-        line.Children.Add(rest ?? new Control { Focusable = false });
-        return line;
-    }
-
-    // The Compact style's heading of a part: its box, then its name, and what goes with it at the right.
+    // The heading of a part: its box, then its name, and what goes with it at the right.
     private DockPanel Head(string key, string text, string tip, Action<bool> set, FrameworkElement? rest)
     {
-        var line = SwitchLine(key, text, tip, set, null);
-        line.Margin = new Thickness(0);
-        var box = (CheckBox)line.Children[0];
-        box.Margin = new Thickness(0, 0, 6, 0);
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
+        box.SetResourceReference(StyleProperty, "FillBox");
+        box.Click += (_, _) => set(box.IsChecked == true);
         System.Windows.Automation.AutomationProperties.SetName(box, text);
-        line.Children.Clear();
-        line.Children.Add(box);
+        _switches[key] = box;
+        var line = new DockPanel { Children = { box } };
         if (rest is not null)
         {
             DockPanel.SetDock(rest, Dock.Right);

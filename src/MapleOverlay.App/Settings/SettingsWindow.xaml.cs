@@ -16,7 +16,6 @@ public partial class SettingsWindow : Window
     private Func<CharacterMenu>? _characters;
     private Func<bool>? _detectionOn;
     private bool _filling;
-    private bool _railExpanded;
     private readonly ObservableCollection<SettingsPage> _pages;
 
     internal SettingsWindow(IReadOnlyList<SettingsPage> pages)
@@ -32,12 +31,6 @@ public partial class SettingsWindow : Window
         MapleOverlay.Features.Common.GentleScroll.Attach(PageScroller);
         MapleOverlay.Features.Common.StillDropDowns.Register();
         Theme.DarkTheme.Apply(this);
-        if (Theme.AppTheme.IsCompact)
-        {
-            RailHeader.Visibility = Visibility.Visible;
-            SidebarPanel.Margin = new Thickness(8, 10, 8, 10);
-            ApplyRail(false);
-        }
         _pages = [.. pages, .. appPages.CreatePages()];
         PageList.ItemsSource = _pages;
         Reorder = new PageReorder(PageList, MoveFeature);
@@ -49,7 +42,6 @@ public partial class SettingsWindow : Window
         {
             PageScroller.ScrollToTop();
             RefreshDetection();
-            ShowPageSwitch();
         };
         PageList.Loaded += (_, _) => RefreshDetection();
         // The page's margin on the right matches the left whether or not the (10 px) scroll bar takes some of it.
@@ -71,31 +63,7 @@ public partial class SettingsWindow : Window
         };
     }
 
-    /// <summary>Compact style: the rail shows icons only, or icons with the page names and switches.</summary>
-    private void ApplyRail(bool expanded)
-    {
-        _railExpanded = expanded;
-        SidebarColumn.Width = new GridLength(expanded ? 200 : 52);
-        if (TryFindResource(expanded ? "RailItemExpanded" : "RailItemCollapsed") is Style style)
-        {
-            PageList.ItemContainerStyle = style;
-        }
-        UpdateCharacterControls();
-    }
-
-    private void UpdateCharacterControls()
-    {
-        var has = _characters is not null;
-        var compact = Theme.AppTheme.IsCompact;
-        CharacterRow.Visibility = has && (!compact || _railExpanded) ? Visibility.Visible : Visibility.Collapsed;
-        CharacterBadge.Visibility = has && compact && !_railExpanded ? Visibility.Visible : Visibility.Collapsed;
-        if (_characters?.Invoke() is { } menu)
-        {
-            var name = menu.Characters.FirstOrDefault(c => c.Id == menu.ActiveId).Name;
-            CharacterBadge.Content = string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
-            CharacterBadge.ToolTip = name is null ? "Character" : $"Character: {name}";
-        }
-    }
+    private void UpdateCharacterControls() => CharacterRow.Visibility = _characters is not null ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The player reordered the features: their ids as now listed.</summary>
     internal Action<IReadOnlyList<string>>? FeaturesReordered { get; set; }
@@ -122,11 +90,6 @@ public partial class SettingsWindow : Window
         }
         FeaturesReordered?.Invoke(features.Select(p => p.ModuleId!).ToList());
     }
-
-    /// <summary>Compact style: the rail shows the page names.</summary>
-    internal bool RailExpanded => _railExpanded;
-
-    private void OnRailToggleClick(object sender, RoutedEventArgs e) => ApplyRail(!_railExpanded);
 
     private void MoveCharacter(string id, int index) => _characters?.Invoke().Move?.Invoke(id, index);
 
@@ -180,54 +143,6 @@ public partial class SettingsWindow : Window
         RefreshDetection();
     }
 
-    /// <summary>
-    /// Compact: a page with an on/off switch gets a checkbox right after its title, in the same row, so it sits the same
-    /// way on every page. It is added once per page and stays with the page.
-    /// </summary>
-    private void ShowPageSwitch()
-    {
-        if (!AppTheme.IsCompact || PageList.SelectedItem is not SettingsPage { Switch: { } pageSwitch, Content: DependencyObject content })
-        {
-            return;
-        }
-        var style = TryFindResource("PageTitle");
-        var title = Logical(content).OfType<TextBlock>().FirstOrDefault(t => Equals(t.Tag, SettingsUi.TitleTag) || (style is not null && ReferenceEquals(t.Style, style)));
-        if (title?.Parent is not Panel parent || parent is { Tag: PageSwitchRowTag })
-        {
-            return;
-        }
-        // On the bottom of the title's line (just above where its letters' tails go), whatever size the page gives its title.
-        var box = new CheckBox
-        {
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 0, 6, Math.Round(title.FontSize * 0.22)),
-            ToolTip = "This feature on or off",
-        };
-        box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new System.Windows.Data.Binding(nameof(PageSwitch.IsOn)) { Source = pageSwitch, Mode = System.Windows.Data.BindingMode.TwoWay });
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Tag = PageSwitchRowTag, Margin = title.Margin, VerticalAlignment = VerticalAlignment.Top };
-        DockPanel.SetDock(row, DockPanel.GetDock(title));
-        var at = parent.Children.IndexOf(title);
-        title.Margin = new Thickness(0);
-        parent.Children.RemoveAt(at);
-        row.Children.Add(box);
-        row.Children.Add(title);
-        parent.Children.Insert(at, row);
-    }
-
-    private const string PageSwitchRowTag = "PageSwitchRow";
-
-    private static IEnumerable<DependencyObject> Logical(DependencyObject root)
-    {
-        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-        {
-            yield return child;
-            foreach (var deeper in Logical(child))
-            {
-                yield return deeper;
-            }
-        }
-    }
-
     /// <summary>Detection was switched on or off: the features are greyed out (still editable) while it is off.</summary>
     internal void RefreshDetection()
     {
@@ -273,24 +188,8 @@ public partial class SettingsWindow : Window
             };
             CharacterMenuItems.Children.Add(item);
         }
-        // The collapsed rail has no picker, so its character button lists the characters here too.
-        var fromBadge = ReferenceEquals(sender, CharacterBadge);
-        if (fromBadge)
-        {
-            foreach (var (id, name) in menu.Characters)
-            {
-                var picked = id;
-                Add((id == menu.ActiveId ? "✓ " : "    ") + name, () => menu.Select(picked));
-            }
-            if (menu.Detect is { } detect)
-            {
-                Add("Detect character", detect);
-            }
-        }
         CharacterMenuPopup.PlacementTarget = (UIElement)sender;
-        CharacterMenuPopup.Placement = fromBadge
-            ? System.Windows.Controls.Primitives.PlacementMode.Right
-            : System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        CharacterMenuPopup.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
         Add("New character...", menu.New);
         Add("Rename...", menu.Rename);
         Add("Delete...", menu.Delete, menu.Characters.Count > 1);

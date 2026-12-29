@@ -6,26 +6,27 @@ using MapleOverlay.Features.Common;
 namespace MapleOverlay.Features.Summons;
 
 /// <summary>
-/// The Compact style of the Summon Notifier page, laid out as the Skill Notifier's: the preset beside the title, the
+/// How the Summon Notifier page is arranged, laid out as the Skill Notifier's: the preset beside the title, the
 /// summons' icons in a card across the top, and the selected summon's editor below in headed columns of rows
-/// (the "SummonDetailCompact" template). It moves the Normal page's controls; nothing here changes what a setting does.
+/// (the "SummonDetail" template). It moves the markup's controls into place; nothing here changes what a setting does.
 /// </summary>
 public partial class SummonSettingsView
 {
     private const double IconSize = 36;
 
     /// <summary>The widest the page grows: wider, and a row's label and control drift too far apart.</summary>
-    private const double CompactWidth = 760;
+    private const double PageWidth = 760;
 
-    private void ApplyCompactPage()
+    private void ArrangePage()
     {
         var page = (Panel)Content;
-        page.MaxWidth = CompactWidth;
+        page.MaxWidth = PageWidth;
 
         // The title's line: the preset, then Edit layout, Undo all and the preset menu.
         var header = (DockPanel)UndoButton.Parent;
         var heading = header.Children.OfType<StackPanel>().Single();
         ((TextBlock)heading.Children[0]).FontSize = 16;
+        ((TextBlock)heading.Children[0]).TextWrapping = TextWrapping.Wrap; // the long name, at the smallest window
         var presetLabel = (FrameworkElement)PresetRow.Children[0];
         var presetBox = (FrameworkElement)PresetRow.Children[1];
         presetBox.Width = 130;
@@ -46,7 +47,6 @@ public partial class SummonSettingsView
         header.Children.Insert(0, tools);
         header.Margin = new Thickness(0, 0, 0, 6);
         page.Children.Remove(PresetRow);
-        page.Children.Remove(BuffHint); // the add button's tip says the same
 
         // The summons across the top, with the add button (and "Calibrate the icons" while one is missing) at the right.
         var list = (Panel)AddButton.Parent;
@@ -73,30 +73,5 @@ public partial class SummonSettingsView
         bar.SetResourceReference(Border.BackgroundProperty, "Theme.CardFill");
         bar.SetResourceReference(Border.BorderBrushProperty, "Theme.CardLine");
         page.Children.Insert(page.Children.IndexOf(ListAndEditor), bar);
-    }
-
-    private Button CompactRow(Summon summon, Border frame)
-    {
-        frame.Margin = new Thickness(0);
-        frame.Width = frame.Height = IconSize - 6;
-        frame.HorizontalAlignment = HorizontalAlignment.Center;
-        frame.VerticalAlignment = VerticalAlignment.Center;
-        var row = new Button
-        {
-            Tag = summon,
-            Content = frame,
-            Width = IconSize,
-            Height = IconSize,
-            Padding = new Thickness(0),
-            Margin = new Thickness(0, 0, 4, 0),
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Stretch,
-        };
-        row.SetResourceReference(StyleProperty, "Plain");
-        row.SetResourceReference(BackgroundProperty, "Theme.Bg");
-        row.SetBinding(ToolTipProperty, new Binding(nameof(Summon.Name)) { Source = summon });
-        row.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(Summon.Name)) { Source = summon });
-        row.Click += (_, _) => Select(summon);
-        return row;
     }
 }

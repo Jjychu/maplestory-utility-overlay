@@ -22,7 +22,7 @@ internal static class SettingsUi
         return Box(panel);
     }
 
-    /// <summary>A folding section with a heading and a thin rule (the Compact style's answer to a card).</summary>
+    /// <summary>A folding section with a heading and a thin rule (in place of a card).</summary>
     public static Expander Section(string title, UIElement content, bool open = false)
     {
         var section = new Expander { Header = title, Content = content, IsExpanded = open };
@@ -30,7 +30,7 @@ internal static class SettingsUi
         return section;
     }
 
-    /// <summary>A row with a thin rule under it and no card (the Compact style).</summary>
+    /// <summary>A row with a thin rule under it and no card.</summary>
     public static Border PlainRow(UIElement content)
     {
         var border = new Border { Child = content };

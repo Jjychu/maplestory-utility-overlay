@@ -5,24 +5,22 @@ using MapleOverlay.Features.Common;
 namespace MapleOverlay.Features.SkillNotifier;
 
 /// <summary>
-/// The Compact style of the Skill Notifier page: the preset beside the title, the quickslot grid as the list with the
+/// How the Skill Notifier page is arranged: the preset beside the title, the quickslot grid as the list with the
 /// boss fight options under it, and the selected skill's editor below, each tab in headed columns of rows
-/// (the "SkillDetailCompact" template). It moves the Normal page's controls; nothing here changes what a setting does.
+/// (the "SkillDetail" template). It moves the markup's controls into place; nothing here changes what a setting does.
 /// </summary>
 public partial class SkillNotifierSettingsView
 {
     /// <summary>The widest the page grows: wider, and a row's label and control drift too far apart.</summary>
-    private const double CompactWidth = 760;
-
-    private bool Compact => _actions.CompactLayout;
+    private const double PageWidth = 760;
 
     private RadioButton? _mainSet;
     private RadioButton? _altSet;
 
-    private void ApplyCompactPage()
+    private void ArrangePage()
     {
         var page = (FrameworkElement)Content;
-        page.MaxWidth = CompactWidth;
+        page.MaxWidth = PageWidth;
         PageHeading.FontSize = 16;
 
         // The title's line: the preset, then Edit layout, Undo all and the "..." menu.

@@ -62,10 +62,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         _actions = actions ?? NoAppActions.Instance;
         _icons = icons;
         InitializeComponent();
-        if (Compact)
-        {
-            ApplyCompactPage();
-        }
+        ArrangePage();
         DataContext = settings;
         RememberForUndo();
 
@@ -430,7 +427,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             _parts[key] = "Ready"; // a new detail opens on the ready alert
         }
-        var detail = (FrameworkElement)((DataTemplate)Resources[Compact ? "SkillDetailCompact" : "SkillDetail"]).LoadContent();
+        var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
         detail.DataContext = _selected;
         DetailHost.Content = detail;
@@ -705,8 +702,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         BurstChips.Children.Clear();
         foreach (var check in Settings.ReadyChecks)
         {
-            // Compact: one on the grid has its letter there, so only the others get a chip.
-            if (Compact && check.Slot is { } shown && shown.Column < _quickslots.Columns)
+            // One on the grid has its letter there, so only the others get a chip.
+            if (check.Slot is { } shown && shown.Column < _quickslots.Columns)
             {
                 continue;
             }
@@ -769,10 +766,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}: " + (skill?.Name ?? "empty")
                 + (look is not null ? $" and its alternative look \"{look.Name}\"" : ""),
         };
-        if (Compact)
-        {
-            button.Width = button.Height = 28;
-        }
+        button.Width = button.Height = 28;
         button.SetResourceReference(Control.BackgroundProperty, "Theme.Bg");
         button.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
         button.SetResourceReference(
@@ -1249,9 +1243,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnRenameClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Parent: Panel row }
-            && row.Children.OfType<Grid>().FirstOrDefault() is { } grid
-            && grid.Children is [TextBlock text, TextBox box])
+        if (DetailHost.Content is DependencyObject detail
+            && LogicalTreeHelper.FindLogicalNode(detail, "NameText") is TextBlock text
+            && LogicalTreeHelper.FindLogicalNode(detail, "NameBox") is TextBox box)
         {
             text.Visibility = Visibility.Collapsed;
             box.Visibility = Visibility.Visible;
@@ -1506,8 +1500,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
             host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings);
-            // Compact: the page's own trigger rows go into the panel's timing column.
-            if (Compact && host.Content is IExtraRows panel && DetailHost.Content is DependencyObject detail
+            // The page's own trigger rows go into the panel's timing column.
+            if (host.Content is IExtraRows panel && DetailHost.Content is DependencyObject detail
                 && LogicalTreeHelper.FindLogicalNode(detail, "BorderExtras") is StackPanel extras)
             {
                 foreach (var row in extras.Children.OfType<FrameworkElement>().ToList())
