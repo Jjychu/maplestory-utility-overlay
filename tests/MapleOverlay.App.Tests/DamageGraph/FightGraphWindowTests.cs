@@ -512,6 +512,20 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void The_phases_button_is_always_there_and_says_why_it_is_off() => StaThread.Run(() =>
+    {
+        foreach (var (fight, on, tip) in new[] { (InventedFights.ThreePhases(), true, "Which"), (InventedFights.OnePhase(), false, "only one phase"), (InventedFights.OnePhase() with { BossHp = [] }, false, "wasn't read") })
+        {
+            var window = Open(new Store { ["a"] = fight }, new(), _ => { });
+            Arrange(window);
+            var button = All<Button>(window).Single(b => Name(b) == "Phases");
+            Assert.Equal(on, button.IsEnabled);
+            Assert.Contains(tip, (string)button.ToolTip);
+            window.Close();
+        }
+    });
+
+    [Fact]
     public void A_locked_chart_keeps_its_rows_but_still_zooms_and_moves_along() => StaThread.Run(() =>
     {
         var options = new GraphOptions();

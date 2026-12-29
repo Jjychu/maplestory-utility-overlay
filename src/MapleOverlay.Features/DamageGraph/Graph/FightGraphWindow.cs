@@ -546,11 +546,9 @@ internal sealed partial class FightGraphWindow : Window
         {
             Setting("Separate HP", _options.SeparateBossHp, v => _options.SeparateBossHp = v, "Boss HP in its own graph under the damage");
         }
-        if (graph.Hp.Phases.Count > 1)
-        {
-            var left = graph.Phases.Count - graph.Hidden.Count;
-            Drop(graph.Hidden.Count == 0 ? "Phases" : $"Phases ({left} of {graph.Phases.Count})", "Which of the boss's phases are shown, and whether the numbers start over in each", PickPhases);
-        }
+        var (phases, left) = (graph.Phases.Count, graph.Phases.Count - graph.Hidden.Count);
+        Drop(left == phases ? "Phases" : $"Phases ({left} of {phases})", phases > 1 ? "Which of the boss's phases are shown, and whether the numbers start over in each"
+            : graph.Hp.IsEmpty ? "The boss's HP wasn't read in this fight, so its phases aren't known" : "This fight has only one phase", PickPhases, phases > 1);
         Drop("Flip", "Turn scales upside down", PickFlips);
         Drop("Grid lines", "How many grid lines the chart has", PickGrid);
 
@@ -561,11 +559,13 @@ internal sealed partial class FightGraphWindow : Window
             _quick.Children.Add(box);
         }
 
-        void Drop(string text, string tip, Action<FrameworkElement?> open)
+        void Drop(string text, string tip, Action<FrameworkElement?> open, bool enabled = true)
         {
             var button = new Button { Content = text + "  ▾", ToolTip = tip, FontSize = 12, Margin = new Thickness(-4, 0, 10, 4) };
             button.SetResourceReference(StyleProperty, "Plain");
             AutomationProperties.SetName(button, text);
+            (button.IsEnabled, button.Opacity) = (enabled, enabled ? 1 : 0.45);
+            ToolTipService.SetShowOnDisabled(button, true);
             button.Click += (_, _) => open(button);
             _quick.Children.Add(button);
         }
