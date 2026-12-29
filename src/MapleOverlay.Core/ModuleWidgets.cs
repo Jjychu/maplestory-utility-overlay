@@ -15,3 +15,16 @@ public interface IMultiWidgetModule
     /// <summary>Raised on the UI thread when <see cref="Widgets"/> gained or lost one, or one was renamed.</summary>
     event EventHandler? WidgetsChanged;
 }
+
+/// <summary>
+/// Implemented by a module whose widgets hide themselves or can be empty, so that they can still be seen, moved and
+/// resized in edit layout.
+/// </summary>
+public interface ILayoutPreview
+{
+    /// <summary>
+    /// Called on the UI thread when edit layout opens (true) and closes (false), also while the module is stopped. While
+    /// on, every widget shows sample content, whatever it would show otherwise; nothing else about the module changes.
+    /// </summary>
+    void SetLayoutPreview(bool on);
+}

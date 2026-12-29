@@ -206,6 +206,74 @@ public class ChargeTrackerModuleTests
         Assert.True(module.Model(skill.Id).IsVisible);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Edit_layout_shows_a_sample_count_and_closing_it_puts_back_what_was_there(bool bossOnly)
+    {
+        var module = Started();
+        var skill = module.AddBuff()!;
+        module.SetBossFightsOnly(skill, bossOnly);
+        var model = module.Model(skill.Id);
+
+        module.SetLayoutPreview(true);
+
+        Assert.True(model.IsVisible);
+        Assert.Equal("10", model.Text);
+        Assert.NotNull(model.Digits);
+        Assert.Null(model.Count);
+        Assert.Equal("10", module.Model(module.AddBuff()!.Id).Text); // one added meanwhile
+
+        module.SetLayoutPreview(false);
+
+        Assert.Equal(!bossOnly, model.IsVisible);
+        Assert.Equal("", model.Text);
+    }
+
+    [Fact]
+    public void What_happens_during_edit_layout_shows_once_it_closes()
+    {
+        var module = Started();
+        var skill = module.AddBuff()!;
+        module.SetBossFightsOnly(skill, true);
+        var model = module.Model(skill.Id);
+        module.SetLayoutPreview(true);
+
+        Publish(new BossFightStarted(TimeSpan.Zero));
+        Publish(new ChargeCountRead(skill.Id, 3, TimeSpan.Zero));
+        Assert.Equal("10", model.Text);
+
+        module.SetLayoutPreview(false);
+        Assert.True(model.IsVisible);
+        Assert.Equal("3", model.Text);
+
+        module.SetLayoutPreview(true);
+        Publish(new BossFightEnded(TimeSpan.Zero));
+        Assert.True(model.IsVisible);
+        module.SetLayoutPreview(false);
+        Assert.False(model.IsVisible);
+    }
+
+    [Fact]
+    public void The_sample_count_sets_off_no_alert()
+    {
+        var alerts = new FakeAlertServices();
+        var module = new ChargeTrackerModule();
+        module.Initialize(new TestContext(_bus, new FakeClock(), _settings, _images, alerts) { Quickslots = new OneCell() });
+        module.Start();
+        var skill = module.AddQuickslotSkill(new QuickslotSlot(0, 0), null)!;
+        skill.Alert.At = ChargeWidgetModel.SampleCount;
+        skill.Alert.Banner = skill.Alert.Sound = skill.Alert.Glow = skill.Alert.GlowGame = true;
+
+        module.SetLayoutPreview(true);
+        Publish(new BossFightStarted(TimeSpan.Zero));
+        module.SetLayoutPreview(false);
+
+        Assert.Empty(alerts.Banners);
+        Assert.Empty(alerts.Glows);
+        Assert.Equal(0, alerts.Sounds);
+    }
+
     [Fact]
     public void Skills_are_saved_and_ids_are_not_given_out_twice()
     {

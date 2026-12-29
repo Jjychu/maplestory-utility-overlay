@@ -9,13 +9,16 @@ namespace MapleOverlay.Features.Fatal;
 /// Fatal tracker: when the Fatal buff appears, shows the Fatal icon with a countdown to the next trigger
 /// (30 s after the start of the last one) and hides it once Fatal stops triggering.
 /// </summary>
-public sealed class FatalModule : IFeatureModule
+public sealed class FatalModule : IFeatureModule, ILayoutPreview
 {
     /// <summary>Icon template id of the Fatal buff; also the buff id in <see cref="BuffAppeared"/> events.</summary>
     public const string FatalIconId = "fatal";
 
     /// <summary>How often the countdown redraws. Short enough that the zero lands on time.</summary>
     public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>The countdown shown in edit layout.</summary>
+    public static readonly TimeSpan SampleRemaining = TimeSpan.FromSeconds(20);
 
     private static readonly CalibrationRequirements Requirements = new(
         [
@@ -32,6 +35,7 @@ public sealed class FatalModule : IFeatureModule
     private readonly List<IDisposable> _running = [];
     private IModuleContext? _context;
     private bool _bossFight;
+    private bool _layoutPreview;
 
     public FatalModule()
         : this(new FatalSettings(), () => new DispatcherCountdownTicker(TickInterval))
@@ -109,6 +113,15 @@ public sealed class FatalModule : IFeatureModule
         _tracker.Reset();
         _bossFight = false;
         Widget.Hide();
+    }
+
+    public void SetLayoutPreview(bool on)
+    {
+        _layoutPreview = on;
+        if (IsRunning)
+        {
+            Refresh();
+        }
     }
 
     public object? CreateWidget() => new FatalWidget { DataContext = Widget };
@@ -192,7 +205,11 @@ public sealed class FatalModule : IFeatureModule
             _context.Alerts.Sound.Play(Settings.SoundPath, Settings.SoundVolume);
         }
 
-        if (Settings.DisplayMode == FatalDisplayMode.BossFightsOnly && !_bossFight)
+        if (_layoutPreview)
+        {
+            Widget.Show(SampleRemaining);
+        }
+        else if (Settings.DisplayMode == FatalDisplayMode.BossFightsOnly && !_bossFight)
         {
             Widget.Hide();
         }

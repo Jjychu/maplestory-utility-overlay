@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.Charges;
 /// Charge tracker: shows the count on any skill icon (quickslot charges or buff stacks) large, with the icon, in a
 /// widget of its own that the player puts anywhere.
 /// </summary>
-public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher, IMultiWidgetModule, IGlowColorChoice, IRecentColors
+public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher, IMultiWidgetModule, ILayoutPreview, IGlowColorChoice, IRecentColors
 {
     private const int MaxRecentColors = 3;
     /// <summary>Keys the saved settings: never change it.</summary>
@@ -30,6 +30,7 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
     private ChargeCharacterSettings _own = new();
     private string? _characterId;
     private bool _bossFight;
+    private bool _layoutPreview;
 
     public string Id => ModuleId;
 
@@ -240,7 +241,8 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
         model.DigitSizePercent = _shared.DigitSizePercent;
         model.DigitStyleId = _shared.DigitStyleId;
         model.DigitColorHex = _shared.DigitColorHex;
-        model.IsVisible = _bossFight || Skills.FirstOrDefault(s => s.Id == skillId) is not { BossFightsOnly: true };
+        model.ShowsSample = _layoutPreview;
+        model.IsVisible = _layoutPreview || _bossFight || Skills.FirstOrDefault(s => s.Id == skillId) is not { BossFightsOnly: true };
     }
 
     private void ApplyAll()
@@ -249,6 +251,12 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
         {
             Apply(skillId, model);
         }
+    }
+
+    public void SetLayoutPreview(bool on)
+    {
+        _layoutPreview = on;
+        ApplyAll();
     }
 
     private void SetBossFight(bool inFight)
