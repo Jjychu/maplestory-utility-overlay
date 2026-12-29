@@ -8,12 +8,13 @@ namespace MapleOverlay.Features.DamageGraph;
 
 /// <summary>
 /// The Damage Graph page: what it records, what the game needs for it, the last saved fight and the folder. Built in code,
-/// in the arrangement of the other feature pages; there is nothing to set yet.
+/// in the arrangement of the other feature pages. The graph's own options are in its window.
 /// </summary>
 public sealed class DamageGraphSettingsView : UserControl
 {
     private readonly DamageGraphModule _module;
     private readonly TextBlock _last = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly Button _graph = new() { Content = "Open graph", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "The newest fight; go to older ones from there" };
     private readonly TextBlock _failed = new()
     {
         Text = "The newest fight couldn't be saved. The reason is in log.txt in the settings folder.",
@@ -43,6 +44,7 @@ public sealed class DamageGraphSettingsView : UserControl
     private void Refresh()
     {
         _last.Text = _module.LastFight()?.Describe() ?? "No fight saved yet.";
+        _graph.IsEnabled = _module.LastFight() is not null;
         _failed.Visibility = _module.SaveFailed ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -59,7 +61,7 @@ public sealed class DamageGraphSettingsView : UserControl
         page.Children.Add(Card(
             new SettingHeading("What it records"),
             Paragraph("Each boss fight, and each training dummy run of 10 seconds or more: your damage, the boss's HP %, the skills "
-                + "you used, your buffs and the boss's bind, over time. The graph that shows them isn't built yet; for now the fights are saved."),
+                + "you used, your buffs and the boss's bind, over time. Open graph shows them after the fight; it never opens by itself."),
             new SettingHeading("In the game") { Margin = new Thickness(0, 10, 0, 0) },
             Paragraph("Open Battle Analysis and start it before the fight, and keep its small panel in sight. MapleOverlay only reads "
                 + "it, it can't start it for you. If it stops when the boss changes phase, start it again: the damage is added up. While the panel is hidden or covered, the damage has a gap."),
@@ -67,11 +69,13 @@ public sealed class DamageGraphSettingsView : UserControl
 
         var open = new Button { Content = "Open folder", VerticalAlignment = VerticalAlignment.Center, ToolTip = "The saved fights, one file each" };
         open.Click += (_, _) => OpenFolder(_module.Folder);
+        _graph.Click += (_, _) => _module.OpenGraph();
         DockPanel.SetDock(open, Dock.Right);
+        DockPanel.SetDock(_graph, Dock.Right);
         var heading = new TextBlock { Text = "Last saved fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _last.SetResourceReference(StyleProperty, "Muted");
         _failed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
-        page.Children.Add(Card(new DockPanel { Children = { open, heading } }, _last, _failed));
+        page.Children.Add(Card(new DockPanel { Children = { open, _graph, heading } }, _last, _failed));
         return page;
     }
 

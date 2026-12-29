@@ -197,6 +197,10 @@ public class DamageGraphModuleTests
             Saved.Add(fight);
         }
 
+        public IReadOnlyList<string> List() => [];
+
+        public SavedFight? Load(string name) => null;
+
         public SavedFight? LoadLast() => LoadFails ? throw new UnauthorizedAccessException() : Saved.LastOrDefault();
     }
 

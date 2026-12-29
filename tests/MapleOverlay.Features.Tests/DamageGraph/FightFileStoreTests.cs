@@ -48,6 +48,20 @@ public sealed class FightFileStoreTests : IDisposable
     }
 
     [Fact]
+    public void Fights_are_listed_newest_first_and_loaded_by_name()
+    {
+        Assert.Empty(_store.List()); // no folder yet
+        _store.Save(Fight(seconds: 10, minute: 5));
+        _store.Save(Fight(seconds: 20, minute: 6));
+        File.WriteAllText(Path.Combine(_folder, "2026-03-04_21-07-06.json"), "{");
+
+        Assert.Equal(["2026-03-04_21-07-06", "2026-03-04_21-06-06", "2026-03-04_21-05-06"], _store.List());
+        Assert.Equal([null, 20, 10], _store.List().Select(n => _store.Load(n)?.Seconds));
+        Assert.Null(_store.Load("gone"));
+        Assert.Equal(20, _store.LoadLast()!.Seconds);
+    }
+
+    [Fact]
     public void The_file_holds_exactly_the_agreed_fields_and_short_arrays()
     {
         _store.Save(Fight());

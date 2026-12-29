@@ -1,0 +1,42 @@
+# Temporary: draws the graph window with invented fights and runs all tests on this branch. Removed before the pull request is final.
+name: Graph pictures
+
+on:
+  push:
+    branches: [claude/graph-window]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Draw
+        run: dotnet test tests/MapleOverlay.App.Tests -c Release --filter "FullyQualifiedName~FightGraphWindow"
+        env:
+          MAPLEOVERLAY_RENDER_DIR: ${{ github.workspace }}\pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graph-pictures
+          path: pictures
+
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [App, Features, Capture, Core, Vision, Calibration]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests/MapleOverlay.${{ matrix.project }}.Tests -c Release --blame-hang-timeout 2m --blame-hang-dump-type mini
