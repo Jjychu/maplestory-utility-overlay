@@ -18,6 +18,11 @@ public sealed class FakeAlertServices : IAlertServices, IBannerService, IFlashSe
 
     IBannerService IAlertServices.BossBindBanner => BossBindBanner;
 
+    /// <summary>The note that a fight is being recorded: its own recorder.</summary>
+    public RecordingBanner FightBanner { get; } = new();
+
+    IBannerService IAlertServices.FightBanner => FightBanner;
+
     public IFlashService Flash => this;
 
     public ISoundService Sound => this;

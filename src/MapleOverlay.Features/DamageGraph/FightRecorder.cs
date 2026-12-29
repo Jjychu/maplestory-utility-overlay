@@ -20,9 +20,11 @@ namespace MapleOverlay.Features.DamageGraph;
 /// False for a skill whose use is already counted under another id, or by its charges. Null: every use counts.
 /// </param>
 /// <param name="nameOf">What the player calls the skill or buff with this id now; null where it isn't known.</param>
+/// <param name="shortest">A fight or run shorter than this isn't saved. Null: every boss fight, and runs of <see cref="MinRun"/>.</param>
+/// <param name="started">Called when a fight or run begins to be recorded.</param>
 public sealed class FightRecorder(
     IClock clock, Action<SavedFight> finished, Func<string, bool>? countsUse = null, Func<string, string?>? nameOf = null,
-    Func<string, bool>? countsBuff = null)
+    Func<string, bool>? countsBuff = null, Func<TimeSpan>? shortest = null, Action<FightKind>? started = null)
 {
     /// <summary>A boss fight with no reading of either kind for this long is over: the game was closed.</summary>
     public static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(5);
@@ -30,7 +32,7 @@ public sealed class FightRecorder(
     /// <summary>A run is over once its duration hasn't been seen to move on for this long.</summary>
     public static readonly TimeSpan RunEndsAfter = TimeSpan.FromSeconds(15);
 
-    /// <summary>A shorter run isn't saved.</summary>
+    /// <summary>A shorter run isn't saved, unless the player set another length.</summary>
     public static readonly TimeSpan MinRun = TimeSpan.FromSeconds(10);
 
     /// <summary>
@@ -115,6 +117,7 @@ public sealed class FightRecorder(
         _leadIn = run;
         _fight = new Recording(FightKind.Boss, evt.Timestamp, _last?.TotalDamage);
         AddRecentMarks(_fight);
+        started?.Invoke(FightKind.Boss);
     }
 
     public void On(BossFightEnded evt)
@@ -196,6 +199,7 @@ public sealed class FightRecorder(
             _fight = new Recording(FightKind.Run, from.Timestamp, from.TotalDamage);
             _fight.Add(from, reset: false);
             AddRecentMarks(_fight);
+            started?.Invoke(FightKind.Run);
             if (ReferenceEquals(from, evt))
             {
                 return;
@@ -372,7 +376,7 @@ public sealed class FightRecorder(
         {
             return;
         }
-        if (run.LastMove - run.Start >= MinRun && run.LastDamageDone is not null)
+        if (run.LastMove - run.Start >= (shortest?.Invoke() ?? MinRun) && run.LastDamageDone is not null)
         {
             Finish(run.LastMove);
         }
@@ -385,7 +389,7 @@ public sealed class FightRecorder(
         var fight = _fight!;
         _fight = null;
         _leadIn = null;
-        if (end is { } at && at > fight.Start)
+        if (end is { } at && at > fight.Start && at - fight.Start >= (shortest?.Invoke() ?? TimeSpan.Zero))
         {
             var saved = fight.Save(at, _clock.UtcNow - (_clock.Now - fight.Start), _burstNumbers);
             _finished(saved with { Names = NamesIn(saved) });

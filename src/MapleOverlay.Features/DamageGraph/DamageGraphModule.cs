@@ -111,7 +111,8 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         {
             return;
         }
-        var recorder = _recorder = new FightRecorder(context.Clock, fight => Save(fight with { Character = _characterId }), _uses.Counts, _uses.NameOf, _uses.CountsBuff);
+        var recorder = _recorder = new FightRecorder(context.Clock, fight => Save(fight with { Character = _characterId }), _uses.Counts, _uses.NameOf, _uses.CountsBuff,
+            () => TimeSpan.FromSeconds(ShortestSeconds), Announce);
         // DetectionPaused doesn't end a fight: a pause is a gap in the readings.
         _running.Add(context.Events.Subscribe<BossFightStarted>(evt => OnFightStarted(recorder, evt)));
         _running.Add(context.Events.Subscribe<BossFightEnded>(evt =>

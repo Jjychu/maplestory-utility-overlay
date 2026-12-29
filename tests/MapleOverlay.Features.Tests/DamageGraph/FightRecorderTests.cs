@@ -628,6 +628,38 @@ public class FightRecorderTests
         }));
     }
 
+    [Theory]
+    [InlineData(20, 20, true)]
+    [InlineData(21, 20, false)]
+    [InlineData(0, 2, true)]
+    public void A_fight_or_run_shorter_than_the_player_set_is_not_saved(int shortest, int seconds, bool saved)
+    {
+        var started = new List<FightKind>();
+        foreach (var boss in new[] { true, false })
+        {
+            _saved.Clear();
+            var recorder = new FightRecorder(_clock, _saved.Add, shortest: () => TimeSpan.FromSeconds(shortest), started: started.Add);
+            if (boss)
+            {
+                recorder.On(new BossFightStarted(S(0)));
+            }
+            for (var i = 0; i <= seconds; i++)
+            {
+                if (boss)
+                {
+                    recorder.On(new BossHpRead(100 - i, S(i)));
+                }
+                else
+                {
+                    recorder.On(new BattleAnalysisRead(1000 * i, S(i), S(i)));
+                }
+            }
+            recorder.Stop();
+            Assert.Equal(saved ? 1 : 0, _saved.Count);
+        }
+        Assert.Equal([FightKind.Boss, FightKind.Run], started); // each told once, long enough or not
+    }
+
     [Fact]
     public void Names_are_those_at_the_mark_and_only_of_ids_in_the_fight()
     {

@@ -95,7 +95,7 @@ public class RecordedSkillsPageTests
         charges.IsChecked = true;
         charges.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.True(_module.Skills[0].HasCharges);
-        var most = All<MapleOverlay.Features.Common.NumberBox>().First();
+        var most = All<MapleOverlay.Features.Common.NumberBox>().First(b => b.Unit == " max");
         Assert.Equal((3, Visibility.Visible), ((int)most.Value, most.Visibility));
         most.Value = 2;
         Assert.Equal(2, _module.Skills[0].MostCharges);

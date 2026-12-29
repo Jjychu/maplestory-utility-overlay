@@ -49,6 +49,7 @@ public sealed class RecordedSkillsPipelineTests : IDisposable
                 _bus, new FakeClock(), new InMemorySettingsSection(module.Id), _alerts, new FakeTemplateImages(),
                 bar, otherFeatures: () => _watches.Features(module.Id)));
         }
+        _graph.ShortestSeconds = 0; // the fights here last a moment
     }
 
     public void Dispose()

@@ -31,6 +31,7 @@ public class RecordedSkillsTests
     {
         var module = new DamageGraphModule(_store, () => new NoTicker());
         module.Initialize(_context);
+        module.ShortestSeconds = 0; // the fights here last a moment
         return module;
     }
 
@@ -163,13 +164,13 @@ public class RecordedSkillsTests
     {
         var character = new Characters();
         _context.Character = character;
-        _context.Settings.Set(new Dictionary<string, JsonElement> { ["graph"] = JsonSerializer.SerializeToElement("combined") });
+        _context.Settings.Set(new Dictionary<string, JsonElement> { ["other"] = JsonSerializer.SerializeToElement("combined") });
         NewModule().AddSkill(A, null);
         _context.Character = null; // both in one section
         NewModule().AddSkill(A, null);
 
         var saved = _context.Settings.Get<Dictionary<string, JsonElement>>();
-        Assert.Equal("combined", saved["graph"].GetString());
+        Assert.Equal("combined", saved["other"].GetString());
         Assert.Equal(3, saved["nextNumber"].GetInt32());
         Assert.Equal(1, saved["skills"].GetArrayLength());
     }

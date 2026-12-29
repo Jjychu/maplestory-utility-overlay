@@ -29,6 +29,9 @@ internal sealed class BannerPosition(
     /// <summary>The boss bind banner's key in the overlay layout.</summary>
     public const string BossBindLayoutKey = "alerts.banner.bossbind";
 
+    /// <summary>The key of the note that a fight is being recorded.</summary>
+    public const string FightLayoutKey = "alerts.banner.fight";
+
     /// <summary>The banner's key in the overlay layout; has a dot, so no module id can clash with it.</summary>
     public const string LayoutKey = "alerts.banner";
 
@@ -86,6 +89,7 @@ internal sealed class BannerPosition(
         BannerKind.Summon => settings.SummonBanner,
         BannerKind.Burst => settings.BurstBanner,
         BannerKind.BossBind => settings.BossBindBanner,
+        BannerKind.Fight => settings.FightBanner,
         _ => null,
     };
 
@@ -127,6 +131,10 @@ internal sealed class BannerPosition(
             if (kind == BannerKind.BossBind)
             {
                 settings.BossBindBanner = source;
+            }
+            else if (kind == BannerKind.Fight)
+            {
+                settings.FightBanner = source;
             }
             alerts.Set(settings);
         }

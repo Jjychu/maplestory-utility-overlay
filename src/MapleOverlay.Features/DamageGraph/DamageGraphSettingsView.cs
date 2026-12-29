@@ -1,3 +1,4 @@
+using System.Windows.Automation;
 using System.Windows;
 using System.Windows.Controls;
 using MapleOverlay.Core;
@@ -66,7 +67,8 @@ public sealed class DamageGraphSettingsView : UserControl
         var heading = new TextBlock { Text = "Last fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _last.SetResourceReference(StyleProperty, "Muted");
         _failed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
-        var picture = new CheckBox { Content = "Take a picture at the start", IsChecked = _module.PictureAtStart, Margin = new Thickness(0, 12, 0, 0) };
+        var picture = new CheckBox { IsChecked = _module.PictureAtStart };
+        AutomationProperties.SetName(picture, "Picture at the start");
         picture.SetResourceReference(StyleProperty, "Switch");
         picture.Click += (_, _) => _module.PictureAtStart = picture.IsChecked == true;
         var about = new TextBlock
@@ -75,7 +77,26 @@ public sealed class DamageGraphSettingsView : UserControl
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
         };
         about.SetResourceReference(StyleProperty, "Muted");
-        page.Children.Add(Card(new DockPanel { Children = { open, _graph, heading } }, _last, _failed, picture, about));
+        page.Children.Add(Card(new DockPanel { Children = { open, _graph, heading } }, _last, _failed));
+
+        var shortest = new NumberBox
+        {
+            Maximum = DamageGraphSettings.MaxShortestSeconds, SmallChange = 1, Unit = " s", Label = "Shortest fight to save", Value = _module.ShortestSeconds,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        AutomationProperties.SetName(shortest, "Shortest fight to save");
+        shortest.ValueChanged += (_, _) => _module.ShortestSeconds = (int)Math.Round(shortest.Value);
+        var banner = new CheckBox { IsChecked = _module.BannerAtStart, VerticalAlignment = VerticalAlignment.Center };
+        banner.SetResourceReference(StyleProperty, "Switch");
+        AutomationProperties.SetName(banner, "Banner when recording starts");
+        banner.Click += (_, _) => _module.BannerAtStart = banner.IsChecked == true;
+        var look = new Button { Content = "Banner settings", ToolTip = "Open the Banners page (under App): where it shows and how long", Margin = new Thickness(0, 0, 10, 0) };
+        look.Click += (_, _) => context?.Actions.OpenSettingsPage(AppPages.Banners);
+        page.Children.Add(Card(
+            new TextBlock { Text = "Recording", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
+            new SettingRow("Shortest fight to save", shortest) { BorderThickness = new Thickness(0), ToolTip = "Shorter boss fights and training runs aren't kept" },
+            new SettingRow("Banner when recording starts", new StackPanel { Orientation = Orientation.Horizontal, Children = { look, banner } }) { BorderThickness = new Thickness(0) },
+            new SettingRow("Picture at the start", picture) { BorderThickness = new Thickness(0) }, about));
 
         page.Children.Add(new RecordedListCard(_module, context));
 
@@ -89,7 +110,7 @@ public sealed class DamageGraphSettingsView : UserControl
                     Paragraph("Open Battle Analysis and start it before the fight, and keep its small panel in sight. MapleOverlay only reads "
                         + "it, it can't start it for you. If it stops when the boss changes phase, start it again: the damage is added up. While the panel is hidden or covered, the damage has a gap."),
                     Paragraph("The numbers are read only where the game draws its UI at a whole scale: 1280x720, or the Ideal UI size at higher resolutions."),
-                    Paragraph("Each boss fight is saved, and each training dummy run of 10 seconds or more. The graph never opens by itself."),
+                    Paragraph("Boss fights and training dummy runs are saved if they last as long as you set above. The graph never opens by itself."),
                 },
             },
         };

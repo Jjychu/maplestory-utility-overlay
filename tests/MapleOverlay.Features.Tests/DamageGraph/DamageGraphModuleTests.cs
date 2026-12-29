@@ -26,6 +26,39 @@ public class DamageGraphModuleTests
         _module = new DamageGraphModule(_store, () => _ticker);
         _context = new Context(_bus, _clock) { Actions = _camera };
         _module.Initialize(_context);
+        _module.ShortestSeconds = 0; // some fights here last a moment
+    }
+
+    [Fact]
+    public void A_fight_shorter_than_the_player_set_is_dropped_with_its_picture()
+    {
+        Assert.Equal(10, new DamageGraphSettings().ShortestSeconds);
+        _module.ShortestSeconds = 60;
+        _module.Start();
+        BossFight(seconds: 30);
+        _module.PictureAtStart = false;
+        BossFight(seconds: 70);
+        _module.Stop();
+
+        Assert.Equal(70, Assert.Single(_store.Saved).Seconds);
+        Assert.Null(Assert.Single(_store.Pictures)); // the dropped fight's picture isn't taken for this one's
+    }
+
+    [Fact]
+    public void A_banner_says_once_that_a_fight_is_recorded_if_the_player_wants_it()
+    {
+        var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
+        _module.Start();
+        BossFight();
+        Assert.Empty(banner.Banners); // off at first
+
+        _module.BannerAtStart = true;
+        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        Assert.Equal(["Recording this fight"], banner.Banners);
+        _clock.AdvanceSeconds(20);
+        Publish(new BossHpRead(50, _clock.Now), new BossFightStarted(_clock.Now), new BossHpRead(40, _clock.Now));
+        Assert.Single(banner.Banners);
+        _module.Stop();
     }
 
     private void Publish(params IOverlayEvent[] events)

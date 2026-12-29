@@ -13,6 +13,14 @@ public sealed class DamageGraphSettings
     /// <summary>Whether a picture of the game is kept with each boss fight, taken as it starts.</summary>
     public bool PictureAtStart { get; set; } = true;
 
+    public const int MaxShortestSeconds = 600, DefaultShortestSeconds = 10;
+
+    /// <summary>Whether a banner says that a fight is being recorded, as it starts.</summary>
+    public bool BannerAtStart { get; set; }
+
+    /// <summary>A fight or run shorter than this isn't saved.</summary>
+    public int ShortestSeconds { get; set; } = DefaultShortestSeconds;
+
     /// <summary>The lists on the page that are unfolded.</summary>
     public HashSet<string> OpenLists { get; set; } = [RecordedListCard.Skills, RecordedListCard.Buffs];
 

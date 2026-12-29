@@ -444,13 +444,13 @@ public class BannerPerSourceTests
         {
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             var fake = new FakeAlertServices();
-            var cards = new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst, BannerKind.BossBind }
+            var cards = new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst, BannerKind.BossBind, BannerKind.Fight }
                 .Select(k => new BannerSettingsCard(settings, fake, () => { }, k)).ToArray();
             var page = new MapleOverlay.App.Settings.BannersSettingsView(cards);
 
             Assert.True(cards[0].IsExpanded);
             Assert.Equal(0, page.Shown);
-            Assert.Equal(["Skill Notifier", "Summons", "Burst / Mini burst", "Boss bind"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
+            Assert.Equal(["Skill Notifier", "Summons", "Burst / Mini burst", "Boss bind", "Damage Graph"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
             Assert.NotNull(page);
 
             cards[1].Placement.SelectedItem = BannerPlacement.TopRight;
@@ -502,6 +502,25 @@ public class BannerPerSourceTests
             Assert.Equal(BannerCombine.OnTop, back.Combine);
         });
     }
+
+    [Fact]
+    public void The_damage_graphs_banner_has_a_card_and_a_spot_of_its_own() => StaThread.Run(() =>
+    {
+        var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+        var fake = new FakeAlertServices();
+        var card = new BannerSettingsCard(settings, fake.FightBanner, () => { }, BannerKind.Fight);
+        Assert.Equal("Top right, 1.5 s", card.Summary.Text);
+        card.Placement.SelectedItem = BannerPlacement.BottomLeft;
+        card.Test.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Single(fake.FightBanner.Banners);
+        var saved = settings.Get<AlertSettings>();
+        Assert.Equal((BannerPlacement.BottomLeft, null), (saved.FightBanner.Placement, saved.BossBindBanner.Placement));
+
+        var position = new BannerPosition(settings, new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey)), BannerPosition.FightLayoutKey, BannerPlacement.TopRight, BannerKind.Fight);
+        Assert.Equal(BannerPlacement.BottomLeft, position.Placement);
+        position.MoveTo(new PixelPoint(40, 50), Game);
+        Assert.Equal(BannerPlacement.Custom, settings.Get<AlertSettings>().FightBanner.Placement);
+    });
 
     [Fact]
     public void Boss_bind_banner_position_keeps_its_own_placement()

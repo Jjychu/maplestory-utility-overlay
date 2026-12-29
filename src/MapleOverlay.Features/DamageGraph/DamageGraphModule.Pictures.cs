@@ -4,7 +4,7 @@ using MapleOverlay.Features.DamageGraph.Graph;
 
 namespace MapleOverlay.Features.DamageGraph;
 
-// The picture taken when a boss fight starts.
+// The choices on the page, and what happens when a fight starts: its picture and banner.
 public sealed partial class DamageGraphModule
 {
     private Task<byte[]?>? _picture;
@@ -12,30 +12,49 @@ public sealed partial class DamageGraphModule
     /// <summary>The picture taken for the fight being recorded, if any.</summary>
     internal Task? PictureOfFight => _picture;
 
-    /// <summary>Whether a picture of the game is taken when a boss fight starts. Saved at once.</summary>
+    /// <summary>Whether a picture of the game is taken when a boss fight starts. Saved at once, as the other choices here.</summary>
     public bool PictureAtStart
     {
-        get => _context?.Settings.Get<DamageGraphSettings>().PictureAtStart ?? true;
-        set
-        {
-            if (_context?.Settings is { } section)
-            {
-                var settings = section.Get<DamageGraphSettings>();
-                settings.PictureAtStart = value;
-                section.Set(settings);
-            }
-        }
+        get => Choices.PictureAtStart;
+        set => Choose(s => s.PictureAtStart = value);
     }
 
-    internal bool IsListOpen(string list) => (_context?.Settings.Get<DamageGraphSettings>() ?? new()).OpenLists.Contains(list);
+    /// <summary>Whether a banner says that a fight is being recorded, as it starts.</summary>
+    public bool BannerAtStart
+    {
+        get => Choices.BannerAtStart;
+        set => Choose(s => s.BannerAtStart = value);
+    }
 
-    internal void SetListOpen(string list, bool open)
+    /// <summary>A fight or run shorter than this many seconds isn't saved.</summary>
+    public int ShortestSeconds
+    {
+        get => Math.Clamp(Choices.ShortestSeconds, 0, DamageGraphSettings.MaxShortestSeconds);
+        set => Choose(s => s.ShortestSeconds = Math.Clamp(value, 0, DamageGraphSettings.MaxShortestSeconds));
+    }
+
+    internal bool IsListOpen(string list) => Choices.OpenLists.Contains(list);
+
+    internal void SetListOpen(string list, bool open) => Choose(s => _ = open ? s.OpenLists.Add(list) : s.OpenLists.Remove(list));
+
+    private DamageGraphSettings Choices => _context?.Settings.Get<DamageGraphSettings>() ?? new();
+
+    private void Choose(Action<DamageGraphSettings> change)
     {
         if (_context?.Settings is { } section)
         {
             var settings = section.Get<DamageGraphSettings>();
-            _ = open ? settings.OpenLists.Add(list) : settings.OpenLists.Remove(list);
+            change(settings);
             section.Set(settings);
+        }
+    }
+
+    // Whether it will be long enough to be saved isn't known yet.
+    private void Announce(FightKind kind)
+    {
+        if (BannerAtStart)
+        {
+            _context?.Alerts?.FightBanner.Show(kind == FightKind.Boss ? "Recording this fight" : "Recording this run", icon: null, ModuleId);
         }
     }
 
@@ -43,7 +62,11 @@ public sealed partial class DamageGraphModule
     {
         var already = recorder.IsInBossFight;
         recorder.On(evt);
-        if ((!already || _picture is null) && PictureAtStart)
+        if (!already)
+        {
+            _picture = null; // of a fight that wasn't saved
+        }
+        if (_picture is null && PictureAtStart)
         {
             _picture = TakePictureAsync();
         }
