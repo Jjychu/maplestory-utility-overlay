@@ -49,7 +49,7 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
         .. Skills.Where(s => s.IsBuff || s.UsedWhen != ChargeUse.Never).Select(s => new WatchedItem(
             s.Id, s.Name, !s.IsBuff && s.IsWatched ? s.Slot : null, IsOn: s.IsWatched, Picture: s.CleanPicture?.ToImage() ?? s.Picture?.ToImage(), IsBuff: s.IsBuff,
             OffSlot: s.IsBuff || s.IsWatched ? null : s.Slot,
-            UsedBy: s.UsedWhen == ChargeUse.Never ? null : new CountRule(s.UsedWhen == ChargeUse.AtNumber ? s.UsedAt : null))),
+            UsedBy: s.UsedWhen == ChargeUse.Never ? null : new CountRule(s.UsedWhen == ChargeUse.AtNumber ? s.UsedAt : null, s.UsedWhen == ChargeUse.GoesDown))),
     ];
 
     public bool OwnsChargeIcon(string iconId) => iconId.StartsWith(IconPrefix, StringComparison.Ordinal);

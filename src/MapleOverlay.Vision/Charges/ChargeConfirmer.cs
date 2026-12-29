@@ -5,10 +5,10 @@ namespace MapleOverlay.Vision.Charges;
 /// <summary>
 /// Publishes <see cref="ChargeCountRead"/> when the count changes: at once for a clean read, so fast counts keep up, and
 /// after the same count on two looks in a row for a poorer one or one far from the last (<see cref="Step"/>), which may be
-/// misread. Many icons show no number at zero, so two looks in a row that see the icon without one publish 0; a single one
+/// misread. Many icons show no number at zero, so two looks in a row without one publish 0; a single one
 /// (a flash over the icon) keeps the last count, as does a time the icon can't be seen (<see cref="Hold"/>). On the quickslot
-/// bar, which fades out and in around a cutscene and is misread for some frames then, a far count, no number, and any new
-/// count after the bar was gone have to stay for a moment.
+/// bar, which fades out and in around a cutscene and is misread for some frames then, a far count, and any new count
+/// or none after the bar was gone, have to stay for a moment.
 /// </summary>
 internal sealed class ChargeConfirmer(string id, bool onBar = false)
 {
@@ -29,9 +29,6 @@ internal sealed class ChargeConfirmer(string id, bool onBar = false)
     private int _blanks;
     private TimeSpan _blankSince;
 
-    /// <summary>The count last believed.</summary>
-    public int? Last => _last;
-
     public void Look(int? read, bool sure, TimeSpan timestamp, IEventPublisher events)
     {
         _blanks = read is null ? _blanks + 1 : 0;
@@ -48,7 +45,7 @@ internal sealed class ChargeConfirmer(string id, bool onBar = false)
     }
 
     private bool IsZero(TimeSpan at) =>
-        _blanks > 1 && (!onBar || _last is null or 0 || at - _blankSince >= (_wasGone ? BackFor : FarFor));
+        _blanks > 1 && (!onBar || !_wasGone || _last is null or 0 || at - _blankSince >= BackFor);
 
     private bool IsBelieved(int count, bool sure, TimeSpan at)
     {

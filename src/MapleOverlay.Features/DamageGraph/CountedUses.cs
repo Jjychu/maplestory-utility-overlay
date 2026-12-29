@@ -36,5 +36,5 @@ internal sealed class CountedUses(Func<string, WatchedItem?> find, Action<Charge
 
     // A count that starts over may be read again only at 1.
     private static bool IsUse(CountRule rule, int before, int now) =>
-        rule.At is { } at ? before < at && now >= at : before > 0 && (now == 0 || (now == 1 && before > 2));
+        rule.AnyDrop ? now < before : rule.At is { } at ? before < at && now >= at : before > 0 && (now == 0 || (now == 1 && before > 2));
 }

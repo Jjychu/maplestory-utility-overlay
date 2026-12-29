@@ -72,7 +72,7 @@ public class ChargeDetectorTests
     private static void TakeNumberAway(CapturedFrame frame) => Paint(frame, 19, 19, 11, 10, _ => 150);
 
     [Fact]
-    public void An_icon_in_sight_without_a_number_is_at_zero_also_dimmed_with_a_cooldown_over_it()
+    public void An_icon_without_a_number_is_at_zero_also_dimmed_with_a_cooldown_over_it_or_covered()
     {
         Assert.Equal([1, 0], CountsAfter(TakeNumberAway));
         Assert.Equal([1, 0], CountsAfter(frame =>
@@ -81,15 +81,8 @@ public class ChargeDetectorTests
             Paint(frame, 0, 8, 32, 24, v => (byte)(v * 0.45)); // the sweep
             Paint(frame, 10, 10, 12, 9, _ => 200); // about where its number is
         }));
+        Assert.Equal([1, 0], CountsAfter(frame => Paint(frame, 0, 0, 32, 32, _ => 40)));
     }
-
-    [Theory]
-    [InlineData(0, 0, 32, 32)]
-    [InlineData(0, 14, 32, 18)]
-    [InlineData(12, 0, 20, 32)]
-    [InlineData(14, 16, 18, 16)] // only the corner with the number
-    public void A_covered_icon_keeps_its_last_number(int x, int y, int width, int height) =>
-        Assert.Equal([1], CountsAfter(frame => Paint(frame, x, y, width, height, _ => 40)));
 
     [Fact]
     public void One_look_without_a_number_changes_nothing()
@@ -281,6 +274,30 @@ public class ChargeDetectorTests
         }
 
         Assert.Equal([12, 0], events.Counts.Select(c => c.Count));
+    }
+
+    [Fact]
+    public void A_buff_with_a_count_is_at_zero_at_once_though_the_icons_beside_it_went_too()
+    {
+        var template = BuffIconTemplate.FromBgra("charge-1", ["buff-bar"], 32, 32, Icon("buff-7-141101"), hasCount: true);
+        var detector = new BuffBarDetector(300, 100, new BuffSearchRegion(0, 0, 300, 100), null, [template]);
+        var events = new Recorder();
+        var full = new byte[300 * 100 * 4];
+        for (var i = 0; i < 5; i++)
+        {
+            var icon = Icon(i == 0 ? "buff-12-141123" : "buff-7-141101");
+            for (var row = 0; row < 32; row++)
+            {
+                icon.AsSpan(row * 32 * 4, 32 * 4).CopyTo(full.AsSpan((((30 + row) * 300) + 20 + (i * 40)) * 4));
+            }
+        }
+        for (var i = 0; i < 40; i++)
+        {
+            detector.Process(new CapturedFrame(300, 100, 300 * 4, i < 20 ? full : new byte[full.Length], TimeSpan.FromSeconds(i * 0.1)), events);
+        }
+
+        Assert.Equal(0, events.Counts[^1].Count);
+        Assert.InRange(events.Counts[^1].Timestamp.TotalSeconds, 2, 2.21); // the third look without it
     }
 
     private static byte[] Icon(string name)

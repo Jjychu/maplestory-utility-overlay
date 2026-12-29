@@ -222,6 +222,14 @@ public class RecordedSkillsTests
     }
 
     [Fact]
+    public void Another_features_count_tells_a_use_each_time_it_goes_down()
+    {
+        _context.Others = [new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", IsBuff: true, UsedBy: new CountRule(null, AnyDrop: true))])];
+        Assert.Equal([(3, "charge-1"), (5, "charge-1")], Uses(Fight(
+            Count("charge-1", 8), Count("charge-1", 9), Count("charge-1", 3), Count("charge-1", 4), Count("charge-1", 0), Count("charge-1", 2))));
+    }
+
+    [Fact]
     public void A_slot_another_feature_watches_too_is_recorded_once_under_the_other_features_id()
     {
         var own = _module.AddSkill(A, null)!.Id;

@@ -93,6 +93,8 @@ public class ChargeTrackerModuleTests
         module.SetUsed(skill, ChargeUse.AtNumber, 8);
         module.SetUsed(buff, ChargeUse.BackToZero, 8);
         Assert.Equal([(new QuickslotSlot(0, 2), new CountRule(8)), ((QuickslotSlot?)null, new CountRule(null))], module.WatchedItems.Select(i => (i.Slot, i.UsedBy!)));
+        module.SetUsed(buff, ChargeUse.GoesDown, 8);
+        Assert.Equal(new CountRule(null, AnyDrop: true), module.WatchedItems[1].UsedBy);
         module.SetEnabled(skill, false);
         Assert.Equal((null, new QuickslotSlot(0, 2), false), (module.WatchedItems[0].Slot, module.WatchedItems[0].OffSlot!.Value, module.WatchedItems[0].IsOn));
     }

@@ -15,7 +15,8 @@ public sealed record WatchedItem(
 
 /// <summary>When a count says that its skill was used.</summary>
 /// <param name="At">When it reaches this number; null: when it goes back to 0, or starts over at 1.</param>
-public sealed record CountRule(int? At);
+/// <param name="AnyDrop">Each time it goes down, to whatever number, instead.</param>
+public sealed record CountRule(int? At, bool AnyDrop = false);
 
 /// <summary>
 /// Implemented by a module that has skills, buffs or summons watched, so another module can name and picture them

@@ -12,8 +12,8 @@ public sealed record BuffTimerRead(string BuffId, TimeSpan Remaining, TimeSpan T
 
 /// <summary>
 /// The count on a watched icon (<see cref="ChargeWatch"/>) changed, or was first read. A quickslot's count also comes,
-/// changed or not, when it is read again after the bar was hidden or detection was paused. Nothing comes while the icon is
-/// covered: the last count stands.
+/// changed or not, when it is read again after the bar was hidden or detection was paused. An icon without a
+/// number counts as 0, also when something covers it.
 /// </summary>
 public sealed record ChargeCountRead(string Id, int Count, TimeSpan Timestamp) : IOverlayEvent;
 

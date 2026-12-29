@@ -20,7 +20,7 @@ public sealed record BuffMatch(string BuffId, string RegionId, int X, int Y, int
 /// either region. For a template with a countdown it also reads the number on the icon and publishes
 /// <see cref="BuffTimerRead"/> whenever it changes. Only the calibrated regions are read, in grayscale, with templates prepared once; the
 /// search is coarse-to-fine and starts where the icon was last frame. A buff isn't reported gone while most of the
-/// icons in its area vanished with it (<see cref="BuffCoverGuard"/>): the area is covered.
+/// icons in its area vanished with it (<see cref="BuffCoverGuard"/>): the area is covered. One with a count is.
 /// </summary>
 /// <remarks>
 /// <see cref="Process"/> must be called from one thread at a time (the capture thread). Frames whose size
@@ -200,7 +200,8 @@ public sealed class BuffBarDetector : IDetector
             {
                 tracked.Region = tracked.SearchIn.First(r => r.Id == best!.RegionId);
             }
-            if (!found && tracked.Present && Covered(tracked.Region!, tracked.Template.Width, pixels, frame))
+            // A count has to follow at once when its buff goes, so it doesn't wait to see whether the area is covered.
+            if (!found && tracked.Present && tracked.Count is null && Covered(tracked.Region!, tracked.Template.Width, pixels, frame))
             {
                 tracked.Misses = 0; // hidden, not gone
                 tracked.Held = true;
@@ -227,14 +228,14 @@ public sealed class BuffBarDetector : IDetector
         }
     }
 
-    /// <summary>A buff that is gone counts as zero; one that is covered, or not yet sure either way, keeps its count.</summary>
+    /// <summary>A buff that is gone counts as zero; one not yet sure either way keeps its count.</summary>
     private static void LookForCount(Tracked tracked, BuffMatch? match, CapturedFrame frame, IEventPublisher events)
     {
         if (tracked.Count is null)
         {
             return;
         }
-        if (tracked.Held || (match is null) == tracked.Present)
+        if ((match is null) == tracked.Present)
         {
             tracked.Count.Hold();
             return;

@@ -25,6 +25,7 @@ public enum ChargeUse
     Never,
     AtNumber,
     BackToZero,
+    GoesDown,
 }
 
 /// <summary>One skill whose count is shown: on a quickslot, or a buff whose icon is calibrated under <see cref="Id"/>.</summary>

@@ -529,7 +529,7 @@ public sealed class ChargeSettingsView : UserControl
         };
         defaults.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
         var usedAt = new SettingRow("Used at", Number(skill.UsedAt, n => _module.SetUsed(skill, skill.UsedWhen, n))) { IsEnabled = skill.UsedWhen == ChargeUse.AtNumber, BorderThickness = new Thickness(0) };
-        var used = Choice([("Never", ChargeUse.Never), ("It reaches a number", ChargeUse.AtNumber), ("It goes back to 0", ChargeUse.BackToZero)], skill.UsedWhen, v =>
+        var used = Choice([("Never", ChargeUse.Never), ("It reaches a number", ChargeUse.AtNumber), ("It goes back to 0", ChargeUse.BackToZero), ("It goes down at all", ChargeUse.GoesDown)], skill.UsedWhen, v =>
         {
             _module.SetUsed(skill, v, skill.UsedAt);
             usedAt.IsEnabled = v == ChargeUse.AtNumber;
