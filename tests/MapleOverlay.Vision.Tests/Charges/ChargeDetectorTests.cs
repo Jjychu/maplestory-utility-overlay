@@ -232,6 +232,30 @@ public class ChargeDetectorTests
     }
 
     [Fact]
+    public void No_number_from_more_than_one_charge_on_is_not_a_use_unless_a_cooldown_shows()
+    {
+        Assert.Empty(UsesOf((0, 1, "3"), (1, 5, "none"), (5, 7, "3")));
+        Assert.Equal(3, UsesOf((0, 1, "3"), (1, 5, "cooldown")).Count);
+    }
+
+    [Fact]
+    public void All_three_charges_of_a_skill_with_a_box_for_its_count_are_told_though_the_box_has_a_letter_at_zero()
+    {
+        var detector = new ChargeSlotDetector(Width, Height, [(Skill, new QuickslotBox(40, 20, 32, 32), 3)]);
+        var events = new Recorder();
+        var at = 0.0;
+        foreach (var (file, looks) in new[] { ("quickslot-3-boxed", 10), ("quickslot-2-boxed", 3), ("quickslot-1-boxed", 10), ("none-quickslot-boxed", 25) })
+        {
+            for (var i = 0; i < looks; i++, at += 0.1)
+            {
+                detector.Process(Frame(file, 40, 20, at), events);
+            }
+        }
+
+        Assert.Equal([1, 1.3, 2.3], events.Uses.Select(u => Math.Round(u.Timestamp.TotalSeconds, 1)));
+    }
+
+    [Fact]
     public void A_use_while_the_bar_was_hidden_counts_unless_it_was_hidden_for_long()
     {
         Assert.Equal([0.9], UsesOf((0, 1, "3"), (1, 6, "gone"), (6, 8, "2")));
