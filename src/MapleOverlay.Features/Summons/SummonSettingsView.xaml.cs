@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
@@ -50,6 +51,13 @@ public partial class SummonSettingsView : UserControl
         _actions = actions ?? NoAppActions.Instance;
         InitializeComponent();
         ArrangePage();
+        DetailHost.SizeChanged += (_, e) =>
+        {
+            if (DetailHost.MinHeight > 0 && e.NewSize.Height > DetailHost.MinHeight)
+            {
+                DetailHost.MinHeight = e.NewSize.Height;
+            }
+        };
         DataContext = settings;
         RememberForUndo();
 
@@ -180,6 +188,7 @@ public partial class SummonSettingsView : UserControl
             DetailHost.Content = built;
             Part<RadioButton>(_tab + "Tab").IsChecked = true;
             ShowTab();
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepPageHeight(built));
         }
         if (_selected is not null)
         {
@@ -198,6 +207,31 @@ public partial class SummonSettingsView : UserControl
         {
             Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
         }
+    }
+
+    /// <summary>
+    /// Keeps the page as tall as it is with the summon's tallest tab, as on the Skill Notifier: the card and its buttons
+    /// fit the open tab, and the spare room is left under them, so switching tabs doesn't move the scroll position.
+    /// </summary>
+    private void KeepPageHeight(FrameworkElement card)
+    {
+        if (DetailHost.Content != card)
+        {
+            return;
+        }
+        DetailHost.MinHeight = 0;
+        var tallest = 0.0;
+        var open = _tab;
+        foreach (var name in new[] { "Alerts", "Glow", "Border" })
+        {
+            _tab = name;
+            ShowTab();
+            DetailHost.UpdateLayout();
+            tallest = Math.Max(tallest, DetailHost.DesiredSize.Height);
+        }
+        _tab = open;
+        ShowTab();
+        DetailHost.MinHeight = tallest;
     }
 
     private void OnAlertTabChecked(object sender, RoutedEventArgs e)

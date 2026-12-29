@@ -198,6 +198,36 @@ public class SettingsLayoutTests
     }
 
     [Fact]
+    public void Summon_notifier_keeps_its_height_across_tabs_while_its_buttons_follow_the_open_one()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new SummonSettings();
+            settings.Summons[0].Slot = new MapleOverlay.Core.QuickslotSlot(0, 3);
+            settings.Summons[0].Glow = true;
+            var view = new SummonSettingsView(settings, _ => { }, alerts: new CardAlerts());
+            double Lay()
+            {
+                view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+                view.Arrange(new Rect(view.DesiredSize));
+                view.UpdateLayout();
+                return view.DesiredSize.Height;
+            }
+            Lay();
+            view.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle); // the height is taken once laid out
+            var seen = new List<(double Page, double Buttons)>();
+            foreach (var tab in new[] { "Alerts", "Glow", "Border" })
+            {
+                ((RadioButton)Find(view, tab + "Tab")).IsChecked = true;
+                var page = Lay();
+                seen.Add((page, ((Button)Find(view, "UndoSummonButton")).TranslatePoint(new Point(), view).Y));
+            }
+            Assert.Single(seen.Select(s => Math.Round(s.Page)).Distinct());
+            Assert.True(seen.Select(s => Math.Round(s.Buttons)).Distinct().Count() > 1);
+        });
+    }
+
+    [Fact]
     public void Summon_notifier_add_button_says_buffs_work_too()
     {
         StaThread.Run(() =>
