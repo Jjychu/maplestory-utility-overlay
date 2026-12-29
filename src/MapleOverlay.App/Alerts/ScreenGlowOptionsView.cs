@@ -21,8 +21,6 @@ namespace MapleOverlay.App.Alerts;
 /// </summary>
 internal sealed class ScreenGlowOptionsView : StackPanel
 {
-    private const double Label = 80;
-
     private readonly IScreenGlowChoice _choice;
     private readonly ScreenGlowOptions? _second;
     private readonly ScreenGlowTimeline _timeline = new();
@@ -506,7 +504,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
         if (!ReferenceEquals(_colourOf, layer))
         {
             _colourOf = layer;
-            _colour = new ColorOptionsView(layer, _recent, Label);
+            _colour = new ColorOptionsView(layer, _recent);
             _colourHost.Content = _colour;
         }
         // A slider the player is still moving keeps its place: another change must not pull it back to the saved value.
@@ -609,7 +607,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
 
     private static CheckBox Use(string name)
     {
-        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
         System.Windows.Automation.AutomationProperties.SetName(box, "Use " + name);
         return box;
     }
@@ -643,7 +641,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private static DockPanel Row(string label, FrameworkElement control, TextBlock? value)
     {
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6), VerticalAlignment = VerticalAlignment.Center };
-        var caption = new TextBlock { Text = label, Width = Label, VerticalAlignment = VerticalAlignment.Center };
+        var caption = new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(caption, Dock.Left);
         row.Children.Add(caption);
         if (value is not null)

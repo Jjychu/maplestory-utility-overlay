@@ -24,7 +24,6 @@ internal enum ScreenGlowSetting
 /// </summary>
 internal sealed class ScreenGlowDefaultsCard : Expander
 {
-    private const double LabelWidth = 90;
 
     private readonly SkillNotifierSettings _settings;
     private readonly TextBlock _summary = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) };
@@ -73,7 +72,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             rows.Children.Add(panel);
         }
         var give = new WrapPanel { Margin = new Thickness(0, 2, 0, 6) };
-        give.Children.Add(new TextBlock { Text = "Give every skill", Width = LabelWidth, VerticalAlignment = VerticalAlignment.Center });
+        give.Children.Add(new TextBlock { Text = "Give every skill", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
         AddApply(give, "Pattern and movement", ScreenGlowSetting.Look, applyToAll);
         AddApply(give, "Colour", ScreenGlowSetting.Color, applyToAll);
         AddApply(give, "Strength", ScreenGlowSetting.Strength, applyToAll);
@@ -82,7 +81,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         rows.Children.Add(give);
 
         rows.Children.Add(Row("When", new WrapPanel { Children = { _everyTime, _skipsOnly } }, null, ScreenGlowSetting.When, applyToAll));
-        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(LabelWidth, -4, 0, 6) };
+        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(0, -4, 0, 6) };
         note.SetResourceReference(StyleProperty, "Muted");
         rows.Children.Add(note);
 
@@ -184,11 +183,11 @@ internal sealed class ScreenGlowDefaultsCard : Expander
     private static Grid Row(string label, FrameworkElement control, TextBlock? value, ScreenGlowSetting setting, Action<ScreenGlowSetting> applyToAll)
     {
         var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
         Grid.SetColumn(control, 1);
         control.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(control);

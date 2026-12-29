@@ -115,14 +115,14 @@ internal abstract class AlertCard : Expander
 
     protected static Grid LabelRow(string label, FrameworkElement control)
     {
-        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var text = new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         control.VerticalAlignment = VerticalAlignment.Center;
         var row = new Grid
         {
             Margin = new Thickness(0, 3, 0, 3),
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = new GridLength(78) },
+                new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
             Children = { text, control },
@@ -298,7 +298,7 @@ internal sealed class BannerSettingsCard : AlertCard
     private static DockPanel Beside(string label, ComboBox box)
     {
         System.Windows.Automation.AutomationProperties.SetName(box, label);
-        var text = new TextBlock { Text = label, Width = 120, VerticalAlignment = VerticalAlignment.Center };
+        var text = new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { text, box } };
         row.SizeChanged += (_, e) =>
         {
@@ -627,14 +627,14 @@ internal sealed class GlowSettingsCard : AlertCard
     private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
     {
         var colour = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-        colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 78) { VerticalAlignment = VerticalAlignment.Center });
+        colour.Children.Add(new ColorOptionsView(own, own) { VerticalAlignment = VerticalAlignment.Center });
         var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
         if (applyToAll is not null)
         {
             AddApplyButton(colour, GlowSetting.Color, applyToAll);
             AddApplyButton(when, GlowSetting.GlowWhen, applyToAll);
         }
-        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(78, 0, 0, 6) };
+        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(0, 0, 0, 6) };
         note.SetResourceReference(FrameworkElement.StyleProperty, "Muted");
         foreach (var row in new UIElement[] { colour, when, lengthRow, note })
         {

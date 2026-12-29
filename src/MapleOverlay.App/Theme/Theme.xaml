@@ -444,7 +444,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <!-- No side padding: the box sits 6 px from its label, as every check box does. -->
+                    <!-- No side padding: the box sits 3 px from its label, as every check box does. -->
                     <Border Background="Transparent" Padding="0,2">
                         <Border x:Name="Box" Width="14" Height="14" CornerRadius="3" BorderThickness="1"
                                 BorderBrush="Transparent" Background="{DynamicResource Theme.Control}" />
@@ -502,7 +502,7 @@
                 <ControlTemplate TargetType="CheckBox">
                     <DockPanel Background="Transparent">
                         <Border x:Name="Box" DockPanel.Dock="Left" Width="14" Height="14" CornerRadius="3" BorderThickness="1"
-                                Margin="0,0,6,0" VerticalAlignment="Center"
+                                Margin="0,0,3,0" VerticalAlignment="Center"
                                 BorderBrush="Transparent" Background="{DynamicResource Theme.Control}" />
                         <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </DockPanel>

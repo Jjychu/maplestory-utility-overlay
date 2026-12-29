@@ -40,7 +40,7 @@ public sealed class BossBindSettingsView : UserControl
     };
     private readonly TextBlock _glowOff = new() { Text = "Off. Click the box to turn it on.", Margin = new Thickness(0, 0, 0, 4) };
     private readonly StackPanel _soundBody = new();
-    private readonly CheckBox _alertsBox = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Banner and sound, both on or both off" };
+    private readonly CheckBox _alertsBox = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0), ToolTip = "Banner and sound, both on or both off" };
     private DockPanel _countdownRow = null!;
     private readonly Dictionary<string, UIElement> _pages = [];
     private bool _filling;
@@ -133,7 +133,10 @@ public sealed class BossBindSettingsView : UserControl
 
         // Alerts (the times, the countdown, the banner and the sounds) and Screen effect, each tab with its own box.
         var timesPage = new StackPanel();
-        timesPage.Children.Add(new TextBlock { Text = "Alert times", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        var hint = new TextBlock { Text = "Double-click the timeline to add a time" };
+        hint.SetResourceReference(StyleProperty, "Muted");
+        var heading = new TextBlock { Text = "Alert times", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 10, 0) };
+        timesPage.Children.Add(new WrapPanel { Margin = new Thickness(0, 0, 0, 4), Children = { heading, hint } });
         timesPage.Children.Add(_timeline);
         _timeline.AddRequested += seconds =>
         {
@@ -218,7 +221,7 @@ public sealed class BossBindSettingsView : UserControl
             var on = _alertsBox.IsChecked == true;
             (_settings.ShowBanner, _settings.PlaySound) = (on, on);
         };
-        var glowBox = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Screen effect on or off" };
+        var glowBox = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0), ToolTip = "Screen effect on or off" };
         glowBox.SetResourceReference(StyleProperty, "FillBox");
         glowBox.Click += (_, _) => _settings.ScreenGlow = glowBox.IsChecked == true;
         _switches["glow"] = glowBox;
@@ -298,7 +301,7 @@ public sealed class BossBindSettingsView : UserControl
 
     private void AddTab(Panel tabs, Grid pages, string name, string text, CheckBox box, UIElement page)
     {
-        box.Margin = new Thickness(0, 0, 6, 0); // each box sits closer to its own name than to the tab before it
+        box.Margin = new Thickness(0, 0, 3, 0); // each box sits closer to its own name than to the tab before it
         var item = new DockPanel { Margin = new Thickness(0, 0, 22, 0) };
         var tab = new RadioButton { Content = text, GroupName = "boss-bind-tab", Tag = name, IsChecked = name == "alerts" };
         tab.SetResourceReference(StyleProperty, "MainTab");
@@ -315,7 +318,7 @@ public sealed class BossBindSettingsView : UserControl
     // One line of the Alerts tab: its own box and name, then what goes with it.
     private DockPanel SwitchLine(string key, string text, string tip, Action<bool> set, UIElement? rest)
     {
-        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0), ToolTip = tip };
         box.SetResourceReference(StyleProperty, "FillBox");
         box.Click += (_, _) => set(box.IsChecked == true);
         _switches[key] = box;

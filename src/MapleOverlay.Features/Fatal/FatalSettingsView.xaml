@@ -60,12 +60,15 @@
         <Border x:Name="SoundCard" Style="{DynamicResource Card}">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
-                    <CheckBox x:Name="SoundSwitch" Style="{DynamicResource FillBox}" Margin="0,0,6,0" VerticalAlignment="Center"
+                    <CheckBox x:Name="SoundSwitch" Style="{DynamicResource FillBox}" Margin="0,0,3,0" VerticalAlignment="Center"
                               AutomationProperties.Name="Sound" Click="OnSoundSwitchClick" ToolTip="Sound on or off. The chosen times are kept." />
                     <TextBlock Text="Sound" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel x:Name="SoundBody" Margin="0,10,0,0">
-                    <TextBlock Text="Play at" Margin="0,0,0,4" />
+                    <WrapPanel Margin="0,0,0,4">
+                        <TextBlock Text="Play at" Margin="0,0,10,0" />
+                        <TextBlock Text="Double-click the timeline to add a time" Style="{DynamicResource Muted}" />
+                    </WrapPanel>
                     <StackPanel x:Name="TimeHost" />
                     <!-- The file, volume and play on one line: the control every sound uses. -->
                     <ContentControl x:Name="SoundHost" Focusable="False" Margin="0,8,0,0" />

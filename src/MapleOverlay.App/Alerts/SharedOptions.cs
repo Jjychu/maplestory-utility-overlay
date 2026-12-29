@@ -117,7 +117,7 @@ internal sealed class SoundOptionsView : DockPanel
         var caption = new DockPanel { Width = 92, Background = Brushes.Transparent };
         if (choice is ISwitchedSoundChoice switched)
         {
-            var box = new System.Windows.Controls.CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            var box = new System.Windows.Controls.CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
             box.SetResourceReference(StyleProperty, "FillBox");
             box.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(ISwitchedSoundChoice.On)) { Mode = BindingMode.TwoWay });
             SetDock(box, Dock.Left);
@@ -244,14 +244,14 @@ internal sealed class ColorOptionsView : DockPanel
     private readonly Border _current;
 
     public ColorOptionsView(
-        IGlowColorChoice choice, IRecentColors recent, double labelWidth = 64, IReadOnlyList<string>? presets = null)
+        IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
         Margin = new Thickness(0, 0, 0, 4);
 
         // The label is apart from the swatches, so what wraps stays under them.
-        var caption = new TextBlock { Text = "Colour", Width = labelWidth, VerticalAlignment = VerticalAlignment.Center };
+        var caption = new TextBlock { Text = "Colour", Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         SetDock(caption, Dock.Left);
         Children.Add(caption);
         var swatches = _swatches;

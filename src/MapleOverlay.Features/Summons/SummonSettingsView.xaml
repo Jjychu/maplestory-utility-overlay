@@ -90,7 +90,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="AlertsSwitch" Style="{DynamicResource FillBox}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                    <CheckBox x:Name="AlertsSwitch" Style="{DynamicResource FillBox}" VerticalAlignment="Center" Margin="0,0,3,0"
                                               Click="OnAlertsSwitchClick" ToolTip="Banner and sound, both on or both off">
                                         <CheckBox.IsChecked>
                                             <MultiBinding Converter="{StaticResource AnyOn}" Mode="OneWay">
@@ -108,7 +108,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="GlowSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding Glow}"
-                                              VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Glow around a quickslot you pick" />
+                                              VerticalAlignment="Center" Margin="0,0,3,0" ToolTip="Glow around a quickslot you pick" />
                                     <RadioButton x:Name="GlowTab" Grid.Column="1" GroupName="summon-alert" Tag="Glow" Content="Glow"
                                                  Style="{DynamicResource MainTab}" common:TabSwitch.Box="{Binding ElementName=GlowSwitch}" Checked="OnAlertTabChecked" />
                                 </Grid>
@@ -118,7 +118,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}"
-                                              VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Flash the edges of the whole game screen at each warning" />
+                                              VerticalAlignment="Center" Margin="0,0,3,0" ToolTip="Flash the edges of the whole game screen at each warning" />
                                     <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="summon-alert" Tag="Border" Content="Screen effect"
                                                  Style="{DynamicResource MainTab}" common:TabSwitch.Box="{Binding ElementName=BorderSwitch}" Checked="OnAlertTabChecked" />
                                 </Grid>
@@ -127,7 +127,10 @@
                             <Grid x:Name="AlertPages" Grid.Row="1" Margin="0,10,0,0">
                                 <StackPanel x:Name="AlertsPanel">
                                     <StackPanel x:Name="WhenPanel">
-                                        <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <WrapPanel Margin="0,0,0,4">
+                                            <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                            <TextBlock Text="Double-click the timeline to add a time" Style="{DynamicResource Muted}" />
+                                        </WrapPanel>
                                         <StackPanel x:Name="WarningTags" />
                                         <!-- It also paces the countdown sound, so either switch keeps it on. -->
                                         <DockPanel x:Name="CountdownRow" Margin="0,8,0,0"
@@ -164,14 +167,14 @@
                                     </StackPanel>
                                     <DockPanel Margin="0,10,0,10">
                                         <CheckBox DockPanel.Dock="Left" x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" ToolTip="Show a banner at each warning" />
+                                                  Margin="0,0,3,0" ToolTip="Show a banner at each warning" />
                                         <TextBlock DockPanel.Dock="Left" Text="Banner" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
                                         <Button x:Name="BannerDefaultsButton" HorizontalAlignment="Left" Content="Banner defaults"
                                                 Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave" />
                                     </DockPanel>
                                     <DockPanel Margin="0,0,0,6">
                                         <CheckBox DockPanel.Dock="Left" x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" ToolTip="Play a sound at each warning" />
+                                                  Margin="0,0,3,0" ToolTip="Play a sound at each warning" />
                                         <TextBlock DockPanel.Dock="Left" Text="Sound" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
                                         <Control Focusable="False" />
                                     </DockPanel>
@@ -193,10 +196,10 @@
                                     <StackPanel x:Name="GlowSection" Visibility="{Binding Glow, Converter={StaticResource Visible}}">
                                         <Grid Margin="0,0,0,6">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="64" />
+                                                <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="Slot" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                            <TextBlock Text="Slot" VerticalAlignment="Top" Margin="0,3,6,0" />
                                             <StackPanel Grid.Column="1">
                                                 <TextBlock Text="{Binding SlotText}" Style="{StaticResource Muted}" Margin="0,3,0,4" />
                                                 <WrapPanel>

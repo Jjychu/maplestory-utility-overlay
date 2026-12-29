@@ -543,7 +543,7 @@ public sealed class ChargeSettingsView : UserControl
         if (_context?.Alerts?.CreateGlowPreview(alert) is UIElement preview)
         {
             var beside = new PreviewBeside();
-            beside.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Host(colors, true) } });
+            beside.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Top, Children = { Host(colors, true) } });
             beside.Children.Add(preview);
             glow.Children.Add(beside);
         }
@@ -559,7 +559,7 @@ public sealed class ChargeSettingsView : UserControl
             var tab = new RadioButton { Content = name, GroupName = "charge-tab", IsChecked = name == _tab };
             tab.SetResourceReference(StyleProperty, "MainTab");
             TabSwitch.SetBox(tab, box);
-            box.Margin = new Thickness(0, 0, 6, 0);
+            box.Margin = new Thickness(0, 0, 3, 0);
             content.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
             tab.Checked += (_, _) =>
             {
@@ -627,7 +627,7 @@ public sealed class ChargeSettingsView : UserControl
         {
             var box = TabBox(tip);
             box.IsChecked = value;
-            box.Margin = new Thickness(0, 0, 6, 0);
+            box.Margin = new Thickness(0, 0, 3, 0);
             System.Windows.Automation.AutomationProperties.SetName(box, name);
             return box;
         }
@@ -651,7 +651,7 @@ public sealed class ChargeSettingsView : UserControl
         static StackPanel Row(string label, UIElement control)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-            row.Children.Add(new TextBlock { Text = label, Width = 56, VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
             row.Children.Add(control);
             return row;
         }

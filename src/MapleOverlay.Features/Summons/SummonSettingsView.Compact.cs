@@ -137,7 +137,7 @@ public partial class SummonSettingsView
             slotButtons.VerticalAlignment = VerticalAlignment.Center;
             if (slotColumn.Parent is Grid slotGrid && slotGrid.ColumnDefinitions.Count > 0)
             {
-                slotGrid.ColumnDefinitions[0].Width = new GridLength(72);
+                slotGrid.ColumnDefinitions[0].Width = GridLength.Auto;
                 slotGrid.VerticalAlignment = VerticalAlignment.Center;
             }
         }
