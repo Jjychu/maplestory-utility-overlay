@@ -16,7 +16,7 @@ internal sealed class FightGraph
         Bursts = BurstWindows.Find(fight);
         Bars = BarRow.Find(fight);
         Uses = SkillUse.Find(fight);
-        SkillIds = [.. Uses.Select(u => u.Id).Distinct().Order(StringComparer.Ordinal)];
+        SkillIds = [.. Uses.Select(u => u.Id).Distinct().OrderBy(id => id.TrimEnd([.. "0123456789"]), StringComparer.Ordinal).ThenBy(id => id.Length).ThenBy(id => id, StringComparer.Ordinal)];
         Rows = TableRow.Build(fight.Seconds, Total, Hp, Bursts);
     }
 

@@ -211,6 +211,14 @@ public class FightGraphTests
         Assert.Equal(["a", "b"], graph.SkillIds);
     }
 
+    [Fact]
+    public void Skills_are_in_the_order_of_their_numbers()
+    {
+        var graph = Graph(100, null, null, Use(10, "skill-notifier-33"), Use(11, "skill-notifier-4"), Use(12, "charge-3"));
+
+        Assert.Equal(["charge-3", "skill-notifier-4", "skill-notifier-33"], graph.SkillIds);
+    }
+
     // Table
 
     [Fact]

@@ -186,6 +186,15 @@ internal sealed class FightGraphView : FrameworkElement
             dc.DrawText(Text($"Phase {i + 1}", 12, Ink, FontWeights.SemiBold), new Point(x + 5, plots[^1].Bottom - 20));
         }
 
+        var line = new Pen(colors.Damage, 2) { LineJoin = PenLineJoin.Round };
+        dc.PushClip(new RectangleGeometry(Rect.Inflate(DamagePlot, 0, 2)));
+        foreach (var run in _options.TotalDamage ? graph.Total.Runs : graph.PerSecond)
+        {
+            Line(dc, line, colors.Damage, run.Select(p => new Point(XOf(p.Seconds), damage.Y(p.Value))));
+        }
+        dc.Pop();
+
+        // On top of the damage, so that its dashes still show where the two lie on each other.
         if (HasHp)
         {
             var pen = new Pen(colors.Hp, 2) { DashStyle = new DashStyle([4, 2.5], 0), DashCap = PenLineCap.Flat, LineJoin = PenLineJoin.Round };
@@ -201,13 +210,6 @@ internal sealed class FightGraphView : FrameworkElement
             dc.Pop();
         }
 
-        var line = new Pen(colors.Damage, 2) { LineJoin = PenLineJoin.Round };
-        dc.PushClip(new RectangleGeometry(Rect.Inflate(DamagePlot, 0, 2)));
-        foreach (var run in _options.TotalDamage ? graph.Total.Runs : graph.PerSecond)
-        {
-            Line(dc, line, colors.Damage, run.Select(p => new Point(XOf(p.Seconds), damage.Y(p.Value))));
-        }
-        dc.Pop();
         if (graph.Total.IsEmpty)
         {
             var none = Text("No damage was read in this fight. Was Battle Analysis open and running?", 13, muted);

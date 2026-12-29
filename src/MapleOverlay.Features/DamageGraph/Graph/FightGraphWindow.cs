@@ -130,7 +130,7 @@ internal sealed class FightGraphWindow : Window
             var name = _looks.Name(id);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new SkillBadgeElement(_looks.Picture(id), FightGraphView.NumberOf(graph, id), 18));
-            row.Children.Add(new TextBlock { Text = $"{name}  {graph.Uses.Count(u => u.Id == id)}", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = $"{name}  ×{graph.Uses.Count(u => u.Id == id)}", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             var chip = new CheckBox { Content = row, IsChecked = !_options.HiddenSkills.Contains(id), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Show or hide its uses on the graph" };
             chip.SetResourceReference(StyleProperty, "Chip");
             AutomationProperties.SetName(chip, name);
