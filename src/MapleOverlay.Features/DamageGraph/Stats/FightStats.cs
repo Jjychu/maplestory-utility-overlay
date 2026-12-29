@@ -34,7 +34,7 @@ internal sealed record BuffStats(string Id, double Seconds, double Share);
 /// The numbers of one fight. What wasn't read is never taken for a time without damage; a number that part of is missing from
 /// says so (<see cref="Certainty"/>) or is null.
 /// </summary>
-internal sealed record FightStats
+internal sealed partial record FightStats
 {
     /// <summary>The first seconds of a burst that are looked at by themselves.</summary>
     public static readonly double[] Openings = [14, 20, 24];
@@ -46,7 +46,7 @@ internal sealed record FightStats
 
     public Amount? Damage { get; init; }
 
-    /// <summary>Damage per second over the whole fight.</summary>
+    /// <summary>Damage per second over the whole fight without the changes of phase.</summary>
     public double? Dps { get; init; }
 
     /// <summary>Damage per second without the changes of phase, stretches without damage and what wasn't read.</summary>
@@ -105,6 +105,4 @@ internal sealed record FightStats
 
     /// <summary>HP points lost in each minute of the fight without the changes of phase.</summary>
     public Amount? HpPerMinute { get; init; }
-
-    public static FightStats Of(FightGraph graph, StatChoices choices) => throw new NotImplementedException();
 }
