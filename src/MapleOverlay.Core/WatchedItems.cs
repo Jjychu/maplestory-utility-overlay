@@ -8,8 +8,15 @@ namespace MapleOverlay.Core;
 /// <param name="IsOn">False for one the player switched off: it isn't watched, only its name is known.</param>
 /// <param name="IsBuff">True for a buff or summon, which is known by its icon in the buff bar; false for a skill.</param>
 /// <param name="OffSlot">The quickslot of a skill that is switched off, so another feature can offer to watch it.</param>
+/// <param name="UsedBy">Set for one whose uses are told by its count (<c>ChargeCountRead</c>), and how.</param>
 public sealed record WatchedItem(
-    string Id, string Name, QuickslotSlot? Slot = null, bool IsOn = true, TemplateImageData? Picture = null, bool IsBuff = false, QuickslotSlot? OffSlot = null);
+    string Id, string Name, QuickslotSlot? Slot = null, bool IsOn = true, TemplateImageData? Picture = null, bool IsBuff = false, QuickslotSlot? OffSlot = null,
+    CountRule? UsedBy = null);
+
+/// <summary>When a count says that its skill was used.</summary>
+/// <param name="At">When it reaches this number; null: when it goes back to 0, or starts over at 1.</param>
+/// <param name="NoNumberIsZero">No number on the icon is a count of 0, not one that couldn't be read.</param>
+public sealed record CountRule(int? At, bool NoNumberIsZero);
 
 /// <summary>
 /// Implemented by a module that has skills, buffs or summons watched, so another module can name and picture them

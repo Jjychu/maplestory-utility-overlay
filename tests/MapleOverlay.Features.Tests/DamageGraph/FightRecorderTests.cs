@@ -617,47 +617,16 @@ public class FightRecorderTests
 
     private const string Ascent = "damage-graph-1";
 
-    private void Charges(double at, int count, string id = Ascent) => _recorder.On(new ChargeCountRead(id, count, S(at)));
-
     [Fact]
-    public void Each_step_a_count_goes_down_is_a_use_and_the_first_reading_and_steps_up_are_not() =>
-        Assert.Equal([(6, Ascent), (8, Ascent), (8, Ascent), (11, Ascent)], MarksOf(() =>
-        {
-            Charges(15, 4);
-            Charges(16, 3);
-            Charges(18, 1);
-            Charges(20, 2);
-            Charges(21, 1);
-        }));
-
-    [Fact]
-    public void After_the_bar_was_hidden_the_first_count_only_tells_where_it_stands() =>
-        Assert.Equal([(7, Ascent)], MarksOf(() =>
-        {
-            Charges(15, 3);
-            _recorder.QuickslotsUnseen();
-            Charges(16, 1);
-            Charges(17, 0);
-        }));
-
-    [Fact]
-    public void A_count_read_before_the_fight_is_where_its_first_use_steps_down_from()
+    public void Uses_of_a_skill_with_charges_are_recorded_also_right_before_the_fight()
     {
-        Charges(1, 3);
-        Assert.Equal([(5, Ascent)], MarksOf(() => Charges(15, 2)));
-    }
-
-    [Fact]
-    public void Two_skills_with_charges_are_counted_apart_and_the_charge_trackers_counts_are_not_uses() =>
-        Assert.Equal([(6, Ascent), (7, "damage-graph-2")], MarksOf(() =>
+        _recorder.On(new ChargeUsed(Ascent, S(9)));
+        Assert.Equal([(6, Ascent), (6.5, Ascent)], MarksOf(() =>
         {
-            Charges(15, 3);
-            Charges(15, 9, "damage-graph-2");
-            Charges(15, 5, "charge-1");
-            Charges(16, 2);
-            Charges(16, 1, "charge-1");
-            Charges(17, 8, "damage-graph-2");
+            _recorder.On(new ChargeUsed(Ascent, S(16)));
+            _recorder.On(new ChargeUsed(Ascent, S(16.5)));
         }));
+    }
 
     [Fact]
     public void Names_are_those_at_the_mark_and_only_of_ids_in_the_fight()

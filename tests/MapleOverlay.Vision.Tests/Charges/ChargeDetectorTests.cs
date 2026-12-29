@@ -14,7 +14,7 @@ public class ChargeDetectorTests
     [Fact]
     public void A_quickslot_count_is_published_once_it_holds_and_again_when_it_changes()
     {
-        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", new QuickslotBox(40, 20, 32, 32))]);
+        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", new QuickslotBox(40, 20, 32, 32), null)]);
         var events = new Recorder();
 
         foreach (var file in new[] { "quickslot-5-140927", "quickslot-5-140927", "quickslot-5-140927", "quickslot-4-140931", "quickslot-4-140931" })
@@ -45,7 +45,7 @@ public class ChargeDetectorTests
     [Fact]
     public void A_quickslot_icon_that_shows_no_number_on_two_looks_counts_as_zero()
     {
-        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", new QuickslotBox(40, 20, 32, 32))]);
+        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", new QuickslotBox(40, 20, 32, 32), null)]);
         var events = new Recorder();
 
         detector.Process(Frame("quickslot-5-140927", 40, 20), events);
@@ -55,13 +55,59 @@ public class ChargeDetectorTests
 
         detector.Process(Frame("none-quickslot-140927", 40, 20, seconds: 1.1), events);
 
-        Assert.Equal([5, 0], events.Counts.Select(c => c.Count));
+        Assert.Equal([(5, false), (0, true)], events.Counts.Select(c => (c.Count, c.NoNumber)));
+    }
+
+    [Fact]
+    public void A_count_far_from_the_last_one_needs_a_second_look()
+    {
+        var counter = new ChargeConfirmer("charge-1");
+        var events = new Recorder();
+        foreach (var read in new[] { 3, 13, 3, 4, 10, 10 })
+        {
+            counter.Look(read, sure: true, TimeSpan.Zero, events);
+        }
+
+        Assert.Equal([3, 4, 10], events.Counts.Select(c => c.Count));
+    }
+
+    [Fact]
+    public void Misreads_while_the_bar_fades_around_a_cutscene_are_not_believed()
+    {
+        var counter = new ChargeConfirmer("charge-1", onBar: true);
+        var events = new Recorder();
+        var at = 0.0;
+        void Looks(int? read, int times)
+        {
+            for (var i = 0; i < times; i++, at += 0.066)
+            {
+                counter.Look(read, sure: true, TimeSpan.FromSeconds(at), events);
+            }
+        }
+        Looks(3, 5);
+        Looks(13, 3); // fading out
+        Looks(3, 1);
+        counter.Hold();
+        counter.Forget();
+        Looks(10, 4); // fading in
+        Looks(0, 3);
+        Assert.Equal([3], events.Counts.Select(c => c.Count));
+        Looks(3, 2);
+        Assert.Equal([3, 3], events.Counts.Select(c => c.Count)); // told again after the gap
+        Looks(2, 1);
+        Looks(12, 6); // it really changed
+        Assert.Equal([3, 3, 2, 12], events.Counts.Select(c => c.Count));
+
+        counter.Hold();
+        counter.Forget();
+        Looks(5, 9);
+        Assert.Equal(5, events.Counts[^1].Count);
     }
 
     [Fact]
     public void The_flash_after_a_use_is_not_taken_for_zero()
     {
-        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", new QuickslotBox(40, 20, 32, 32))]);
+        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", new QuickslotBox(40, 20, 32, 32), null)]);
         var events = new Recorder();
 
         foreach (var file in new[] { "quickslot-5-140927", "none-flash", "none-flash", "none-flash", "quickslot-4-dimmed" })
@@ -76,7 +122,7 @@ public class ChargeDetectorTests
     public void After_the_bar_was_hidden_or_detection_paused_the_count_is_published_again_though_it_is_the_same()
     {
         var box = new QuickslotBox(40, 20, 32, 32);
-        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", box)]);
+        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", box, null)]);
         var events = new Recorder();
         void Look(double at) => detector.Process(Frame("quickslot-5-140927", 40, 20, at), events);
 
@@ -93,6 +139,82 @@ public class ChargeDetectorTests
         Look(30.3);
         Look(30.4);
         Assert.Equal([5, 5, 5], events.Counts.Select(c => c.Count));
+    }
+
+    // Uses
+
+    private const string Skill = "damage-graph-1";
+
+    /// <summary>What a slot of a skill with up to three charges shows, in steps of a tenth of a second.</summary>
+    private static List<double> UsesOf(params (double From, double To, string Shows)[] times)
+    {
+        var uses = new List<double>();
+        var counter = new ChargeUseCounter(Skill, 3);
+        var events = new Recorder();
+        foreach (var (from, to, shows) in times)
+        {
+            for (var at = from; at < to - 0.05; at += 0.1)
+            {
+                var now = TimeSpan.FromSeconds(Math.Round(at, 1));
+                if (shows == "gone")
+                {
+                    counter.Unseen(now);
+                }
+                else if (shows != "white")
+                {
+                    counter.Look(int.TryParse(shows, out var count) ? count : null, shows == "cooldown", now, events);
+                }
+            }
+        }
+        return [.. events.Uses.Select(u => Math.Round(u.Timestamp.TotalSeconds, 2))];
+    }
+
+    [Fact]
+    public void Each_charge_fewer_is_a_use_at_the_time_its_count_was_first_seen() =>
+        Assert.Equal([1.3, 3, 5], UsesOf((0, 1, "3"), (1, 1.3, "white"), (1.3, 3, "2"), (3, 5, "1"), (5, 6, "cooldown"), (6, 8, "1"), (8, 9, "2")));
+
+    [Fact]
+    public void Uses_right_after_each_other_are_each_counted_and_not_at_the_same_moment()
+    {
+        Assert.Equal([1, 1.2, 1.4], UsesOf((0, 1, "3"), (1, 1.2, "2"), (1.2, 1.4, "1"), (1.4, 3, "0"))); // faster than any count settles
+        Assert.Equal([0.9, 1.6], UsesOf((0, 1, "3"), (1, 1.6, "white"), (1.6, 3, "1"))); // the 2 was behind the flash
+    }
+
+    [Fact]
+    public void What_is_read_while_the_bar_fades_is_not_a_use() =>
+        // As read in a real fight, where it counted as 23 uses.
+        Assert.Empty(UsesOf((0, 5, "3"), (5, 5.1, "13"), (5.1, 5.2, "3"), (5.2, 5.4, "none"), (5.4, 10, "gone"), (10, 10.5, "10"), (10.5, 11, "none"), (11, 13, "3")));
+
+    [Fact]
+    public void A_short_cover_is_not_zero_but_an_icon_that_stays_without_a_number_is()
+    {
+        Assert.Empty(UsesOf((0, 1, "1"), (1, 2.5, "none"), (2.5, 4, "1")));
+        Assert.Equal([1], UsesOf((0, 1, "1"), (1, 4, "none")));
+    }
+
+    [Fact]
+    public void A_use_while_the_bar_was_hidden_counts_unless_it_was_hidden_for_long()
+    {
+        Assert.Equal([0.9], UsesOf((0, 1, "3"), (1, 6, "gone"), (6, 8, "2")));
+        Assert.Empty(UsesOf((0, 1, "3"), (1, 30, "gone"), (30, 32, "2")));
+    }
+
+    [Fact]
+    public void The_slot_of_a_skill_whose_uses_are_told_publishes_no_counts()
+    {
+        var detector = new ChargeSlotDetector(Width, Height, [(Skill, new QuickslotBox(40, 20, 32, 32), 5)]);
+        var events = new Recorder();
+        var at = 0.0;
+        foreach (var file in new[] { "quickslot-5-140927", "none-flash", "quickslot-4-140931", "quickslot-3-140952", "quickslot-2-140955" })
+        {
+            for (var i = 0; i < (file == "none-flash" ? 3 : 8); i++, at += 0.1)
+            {
+                detector.Process(Frame(file, 40, 20, at), events);
+            }
+        }
+
+        Assert.Empty(events.Counts);
+        Assert.Equal([1.1, 1.9, 2.7], events.Uses.Select(u => Math.Round(u.Timestamp.TotalSeconds, 1)));
     }
 
     [Fact]
@@ -112,7 +234,7 @@ public class ChargeDetectorTests
             detector.Process(new CapturedFrame(Width, Height, Width * 4, empty, TimeSpan.FromSeconds(i * 0.2)), events);
         }
 
-        Assert.Equal([12, 0], events.Counts.Select(c => c.Count));
+        Assert.Equal([(12, false), (0, false)], events.Counts.Select(c => (c.Count, c.NoNumber)));
     }
 
     private static byte[] Icon(string name)
@@ -143,8 +265,14 @@ public class ChargeDetectorTests
     {
         public List<ChargeCountRead> Counts { get; } = [];
 
+        public List<ChargeUsed> Uses { get; } = [];
+
         public void Publish(IOverlayEvent evt)
         {
+            if (evt is ChargeUsed use)
+            {
+                Uses.Add(use);
+            }
             if (evt is ChargeCountRead count)
             {
                 Counts.Add(count);

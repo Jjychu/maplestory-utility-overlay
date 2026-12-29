@@ -213,7 +213,7 @@ internal static class DetectorFactory
     }
 
     /// <summary>The grid cells of the watched quickslot counts; a slot the bar doesn't have is left out.</summary>
-    public static IEnumerable<(string Id, QuickslotBox Box)> ChargeCells(
+    public static IEnumerable<(string Id, QuickslotBox Box, int? CountUses)> ChargeCells(
         QuickslotGrid grid, PixelSize client, IReadOnlyList<ChargeWatch> charges)
     {
         foreach (var charge in charges)
@@ -223,7 +223,7 @@ internal static class DetectorFactory
                 var rect = grid.Cell(slot.Row, slot.Column);
                 if (rect.FitsInside(client))
                 {
-                    yield return (charge.Id, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height));
+                    yield return (charge.Id, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), charge.CountUses);
                 }
             }
         }

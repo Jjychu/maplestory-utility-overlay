@@ -528,6 +528,17 @@ public sealed class ChargeSettingsView : UserControl
             ToolTip = "Open the Banners page (under App): how banners look and behave",
         };
         defaults.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
+        var noNumber = new CheckBox { IsChecked = skill.NoNumberIsZero };
+        noNumber.SetResourceReference(StyleProperty, "Switch");
+        System.Windows.Automation.AutomationProperties.SetName(noNumber, "No number means 0");
+        noNumber.Click += (_, _) => _module.SetNoNumberIsZero(skill, noNumber.IsChecked == true);
+        var usedAt = new SettingRow("Used at", Number(skill.UsedAt, n => _module.SetUsed(skill, skill.UsedWhen, n))) { IsEnabled = skill.UsedWhen == ChargeUse.AtNumber, BorderThickness = new Thickness(0) };
+        var used = Choice([("Never", ChargeUse.Never), ("It reaches a number", ChargeUse.AtNumber), ("It goes back to 0", ChargeUse.BackToZero)], skill.UsedWhen, v =>
+        {
+            _module.SetUsed(skill, v, skill.UsedAt);
+            usedAt.IsEnabled = v == ChargeUse.AtNumber;
+        });
+        System.Windows.Automation.AutomationProperties.SetName(used, "Counts as used when");
         var alerts = new StackPanel
         {
             Children =
@@ -535,6 +546,14 @@ public sealed class ChargeSettingsView : UserControl
                 new SettingRow("Alert when the count reaches", Number(alert.At, n => alert.At = n)) { BorderThickness = new Thickness(0) },
                 new SettingRow("Only in boss fights", boss) { BorderThickness = new Thickness(0) },
                 Head(banner, "Banner", defaults), Head(sound, "Sound", null), soundOptions,
+                new SettingHeading("Reading the count"),
+                new SettingRow("No number means 0", noNumber)
+                {
+                    BorderThickness = new Thickness(0),
+                    ToolTip = "Turn it on for a skill that shows no number at 0. Off: when no number can be read, the last one stays",
+                },
+                new SettingRow("Counts as used when", used) { BorderThickness = new Thickness(0), ToolTip = "Its uses are recorded in fights for the Damage Graph" },
+                usedAt,
             },
         };
 

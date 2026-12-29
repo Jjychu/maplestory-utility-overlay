@@ -39,6 +39,11 @@ public sealed class RecordedSkill
     /// </summary>
     public bool HasCharges { get; set; }
 
+    public const int ChargesLimit = 20;
+
+    /// <summary>The most charges it can have: a higher number read on its slot is wrong.</summary>
+    public int MostCharges { get; set; } = 3;
+
     /// <summary>The quickslot cell as it looked when picked.</summary>
     public RecordedPicture? Picture { get; set; }
 }
@@ -87,7 +92,8 @@ internal sealed class UseSources(
     Func<IReadOnlyList<RecordedSkill>> own, Func<IReadOnlyList<WatchedFeature>> others, Func<IReadOnlyList<RecordedBuff>> ownBuffs)
 {
     /// <summary>
-    /// False for a slot of an own skill with charges (its count is what tells a use), and for any feature but the first
+    /// False for a slot of an own skill with charges, or of another feature's whose count tells its uses, for all but that
+    /// skill, and for any feature but the first
     /// that watches the slot: the other features come before this module, so a skill in both keeps the id it always had.
     /// </summary>
     public bool Counts(string skillId)
@@ -103,6 +109,10 @@ internal sealed class UseSources(
         {
             return false;
         }
+        if (on.SelectMany(f => f.Items).FirstOrDefault(i => i is { IsOn: true, UsedBy: not null } && i.Slot == slot) is { } counted)
+        {
+            return counted.Id == skillId;
+        }
         var first = on.FirstOrDefault(f => f.Items.Any(i => i.Slot == slot));
         return first is null || first.Items.Any(i => i.Id == skillId);
     }
@@ -116,6 +126,9 @@ internal sealed class UseSources(
         var off = others().Where(f => f.Items.Any(i => i.Id == id)).ToList();
         return off.Count == 0 || BurstCooldowns.IsBurstBuff(id) || ownBuffs().Any(b => b.Id == id) || off.Any(f => f.IsOn && f.Items.Any(i => i.Id == id && i.IsOn));
     }
+
+    /// <summary>What another feature has set up under an id, if both are switched on.</summary>
+    public WatchedItem? OnElsewhere(string id) => others().Where(f => f.IsOn).SelectMany(f => f.Items).FirstOrDefault(i => i.Id == id && i.IsOn);
 
     public string? NameOf(string id) => Find(id)?.Name;
 

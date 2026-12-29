@@ -921,13 +921,34 @@ public class FightGraphWindowTests
         Assert.Equal(apart - 10, two.From - one.From, 6);
         Render(window, "53-out-of-sync");
 
+        // Zooming with the bar for both gives them the same scale, also out of sync, until one is zoomed alone.
+        one.Zoom(3, 300);
+        Assert.NotEqual(one.Shown, two.Shown, 3);
+        var further = Math.Max(one.Shown, two.Shown);
+        Press("Zoom out in both, to the same scale");
+        Assert.Equal(one.Shown, two.Shown, 6);
+        Assert.True(one.Shown > further);
+        one.Zoom(2, 300);
+        Press("Zoom in in both, to the same scale");
+        Assert.Equal(one.Shown, two.Shown, 6);
+        for (var i = 0; i < 20; i++)
+        {
+            Press("Zoom out in both, to the same scale");
+        }
+        Assert.Equal((0, 286), At(one)); // the shorter one with empty time after it
+        Assert.Equal((0, 286), At(two));
+        Press("Zoom in in both, to the same scale");
+        var together = one.Shown;
+        two.Zoom(4, 300);
+        Assert.True(two.Shown < together && one.Shown <= together);
+
         // In sync again: both where the one last clicked or opened is, here the second.
         var there = At(two);
         ((ToggleButton)Named("Sync")).IsChecked = true;
         Press("Sync");
         Assert.Equal(there, At(two));
         Assert.Equal(At(one), At(two));
-        Press("Show all of both fights");
+        Press("Show all of both fights, at the same scale");
         Assert.Equal((0, 286), At(one));
         window.Close();
     });

@@ -24,8 +24,8 @@ internal enum GraphPlace
 }
 
 /// <summary>
-/// All saved fights: the player's groups first, then the others by day, newest first, with the picture taken at their start.
-/// The picked ones can be named, put in a group, opened as graphs and deleted. The fights are read one by one while the
+/// All saved fights: at the left "Recent" and the player's groups to choose from, then the fights of the chosen one by day,
+/// newest first, with the picture taken at their start. The picked ones can be named, put in a group, opened as graphs and deleted. The fights are read one by one while the
 /// window has nothing else to do.
 /// </summary>
 internal sealed partial class SavedFightsWindow : Window
@@ -38,7 +38,7 @@ internal sealed partial class SavedFightsWindow : Window
     private readonly Func<string, string, string, bool> _confirm;
     private readonly Dictionary<string, (FightLine? Line, ImageSource? Small)> _read = [];
     private readonly Dictionary<string, Button> _shown = [];
-    private readonly StackPanel _groups = new(), _rows = new() { Background = Brushes.Transparent }; // so that it can be dropped on
+    private readonly StackPanel _places = new(), _rows = new();
     private readonly FloatingCard _card = new();
     private readonly Grid _root = new() { Focusable = true, FocusVisualStyle = null };
     private readonly ContentControl _side = new() { Focusable = false };
@@ -52,7 +52,7 @@ internal sealed partial class SavedFightsWindow : Window
     {
         (_store, _openGraphs, _edited, _confirm) = (store, openGraphs, edited, confirm);
         Title = "Saved fights";
-        Width = 1060;
+        Width = 960;
         Height = 680;
         MinWidth = 720;
         MinHeight = 380;
@@ -65,9 +65,15 @@ internal sealed partial class SavedFightsWindow : Window
         DockPanel.SetDock(folder, Dock.Right);
         var foot = new DockPanel { Margin = new Thickness(6, 8, 8, 0), Children = { folder, _count } };
         DockPanel.SetDock(foot, Dock.Bottom);
-        var list = new DockPanel { Children = { foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = new StackPanel { Children = { _groups, _rows } } } } };
-        var page = new Grid { Margin = new Thickness(12), ColumnDefinitions = { new() { Width = new GridLength(390) }, new() } };
-        Grid.SetColumn(_side, 1);
+        var list = new DockPanel { Children = { foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _rows } } };
+        var page = new Grid
+        {
+            Margin = new Thickness(12),
+            ColumnDefinitions = { new() { Width = new GridLength(170) }, new(), new() { Width = new GridLength(290) } },
+        };
+        Grid.SetColumn(list, 1);
+        Grid.SetColumn(_side, 2);
+        page.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _places });
         page.Children.Add(list);
         page.Children.Add(_side);
         _root.Children.Add(page);
@@ -92,7 +98,6 @@ internal sealed partial class SavedFightsWindow : Window
                 e.Handled = true;
             }
         };
-        TakeDrops(_rows, null);
         Closed += (_, _) => _round++; // the rest isn't read
         Refresh();
     }
@@ -106,12 +111,11 @@ internal sealed partial class SavedFightsWindow : Window
         _round++;
         _day = null;
         _rows.Children.Clear();
-        _groups.Children.Clear();
-        _sections.Clear();
         _shown.Clear();
         var names = _store.List();
         _count.Text = "";
-        _picked.RemoveAll(p => !names.Contains(p));
+        _picked.RemoveAll(p => !names.Contains(p) || !IsHere(p));
+        ShowPlaces();
         if (names.Count == 0)
         {
             ShowNote("No fight saved yet.");
@@ -132,6 +136,10 @@ internal sealed partial class SavedFightsWindow : Window
         }
         if (names.Count == 0)
         {
+            if (_place is not null && _shown.Count == 0)
+            {
+                Go(null); // the group went with its last fight
+            }
             return;
         }
         Dispatcher.InvokeAsync(() =>
@@ -139,6 +147,7 @@ internal sealed partial class SavedFightsWindow : Window
             if (round == _round)
             {
                 Read(names.Peek());
+                ShowPlaces();
                 Next(names, round);
             }
         }, DispatcherPriority.Background);
@@ -154,7 +163,11 @@ internal sealed partial class SavedFightsWindow : Window
         {
             return; // can't be read
         }
-        if (line.Group is null && line.Started.Date != _day)
+        if (!IsHere(name))
+        {
+            return;
+        }
+        if (line.Started.Date != _day)
         {
             _day = line.Started.Date;
             var day = Muted(FightList.Day(line.Started.Date, DateTime.Today));
@@ -169,14 +182,7 @@ internal sealed partial class SavedFightsWindow : Window
         LetDrag(row, name);
         _shown[name] = row;
         Fill(name);
-        if (line.Group is { } group)
-        {
-            AddTo(group, row);
-        }
-        else
-        {
-            _rows.Children.Add(row);
-        }
+        _rows.Children.Add(row);
         _count.Text = _shown.Count == 1 ? "1 fight" : $"{_shown.Count} fights";
         if (Picked is null)
         {
@@ -193,23 +199,27 @@ internal sealed partial class SavedFightsWindow : Window
     {
         var (line, small) = _read[name];
         var row = _shown[name];
-        // In a group there is no day over it.
-        var time = (line!.Group is null ? "" : FightList.Day(line.Started.Date, DateTime.Today) + " ") + line.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
+        var time = line!.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
         var details = $"{line.Length}, {(line.Damage == "not read" ? "damage not read" : line.Damage)}";
+        var last = Muted(line.BossHp);
+        if (_place is null && line.Group is { } group)
+        {
+            last.Text = last.Text.Length > 0 ? $"{last.Text}  •  {group}" : group;
+        }
         var words = new StackPanel
         {
             Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 new TextBlock { Text = $"{time}  {line.Kind}", FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = line.Title },
-                Muted(details), Muted(line.BossHp),
+                Muted(details), last,
             },
         };
         var picture = Frame(small, SmallWidth, SmallHeight, "No picture");
         DockPanel.SetDock(picture, Dock.Left);
         row.Content = new DockPanel { Children = { picture, words } };
         row.ToolTip = line.Notes;
-        AutomationProperties.SetName(row, string.Join(", ", new[] { time, line.Kind, details, line.BossHp }.Where(t => t.Length > 0)));
+        AutomationProperties.SetName(row, string.Join(", ", new[] { time, line.Kind, details, last.Text }.Where(t => t.Length > 0)));
     }
 
     private static void Mark(Button row, bool picked)
@@ -263,7 +273,7 @@ internal sealed partial class SavedFightsWindow : Window
                     text => Edit(name, "rename the fight", () => _store.Rename(name, text))),
             },
         };
-        var notesLabel = new TextBlock { Text = "Notes", VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0), Width = 42 };
+        var notesLabel = new TextBlock { Text = "Notes", VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0), Width = 40 };
         label.Width = notesLabel.Width;
         label.Margin = default;
         DockPanel.SetDock(notesLabel, Dock.Left);
@@ -393,7 +403,7 @@ internal sealed partial class SavedFightsWindow : Window
         (note.FontSize, note.HorizontalAlignment, note.VerticalAlignment) = (width > 0 ? 10 : 12, HorizontalAlignment.Center, VerticalAlignment.Center);
         var empty = new Border { Child = note, CornerRadius = new CornerRadius(4) };
         empty.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
-        (empty.Width, empty.Height) = width > 0 ? (width, height) : (double.NaN, 200);
+        (empty.Width, empty.Height) = width > 0 ? (width, height) : (double.NaN, 150);
         return empty;
     }
 

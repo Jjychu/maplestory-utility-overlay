@@ -146,30 +146,48 @@ public class SavedFightsWindowTests
     });
 
     [Fact]
-    public void Groups_come_first_and_fold_and_are_gone_with_their_last_fight() => StaThread.Run(() =>
+    public void Recent_and_the_groups_are_chosen_in_their_own_column() => StaThread.Run(() =>
     {
         _store.Fights["2"] = _store.Fights["2"]! with { Group = "Training" };
         var window = Open();
-        Assert.Equal("Group Training, 1 fight", Name(Heads(window)[0]));
-        Assert.Equal(Visibility.Collapsed, ((StackPanel)Rows(window)[0].Parent).Visibility); // folded at first
+        Assert.Equal(["Recent, 4 fights", "Group Training, 1 fight"], Places(window).Select(Name));
+        Assert.Equal(4, Rows(window).Count); // in Recent also those in groups
+        Assert.EndsWith("Training", Name(Rows(window)[3]));
 
         window.MoveTo(["4", "3"], "Bosses");
         window.MoveTo(["5"], "bosses"); // the same one
-        Assert.Equal(["Group Bosses, 3 fights", "Group Training, 1 fight"], Heads(window).Select(Name));
+        Assert.Equal(["Recent, 4 fights", "Group Bosses, 3 fights", "Group Training, 1 fight"], Places(window).Select(Name));
         Assert.Equal("Bosses", _store.Fights["5"]!.Group);
-        Assert.Equal(Visibility.Visible, ((StackPanel)Rows(window)[0].Parent).Visibility);
+        Assert.Equal(4, Rows(window).Count);
+        Press(Places(window)[1]);
+        Assert.Equal((3, "5"), (Rows(window).Count, window.Picked));
         Render(window, "42-groups");
 
-        Choose(window.MenuOfGroup("Training"), "Remove group, keep its fights");
+        Choose(window.MenuOfGroup("Training"), "Pick all fights in it");
+        Assert.Equal(["2"], window.AllPicked);
+        Choose(window.MenuOfGroup("Training"), "Rename group");
+        All<TextBox>(window).Single(b => Name(b) == "Name of the group").Text = "Dummies";
+        Press(Button(window, "Rename"));
+        Assert.Equal("Dummies", _store.Fights["2"]!.Group);
+        Assert.Single(Rows(window)); // still in it
+
+        // Out of the group that is listed: it goes from the list, and with its last fight the group goes too.
+        Choose(window.MenuOfGroup("Dummies"), "Remove group, keep its fights");
+        Wait();
         Assert.Null(_store.Fights["2"]!.Group);
-        Assert.Single(Heads(window));
-        Assert.Equal(4, Rows(window).Count);
+        Assert.Equal(["Recent, 4 fights", "Group Bosses, 3 fights"], Places(window).Select(Name));
+        Assert.Equal((4, "5"), (Rows(window).Count, window.Picked));
+
+        Press(Places(window)[1]);
+        window.Pick("5");
+        Choose(window.GroupMenu(["5"]), "No group");
+        Assert.Equal((2, "4"), (Rows(window).Count, window.Picked));
 
         Choose(window.GroupMenu(["4"]), "New group");
         All<TextBox>(window).Single(b => Name(b) == "Name of the group").Text = " First clears ";
         Press(Button(window, "Create"));
         Assert.Equal("First clears", _store.Fights["4"]!.Group);
-        Assert.Equal(2, Heads(window).Count);
+        Assert.Equal(3, Places(window).Count);
         window.Close();
     });
 
@@ -202,7 +220,8 @@ public class SavedFightsWindowTests
     private static void Choose(IEnumerable<Control> menu, string text) =>
         menu.OfType<MenuItem>().Single(i => (i.Header as TextBlock)?.Text == text).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 
-    private static List<Button> Heads(DependencyObject from) => [.. All<Button>(from).Where(b => Name(b).StartsWith("Group ", StringComparison.Ordinal))];
+    private static List<Button> Places(DependencyObject from) =>
+        [.. All<Button>(from).Where(b => Name(b).StartsWith("Group ", StringComparison.Ordinal) || Name(b).StartsWith("Recent, ", StringComparison.Ordinal))];
 
     [Fact]
     public void The_picture_is_a_small_jpeg_no_wider_than_1280() => StaThread.Run(() =>
@@ -231,7 +250,7 @@ public class SavedFightsWindowTests
 
     private static void Render(SavedFightsWindow window, string name)
     {
-        var size = new Size(1044, 641);
+        var size = new Size(944, 641);
         var root = (FrameworkElement)window.Content;
         root.Measure(size);
         root.Arrange(new Rect(size));

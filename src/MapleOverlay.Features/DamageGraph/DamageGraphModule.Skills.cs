@@ -30,7 +30,7 @@ public sealed partial class DamageGraphModule
 
     /// <summary>The skills whose count goes down when used.</summary>
     public IReadOnlyList<ChargeWatch> ChargeWatches =>
-        [.. Skills.Where(s => s is { HasCharges: true, Slot: not null }).Select(s => new ChargeWatch(s.Id, s.Slot))];
+        [.. Skills.Where(s => s is { HasCharges: true, Slot: not null }).Select(s => new ChargeWatch(s.Id, s.Slot, s.MostCharges))];
 
     /// <summary>None: only quickslots are read.</summary>
     public bool OwnsChargeIcon(string iconId) => false;
@@ -157,6 +157,17 @@ public sealed partial class DamageGraphModule
         if (skill.HasCharges != hasCharges)
         {
             skill.HasCharges = hasCharges;
+            Changed();
+        }
+    }
+
+    public void SetMostCharges(RecordedSkill skill, int most)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        most = Math.Clamp(most, 1, RecordedSkill.ChargesLimit);
+        if (skill.MostCharges != most)
+        {
+            skill.MostCharges = most;
             Changed();
         }
     }

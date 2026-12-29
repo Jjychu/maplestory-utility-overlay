@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -10,16 +11,19 @@ using MapleOverlay.Features.Common;
 namespace MapleOverlay.Features.DamageGraph;
 
 /// <summary>
-/// "What gets recorded" on the Damage Graph page: skills, then buffs and summons. The module's own can be changed here; what
-/// another feature has set up is listed with that feature's name, and can be taken into the own list where it is off.
+/// "What gets recorded" on the Damage Graph page: skills, buffs and summons, and what isn't recorded, each in a list
+/// that folds. The module's own can be changed here; what another feature has set up is listed with that feature's name, and
+/// can be taken into the own list where it is off.
 /// </summary>
 internal sealed class RecordedListCard : Border
 {
+    internal const string Skills = "Skills", Buffs = "Buffs and summons", Unused = "Unused";
     private const double IconSize = 28;
 
     private readonly DamageGraphModule _module;
     private readonly IModuleContext? _context;
-    private readonly StackPanel _skills = new(), _buffs = new();
+    private readonly StackPanel _skills = new(), _buffs = new(), _unused = new();
+    private readonly Dictionary<string, (Expander List, TextBlock Count)> _lists = [];
     private readonly Button _addSkill = Add("+ Skill", "Pick skills on your quickslot bar");
     private readonly Button _addBuff = Add("+ Buff or summon", "Box a buff's or summon's icon");
 
@@ -47,8 +51,7 @@ internal sealed class RecordedListCard : Border
             {
                 new TextBlock { Text = "What gets recorded", FontWeight = FontWeights.SemiBold },
                 always,
-                Heading("Skills", _addSkill), _skills,
-                Heading("Buffs and summons", _addBuff), _buffs,
+                List(Skills, _skills, _addSkill), List(Buffs, _buffs, _addBuff), List(Unused, _unused, null),
             },
         };
         Loaded += (_, _) =>
@@ -82,12 +85,31 @@ internal sealed class RecordedListCard : Border
         return button;
     }
 
-    private static DockPanel Heading(string text, Button add)
+    // A list under its heading, with the button that adds to it at the right, there also while it is folded.
+    private Grid List(string name, StackPanel rows, Button? add)
     {
-        DockPanel.SetDock(add, Dock.Right);
-        var name = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        name.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-        return new DockPanel { Margin = new Thickness(0, 14, 0, 6), Children = { add, name } };
+        var count = Muted("");
+        count.Margin = new Thickness(8, 0, 0, 0);
+        rows.Margin = new Thickness(0, 6, 0, 0);
+        var list = new Expander
+        {
+            Header = new StackPanel { Orientation = Orientation.Horizontal, MinHeight = 24, Children = { new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, count } },
+            Content = rows, IsExpanded = _module.IsListOpen(name), Margin = default,
+        };
+        count.VerticalAlignment = VerticalAlignment.Center;
+        list.SetResourceReference(StyleProperty, "SubExpander");
+        AutomationProperties.SetName(list, name);
+        list.Expanded += (_, _) => _module.SetListOpen(name, true);
+        list.Collapsed += (_, _) => _module.SetListOpen(name, false);
+        _lists[name] = (list, count);
+        var whole = new Grid { Margin = new Thickness(0, 12, 0, 0), Children = { list } };
+        if (add is not null)
+        {
+            (add.HorizontalAlignment, add.VerticalAlignment) = (HorizontalAlignment.Right, VerticalAlignment.Top);
+            add.Click += (_, _) => list.IsExpanded = true;
+            whole.Children.Add(add);
+        }
+        return whole;
     }
 
     private IQuickslots Quickslots => _context?.Quickslots ?? NoQuickslots.Instance;
@@ -118,21 +140,27 @@ internal sealed class RecordedListCard : Border
         _addSkill.IsEnabled = _module.Skills.Count < DamageGraphModule.MaxSkills;
         _addBuff.IsEnabled = _module.Buffs.Count < DamageGraphModule.MaxBuffs;
         var others = OtherRecording.Find(_module.OtherFeatures, _module.Skills, _module.Buffs);
-        Fill(_skills, _module.Skills.Select(Row), others.Where(o => !o.Item.IsBuff), "No skills yet.");
-        Fill(_buffs, _module.Buffs.Select(Row), others.Where(o => o.Item.IsBuff), "No buffs or summons yet.");
+        Fill(Skills, _skills, [.. _module.Skills.Select(Row), .. others.Where(o => o.IsRecorded && !o.Item.IsBuff).Select(Row)], "No skills yet.");
+        Fill(Buffs, _buffs, [.. _module.Buffs.Select(Row), .. others.Where(o => o.IsRecorded && o.Item.IsBuff).Select(Row)], "No buffs or summons yet.");
+        Fill(Unused, _unused, [.. others.Where(o => !o.IsRecorded).OrderBy(o => o.Item.IsBuff).Select(Row)], "");
     }
 
-    // What is recorded first, own then others, and what is off at the end.
-    private void Fill(StackPanel rows, IEnumerable<Border> own, IEnumerable<OtherRecording> others, string none)
+    private void Fill(string name, StackPanel panel, IReadOnlyList<Border> rows, string none)
     {
-        rows.Children.Clear();
-        foreach (var row in own.Concat(others.OrderBy(o => !o.IsRecorded).Select(Row)))
+        panel.Children.Clear();
+        foreach (var row in rows)
         {
-            rows.Children.Add(row);
+            panel.Children.Add(row);
         }
-        if (rows.Children.Count == 0)
+        if (rows.Count == 0)
         {
-            rows.Children.Add(Muted(none));
+            panel.Children.Add(Muted(none));
+        }
+        var (list, count) = _lists[name];
+        count.Text = rows.Count.ToString(CultureInfo.CurrentCulture);
+        if (none.Length == 0)
+        {
+            ((Grid)list.Parent).Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -233,12 +261,24 @@ internal sealed class RecordedListCard : Border
             ToolTip = "Record a use each time the number in the icon's bottom-right corner goes down",
         };
         charges.SetResourceReference(StyleProperty, "Switch");
-        charges.Click += (_, _) => Change(() => _module.SetHasCharges(skill, charges.IsChecked == true));
+        var most = new NumberBox
+        {
+            Minimum = 1, Maximum = RecordedSkill.ChargesLimit, SmallChange = 1, Unit = " max", Label = "Most charges", Value = skill.MostCharges,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Visibility = skill.HasCharges ? Visibility.Visible : Visibility.Collapsed,
+            ToolTip = "The most charges this skill can have. A higher number read on its icon is ignored",
+        };
+        AutomationProperties.SetName(most, "Most charges");
+        most.ValueChanged += (_, _) => Change(() => _module.SetMostCharges(skill, (int)Math.Round(most.Value)));
+        charges.Click += (_, _) =>
+        {
+            Change(() => _module.SetHasCharges(skill, charges.IsChecked == true));
+            most.Visibility = skill.HasCharges ? Visibility.Visible : Visibility.Collapsed;
+        };
 
         return Line(
             Picture(skill.Picture?.ToImage()),
             new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { NameLine(() => skill.Name, text => _module.RenameSkill(skill, text)), SlotLine(skill) } },
-            charges, Delete(skill.Name, () => _module.RemoveSkill(skill)));
+            most, charges, Delete(skill.Name, () => _module.RemoveSkill(skill)));
     }
 
     private static Border Picture(TemplateImageData? image)

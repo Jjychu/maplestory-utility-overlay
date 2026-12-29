@@ -81,7 +81,7 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 
 **C. Saved fights** *(built 2026-12-29, before A3; deleting goes to the Recycle Bin)*
 - A window of its own: fights by day with a small picture, time, length, damage and HP. The picked one has a large picture, rename, "Open graph", "Delete picture" and "Delete fight"; "Open folder" is here.
-- Fights can be sorted into groups (folders), and several picked at once. Graphs of several fights open in own windows or two in one, which are pointed at together and have one bar that moves both, with a Sync button. *(added 2026-12-29)*
+- Fights can be sorted into groups (folders), chosen in a column at the left under "Recent", and several picked at once. Graphs of several fights open in own windows or two in one, which are pointed at together and have one bar that moves both, with a Sync button. *(added 2026-12-29)*
 - The app takes one picture of the game window when a boss fight starts (not for the dummy), 1280 wide, about 200 KB. It shows character names and chat, so it stays on the PC, can be deleted apart from its fight, and can be switched off ("Take a picture at the start"). The fight is saved also if the picture fails.
 
 **What gets recorded**

@@ -521,14 +521,23 @@
         </Setter>
     </Style>
 
+    <!-- The low buttons in the bar under a graph. -->
+    <Style x:Key="TimelineButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="16" />
+        <Setter Property="MinWidth" Value="24" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="FontSize" Value="10.5" />
+    </Style>
+
     <Style x:Key="SmallToggle" TargetType="ToggleButton">
+        <Setter Property="Padding" Value="8,1" />
         <Setter Property="Foreground" Value="{DynamicResource Theme.Muted}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Box" Background="Transparent" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
-                            CornerRadius="6" Padding="8,1" Margin="4,0,0,0">
+                            CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="4,0,0,0">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>

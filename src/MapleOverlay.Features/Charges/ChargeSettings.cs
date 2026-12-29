@@ -19,6 +19,14 @@ public sealed class ChargePicture
         Width > 0 && Height > 0 && Bgra.Length == Width * Height * 4 ? new TemplateImageData(Width, Height, Bgra) : null;
 }
 
+/// <summary>When a tracked skill counts as used, for recordings of fights.</summary>
+public enum ChargeUse
+{
+    Never,
+    AtNumber,
+    BackToZero,
+}
+
 /// <summary>One skill whose count is shown: on a quickslot, or a buff whose icon is calibrated under <see cref="Id"/>.</summary>
 public sealed class ChargeSkill
 {
@@ -42,6 +50,14 @@ public sealed class ChargeSkill
     /// A cleaner icon the player boxed (no key label or number), shown instead. Kept here so it stays at every game size.
     /// </summary>
     public ChargePicture? CleanPicture { get; set; }
+
+    /// <summary>No number on the icon is a count of 0. Off: it couldn't be read, and the last number stays.</summary>
+    public bool NoNumberIsZero { get; set; }
+
+    public ChargeUse UsedWhen { get; set; }
+
+    /// <summary>The number for <see cref="ChargeUse.AtNumber"/>.</summary>
+    public int UsedAt { get; set; } = ChargeAlert.DefaultNumber;
 
     public ChargeAlert Alert { get; set; } = new();
 

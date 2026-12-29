@@ -43,9 +43,14 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
     public IReadOnlyList<ChargeWatch> ChargeWatches =>
         [.. Skills.Where(s => s.IsWatched).Select(s => new ChargeWatch(s.Id, s.IsBuff ? null : s.Slot))];
 
-    /// <summary>The buffs only: a quickslot skill's count says nothing of when it was used.</summary>
+    /// <summary>The buffs, and the quickslot skills whose count says when they are used.</summary>
     public IReadOnlyList<WatchedItem> WatchedItems =>
-        [.. Skills.Where(s => s.IsBuff).Select(s => new WatchedItem(s.Id, s.Name, IsOn: s.IsWatched, Picture: s.CleanPicture?.ToImage() ?? s.Picture?.ToImage(), IsBuff: true))];
+    [
+        .. Skills.Where(s => s.IsBuff || s.UsedWhen != ChargeUse.Never).Select(s => new WatchedItem(
+            s.Id, s.Name, !s.IsBuff && s.IsWatched ? s.Slot : null, IsOn: s.IsWatched, Picture: s.CleanPicture?.ToImage() ?? s.Picture?.ToImage(), IsBuff: s.IsBuff,
+            OffSlot: s.IsBuff || s.IsWatched ? null : s.Slot,
+            UsedBy: s.UsedWhen == ChargeUse.Never ? null : new CountRule(s.UsedWhen == ChargeUse.AtNumber ? s.UsedAt : null, s.NoNumberIsZero))),
+    ];
 
     public bool OwnsChargeIcon(string iconId) => iconId.StartsWith(IconPrefix, StringComparison.Ordinal);
 
@@ -240,6 +245,23 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
         EvaluateAll();
     }
 
+    public void SetNoNumberIsZero(ChargeSkill skill, bool isZero)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        skill.NoNumberIsZero = isZero;
+        OwnSection?.Set(_own);
+        Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>When the skill counts as used, and the number for "at a number".</summary>
+    public void SetUsed(ChargeSkill skill, ChargeUse when, int at)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        (skill.UsedWhen, skill.UsedAt) = (when, Math.Clamp(at, 1, ChargeAlert.MaxNumber));
+        OwnSection?.Set(_own);
+        Saved?.Invoke(this, EventArgs.Empty);
+    }
+
     private void Apply(string skillId, ChargeWidgetModel model)
     {
         model.DigitSizePercent = _shared.DigitSizePercent;
@@ -374,7 +396,12 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
     {
         if (Skills.FirstOrDefault(s => s.Id == evt.Id && s.IsWatched) is { } skill)
         {
-            Model(evt.Id).Count = evt.Count;
+            var model = Model(evt.Id);
+            if (evt.NoNumber && !skill.NoNumberIsZero && model.Count is not null)
+            {
+                return; // couldn't be read: the last number stays
+            }
+            model.Count = evt.Count;
             Evaluate(skill);
         }
     }

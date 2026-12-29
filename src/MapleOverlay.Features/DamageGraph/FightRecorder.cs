@@ -82,9 +82,6 @@ public sealed class FightRecorder(
     private readonly Dictionary<string, TimeSpan> _used = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TimeSpan> _restarted = new(StringComparer.Ordinal);
 
-    // The charges last seen on each recorded skill that has them. None after a time they couldn't be seen.
-    private readonly Dictionary<string, int> _charges = new(StringComparer.Ordinal);
-
     // As they were at each mark: a skill can be renamed, removed or belong to another preset when the fight ends.
     private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
     private BattleAnalysisRead? _last;
@@ -251,23 +248,10 @@ public sealed class FightRecorder(
         _restarted[evt.SkillId] = evt.Timestamp;
     }
 
-    /// <summary>
-    /// Each step down is a use. The first count seen, also after <see cref="QuickslotsUnseen"/>, only tells where it
-    /// stands. The Charge Tracker's counts are not uses: they can be of buffs or anything else.
-    /// </summary>
-    public void On(ChargeCountRead evt)
+    public void On(ChargeUsed evt)
     {
         ArgumentNullException.ThrowIfNull(evt);
-        if (!evt.Id.StartsWith(RecordedSkill.IdPrefix, StringComparison.Ordinal))
-        {
-            return;
-        }
-        var uses = _charges.TryGetValue(evt.Id, out var before) ? before - evt.Count : 0;
-        _charges[evt.Id] = evt.Count;
-        for (var i = 0; i < uses; i++)
-        {
-            Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.Id);
-        }
+        Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.Id);
     }
 
     public void On(SkillSeenReady evt)
@@ -276,15 +260,8 @@ public sealed class FightRecorder(
         _up.Add(evt.SkillId);
     }
 
-    /// <summary>
-    /// The bar went or detection paused: a skill may be used unseen, so none is known to be ready, or how many charges
-    /// it has.
-    /// </summary>
-    public void QuickslotsUnseen()
-    {
-        _up.Clear();
-        _charges.Clear();
-    }
+    /// <summary>The bar went or detection paused: a skill may be used unseen, so none is known to be ready.</summary>
+    public void QuickslotsUnseen() => _up.Clear();
 
     public void On(CooldownRead evt)
     {

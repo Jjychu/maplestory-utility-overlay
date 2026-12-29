@@ -27,6 +27,18 @@ public sealed partial class DamageGraphModule
         }
     }
 
+    internal bool IsListOpen(string list) => (_context?.Settings.Get<DamageGraphSettings>() ?? new()).OpenLists.Contains(list);
+
+    internal void SetListOpen(string list, bool open)
+    {
+        if (_context?.Settings is { } section)
+        {
+            var settings = section.Get<DamageGraphSettings>();
+            _ = open ? settings.OpenLists.Add(list) : settings.OpenLists.Remove(list);
+            section.Set(settings);
+        }
+    }
+
     private void OnFightStarted(FightRecorder recorder, BossFightStarted evt)
     {
         var already = recorder.IsInBossFight;

@@ -79,7 +79,7 @@ public class RecordedSkillsTests
 
     private static Func<TimeSpan, IOverlayEvent> Used(string id) => at => new SkillUsed(id, at);
 
-    private static Func<TimeSpan, IOverlayEvent> Count(string id, int count) => at => new ChargeCountRead(id, count, at);
+    private static Func<TimeSpan, IOverlayEvent> Charge(string id) => at => new ChargeUsed(id, at);
 
     [Fact]
     public void A_skill_is_watched_by_its_slot_and_one_with_charges_only_by_its_count()
@@ -93,7 +93,11 @@ public class RecordedSkillsTests
         var watch = Assert.Single(_module.QuickslotWatches);
         Assert.Equal((plain.Id, A, true), (watch.SkillId, watch.Slot!.Value, watch.RecordOnly));
         Assert.Equal(picture.Bgra.ToArray(), watch.Icon!.Bgra.ToArray());
-        Assert.Equal([new ChargeWatch(ascent.Id, B)], _module.ChargeWatches);
+        Assert.Equal([new ChargeWatch(ascent.Id, B, 3)], _module.ChargeWatches);
+        _module.SetMostCharges(ascent, 5);
+        Assert.Equal([new ChargeWatch(ascent.Id, B, 5)], _module.ChargeWatches);
+        _module.SetMostCharges(ascent, 0);
+        Assert.Equal(1, ascent.MostCharges);
         Assert.False(_module.OwnsChargeIcon("charge-1"));
 
         _module.SetHasCharges(ascent, false);
@@ -178,23 +182,45 @@ public class RecordedSkillsTests
         _module.SetHasCharges(ascent, true);
         _module.RenameSkill(ascent, "Ascent");
 
-        var fight = Fight(Count(ascent.Id, 3), Used(plain.Id), Count(ascent.Id, 2), Count("charge-1", 4), Count("charge-1", 3), Count(ascent.Id, 0));
+        var fight = Fight(
+            at => new ChargeCountRead("charge-1", 4, at), Used(plain.Id), Charge(ascent.Id), at => new ChargeCountRead("charge-1", 3, at), Charge(ascent.Id));
 
-        Assert.Equal([(2, plain.Id), (3, ascent.Id), (6, ascent.Id), (6, ascent.Id)], Uses(fight));
+        Assert.Equal([(2, plain.Id), (3, ascent.Id), (5, ascent.Id)], Uses(fight));
         Assert.Equal(new Dictionary<string, string> { [plain.Id] = "Skill 1", [ascent.Id] = "Ascent" }, fight.Names);
     }
 
+    private static Func<TimeSpan, IOverlayEvent> Count(string id, int count, bool noNumber = false) => at => new ChargeCountRead(id, count, at, noNumber);
+
     [Fact]
-    public void The_count_after_the_bar_was_hidden_or_a_pause_is_not_a_use()
+    public void Another_features_count_tells_a_use_when_it_reaches_the_number_set_there()
     {
-        var id = _module.AddSkill(B, null)!.Id;
-        _module.SetHasCharges(_module.Skills[0], true);
+        _context.Others =
+        [
+            new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-1", "Orbit", A)]),
+            new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(5, false)), new WatchedItem("charge-2", "Off", B, IsOn: false, UsedBy: new CountRule(5, false))]),
+        ];
 
         var fight = Fight(
-            Count(id, 5), at => new QuickslotBarHidden(at), at => new QuickslotBarShown(at), Count(id, 3), Count(id, 2),
-            at => new DetectionPaused(at), Count(id, 1), Count(id, 0));
+            Count("charge-1", 4), Count("charge-1", 5), Count("charge-1", 6), Used("skill-notifier-1"), // the count is what tells
+            Count("charge-1", 0), Count("charge-1", 7), Count("charge-2", 1), Count("charge-2", 5));
 
-        Assert.Equal([(5, id), (8, id)], Uses(fight));
+        Assert.Equal([(2, "charge-1"), (6, "charge-1")], Uses(fight));
+        Assert.Equal("Stacks", fight.Names!["charge-1"]);
+    }
+
+    [Fact]
+    public void Another_features_count_tells_a_use_when_it_goes_back_to_zero_but_not_when_it_cannot_be_read()
+    {
+        _context.Others = [new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(null, false))])];
+        Assert.Equal([(4, "charge-1"), (6, "charge-1")], Uses(Fight(
+            Count("charge-1", 9), Count("charge-1", 0, noNumber: true), Count("charge-1", 9), Count("charge-1", 0),
+            Count("charge-1", 8), Count("charge-1", 1), Count("charge-1", 2), Count("charge-1", 1))));
+
+        // Nothing is known of what happened while the bar was hidden.
+        Assert.Empty(Uses(Fight(Count("charge-1", 9), at => new QuickslotBarHidden(at), at => new QuickslotBarShown(at), Count("charge-1", 0))));
+
+        _context.Others = [new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(null, true))])];
+        Assert.Equal([(2, "charge-1")], Uses(Fight(Count("charge-1", 9), Count("charge-1", 0, noNumber: true))));
     }
 
     [Fact]
@@ -231,10 +257,10 @@ public class RecordedSkillsTests
         _context.Others = [new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-1", "Ascent", A), new WatchedItem("skill-notifier-2", "Orbit", B)])];
 
         var fight = Fight(
-            Count(own.Id, 2), Used("skill-notifier-1"), Count(own.Id, 1), Used("skill-notifier-2"),
+            Used("skill-notifier-1"), Charge(own.Id), Used("skill-notifier-2"),
             at => new SkillReady("skill-notifier-1", at), at => new SkillReady("skill-notifier-1", at, Skipped: true));
 
-        Assert.Equal([(3, own.Id), (4, "skill-notifier-2")], Uses(fight));
+        Assert.Equal([(2, own.Id), (3, "skill-notifier-2")], Uses(fight));
     }
 
     [Fact]

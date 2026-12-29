@@ -8,7 +8,8 @@ namespace MapleOverlay.Vision.Charges;
 
 /// <summary>
 /// Reads the counts of watched quickslot cells, holding while the bar isn't on screen. After that, or after a time
-/// without frames (the game was minimized), each count is published again, changed or not.
+/// without frames (the game was minimized), each count is published again, changed or not. Of some cells the uses are told
+/// instead (<see cref="ChargeUseCounter"/>).
 /// </summary>
 public sealed class ChargeSlotDetector : IDetector
 {
@@ -18,19 +19,22 @@ public sealed class ChargeSlotDetector : IDetector
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(0.5);
 
     private readonly (QuickslotBox Box, ChargeConfirmer Count)[] _cells;
+    private readonly (QuickslotBox Box, ChargeUseCounter Uses)[] _used;
     private readonly int _width;
     private readonly int _height;
     private readonly QuickslotBarDetector? _bar;
     private TimeSpan? _last;
 
+    /// <param name="cells">Each with the most charges it can have if its uses are to be told, null for its count.</param>
     public ChargeSlotDetector(
-        int clientWidth, int clientHeight, IEnumerable<(string Id, QuickslotBox Box)> cells, QuickslotBarDetector? bar = null)
+        int clientWidth, int clientHeight, IReadOnlyList<(string Id, QuickslotBox Box, int? CountUses)> cells, QuickslotBarDetector? bar = null)
     {
         _width = clientWidth;
         _height = clientHeight;
         _bar = bar;
-        _cells = [.. cells.Select(c => (c.Box, new ChargeConfirmer(c.Id)))];
-        RegionsOfInterest = [.. _cells.Select(c => new ClientRect(c.Box.X, c.Box.Y, c.Box.Width, c.Box.Height))];
+        _cells = [.. cells.Where(c => c.CountUses is null).Select(c => (c.Box, new ChargeConfirmer(c.Id, onBar: true)))];
+        _used = [.. cells.Where(c => c.CountUses is not null).Select(c => (c.Box, new ChargeUseCounter(c.Id, c.CountUses!.Value)))];
+        RegionsOfInterest = [.. cells.Select(c => new ClientRect(c.Box.X, c.Box.Y, c.Box.Width, c.Box.Height))];
     }
 
     public string Id => DetectorId;
@@ -50,6 +54,10 @@ public sealed class ChargeSlotDetector : IDetector
                 count.Hold();
                 count.Forget();
             }
+            foreach (var (_, uses) in _used)
+            {
+                uses.Unseen(frame.Timestamp);
+            }
             return;
         }
         var paused = _last is { } last && frame.Timestamp - last > Pause;
@@ -67,6 +75,14 @@ public sealed class ChargeSlotDetector : IDetector
                 continue;
             }
             count.Look(read, sure, frame.Timestamp, events);
+        }
+        foreach (var (box, uses) in _used)
+        {
+            var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width);
+            if (read is not null || !ChargeCountReader.IsWashedOut(frame, box.X, box.Y, box.Width))
+            {
+                uses.Look(read, CooldownSlotReader.Read(frame, box).HasNumber, frame.Timestamp, events);
+            }
         }
     }
 }

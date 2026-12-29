@@ -23,6 +23,7 @@ internal sealed class FightGraphWindow : Window
     private readonly RadioButton _under = new() { Content = "Under each other" }, _beside = new() { Content = "Side by side" };
     private FightGraphPane _pane;
     private bool _linking, _placedBeside;
+    private bool _sameScale; // set by the bar for both, also out of sync
 
     /// <param name="browser">At the first fight to show.</param>
     /// <param name="save">Called with the options after each change.</param>
@@ -94,8 +95,9 @@ internal sealed class FightGraphWindow : Window
             OptionsChanged?.Invoke(this);
         };
         _both.Moved += by => Both(p => p.Look(p.View.From + by, p.View.Shown), p => p.View.MaxFrom > 0);
-        _both.Zoomed += steps => Both(p => p.View.ZoomMiddle(steps));
-        _both.Whole += () => Both(p => p.Look(0, double.MaxValue));
+        // In: from the graph that is closer, out: from the one that is further, so that neither goes the other way.
+        _both.Zoomed += steps => Scale(_panes.Select(p => p.View.Shown).Aggregate(steps > 0 ? Math.Min : Math.Max) * Math.Pow(FightGraphView.ZoomStep, -steps));
+        _both.Whole += () => Scale(double.MaxValue);
         _bar.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _under, _beside } });
         DockPanel.SetDock(_bar, Dock.Top);
         Content = new DockPanel { Children = { _bar, _grid } };
@@ -248,7 +250,8 @@ internal sealed class FightGraphWindow : Window
         _linking = true;
         var two = _panes.Count > 1;
         var sync = two && _options.Sync;
-        var length = sync ? _panes.Max(p => p.View.OwnLength) : 0;
+        _sameScale &= two && Math.Abs(_panes[0].View.Shown - _panes[1].View.Shown) < 0.001; // until one is zoomed alone
+        var length = sync || _sameScale ? _panes.Max(p => p.View.OwnLength) : 0;
         var left = two ? _panes.Max(p => p.View.OwnLeft) : 0;
         foreach (var pane in _panes)
         {
@@ -267,6 +270,20 @@ internal sealed class FightGraphWindow : Window
         {
             _both.Show([.. _panes.Select(p => p.View)], _options.Sync);
         }
+    }
+
+    // Shows so many seconds in both graphs, each around the middle of what it shows. The shorter fight gets empty time after it.
+    private void Scale(double seconds)
+    {
+        _sameScale = true;
+        var length = _panes.Max(p => p.View.OwnLength);
+        Both(p =>
+        {
+            var middle = p.View.From + (p.View.Shown / 2);
+            p.Fit(length, p.View.Left);
+            var shown = Math.Min(seconds, length);
+            p.Look(middle - (shown / 2), shown);
+        });
     }
 
     // Does the same to both graphs, however far apart the times they show are.

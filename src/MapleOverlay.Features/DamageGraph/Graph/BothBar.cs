@@ -7,15 +7,16 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>
 /// The bar for the two graphs of a window: moves and zooms both, and keeps them at the same time on request. Each may show
-/// another time while they aren't kept together; then it moves both by as much, until one of them is at an end.
+/// another time while they aren't kept together; then it moves both by as much, until one of them is at an end. Its zoom always
+/// gives both the same scale.
 /// </summary>
 internal sealed class BothBar : DockPanel
 {
-    private readonly ToggleButton _sync = new() { Content = "Sync", ToolTip = "Both graphs show the same time at the same scale, and zoom and move together", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ToggleButton _sync = new() { Content = "Sync", FontSize = 10, Padding = new Thickness(7, 0, 7, 0), ToolTip = "Both graphs show the same time at the same scale, and zoom and move together", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
     private readonly RepeatButton _earlier = Step("◀", "Move both earlier"), _later = Step("▶", "Move both later");
-    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
-    private readonly Button _out = new() { Content = "−", MinWidth = 28 }, _in = new() { Content = "+", MinWidth = 28, Margin = new Thickness(4, 0, 0, 0) }, _whole = new() { Content = "All", Margin = new Thickness(4, 0, 0, 0) };
-    private readonly TextBlock _hint = new() { Text = "Zoom in to move both", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
+    private readonly Button _out = new() { Content = "−", MinWidth = 24 }, _in = new() { Content = "+", MinWidth = 24, Margin = new Thickness(4, 0, 0, 0) }, _whole = new() { Content = "All", Margin = new Thickness(4, 0, 0, 0) };
+    private readonly TextBlock _hint = new() { Text = "Zoom in to move both", FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid _before = new();
     private readonly StackPanel _zoom = new() { Orientation = Orientation.Horizontal };
     private double _at;
@@ -23,15 +24,16 @@ internal sealed class BothBar : DockPanel
 
     public BothBar()
     {
-        Margin = new Thickness(12, 6, 12, 6);
+        Margin = new Thickness(12, 3, 12, 3);
         _sync.SetResourceReference(StyleProperty, "SmallToggle");
         _hint.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
         _before.Children.Add(_sync);
         foreach (var button in new[] { _out, _in, _whole })
         {
+            button.SetResourceReference(StyleProperty, "TimelineButton");
             _zoom.Children.Add(button);
         }
-        foreach (var (button, name) in new[] { (_out, "Zoom out in both"), (_in, "Zoom in in both"), (_whole, "Show all of both fights") })
+        foreach (var (button, name) in new[] { (_out, "Zoom out in both, to the same scale"), (_in, "Zoom in in both, to the same scale"), (_whole, "Show all of both fights, at the same scale") })
         {
             button.ToolTip = name;
             AutomationProperties.SetName(button, name);
@@ -81,7 +83,7 @@ internal sealed class BothBar : DockPanel
         (_scroll.Visibility, _hint.Visibility) = moving.Count > 0 ? (Visibility.Visible, Visibility.Hidden) : (Visibility.Hidden, Visibility.Visible);
         _earlier.IsEnabled = _at > 0;
         _later.IsEnabled = _at < _scroll.Maximum;
-        _out.IsEnabled = _whole.IsEnabled = moving.Count > 0;
+        _out.IsEnabled = _whole.IsEnabled = moving.Count > 0 || views.Any(v => Math.Abs(v.Shown - views[0].Shown) > 0.001);
         _in.IsEnabled = views.Any(v => v.Shown > FightGraphView.MinShown);
         _sync.IsChecked = synced;
         // As wide as the chart, like the bar of a single graph.
@@ -100,7 +102,7 @@ internal sealed class BothBar : DockPanel
 
     private static RepeatButton Step(string sign, string name)
     {
-        var button = new RepeatButton { Content = sign, FontSize = 12, Width = 24, ToolTip = name };
+        var button = new RepeatButton { Content = sign, FontSize = 9, Width = 24, ToolTip = name };
         button.SetResourceReference(StyleProperty, "TimelineStep");
         AutomationProperties.SetName(button, name);
         return button;

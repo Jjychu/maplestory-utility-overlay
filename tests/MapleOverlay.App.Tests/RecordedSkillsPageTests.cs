@@ -95,6 +95,10 @@ public class RecordedSkillsPageTests
         charges.IsChecked = true;
         charges.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.True(_module.Skills[0].HasCharges);
+        var most = All<MapleOverlay.Features.Common.NumberBox>().First();
+        Assert.Equal((3, Visibility.Visible), ((int)most.Value, most.Visibility));
+        most.Value = 2;
+        Assert.Equal(2, _module.Skills[0].MostCharges);
 
         _context.App.Answer = false;
         Click("Delete");
@@ -103,6 +107,25 @@ public class RecordedSkillsPageTests
         Click("Delete");
         Assert.Equal("Skill 2", Assert.Single(_module.Skills).Name);
         Assert.DoesNotContain("Ascent", Texts());
+    });
+
+    [Fact]
+    public void The_lists_fold_and_stay_so_and_what_is_off_elsewhere_has_its_own() => StaThread.Run(() =>
+    {
+        Show();
+        Expander ListOf(string name) => All<Expander>().Single(e => AutomationProperties.GetName(e) == name);
+        Assert.Equal((true, true, false), (ListOf("Skills").IsExpanded, ListOf("Buffs and summons").IsExpanded, ListOf("Unused").IsExpanded));
+        Assert.Equal(Visibility.Collapsed, ((Grid)ListOf("Unused").Parent).Visibility); // nothing in it
+        ListOf("Skills").IsExpanded = false;
+
+        _context.OtherFeatures = [new WatchedFeature("Summon Notifier", true, [new WatchedItem("summon-janus", "Janus", IsBuff: true, IsOn: false)])];
+        _view = null;
+        Show();
+        Assert.False(ListOf("Skills").IsExpanded);
+        Assert.Equal(Visibility.Visible, ((Grid)ListOf("Unused").Parent).Visibility);
+
+        Click("+ Skill"); // to see what was added
+        Assert.True(ListOf("Skills").IsExpanded);
     });
 
     [Fact]
@@ -140,6 +163,8 @@ public class RecordedSkillsPageTests
         _module.RenameBuff(boxed, "Holy Symbol");
         _context.Images.Set(boxed.Id, Picture(230, 200, 60));
         _context.Images.Set("summon-1", Picture(120, 200, 230));
+        Show();
+        All<Expander>().Single(e => AutomationProperties.GetName(e) == "Unused").IsExpanded = true;
         Show(name: "damage-graph-page");
 
         var texts = Texts();

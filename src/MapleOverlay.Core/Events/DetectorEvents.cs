@@ -14,7 +14,17 @@ public sealed record BuffTimerRead(string BuffId, TimeSpan Remaining, TimeSpan T
 /// The count on a watched icon (<see cref="ChargeWatch"/>) changed, or was first read. A quickslot's count also comes,
 /// changed or not, when it is read again after the bar was hidden or detection was paused.
 /// </summary>
-public sealed record ChargeCountRead(string Id, int Count, TimeSpan Timestamp) : IOverlayEvent;
+/// <param name="NoNumber">
+/// The count is 0 only because no number was found on the icon: the skill may be at zero, or its number couldn't be read.
+/// </param>
+public sealed record ChargeCountRead(string Id, int Count, TimeSpan Timestamp, bool NoNumber = false) : IOverlayEvent;
+
+/// <summary>
+/// One use of a skill with charges (<see cref="ChargeWatch.CountUses"/>). Comes a moment after the use, once its count is
+/// certain. Nothing alerts for it.
+/// </summary>
+/// <param name="Timestamp">When it was used, as near as was seen.</param>
+public sealed record ChargeUsed(string Id, TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>Where a watched buff's icon is now on the buff bar (client pixels); sent when it is first seen and when it moves.</summary>
 public sealed record ChargeIconSeen(string Id, ClientRect Box, TimeSpan Timestamp) : IOverlayEvent;

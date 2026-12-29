@@ -26,7 +26,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     private const double MinLeft = 74;
 
     private const double Top = 22, HpSpace = 12, RowSpace = 6, TimeHeight = 22, MinPlot = 160;
-    private const double ZoomStep = 1.25;
+    public const double ZoomStep = 1.25;
 
     /// <summary>Follows the theme, so that a change of it draws the graph again.</summary>
     private static readonly DependencyProperty InkProperty = DependencyProperty.Register(

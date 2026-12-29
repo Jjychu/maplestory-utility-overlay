@@ -12,16 +12,74 @@ internal sealed partial class SavedFightsWindow
     private const string Dragged = "MapleOverlay.SavedFights";
 
     private readonly List<string> _picked = [];
-    private readonly SortedDictionary<string, Section> _sections = new(StringComparer.CurrentCultureIgnoreCase);
-    private readonly HashSet<string> _open = new(StringComparer.CurrentCultureIgnoreCase); // the groups that are unfolded
+    private string? _place; // the group whose fights are listed; null for all of them, "Recent"
     private string? _from; // where a range picked with Shift begins
-
-    /// <summary>A group in the list: its heading and its fights.</summary>
-    private sealed record Section(Button Head, StackPanel Rows);
 
     internal IReadOnlyList<string> AllPicked => _picked;
 
     internal void Pick(string name) => Pick([name]);
+
+    // Also one that wasn't read yet.
+    private bool IsHere(string name) => _place is null || !_read.TryGetValue(name, out var read) || IsIn(read.Line, _place);
+
+    private static bool IsIn(FightLine? line, string group) => string.Equals(line?.Group, group, StringComparison.CurrentCultureIgnoreCase);
+
+    /// <summary>Lists the fights of a group, or all for null.</summary>
+    internal void Go(string? place)
+    {
+        _place = place;
+        _picked.Clear();
+        Refresh();
+    }
+
+    private void ShowPlaces()
+    {
+        _places.Children.Clear();
+        _places.Children.Add(Place("Recent", null, _read.Values.Count(r => r.Line is not null)));
+        var heading = Muted("Groups");
+        heading.Margin = new Thickness(8, 12, 0, 4);
+        _places.Children.Add(heading);
+        var groups = Groups();
+        foreach (var group in groups)
+        {
+            _places.Children.Add(Place(group, group, _read.Values.Count(r => IsIn(r.Line, group))));
+        }
+        if (groups.Count == 0)
+        {
+            var hint = Muted("Right-click a fight to put it in a group.");
+            (hint.TextWrapping, hint.Margin) = (TextWrapping.Wrap, new Thickness(8, 0, 8, 0));
+            _places.Children.Add(hint);
+        }
+    }
+
+    private Button Place(string text, string? group, int count)
+    {
+        var number = Muted(count.ToString(System.Globalization.CultureInfo.CurrentCulture));
+        (number.HorizontalAlignment, number.VerticalAlignment) = (HorizontalAlignment.Right, VerticalAlignment.Center);
+        var place = new Button
+        {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 0, 8, 2),
+            Content = new Grid
+            {
+                Children =
+                {
+                    new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 32, 0) },
+                    number,
+                },
+            },
+            ToolTip = group is null ? "All fights, newest first. Drop a fight here to take it out of its group" : $"{group}. Drop fights here to put them in this group",
+        };
+        place.SetResourceReference(StyleProperty, "Plain");
+        AutomationProperties.SetName(place, $"{(group is null ? text : "Group " + group)}, {(count == 1 ? "1 fight" : $"{count} fights")}");
+        Mark(place, string.Equals(group, _place, StringComparison.CurrentCultureIgnoreCase));
+        place.Click += (_, _) => Go(group);
+        TakeDrops(place, group);
+        if (group is not null)
+        {
+            Menus.Add(place, () => MenuOfGroup(group));
+        }
+        return place;
+    }
 
     private void Pick(IReadOnlyList<string> names)
     {
@@ -39,10 +97,6 @@ internal sealed partial class SavedFightsWindow
             if (_shown.TryGetValue(name, out var row))
             {
                 Mark(row, true);
-            }
-            if (_read.TryGetValue(name, out var read) && read.Line?.Group is { } group)
-            {
-                Unfold(group, true);
             }
         }
         if (names.Count == 1)
@@ -75,19 +129,18 @@ internal sealed partial class SavedFightsWindow
         }
     }
 
-    // The fights as they are listed, without those in folded groups.
+    // The fights as they are listed.
     private List<string> InOrder()
     {
         var names = _shown.ToDictionary(s => s.Value, s => s.Key);
-        return [.. _sections.Values.Where(s => s.Rows.Visibility == Visibility.Visible).SelectMany(s => s.Rows.Children.OfType<Button>())
-            .Concat(_rows.Children.OfType<Button>()).Select(b => names[b])];
+        return [.. _rows.Children.OfType<Button>().Select(b => names[b])];
     }
 
     private void ShowSeveral()
     {
         var names = _picked.ToList();
         var pictures = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-        foreach (var name in names.Take(12))
+        foreach (var name in names.Take(6))
         {
             var small = Frame(_read[name].Small, SmallWidth, SmallHeight, "No picture");
             small.Margin = new Thickness(0, 0, 8, 8);
@@ -200,10 +253,6 @@ internal sealed partial class SavedFightsWindow
                 Read(name);
             }
         });
-        if (group is not null)
-        {
-            _open.Add(group);
-        }
         var said = _count.Text;
         Refresh();
         if (failed)
@@ -249,58 +298,21 @@ internal sealed partial class SavedFightsWindow
         }
     }
 
-    private void AddTo(string group, Button row)
-    {
-        if (!_sections.TryGetValue(group, out var section))
-        {
-            var head = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(6, 7, 6, 7), Margin = new Thickness(0, 0, 8, 2) };
-            head.SetResourceReference(StyleProperty, "Plain");
-            head.Click += (_, _) => Unfold(group, !_open.Contains(group));
-            Menus.Add(head, () => MenuOfGroup(group));
-            section = new Section(head, new StackPanel { Margin = new Thickness(14, 0, 0, 6) });
-            var whole = new StackPanel { Background = Brushes.Transparent, Children = { head, section.Rows } };
-            TakeDrops(whole, group);
-            _sections[group] = section;
-            _groups.Children.Insert(_sections.Keys.ToList().IndexOf(group), whole);
-        }
-        section.Rows.Children.Add(row);
-        Unfold(group, _open.Contains(group));
-    }
-
-    private void Unfold(string group, bool open)
-    {
-        if (open)
-        {
-            _open.Add(group);
-        }
-        else
-        {
-            _open.Remove(group);
-        }
-        if (!_sections.TryGetValue(group, out var section))
-        {
-            return;
-        }
-        section.Rows.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        var count = section.Rows.Children.Count;
-        var number = Muted(count.ToString(System.Globalization.CultureInfo.CurrentCulture));
-        number.VerticalAlignment = VerticalAlignment.Center;
-        DockPanel.SetDock(number, Dock.Right);
-        section.Head.Content = new Grid
-        {
-            Children =
-            {
-                new TextBlock { Text = (open ? "▾  " : "▸  ") + group, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 40, 0) },
-                new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Orientation = Orientation.Horizontal, Children = { number } },
-            },
-        };
-        AutomationProperties.SetName(section.Head, $"Group {group}, {(count == 1 ? "1 fight" : $"{count} fights")}");
-    }
-
     internal IReadOnlyList<Control> MenuOfGroup(string group) =>
     [
-        Menus.Item("Pick all fights in it", () => Pick(In(group))),
-        Menus.Item("Rename group", () => AskName("Rename group", group, "Rename", name => Regroup(In(group), name))),
+        Menus.Item("Pick all fights in it", () =>
+        {
+            Go(group);
+            Pick(In(group));
+        }),
+        Menus.Item("Rename group", () => AskName("Rename group", group, "Rename", name =>
+        {
+            if (_place == group)
+            {
+                _place = name;
+            }
+            Regroup(In(group), name);
+        })),
         Menus.Item("Remove group, keep its fights", () => Regroup(In(group), null)),
     ];
 
@@ -312,7 +324,7 @@ internal sealed partial class SavedFightsWindow
         {
             Read(name);
         }
-        return [.. names.Where(n => string.Equals(_read[n].Line?.Group, group, StringComparison.CurrentCultureIgnoreCase))];
+        return [.. names.Where(n => IsIn(_read[n].Line, group))];
     }
 
     private void LetDrag(Button row, string name)
@@ -337,7 +349,7 @@ internal sealed partial class SavedFightsWindow
         };
     }
 
-    private void TakeDrops(Panel on, string? group)
+    private void TakeDrops(UIElement on, string? group)
     {
         on.AllowDrop = true;
         on.DragOver += (_, e) =>

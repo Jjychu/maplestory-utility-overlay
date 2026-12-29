@@ -82,6 +82,43 @@ public class ChargeTrackerModuleTests
     }
 
     [Fact]
+    public void The_last_number_stays_when_none_can_be_read_unless_none_means_zero()
+    {
+        var alerts = new FakeAlertServices();
+        var module = new ChargeTrackerModule();
+        module.Initialize(new TestContext(_bus, new FakeClock(), _settings, _images, alerts));
+        module.Start();
+        var skill = module.AddQuickslotSkill(new QuickslotSlot(0, 0), null)!;
+        (skill.Alert.At, skill.Alert.Banner) = (0, true);
+
+        Publish(new ChargeCountRead(skill.Id, 7, TimeSpan.Zero));
+        Publish(new ChargeCountRead(skill.Id, 0, TimeSpan.Zero, NoNumber: true));
+        Assert.Equal(7, module.Model(skill.Id).Count);
+        Assert.Empty(alerts.Banners);
+
+        module.SetNoNumberIsZero(skill, true);
+        Publish(new ChargeCountRead(skill.Id, 0, TimeSpan.Zero, NoNumber: true));
+        Assert.Equal(0, module.Model(skill.Id).Count);
+        Assert.Single(alerts.Banners);
+    }
+
+    [Fact]
+    public void A_quickslot_skill_is_named_to_other_features_once_its_count_tells_its_uses()
+    {
+        var module = new ChargeTrackerModule();
+        module.Initialize(new TestContext(_bus, new FakeClock(), _settings, _images));
+        var skill = module.AddQuickslotSkill(new QuickslotSlot(0, 2), null)!;
+        var buff = module.AddBuff()!;
+        Assert.Equal(buff.Id, Assert.Single(module.WatchedItems).Id);
+
+        module.SetUsed(skill, ChargeUse.AtNumber, 8);
+        module.SetUsed(buff, ChargeUse.BackToZero, 8);
+        Assert.Equal([(new QuickslotSlot(0, 2), new CountRule(8, false)), ((QuickslotSlot?)null, new CountRule(null, false))], module.WatchedItems.Select(i => (i.Slot, i.UsedBy!)));
+        module.SetEnabled(skill, false);
+        Assert.Equal((null, new QuickslotSlot(0, 2), false), (module.WatchedItems[0].Slot, module.WatchedItems[0].OffSlot!.Value, module.WatchedItems[0].IsOn));
+    }
+
+    [Fact]
     public void Reaching_the_number_alerts_once_and_the_glow_follows_the_count()
     {
         var alerts = new FakeAlertServices();

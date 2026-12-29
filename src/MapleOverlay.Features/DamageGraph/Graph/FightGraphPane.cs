@@ -28,8 +28,8 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Button _newer = new() { Content = "›", ToolTip = "Newer fight", MinWidth = 28, Margin = new Thickness(4, 0, 10, 0) };
     private readonly Button _pick = new() { ToolTip = "Pick a fight", HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Button _whole = new() { Content = "All", ToolTip = "Show the whole fight", Margin = new Thickness(4, 0, 0, 0) };
-    private readonly RepeatButton _earlier = new() { Content = "◀", FontSize = 12, ToolTip = "Earlier" }, _later = new() { Content = "▶", FontSize = 12, ToolTip = "Later" };
-    private readonly Button _in = new() { Content = "+", ToolTip = "Zoom in", MinWidth = 28 }, _out = new() { Content = "−", ToolTip = "Zoom out", MinWidth = 28 };
+    private readonly RepeatButton _earlier = new() { Content = "◀", FontSize = 9, ToolTip = "Earlier" }, _later = new() { Content = "▶", FontSize = 9, ToolTip = "Later" };
+    private readonly Button _in = new() { Content = "+", ToolTip = "Zoom in", MinWidth = 24 }, _out = new() { Content = "−", ToolTip = "Zoom out", MinWidth = 24 };
     private readonly ToggleButton _lock = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Width = 24, Height = 20 };
     private readonly Path _lockIcon = new() { StrokeThickness = 1.5, Width = 12, Height = 14, Stretch = Stretch.None };
     private readonly FloatingCard _card = new();
@@ -40,7 +40,7 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Button _close = new() { Content = "✕", ToolTip = "Close this graph", Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
     private readonly WrapPanel _quick = new() { Margin = new Thickness(0, 8, 0, 4) };
-    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
+    private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
     private readonly StackPanel _zoom = new() { Orientation = Orientation.Horizontal };
     private readonly DockPanel _timeline = new() { Margin = new Thickness(0, 2, 0, 0) };
     private readonly ShowPanel _show;
@@ -505,6 +505,7 @@ internal sealed partial class FightGraphPane : UserControl
         }
         foreach (var button in new[] { _out, _in, _whole })
         {
+            button.SetResourceReference(StyleProperty, "TimelineButton");
             _zoom.Children.Add(button);
         }
         _in.Margin = new Thickness(4, 0, 0, 0);

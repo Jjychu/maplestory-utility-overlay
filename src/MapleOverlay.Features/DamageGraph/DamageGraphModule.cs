@@ -126,9 +126,16 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         _running.Add(context.Events.Subscribe<CooldownRestarted>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillReady>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillSeenReady>(recorder.On));
-        _running.Add(context.Events.Subscribe<ChargeCountRead>(recorder.On));
-        _running.Add(context.Events.Subscribe<QuickslotBarHidden>(_ => recorder.QuickslotsUnseen()));
-        _running.Add(context.Events.Subscribe<DetectionPaused>(_ => recorder.QuickslotsUnseen()));
+        _running.Add(context.Events.Subscribe<ChargeUsed>(recorder.On));
+        var counted = new CountedUses(id => _uses.Counts(id) ? _uses.OnElsewhere(id) : null, recorder.On);
+        _running.Add(context.Events.Subscribe<ChargeCountRead>(counted.On));
+        _running.Add(context.Events.Subscribe<QuickslotBarHidden>(_ => Unseen()));
+        _running.Add(context.Events.Subscribe<DetectionPaused>(_ => Unseen()));
+        void Unseen()
+        {
+            recorder.QuickslotsUnseen();
+            counted.QuickslotsUnseen();
+        }
         _running.Add(context.Events.Subscribe<BuffAppeared>(recorder.On));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(recorder.On));
         _running.Add(context.Events.Subscribe<BossBindAppeared>(recorder.On));
