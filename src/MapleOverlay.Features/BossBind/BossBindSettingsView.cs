@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.BossBind;
@@ -15,6 +16,7 @@ namespace MapleOverlay.Features.BossBind;
 public sealed class BossBindSettingsView : UserControl
 {
     private readonly IModuleContext? _context;
+    private readonly IconSource _icon;
     private readonly BossBindSettings _settings;
     private readonly Action _test;
     private readonly BossBindSettings _opened = new();
@@ -48,6 +50,7 @@ public sealed class BossBindSettingsView : UserControl
     public BossBindSettingsView(IModuleContext? context, BossBindSettings settings, Action test)
     {
         _context = context;
+        _icon = new IconSource(() => _context?.TemplateImages.Get(BossBindModule.IconId));
         _settings = settings;
         _test = test;
         _opened.CopyFrom(settings);
@@ -76,7 +79,11 @@ public sealed class BossBindSettingsView : UserControl
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
 
-    private void OnImagesChanged(object? sender, EventArgs e) => Refresh();
+    private void OnImagesChanged(object? sender, EventArgs e)
+    {
+        _icon.Refresh();
+        Refresh();
+    }
 
     private UIElement Build()
     {
@@ -294,7 +301,7 @@ public sealed class BossBindSettingsView : UserControl
 
         _soundHost.Content = _context?.Alerts.CreateSoundOptions(_settings, "Warning");
         _tickHost.Content = _context?.Alerts.CreateSoundOptions(_settings.TickSoundOptions, "Countdown");
-        _glowHost.Content = _context?.Alerts.CreateScreenGlowOptions(_settings, _settings);
+        _glowHost.Content = _context?.Alerts.CreateScreenGlowOptions(_settings, _settings, _icon);
         return page;
     }
 

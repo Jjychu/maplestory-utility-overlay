@@ -376,7 +376,8 @@ public class SettingsLayoutTests
 
         public object? CreateSoundOptions(ISoundChoice choice, string name) => new SoundOptionsView(choice, Sound, name);
 
-        public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent) => new ColorOptionsView(choice, recent);
+        public object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null, IIconSource? icon = null) =>
+            new ColorOptionsView(choice, recent, presets, icon);
     }
 
     /// <summary>Lays the page out at the narrowest width and checks every control ends inside it. Returns how many were checked.</summary>

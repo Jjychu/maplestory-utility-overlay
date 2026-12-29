@@ -59,14 +59,16 @@ public interface IAlertServices
     /// <summary>
     /// The glow colour controls for <paramref name="choice"/> (presets, the recent colours and the colour picker) to
     /// put on a settings page; null where there are none. <paramref name="presets"/> replaces the glow presets.
+    /// <paramref name="icon"/> adds a bright colour from its icon to them, while it has an icon.
     /// </summary>
-    object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null) => null;
+    object? CreateColorOptions(IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null, IIconSource? icon = null) => null;
 
     /// <summary>
     /// The screen glow controls for <paramref name="choice"/> (pattern, motion, colour, strength, max duration and fade),
     /// the same on every page that has a screen glow; null where there are none.
+    /// <paramref name="icon"/> is as in <see cref="CreateColorOptions"/>.
     /// </summary>
-    object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent) => null;
+    object? CreateScreenGlowOptions(IScreenGlowChoice choice, IRecentColors recent, IIconSource? icon = null) => null;
 
     /// <summary>
     /// A sample quickslot cell with a glow in <paramref name="choice"/>'s style, colour and strength, kept up to date
