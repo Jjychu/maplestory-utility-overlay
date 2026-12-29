@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using MapleOverlay.Features.Common;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Settings;
 
@@ -96,119 +95,94 @@ internal sealed class ReadRateSettingsView : StackPanel
         var resets = new List<Action>();
         var refreshers = new List<Action>();
 
-        NumberBox Add(Panel into, string label, double min, double max, double step, double value, Func<double, string> text,
+        Slider Add(string label, double min, double max, double step, double value, Func<double, string> text,
             Action<ReadRateSettings, double> set, string toolTip, double defaultValue, bool shortestOnRight = false,
             string? warning = null)
         {
-            var slider = new NumberBox
+            var slider = new Slider
             {
-                Minimum = min, Maximum = max, SmallChange = step, Value = value, Describe = text,
-                IsDirectionReversed = shortestOnRight, Label = label,
+                Minimum = min, Maximum = max, SmallChange = step, LargeChange = step * 5, TickFrequency = step,
+                IsSnapToTickEnabled = true, Value = value, VerticalAlignment = VerticalAlignment.Center,
+                IsDirectionReversed = shortestOnRight,
             };
-            System.Windows.Automation.AutomationProperties.SetName(slider, label);
+            var shown = new TextBlock { MinWidth = 64, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = text(value) };
             slider.ValueChanged += (_, e) =>
             {
+                shown.Text = text(e.NewValue);
                 var saved = settings.Get<ReadRateSettings>();
                 set(saved, e.NewValue);
                 settings.Set(saved);
                 changed?.Invoke(saved);
             };
-            var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3), HorizontalAlignment = System.Windows.HorizontalAlignment.Left };
-            // In the two-column groups the labels share a width and end against their boxes.
-            var paired = into != this;
-            var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
-            if (paired)
-            {
-                (name.Width, name.TextAlignment) = (LabelWidth, TextAlignment.Right);
-                row.Width = CellWidth;
-            }
-            DockPanel.SetDock(name, Dock.Left);
-            row.Children.Add(name);
-            DockPanel.SetDock(slider, Dock.Left);
-            row.Children.Add(slider);
-            var reset = SettingsUi.Button("\uE7A7", () => slider.Value = defaultValue, $"Back to the default, {text(defaultValue)}");
-            System.Windows.Automation.AutomationProperties.SetName(reset, "Reset " + label);
-            reset.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
-            reset.FontSize = 11;
-            reset.Margin = new Thickness(3, 0, 0, 0);
-            reset.Padding = new Thickness(4, 2, 4, 2);
-            reset.MinWidth = 0;
-            reset.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
-            DockPanel.SetDock(reset, Dock.Left);
+            var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var reset = SettingsUi.Button("Reset", () => slider.Value = defaultValue, $"Back to the default, {text(defaultValue)}");
+            reset.Margin = new Thickness(8, 0, 0, 0);
+            reset.Padding = new Thickness(6, 1, 6, 1);
+            DockPanel.SetDock(reset, Dock.Right);
             row.Children.Add(reset);
             resets.Add(() => slider.Value = defaultValue);
-            refreshers.Add(slider.Show);
+            refreshers.Add(() => shown.Text = text(slider.Value));
+            var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), MinWidth = 150 };
             if (warning is not null)
             {
+                name.Margin = new Thickness(0, 0, 4, 0);
+                name.MinWidth = 134;
                 var mark = new TextBlock
                 {
                     Text = "!", FontWeight = FontWeights.Bold, Foreground = Brushes.Red, MinWidth = 12, TextAlignment = TextAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-                    Margin = new Thickness(4, 0, 0, 0), Cursor = Cursors.Help, ToolTip = warning,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Help, ToolTip = warning,
                 };
                 ToolTipService.SetInitialShowDelay(mark, 0);
                 ToolTipService.SetShowDuration(mark, 30000);
+                DockPanel.SetDock(mark, Dock.Left);
                 row.Children.Add(mark);
                 MissingBuffWarning = mark;
             }
-            else
-            {
-                row.Children.Add(new FrameworkElement()); // takes the rest, so the reset stays by its box
-            }
+            DockPanel.SetDock(name, Dock.Left);
+            DockPanel.SetDock(shown, Dock.Right);
+            row.Children.Add(name);
+            row.Children.Add(shown);
+            row.Children.Add(slider);
             row.ToolTip = toolTip;
-            into.Children.Add(row);
+            Children.Add(row);
             return slider;
         }
 
-        // A group's heading, with what it is about on hover, and its rows in two columns where the window has room.
-        WrapPanel Group(string heading, string about)
-        {
-            var title = new TextBlock
-            {
-                Text = heading, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2),
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Left, ToolTip = about, Cursor = Cursors.Help,
-            };
-            ToolTipService.SetShowDuration(title, 30000);
-            Children.Add(title);
-            var rows = new WrapPanel { MaxWidth = 2 * CellWidth, HorizontalAlignment = System.Windows.HorizontalAlignment.Left };
-            Children.Add(rows);
-            return rows;
-        }
-
-        Rate = Add(this, "Reads per second", ReadRate.Min, ReadRate.Max, 1, now.Rate, v => Fps(v, "reads/s"),
+        Rate = Add("Reads per second", ReadRate.Min, ReadRate.Max, 1, now.Rate, v => Fps(v, "reads/s"),
             (s, v) => s.FramesPerSecond = (int)Math.Round(v), ToolTipText, ReadRate.Default);
 
         var tip = SettingsUi.Note("");
         Children.Add(tip);
-        var checks = Group("Checks by part", "How often each part checks a read picture. Set below Reads per second, a part skips some reads; set at or above it, a part checks every read, since it can never check more often than the screen is read.");
-        Quickslots = Add(checks, "Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
+        var note = SettingsUi.Note("How often each part checks a read picture. Set below Reads per second, a part skips some reads; set at or above it, a part checks every read, since it can never check more often than the screen is read.");
+        Children.Add(note);
+        Quickslots = Add("Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
             (s, v) => s.QuickslotChecksPerSecond = (int)Math.Round(v),
             "Skill ready flashes, uses and the burst cooldowns. Fewer checks save CPU but can miss a short flash.", ReadRateSettings.DefaultChecks);
-        BuffBar = Add(checks, "Buff bar", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BuffBarChecks, Checks,
+        BuffBar = Add("Buff bar", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BuffBarChecks, Checks,
             (s, v) => s.BuffBarChecksPerSecond = (int)Math.Round(v),
             "Buff icons and countdowns, for Fatal and the summon timers. Fewer checks save CPU and read countdowns later.", ReadRateSettings.DefaultChecks);
-        BossBar = Add(checks, "Boss bar and bind", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BossBarChecks, Checks,
+        BossBar = Add("Boss bar and bind", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BossBarChecks, Checks,
             (s, v) => s.BossBarChecksPerSecond = (int)Math.Round(v),
             "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.", ReadRateSettings.DefaultChecks);
         ChargeSpeed = SettingsUi.Note("");
         Children.Add(ChargeSpeed);
 
-        var searches = Group("Searches", "Timing of a few searches. They can't go above the checks the buff bar gets, so a value at or over that means every check.");
-        MissingBuff = Add(searches, "Missing buff", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, Searches,
+        Children.Add(SettingsUi.Note("Timing of a few searches. They can't go above the checks the buff bar gets, so a value at or over that means every check."));
+        MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, Searches,
             (s, v) => s.MissingBuffSearchesPerSecond = v,
             "How often a buff that isn't showing is looked for (default 2.5 a second). Higher shows a new buff sooner but is most of the CPU use.", ReadRateSettings.DefaultMissingBuffSearches,
             warning: MissingBuffWarningText);
-        Fatal = Add(searches, "Fatal", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, Searches,
+        Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, Searches,
             (s, v) => s.FatalSearchesPerSecond = v,
             "How often the Fatal icon is looked for (default every read), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
-        BindWait = Add(searches, "Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
+        BindWait = Add("Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.00} s"),
             (s, v) => s.BindEndWaitSeconds = Math.Round(v, 2),
             "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early. Right is the shortest wait, left the longest.", ReadRateSettings.DefaultBindEndWait,
             shortestOnRight: true);
 
-        var detection = Group("Character detection", "Automatic character detection (General > Character Detection), when it is on.");
-        NameCheck = Add(detection, "Name check every", ReadRateSettings.MinNameCheck, ReadRateSettings.MaxNameCheck, 0.5, now.NameCheck,
+        Children.Add(SettingsUi.Note("Automatic character detection (General > Character Detection), when it is on."));
+        NameCheck = Add("Name check every", ReadRateSettings.MinNameCheck, ReadRateSettings.MaxNameCheck, 0.5, now.NameCheck,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} s"),
             (s, v) => s.NameCheckSeconds = v,
             "How often the character's name is looked at for a change (default 2 s). A switch happens on the third look after the change, "
@@ -232,14 +206,9 @@ internal sealed class ReadRateSettingsView : StackPanel
         BossBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         refreshers.ForEach(r => r());
         BuffBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
-        var all = SettingsUi.Button("Reset all", () => { foreach (var reset in resets) { reset(); } },
-            "Puts every Screen Reading setting back to its default");
-        all.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-        Children.Add(all);
+        Children.Add(SettingsUi.Button("Reset all", () => { foreach (var reset in resets) { reset(); } },
+            "Puts every Screen Reading setting back to its default"));
     }
-
-    private const double LabelWidth = 112;
-    private const double CellWidth = 248;
 
     public const string ToolTipText =
         "How often the game picture is read. 15 is the default. Higher catches short flashes and the ends of countdowns "
@@ -251,14 +220,14 @@ internal sealed class ReadRateSettingsView : StackPanel
 
     internal TextBlock? MissingBuffWarning { get; private set; }
 
-    internal NumberBox Rate { get; }
-    internal NumberBox Quickslots { get; }
-    internal NumberBox BuffBar { get; }
-    internal NumberBox BossBar { get; }
-    internal NumberBox MissingBuff { get; }
-    internal NumberBox Fatal { get; }
-    internal NumberBox BindWait { get; }
-    internal NumberBox NameCheck { get; }
+    internal Slider Rate { get; }
+    internal Slider Quickslots { get; }
+    internal Slider BuffBar { get; }
+    internal Slider BossBar { get; }
+    internal Slider MissingBuff { get; }
+    internal Slider Fatal { get; }
+    internal Slider BindWait { get; }
+    internal Slider NameCheck { get; }
 
     /// <summary>The line saying how fast the Charge Tracker's counts are checked.</summary>
     internal TextBlock ChargeSpeed { get; }

@@ -153,7 +153,8 @@ public class ReadRateSettingsTests
         var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
         view.Rate.Value = 10;
         view.Quickslots.Value = 20;
-        var label = view.Quickslots;
+        var label = ((System.Windows.Controls.DockPanel)view.Quickslots.Parent).Children
+            .OfType<System.Windows.Controls.TextBlock>().Last();
 
         Assert.Equal("every read", label.Text);
 
@@ -215,8 +216,8 @@ public class ReadRateSettingsTests
     public void A_search_at_the_cap_says_every_read_or_every_check_by_what_limits_it() => StaThread.Run(() =>
     {
         var view = new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey));
-        var label = view.Fatal;
-
+        var label = ((System.Windows.Controls.DockPanel)view.Fatal.Parent).Children
+            .OfType<System.Windows.Controls.TextBlock>().Last();
         view.Fatal.Value = 30;
 
         Assert.Equal("every read", label.Text); // the buff bar checks every read (15 of 15)
