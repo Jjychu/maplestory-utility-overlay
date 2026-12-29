@@ -51,13 +51,15 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
             Children.Add(SettingsUi.Label("Calibrated"));
             Children.Add(CalibratedList);
         }
-        Children.Add(SettingsUi.Label("Don't ask at"));
-        Children.Add(SilencedList);
         NewSize = new ComboBox { Width = 130, ToolTip = "A game resolution to stop asking about. 1366×768 is what character select and the cash shop use." };
         AddSize = SettingsUi.Button("+ Add", AddSelected);
         AddSize.Margin = new Thickness(8, 0, 0, 0);
         NewSize.SelectionChanged += (_, _) => AddSize.IsEnabled = NewSize.SelectedItem is PixelSize;
-        Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0), Children = { NewSize, AddSize } });
+        Children.Add(SettingsUi.Row(
+            new TextBlock { Text = "Don't ask at", VerticalAlignment = VerticalAlignment.Center },
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { NewSize, AddSize } }));
+        SilencedList.HorizontalAlignment = HorizontalAlignment.Right;
+        Children.Add(SilencedList);
 
         // The prompt and the wizard change these while this page is away.
         IsVisibleChanged += (_, _) => Refresh();

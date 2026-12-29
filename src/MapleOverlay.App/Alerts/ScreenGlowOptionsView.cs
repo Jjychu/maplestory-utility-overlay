@@ -45,7 +45,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private readonly NumberBox _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
     private readonly NumberBox _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 1);
     private readonly FrameworkElement _sizeRow;
-    private readonly CheckBox[] _sides = [Corner("▀", "Top side"), Corner("▐", "Right side"), Corner("▄", "Bottom side"), Corner("▌", "Left side")];
+    private readonly CheckBox[] _sides = [Side(Dock.Top), Side(Dock.Right), Side(Dock.Bottom), Side(Dock.Left)];
     private readonly FrameworkElement _sideRow;
     private readonly NumberBox _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 1);
     private readonly NumberBox _stays = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 500);
@@ -599,6 +599,27 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         var box = new CheckBox { Content = mark, ToolTip = name, Margin = new Thickness(0, 0, 4, 0) };
         box.SetResourceReference(StyleProperty, "Chip");
         System.Windows.Automation.AutomationProperties.SetName(box, name);
+        return box;
+    }
+
+    /// <summary>A side's chip: a small picture of the screen with that side drawn thick.</summary>
+    private static CheckBox Side(Dock side)
+    {
+        const double thin = 1, thick = 5;
+        var screen = new Border
+        {
+            Width = 20,
+            Height = 14,
+            BorderThickness = new Thickness(
+                side == Dock.Left ? thick : thin, side == Dock.Top ? thick : thin,
+                side == Dock.Right ? thick : thin, side == Dock.Bottom ? thick : thin),
+        };
+        screen.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding(nameof(Control.Foreground))
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(CheckBox), 1),
+        });
+        var box = Corner("", side + " side");
+        box.Content = screen;
         return box;
     }
 

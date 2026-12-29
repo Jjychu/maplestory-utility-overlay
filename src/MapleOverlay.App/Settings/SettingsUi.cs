@@ -71,7 +71,11 @@ internal static class SettingsUi
 
     public static CheckBox Switch(string text, bool isChecked, Action<bool> changed)
     {
-        var box = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = isChecked };
+        var box = new CheckBox
+        {
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = isChecked,
+            Margin = new Thickness(0, 3, 0, 3),
+        };
         box.SetResourceReference(FrameworkElement.StyleProperty, "Switch");
         box.Checked += (_, _) => changed(true);
         box.Unchecked += (_, _) => changed(false);

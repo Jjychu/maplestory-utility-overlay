@@ -66,9 +66,9 @@ internal sealed class BossFightSettingsView : StackPanel
         };
         var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
         var label = new TextBlock { Text = "Fight ends after", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-        DockPanel.SetDock(label, Dock.Left);
-        row.Children.Add(label);
+        DockPanel.SetDock(EndAfter, Dock.Right);
         row.Children.Add(EndAfter);
+        row.Children.Add(label);
         row.ToolTip = ToolTipText;
         Children.Add(row);
     }

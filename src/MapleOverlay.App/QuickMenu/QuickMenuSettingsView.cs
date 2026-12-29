@@ -21,13 +21,12 @@ internal sealed class QuickMenuSettingsView : StackPanel
             close => Change(s => s.CloseAfterCharacter = close));
         CloseAfterCharacter.Margin = new Thickness(0, 0, 0, 10);
         Children.Add(CloseAfterCharacter);
-        Children.Add(new TextBlock { Text = "Hotkey (click the box, then press the new key)", TextWrapping = TextWrapping.Wrap });
         KeyBox = new TextBox
         {
             IsReadOnly = true,
-            Width = 180,
-            Margin = new Thickness(0, 2, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Left,
+            Width = 140,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Click the box, then press the new key",
             Text = section.Get<QuickMenuSettings>().Describe(),
         };
         KeyBox.PreviewKeyDown += (_, e) =>
@@ -45,10 +44,12 @@ internal sealed class QuickMenuSettingsView : StackPanel
             e.Handled = true;
             Choose(key, Keyboard.Modifiers);
         };
-        Children.Add(KeyBox);
-        Children.Add(SettingsUi.Buttons(
-            SettingsUi.Button("Reset", () => Save(QuickMenuSettings.DefaultVirtualKey, ModifierKeys.Control), "Back to Ctrl + /"),
-            SettingsUi.Button("Turn off", () => Save(0, ModifierKeys.None))));
+        var reset = SettingsUi.Button("Reset", () => Save(QuickMenuSettings.DefaultVirtualKey, ModifierKeys.Control), "Back to Ctrl + /");
+        var off = SettingsUi.Button("Turn off", () => Save(0, ModifierKeys.None));
+        (reset.Margin, off.Margin) = (new Thickness(8, 0, 0, 0), new Thickness(8, 0, 0, 0));
+        Children.Add(SettingsUi.Row(
+            new TextBlock { Text = "Hotkey", VerticalAlignment = VerticalAlignment.Center },
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { KeyBox, reset, off } }));
         if (elevation is not null)
         {
             AddAdministratorOptions(elevation, quit);
@@ -63,20 +64,18 @@ internal sealed class QuickMenuSettingsView : StackPanel
     private void AddAdministratorOptions(IElevation elevation, Action? quit)
     {
         var saved = _section.Get<QuickMenuSettings>();
-        Children.Add(new TextBlock { Text = "At Startup", Margin = new Thickness(0, 10, 0, 2) });
         AtStartup = new ComboBox
         {
             ItemsSource = new[] { "Start normally", "Ask whether to run as administrator", "Always as administrator" },
             SelectedIndex = saved.AlwaysRunAsAdmin ? 2 : saved.AskToRunAsAdmin ? 1 : 0,
-            MaxWidth = 260,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            MaxWidth = 280,
         };
         AtStartup.SelectionChanged += (_, _) => Change(s =>
         {
             s.AskToRunAsAdmin = AtStartup.SelectedIndex == 1;
             s.AlwaysRunAsAdmin = AtStartup.SelectedIndex == 2;
         });
-        Children.Add(AtStartup);
+        Children.Add(SettingsUi.Row(new TextBlock { Text = "At Startup", VerticalAlignment = VerticalAlignment.Center }, AtStartup));
         Children.Add(SettingsUi.Note(
             "Most keys, such as F6, only work in game with admin rights."));
         if (elevation.IsElevated)

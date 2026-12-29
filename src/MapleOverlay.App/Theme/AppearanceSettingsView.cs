@@ -65,7 +65,7 @@ internal sealed class AppearanceSettingsView : StackPanel
         BorderlessBox = new CheckBox
         {
             Content = "Borderless pages", IsChecked = settings.Get<AppearanceSettings>().BorderlessPages,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Margin = new System.Windows.Thickness(0, 4, 0, 0),
+            Margin = new System.Windows.Thickness(0, 4, 0, 0),
             ToolTip = "No boxes around the options on settings pages",
         };
         BorderlessBox.SetResourceReference(System.Windows.FrameworkElement.StyleProperty, "Switch");

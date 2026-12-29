@@ -179,7 +179,7 @@
 </StackPanel>
 <Grid>
 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
-<DockPanel VerticalAlignment="Top">
+<DockPanel x:Name="BannerHead" Grid.ColumnSpan="3" VerticalAlignment="Top">
 <CheckBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Show banner" ToolTip="Show a banner when this skill is ready" />
 <Button x:Name="BannerDefaultsButton" DockPanel.Dock="Right" Content="Banner defaults" Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave" />
 <common:SettingHeading Text="Banner" BorderThickness="0" VerticalAlignment="Center" />

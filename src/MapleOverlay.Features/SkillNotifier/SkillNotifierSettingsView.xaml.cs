@@ -429,6 +429,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     part.Visibility = Visibility.Collapsed;
                 }
             }
+            // The countdown takes the right column, which the banner's row otherwise reaches across.
+            if (LogicalTreeHelper.FindLogicalNode(detail, "BannerHead") is UIElement head)
+            {
+                Grid.SetColumnSpan(head, 1);
+            }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
             foreach (var name in new[] { "LeadBlock", "CountdownRow", "SoundLeadRow", "TickRow", "GlowSubTabs" })
             {

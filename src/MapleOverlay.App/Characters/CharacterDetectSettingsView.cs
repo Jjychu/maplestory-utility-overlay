@@ -26,13 +26,12 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         _characters = characters ?? (() => []);
         Children.Add(SettingsUi.Note(
             "Reads the character's name from the game and switches to that character. It also runs from the quick menu (D) and the ◎ button above the pages."));
-        Children.Add(new TextBlock { Text = "Keybind (click the box, then press a key)", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
         KeyBox = new TextBox
         {
             IsReadOnly = true,
-            Width = 180,
-            Margin = new Thickness(0, 2, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Left,
+            Width = 140,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Click the box, then press a key",
             Text = Settings().ToKeys().Describe(),
         };
         KeyBox.PreviewKeyDown += (_, e) =>
@@ -50,20 +49,21 @@ internal sealed class CharacterDetectSettingsView : StackPanel
             e.Handled = true;
             Choose(key, Keyboard.Modifiers);
         };
-        Children.Add(KeyBox);
-        Children.Add(SettingsUi.Buttons(SettingsUi.Button("Clear", () => Save(0, ModifierKeys.None), "Turns the keybind off")));
+        var clear = SettingsUi.Button("Clear", () => Save(0, ModifierKeys.None), "Turns the keybind off");
+        clear.Margin = new Thickness(8, 0, 0, 0);
+        Children.Add(SettingsUi.Row(
+            new TextBlock { Text = "Keybind", VerticalAlignment = VerticalAlignment.Center },
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { KeyBox, clear } }));
         Children.Add(SettingsUi.Note("Works while the game is in front. Most keys without Ctrl need admin rights in game (see Quick menu)."));
 
-        Children.Add(new TextBlock { Text = "After a Detection", Margin = new Thickness(0, 10, 0, 2) });
         Feedback = new ComboBox
         {
             ItemsSource = new[] { "Show a short banner", "Show nothing" },
             SelectedIndex = Settings().Feedback == DetectFeedback.Banner ? 0 : 1,
-            MaxWidth = 260,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            MaxWidth = 280,
         };
         Feedback.SelectionChanged += (_, _) => Change(s => s.Feedback = Feedback.SelectedIndex == 0 ? DetectFeedback.Banner : DetectFeedback.Nothing);
-        Children.Add(Feedback);
+        Children.Add(SettingsUi.Row(new TextBlock { Text = "After a Detection", VerticalAlignment = VerticalAlignment.Center }, Feedback));
 
         AutomaticMessage = SettingsUi.Switch(
             "Show a banner after an automatic switch", Settings().AutomaticMessage,

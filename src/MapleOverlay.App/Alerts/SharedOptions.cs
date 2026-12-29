@@ -239,7 +239,7 @@ internal sealed class ColorOptionsView : DockPanel
 {
     private readonly IGlowColorChoice _choice;
     private readonly IRecentColors _recent;
-    private readonly WrapPanel _swatches = new();
+    private readonly RightWrapPanel _swatches = new();
     private readonly List<Button> _recentSwatches = [];
     private int _presetCount;
     private readonly Border _current;
@@ -256,7 +256,6 @@ internal sealed class ColorOptionsView : DockPanel
         SetDock(caption, Dock.Left);
         Children.Add(caption);
         var swatches = _swatches;
-        swatches.HorizontalAlignment = System.Windows.HorizontalAlignment.Right; // as every setting's control
         Children.Add(swatches);
         foreach (var color in presets ?? PresetColors)
         {
