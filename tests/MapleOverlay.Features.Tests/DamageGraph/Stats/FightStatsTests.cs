@@ -474,8 +474,16 @@ public class FightStatsTests
             [(null, 1, new Span(0, 20)), (BurstKind.Burst, 1, new Span(20, 50)), (null, 2, new Span(50, 100)), (BurstKind.MiniBurst, 1, new Span(100, 120)), (null, 3, new Span(120, 200))],
             stats.Parts.Select(p => (p.Kind, p.Number, p.Time)));
         Assert.Equal(["a1", "b2 a1", "a1", "c1", "a1"], stats.Parts.Select(p => string.Join(" ", p.Used.Select(u => u.Id + u.Uses))));
-        Assert.Equal([200d, 300, 500, 200, 800], stats.Parts.Select(p => p.Damage!.Value.Value));
-        Assert.All(stats.Parts, p => Assert.Equal(10, p.ActiveDps!.Value, 6));
+    }
+
+    [Fact]
+    public void Each_part_tells_which_uses_came_from_skips()
+    {
+        var graph = Graph(100, null, null, Use(5, "a"), Ready(5), Use(8, "a"), Ready(18), Use(20, Burst), Use(21, "a"), Ready(21), Use(22, "a"), Ready(22), Use(23, "a"));
+
+        Assert.Equal([new PartUse("a", 2, 1)], Stats(graph).Parts[0].Used);
+        Assert.Equal([new PartUse("a", 3, 2)], Stats(graph).Parts[1].Used);
+        Assert.Equal([new PartUse("a", 2, 2)], Assert.Single(Section(graph, 22, 40).Parts).Used);
     }
 
     [Fact]
@@ -542,7 +550,7 @@ public class FightStatsTests
         Assert.Equal((all.Damage, all.Dps, all.ActiveDps, all.BurstShare, all.OutsideShare, all.BindDamage), (section.Damage, section.Dps, section.ActiveDps, section.BurstShare, section.OutsideShare, section.BindDamage));
         Assert.Equal(all.Skills, section.Skills);
         Assert.Equal(all.NoDamage, section.NoDamage);
-        Assert.Equal(all.Parts.Select(p => (p.Time, p.Damage, p.Share)), section.Parts.Select(p => (p.Time, p.Damage, p.Share)));
+        Assert.Equal(all.Parts.Select(p => p.Time), section.Parts.Select(p => p.Time));
     }
 
     // Buffs

@@ -233,9 +233,10 @@ public class StatsWindowTests
         window.SectionChosen += chosen.Add;
         var back = All<Button>(window).Single(b => Equals(b.Content, "Whole fight"));
         Assert.Equal(Visibility.Collapsed, back.Visibility);
-        Assert.Contains("For one section alone, drag over the chart with Shift held.", Texts(window));
+        Assert.Contains("For one section alone, drag over the chart with the right mouse button.", Texts(window));
         Assert.Contains("No skill used", Texts(window));
-        Assert.Contains(All<StackPanel>(window), p => p.ToolTip is "Quick Slash, used 5 times");
+        Assert.Contains("(2 skips)", Texts(window));
+        Assert.Contains(All<StackPanel>(window), p => p.ToolTip is "Quick Slash, used 5 times, 2 from skips");
 
         Click(All<Button>(window).Single(b => Name(b) == "Only Mini burst 1"));
         var part = new Span(64, 84);

@@ -1185,7 +1185,7 @@ public class FightGraphWindowTests
         var (pane, view) = (window.Pane, window.Pane.View);
         var (from, to) = (new Point(view.ChartArea.Left + 100, view.ChartArea.Top + 50), new Point(view.ChartArea.Left + 300, view.ChartArea.Top + 80));
 
-        view.Press(to, select: true); // also from right to left
+        Assert.True(view.PressRight(to)); // also from right to left
         view.PointerMoved(from, pressed: true);
         Assert.Null(pane.Section);
         view.Release();
@@ -1195,7 +1195,11 @@ public class FightGraphWindowTests
         Assert.Equal(pane.Section, pane.StatsShown!.Page!.Stats.Section);
         Assert.Equal(0, view.From); // it didn't move along
 
-        view.Press(from, select: true);
+        view.PressRight(from);
+        view.PointerMoved(from + new Vector(2, 0), pressed: true);
+        view.Release(); // a click: the menu's, the section stays
+        Assert.NotNull(pane.Section);
+        view.PressRight(from);
         view.PointerMoved(to, pressed: true);
         Assert.True(pane.Escape()); // only the drag
         Assert.NotNull(pane.Section);

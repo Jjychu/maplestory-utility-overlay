@@ -28,9 +28,11 @@ internal sealed record BurstGroup(string Name, int Count, double? Average, doubl
 /// <summary>A burst, a mini burst or the time between two of them, and the skills used in it.</summary>
 /// <param name="Kind">Null for the time outside of bursts.</param>
 /// <param name="Number">Counted from 1 over the whole fight, each kind for itself.</param>
-/// <param name="ActiveDps">Damage per second without the changes of phase, stretches without damage and what wasn't read.</param>
-/// <param name="Used">Each skill used in it with how often, in the order of first use.</param>
-internal sealed record FightPart(BurstKind? Kind, int Number, Span Time, Amount? Damage, Amount? Share, double? ActiveDps, IReadOnlyList<(string Id, int Uses)> Used);
+/// <param name="Used">Each skill used in it, in the order of first use.</param>
+internal sealed record FightPart(BurstKind? Kind, int Number, Span Time, IReadOnlyList<PartUse> Used);
+
+/// <summary>A skill in a part of the fight: how often it was used, and how many of those uses came after a skipped or reset cooldown.</summary>
+internal readonly record struct PartUse(string Id, int Uses, int FromSkips);
 
 /// <summary>One skill.</summary>
 /// <param name="Delay">The average seconds between ready and used; null if no such time was seen.</param>

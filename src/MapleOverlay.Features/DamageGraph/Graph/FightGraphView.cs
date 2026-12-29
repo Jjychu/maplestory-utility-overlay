@@ -227,7 +227,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         e.Handled = true;
     }
 
-    protected override void OnMouseMove(MouseEventArgs e) => PointerMoved(e.GetPosition(this), e.LeftButton == MouseButtonState.Pressed);
+    protected override void OnMouseMove(MouseEventArgs e) => PointerMoved(e.GetPosition(this), (ByRight ? e.RightButton : e.LeftButton) == MouseButtonState.Pressed);
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
@@ -238,23 +238,48 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        var select = Selecting || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if (ByRight)
+        {
+            return;
+        }
         if (e.ClickCount == 2 && ChartEdgeAt(e.GetPosition(this)) is { } edge)
         {
             ResetSize(edge);
         }
-        else if (!select && e.ClickCount == 2 && MomentAt(e.GetPosition(this)) is { } moment && Picked is not null)
+        else if (!Selecting && e.ClickCount == 2 && MomentAt(e.GetPosition(this)) is { } moment && Picked is not null)
         {
             Picked(moment);
         }
-        else if (Press(e.GetPosition(this), select))
+        else if (Press(e.GetPosition(this)))
         {
             CaptureMouse();
         }
     }
 
+    protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
+    {
+        if (PressRight(e.GetPosition(this)))
+        {
+            CaptureMouse();
+        }
+    }
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        if (ByRight)
+        {
+            Release();
+            ReleaseMouseCapture();
+        }
+        e.Handled = _selectedByRight; // else the menu opens
+    }
+
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
+        if (ByRight)
+        {
+            return;
+        }
         Release();
         ReleaseMouseCapture();
     }

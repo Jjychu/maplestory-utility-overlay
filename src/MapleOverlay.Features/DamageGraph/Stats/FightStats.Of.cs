@@ -34,11 +34,13 @@ internal sealed partial record FightStats
         List<DamageStretch> ror = [.. Inside(RorTimes(graph, choices), [within]).Select(t => Stretch(graph, t, whole.Damage))];
         var (bindDamage, rorDamage) = (Sum(binds.Select(b => b.Damage)), Sum(ror.Select(r => r.Damage)));
 
+        var (skills, skips) = SkillsOf(graph, within);
+
         return new FightStats
         {
             Length = length,
             Section = section,
-            Parts = PartsOf(graph, within, whole.Damage, active),
+            Parts = PartsOf(graph, within, skips),
             ReadShare = total.IsEmpty || length <= 0 ? 0 : Math.Clamp(1 - (whole.NotRead / length), 0, 1),
             Damage = whole.Damage,
             Dps = lengthOfPhases > 0 ? whole.Damage?.Value / lengthOfPhases : null,
@@ -61,7 +63,7 @@ internal sealed partial record FightStats
             RorDamage = rorDamage,
             RorShare = TableRow.ShareOf(rorDamage, whole.Damage),
             NoDamage = section is null ? graph.NoDamage : [.. Inside(graph.NoDamage, [within]).Where(s => s.Seconds >= StillTimes.MinSeconds)],
-            Skills = SkillsOf(graph, within),
+            Skills = skills,
             HasReadyTimes = graph.Fight.Marks.Any(m => m.Type == FightMarkTypes.SkillReady),
             Buffs = [.. graph.Bars.Where(b => b.Id is not null).Select(b =>
             {
@@ -111,17 +113,12 @@ internal sealed partial record FightStats
         }
     }
 
-    private static List<FightPart> PartsOf(FightGraph graph, Span within, Amount? whole, List<Span> active)
+    private static List<FightPart> PartsOf(FightGraph graph, Span within, HashSet<SkillUse> skips)
     {
         var parts = PartsOf(graph);
         var uses = graph.Uses.Where(u => within.Contains(u.Seconds)).ToLookup(u => parts.LastOrDefault(p => p.Time.From <= u.Seconds)); // one at an edge is of the later part
         return [.. parts.Where(p => p.Time.Overlap(within) > 0).Select(p =>
-        {
-            var time = Clip(p.Time, within);
-            var damage = TableRow.DamageIn(graph.Total, time);
-            return new FightPart(p.Kind, p.Number, time, damage, TableRow.ShareOf(damage, whole), Rate(graph.Total, Inside(active, [time])),
-                [.. uses[p].GroupBy(u => u.Id).Select(g => (g.Key, g.Count()))]);
-        })];
+            new FightPart(p.Kind, p.Number, Clip(p.Time, within), [.. uses[p].GroupBy(u => u.Id).Select(g => new PartUse(g.Key, g.Count(), g.Count(skips.Contains)))]))];
     }
 
     private static Span Clip(Span time, Span to) => new(Math.Max(time.From, to.From), Math.Min(time.To, to.To));
@@ -210,15 +207,18 @@ internal sealed partial record FightStats
             .Where(t => t.Seconds > 0);
     }
 
-    private static List<SkillStats> SkillsOf(FightGraph graph, Span within)
+    /// <returns>The skills, and all uses in the fight that came after a skipped cooldown.</returns>
+    private static (List<SkillStats> Skills, HashSet<SkillUse> Skips) SkillsOf(FightGraph graph, Span within)
     {
+        var skips = new HashSet<SkillUse>();
         var marks = graph.Fight.Marks.OrderBy(m => m.Seconds).ToList();
-        return [.. graph.SkillIds.Select(id =>
+        List<SkillStats> skills = [.. graph.SkillIds.Select(id =>
         {
             var uses = graph.Uses.Where(u => u.Id == id && within.Contains(u.Seconds)).ToList();
-            var (delay, missed, ran, skipped) = WaitsOf(id, marks, graph.Hp.Transitions, graph.Fight.Seconds, within);
+            var (delay, missed, ran, skipped) = WaitsOf(id, marks, graph.Hp.Transitions, graph.Fight.Seconds, within, skips);
             return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds))), delay, missed) { OffCooldown = ran, FromSkips = skipped };
         }).Where(s => s.Uses > 0 || s.Missed > 0)]; // in a section also one that only stood ready
+        return (skills, skips);
     }
 
     /// <summary>
@@ -226,7 +226,7 @@ internal sealed partial record FightStats
     /// how many uses came after a cooldown that ran out and after one that was skipped; all of this in a section of the
     /// fight. How long the cooldown is and how the skill came ready is told by the whole fight.
     /// </summary>
-    private static (double? Delay, int? Missed, int? Ran, int? Skipped) WaitsOf(string id, List<FightMark> marks, IReadOnlyList<Span> transitions, double length, Span within)
+    private static (double? Delay, int? Missed, int? Ran, int? Skipped) WaitsOf(string id, List<FightMark> marks, IReadOnlyList<Span> transitions, double length, Span within, HashSet<SkillUse> allSkips)
     {
         const double Skipped = 1; // ready sooner than this after a use: that use had no cooldown
         var (delays, cooldowns) = (new List<double>(), new List<double>());
@@ -268,6 +268,10 @@ internal sealed partial record FightStats
                 }
                 ran += counts && skipped == false ? 1 : 0;
                 skips += counts && skipped == true ? 1 : 0;
+                if (skipped == true)
+                {
+                    allSkips.Add(new SkillUse(mark.Seconds, id));
+                }
                 (ready, used, skipped) = (null, mark.Seconds, null);
             }
         }

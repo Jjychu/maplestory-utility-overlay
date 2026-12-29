@@ -98,7 +98,7 @@ internal sealed class StatsWindow : Window
         (_name.Text, _name.ToolTip) = (kind, page.Fight.Title);
         _about.Text = page.CharacterName is { Length: > 0 } character ? $"{date}  •  Recorded on {character}" : date;
         _read.Text = StatsText.Read(page.Stats.ReadShare, page.IsSection);
-        _section.Text = page.Stats.Section is { } section ? $"Only {StatsText.Between(section)} of the fight" : "For one section alone, drag over the chart with Shift held.";
+        _section.Text = page.Stats.Section is { } section ? $"Only {StatsText.Between(section)} of the fight" : "For one section alone, drag over the chart with the right mouse button.";
         _section.FontWeight = page.IsSection ? FontWeights.SemiBold : FontWeights.Normal;
         _section.SetResourceReference(TextBlock.ForegroundProperty, page.IsSection ? "Theme.Accent" : "Theme.Muted");
         _wholeFight.Visibility = page.IsSection ? Visibility.Visible : Visibility.Collapsed;

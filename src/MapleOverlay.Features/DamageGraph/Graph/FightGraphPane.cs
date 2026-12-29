@@ -41,7 +41,7 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _setups = new() { Content = "Setups", ToolTip = "Save how the graph looks now, or use a look you saved", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _statsButton = new() { Content = "Stats", ToolTip = "The fight in numbers: bursts, binds, skills, wasted time", Margin = new Thickness(6, 0, 0, 0) };
-    private readonly CheckBox _selectButton = new() { Content = "Select section", ToolTip = "Then drag over the chart to see the stats of that section alone. Dragging with Shift held does the same. Esc shows the whole fight again", Margin = new Thickness(0, 0, 6, 4) };
+    private readonly CheckBox _selectButton = new() { Content = "Select section", ToolTip = "Then drag over the chart to see the stats of that section alone. Dragging with the right mouse button does the same. Esc shows the whole fight again", Margin = new Thickness(0, 0, 6, 4) };
     private readonly Button _recordingButton = new() { Content = "Recording", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Func<string, string?> _characterName;
     private readonly Action<string> _edited;

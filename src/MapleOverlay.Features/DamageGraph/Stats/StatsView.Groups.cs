@@ -155,9 +155,7 @@ internal sealed partial class StatsView
             var title = new StackPanel { Orientation = Orientation.Horizontal, Width = 118, Children = { Swatch(part.Kind is { } kind ? page.Colors.Brush(GraphKeys.Of(kind)) : null), Strong(name, 12) } };
             var time = TimeButton(part.Time, $"Skills in {name}");
             time.Margin = new Thickness(0, 0, 14, 0);
-            var numbers = Text($"{StatsText.Short(part.Damage, GraphText.Damage)}, {StatsText.Short(part.Share, StatsText.Share)}  •  {StatsText.Rate(part.ActiveDps)}", "Theme.Muted");
-            numbers.ToolTip = StatsText.WhyInexact(part.Damage) ?? "Damage, share of all damage and active DPS";
-            var line = Facts(title, time, numbers);
+            var line = Facts(title, time);
             if (part.Time != page.Stats.Section)
             {
                 var only = new Button { Content = "Only this", FontSize = 12, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Show the stats of this part alone" };
@@ -166,7 +164,7 @@ internal sealed partial class StatsView
                 only.Click += (_, _) => SectionWanted?.Invoke(part.Time);
                 line.Children.Add(only);
             }
-            var used = Facts([.. part.Used.Select(u => Used(u.Id, u.Uses))]);
+            var used = Facts([.. part.Used.Select(Used)]);
             used.Margin = new Thickness(16, 3, 0, 0);
             if (part.Used.Count == 0)
             {
@@ -178,16 +176,23 @@ internal sealed partial class StatsView
         }
     }
 
-    // A skill's picture, or its name without one, and how often it was used.
-    private StackPanel Used(string id, int uses)
+    // A skill's picture, or its name without one, how often it was used and how much of that came from skips.
+    private StackPanel Used(PartUse use)
     {
+        var (id, uses, skips) = use;
         var name = _looks.Name(id, _page!.Fight);
-        var used = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 3), Background = Brushes.Transparent, ToolTip = $"{name}, used {(uses == 1 ? "once" : $"{uses} times")}" };
-        AutomationProperties.SetName(used, $"{name}, {uses}");
+        var used = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 3), Background = Brushes.Transparent, ToolTip = $"{name}, used {(uses == 1 ? "once" : $"{uses} times")}{(skips > 0 ? $", {skips} from skips" : "")}" };
+        AutomationProperties.SetName(used, (string)used.ToolTip);
         used.Children.Add(_looks.Picture(id) is { } picture
             ? new Image { Source = picture, Width = 20, Height = 20, Margin = new Thickness(0, 0, 4, 0) }
             : new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
         used.Children.Add(Text($"×{uses}"));
+        if (skips > 0)
+        {
+            var skipped = Text($"({skips} {(skips == 1 ? "skip" : "skips")})", "Theme.Muted");
+            skipped.Margin = new Thickness(4, 0, 0, 0);
+            used.Children.Add(skipped);
+        }
         return used;
     }
 

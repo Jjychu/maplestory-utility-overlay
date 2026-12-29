@@ -15,6 +15,7 @@ internal sealed partial class FightGraphView
 
     private GraphRows _rows = new(null, [], []);
     private Dragged? _drag;
+    private bool _selectedByRight; // the right button that is down, or was last, dragged a section: it opens no menu
 
     /// <summary>The room for the "…" after pictures.</summary>
     private const double More = 10;
@@ -48,11 +49,13 @@ internal sealed partial class FightGraphView
     private sealed record Frame(Rect Plot, IReadOnlyList<LaidRow> Rows, double TimeTop, double Bottom);
 
     /// <param name="Item">The one thing taken out of the row; null for the whole row.</param>
-    private sealed record Dragged(DragKind Kind, Point Start, double From, GraphRow? Row = null, string? Item = null, double Height = 0, bool ByTop = false);
+    private sealed record Dragged(DragKind Kind, Point Start, double From, GraphRow? Row = null, string? Item = null, double Height = 0, bool ByTop = false, bool Selects = false, bool ByRight = false);
 
     internal IReadOnlyList<LaidRow> LaidRows => _frame.Rows;
 
     internal Rect ChartArea => _frame.Plot;
+
+    private bool ByRight => _drag is { ByRight: true };
 
     private bool Dragging => _drag is { Kind: DragKind.Move or DragKind.Resize or DragKind.ChartWidth or DragKind.ChartHeight or DragKind.Select };
 
@@ -100,14 +103,12 @@ internal sealed partial class FightGraphView
     }
 
     /// <summary>The mouse was pressed; true if a drag may follow.</summary>
-    /// <param name="select">A drag over the chart picks a section instead of moving along.</param>
-    internal bool Press(Point at, bool select = false)
+    internal bool Press(Point at)
     {
         _pointed = at;
-        if ((select || Selecting) && MomentAt(at) is not null)
+        if (Selecting && MomentAt(at) is not null)
         {
-            _drag = new Dragged(DragKind.Select, at, _from);
-            Select(at.X, at.X);
+            _drag = new Dragged(DragKind.Undecided, at, _from, Selects: true);
             return true;
         }
         if (ChartEdgeAt(at) is { } side)
@@ -153,6 +154,18 @@ internal sealed partial class FightGraphView
         return true;
     }
 
+    /// <summary>The right button was pressed: a drag over the chart picks a section, a click is for the menu. True if a drag may follow.</summary>
+    internal bool PressRight(Point at)
+    {
+        _selectedByRight = false;
+        if (_drag is not null || MomentAt(at) is null)
+        {
+            return false;
+        }
+        _drag = new Dragged(DragKind.Undecided, at, _from, Selects: true, ByRight: true);
+        return true;
+    }
+
     internal void PointerMoved(Point at, bool pressed)
     {
         _pointed = at;
@@ -163,7 +176,8 @@ internal sealed partial class FightGraphView
             {
                 // A row's grip moves it any way; one thing is pulled out of its row upwards or downwards, and sideways is along the fight.
                 var pull = drag.Row is not null && (drag.Item is null || Math.Abs(moved.Y) > Math.Abs(moved.X));
-                _drag = drag = drag with { Kind = pull ? DragKind.Move : DragKind.Pan };
+                _drag = drag = drag with { Kind = drag.Selects ? DragKind.Select : pull ? DragKind.Move : DragKind.Pan };
+                _selectedByRight |= drag is { Kind: DragKind.Select, ByRight: true };
             }
             if (drag.Kind == DragKind.Select)
             {

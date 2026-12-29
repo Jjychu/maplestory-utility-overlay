@@ -14,7 +14,7 @@ internal sealed partial class FightGraphView
     /// <summary>A section was dragged over, or a drag for one went nowhere (null).</summary>
     public event Action<Span?>? SectionPicked;
 
-    /// <summary>The next drag over the chart picks a section, also without Shift.</summary>
+    /// <summary>The next drag over the chart picks a section, also with the left button.</summary>
     public bool Selecting { get; set; }
 
     /// <summary>The section that is looked at alone, or null: the chart beside it is dimmed.</summary>
