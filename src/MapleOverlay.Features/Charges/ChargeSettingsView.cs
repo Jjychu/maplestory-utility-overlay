@@ -339,7 +339,8 @@ public sealed class ChargeSettingsView : UserControl
         picture.Margin = new Thickness(0, 0, 12, 0);
         DockPanel.SetDock(picture, Dock.Left);
         header.Children.Add(picture);
-        var on = new CheckBox { Content = "On", IsChecked = skill.Enabled, ToolTip = "Show this count" };
+        var on = new CheckBox { IsChecked = skill.Enabled, ToolTip = "Show this count" };
+        System.Windows.Automation.AutomationProperties.SetName(on, "On"); // the switch has no words beside it, as on the other pages
         on.SetResourceReference(StyleProperty, "Switch");
         on.Click += (_, _) => _module.SetEnabled(skill, on.IsChecked == true);
         on.VerticalAlignment = VerticalAlignment.Center;

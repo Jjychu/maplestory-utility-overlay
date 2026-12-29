@@ -40,6 +40,8 @@ public class ChargePageHeightTests
             }
         }
 
+        var on = All<CheckBox>(view).Single(c => System.Windows.Automation.AutomationProperties.GetName(c) == "On");
+        Assert.Null(on.Content);
         Assert.True(heights[0] > 200);
         Assert.All(heights, h => Assert.Equal(heights[0], h));
     });
