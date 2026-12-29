@@ -12,7 +12,11 @@ namespace MapleOverlay.Features.Charges;
 /// <summary>State of one tracked skill's widget.</summary>
 public sealed class ChargeWidgetModel : INotifyPropertyChanged
 {
+    /// <summary>The count shown in edit layout.</summary>
+    public const int SampleCount = 10;
+
     private int? _count;
+    private bool _showsSample;
     private TemplateImageData? _icon;
     private int _digitSizePercent = ChargeSharedSettings.DefaultDigitSizePercent;
     private string _digitStyleId = DigitStyle.Classic.Id;
@@ -37,7 +41,22 @@ public sealed class ChargeWidgetModel : INotifyPropertyChanged
         }
     }
 
-    public string Text => _count?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    /// <summary>Shows <see cref="SampleCount"/> in place of <see cref="Count"/>, which is kept.</summary>
+    public bool ShowsSample
+    {
+        get => _showsSample;
+        set
+        {
+            if (_showsSample != value)
+            {
+                _showsSample = value;
+                Raise(nameof(Text));
+                RaiseDigits();
+            }
+        }
+    }
+
+    public string Text => (_showsSample ? SampleCount : _count)?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
 
     public int DigitSizePercent
     {

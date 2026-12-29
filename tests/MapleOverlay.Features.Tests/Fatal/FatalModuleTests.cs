@@ -846,6 +846,62 @@ public class FatalModuleTests
         Assert.Empty(_alerts.Banners);
     }
 
+    [Theory]
+    [InlineData(FatalDisplayMode.BossFightsOnly, false, false)]
+    [InlineData(FatalDisplayMode.HideWhenStopped, false, false)]
+    [InlineData(FatalDisplayMode.AlwaysOn, true, false)]
+    public void Edit_layout_shows_a_sample_and_closing_it_puts_back_what_was_there(FatalDisplayMode mode, bool visible, bool digits)
+    {
+        StartModule(mode);
+
+        _module.SetLayoutPreview(true);
+        Tick();
+
+        Assert.True(_module.Widget.IsVisible && _module.Widget.ShowDigits);
+        Assert.Equal("20", _module.Widget.CountdownText);
+
+        _module.SetLayoutPreview(false);
+
+        Assert.Equal(visible, _module.Widget.IsVisible);
+        Assert.Equal(digits, _module.Widget.IsVisible && _module.Widget.ShowDigits);
+    }
+
+    [Fact]
+    public void What_happens_during_edit_layout_shows_once_it_closes()
+    {
+        StartModule(FatalDisplayMode.BossFightsOnly);
+        _module.SetLayoutPreview(true);
+
+        Publish(new BossFightStarted(_clock.Now));
+        Publish(new BuffAppeared(FatalModule.FatalIconId, _clock.Now));
+        _clock.AdvanceSeconds(3);
+        Tick();
+        Assert.Equal("20", _module.Widget.CountdownText);
+
+        _module.SetLayoutPreview(false);
+        Assert.True(_module.Widget.IsVisible);
+        Assert.Equal("27", _module.Widget.CountdownText);
+
+        _module.SetLayoutPreview(true);
+        Publish(new BossFightEnded(_clock.Now));
+        Assert.True(_module.Widget.IsVisible);
+        _module.SetLayoutPreview(false);
+        Assert.False(_module.Widget.IsVisible);
+    }
+
+    [Fact]
+    public void Turned_on_during_edit_layout_it_shows_the_sample()
+    {
+        StartModule(FatalDisplayMode.BossFightsOnly);
+        _module.Stop();
+        _module.SetLayoutPreview(true);
+        Assert.False(_module.Widget.IsVisible);
+
+        _module.Start();
+
+        Assert.True(_module.Widget.IsVisible);
+    }
+
     [Fact]
     public void Initialize_twice_throws()
     {
