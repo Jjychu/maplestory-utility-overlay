@@ -296,6 +296,11 @@ internal sealed partial class FightGraphView
             var size = Math.Min(16, area.Height);
             SkillPicture.Draw(dc, new Rect(Left - 6 - size, area.Top + ((area.Height - size) / 2), size, size), picture);
         }
+        // Beside the chart is the HP scale, so a row over it has its name inside, behind what it shows.
+        var name = Text(NameOf(row, graph), 11, ink);
+        (name.MaxTextWidth, name.MaxLineCount, name.Trimming) = (over ? 100 : Right - 8, 1, TextTrimming.CharacterEllipsis);
+        dc.DrawText(name, new Point(over ? area.Left + 4 : area.Right + 6, over ? area.Top + 1 : area.Top + ((area.Height - name.Height) / 2)));
+
         dc.PushClip(new RectangleGeometry(area));
         if (row.Row.IsSkills)
         {
@@ -324,16 +329,6 @@ internal sealed partial class FightGraphView
             }
         }
         dc.Pop();
-
-        // Beside the chart is the HP scale, so a row over it has its name inside.
-        var name = Text(NameOf(row, graph), 11, ink);
-        (name.MaxTextWidth, name.MaxLineCount, name.Trimming) = (over ? 160 : Right - 8, 1, TextTrimming.CharacterEllipsis);
-        var at = new Point(over ? area.Left + 4 : area.Right + 6, area.Top + ((area.Height - name.Height) / 2));
-        if (over)
-        {
-            dc.DrawRoundedRectangle(Resource("Theme.Card", Brushes.Black), null, new Rect(at.X - 2, at.Y, name.Width + 5, name.Height), 3, 3);
-        }
-        dc.DrawText(name, at);
     }
 
     private void Uses(DrawingContext dc, FightGraph graph, string id, LaidRow row, GraphColors colors)
