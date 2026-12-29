@@ -98,7 +98,7 @@ public sealed partial class ChargeTrackerModule
         {
             if (box is { } at)
             {
-                alerts.Flash.Sustain(tag, at, AlertColor.ParseOr(alert.GlowColor, AlertColor.DefaultGlow), alert.GlowStyle, opacity);
+                alerts.Flash.Sustain(tag, at, AlertColor.ParseOr(alert.GlowColor, AlertColor.DefaultGlow), alert.GlowStyle, opacity, alert.GlowSpeed);
             }
             else
             {

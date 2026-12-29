@@ -374,7 +374,8 @@ public interface IFlashService
     /// and look only changes its strength: nothing starts over. It is apart from the other glows, which don't replace it.
     /// </summary>
     /// <param name="strength">Opacity, 0-1.</param>
-    void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength) =>
+    /// <param name="speedPercent">How fast the moving styles go; null is the speed set for all glows.</param>
+    void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speedPercent = null) =>
         Flash(target, color, style, tag, TimeSpan.FromHours(1), GlowTuning.From(new AlertSettings()) with { Intensity = strength });
 
     /// <summary>Fades out what <see cref="Sustain"/> keeps up under this tag.</summary>

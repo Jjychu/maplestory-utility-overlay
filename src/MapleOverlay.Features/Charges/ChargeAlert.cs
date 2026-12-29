@@ -22,6 +22,7 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
     private bool _glowTracker = true;
     private bool _glowGame;
     private GlowStyle? _glowStyle;
+    private int? _glowSpeed;
     private string _glowColor = AlertColor.DefaultGlow.ToHex();
     private int _fromPercent = 30;
     private int _toPercent = 100;
@@ -56,6 +57,17 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
 
     public GlowStyle? GlowStyle { get => _glowStyle; set => Set(ref _glowStyle, value); }
 
+    /// <summary>How fast the moving styles go, in percent; null is the speed set for all glows.</summary>
+    public int? GlowSpeed
+    {
+        get => _glowSpeed;
+        set
+        {
+            Set(ref _glowSpeed, value is { } n ? Math.Clamp(n, AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent) : null);
+            Raise(nameof(IGlowPreviewChoice.GlowSpeedPercent)); // the preview goes by this name
+        }
+    }
+
     public string GlowColor
     {
         get => _glowColor;
@@ -72,11 +84,19 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
     public int FromPercent { get => _fromPercent; set => Set(ref _fromPercent, Math.Clamp(value, 1, 100)); }
 
     /// <summary>Opacity at full strength; also the only one without a build-up.</summary>
-    public int ToPercent { get => _toPercent; set => Set(ref _toPercent, Math.Clamp(value, 1, 100)); }
+    public int ToPercent
+    {
+        get => _toPercent;
+        set
+        {
+            Set(ref _toPercent, Math.Clamp(value, 1, 100));
+            Raise(nameof(IGlowPreviewChoice.GlowIntensity)); // the preview goes by this name
+        }
+    }
 
     double IGlowPreviewChoice.GlowIntensity => ToPercent / 100.0;
 
-    int IGlowPreviewChoice.GlowSpeedPercent => AlertSettings.DefaultGlowSpeedPercent;
+    int IGlowPreviewChoice.GlowSpeedPercent => GlowSpeed ?? AlertSettings.DefaultGlowSpeedPercent;
 
     /// <summary>Whether <paramref name="count"/> has reached <see cref="At"/>, from the side the count comes from.</summary>
     public bool Reached(int count) => At == 0 ? count == 0 : Falling ? count <= At : count >= At;
@@ -119,7 +139,9 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
         if (!EqualityComparer<T>.Default.Equals(field, value))
         {
             field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            Raise(name);
         }
     }
+
+    private void Raise(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

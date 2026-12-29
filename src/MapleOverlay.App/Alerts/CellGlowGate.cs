@@ -55,11 +55,11 @@ internal sealed class CellGlowGate(IFlashService inner, Func<bool> gameOnScreen)
 
     public void CancelBorder() => inner.CancelBorder();
 
-    public void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength)
+    public void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speedPercent = null)
     {
         if (gameOnScreen())
         {
-            inner.Sustain(tag, target, color, style, strength);
+            inner.Sustain(tag, target, color, style, strength, speedPercent);
         }
     }
 

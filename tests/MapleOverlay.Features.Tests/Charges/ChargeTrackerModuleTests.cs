@@ -49,6 +49,20 @@ public class ChargeTrackerModuleTests
     }
 
     [Fact]
+    public void A_glow_speed_is_saved_clamped_and_unset_follows_the_shared_one()
+    {
+        var module = Started();
+        var alert = module.AddQuickslotSkill(new QuickslotSlot(0, 0), null)!.Alert;
+        Assert.Null(alert.GlowSpeed);
+        var before = module.Snapshot();
+
+        alert.GlowSpeed = 1000;
+
+        Assert.Equal(AlertSettings.MaxGlowSpeedPercent, alert.GlowSpeed);
+        Assert.NotEqual(before, module.Snapshot());
+    }
+
+    [Fact]
     public void Restoring_a_snapshot_puts_the_skills_and_look_back_without_reusing_numbers()
     {
         var module = Started();

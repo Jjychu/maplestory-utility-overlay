@@ -485,12 +485,21 @@ public sealed class ChargeSettingsView : UserControl
         var styles = GlowStyles.All.Where(s => !HiddenEffects.IsHidden(s.Style) || s.Style == alert.GlowStyle)
             .Select(s => (s.Label, (GlowStyle?)s.Style));
         var style = Choice([("Default", null), .. styles], alert.GlowStyle, v => alert.GlowStyle = v);
+        var speed = new NumberBox
+        {
+            Minimum = AlertSettings.MinGlowSpeedPercent, Maximum = AlertSettings.MaxGlowSpeedPercent, SmallChange = 1, Unit = "%",
+            Label = "Speed", Value = alert.GlowSpeed ?? _context?.Alerts?.GlowDefaults.SpeedPercent ?? AlertSettings.DefaultGlowSpeedPercent,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(speed, "Speed");
+        speed.ValueChanged += (_, _) => alert.GlowSpeed = (int)Math.Round(speed.Value);
         var colors = _context?.Alerts?.CreateColorOptions(alert, _module) as UIElement;
         var preview = _context?.Alerts?.CreateGlowPreview(alert) as UIElement;
         // Appearance on the left, when and how strongly on the right, with the preview centred under them.
         var look = new StackPanel
         {
-            Children = { new SettingHeading("Appearance"), new SettingRow("Where", where), new SettingRow("Style", style) },
+            Children = { new SettingHeading("Appearance"), new SettingRow("Where", where), new SettingRow("Style", style),
+                new SettingRow("Speed", new SliderBox(speed)) { ToolTip = "How fast the moving glow styles go. The soft glow does not move." },
+            },
         };
         if (colors is not null)
         {
