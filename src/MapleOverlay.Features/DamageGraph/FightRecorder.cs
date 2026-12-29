@@ -31,6 +31,17 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
     /// </summary>
     internal static readonly TimeSpan JustBefore = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// The game often drops Battle Analysis when a boss changes phase, and the player starts it again. All damage of an
+    /// analysis started during the fight, or at most this long before it, belongs to the fight, also what was done
+    /// before the panel was first read.
+    /// </summary>
+    internal static readonly TimeSpan LeadIn = TimeSpan.FromSeconds(10);
+
+    // An analysis's start works out the same from each of its readings, give or take the panel's one-second steps. One
+    // that starts this much later is not the same uninterrupted analysis.
+    private static readonly TimeSpan StartMoved = TimeSpan.FromSeconds(3);
+
     private readonly IClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly Action<SavedFight> _finished = finished ?? throw new ArgumentNullException(nameof(finished));
 
@@ -94,10 +105,10 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         ArgumentNullException.ThrowIfNull(evt);
         Advance(evt.Timestamp);
         var last = _last;
-        var reset = last is not null && evt.Duration < last.Duration;
+        var reset = last is not null && IsRestarted(last, evt);
         if (last is not null && !reset && evt.TotalDamage < last.TotalDamage)
         {
-            return; // a total only falls when the analysis is reset: this one is wrong
+            return; // a total only falls when the analysis is started again: this one is wrong
         }
         _last = evt;
         var moved = last is not null && evt.Duration > last.Duration;
@@ -141,6 +152,14 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
             _fight.LastMove = evt.Timestamp;
         }
     }
+
+    // Either the duration went back, or the new analysis stayed unseen until it was longer than the old one: then the total
+    // fell and the analysis began later. A larger total can't be told from an analysis that was stopped and went on.
+    private static bool IsRestarted(BattleAnalysisRead last, BattleAnalysisRead now) =>
+        now.Duration < last.Duration
+        || (now.Duration > last.Duration && now.TotalDamage < last.TotalDamage && StartOf(now) - StartOf(last) >= StartMoved);
+
+    private static TimeSpan StartOf(BattleAnalysisRead read) => read.Timestamp - read.Duration;
 
     public void On(SkillUsed evt) => Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.SkillId);
 
@@ -267,9 +286,9 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
             if (reset)
             {
                 _beforeReset = _done;
-                _countFrom = read.TotalDamage;
+                _countFrom = null;
             }
-            _countFrom ??= read.TotalDamage;
+            _countFrom ??= StartOf(read) >= Start - LeadIn ? 0 : read.TotalDamage;
             var done = _beforeReset + (read.TotalDamage - _countFrom.Value);
             if (done > _done)
             {

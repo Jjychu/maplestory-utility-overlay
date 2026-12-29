@@ -58,12 +58,12 @@ public class DamageGraphModuleTests
     public void Every_event_kind_reaches_the_saved_fight()
     {
         _module.Start();
-        Publish(new BossFightStarted(_clock.Now), new BattleAnalysisRead(1000, TimeSpan.FromSeconds(4), _clock.Now));
+        Publish(new BossFightStarted(_clock.Now), new BattleAnalysisRead(1000, TimeSpan.FromSeconds(64), _clock.Now));
         _clock.AdvanceSeconds(1);
         Publish(
             new SkillUsed("a", _clock.Now), new BuffAppeared("b", _clock.Now), new BuffDisappeared("b", _clock.Now),
             new BossBindAppeared(_clock.Now), new BossBindEnded(_clock.Now),
-            new BattleAnalysisRead(1500, TimeSpan.FromSeconds(5), _clock.Now), new BossHpRead(98.7, _clock.Now));
+            new BattleAnalysisRead(1500, TimeSpan.FromSeconds(65), _clock.Now), new BossHpRead(98.7, _clock.Now));
         Publish(new BossFightEnded(_clock.Now));
         _module.Stop();
 

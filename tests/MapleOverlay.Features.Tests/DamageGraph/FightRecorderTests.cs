@@ -136,6 +136,76 @@ public class FightRecorderTests
     }
 
     [Fact]
+    public void An_analysis_started_again_in_a_fight_counts_from_zero_though_it_was_first_seen_later()
+    {
+        Ba(9, 1000, 5);
+        BossStarts(10);
+        Ba(40, 9000, 36);
+        Ba(65, 700, 5); // started at 60, after the boss's change of phase
+        Ba(66, 900, 6);
+        Hp(70, 50);
+        BossEnds(85);
+
+        Assert.Equal([(30, 8000), (55, 8700), (56, 8900)], Damage(Assert.Single(_saved)));
+    }
+
+    [Fact]
+    public void An_analysis_started_again_is_seen_as_such_once_it_is_longer_than_the_old_one()
+    {
+        Ba(9, 0, 0);
+        BossStarts(10);
+        Ba(19, 5000, 10);
+        Ba(60, 3000, 20); // started at 40, hidden until now
+        Ba(61, 3100, 21);
+        Hp(70, 50);
+        BossEnds(85);
+
+        Assert.Equal([(9, 5000), (50, 8000), (51, 8100)], Damage(Assert.Single(_saved)));
+    }
+
+    [Fact]
+    public void An_analysis_first_seen_in_a_fight_counts_from_zero_if_it_was_started_for_it()
+    {
+        BossStarts(100);
+        Ba(105, 700, 12); // started 7 s before the fight
+        Hp(110, 90);
+        BossEnds(125);
+
+        Assert.Equal([(5, 700)], Damage(Assert.Single(_saved)));
+    }
+
+    [Fact]
+    public void The_next_phase_as_a_fight_of_its_own_counts_only_the_analysis_started_for_it()
+    {
+        Ba(9, 0, 0);
+        BossStarts(10);
+        Ba(40, 9000, 30);
+        Hp(41, 0.1);
+        BossEnds(56);
+        BossStarts(60);
+        Ba(63, 400, 6); // started at 57, first read now: the old total is still the last one known
+        Hp(64, 99);
+        BossEnds(80);
+
+        Assert.Equal(2, _saved.Count);
+        Assert.Equal([(3, 400)], Damage(_saved[1]));
+    }
+
+    [Fact]
+    public void A_lower_total_from_the_same_analysis_is_refused_after_a_gap_too()
+    {
+        Ba(9, 0, 0);
+        BossStarts(10);
+        Ba(19, 5000, 10);
+        Ba(60, 700, 51); // first digits covered
+        Ba(61, 9000, 52);
+        Hp(70, 50);
+        BossEnds(85);
+
+        Assert.Equal([(9, 5000), (51, 9000)], Damage(Assert.Single(_saved)));
+    }
+
+    [Fact]
     public void A_gap_stays_a_gap_and_a_time_with_no_damage_does_not()
     {
         Ba(9, 0, 0);

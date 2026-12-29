@@ -31,8 +31,9 @@ Planned; step 1 is being built ([build notes](damage-graph-build.md)). Written 2
   - Nothing opens over the game by itself, and nothing is ever sent to the game.
 - **Open questions:**
   - What do phase changes and healing do to the HP line?
+  - A change of phase that hides the boss bar for longer than the boss fight's end time (15 s unless changed) saves each phase as a fight of its own. Should the graph join them?
 
-- **Settled while building step 1 (2026-12-29):** the panel is searched for by its "Total Damage" label, with no calibration; every fight is kept; BA already running before the fight counts from its last total before it. A boss fight ends at the last HP reading, so damage shown only after the bar went (BA updates about once a second) is not in it.
+- **Settled while building step 1 (2026-12-29):** the panel is searched for by its "Total Damage" label, with no calibration; every fight is kept; BA already running before the fight counts from its last total before it. BA usually stops when a boss changes phase; once the player starts it again, its whole total is added. A boss fight ends at the last HP reading, so damage shown only after the bar went (BA updates about once a second) is not in it.
 
 ## What was tested
 

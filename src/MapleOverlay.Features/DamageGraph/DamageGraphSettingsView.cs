@@ -62,7 +62,7 @@ public sealed class DamageGraphSettingsView : UserControl
                 + "you used, your buffs and the boss's bind, over time. The graph that shows them isn't built yet; for now the fights are saved."),
             new SettingHeading("In the game") { Margin = new Thickness(0, 10, 0, 0) },
             Paragraph("Open Battle Analysis and start it before the fight, and keep its small panel in sight. MapleOverlay only reads "
-                + "it, it can't start it for you. While the panel is hidden or covered, the damage has a gap."),
+                + "it, it can't start it for you. If it stops when the boss changes phase, start it again: the damage is added up. While the panel is hidden or covered, the damage has a gap."),
             Paragraph("The numbers are read only where the game draws its UI at a whole scale: 1280x720, or the Ideal UI size at higher resolutions.")));
 
         var open = new Button { Content = "Open folder", VerticalAlignment = VerticalAlignment.Center, ToolTip = "The saved fights, one file each" };
