@@ -10,7 +10,7 @@ namespace MapleOverlay.App.Modules;
 /// <summary>
 /// <see cref="ITemplateImages"/> from the saved calibration profile for the game's current client size (while the
 /// game is minimized or closed: the last size it was visible at, so calibrated icons don't read as missing; none if
-/// it was never seen) and the player's UI size, picked the way the pipeline does (<see cref="ProfileResolver"/>). Reads the profile on each
+/// it was never seen, in this run or an earlier one) and the player's UI size, picked the way the pipeline does (<see cref="ProfileResolver"/>). Reads the profile on each
 /// <see cref="Get"/> (a handful of small PNGs; modules only ask on start and on <see cref="Changed"/>). Each image
 /// carries the template's <c>SourceRect</c> (where it was boxed, client-area pixels) as <see cref="TemplateImageData.Source"/>.
 /// </summary>
@@ -21,12 +21,12 @@ internal sealed class ProfileTemplateImages : ITemplateImages, IDisposable
     private readonly IGameWindowTracker _gameWindow;
     private PixelSize? _lastSize;
 
-    public ProfileTemplateImages(CalibrationProfileStore store, Func<string> uiScale, IGameWindowTracker gameWindow)
+    public ProfileTemplateImages(CalibrationProfileStore store, Func<string> uiScale, IGameWindowTracker gameWindow, PixelSize? sizeAtStart = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _uiScale = uiScale ?? throw new ArgumentNullException(nameof(uiScale));
         _gameWindow = gameWindow ?? throw new ArgumentNullException(nameof(gameWindow));
-        _lastSize = ClientSize(gameWindow.State);
+        _lastSize = ClientSize(gameWindow.State) ?? sizeAtStart;
         _gameWindow.Changed += OnGameWindowChanged;
     }
 

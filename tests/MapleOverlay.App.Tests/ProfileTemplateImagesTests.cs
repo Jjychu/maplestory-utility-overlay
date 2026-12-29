@@ -145,6 +145,25 @@ public class ProfileTemplateImagesTests : IDisposable
         Assert.NotNull(images.Get("fatal"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Uses_the_size_of_an_earlier_run_until_the_game_is_visible(bool closed)
+    {
+        SaveProfile(1280, 720, "default", "fatal", 10);
+        SaveProfile(1920, 1080, "default", "fatal", 20);
+        _window.Update(new GameWindowState(closed ? GameWindowStatus.NotFound : GameWindowStatus.Minimized, default));
+        using var images = new ProfileTemplateImages(_store, () => _uiScale, _window, new PixelSize(1920, 1080));
+        var raised = 0;
+        images.Changed += (_, _) => raised++;
+
+        Assert.Equal(20, images.Get("fatal")!.Bgra.Span[0]);
+
+        _window.Update(Visible(1280, 720));
+        Assert.Equal(1, raised);
+        Assert.Equal(10, images.Get("fatal")!.Bgra.Span[0]);
+    }
+
     [Fact]
     public void Uses_the_profile_for_the_current_client_size_and_ui_size()
     {
