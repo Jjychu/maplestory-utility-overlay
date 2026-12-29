@@ -555,4 +555,38 @@ public class FightRecorderTests
 
         Assert.Equal([Mini], Assert.Single(_saved).Marks.Select(m => m.Id));
     }
+
+    private void Ready(double at, string id, bool skipped = false, bool missed = false) =>
+        _recorder.On(new SkillReady(id, S(at), skipped, missed));
+
+    [Fact]
+    public void Each_skipped_cooldown_is_a_use() =>
+        Assert.Equal([(5, "a"), (6, "a"), (6.5, "a"), (7, "a")], MarksOf(() =>
+        {
+            Used(15, "a");
+            Ready(15.5, "a", skipped: true); // reset after the slot went dark: that use is counted already
+            Ready(16, "a", skipped: true);
+            Ready(16.5, "a", skipped: true);
+            Used(17, "a");
+            Ready(25, "a");
+        }));
+
+    [Fact]
+    public void A_skill_seen_up_that_flashes_was_used() =>
+        Assert.Equal([(6, "a")], MarksOf(() =>
+        {
+            _recorder.On(new SkillSeenReady("a", S(15)));
+            Ready(16, "a", skipped: true);
+        }));
+
+    [Fact]
+    public void A_flash_after_the_slots_were_out_of_sight_is_not_a_use() =>
+        Assert.Empty(MarksOf(() =>
+        {
+            Ready(15, "a");
+            _recorder.QuickslotsUnseen();
+            Ready(30, "a", missed: true);
+            Ready(31, "b");
+            Ready(32, "b", missed: true);
+        }));
 }

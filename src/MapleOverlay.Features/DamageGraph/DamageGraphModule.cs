@@ -89,13 +89,17 @@ public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
             return;
         }
         var recorder = _recorder = new FightRecorder(context.Clock, Save);
-        // DetectionPaused is left out on purpose: a pause is a gap in the readings, not the end of a fight.
+        // DetectionPaused doesn't end a fight: a pause is a gap in the readings.
         _running.Add(context.Events.Subscribe<BossFightStarted>(recorder.On));
         _running.Add(context.Events.Subscribe<BossFightEnded>(recorder.On));
         _running.Add(context.Events.Subscribe<BossHpRead>(recorder.On));
         _running.Add(context.Events.Subscribe<BattleAnalysisRead>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillUsed>(recorder.On));
         _running.Add(context.Events.Subscribe<CooldownRead>(recorder.On));
+        _running.Add(context.Events.Subscribe<SkillReady>(recorder.On));
+        _running.Add(context.Events.Subscribe<SkillSeenReady>(recorder.On));
+        _running.Add(context.Events.Subscribe<QuickslotBarHidden>(_ => recorder.QuickslotsUnseen()));
+        _running.Add(context.Events.Subscribe<DetectionPaused>(_ => recorder.QuickslotsUnseen()));
         _running.Add(context.Events.Subscribe<BuffAppeared>(recorder.On));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(recorder.On));
         _running.Add(context.Events.Subscribe<BossBindAppeared>(recorder.On));

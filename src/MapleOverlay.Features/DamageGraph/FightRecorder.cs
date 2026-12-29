@@ -63,6 +63,10 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
 
     // The numbers read on the burst's slot, which tell a burst from a mini burst. Kept while a fight is recorded.
     private readonly List<(TimeSpan At, TimeSpan Remaining)> _burstNumbers = [];
+
+    // The skills known to be ready. One that flashes ready again while in here was used and had its cooldown skipped at
+    // once, so its slot never went dark and no SkillUsed came.
+    private readonly HashSet<string> _up = new(StringComparer.Ordinal);
     private BattleAnalysisRead? _last;
     private Recording? _fight;
 
@@ -192,7 +196,30 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
 
     private static TimeSpan StartOf(BattleAnalysisRead read) => read.Timestamp - read.Duration;
 
-    public void On(SkillUsed evt) => Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.SkillId);
+    public void On(SkillUsed evt)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        _up.Remove(evt.SkillId);
+        Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.SkillId);
+    }
+
+    public void On(SkillReady evt)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        if (!_up.Add(evt.SkillId) && !evt.Missed)
+        {
+            Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.SkillId);
+        }
+    }
+
+    public void On(SkillSeenReady evt)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        _up.Add(evt.SkillId);
+    }
+
+    /// <summary>The bar went or detection paused: a skill may be used unseen, so none is known to be ready.</summary>
+    public void QuickslotsUnseen() => _up.Clear();
 
     public void On(CooldownRead evt)
     {
