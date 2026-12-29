@@ -20,14 +20,15 @@
         <DataTemplate x:Key="SummonDetail">
             <Border Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}" BorderThickness="1"
                     CornerRadius="10" Padding="14,10">
+                <Grid>
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,4">
+                    <DockPanel x:Name="SummonHeader" Margin="0,0,0,4">
                         <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding Enabled}"
                                   VerticalAlignment="Center" Margin="10,0,0,0"
                                   ToolTip="Warnings for this summon on or off. Its settings are kept." />
                         <Button DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center"
                                 ToolTip="Fire this summon's alerts now" />
-                        <Border DockPanel.Dock="Left" Width="30" Height="30" Margin="0,0,8,0" CornerRadius="4"
+                        <Border DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,8,0" CornerRadius="4"
                                 Background="{DynamicResource Theme.Bg}">
                             <Image Source="{Binding Icon, Converter={StaticResource Icon}}" />
                         </Border>
@@ -44,11 +45,18 @@
                                              KeyDown="OnNameKeyDown" LostKeyboardFocus="OnNameLostFocus" />
                                 </Grid>
                             </DockPanel>
+                            <!-- The quickslot that glows, as on the Skill Notifier's header. -->
+                            <WrapPanel>
+                                <TextBlock Text="{Binding SlotText}" FontSize="11" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                <Button x:Name="PickSlotButton" Content="&#8644;" Tag="{Binding}" Click="OnPickSlotClick" Margin="1,-1,0,-1" Style="{DynamicResource Plain}" Height="17" MinHeight="0" Padding="5,0" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12"
+                                        ToolTip="Change slot: the quickslot that glows. Pick it while the skill is off cooldown." AutomationProperties.Name="Change slot" />
+                            </WrapPanel>
                         </StackPanel>
                     </DockPanel>
 
                     <!-- The sections: a list on the left, the open one's settings on the right. -->
-                    <Border BorderBrush="{DynamicResource Theme.Line}" BorderThickness="0,1,0,0">
+                    <!-- No line above the tabs: the glow preview spans both rows. -->
+                    <Border>
                         <Grid x:Name="AlertGrid">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -161,14 +169,8 @@
                                     <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}"
                                                Visibility="{Binding Glow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
                                     <StackPanel x:Name="GlowSection" Visibility="{Binding Glow, Converter={StaticResource Visible}}">
-                                        <WrapPanel Margin="0,0,0,6">
-                                            <TextBlock Text="Slot" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBlock Text="{Binding SlotText}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                            <Button x:Name="PickSlotButton" Content="Pick" Padding="8,2,8,3" Tag="{Binding}" Click="OnPickSlotClick" Margin="0,0,6,0"
-                                                    ToolTip="The quickslot that glows. Pick it while the skill is off cooldown." />
-                                            <Button x:Name="ClearSlotButton" Content="Delete" Padding="8,2,8,3" Tag="{Binding}" Click="OnClearSlotClick"
-                                                    ToolTip="Stop glowing a quickslot for this summon" />
-                                        </WrapPanel>
+                                        <TextBlock x:Name="NoSlotHint" Text="No slot picked, so nothing glows. Pick one with &#8644; at the top." Style="{StaticResource Muted}"
+                                                   TextWrapping="Wrap" Margin="0,0,0,6" />
                                         <Grid x:Name="GlowOptions">
                                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                             <StackPanel>
@@ -178,8 +180,7 @@
                                                 <common:SettingRow Label="Strength"><common:SliderBox><common:NumberBox x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" SmallChange="0.01" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" /></common:SliderBox></common:SettingRow>
                                                 <common:SettingRow><ContentControl Focusable="False" Loaded="OnColorHostLoaded" /></common:SettingRow>
                                             </StackPanel>
-                                            <DockPanel Grid.Column="2">
-                                                <StackPanel DockPanel.Dock="Top">
+                                            <StackPanel Grid.Column="2">
                                                 <common:SettingHeading Text="Timing and trigger" />
                                                 <StackPanel x:Name="StopsRows" Visibility="{Binding GlowWhenReady, Converter={StaticResource Not}, ConverterParameter=Visibility}">
                                                     <common:SettingRow Label="Max duration" ToolTip="The glow stays until you recast the summon, but stops after this long at the latest (in case that wasn't seen). Recasting always ends it."><common:SliderBox><common:NumberBox x:Name="MGlowSeconds1" Minimum="1" Maximum="60" SmallChange="0.1" NumberFormat="0.0" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" /></common:SliderBox></common:SettingRow>
@@ -192,11 +193,7 @@
                                                     <RadioButton Style="{DynamicResource Segment}" Content="Each warning" IsChecked="{Binding GlowWhenReady, Converter={StaticResource Not}}" />
                                                     <RadioButton Style="{DynamicResource Segment}" Content="Off CD" IsChecked="{Binding GlowWhenReady}" ToolTip="Starts when the slot comes off cooldown and lasts until you use it" />
                                                 </StackPanel></common:SettingRow>
-                                                </StackPanel>
-                                                <common:PreviewSlot>
-                                                    <ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" />
-                                                </common:PreviewSlot>
-                                            </DockPanel>
+                                            </StackPanel>
                                         </Grid>
                                     </StackPanel>
                                 </StackPanel>
@@ -217,6 +214,12 @@
                         </WrapPanel>
                     </DockPanel>
                 </StackPanel>
+                <common:HeaderPreview Header="{Binding ElementName=SummonHeader}" Rail="{Binding ElementName=AlertTabs}">
+                    <Grid Visibility="{Binding IsVisible, ElementName=GlowOptions, Converter={StaticResource Visible}}">
+                        <ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" />
+                    </Grid>
+                </common:HeaderPreview>
+                </Grid>
             </Border>
         </DataTemplate>
     </UserControl.Resources>
