@@ -1,6 +1,6 @@
 # Post-fight damage graph
 
-Planned; step 1 is being built ([build notes](damage-graph-build.md)). Written 2026-12-28 from a design thread with the maintainer. Reading the game's Battle Analysis (BA) total was tested first with a throwaway script outside the repo, and passed (see "What was tested").
+Step 1 is built ([build notes](damage-graph-build.md)); step 2 is designed below. Written 2026-12-28 from a design thread with the maintainer. Reading the game's Battle Analysis (BA) total was tested first with a throwaway script outside the repo, and passed (see "What was tested").
 
 - **Goal:** after a boss fight, show what happened in it: the player's own damage per second and the boss's HP % over time, with the burst, mini burst and bind windows shaded and a mark where each watched skill was used. It answers "where did my damage come from, and what did I waste" without a video.
 - **Approach:**
@@ -34,6 +34,29 @@ Planned; step 1 is being built ([build notes](damage-graph-build.md)). Written 2
   - A change of phase that hides the boss bar for longer than the boss fight's end time (15 s unless changed) saves each phase as a fight of its own. Should the graph join them?
 
 - **Settled while building step 1 (2026-12-29):** the panel is searched for by its "Total Damage" label, with no calibration; every fight is kept; BA already running before the fight counts from its last total before it. BA usually stops when a boss changes phase; once the player starts it again, its whole total is added. A boss fight ends at the last HP reading, or at the last new damage shown up to 2 s after it (BA updates about once a second).
+
+## Step 2 design (2026-12-29)
+
+Settled with the maintainer from a mockup drawn from two recorded fights. It is two pieces that can be built apart: **the graph window** and **what gets recorded**.
+
+**The graph window**
+- One graph, about 2 minutes to a screen width, with time below. Damage is a solid blue line with its scale on the left; boss HP is a dashed orange line with its scale on the right. The burst is shaded yellow and the mini burst violet, over the whole height, with their names on top.
+- **Options**, remembered between fights:
+  - Damage: **per second** (default, averaged over 3 s) or **total**.
+  - Boss HP: **overlaid** on the damage (default) or in a graph of its own under it.
+  - **Flip** for each line on its own, which turns its scale upside down. Total damage with the boss HP flipped lie on each other in a solo fight, which shows whether the two were read well.
+  - **Join phases** (only when the HP jumped back up; on by default): HP counts down over all phases, e.g. 300% to 0% for three. A line marks each phase.
+- **Skill uses are drawn on the damage line** as small round icons (the skill's own picture; a coloured number without one), stacked upwards, or under the line near the top edge, where they would cover each other. Many uses in a second are normal, because of skips. A button for each skill hides or shows it.
+- **Buffs, summons and the bind** are bars in rows under the graph, one row each (bind, Gene Iframe, Fatal and so on). One that was up when the fight began runs from the start.
+- Pointing at the graph reads that moment: time, damage per second, total so far, boss HP, skills used.
+- **Table** under it: one row for each burst and mini burst (time, damage, share of the fight, boss HP lost), then the rest and the whole fight. HP lost adds up over the phases.
+- A time that wasn't read is a gap in the line, labelled, and marked in the table. Burst windows run from the use for the seconds set for that burst. Two burst marks within 1.5 s of each other mean a use of unknown kind and are shown as such.
+
+**What gets recorded**
+- The Damage Graph page gets a **list of its own**, "Recorded skills", for each character: slots picked on the quickslot grid, recorded in fights and never alerting. What the other features already watch is recorded as before, so a skill in both is recorded once.
+- **Skills with charges** (ascents) show how many are left in the slot's bottom right corner, and don't go dark on every use. For a skill marked as having charges, each step the count goes down is a use. The Charge Tracker's reader (`IChargeWatcher`, `ChargeCountRead`) reads that number on any slot. A charge that comes back in the same moment as a use hides it.
+- **Buffs and summons** (such as Gene Iframe) set up in the Summon Notifier or Charge Tracker are recorded already. The list says so and shows which they are.
+- The saved fight keeps each recorded id's name, so an old fight still reads well after a skill is renamed or removed. Never the character's name.
 
 ## What was tested
 
