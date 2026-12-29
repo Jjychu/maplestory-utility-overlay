@@ -68,6 +68,20 @@ public class SettingsLayoutTests
         });
     }
 
+    [Theory]
+    [InlineData(ScreenGlowPattern.Edges, ScreenGlowMotion.Ramp)]
+    [InlineData(ScreenGlowPattern.Bloom, ScreenGlowMotion.Pulse)]
+    [InlineData(ScreenGlowPattern.CinemaBars, ScreenGlowMotion.Wander)]
+    public void Screen_effect_panel_fits_the_narrowest_window(ScreenGlowPattern pattern, ScreenGlowMotion motion)
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new SkillNotifierSettings();
+            (settings.ScreenGlowPattern, settings.ScreenGlowMotion) = (pattern, motion);
+            Assert.True(AssertFits(new ScreenGlowOptionsView(settings.ScreenGlowDefaultOptions, settings)) > 20);
+        });
+    }
+
     [Fact]
     public void Skill_notifier_page_fits_the_narrowest_window()
     {

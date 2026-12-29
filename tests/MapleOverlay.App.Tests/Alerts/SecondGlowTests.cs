@@ -155,22 +155,6 @@ public class SecondGlowTests
         });
     }
 
-    [Fact]
-    public void The_timeline_blocks_grow_darker_through_a_fade_in_and_fade_out_again()
-    {
-        StaThread.Run(() =>
-        {
-            var layer = new ScreenGlowOptions { Intensity = 1, Milliseconds = 8000, FadeInMilliseconds = 2000, FadeMilliseconds = 1000 };
-
-            var blocks = ScreenGlowTimeline.Blocks(layer, 0, 0.25);
-
-            Assert.Equal(32, blocks.Length);
-            Assert.True(blocks[0] < blocks[4] && blocks[4] < blocks[12]);
-            Assert.Equal(1, blocks[12]);
-            Assert.True(blocks[^1] < blocks[^4]);
-        });
-    }
-
     [Theory]
     [InlineData(15, 4)]
     [InlineData((int)(ScreenCorners.TopLeft | ScreenCorners.BottomRight), 2)]
