@@ -342,7 +342,7 @@ public sealed class BuffBarDetector : IDetector
         var read = match is null || !tracked.Present
             ? null
             : tracked.Countdown.Read(
-                pixels, frame.Stride, frame.Width, frame.Height, match.X, match.Y, match.Width, tracked.Template.CountdownLayout);
+                pixels, frame.Stride, frame.Width, frame.Height, match.X, match.Y, match.Width, tracked.Template.CountdownLayout, frame.Luma.Span);
         if (read is null)
         {
             tracked.Candidate = null;

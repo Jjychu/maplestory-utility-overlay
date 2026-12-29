@@ -10,7 +10,7 @@ public sealed class CapturedFrame
 
     public CapturedFrame(
         int width, int height, int stride, ReadOnlyMemory<byte> pixels, TimeSpan timestamp,
-        IReadOnlyList<ClientRect>? readRegions = null)
+        IReadOnlyList<ClientRect>? readRegions = null, ReadOnlyMemory<byte> luma = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -23,13 +23,29 @@ public sealed class CapturedFrame
             throw new ArgumentException("Pixel buffer is too small for the given size and stride.", nameof(pixels));
         }
 
+        if (!luma.IsEmpty && luma.Length < (long)width * height)
+        {
+            throw new ArgumentException("The brightness needs a byte for every pixel.", nameof(luma));
+        }
+
         Width = width;
         Height = height;
         Stride = stride;
         Pixels = pixels;
         Timestamp = timestamp;
         ReadRegions = readRegions;
+        Luma = luma;
     }
+
+    /// <summary>
+    /// Only for a frame of a video: how bright each pixel is (0 to 255), row by row without gaps. A video keeps colour at half
+    /// the resolution, which smears the colour of small text in <see cref="Pixels"/>, but brightness at the full one. Empty
+    /// for a frame of the screen.
+    /// </summary>
+    public ReadOnlyMemory<byte> Luma { get; }
+
+    /// <summary>True for a frame of a video, whose small text has to be read by <see cref="Luma"/>.</summary>
+    public bool IsVideo => !Luma.IsEmpty;
 
     /// <summary>Width in pixels.</summary>
     public int Width { get; }

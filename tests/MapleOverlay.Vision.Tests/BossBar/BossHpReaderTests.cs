@@ -38,6 +38,16 @@ public class BossHpReaderTests
     }
 
     [Theory]
+    [MemberData(nameof(Shown))]
+    public void Reads_the_number_on_a_video(string file, int scale, int tenths)
+    {
+        foreach (var (noise, bt601) in new[] { (0, false), (6, false), (6, true) })
+        {
+            Assert.Equal(tenths, Read(VideoFrames.Of(GoldenFrames.Load(file), noise, bt601), scale));
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(BossHpBarDetectorTests.FramesWithoutABossBar), MemberType = typeof(BossHpBarDetectorTests))]
     public void Reads_nothing_on_screenshots_without_a_boss_bar_even_when_asked_to_look(string file, double scale)
     {
@@ -156,7 +166,8 @@ public class BossHpReaderTests
 
     private static int? Read(CapturedFrame frame, int scale) => Read(new BossHpReader(frame.Width, frame.Height, scale), frame);
 
-    private static int? Read(BossHpReader reader, CapturedFrame frame) => reader.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height);
+    private static int? Read(BossHpReader reader, CapturedFrame frame) => 
+        reader.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, frame.Luma.Span);
 
     // Changes each pixel of the box but its rounded corners in turn and requires no reading; returns how many it changed.
     private static int EveryOneChangedPixel(CapturedFrame frame, int scale, int firstColumn, int tenths)

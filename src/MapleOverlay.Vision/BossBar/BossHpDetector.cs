@@ -71,7 +71,7 @@ public sealed class BossHpDetector : IDetector
         }
         _lookedAt = now;
         Looks++;
-        if (_reader.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height) is not { } tenths)
+        if (_reader.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, frame.Luma.Span) is not { } tenths)
         {
             return;
         }

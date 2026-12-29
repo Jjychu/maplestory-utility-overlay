@@ -28,6 +28,12 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
     // between two looks (up to about 330 ms at low capture rates), so at least one goes out every second.
     private static readonly TimeSpan RepeatAfter = TimeSpan.FromMilliseconds(650);
 
+    /// <summary>
+    /// In a video every frame is looked at, and a reading counts at the second one in a row: compression that makes one digit
+    /// look like another seldom does so twice, and a wrong total that is too high would hide the right ones after it.
+    /// </summary>
+    private static readonly TimeSpan ReadEveryInVideo = TimeSpan.FromMilliseconds(30);
+
     private static readonly IReadOnlyList<ClientRect> Nothing = [];
 
     private readonly int _width;
@@ -40,6 +46,7 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
     private TimeSpan? _goneSince;
     private BattleAnalysisReading? _published;
     private TimeSpan _publishedAt;
+    private BattleAnalysisReading? _seenInVideo;
 
     /// <param name="scale">The game's UI scale; only whole numbers are read (see <see cref="IsSupported"/>).</param>
     public BattleAnalysisDetector(int clientWidth, int clientHeight, double scale)
@@ -94,7 +101,7 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
         {
             return; // read before the whole frame was asked for
         }
-        _panel = BattleAnalysisPanelFinder.Find(frame, _scale);
+        _panel = frame.IsVideo ? VideoPanelReader.Find(frame, _scale) : BattleAnalysisPanelFinder.Find(frame, _scale);
         if (_panel is not { } panel)
         {
             _nextSearch = frame.Timestamp + SearchEvery;
@@ -109,12 +116,12 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
     private void Look(CapturedFrame frame, PanelOrigin panel, IEventPublisher events)
     {
         var sinceLast = frame.Timestamp - _lastLook;
-        if ((sinceLast >= TimeSpan.Zero && sinceLast < ReadEvery)
+        if ((sinceLast >= TimeSpan.Zero && sinceLast < (frame.IsVideo ? ReadEveryInVideo : ReadEvery))
             || (frame.ReadRegions is { } read && !ReadRegions.Covers(read, _regions![0])))
         {
             return;
         }
-        if (BattleAnalysisPanelFinder.IsLabelAt(frame, panel, _scale))
+        if (frame.IsVideo ? VideoPanelReader.IsLabelAt(frame, panel, _scale) : BattleAnalysisPanelFinder.IsLabelAt(frame, panel, _scale))
         {
             _goneSince = null;
             Read(frame, panel, events);
@@ -132,10 +139,24 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
     private void Read(CapturedFrame frame, PanelOrigin panel, IEventPublisher events)
     {
         _lastLook = frame.Timestamp;
-        if (!BattleAnalysisTextReader.TryRead(frame, panel, _scale, out var reading))
+        if (frame.IsVideo)
         {
-            return;
+            var before = _seenInVideo;
+            _seenInVideo = VideoPanelReader.Read(frame, panel, _scale);
+            if (_seenInVideo is not { } seen || seen != before)
+            {
+                return;
+            }
+            Publish(frame, seen, events);
         }
+        else if (BattleAnalysisTextReader.TryRead(frame, panel, _scale, out var reading))
+        {
+            Publish(frame, reading, events);
+        }
+    }
+
+    private void Publish(CapturedFrame frame, BattleAnalysisReading reading, IEventPublisher events)
+    {
         var sincePublished = frame.Timestamp - _publishedAt;
         if (reading == _published && sincePublished >= TimeSpan.Zero && sincePublished < RepeatAfter)
         {

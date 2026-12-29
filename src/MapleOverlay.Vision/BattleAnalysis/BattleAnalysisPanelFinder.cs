@@ -50,18 +50,18 @@ internal static class BattleAnalysisPanelFinder
     ];
 
     // The T and the o are compared on every panel. The number reaches over the rest from the right as it grows.
-    private const int AlwaysFree = 10;
+    internal const int AlwaysFree = 10;
 
     /// <summary>Left of the number by this much its outline ends (it is 1 pixel wide in the test images), so the label shows.</summary>
-    private const int OutlineReach = 3;
+    internal const int OutlineReach = 3;
 
-    private const int StemColumn = 2;
-    private const int StemRows = 9;
+    internal const int StemColumn = 2;
+    internal const int StemRows = 9;
     private const int NumberTop = BattleAnalysisTextReader.TotalTop;
 
     // By column: which rows (bit 0 is the one above the T) must be white, and which are compared.
-    private static readonly ushort[] White = new ushort[Label[0].Length];
-    private static readonly ushort[] Compared = new ushort[Label[0].Length];
+    internal static readonly ushort[] White = new ushort[Label[0].Length];
+    internal static readonly ushort[] Compared = new ushort[Label[0].Length];
 
     static BattleAnalysisPanelFinder()
     {

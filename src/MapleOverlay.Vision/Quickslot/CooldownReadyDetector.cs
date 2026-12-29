@@ -130,7 +130,7 @@ public sealed class CooldownReadyDetector : IDetector
         TimeSpan? read = null;
         if (seen.HasNumber && !seen.HasLine)
         {
-            read = state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, cell.Box.X, cell.Box.Y, cell.Box.Width);
+            read = state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, cell.Box.X, cell.Box.Y, cell.Box.Width, luma: frame.Luma.Span);
         }
         if (read is null)
         {

@@ -90,7 +90,7 @@ public sealed class CooldownRestartDetector : IDetector
         cell.NextReadAt = frame.Timestamp + ReadInterval;
         var box = cell.Box;
         var read = CooldownSlotReader.Read(frame, box).HasNumber
-            ? cell.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) : null;
+            ? cell.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width, luma: frame.Luma.Span) : null;
         if (read is not { } now)
         {
             cell.Candidate = null;

@@ -262,7 +262,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 // Is it a cooldown (a number, the strip) or only greyed out? Read until one shows, for a few seconds at most.
                 var box = cell.Box;
                 state.UseShown = CooldownSlotReader.Read(frame, box).StripDark
-                    || state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null;
+                    || state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width, luma: frame.Luma.Span) is not null;
             }
             if (_matchers.TryGetValue(cell.SkillId, out var matcher) && mean < threshold - config.RearmMargin)
             {
@@ -497,7 +497,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         }
         state.NextReadAt = frame.Timestamp + ReadInterval;
         var box = cell.Box;
-        var read = state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width);
+        var read = state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width, luma: frame.Luma.Span);
         if (read is null)
         {
             state.CandidateFrames = 0;
@@ -581,7 +581,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             return Seen.Dark;
         }
         var box = cell.Box;
-        return state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null
+        return state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width, luma: frame.Luma.Span) is not null
             ? Seen.Number
             : Seen.Up;
     }

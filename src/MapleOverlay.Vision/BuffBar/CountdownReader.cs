@@ -53,13 +53,19 @@ public sealed class CountdownReader
     private CountdownLayout? _previousLayout;
     private TimeSpan? _result;
 
+    // In a video: the brightness of the digits' outline and of their fill, and how yellow any pixel of a digit still is at least.
+    private const float VideoOutline = 30;
+    private const float VideoFill = 210;
+    private const float VideoYellow = 70;
+
     /// <summary>How many times the digits were searched for (frames whose digit pixels changed). For tests.</summary>
     internal int Searches { get; private set; }
 
     /// <summary>Reads the countdown of the icon whose top-left corner is at (<paramref name="iconX"/>, <paramref name="iconY"/>).</summary>
+    /// <param name="luma">The brightness of a video's frame (<see cref="Core.Detection.CapturedFrame.Luma"/>), else empty.</param>
     public TimeSpan? Read(
         ReadOnlySpan<byte> bgra, int stride, int frameWidth, int frameHeight, int iconX, int iconY, int iconSize,
-        CountdownLayout? layout = null)
+        CountdownLayout? layout = null, ReadOnlySpan<byte> luma = default)
     {
         layout ??= CountdownLayout.Centered;
         var digitsTop = layout.DigitsTop;
@@ -91,7 +97,7 @@ public sealed class CountdownReader
             _previousDigits = new bool[width * height];
             _previousShape = default;
         }
-        LoadYellowness(bgra, stride, left, top, width, height, _map, _digits);
+        LoadYellowness(bgra, stride, luma, frameWidth, left, top, width, height, _map, _digits);
 
         // The number changes once a second: on most frames its yellow pixels are the same as on the last one, even
         // while other pixels change (a cooldown's dimming moves on every frame). The search is the expensive part
@@ -200,7 +206,7 @@ public sealed class CountdownReader
 
     /// <summary>0 for anything that isn't yellow, up to 1 for the digits' fill colour.</summary>
     private static void LoadYellowness(
-        ReadOnlySpan<byte> bgra, int stride, int x0, int y0, int width, int height, Span<float> map, Span<bool> digits)
+        ReadOnlySpan<byte> bgra, int stride, ReadOnlySpan<byte> luma, int frameWidth, int x0, int y0, int width, int height, Span<float> map, Span<bool> digits)
     {
         for (var y = 0; y < height; y++)
         {
@@ -210,6 +216,12 @@ public sealed class CountdownReader
                 var i = x * 4;
                 var yellow = Math.Min(row[i + 1], row[i + 2]) - row[i];
                 var value = Math.Clamp(yellow / 235f, 0f, 1f);
+                if (!luma.IsEmpty)
+                {
+                    // A video smears the digits' yellow into their dark outline; how bright it is still tells the two apart.
+                    var bright = luma[((y0 + y) * frameWidth) + x0 + x];
+                    value = Math.Clamp((bright - VideoOutline) / (VideoFill - VideoOutline), 0f, 1f) * Math.Clamp(yellow / VideoYellow, 0f, 1f);
+                }
                 map[y * width + x] = value;
                 digits[y * width + x] = value >= DigitLevel;
             }

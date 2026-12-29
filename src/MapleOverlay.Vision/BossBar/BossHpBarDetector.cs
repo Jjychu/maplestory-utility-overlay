@@ -76,7 +76,7 @@ public sealed class BossHpBarDetector : IDetector
     {
         ArgumentNullException.ThrowIfNull(frame);
         ArgumentNullException.ThrowIfNull(events);
-        var sighting = _finder.Find(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height);
+        var sighting = _finder.Find(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, frame.Luma.Span);
         _last = sighting is { } seen ? new Seen(seen) : null;
         var hidden = _barCells.Length > 0 && _guard.Check(frame, _barCells);
         _uiHidden = hidden;
