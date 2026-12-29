@@ -24,6 +24,9 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     // The settings are rows in two headed columns, appearance on the left, timing and trigger on the right.
     private readonly StackPanel _timing = new();
     private readonly StackPanel _extra = new();
+
+    /// <summary>Strength and the opacity settings: under whichever column is shorter without them.</summary>
+    private readonly StackPanel _intensity = new();
     private readonly SettingHeading _appearanceHeading = new("Appearance");
     private StackPanel? _appearance;
     private readonly IScreenGlowChoice _choice;
@@ -488,7 +491,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         if (_appearance is not null)
         {
             // The page's own rows (when it shows) stay while a switched off layer's settings go.
-            _appearance.Visibility = _timing.Visibility = _layer.Visibility;
+            _appearance.Visibility = _timing.Visibility = _intensity.Visibility = _layer.Visibility;
         }
         _timeline.Show([LayerOf(0), LayerOf(1), LayerOf(GlowTab)], _choice.HasLead);
         if (layer is null)
@@ -644,11 +647,14 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         foreach (var row in new[]
                  {
                      Field("Pattern", new StackPanel { Orientation = Orientation.Horizontal, Children = { _pattern, _repeat } }), _barBox,
-                     _sizeRow, _sideRow, _cornerRow, new SettingRow { Control = _colourHost }, _paceRow, Field("Strength", _strength),
-                     Field("Opacity", _motion), _speedRow, _rampRow,
+                     _sizeRow, _sideRow, _cornerRow, new SettingRow { Control = _colourHost }, _paceRow, _intensity,
                  })
         {
             _appearance.Children.Add(row);
+        }
+        foreach (var row in new[] { Field("Strength", _strength), Field("Opacity", _motion), _speedRow, _rampRow })
+        {
+            _intensity.Children.Add(row);
         }
         foreach (var row in new[] { _leadBox, Field("Stays", _stays), Field("Fade in", _fadeIn), Field("Fade out", _fadeOut) })
         {
@@ -662,6 +668,9 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetColumn(right, 2);
+        (_appearance.VerticalAlignment, right.VerticalAlignment) = (VerticalAlignment.Top, VerticalAlignment.Top); // their own heights
+        _appearance.SizeChanged += (_, _) => Balance(right);
+        right.SizeChanged += (_, _) => Balance(right);
         columns.Children.Add(_appearance);
         columns.Children.Add(right);
         // One under the other where two would be too narrow to read.
@@ -678,6 +687,28 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
             Grid.SetRow(right, narrow ? 1 : 0);
         };
         Children.Add(columns);
+    }
+
+    // Judged by the heights without the group itself, so moving it can't send it back again.
+    private void Balance(StackPanel right)
+    {
+        var mine = _intensity.ActualHeight;
+        var onLeft = _appearance!.Children.Contains(_intensity);
+        var wantLeft = _appearance.ActualHeight - (onLeft ? mine : 0) <= right.ActualHeight - (onLeft ? 0 : mine);
+        if (wantLeft == onLeft)
+        {
+            return;
+        }
+        if (wantLeft)
+        {
+            right.Children.Remove(_intensity);
+            _appearance.Children.Add(_intensity);
+        }
+        else
+        {
+            _appearance.Children.Remove(_intensity);
+            right.Children.Insert(right.Children.IndexOf(_extra), _intensity);
+        }
     }
 
     private static NumberBox Slide(double min, double max, double step) => new() { Maximum = max, Minimum = min, SmallChange = step };
