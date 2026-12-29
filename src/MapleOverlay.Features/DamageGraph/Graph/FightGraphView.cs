@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
@@ -32,6 +33,16 @@ internal sealed partial class FightGraphView : FrameworkElement
     private static readonly DependencyProperty InkProperty = DependencyProperty.Register(
         "Ink", typeof(Brush), typeof(FightGraphView), new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>
+    /// All but the marks and the pointer, kept as a picture: else every move of the mouse draws the whole chart under the
+    /// pointer's box anew.
+    /// </summary>
+    private readonly DrawingVisual _chart = new() { CacheMode = new BitmapCache(1) { SnapsToDevicePixels = true } };
+
+    private static readonly TimeSpan PointerEvery = TimeSpan.FromMilliseconds(25);
+
+    private DispatcherTimer? _pointerTimer;
+    private bool _pointerWaits;
     private readonly DrawingVisual _pointer = new();
     private readonly ISkillLooks _looks;
     private FightGraph? _graph;
@@ -48,6 +59,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     public FightGraphView(ISkillLooks looks)
     {
         _looks = looks;
+        AddVisualChild(_chart);
         AddVisualChild(_marks);
         AddVisualChild(_pointer);
         SetResourceReference(InkProperty, "Theme.Text");
@@ -99,7 +111,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
     }
 
-    protected override int VisualChildrenCount => 2;
+    protected override int VisualChildrenCount => 3;
 
     private double Length => Math.Max(OwnLength, _leastLength);
 
@@ -160,7 +172,14 @@ internal sealed partial class FightGraphView : FrameworkElement
         if (_pointedInOther != part)
         {
             _pointedInOther = part;
-            DrawPointer();
+            if (part is null)
+            {
+                DrawPointer(); // gone at once
+            }
+            else
+            {
+                DrawPointerSoon();
+            }
         }
     }
 
@@ -196,7 +215,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>Zooms around the middle of what is shown.</summary>
     internal void ZoomMiddle(double steps) => Zoom(steps, Left + (PlotWidth / 2));
 
-    protected override Visual GetVisualChild(int index) => index == 0 ? _marks : _pointer;
+    protected override Visual GetVisualChild(int index) => index switch { 0 => _chart, 1 => _marks, _ => _pointer };
 
     protected override Size MeasureOverride(Size availableSize) => new(
         double.IsInfinity(availableSize.Width) ? 900 : availableSize.Width,
@@ -243,8 +262,17 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     protected override void OnRender(DrawingContext drawingContext)
     {
-        var dc = drawingContext;
-        dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); // so that the mouse is seen everywhere
+        drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); // so that the mouse is seen everywhere
+        using (var dc = _chart.RenderOpen())
+        {
+            DrawChart(dc);
+        }
+        DrawMarks();
+        DrawPointer();
+    }
+
+    private void DrawChart(DrawingContext dc)
+    {
         if (_graph is not { } graph)
         {
             return;
@@ -321,8 +349,6 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             Row(dc, graph, row, colors, grid, muted);
         }
-        DrawMarks();
-        DrawPointer();
     }
 
     /// <summary>A scale over the height of a plot.</summary>
@@ -673,8 +699,39 @@ internal sealed partial class FightGraphView : FrameworkElement
     }
 
     /// <summary>The line at the moment pointed at and what was read then, in a drawing of its own so the graph isn't drawn again.</summary>
+    /// <summary>
+    /// For the mouse, which tells of itself up to 1000 times a second: draws at once, then again no sooner than after
+    /// <see cref="PointerEvery"/>.
+    /// </summary>
+    private void DrawPointerSoon()
+    {
+        if (_pointerTimer is { IsEnabled: true })
+        {
+            _pointerWaits = true;
+            return;
+        }
+        if (_pointerTimer is null)
+        {
+            _pointerTimer = new DispatcherTimer(DispatcherPriority.Render, Dispatcher) { Interval = PointerEvery };
+            _pointerTimer.Tick += (_, _) =>
+            {
+                if (_pointerWaits)
+                {
+                    DrawPointer();
+                }
+                else
+                {
+                    _pointerTimer.Stop();
+                }
+            };
+        }
+        DrawPointer();
+        _pointerTimer.Start();
+    }
+
     private void DrawPointer()
     {
+        _pointerWaits = false;
         using var dc = _pointer.RenderOpen();
         if (_graph is not { } graph || (_pointed ?? InOther()) is not { } pointed)
         {

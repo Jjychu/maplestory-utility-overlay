@@ -83,6 +83,26 @@ public class CooldownReadyTests
     }
 
     [Fact]
+    public void Yellow_scenery_behind_the_buttons_round_corners_is_not_a_number()
+    {
+        // As read in a real fight: a yellow boss effect showed in the corners and down one side of a ready button.
+        var (w, h, bgra) = GoldenFrames.DecodePng(File.ReadAllBytes(Path.Combine(Dir, "r2-burst-0384.png")));
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                if (x == w - 1 || ((x < 4 || x >= w - 5) && (y < 3 || y >= h - 3)))
+                {
+                    (bgra[((y * w) + x) * 4], bgra[(((y * w) + x) * 4) + 1], bgra[(((y * w) + x) * 4) + 2]) = (40, 210, 250);
+                }
+            }
+        }
+        var reading = CooldownSlotReader.Read(new CapturedFrame(w, h, w * CapturedFrame.BytesPerPixel, bgra, default), new QuickslotBox(0, 0, w, h));
+
+        Assert.False(reading.OnCooldown);
+    }
+
+    [Fact]
     public void The_buttons_white_text_is_not_the_line()
     {
         foreach (var name in new[] { "r1-burst", "r1-mini", "r2-burst", "r2-mini" })

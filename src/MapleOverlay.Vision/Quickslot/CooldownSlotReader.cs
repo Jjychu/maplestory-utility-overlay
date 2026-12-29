@@ -25,6 +25,12 @@ public static class CooldownSlotReader
     /// <summary>Yellow pixels needed for a number, as a share of the cell (a lone "1" is about 1.2 %).</summary>
     public const double NumberShare = 0.005;
 
+    /// <summary>
+    /// Yellow this close to the cell's edge, as a share of its size, is no number: the button's corners are round and what
+    /// is behind them shows (seen in game: a yellow boss effect was read as a cooldown on a ready button). A number is in the middle.
+    /// </summary>
+    public const double Rim = 0.1;
+
     /// <summary>The bottom edge is a strip when its level is under this share of the middle's.</summary>
     public const double StripRatio = 0.9;
 
@@ -49,6 +55,8 @@ public static class CooldownSlotReader
         var botFrom = (int)(h * 0.78);
         var botTo = Math.Max(botFrom + 1, (int)(h * 0.94));
 
+        var (rimX, rimY) = ((int)Math.Ceiling(w * Rim), (int)Math.Ceiling(h * Rim));
+
         long yellow = 0;
         long sum = 0;
         long counted = 0;
@@ -61,7 +69,10 @@ public static class CooldownSlotReader
                 byte b = row[x * 4], g = row[x * 4 + 1], r = row[x * 4 + 2];
                 if (r > 180 && g > 150 && b < 90)
                 {
-                    yellow++;
+                    if (x >= rimX && x < w - rimX && y >= rimY && y < h - rimY)
+                    {
+                        yellow++;
+                    }
                     continue;
                 }
                 var v = Math.Max(r, Math.Max(g, b));

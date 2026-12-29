@@ -905,10 +905,10 @@ public class FightGraphWindowTests
         one.Pointed += part => told = part;
         one.PointerMoved(new Point(one.Left + 200, 150), pressed: false);
         Assert.InRange(told!.Value, 0.01, 0.99);
-        Assert.False(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 1)).Bounds.IsEmpty);
+        Assert.False(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 2)).Bounds.IsEmpty);
         Render(window, "52-pointing-at-both");
         one.PointerMoved(new Point(5, 150), pressed: false);
-        Assert.True(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 1)) is null or { Bounds.IsEmpty: true });
+        Assert.True(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 2)) is null or { Bounds.IsEmpty: true });
 
         // Out of sync each moves alone, and the bar moves both by as much.
         var before = saves;

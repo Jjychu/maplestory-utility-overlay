@@ -27,6 +27,32 @@ internal static class BurstWindows
     private const double BuffWithin = 4;
 
     /// <summary>
+    /// A burst button that is ready again this soon wasn't used: its cooldown is far longer. Until 2026-12-29 something
+    /// bright behind a button could look like its cooldown.
+    /// </summary>
+    private const double ReadyAgain = 10;
+
+    /// <summary>The fight without uses of the burst buttons that weren't any, nor the ready that followed each.</summary>
+    public static SavedFight WithoutFalseUses(SavedFight fight)
+    {
+        var gone = new HashSet<FightMark>();
+        foreach (var button in fight.Marks.Where(m => IsBurstButton(m.Id) && m.Type is FightMarkTypes.SkillUsed or FightMarkTypes.SkillReady).GroupBy(m => m.Id))
+        {
+            FightMark? used = null;
+            foreach (var mark in button.OrderBy(m => m.Seconds))
+            {
+                if (mark.Type == FightMarkTypes.SkillReady && used is { } use && mark.Seconds - use.Seconds < ReadyAgain)
+                {
+                    gone.Add(use);
+                    gone.Add(mark);
+                }
+                used = mark.Type == FightMarkTypes.SkillUsed ? mark : null;
+            }
+        }
+        return gone.Count == 0 ? fight : fight with { Marks = [.. fight.Marks.Where(m => !gone.Contains(m))] };
+    }
+
+    /// <summary>
     /// Each window runs from the use for the burst's length, until the next one or the fight's end at most, so no damage
     /// counts twice. The buff icons tell which burst it was where the buttons don't, and make a window where no use was
     /// read. A burst wins: a mini burst that overlaps one isn't a window.

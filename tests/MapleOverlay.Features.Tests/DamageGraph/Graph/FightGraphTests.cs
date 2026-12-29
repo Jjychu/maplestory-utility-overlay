@@ -52,6 +52,27 @@ public class FightGraphTests
     }
 
     [Fact]
+    public void A_burst_button_ready_again_within_seconds_was_not_used()
+    {
+        const string Mini = "skill-notifier-mini-burst";
+        var fight = Graph(200, []).Fight with
+        {
+            Marks =
+            [
+                new(10, FightMarkTypes.SkillReady, Mini),
+                new(14, FightMarkTypes.SkillUsed, Mini), new(18, FightMarkTypes.SkillReady, Mini), // scenery taken for a cooldown
+                new(50, FightMarkTypes.SkillUsed, Mini), new(50.1, FightMarkTypes.SkillReady, Mini), new(50.2, FightMarkTypes.SkillUsed, Mini),
+                new(103, FightMarkTypes.SkillReady, Mini),
+                new(120, FightMarkTypes.SkillUsed, "other"), new(121, FightMarkTypes.SkillReady, "other"), // other skills can be that quick
+            ],
+        };
+        var graph = new FightGraph(fight);
+        Assert.Equal([new BurstWindow(BurstKind.MiniBurst, new Span(50.2, 70.2))], graph.Bursts);
+        Assert.Equal(["other"], graph.Uses.Select(u => u.Id));
+        Assert.Equal(5, graph.Fight.Marks.Count);
+    }
+
+    [Fact]
     public void Transitions_never_count_for_the_rate_and_take_no_time_once_folded()
     {
         // 10 a second but for a transition from 10 to 20, all of it read.

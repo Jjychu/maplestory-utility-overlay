@@ -187,7 +187,7 @@ internal sealed partial class FightGraphView
             _ when at.X < Left || at.X > Left + PlotWidth => Cursors.SizeAll,
             _ => null,
         };
-        DrawPointer();
+        DrawPointerSoon();
         var part = (at.X - Left) / PlotWidth;
         Pointed?.Invoke(part is >= 0 and <= 1 && _drag is null or { Kind: DragKind.Undecided or DragKind.Pan } ? part : null);
     }
