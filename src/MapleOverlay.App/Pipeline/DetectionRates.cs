@@ -1,5 +1,6 @@
 using MapleOverlay.App.Settings;
 using MapleOverlay.Core.Detection;
+using MapleOverlay.Vision.BattleAnalysis;
 using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
 using MapleOverlay.Vision.Charges;
@@ -41,13 +42,17 @@ internal sealed class DetectionRates
     /// <summary>A group checks every this-many-th captured frame (1: every frame).</summary>
     public int Every(DetectorFamily family) => Volatile.Read(ref _every[(int)family]);
 
-    /// <summary>The group a detector belongs to; null for one that sees every frame (the scaled-icon watcher only reads results).</summary>
+    /// <summary>
+    /// The group a detector belongs to; null for one that sees every frame: the scaled-icon watcher only reads results, and
+    /// Battle Analysis times its own looks and asks for the whole frame for a single one, which has to reach it.
+    /// </summary>
     public static DetectorFamily? FamilyOf(string detectorId) => detectorId switch
     {
         QuickslotReadyFlashDetector.DetectorId or CooldownReadyDetector.DetectorId or QuickslotBarDetector.DetectorId
             or ChargeSlotDetector.DetectorId => DetectorFamily.Quickslots,
         BuffBarDetector.DetectorId => DetectorFamily.BuffBar,
-        BossHpBarDetector.DetectorId or BossBindDetector.DetectorId => DetectorFamily.BossBar,
+        BossHpBarDetector.DetectorId or BossBindDetector.DetectorId or BossHpDetector.DetectorId => DetectorFamily.BossBar,
+        BattleAnalysisDetector.DetectorId => null,
         _ => null,
     };
 

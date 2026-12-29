@@ -138,6 +138,8 @@ public partial class App : Application
             .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
             .SelectMany(w => w.ChargeWatches)
             .ToList();
+        var fightWatchers = _modules.Modules.OfType<IFightReadingsWatcher>().ToArray();
+        bool FightReadings() => fightWatchers.Any(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? false));
         var barSettings = Settings.Global(QuickslotBarSettings.SectionKey);
         Updates.UpdateCheck.Start(Settings.Global(Updates.UpdateCheck.SettingsKey));
 
@@ -150,7 +152,8 @@ public partial class App : Application
             () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current,
             weakMatch: OnScaledIconWeak,
             rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()),
-            charges: Charges, ownsChargeIcon: id => chargeWatchers.Any(w => w.OwnsChargeIcon(id)));
+            charges: Charges, ownsChargeIcon: id => chargeWatchers.Any(w => w.OwnsChargeIcon(id)),
+            fightReadings: FightReadings);
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
@@ -219,7 +222,7 @@ public partial class App : Application
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem, alerts.BossBindBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
             bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions));
-        var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings, chargeWatchers, Charges);
+        var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings, chargeWatchers, Charges, FightReadings);
         _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
         _overlay.ModuleEnabledChanged += (_, _) =>
         {
@@ -302,14 +305,15 @@ public partial class App : Application
     private Action ReloadWhenCellsChange(
         IReadOnlyList<IQuickslotWatcher> watchers, Func<IReadOnlyList<QuickslotWatch>> watches,
         IReadOnlyList<IBuffCountdownWatcher> countdownWatchers, Func<CountdownIcons> countdowns, ISettingsSection barSettings,
-        IReadOnlyList<IChargeWatcher> chargeWatchers, Func<IReadOnlyList<ChargeWatch>> charges)
+        IReadOnlyList<IChargeWatcher> chargeWatchers, Func<IReadOnlyList<ChargeWatch>> charges, Func<bool> fightReadings)
     {
         var inputs = new DetectorInputs(
             () => $"{barSettings.Get<QuickslotBarSettings>().Setup()}|"
                 + $"{_quickslots!.CurrentUiScale()}|{_quickslots.Cell(new QuickslotSlot(0, 0))}",
             watches,
             () => countdowns().Watched,
-            charges);
+            charges,
+            fightReadings);
         // Rebuilding the detectors reads the calibration from disk, so a run of quick changes (clicking through the
         // quickslots) must cost one rebuild shortly after the last of them, not one for each.
         var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };

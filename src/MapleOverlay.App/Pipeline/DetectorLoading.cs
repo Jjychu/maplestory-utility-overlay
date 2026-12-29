@@ -5,6 +5,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Features.Fatal;
+using MapleOverlay.Vision.BattleAnalysis;
 using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
 using MapleOverlay.Vision.Charges;
@@ -257,9 +258,8 @@ internal static class DetectorFactory
         PixelSize client, string uiScale, QuickslotGrid? grid, BossFightTracker tracker, ReadRate? rate = null)
     {
         ArgumentNullException.ThrowIfNull(tracker);
-        var scale = UiLayout.Scale(client, uiScale) ?? Math.Max(1, client.Height / 720);
         return new BossHpBarDetector(
-            client.Width, client.Height, scale, grid is null ? null : BarCells(grid, client), tracker, rate);
+            client.Width, client.Height, ScaleOf(client, uiScale), grid is null ? null : BarCells(grid, client), tracker, rate);
     }
 
     /// <summary>
@@ -277,7 +277,7 @@ internal static class DetectorFactory
         {
             return null;
         }
-        var scale = UiLayout.Scale(client, uiScale) ?? Math.Max(1, client.Height / 720);
+        var scale = ScaleOf(client, uiScale);
         var box = BossBindDetector.SearchBox(client.Width, client.Height, scale);
         if (icon.Image.Width > box.Width || icon.Image.Height > box.Height)
         {
@@ -285,6 +285,23 @@ internal static class DetectorFactory
         }
         return new BossBindDetector(boss, client.Width, client.Height, scale, icon.Image.Width, icon.Image.Height, icon.Image.Pixels.Span, rate, endWaitFramesAt15);
     }
+
+    /// <summary>The detector of the boss's HP %, or null at a UI scale it can't read. It must run right after <paramref name="boss"/>.</summary>
+    public static BossHpDetector? CreateBossHp(BossHpBarDetector boss, PixelSize client, string uiScale)
+    {
+        var scale = ScaleOf(client, uiScale);
+        return BossHpDetector.IsSupported(scale) ? new BossHpDetector(boss, client.Width, client.Height, scale) : null;
+    }
+
+    /// <summary>The detector of the Battle Analysis panel, or null at a UI scale it can't read.</summary>
+    public static BattleAnalysisDetector? CreateBattleAnalysis(PixelSize client, string uiScale)
+    {
+        var scale = ScaleOf(client, uiScale);
+        return BattleAnalysisDetector.IsSupported(scale) ? new BattleAnalysisDetector(client.Width, client.Height, scale) : null;
+    }
+
+    private static double ScaleOf(PixelSize client, string uiScale) =>
+        UiLayout.Scale(client, uiScale) ?? Math.Max(1, client.Height / 720);
 
     private static BuffSearchRegion ToRegion(CalibrationRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
 }
@@ -307,6 +324,11 @@ internal static class DetectorFactory
 /// The app's boss fight state: with it, a <see cref="BossHpBarDetector"/> is added whenever anything else is detected
 /// (it needs no calibration, but nothing uses a fight without the other detectors). Null adds none.
 /// </param>
+/// <param name="fightReadings">
+/// Whether a module that is on wants the boss's HP % and the Battle Analysis panel read (<see cref="IFightReadingsWatcher"/>).
+/// Neither needs calibration, so they and the boss bar detector are then there even with nothing else to detect. Asked on
+/// every load; null never reads them.
+/// </param>
 /// <param name="quickslotBar">
 /// The app's quickslot bar state: with it, a <see cref="QuickslotBarDetector"/> runs first whenever anything else is
 /// detected, raises the bar's hidden / shown events and holds the quickslot detectors while the bar is gone. Null adds
@@ -318,7 +340,7 @@ internal sealed class ProfileDetectorLoader(
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
     BossFightTracker? bossFight = null, Action<string>? weakMatch = null, QuickslotBarTracker? quickslotBar = null,
     DetectionRates? rates = null, Func<IReadOnlyList<ChargeWatch>>? charges = null,
-    Func<string, bool>? ownsChargeIcon = null) : IDetectorLoader
+    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -382,13 +404,20 @@ internal sealed class ProfileDetectorLoader(
                 detectors.Add(new ChargeSlotDetector(clientSize.Width, clientSize.Height, chargeCells, barDetector));
             }
 
-            if (bossFight is not null && detectors.Count > 0)
+            var othersCount = detectors.Count;
+            var battleAnalysis = fightReadings?.Invoke() == true ? DetectorFactory.CreateBattleAnalysis(clientSize, requested.UiScale) : null;
+            var readsFights = battleAnalysis is not null; // both readers take the same scales
+            if (bossFight is not null && (othersCount > 0 || readsFights))
             {
                 var boss = DetectorFactory.CreateBossBar(clientSize, requested.UiScale, barGrid, bossFight, rates?.For(DetectorFamily.BossBar));
                 detectors.Add(boss);
                 var area = boss.SearchArea;
                 regions.Add(new RegionBox("boss bar search", area.X, area.Y, area.Width, area.Height));
-                // The bind icon is looked for under the bar the boss detector just saw, so it runs right after it.
+                if (readsFights && DetectorFactory.CreateBossHp(boss, clientSize, requested.UiScale) is { } hp)
+                {
+                    detectors.Add(hp);
+                }
+                // The bind icon is looked for under the bar the boss detector just saw, so it runs after it on the same frame.
                 if (profile is not null && DetectorFactory.CreateBossBind(profile, boss, clientSize, requested.UiScale, rates?.For(DetectorFamily.BossBar), rates is null ? null : rates.BindEndWaitFramesAt15) is { } bind)
                 {
                     detectors.Add(bind);
@@ -401,6 +430,11 @@ internal sealed class ProfileDetectorLoader(
                 }
             }
 
+            if (battleAnalysis is not null)
+            {
+                detectors.Add(battleAnalysis);
+            }
+
             if (barDetector is not null && detectors.Count > 0)
             {
                 // First, so the others ask about a frame it has already looked at (they would work it out themselves otherwise).
@@ -410,7 +444,10 @@ internal sealed class ProfileDetectorLoader(
             var used = profile?.Key.FileName;
             if (detectors.Count > 0)
             {
-                return new DetectorLoad(detectors, used, regions, profile is null ? "Watching the quickslots (no calibration)" : "Calibration loaded");
+                var message = profile is not null ? "Calibration loaded"
+                    : othersCount > 0 ? "Watching the quickslots (no calibration)"
+                    : "Reading boss fights only (no calibration)";
+                return new DetectorLoad(detectors, used, regions, message);
             }
             return profile is null
                 ? DetectorLoad.None($"No usable calibration for {clientSize}")

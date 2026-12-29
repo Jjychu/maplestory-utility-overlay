@@ -6,7 +6,7 @@ Planned; step 1 is being built ([build notes](damage-graph-build.md)). Written 2
 - **Approach:**
   - **Damage line (the main line):** read BA's "Total Damage" from its small panel and draw the change between readings as damage per second. BA updates about once a second, so one read a second or a little more is enough. Each reading is a full total, so a missed one leaves a gap and no error adds up.
   - **How the total is read:** from about 100T the number runs into the "Total Damage" label, but the game draws it **on top of** the label in one solid colour, (228, 255, 0) at 720p. So only the solid-colour pixels are kept and matched to digit pictures from right to left, starting at the `k`. Every frame is read on its own; nothing is guessed from earlier readings. A total counts only if every glyph matches; anything else is "unsure" and becomes a gap. A total lower than the last one in the same run is also refused. "0" is drawn without the `k` and needs its own rule.
-  - **Boss HP line:** read the fill of the boss HP bar, which is finer than the number under the portrait (0.1% steps). Red bars seen so far are one layer; the pink bar on the test screenshots looks like four stacked layers, so the number tells which layer the fill is in. A bar the reader doesn't know shows the number only.
+  - **Boss HP line:** read the HP % number under the boss's portrait (0.1% steps). It looks the same on every bar colour. *(Changed 2026-12-29: the plan was to read the bar's fill, which is finer, but that needs to know how many layers are stacked in it, a guess for every bar not seen yet.)*
   - **Solo and party:** the graph is for both (the maintainer plays mostly solo). The damage line is always the player's own, from BA; the HP line is the boss's, so in a party it includes everyone's damage. The two are never used to correct or refuse each other, so nothing depends on knowing which it is. Solo, comparing them is a way to test the readers.
   - **Windows and marks:** from events that exist (`SkillUsed`, `BuffAppeared` / `BuffDisappeared`, `BossBind*`). "In burst" is worked out inside the Skill notifier today; it moves to a shared home in Core or `Features/Common`, as features must not depend on each other.
   - **Start and end:** `BossFightStarted` / `BossFightEnded`. With no boss bar (the training dummy) a run starts and stops with BA's own timer.
@@ -20,19 +20,19 @@ Planned; step 1 is being built ([build notes](damage-graph-build.md)). Written 2
   1. Fight recorder with both readers, saving to a file, and the checks below on real fights.
   2. The graph window, windows and marks, and the burst table.
   3. The banner, tray entry and list of saved fights.
-- **Likely files:** `src/MapleOverlay.Vision/BattleAnalysis/` (new), `src/MapleOverlay.Vision/BossBar/` (HP reader beside `BossBarFinder`), `src/MapleOverlay.Core/Events/DetectorEvents.cs` (new reading events), `src/MapleOverlay.Features/DamageGraph/` (new: recorder, saved fights, settings), `src/MapleOverlay.Features/SkillNotifier/` (the "in burst" logic moves out), `src/MapleOverlay.App/` (graph window, page, tray), the matching tests.
+- **Likely files:** `src/MapleOverlay.Vision/BattleAnalysis/` (new), `src/MapleOverlay.Vision/BossBar/` (`BossHpDetector`, beside `BossBarFinder`), `src/MapleOverlay.Core/Events/DetectorEvents.cs` (new reading events), `src/MapleOverlay.Features/DamageGraph/` (new: recorder, saved fights, settings), `src/MapleOverlay.Features/SkillNotifier/` (the "in burst" logic moves out), `src/MapleOverlay.App/` (graph window, page, tray), the matching tests.
 - **Acceptance criteria:**
   - On lossless frames the BA reader gives the right total or "unsure", never a wrong total, below 100T, from 100T and above 1,000T. Automated tests use fixtures cropped to the BA panel, which the maintainer sees before they are committed.
   - The same holds in a real boss fight, at 720p, 1080p and 1440p on both UI sizes, and with the panel moved.
-  - Boss HP is right to within 0.1% on the red and pink bars; a bar with an unknown look falls back to the number.
+  - Boss HP is the number under the portrait, read exactly or not at all, on the red and pink bars.
   - A cutscene, a covered panel and a closed BA each show as a gap, not as zero damage.
   - It works the same solo and in a party, with no setting for it; the burst table and graph label the HP line "Boss HP", never as the player's damage.
   - The readers together use under 1% of one core in a Release build, measured with the profiler (`MAPLEOVERLAY_PROFILE=1`).
   - Nothing opens over the game by itself, and nothing is ever sent to the game.
 - **Open questions:**
-  - How is the panel found: searched for by its title, or boxed in calibration? It can be moved anywhere.
-  - How many fights are kept, and does BA already running before the fight count from its total at the fight's start?
-  - How do other bosses' bars look, and what do phase changes and healing do to the HP line?
+  - What do phase changes and healing do to the HP line?
+
+- **Settled while building step 1 (2026-12-29):** the panel is searched for by its "Total Damage" label, with no calibration; every fight is kept; BA already running before the fight counts from its last total before it. A boss fight ends at the last HP reading, so damage shown only after the bar went (BA updates about once a second) is not in it.
 
 ## What was tested
 

@@ -178,6 +178,11 @@ public class PixelConversionTests
 public class OffByDefaultModuleTests
 {
     [Fact]
+    public void The_damage_graph_module_starts_off() =>
+        Assert.False(new ModuleEnablement(new InMemorySettingsSection(ModuleEnablement.SectionKey)).IsEnabled(
+            MapleOverlay.Features.DamageGraph.DamageGraphModule.ModuleId));
+
+    [Fact]
     public void The_boss_bind_module_starts_off_and_stays_on_once_turned_on()
     {
         var section = new InMemorySettingsSection(ModuleEnablement.SectionKey);

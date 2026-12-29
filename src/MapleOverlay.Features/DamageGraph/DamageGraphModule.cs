@@ -1,0 +1,180 @@
+using System.Diagnostics;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Events;
+
+namespace MapleOverlay.Features.DamageGraph;
+
+/// <summary>
+/// Records boss fights and training dummy runs (<see cref="FightRecorder"/>) from the game's Battle Analysis total and the
+/// boss's HP %, and saves each one (<see cref="IFightStore"/>). The graph that shows them is not built yet. Off by default;
+/// the App reads the panel and the HP % only while it is on (<see cref="IFightReadingsWatcher"/>).
+/// </summary>
+public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
+{
+    public const string ModuleId = "damage-graph";
+
+    /// <summary>How often it is checked whether a fight is over because nothing is read any more.</summary>
+    public static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long <see cref="Stop"/> waits at most for fights still being written, so a stuck disk can't hang the app.</summary>
+    internal static readonly TimeSpan StopWait = TimeSpan.FromSeconds(5);
+
+    private readonly IFightStore _store;
+    private readonly Func<IFightTicker> _tickerFactory;
+    private readonly List<IDisposable> _running = [];
+    private readonly object _lastGate = new();
+    private IModuleContext? _context;
+    private FightRecorder? _recorder;
+    private Task _saving = Task.CompletedTask;
+    private SavedFight? _last;
+    private bool _lastKnown;
+    private bool _saveFailed;
+
+    public DamageGraphModule()
+        : this(new FightFileStore(FightFileStore.DefaultFolder), () => new DispatcherFightTicker(TickInterval))
+    {
+    }
+
+    public DamageGraphModule(IFightStore store, Func<IFightTicker> tickerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(tickerFactory);
+        _store = store;
+        _tickerFactory = tickerFactory;
+    }
+
+    public string Id => ModuleId;
+
+    public string DisplayName => "Damage Graph";
+
+    /// <summary>None: the panel is searched for, and the HP % has a fixed place.</summary>
+    public CalibrationRequirements CalibrationRequirements => CalibrationRequirements.None;
+
+    public bool IsRunning => _running.Count > 0;
+
+    /// <summary>Where the fights are saved.</summary>
+    public string Folder => _store.Folder;
+
+    /// <summary>True if the newest fight couldn't be saved.</summary>
+    public bool SaveFailed
+    {
+        get
+        {
+            lock (_lastGate)
+            {
+                return _saveFailed;
+            }
+        }
+    }
+
+    /// <summary>A fight was saved, or couldn't be. Raised on a background thread.</summary>
+    public event EventHandler? FightSaved;
+
+    public void Initialize(IModuleContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (_context is not null)
+        {
+            throw new InvalidOperationException("Initialize can only be called once.");
+        }
+        _context = context;
+    }
+
+    public void Start()
+    {
+        var context = _context ?? throw new InvalidOperationException("Initialize must be called before Start.");
+        if (IsRunning)
+        {
+            return;
+        }
+        var recorder = _recorder = new FightRecorder(context.Clock, Save);
+        // DetectionPaused is left out on purpose: a pause is a gap in the readings, not the end of a fight.
+        _running.Add(context.Events.Subscribe<BossFightStarted>(recorder.On));
+        _running.Add(context.Events.Subscribe<BossFightEnded>(recorder.On));
+        _running.Add(context.Events.Subscribe<BossHpRead>(recorder.On));
+        _running.Add(context.Events.Subscribe<BattleAnalysisRead>(recorder.On));
+        _running.Add(context.Events.Subscribe<SkillUsed>(recorder.On));
+        _running.Add(context.Events.Subscribe<BuffAppeared>(recorder.On));
+        _running.Add(context.Events.Subscribe<BuffDisappeared>(recorder.On));
+        _running.Add(context.Events.Subscribe<BossBindAppeared>(recorder.On));
+        _running.Add(context.Events.Subscribe<BossBindEnded>(recorder.On));
+        _running.Add(_tickerFactory().Start(() => recorder.Advance(context.Clock.Now)));
+    }
+
+    public void Stop()
+    {
+        foreach (var item in Enumerable.Reverse(_running))
+        {
+            item.Dispose();
+        }
+        _running.Clear();
+        _recorder?.Stop();
+        _recorder = null;
+        // The app may be closing: a write left behind on a background thread would be cut off.
+        if (!_saving.Wait(StopWait))
+        {
+            Trace.TraceWarning("A fight is still being saved; not waiting for it any longer.");
+        }
+    }
+
+    public object? CreateWidget() => null;
+
+    public object? CreateSettingsView() => new DamageGraphSettingsView(this);
+
+    /// <summary>The newest saved fight, or null. Reads the folder the first time only.</summary>
+    public SavedFight? LastFight()
+    {
+        lock (_lastGate)
+        {
+            if (!_lastKnown)
+            {
+                _lastKnown = true;
+                try
+                {
+                    _last = _store.LoadLast();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    Trace.TraceWarning($"Couldn't look for saved fights: {ex.Message}");
+                }
+            }
+            return _last;
+        }
+    }
+
+    // Off the UI thread, one after another; a failure costs that fight only.
+    private void Save(SavedFight fight) => _saving = _saving.ContinueWith(
+        _ => Write(fight), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+    private void Write(SavedFight fight)
+    {
+        var saved = false;
+        try
+        {
+            _store.Save(fight);
+            saved = true;
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Couldn't save the fight: {ex}");
+        }
+        lock (_lastGate)
+        {
+            _saveFailed = !saved;
+            if (saved)
+            {
+                _last = fight;
+                _lastKnown = true;
+            }
+        }
+        try
+        {
+            FightSaved?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Showing the saved fight failed: {ex}");
+        }
+    }
+}

@@ -92,7 +92,7 @@ public sealed class QuickMenuTests
 
         Assert.Equal(QuickMenuContents.DetectionText, names[0]);
         Assert.Equal(["Boss Bind", "Summon Notifier"], names.Skip(1).Take(2));
-        Assert.Equal(6, names.Count);
+        Assert.Equal(7, names.Count);
     }
 
     [Fact]
