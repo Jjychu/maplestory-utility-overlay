@@ -41,6 +41,14 @@ internal sealed class ShowPanel : Border
         Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _rows, Focusable = false };
     }
 
+    /// <summary>Opens the colour choice of one thing.</summary>
+    public void Color(string key)
+    {
+        _coloring = key;
+        Show(_graph!);
+        _swatches.GetValueOrDefault(key)?.BringIntoView();
+    }
+
     public void Show(FightGraph graph)
     {
         _graph = graph;

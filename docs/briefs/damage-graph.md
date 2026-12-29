@@ -52,6 +52,8 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - Drag a row by its grip: above, below or **over** the chart. Drop a row or one skill on another row to combine them; drop a skill between rows to give it its own. One skill is dragged by its button on top; one skill or buff can also be pulled up or down out of a shared row by its line, dot or bar.
 - Drag a row's lower edge (under the chart also its upper edge) to resize it, up to a maximum. Each row of skills shows **lines or dots**. A dot grows when the same skill is used several times within about 1.5 s, with the count in it, to about twice the size.
 - Grips and buttons only show while pointing at a row. "Reset rows" puts all back.
+- Right-clicking a row, a skill, a buff, a quick button or the chart opens a menu with what can be done there, "Split into separate rows" among it.
+- A row keeps its pictures left of the chart wherever it lies.
 - Bind and buff bars move, resize and combine with each other the same way, but not with skills.
 - Remembered for each character, so new fights save the app's own number for the character (never the name). A skill with no place yet joins the first row of skills. A row whose skills weren't used in a fight is hidden for that fight.
 

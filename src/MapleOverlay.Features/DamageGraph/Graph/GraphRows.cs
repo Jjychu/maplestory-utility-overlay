@@ -113,6 +113,21 @@ internal sealed class GraphRows
         }
     }
 
+    /// <summary>Gives each thing in a row a row of its own, one under the other where the shared one was.</summary>
+    public void Split(GraphRow row)
+    {
+        var at = _rows.IndexOf(row);
+        if (at < 0 || row.Items.Count < 2)
+        {
+            return;
+        }
+        _rows.RemoveAt(at);
+        _rows.InsertRange(at, row.Items.Select((item, i) => new GraphRow
+        {
+            Items = [item], Place = row.Place, Dots = row.Dots, At = Within(row.At + (i * 0.05), 0, 1),
+        }));
+    }
+
     public static void Resize(GraphRow row, double height) => row.Height = Within(height, MinHeight, MaxHeight);
 
     private static double Within(double value, double min, double max) => double.IsNaN(value) ? min : Math.Clamp(value, min, max);

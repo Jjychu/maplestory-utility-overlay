@@ -42,6 +42,13 @@ public class FightGraphWindowTests
             new() { Items = ["skill:skill-notifier-2"], Height = 30, Dots = true },
             new() { Items = ["skill:charge-3"], Height = 30, Dots = true },
         ] } }, null),
+        ["14-all-on-the-chart"] = (InventedFights.ThreePhases, new() { Rows = { [""] =
+        [
+            new() { Items = ["buff:fatal"], Place = RowPlace.Over, At = 0.84 },
+            new() { Items = ["bind", "buff:summon-janus"], Place = RowPlace.Over, At = 0.93 },
+            new() { Items = ["skill:skill-notifier-1", "skill:skill-notifier-4"], Place = RowPlace.Over, At = 0.76 },
+            new() { Items = ["skill:charge-3"], Place = RowPlace.Over, At = 0.25 },
+        ] } }, null),
         ["11-pointing-at-a-row"] = (InventedFights.ThreePhases, new(), w => w.View.PointerMoved(Middle(w, 0, 300), pressed: false)),
         ["12-dragging-a-skill"] = (InventedFights.BusyBurst, new(), w =>
         {
@@ -195,6 +202,118 @@ public class FightGraphWindowTests
         Assert.All(view.LaidRows, r => Assert.Equal(RowPlace.Below, r.Row.Place));
         window.Close();
     });
+
+    [Theory]
+    [InlineData(RowPlace.Below)]
+    [InlineData(RowPlace.Above)]
+    [InlineData(RowPlace.Over)]
+    public void A_row_keeps_its_picture_wherever_it_lies_also_when_shared(RowPlace place) => StaThread.Run(() =>
+    {
+        foreach (var items in new List<string>[] { ["bind"], ["bind", "buff:fatal"] })
+        {
+            var rows = new List<GraphRow> { new() { Items = items, Place = place, At = 0.5 } };
+            var looks = new SamePictureLooks();
+            var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new() { Rows = { [""] = rows } }, _ => { }, looks);
+            var pixels = Render(window, null);
+            var area = window.View.LaidRows.Single(r => r.Items.Contains("bind")).Area;
+            var page = (FrameworkElement)window.Content;
+            var at = window.View.TranslatePoint(new Point(FightGraphView.Left - 14, area.Top + (area.Height / 2)), page) + new Vector(page.Margin.Left, page.Margin.Top);
+
+            Assert.Equal(SamePictureLooks.Pixel, pixels[((int)(at.Y * 2) * Width * 2) + (int)(at.X * 2)]);
+            window.Close();
+        }
+    });
+
+    /// <summary>Gives everything the same picture, in one colour nothing else has.</summary>
+    private sealed class SamePictureLooks : ISkillLooks
+    {
+        public const int Pixel = unchecked((int)0xFF01FE02);
+
+        private readonly ImageSource _same = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new[] { Pixel }, 4);
+
+        public string Name(string? id, SavedFight fight) => id ?? "Bind";
+
+        public ImageSource? Picture(string? id) => _same;
+    }
+
+    [Fact]
+    public void Right_clicking_offers_what_fits_the_thing_and_does_it() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
+        Arrange(window);
+        var view = window.View;
+        var skills = view.LaidRows[0].Row;
+        var count = skills.Items.Count;
+
+        // A shared row: split, then combined again.
+        var menu = window.MenuAt(Grip(view, skills));
+        Assert.DoesNotContain("Show as lines", menu.Select(Text));
+        Choose(menu, "Split into separate rows");
+        Assert.Equal(count, view.LaidRows.Count(r => r.Row.IsSkills));
+        var first = view.LaidRows[0].Row;
+        var combine = window.MenuAt(Grip(view, first)).OfType<MenuItem>().Single(i => Text(i) == "Combine with");
+        Assert.Equal(count - 1, combine.Items.Count); // skills only
+        Choose(combine.Items.OfType<Control>().ToList(), Text((Control)combine.Items[0]!));
+        Assert.Equal(count - 1, view.LaidRows.Count(r => r.Row.IsSkills));
+
+        // The bind's row, which has one thing in it.
+        var bind = view.LaidRows.First(r => !r.Row.IsSkills).Row;
+        Choose(window.MenuAt(Grip(view, bind)), "Move onto the chart");
+        Assert.Equal(RowPlace.Over, bind.Place);
+        Choose(window.MenuAt(Grip(view, bind)), "Shade \"Bind\" in the chart");
+        Assert.True(options.IsShown(GraphKeys.Bind));
+
+        // The chart, in the first burst (0:05 to 0:35), and a skill's button.
+        var x = FightGraphView.Left + (20d / 286 * view.ChartArea.Width);
+        Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Zoom to this burst");
+        Assert.Equal((3, 34), (Math.Round(view.From), Math.Round(view.Shown)));
+        Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Show the whole fight");
+        Assert.Equal(286, view.Shown);
+        Choose(window.MenuFor("skill:skill-notifier-33"), "Hide \"Skill 33\"");
+        Assert.False(options.IsShown("skill:skill-notifier-33"));
+
+        Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Reset all rows");
+        Assert.Empty(options.Rows);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_menu_has_the_apps_look() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new(), _ => { });
+        Arrange(window);
+        var menu = new ContextMenu { Style = (Style)window.FindResource("ThemedMenu") };
+        menu.Resources.MergedDictionaries.Add(window.Resources.MergedDictionaries[0]);
+        foreach (var item in window.MenuAt(Grip(window.View, window.View.LaidRows[0].Row)).SkipWhile(i => i is Separator))
+        {
+            menu.Items.Add(item);
+        }
+        menu.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        menu.Arrange(new Rect(menu.DesiredSize));
+        menu.UpdateLayout();
+
+        Assert.True(menu.DesiredSize.Width > 100);
+        Save(menu, menu.DesiredSize, "15-menu");
+        window.Close();
+    });
+
+    private static void Save(Visual visual, Size size, string name)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is { Length: > 0 } folder)
+        {
+            var picture = new RenderTargetBitmap((int)Math.Ceiling(size.Width * 2), (int)Math.Ceiling(size.Height * 2), 192, 192, PixelFormats.Pbgra32);
+            picture.Render(visual);
+            var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
+            using var file = File.Create(Path.Combine(folder, $"{name}.png"));
+            png.Save(file);
+        }
+    }
+
+    private static string Text(Control item) => item is MenuItem { Header: TextBlock text } ? text.Text : (item as MenuItem)?.Header as string ?? "";
+
+    private static void Choose(IReadOnlyList<Control> menu, string text) =>
+        menu.Single(i => Text(i) == text).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 
     [Fact]
     public void A_drag_that_is_cancelled_or_goes_nowhere_changes_nothing() => StaThread.Run(() =>

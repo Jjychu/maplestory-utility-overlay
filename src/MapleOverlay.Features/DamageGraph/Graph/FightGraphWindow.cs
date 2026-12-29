@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 /// Shows a saved fight. The chart takes nearly all of the window; the quick buttons over it hide and show the lines and the
 /// skills, "Show and colours" has everything else, and the table under it opens on request.
 /// </summary>
-internal sealed class FightGraphWindow : Window
+internal sealed partial class FightGraphWindow : Window
 {
     private readonly FightBrowser _browser;
     private readonly GraphOptions _options;
@@ -79,6 +79,7 @@ internal sealed class FightGraphWindow : Window
             }
         };
 
+        AddMenu(View, () => MenuAt(Mouse.GetPosition(View)));
         Content = Build();
         Refresh();
     }
@@ -255,6 +256,7 @@ internal sealed class FightGraphWindow : Window
                 _options.Shown[key] = chip.IsChecked == true;
                 Changed();
             };
+            AddMenu(chip, () => MenuFor(key));
             if (skill is not null)
             {
                 chip.MouseEnter += (_, _) => View.Highlighted = skill;

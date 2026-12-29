@@ -17,8 +17,8 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>The fewest seconds shown at once.</summary>
     public const double MinShown = 10;
 
-    /// <summary>The room beside the chart, for the scales and the names of the rows.</summary>
-    public const double Left = 54, Right = 92;
+    /// <summary>The room beside the chart, for the scales, and the pictures and names of the rows.</summary>
+    public const double Left = 74, Right = 92;
 
     private const double Top = 22, HpSpace = 12, RowSpace = 6, TimeHeight = 22, MinPlot = 160;
     private const double ZoomStep = 1.25;
@@ -342,7 +342,7 @@ internal sealed partial class FightGraphView : FrameworkElement
                 dc.DrawLine(grid, new Point(plot.Left, y), new Point(plot.Right, y));
             }
             var text = Text(axis.Write(value), 11, ink);
-            dc.DrawText(text, new Point(left ? plot.Left - 6 - text.Width : plot.Right + 6, y - (text.Height / 2)));
+            dc.DrawText(text, new Point(left ? plot.Left - 26 - text.Width : plot.Right + 6, y - (text.Height / 2)));
         }
     }
 

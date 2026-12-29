@@ -45,6 +45,27 @@ internal sealed partial class FightGraphView
 
     private bool Dragging => _drag is { Kind: DragKind.Move or DragKind.Resize };
 
+    /// <summary>The rows as they are now.</summary>
+    internal GraphRows Rows => _rows;
+
+    /// <summary>What is at a point: the row, what of it, and the moment; each null where there is none.</summary>
+    internal (LaidRow? Row, string? Key, double? Seconds) Find(Point at)
+    {
+        var row = RowAt(at);
+        double? seconds = at.X >= Left && at.X <= Left + PlotWidth ? _from + ((at.X - Left) / PlotWidth * _shown) : null;
+        return (row, row is null ? null : row.Items.Count == 1 ? row.Items[0] : seconds is null ? null : ItemAt(row, at), seconds);
+    }
+
+    /// <summary>What a row is called in this fight; null if nothing of it shows.</summary>
+    internal string? NameOf(GraphRow row) => _frame.Rows.FirstOrDefault(r => r.Row == row) is { } laid ? NameOf(laid, _graph!) : null;
+
+    /// <summary>Changes the rows other than with the mouse.</summary>
+    internal void Change(Action<GraphRows> change)
+    {
+        change(_rows);
+        Changed();
+    }
+
     /// <summary>Starts dragging one skill, as when its button is pulled off the bar over the chart.</summary>
     public void Take(string key)
     {
@@ -288,18 +309,57 @@ internal sealed partial class FightGraphView
         dc.Pop();
     }
 
+    /// <summary>
+    /// The pictures of what is in a row: up to three left of the chart wherever the row lies, more in the place of its name.
+    /// True if the name is still to be written.
+    /// </summary>
+    private bool Pictures(DrawingContext dc, LaidRow row)
+    {
+        const int MostLeft = 3;
+        const double Gap = 2;
+        var (area, over) = (row.Area, row.Row.Place == RowPlace.Over);
+        var pictures = row.Items.Select(i => _looks.Picture(GraphKeys.IdOf(i))).OfType<ImageSource>().ToList();
+        if (pictures.Count == 0)
+        {
+            return true;
+        }
+        var left = pictures.Count <= MostLeft;
+        var size = Math.Min(16, area.Height);
+        var width = (pictures.Count * (size + Gap)) - Gap;
+        if (!left && !over && width > Right - 8)
+        {
+            size = ((Right - 8 + Gap) / pictures.Count) - Gap;
+            width = Right - 8;
+        }
+        if (size < 9 || (!left && pictures.Count < row.Items.Count))
+        {
+            return true; // too many to tell apart, or some without a picture: the names say more
+        }
+        var x = left ? Left - 6 - width : over ? area.Left + 4 : area.Right + 6;
+        var y = area.Top + ((area.Height - size) / 2);
+        if (left && over && pictures.Count > 1)
+        {
+            dc.DrawRectangle(Resource("Theme.Bg", Brushes.Black), null, new Rect(x - 2, y, width + 4, size)); // a number of the scale may be there
+        }
+        foreach (var picture in pictures)
+        {
+            SkillPicture.Draw(dc, new Rect(x, y, size, size), picture);
+            x += size + Gap;
+        }
+        return left && !(over && pictures.Count == row.Items.Count); // over the chart a name is in the way
+    }
+
     private void Row(DrawingContext dc, FightGraph graph, LaidRow row, GraphColors colors, Pen grid, Brush ink)
     {
         var (area, over) = (row.Area, row.Row.Place == RowPlace.Over);
-        if (row.Items.Count == 1 && !over && _looks.Picture(GraphKeys.IdOf(row.Items[0])) is { } picture)
-        {
-            var size = Math.Min(16, area.Height);
-            SkillPicture.Draw(dc, new Rect(Left - 6 - size, area.Top + ((area.Height - size) / 2), size, size), picture);
-        }
+        var named = Pictures(dc, row);
         // Beside the chart is the HP scale, so a row over it has its name inside, behind what it shows.
         var name = Text(NameOf(row, graph), 11, ink);
         (name.MaxTextWidth, name.MaxLineCount, name.Trimming) = (over ? 100 : Right - 8, 1, TextTrimming.CharacterEllipsis);
-        dc.DrawText(name, new Point(over ? area.Left + 4 : area.Right + 6, over ? area.Top + 1 : area.Top + ((area.Height - name.Height) / 2)));
+        if (named)
+        {
+            dc.DrawText(name, new Point(over ? area.Left + 4 : area.Right + 6, over ? area.Top + 1 : area.Top + ((area.Height - name.Height) / 2)));
+        }
 
         dc.PushClip(new RectangleGeometry(area));
         if (row.Row.IsSkills)

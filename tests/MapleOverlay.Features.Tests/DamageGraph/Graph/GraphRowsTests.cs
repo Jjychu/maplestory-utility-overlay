@@ -76,6 +76,23 @@ public class GraphRowsTests
     }
 
     [Fact]
+    public void A_shared_row_splits_into_rows_where_it_was()
+    {
+        var rows = New();
+        rows.All[0].Dots = true;
+
+        rows.Split(rows.All[0]);
+        rows.Split(rows.All[0]); // one thing: nothing to split
+
+        Assert.Equal(["Below skill:a", "Below skill:b", "Below bind", "Below buff:x"], Text(rows));
+        Assert.True(rows.All[1].Dots);
+
+        rows = New([new() { Items = ["skill:a", "skill:b"], Place = RowPlace.Over, At = 0.5 }]);
+        rows.Split(rows.All[0]);
+        Assert.Equal([0.5, 0.55], rows.All.Take(2).Select(r => r.At));
+    }
+
+    [Fact]
     public void Rows_are_kept_in_the_settings_file()
     {
         var options = new GraphOptions { Rows = { ["character-2"] = [new() { Items = ["skill:a"], Place = RowPlace.Over, At = 0.25, Height = 40, Dots = true }] } };
