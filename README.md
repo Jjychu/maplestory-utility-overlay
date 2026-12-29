@@ -16,6 +16,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound, a glow around its quickslot and/or a screen effect, in different looks, colours and speeds. The glows and screen effects can be limited to cooldown skips.
 - **Burst and mini burst ready:** pick the quickslot with your burst or mini burst sequence and get the same alerts when it is ready, plus optional early warnings up to 30 seconds ahead. A skill's screen effect can also be limited to while your burst or mini burst is ongoing; set up how the app tells on the **Burst/Mini setup** page.
 - **Summon (or Buff) notifier:** warns you a few seconds before (or after) Janus, Erda Shower or a class summon/buff runs out, with a banner, and optional sound, glow on its quickslot or screen effect. A buff whose icon stays on the bar after its number runs out can be set to end when the icon goes.
+- **Charge Tracker** *(new, little tried so far)*: shows the number in the corner of a skill icon (charges on a quickslot, stacks on a buff) large, in a widget you place and size, and can alert when it reaches a number you choose with a banner, sound or a glow on the icon.
 - **Boss bind warning** *(new, checked in game at 720p; off until you turn it on)*: when you bind a boss, the bind icon under the boss HP bar is read and you get a banner, a sound and/or a screen effect at the times you choose before it ends and when it ends. You box the bind icon once in the calibration while bound.
 - **Screen effects** *(new)*: a flash or animation over the game, such as glowing edges and frames, petals, fireworks, cinema bars, claw slashes, or ones that build up and burst, such as a talisman, a collapsing star or a spell circle. One can layer up to two patterns over a plain glow, each with its own colour, strength, movement and timing, and be saved as a preset that all your characters share. Three ready-made presets are included, and **Manage effects…** on the Skill notifier page picks which effects and glow styles the lists offer. Many of the new looks are little tested in game, and two moving layers use about twice the CPU.
 - **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
@@ -30,7 +31,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Alternative looks:** a skill whose icon changes on the same slot (an upgrade or a stance) can have a second look with its own banner, sound, glow colours and screen effect; the one showing when the slot comes ready alerts. Add it with **+ Alt skill** on the Skill notifier page.
 - **Edit layout:** drag and resize the widgets and the alert banners where you want them.
 - **Banners page:** one page under **App > Banners** holds the banner settings (position, time, how banners stack and repeat, with Test and Reset) separately for skills, summons, Burst / Mini burst and Boss bind (1.5 s by default). Each has its own placeholder in edit layout, and so does the character detection banner.
-- **Looks:** a UI theme (Dark, Light or Warm) and a highlight colour, under **General > Appearance**.
+- **Settings window:** every page is laid out the same way, with tabs across the top, number boxes you can type in or drag, and one line per alert sound. Drag the features in the sidebar (or Alt + ↑ / ↓) to reorder them; the quick menu follows. Pick a UI theme (Dark, Light or Warm) under **General > Appearance**.
 
 ### Screen effects in game
 
@@ -51,12 +52,11 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 ## Planned and known issues
 
-Known issues in 1.0.0-beta.3, with changes planned for the next release:
+Known issues in 1.0.0-beta.4:
 
-- A character name that is read wrong can only be corrected when you create a new character from it.
-- Deleting a character leaves its detected name set to **Ignore**, so the app doesn't ask about it again.
-- The skill glow's maximum duration moves only in half-second steps.
-- Scrolling on a skill's **Screen effect** tab is too sensitive, and the page sometimes moves by itself.
+- The new settings layout has had little use with a real mouse, so some controls may behave oddly.
+- A skill that is reused and reset again almost at once (for example while holding its key) can be missed.
+- If the settings file can't be read at start, the app looks empty without saying why. The file is kept, and a restart brings everything back.
 
 ## Requirements
 
@@ -65,9 +65,9 @@ Known issues in 1.0.0-beta.3, with changes planned for the next release:
 
 ## Install
 
-The current download is a **beta, a candidate for the first stable release (1.0.0)**: some features may not work perfectly. The new screen effects and quickslot glows, boss fight detection, the boss bind warning (checked at 720p only), scaling buff icons between resolutions and the new themes and Compact style are the least tested in game so far.
+The current download is a **beta, a candidate for the first stable release (1.0.0)**: some features may not work perfectly. The new screen effects and quickslot glows, boss fight detection, the boss bind warning (checked at 720p only), scaling buff icons between resolutions, the Charge Tracker and the new settings layout are the least tested in game so far.
 
-1. From [MapleOverlay 1.0.0-beta.3](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.3), download `MapleOverlay-1.0.0-beta.3-win-x64.zip`.
+1. From [MapleOverlay 1.0.0-beta.4](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.4), download `MapleOverlay-1.0.0-beta.4-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
