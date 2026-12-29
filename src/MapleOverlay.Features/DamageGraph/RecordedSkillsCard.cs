@@ -50,7 +50,8 @@ internal sealed class RecordedSkillsCard : Border
                         new TextBlock { Text = "Recorded skills", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center },
                     },
                 },
-                Muted("Skills to record in fights without an alert. Each character has its own list."),
+                Muted("Skills to record in fights without an alert. Each character has its own list. Turn on \"Has charges\" for a skill that "
+                    + "shows how many uses it has left in its icon's corner, such as an ascent: each time that number goes down is a use."),
                 _empty, _rows,
                 new SettingHeading("Recorded already") { Margin = new Thickness(0, 10, 0, 0) },
                 Muted("Skills, buffs and summons you set up in the Skill Notifier, Summon Notifier and Charge Tracker (its buffs) are "
@@ -130,8 +131,7 @@ internal sealed class RecordedSkillsCard : Border
         var charges = new CheckBox
         {
             Content = "Has charges", IsChecked = skill.HasCharges, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
-            ToolTip = "For a skill that shows how many uses it has left in its icon's bottom-right corner, such as an ascent. "
-                + "Each step that number goes down is recorded as a use.",
+            ToolTip = "Record a use each time the number in the icon's bottom-right corner goes down",
         };
         charges.SetResourceReference(StyleProperty, "Switch");
         charges.Click += (_, _) => Change(() => _module.SetHasCharges(skill, charges.IsChecked == true));
@@ -215,7 +215,7 @@ internal sealed class RecordedSkillsCard : Border
         var swap = new Button
         {
             Content = new SwapIcon(), ToolTip = "Change slot", Height = 17, MinHeight = 0, Padding = new Thickness(5, 0, 5, 0),
-            Margin = new Thickness(5, -1, 0, -1), VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(5, -1, 5, -1), VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
         swap.SetResourceReference(StyleProperty, "Plain");
@@ -225,7 +225,7 @@ internal sealed class RecordedSkillsCard : Border
         if (skill.Slot is not null && _module.OtherFeatures.FirstOrDefault(f => f.IsOn && f.Items.Any(i => i.Slot == skill.Slot)) is { } also)
         {
             var note = Muted($"Also in {also.Name}, recorded once");
-            note.Margin = new Thickness(5, 0, 0, 0);
+            note.Margin = default;
             line.Children.Add(note);
         }
         return line;
