@@ -9,6 +9,8 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
 {
     public const int MaxNumber = 999;
     public const int DefaultNumber = 5;
+    public const int MinOpacityPercent = 1;
+    public const int MaxOpacityPercent = 100;
 
     private int _at = DefaultNumber;
     private bool _buildUp;
@@ -81,7 +83,7 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
     }
 
     /// <summary>Opacity of the glow where the build-up starts.</summary>
-    public int FromPercent { get => _fromPercent; set => Set(ref _fromPercent, Math.Clamp(value, 1, 100)); }
+    public int FromPercent { get => _fromPercent; set => Set(ref _fromPercent, Math.Clamp(value, MinOpacityPercent, MaxOpacityPercent)); }
 
     /// <summary>Opacity at full strength; also the only one without a build-up.</summary>
     public int ToPercent
@@ -89,7 +91,7 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
         get => _toPercent;
         set
         {
-            Set(ref _toPercent, Math.Clamp(value, 1, 100));
+            Set(ref _toPercent, Math.Clamp(value, MinOpacityPercent, MaxOpacityPercent));
             Raise(nameof(IGlowPreviewChoice.GlowIntensity)); // the preview goes by this name
         }
     }

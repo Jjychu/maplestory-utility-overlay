@@ -29,6 +29,7 @@ internal sealed class BossFightsPageView : StackPanel
     {
         ArgumentNullException.ThrowIfNull(settings);
         Margin = new Thickness(4);
+        MaxWidth = 760; // as the other pages: wider, and a row's label and control drift too far apart
         Children.Add(SettingsUi.Title(Title));
         var note = SettingsUi.Note(
             "A boss fight starts when the boss HP bar has been on screen for about half a second. It ends once the bar has been gone for the time below. "
@@ -64,13 +65,10 @@ internal sealed class BossFightSettingsView : StackPanel
             settings.Set(saved);
             changed?.Invoke(saved.EndAfter);
         };
-        var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
-        var label = new TextBlock { Text = "Fight ends after", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-        DockPanel.SetDock(EndAfter, Dock.Right);
-        row.Children.Add(EndAfter);
-        row.Children.Add(label);
-        row.ToolTip = ToolTipText;
-        Children.Add(row);
+        Children.Add(new SettingRow("Fight ends after", new SliderBox(EndAfter))
+        {
+            BorderThickness = new Thickness(0), ToolTip = ToolTipText,
+        });
     }
 
     public const string ToolTipText =

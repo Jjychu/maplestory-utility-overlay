@@ -204,7 +204,7 @@ public sealed class ChargeSettingsView : UserControl
                 Width = PreviewSize, Height = PreviewSize, Child = new ChargeWidget { DataContext = _preview },
             },
         });
-        var reset = new Button { Content = "Reset", Margin = new Thickness(8, 0, 0, 0), ToolTip = "Back to the default digit size" };
+        var reset = new Button { Content = "Reset", Margin = new Thickness(0, 0, 8, 0), ToolTip = "Back to the default digit size" };
         var size = new NumberBox
         {
             Minimum = ChargeSharedSettings.MinDigitSizePercent, Maximum = ChargeSharedSettings.MaxDigitSizePercent,
@@ -220,18 +220,16 @@ public sealed class ChargeSettingsView : UserControl
             _preview.DigitSizePercent = (int)size.Value;
         };
         reset.Click += (_, _) => size.Value = ChargeSharedSettings.DefaultDigitSizePercent;
-        var sizeRow = new StackPanel { Orientation = Orientation.Horizontal };
-        sizeRow.Children.Add(new TextBlock { Text = "Digit size", Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-        sizeRow.Children.Add(size);
-        sizeRow.Children.Add(reset);
-        body.Children.Add(sizeRow);
-
-        var digitsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-        AddChoice(digitsRow, "Digit style", DigitStyle.All, _module.DigitStyleId, id => _module.DigitStyleId = _preview.DigitStyleId = id);
-        body.Children.Add(digitsRow);
+        // Rows as on the Fatal page.
+        body.Children.Add(StyleRow());
+        var sizeLine = new DockPanel();
+        sizeLine.Children.Add(reset); // left of the slider, so the number ends where the other controls do
+        sizeLine.Children.Add(new SliderBox(size));
+        body.Children.Add(new SettingRow("Digit size", sizeLine));
+        sizeLine.HorizontalAlignment = HorizontalAlignment.Stretch;
         if (_context?.Alerts?.CreateColorOptions(_module, _module, [.. DigitColor.Presets.Select(c => c.Hex)]) is UIElement colors)
         {
-            body.Children.Add(new ContentControl { Content = colors, Focusable = false, Margin = new Thickness(0, 10, 0, 0) });
+            body.Children.Add(new SettingRow { Control = new ContentControl { Content = colors, Focusable = false } });
         }
 
         var card = new Border { Child = body };
@@ -239,22 +237,21 @@ public sealed class ChargeSettingsView : UserControl
         _look.Children.Add(card);
     }
 
-    private static void AddChoice(Panel row, string label, System.Collections.IEnumerable items, string selected, Action<string> choose)
+    private SettingRow StyleRow()
     {
-        row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
         var box = new ComboBox
         {
-            Width = 120, Margin = new Thickness(0, 0, 16, 0), ItemsSource = items,
-            DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = selected,
+            Width = 120, ItemsSource = DigitStyle.All,
+            DisplayMemberPath = "Name", SelectedValuePath = "Id", SelectedValue = _module.DigitStyleId,
         };
         box.SelectionChanged += (_, _) =>
         {
             if (box.SelectedValue is string id)
             {
-                choose(id);
+                _module.DigitStyleId = _preview.DigitStyleId = id;
             }
         };
-        row.Children.Add(box);
+        return new SettingRow("Digit style", box);
     }
 
     /// <summary>The icons in a card across the top and the picked one's settings in a card below, as the Skill Notifier's page.</summary>
@@ -490,8 +487,9 @@ public sealed class ChargeSettingsView : UserControl
         System.Windows.Automation.AutomationProperties.SetName(on, "Build up");
         var from = new SettingRow("From count", Number(alert.From, n => alert.From = n)) { IsEnabled = alert.BuildUp };
         var peak = new SettingRow("Full strength at", Number(alert.Peak ?? alert.At, n => alert.Peak = n == alert.At ? null : n)) { IsEnabled = alert.BuildUp };
-        var first = new SettingRow("Opacity at first (%)", Number(alert.FromPercent, n => alert.FromPercent = n)) { IsEnabled = alert.BuildUp };
-        var last = new SettingRow("Opacity at full (%)", Number(alert.ToPercent, n => alert.ToPercent = n));
+        var first = Opacity("Opacity at first", alert.FromPercent, n => alert.FromPercent = n);
+        first.IsEnabled = alert.BuildUp;
+        var last = Opacity("Opacity at full", alert.ToPercent, n => alert.ToPercent = n);
         on.Click += (_, _) => from.IsEnabled = peak.IsEnabled = first.IsEnabled = alert.BuildUp = on.IsChecked == true;
 
         var alertsBox = TabBox("Banner and sound, both on or both off");
@@ -611,6 +609,19 @@ public sealed class ChargeSettingsView : UserControl
 
         return page;
 
+        static SettingRow Opacity(string label, int value, Action<int> set)
+        {
+            var box = new NumberBox
+            {
+                Minimum = ChargeAlert.MinOpacityPercent, Maximum = ChargeAlert.MaxOpacityPercent, SmallChange = 1, Unit = "%",
+                Label = label, Value = value,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(box, label);
+            box.ValueChanged += (_, _) => set((int)Math.Round(box.Value));
+            return new SettingRow(label, new SliderBox(box));
+        }
+
+        // Counts go up to 999 but most are small, so a slider would skip over the ones wanted: these are typed.
         static TextBox Number(int value, Action<int> set)
         {
             var box = new TextBox { Text = $"{value}", Width = 48, MaxLength = 3, TextAlignment = TextAlignment.Center };
