@@ -18,6 +18,7 @@ internal sealed class FightGraphWindow : Window
     private readonly GraphOptions _options;
     private readonly Action<GraphOptions> _save;
     private readonly ISkillLooks _looks;
+    private readonly string _character;
     private readonly FightTableView _table = new();
     private readonly TextBlock _lost = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0) };
     private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -29,13 +30,16 @@ internal sealed class FightGraphWindow : Window
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(FightGraphView.Left, 2, FightGraphView.Right, 0) };
     private readonly ShowPanel _show;
     private FightGraph? _graph;
+    private GraphRows? _rows;
 
     /// <param name="save">Called with the options after each change.</param>
+    /// <param name="character">The active character's id: a fight that doesn't say whose it is opens with its rows.</param>
     /// <param name="colorChoice">Makes the app's colour controls for one colour; null gives none.</param>
     public FightGraphWindow(
-        FightBrowser browser, GraphOptions options, Action<GraphOptions> save, ISkillLooks looks, Func<IGlowColorChoice, IRecentColors, object?>? colorChoice = null)
+        FightBrowser browser, GraphOptions options, Action<GraphOptions> save, ISkillLooks looks, string? character = null, Func<IGlowColorChoice, IRecentColors, object?>? colorChoice = null)
     {
         (_browser, _options, _save, _looks) = (browser, options, save, looks);
+        _character = character ?? "";
         Title = "Damage Graph";
         Width = 1180;
         Height = 760;
@@ -48,6 +52,7 @@ internal sealed class FightGraphWindow : Window
 
         View = new FightGraphView(looks);
         View.Moved += ShowPart;
+        View.RowsChanged += KeepRows;
         _scroll.ValueChanged += (_, _) => View.From = _scroll.Value;
         _older.Click += (_, _) => Step(_browser.Older);
         _newer.Click += (_, _) => Step(_browser.Newer);
@@ -56,14 +61,18 @@ internal sealed class FightGraphWindow : Window
             View.Look(0, double.MaxValue);
             ShowPart();
         };
-        _show = new ShowPanel(options, looks, colorChoice ?? ((_, _) => null), () => Colors, () => Changed(fromPanel: true))
+        _show = new ShowPanel(options, looks, colorChoice ?? ((_, _) => null), () => Colors, () => Changed(fromPanel: true), ResetRows)
         {
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
         };
         _showButton.Click += (_, _) => ShowOptions(_show!.Visibility != Visibility.Visible);
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && _show.Visibility == Visibility.Visible)
+            if (e.Key == Key.Escape && View.CancelDrag())
+            {
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && _show.Visibility == Visibility.Visible)
             {
                 ShowOptions(false);
                 e.Handled = true;
@@ -92,6 +101,7 @@ internal sealed class FightGraphWindow : Window
         {
             _save(_options);
         }
+        ArrangeRows();
         var still = _graph.NoDamage;
         _lost.Text = still.Count == 0
             ? "No stretch of 3 seconds or more without damage."
@@ -110,6 +120,26 @@ internal sealed class FightGraphWindow : Window
         {
             _show.Show(_graph);
         }
+    }
+
+    private string RowsOf => _graph!.Fight.Character ?? _character;
+
+    // What has no place yet gets one for this fight only, until the player changes a row.
+    private void ArrangeRows() => _rows = new GraphRows(
+        _options.Rows.GetValueOrDefault(RowsOf), _graph!.SkillIds.Select(GraphKeys.Skill), _graph.Bars.Select(b => GraphKeys.Buff(b.Id)));
+
+    private void KeepRows()
+    {
+        _options.Rows[RowsOf] = [.. _rows!.All];
+        _save(_options);
+    }
+
+    private void ResetRows()
+    {
+        _options.Rows.Remove(RowsOf);
+        _save(_options);
+        ArrangeRows();
+        Redraw();
     }
 
     private void Step(Func<bool> step)
@@ -134,7 +164,7 @@ internal sealed class FightGraphWindow : Window
 
     private void Redraw()
     {
-        View.Show(_graph!, _options);
+        View.Show(_graph!, _options, _rows!);
         ShowQuick(_graph!);
         _table.Show(_graph!, Colors);
     }
@@ -217,7 +247,7 @@ internal sealed class FightGraphWindow : Window
                 row.Children.Add(new Image { Source = picture, Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0) });
             }
             row.Children.Add(new TextBlock { Text = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
-            var chip = new CheckBox { Content = row, IsChecked = _options.IsShown(key), Margin = new Thickness(0, 0, 6, 4), ToolTip = "Show or hide" };
+            var chip = new CheckBox { Content = row, IsChecked = _options.IsShown(key), Margin = new Thickness(0, 0, 6, 4), ToolTip = skill is null ? "Show or hide" : "Click: show or hide. Drag onto a row or the chart: move its uses there" };
             chip.SetResourceReference(StyleProperty, "Chip");
             AutomationProperties.SetName(chip, skill is null ? text : _looks.Name(skill, graph.Fight));
             chip.Click += (_, _) =>
@@ -229,6 +259,17 @@ internal sealed class FightGraphWindow : Window
             {
                 chip.MouseEnter += (_, _) => View.Highlighted = skill;
                 chip.MouseLeave += (_, _) => View.Highlighted = null;
+                Point? pressed = null;
+                chip.PreviewMouseLeftButtonDown += (_, e) => pressed = e.GetPosition(chip);
+                chip.PreviewMouseMove += (_, e) =>
+                {
+                    if (e.LeftButton == MouseButtonState.Pressed && pressed is { } from && (e.GetPosition(chip) - from).Length > 6 && chip.IsChecked == true)
+                    {
+                        pressed = null;
+                        View.Take(key); // takes the mouse from the button, so it isn't clicked
+                        e.Handled = true;
+                    }
+                };
             }
             _quick.Children.Add(chip);
         }

@@ -29,6 +29,11 @@ internal static class GraphKeys
         _ => UnknownBurst,
     };
 
+    public static bool IsSkill(string key) => key.StartsWith(SkillPrefix, StringComparison.Ordinal);
+
+    /// <summary>The id a skill's, a buff's or the bind's key was made from.</summary>
+    public static string? IdOf(string key) => key == Bind ? null : key[(key.IndexOf(':') + 1)..];
+
     public static bool IsBuff(string key) => key.StartsWith(BuffPrefix, StringComparison.Ordinal);
 
     /// <summary>The bind's and the buffs' shading and the total start hidden: the chart stays calm, and the bars show the times anyway.</summary>
@@ -42,6 +47,7 @@ public sealed class GraphOptions
     private Dictionary<string, string> _colors = [];
     private Dictionary<string, int> _skillColors = [];
     private List<string> _recentColors = [];
+    private Dictionary<string, List<GraphRow>> _rows = [];
 
     /// <summary>The boss's HP in a graph of its own under the damage instead of over it.</summary>
     public bool SeparateBossHp { get; set; }
@@ -72,6 +78,9 @@ public sealed class GraphOptions
 
     /// <summary>The colours last picked in the colour picker, newest first.</summary>
     public List<string> RecentColors { get => _recentColors; set => _recentColors = value ?? []; }
+
+    /// <summary>The rows as the player arranged them, by the character's id; a character without any has the usual ones.</summary>
+    public Dictionary<string, List<GraphRow>> Rows { get => _rows; set => _rows = value ?? []; }
 
     internal bool IsShown(string key) => Shown.TryGetValue(key, out var shown) ? shown : GraphKeys.ShownAtFirst(key);
 

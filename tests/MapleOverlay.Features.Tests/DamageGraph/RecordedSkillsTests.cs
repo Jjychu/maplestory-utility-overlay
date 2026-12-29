@@ -34,6 +34,27 @@ public class RecordedSkillsTests
         return module;
     }
 
+    [Fact]
+    public void A_fight_says_whose_it_is_by_the_apps_own_id()
+    {
+        Assert.Null(Fight().Character);
+
+        var characters = new Characters();
+        _context.Character = characters;
+        var module = NewModule();
+        characters.Select("two");
+        module.Start();
+        _bus.Publish(new BossFightStarted(_clock.Now));
+        _bus.Publish(new BossHpRead(100, _clock.Now));
+        _clock.AdvanceSeconds(20);
+        _bus.Publish(new BossHpRead(50, _clock.Now));
+        _bus.Publish(new BossFightEnded(_clock.Now));
+        _dispatcher.RunPending();
+        module.Stop();
+
+        Assert.Equal("two", _store.Saved[^1].Character);
+    }
+
     /// <summary>Records a boss fight in which <paramref name="events"/> happen, one a second, and returns what was saved.</summary>
     private SavedFight Fight(params Func<TimeSpan, IOverlayEvent>[] events)
     {

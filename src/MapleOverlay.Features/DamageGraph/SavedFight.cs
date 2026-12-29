@@ -82,6 +82,10 @@ public sealed record SavedFight
     /// </summary>
     public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>The app's own id of the character that was active when the fight ended, so its graph opens as arranged for that character.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Character { get; init; }
+
     /// <summary>The fight in a line, for the settings page (in the PC's own time).</summary>
     public string Describe()
     {

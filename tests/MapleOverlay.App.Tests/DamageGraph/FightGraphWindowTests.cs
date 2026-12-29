@@ -35,7 +35,29 @@ public class FightGraphWindowTests
             All<Button>(w).Single(b => Name(b) == "Colour of Boss HP").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         }),
         ["9-one-skill-stands-out"] = (InventedFights.BusyBurst, new(), w => w.View.Highlighted = "skill-notifier-1"),
+        ["10-rows-moved"] = (InventedFights.ThreePhases, new() { Rows = { [""] = MovedRows() } }, null),
+        ["13-dots-with-counts"] = (InventedFights.BusyBurst, new() { Rows = { [""] =
+        [
+            new() { Items = ["skill:skill-notifier-1"], Place = RowPlace.Over, At = 0.9, Height = 30, Dots = true },
+            new() { Items = ["skill:skill-notifier-2"], Height = 30, Dots = true },
+            new() { Items = ["skill:charge-3"], Height = 30, Dots = true },
+        ] } }, null),
+        ["11-pointing-at-a-row"] = (InventedFights.ThreePhases, new(), w => w.View.PointerMoved(Middle(w, 0, 300), pressed: false)),
+        ["12-dragging-a-skill"] = (InventedFights.BusyBurst, new(), w =>
+        {
+            w.View.Take("skill:skill-notifier-1");
+            w.View.PointerMoved(new Point(420, w.View.ChartArea.Top + 330), pressed: true);
+        }),
     };
+
+    internal static List<GraphRow> MovedRows() =>
+    [
+        new() { Items = ["skill:skill-notifier-1"], Place = RowPlace.Over, At = 0.86, Height = 26, Dots = true },
+        new() { Items = ["skill:charge-3", "skill:skill-notifier-2"], Place = RowPlace.Above, Height = 22, Dots = true },
+        new() { Items = ["skill:skill-notifier-4", "skill:skill-notifier-33"] },
+        new() { Items = ["bind"], Height = 14 },
+        new() { Items = ["buff:fatal", "buff:charge-1", "buff:summon-janus"], Height = 30 },
+    ];
 
     [Theory]
     [MemberData(nameof(Pictures))]
@@ -127,6 +149,108 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void Dragging_moves_combines_and_resizes_rows_and_keeps_them_for_the_character() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var saves = 0;
+        var fight = InventedFights.ThreePhases() with { Character = "character-2" };
+        var window = Open(new Store { ["a"] = fight }, options, _ => saves++);
+        Arrange(window);
+        (var view, saves) = (window.View, 0);
+        var (skills, bind) = (view.LaidRows[0], view.LaidRows[1]);
+        Assert.True(skills.Row.IsSkills);
+
+        // One skill, pulled off the bar over the chart, onto the chart.
+        view.Take(skills.Items[0]);
+        view.PointerMoved(new Point(400, view.ChartArea.Top + (view.ChartArea.Height / 2)), pressed: true);
+        view.Release();
+        var over = Assert.Single(view.LaidRows, r => r.Row.Place == RowPlace.Over);
+        Assert.Equal([skills.Items[0]], over.Items);
+        Assert.Equal(view.ChartArea.Top + (view.ChartArea.Height / 2), over.Area.Top + (over.Area.Height / 2), 3);
+
+        // The bind by its grip above the chart, then onto a buff.
+        Drag(view, Grip(view, bind.Row), new Point(8, 5));
+        Assert.Equal(RowPlace.Above, bind.Row.Place);
+        var buff = view.LaidRows.First(r => !r.Row.IsSkills && r.Row != bind.Row);
+        Drag(view, Grip(view, bind.Row), new Point(8, buff.Area.Top + (buff.Area.Height / 2)));
+        Assert.Equal([buff.Items[0], "bind"], buff.Row.Items);
+
+        // Its lower edge.
+        var laid = view.LaidRows.Single(r => r.Row == buff.Row);
+        var height = buff.Row.Height;
+        Drag(view, new Point(300, laid.Area.Bottom - 1), new Point(300, laid.Area.Bottom + 14));
+        Assert.Equal(height + 15, buff.Row.Height, 6);
+
+        // The button beside a row of skills.
+        var row = view.LaidRows.Single(r => r.Row == skills.Row);
+        Assert.False(view.Press(new Point(row.Area.Right + 20, row.Area.Top + (row.Area.Height / 2))));
+        Assert.True(skills.Row.Dots);
+
+        Assert.Equal(5, saves);
+        Assert.Equal(view.LaidRows.Select(r => r.Row).ToHashSet(), options.Rows["character-2"].ToHashSet());
+
+        window.ShowOptions(true);
+        Button(window, "Reset rows").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Empty(options.Rows);
+        Assert.All(view.LaidRows, r => Assert.Equal(RowPlace.Below, r.Row.Place));
+        window.Close();
+    });
+
+    [Fact]
+    public void A_drag_that_is_cancelled_or_goes_nowhere_changes_nothing() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
+        Arrange(window);
+        var view = window.View;
+        var skills = view.LaidRows[0];
+
+        view.Press(Grip(view, skills.Row));
+        view.PointerMoved(new Point(8, view.ChartArea.Top + 100), pressed: true);
+        Assert.True(view.CancelDrag());
+        view.Release();
+        Drag(view, Grip(view, skills.Row), new Point(8, -20)); // outside
+        Drag(view, Grip(view, skills.Row), Grip(view, view.LaidRows[1].Row)); // skills and bars don't mix: it goes beside
+
+        Assert.True(options.Rows[""].Count == view.LaidRows.Count);
+        Assert.Equal(RowPlace.Below, skills.Row.Place);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_chart_keeps_a_height_of_its_own_however_high_the_rows() => StaThread.Run(() =>
+    {
+        var rows = MovedRows();
+        rows.ForEach(r => (r.Height, r.Place) = (GraphRows.MaxHeight, r.Place == RowPlace.Over ? RowPlace.Below : r.Place));
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new() { TableOpen = true, Rows = { [""] = rows } }, _ => { });
+        Arrange(window);
+
+        Assert.True(window.View.ChartArea.Height >= 160);
+        Assert.All(window.View.LaidRows, r => Assert.True(r.Area.Bottom <= window.View.ActualHeight));
+        window.Close();
+    });
+
+    private static void Drag(FightGraphView view, Point from, Point to)
+    {
+        view.PointerMoved(from, pressed: false);
+        view.Press(from);
+        view.PointerMoved(to, pressed: true);
+        view.Release();
+    }
+
+    private static Point Grip(FightGraphView view, GraphRow row)
+    {
+        var area = view.LaidRows.Single(r => r.Row == row).Area;
+        return new Point(8, area.Top + (area.Height / 2));
+    }
+
+    private static Point Middle(FightGraphWindow window, int row, double x)
+    {
+        var area = window.View.LaidRows[row].Area;
+        return new Point(x, area.Top + (area.Height / 2));
+    }
+
+    [Fact]
     public void A_run_without_a_boss_offers_nothing_about_hp() => StaThread.Run(() =>
     {
         var run = InventedFights.OnePhase() with { Kind = FightKind.Run, BossHp = [] };
@@ -156,7 +280,7 @@ public class FightGraphWindowTests
         }
         var browser = new FightBrowser(store);
         Assert.True(browser.Newest());
-        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images), (choice, recent) =>
+        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images), colorChoice: (choice, recent) =>
         {
             colorChoice?.Invoke(choice);
             return new MapleOverlay.App.Alerts.ColorOptionsView(choice, recent);

@@ -7,11 +7,12 @@ using System.Windows.Media;
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>
-/// Draws a fight: the damage and the boss's HP over time with the bursts shaded, under it one thin row with a line for each
-/// skill use, and the bars of the bind and the buffs. The chart takes all the height the rows leave. It opens on the whole
-/// fight; the mouse wheel zooms in on the moment pointed at and dragging moves along. Pointing at it reads that moment.
+/// Draws a fight: the damage and the boss's HP over time with the bursts shaded, and rows with the skill uses and the bars of
+/// the bind and the buffs, which the player can move (<see cref="GraphRows"/>). The chart takes all the height the rows
+/// leave. It opens on the whole fight; the mouse wheel zooms in on the moment pointed at and dragging moves along. Pointing
+/// at it reads that moment.
 /// </summary>
-internal sealed class FightGraphView : FrameworkElement
+internal sealed partial class FightGraphView : FrameworkElement
 {
     /// <summary>The fewest seconds shown at once.</summary>
     public const double MinShown = 10;
@@ -19,7 +20,7 @@ internal sealed class FightGraphView : FrameworkElement
     /// <summary>The room beside the chart, for the scales and the names of the rows.</summary>
     public const double Left = 54, Right = 92;
 
-    private const double Top = 22, HpSpace = 12, SkillSpace = 4, SkillHeight = 18, TimeHeight = 22, BarHeight = 18, MinPlot = 160;
+    private const double Top = 22, HpSpace = 12, RowSpace = 6, TimeHeight = 22, MinPlot = 160;
     private const double ZoomStep = 1.25;
 
     /// <summary>Follows the theme, so that a change of it draws the graph again.</summary>
@@ -34,7 +35,7 @@ internal sealed class FightGraphView : FrameworkElement
     private double _from;
     private double _shown = MinShown;
     private Point? _pointed;
-    private (double X, double From)? _drag;
+    private Frame _frame = new(default, [], 0, 0);
 
     public FightGraphView(ISkillLooks looks)
     {
@@ -88,31 +89,24 @@ internal sealed class FightGraphView : FrameworkElement
 
     private bool ShowsTotal => _options.IsShown(GraphKeys.Total);
 
-    private double RowsHeight => SkillSpace + (_graph?.Uses.Count > 0 ? SkillHeight : 0) + TimeHeight + ((_graph?.Bars.Count ?? 0) * BarHeight) + 4;
-
-    /// <summary>The height of the damage and HP graphs together.</summary>
-    private double PlotHeight => Math.Max(MinPlot, ActualHeight - Top - RowsHeight);
-
     private double PlotWidth => Math.Max(1, ActualWidth - Left - Right);
 
-    private Rect DamagePlot => new(Left, Top, PlotWidth, Separate ? Math.Round((PlotHeight - HpSpace) * 0.72) : PlotHeight);
+    private Rect DamagePlot => _frame.Plot with { Height = Separate ? Math.Round((_frame.Plot.Height - HpSpace) * 0.72) : _frame.Plot.Height };
 
-    private Rect HpPlot => Separate ? new(Left, DamagePlot.Bottom + HpSpace, PlotWidth, Top + PlotHeight - DamagePlot.Bottom - HpSpace) : DamagePlot;
+    private Rect HpPlot => Separate
+        ? new(Left, DamagePlot.Bottom + HpSpace, _frame.Plot.Width, _frame.Plot.Bottom - DamagePlot.Bottom - HpSpace) : _frame.Plot;
 
-    private Rect SkillRow => new(Left, Top + PlotHeight + SkillSpace, PlotWidth, _graph?.Uses.Count > 0 ? SkillHeight : 0);
-
-    private double BarsTop => SkillRow.Bottom + TimeHeight;
-
-    public void Show(FightGraph graph, GraphOptions options)
+    public void Show(FightGraph graph, GraphOptions options, GraphRows rows)
     {
+        EndDrag();
         if (!ReferenceEquals(graph, _graph))
         {
             _pointed = null;
             (_from, _shown) = (0, Math.Max(1, graph.Fight.Seconds));
         }
-        (_graph, _options) = (graph, options);
+        (_graph, _options, _rows) = (graph, options, rows);
         InvalidateMeasure();
-        InvalidateVisual();
+        LayAgain();
     }
 
     /// <summary>Shows a part of the fight, as much of it as there is.</summary>
@@ -156,17 +150,7 @@ internal sealed class FightGraphView : FrameworkElement
         e.Handled = true;
     }
 
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        var at = e.GetPosition(this);
-        if (_drag is { } drag && e.LeftButton == MouseButtonState.Pressed)
-        {
-            From = drag.From - ((at.X - drag.X) * _shown / PlotWidth);
-            Moved?.Invoke();
-        }
-        _pointed = at;
-        DrawPointer();
-    }
+    protected override void OnMouseMove(MouseEventArgs e) => PointerMoved(e.GetPosition(this), e.LeftButton == MouseButtonState.Pressed);
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
@@ -176,15 +160,19 @@ internal sealed class FightGraphView : FrameworkElement
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        if (MaxFrom > 0 && CaptureMouse())
+        if (Press(e.GetPosition(this)))
         {
-            _drag = (e.GetPosition(this).X, From);
+            CaptureMouse();
         }
     }
 
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => ReleaseMouseCapture();
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        Release();
+        ReleaseMouseCapture();
+    }
 
-    protected override void OnLostMouseCapture(MouseEventArgs e) => _drag = null;
+    protected override void OnLostMouseCapture(MouseEventArgs e) => EndDrag();
 
     protected override void OnRender(DrawingContext drawingContext)
     {
@@ -194,6 +182,7 @@ internal sealed class FightGraphView : FrameworkElement
         {
             return;
         }
+        _frame = Lay();
         var colors = GraphColors.For(_options, Ink);
         var muted = Resource("Theme.Muted", Brushes.Gray);
         var grid = new Pen(Resource("Theme.Line", Brushes.DimGray), 1);
@@ -212,6 +201,7 @@ internal sealed class FightGraphView : FrameworkElement
         TimeScale(dc, muted);
         Gaps(dc, graph, muted);
         Phases(dc, graph, muted);
+        BacksOfRowsOver(dc);
 
         dc.PushClip(new RectangleGeometry(Rect.Inflate(DamagePlot, 0, 2)));
         if (ShowsTotal)
@@ -260,8 +250,10 @@ internal sealed class FightGraphView : FrameworkElement
             dc.DrawText(none, new Point(DamagePlot.Left + ((DamagePlot.Width - none.Width) / 2), DamagePlot.Top + 40));
         }
 
-        Skills(dc, graph, colors, grid, muted);
-        Bars(dc, graph, colors, grid, muted);
+        foreach (var row in _frame.Rows)
+        {
+            Row(dc, graph, row, colors, grid, muted);
+        }
         DrawPointer();
     }
 
@@ -302,14 +294,14 @@ internal sealed class FightGraphView : FrameworkElement
         return to > from ? new Span(from, to) : null;
     }
 
-    /// <summary>The shaded times, from the top of the chart down through the row of skill uses.</summary>
+    /// <summary>The shaded times, from the first row above the chart down through the skills right under it.</summary>
     private void Shades(DrawingContext dc, FightGraph graph, GraphColors colors)
     {
         void Shade(Span time, Brush fill)
         {
             if (Visible(time) is { } x)
             {
-                dc.DrawRectangle(fill, null, new Rect(x.From, Top, x.Seconds, SkillRow.Bottom - Top));
+                dc.DrawRectangle(fill, null, new Rect(x.From, Top, x.Seconds, _frame.TimeTop - Top));
             }
         }
         foreach (var bar in graph.Bars.Where(b => _options.IsShown(GraphKeys.Buff(b.Id))))
@@ -362,7 +354,7 @@ internal sealed class FightGraphView : FrameworkElement
         for (var at = Math.Ceiling(_from / step) * step; at <= _from + _shown + 0.001; at += step)
         {
             var text = Text(GraphText.Time(at), 11, ink);
-            dc.DrawText(text, new Point(XOf(at) - (text.Width / 2), SkillRow.Bottom + 4));
+            dc.DrawText(text, new Point(XOf(at) - (text.Width / 2), _frame.TimeTop + 4));
         }
     }
 
@@ -376,10 +368,10 @@ internal sealed class FightGraphView : FrameworkElement
             {
                 continue;
             }
-            dc.DrawLine(line, new Point(x, Top), new Point(x, SkillRow.Bottom));
+            dc.DrawLine(line, new Point(x, _frame.Plot.Top), new Point(x, _frame.TimeTop));
             var text = Text($"Phase {i + 1}", 12, Ink, FontWeights.SemiBold);
             var fits = x + 5 + text.Width <= Left + PlotWidth;
-            dc.DrawText(text, new Point(fits ? x + 5 : x - 5 - text.Width, Top + 2));
+            dc.DrawText(text, new Point(fits ? x + 5 : x - 5 - text.Width, _frame.Plot.Top + 2));
         }
     }
 
@@ -447,59 +439,15 @@ internal sealed class FightGraphView : FrameworkElement
         dc.DrawGeometry(null, pen, line);
     }
 
-    /// <summary>One thin line for each use, all skills in one row.</summary>
-    private void Skills(DrawingContext dc, FightGraph graph, GraphColors colors, Pen grid, Brush ink)
-    {
-        var row = SkillRow;
-        if (row.Height <= 0)
-        {
-            return;
-        }
-        dc.DrawLine(grid, new Point(row.Left, Math.Round(row.Bottom) + 0.5), new Point(row.Right, Math.Round(row.Bottom) + 0.5));
-        var name = Text("Skills", 11, ink);
-        dc.DrawText(name, new Point(row.Right + 6, row.Top + ((row.Height - name.Height) / 2)));
-        foreach (var use in graph.Uses.Where(u => _options.IsShown(GraphKeys.Skill(u.Id))))
-        {
-            var x = XOf(use.Seconds);
-            if (x < row.Left - 1 || x > row.Right + 1)
-            {
-                continue;
-            }
-            var faded = _highlighted is not null && _highlighted != use.Id;
-            var width = _highlighted == use.Id ? 3 : 2;
-            dc.DrawRectangle(colors.Brush(GraphKeys.Skill(use.Id), faded ? 0.2 : 1), null, new Rect(x - (width / 2d), row.Top, width, row.Height - 1));
-        }
-    }
-
-    private void Bars(DrawingContext dc, FightGraph graph, GraphColors colors, Pen grid, Brush ink)
-    {
-        for (var i = 0; i < graph.Bars.Count; i++)
-        {
-            var row = graph.Bars[i];
-            var middle = Math.Round(BarsTop + ((i + 0.5) * BarHeight));
-            if (_looks.Picture(row.Id) is { } picture)
-            {
-                SkillPicture.Draw(dc, new Rect(Left - 22, middle - 8, 16, 16), picture);
-            }
-            var name = Text(_looks.Name(row.Id, graph.Fight), 11, ink);
-            (name.MaxTextWidth, name.MaxLineCount, name.Trimming) = (Right - 8, 1, TextTrimming.CharacterEllipsis);
-            dc.DrawText(name, new Point(Left + PlotWidth + 6, middle - (name.Height / 2)));
-            dc.DrawLine(grid, new Point(Left, middle + 0.5), new Point(Left + PlotWidth, middle + 0.5));
-            foreach (var bar in row.Bars)
-            {
-                if (Visible(bar) is { } shown)
-                {
-                    dc.DrawRoundedRectangle(colors.Brush(GraphKeys.Buff(row.Id)), null, new Rect(shown.From, middle - 3, Math.Max(2, shown.Seconds), 7), 2, 2);
-                }
-            }
-        }
-    }
-
     /// <summary>The line at the moment pointed at and what was read then, in a drawing of its own so the graph isn't drawn again.</summary>
     private void DrawPointer()
     {
         using var dc = _pointer.RenderOpen();
-        if (_graph is not { } graph || _pointed is not { } pointed || pointed.X < Left || pointed.X > Left + PlotWidth)
+        if (_graph is not { } graph || _pointed is not { } pointed)
+        {
+            return;
+        }
+        if (DrawHandles(dc, graph, pointed) || pointed.X < Left || pointed.X > Left + PlotWidth)
         {
             return;
         }
@@ -510,7 +458,7 @@ internal sealed class FightGraphView : FrameworkElement
         }
         // Uses a few pixels away count as pointed at.
         var moment = graph.At(seconds, Math.Max(0.3, 6 / PlotWidth * _shown));
-        dc.DrawLine(new Pen(Ink, 1), new Point(pointed.X, Top), new Point(pointed.X, BarsTop + (graph.Bars.Count * BarHeight)));
+        dc.DrawLine(new Pen(Ink, 1), new Point(pointed.X, Top), new Point(pointed.X, _frame.Bottom));
 
         var lines = new List<(string Text, string? Id)>
         {

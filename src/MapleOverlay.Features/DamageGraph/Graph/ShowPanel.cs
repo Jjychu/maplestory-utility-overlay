@@ -16,7 +16,7 @@ internal sealed class ShowPanel : Border
     private readonly GraphOptions _options;
     private readonly ISkillLooks _looks;
     private readonly Func<IGlowColorChoice, IRecentColors, object?> _colorChoice;
-    private readonly Action _changed;
+    private readonly Action _changed, _resetRows;
     private readonly StackPanel _rows = new();
     private readonly Recent _recent;
     private FightGraph? _graph;
@@ -27,9 +27,10 @@ internal sealed class ShowPanel : Border
     /// <param name="colorChoice">Makes the app's colour controls; null where there are none.</param>
     /// <param name="colors">The colours as they are now.</param>
     /// <param name="changed">Called after each change of the options.</param>
-    public ShowPanel(GraphOptions options, ISkillLooks looks, Func<IGlowColorChoice, IRecentColors, object?> colorChoice, Func<GraphColors> colors, Action changed)
+    /// <param name="resetRows">Puts this character's rows back as they were at first.</param>
+    public ShowPanel(GraphOptions options, ISkillLooks looks, Func<IGlowColorChoice, IRecentColors, object?> colorChoice, Func<GraphColors> colors, Action changed, Action resetRows)
     {
-        (_options, _looks, _colorChoice, _colors, _changed) = (options, looks, colorChoice, colors, changed);
+        (_options, _looks, _colorChoice, _colors, _changed, _resetRows) = (options, looks, colorChoice, colors, changed, resetRows);
         _recent = new Recent(options, changed);
         Width = 300;
         Padding = new Thickness(14, 10, 6, 10);
@@ -92,7 +93,9 @@ internal sealed class ShowPanel : Border
             _changed();
             Show(graph);
         };
-        _rows.Children.Add(reset);
+        var rows = new Button { Content = "Reset rows", ToolTip = "Puts this character's rows back as they were at first", Margin = new Thickness(8, 12, 0, 0) };
+        rows.Click += (_, _) => _resetRows();
+        _rows.Children.Add(new WrapPanel { Children = { reset, rows } });
 
         string NameOf(string? id) => _looks.Name(id, graph.Fight);
     }

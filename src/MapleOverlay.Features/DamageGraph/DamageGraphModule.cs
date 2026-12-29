@@ -101,7 +101,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         {
             return;
         }
-        var recorder = _recorder = new FightRecorder(context.Clock, Save, _uses.Counts, _uses.NameOf);
+        var recorder = _recorder = new FightRecorder(context.Clock, fight => Save(fight with { Character = _characterId }), _uses.Counts, _uses.NameOf);
         // DetectionPaused doesn't end a fight: a pause is a gap in the readings.
         _running.Add(context.Events.Subscribe<BossFightStarted>(recorder.On));
         _running.Add(context.Events.Subscribe<BossFightEnded>(recorder.On));
@@ -153,7 +153,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         var settings = _context?.Settings;
         _window = new FightGraphWindow(
             browser, settings?.Get<DamageGraphSettings>().Graph ?? new GraphOptions(), SaveOptions, new SkillLooks(_context?.TemplateImages, _uses.Find),
-            (choice, recent) => _context?.Alerts.CreateColorOptions(choice, recent, PresetColors));
+            _characterId, (choice, recent) => _context?.Alerts.CreateColorOptions(choice, recent, PresetColors));
         _window.Closed += (sender, _) => _window = ReferenceEquals(sender, _window) ? null : _window;
         _window.Show();
         _window.Activate();

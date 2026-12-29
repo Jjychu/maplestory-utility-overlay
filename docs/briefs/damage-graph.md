@@ -1,6 +1,6 @@
 # Post-fight damage graph
 
-Step 1 is built ([build notes](damage-graph-build.md)); step 2 is designed below; its part "What gets recorded" and the new graph window (A1) are built (2026-12-29). Written 2026-12-28 from a design thread with the maintainer. Reading the game's Battle Analysis (BA) total was tested first with a throwaway script outside the repo, and passed (see "What was tested").
+Step 1 is built ([build notes](damage-graph-build.md)); step 2 is designed below; its part "What gets recorded" and the new graph window with movable rows (A1, A2) are built (2026-12-29). Written 2026-12-28 from a design thread with the maintainer. Reading the game's Battle Analysis (BA) total was tested first with a throwaway script outside the repo, and passed (see "What was tested").
 
 - **Goal:** after a boss fight, show what happened in it: the player's own damage per second and the boss's HP % over time, with the burst, mini burst and bind windows shaded and a mark where each watched skill was used. It answers "where did my damage come from, and what did I waste" without a video.
 - **Approach:**
@@ -48,9 +48,9 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - It opens on the whole fight. The mouse wheel zooms at the pointer, dragging moves along.
 - **"Damage by burst"** is folded under the chart, with damage while the boss was bound. Stretches of 3 s or more without damage are striped in the chart and added up under the table. What wasn't read is never one.
 
-**A2. Movable rows**
-- Drag a row by its grip: above, below or **over** the chart. Drop a row or one skill on another row to combine them; drop a skill between rows to give it its own.
-- Drag a row's lower edge to resize it, up to a maximum. Each row of skills shows **lines or dots**. A dot grows when the same skill is used several times within about 1.5 s, with the count in it, to about twice the size.
+**A2. Movable rows** *(built 2026-12-29)*
+- Drag a row by its grip: above, below or **over** the chart. Drop a row or one skill on another row to combine them; drop a skill between rows to give it its own. One skill is dragged by its button on top; one skill or buff can also be pulled up or down out of a shared row by its line, dot or bar.
+- Drag a row's lower edge (under the chart also its upper edge) to resize it, up to a maximum. Each row of skills shows **lines or dots**. A dot grows when the same skill is used several times within about 1.5 s, with the count in it, to about twice the size.
 - Grips and buttons only show while pointing at a row. "Reset rows" puts all back.
 - Bind and buff bars move, resize and combine with each other the same way, but not with skills.
 - Remembered for each character, so new fights save the app's own number for the character (never the name). A skill with no place yet joins the first row of skills. A row whose skills weren't used in a fight is hidden for that fight.
