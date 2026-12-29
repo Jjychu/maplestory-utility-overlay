@@ -29,6 +29,9 @@ internal sealed class FightList : ScrollViewer
         Next(browser, read, new Queue<string>(browser.Names));
     }
 
+    /// <summary>What was put in the card, if the list is only a part of it.</summary>
+    public FrameworkElement? Whole { get; set; }
+
     internal static string Day(DateTime day, DateTime today) => (today - day).Days switch
     {
         0 => "Today",
@@ -49,7 +52,7 @@ internal sealed class FightList : ScrollViewer
         }
         Dispatcher.InvokeAsync(() =>
         {
-            if (Parent is not null) // closed: the rest isn't read
+            if ((Whole ?? this).Parent is not null) // closed: the rest isn't read
             {
                 var name = names.Peek();
                 read[name] = browser.Read(name) is { } fight ? FightLine.Of(fight) : null;
@@ -94,10 +97,10 @@ internal sealed class FightList : ScrollViewer
 }
 
 /// <summary>A saved fight as one line of the list.</summary>
-internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp, string? Title = null)
+internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null)
 {
     public static FightLine Of(SavedFight fight) => new(
         fight.StartedUtc.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss fight" : "Dummy"), GraphText.Time(fight.Seconds),
         fight.Damage.Count > 0 ? GraphText.Damage(fight.Damage[^1].Damage) : "not read",
-        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title);
+        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group);
 }

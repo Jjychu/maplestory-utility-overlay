@@ -16,6 +16,7 @@ public class SavedFightsWindowTests
 {
     private readonly Store _store = new();
     private readonly List<string> _opened = [], _edited = [];
+    private GraphPlace _place;
     private bool _yes = true;
 
     public SavedFightsWindowTests()
@@ -113,6 +114,65 @@ public class SavedFightsWindowTests
     });
 
     [Fact]
+    public void Groups_come_first_and_fold_and_are_gone_with_their_last_fight() => StaThread.Run(() =>
+    {
+        _store.Fights["2"] = _store.Fights["2"]! with { Group = "Training" };
+        var window = Open();
+        Assert.Equal("Group Training, 1 fight", Name(Heads(window)[0]));
+        Assert.Equal(Visibility.Collapsed, ((StackPanel)Rows(window)[0].Parent).Visibility); // folded at first
+
+        window.MoveTo(["4", "3"], "Bosses");
+        window.MoveTo(["5"], "bosses"); // the same one
+        Assert.Equal(["Group Bosses, 3 fights", "Group Training, 1 fight"], Heads(window).Select(Name));
+        Assert.Equal("Bosses", _store.Fights["5"]!.Group);
+        Assert.Equal(Visibility.Visible, ((StackPanel)Rows(window)[0].Parent).Visibility);
+        Render(window, "42-groups");
+
+        Choose(window.MenuOfGroup("Training"), "Remove group, keep its fights");
+        Assert.Null(_store.Fights["2"]!.Group);
+        Assert.Single(Heads(window));
+        Assert.Equal(4, Rows(window).Count);
+
+        Choose(window.GroupMenu(["4"]), "New group");
+        All<TextBox>(window).Single(b => Name(b) == "Name of the group").Text = " First clears ";
+        Press(Button(window, "Create"));
+        Assert.Equal("First clears", _store.Fights["4"]!.Group);
+        Assert.Equal(2, Heads(window).Count);
+        window.Close();
+    });
+
+    [Fact]
+    public void Several_fights_are_picked_with_ctrl_and_shift_and_opened_together() => StaThread.Run(() =>
+    {
+        var window = Open();
+        window.Clicked("4", System.Windows.Input.ModifierKeys.None);
+        window.Clicked("2", System.Windows.Input.ModifierKeys.Shift);
+        Assert.Equal(["4", "3", "2"], window.AllPicked);
+        window.Clicked("3", System.Windows.Input.ModifierKeys.Control);
+        Assert.Equal(["4", "2"], window.AllPicked);
+        window.Clicked("5", System.Windows.Input.ModifierKeys.Control);
+        Assert.Equal(["4", "2", "5"], window.AllPicked);
+        Render(window, "43-several-picked");
+
+        Press(Button(window, "Open in one window"));
+        Assert.Equal((GraphPlace.OneWindow, 3), (_place, _opened.Count));
+        Choose(window.MenuOf("4"), "Open in own windows");
+        Assert.Equal((GraphPlace.OwnWindows, 6), (_place, _opened.Count));
+
+        Press(Button(window, "Delete fights"));
+        Wait();
+        Assert.Equal(["1", "3"], _store.Fights.Keys.Order());
+        Assert.Equal("3", window.Picked);
+        Assert.Equal(["4", "2", "5"], _edited);
+        window.Close();
+    });
+
+    private static void Choose(IEnumerable<Control> menu, string text) =>
+        menu.OfType<MenuItem>().Single(i => (i.Header as TextBlock)?.Text == text).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+    private static List<Button> Heads(DependencyObject from) => [.. All<Button>(from).Where(b => Name(b).StartsWith("Group ", StringComparison.Ordinal))];
+
+    [Fact]
     public void The_picture_is_a_small_jpeg_no_wider_than_1280() => StaThread.Run(() =>
     {
         var file = FightPicture.Encode(new TemplateImageData(2560, 1440, new byte[2560 * 1440 * 4]));
@@ -124,7 +184,11 @@ public class SavedFightsWindowTests
 
     private SavedFightsWindow Open()
     {
-        var window = new SavedFightsWindow(_store, _opened.Add, _edited.Add, (_, _, _) => _yes);
+        var window = new SavedFightsWindow(_store, (names, place) =>
+        {
+            _opened.AddRange(names);
+            _place = place;
+        }, _edited.Add, (_, _, _) => _yes);
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         Wait();
@@ -212,6 +276,8 @@ public class SavedFightsWindowTests
         public byte[]? Picture(string name) => Pictures.GetValueOrDefault(name);
 
         public void Rename(string name, string? title) => Fights[name] = Fights[name]! with { Title = title };
+
+        public void SetGroup(string name, string? group) => Fights[name] = Fights[name]! with { Group = group };
 
         public void Delete(string name)
         {

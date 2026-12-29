@@ -206,6 +206,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             return;
         }
         _frame = Lay();
+        _options.FindSharedLines(_rows.All);
         var colors = GraphColors.For(_options, Ink);
         var muted = Resource("Theme.Muted", Brushes.Gray);
         var grid = new Pen(Resource("Theme.Line", Brushes.DimGray), 1);
@@ -651,6 +652,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             .Select(g => (_looks.Name(g.Key, graph.Fight) + (g.Count() > 1 ? $"  ×{g.Count()}" : ""), (string?)g.Key)));
 
         const double Height = 19;
+        _options.FindSharedLines(_rows.All);
         var colors = GraphColors.For(_options, Ink);
         var texts = lines.Select((l, i) => Text(l.Text, 12, Ink, i == 0 ? FontWeights.SemiBold : FontWeights.Normal)).ToList();
         var size = new Size(texts.Select((t, i) => t.Width + (lines[i].Id is null ? 0 : 28)).Max() + 18, (lines.Count * Height) + 12);

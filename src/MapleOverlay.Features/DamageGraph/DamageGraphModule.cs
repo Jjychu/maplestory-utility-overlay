@@ -36,7 +36,6 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     private SavedFight? _last;
     private bool _lastKnown;
     private bool _saveFailed;
-    private FightGraphWindow? _window;
 
     public DamageGraphModule()
         : this(new FightFileStore(FightFileStore.DefaultFolder), () => new DispatcherFightTicker(TickInterval))
@@ -157,26 +156,6 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     public object? CreateWidget() => null;
 
     public object? CreateSettingsView() => new DamageGraphSettingsView(this, _context);
-
-    /// <summary>Opens the graph window at the newest saved fight, in place of one already open. Only ever called by the player.</summary>
-    public void OpenGraph() => OpenGraph(null);
-
-    private void OpenGraph(string? name)
-    {
-        var browser = new FightBrowser(_store);
-        if (!(name is null ? browser.Newest() : browser.Go(name)))
-        {
-            return;
-        }
-        _window?.Close();
-        var settings = _context?.Settings;
-        _window = new FightGraphWindow(
-            browser, settings?.Get<DamageGraphSettings>().Graph ?? new GraphOptions(), SaveOptions, new SkillLooks(_context?.TemplateImages, _uses.Find),
-            _characterId, (choice, recent) => _context?.Alerts.CreateColorOptions(choice, recent, PresetColors));
-        _window.Closed += (sender, _) => _window = ReferenceEquals(sender, _window) ? null : _window;
-        _window.Show();
-        _window.Activate();
-    }
 
     private void SaveOptions(GraphOptions options)
     {

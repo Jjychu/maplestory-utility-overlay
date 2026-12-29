@@ -36,6 +36,11 @@ public interface IFightStore
     {
     }
 
+    /// <summary>Puts a fight in a group; null or blank takes it out. A group is there as long as a fight is in it. May throw.</summary>
+    void SetGroup(string name, string? group)
+    {
+    }
+
     /// <summary>Deletes a fight and its picture. May throw.</summary>
     void Delete(string name)
     {
@@ -108,16 +113,20 @@ public sealed class FightFileStore(string folder, Action<string>? recycle = null
         }
     }
 
-    // Only the name is touched: whatever else the file holds stays as it was written.
-    public void Rename(string name, string? title)
+    public void Rename(string name, string? title) => Set(name, "title", title);
+
+    public void SetGroup(string name, string? group) => Set(name, "group", group);
+
+    // Only the one word is touched: whatever else the file holds stays as it was written.
+    private void Set(string name, string field, string? text)
     {
         ArgumentNullException.ThrowIfNull(name);
         var path = PathOf(name, ".json");
         var file = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
-        file.Remove("title");
-        if (!string.IsNullOrWhiteSpace(title))
+        file.Remove(field);
+        if (!string.IsNullOrWhiteSpace(text))
         {
-            file["title"] = title.Trim();
+            file[field] = text.Trim();
         }
         Write(path, JsonSerializer.SerializeToUtf8Bytes(file, Options), replace: true);
     }

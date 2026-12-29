@@ -4,11 +4,10 @@ using MapleOverlay.Features.DamageGraph.Graph;
 
 namespace MapleOverlay.Features.DamageGraph;
 
-// The picture taken when a boss fight starts, and the window of the saved fights.
+// The picture taken when a boss fight starts.
 public sealed partial class DamageGraphModule
 {
     private Task<byte[]?>? _picture;
-    private SavedFightsWindow? _fightsWindow;
 
     /// <summary>The picture taken for the fight being recorded, if any.</summary>
     internal Task? PictureOfFight => _picture;
@@ -62,36 +61,5 @@ public sealed partial class DamageGraphModule
         var picture = _picture is { IsCompletedSuccessfully: true } taken ? taken.Result : null;
         _picture = null;
         return picture;
-    }
-
-    /// <summary>Opens the window with all saved fights, or brings it to the front.</summary>
-    public void OpenSavedFights()
-    {
-        if (_fightsWindow is null)
-        {
-            _fightsWindow = new SavedFightsWindow(_store, OpenGraph, OnFightEdited, (title, question, action) => _context?.Actions.Confirm(title, question, action) == true);
-            FightSaved += OnSavedWhileOpen;
-            _fightsWindow.Closed += (_, _) =>
-            {
-                FightSaved -= OnSavedWhileOpen;
-                _fightsWindow = null;
-            };
-            _fightsWindow.Show();
-        }
-        _fightsWindow.Activate();
-    }
-
-    private void OnSavedWhileOpen(object? sender, EventArgs e) =>
-        _fightsWindow?.Dispatcher.BeginInvoke(() => _fightsWindow?.Refresh());
-
-    // A fight was renamed or deleted: the page's last fight and an open graph show it too.
-    private void OnFightEdited(string name)
-    {
-        lock (_lastGate)
-        {
-            _lastKnown = false;
-        }
-        _window?.Reread(name);
-        FightSaved?.Invoke(this, EventArgs.Empty);
     }
 }

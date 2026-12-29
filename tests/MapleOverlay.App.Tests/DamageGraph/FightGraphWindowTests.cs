@@ -23,44 +23,44 @@ public class FightGraphWindowTests
     {
         ["1-one-phase"] = (InventedFights.OnePhase, new(), null),
         ["2-three-phases"] = (InventedFights.ThreePhases, new(), null),
-        ["3-zoomed-in"] = (InventedFights.ThreePhases, new(), w => w.View.Zoom(6, 500)),
-        ["4-pointing"] = (InventedFights.BusyBurst, new(), w => w.View.PointAt(24.4)),
+        ["3-zoomed-in"] = (InventedFights.ThreePhases, new(), w => w.Pane.View.Zoom(6, 500)),
+        ["4-pointing"] = (InventedFights.BusyBurst, new(), w => w.Pane.View.PointAt(24.4)),
         ["5-total-with-hp-flipped"] = (InventedFights.OnePhase, new() { FlipBossHp = true, Shown = { [GraphKeys.Total] = true } }, null),
         ["6-hp-in-own-graph"] = (InventedFights.ThreePhases, new() { SeparateBossHp = true, JoinPhases = false }, null),
         ["7-table-open"] = (InventedFights.ThreePhases, new() { TableOpen = true }, null),
         ["8-show-and-colours"] = (InventedFights.BusyBurst, new() { Shown = { [GraphKeys.Bind] = true }, OpenLists = { "Skills", "Buffs and summons", "Unused" }, Unused = { "skill:skill-notifier-5", "buff:charge-1" }, Opacities = { [GraphKeys.Damage] = 0.5 } }, w =>
         {
-            w.ShowOptions(true);
+            w.Pane.ShowOptions(true);
             Arrange(w);
             All<Button>(w).Single(b => Name(b) == "Colour of Boss HP").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         }),
-        ["9-one-skill-stands-out"] = (InventedFights.BusyBurst, new(), w => w.View.Highlighted = "skill-notifier-1"),
+        ["9-one-skill-stands-out"] = (InventedFights.BusyBurst, new(), w => w.Pane.View.Highlighted = "skill-notifier-1"),
         ["10-rows-moved"] = (InventedFights.ThreePhases, new() { Rows = { [""] = MovedRows() } }, null),
-        ["23-narrow-names-low-chart"] = (InventedFights.ThreePhases, new() { NamesWidth = 60, ChartHeight = 300, Rows = { [""] = MovedRows() } }, w => w.View.PointerMoved(new Point(w.View.ChartArea.Right + 2, 100), pressed: false)),
+        ["23-narrow-names-low-chart"] = (InventedFights.ThreePhases, new() { NamesWidth = 60, ChartHeight = 300, Rows = { [""] = MovedRows() } }, w => w.Pane.View.PointerMoved(new Point(w.Pane.View.ChartArea.Right + 2, 100), pressed: false)),
         ["24-small-window"] = (InventedFights.ThreePhases, new(), null),
         ["25-one-line-and-stacked"] = (InventedFights.ThreePhases, new() { Rows = { [""] =
         [
             new() { Items = ["bind", "buff:fatal", "buff:charge-1", "buff:summon-janus"], Height = 26 },
             new() { Items = ["skill:skill-notifier-1"] },
         ] } }, null),
-        ["26-phases-start-over"] = (InventedFights.ThreePhases, new() { JoinPhases = false }, w => w.PickPhases(null)),
+        ["26-phases-start-over"] = (InventedFights.ThreePhases, new() { JoinPhases = false }, w => w.Pane.PickPhases(null)),
         ["27-phases-1-and-3"] = (InventedFights.ThreePhases, new(), w =>
         {
-            w.PickPhases(null);
+            w.Pane.PickPhases(null);
             Click(All<CheckBox>(w).Single(b => Name(b).StartsWith("Phase 2,", StringComparison.Ordinal)));
         }),
         ["28-phase-2-alone-starting-over"] = (InventedFights.ThreePhases, new() { JoinPhases = false }, w =>
         {
-            w.PickPhases(null);
+            w.Pane.PickPhases(null);
             Click(All<CheckBox>(w).Single(b => Name(b).StartsWith("Phase 1,", StringComparison.Ordinal)));
             Click(All<CheckBox>(w).Single(b => Name(b).StartsWith("Phase 3,", StringComparison.Ordinal)));
-            w.View.PointerMoved(new Point(w.View.Left + 300, 200), pressed: false);
+            w.Pane.View.PointerMoved(new Point(w.Pane.View.Left + 300, 200), pressed: false);
         }),
-        ["20-lines-only"] = (InventedFights.OnePhase, new() { FillDamage = false, RowLines = false, Grid = GridLines.None }, w => w.PickGrid(null)),
-        ["21-panel-as-it-opens"] = (InventedFights.BusyBurst, new(), w => w.ShowOptions(true)),
+        ["20-lines-only"] = (InventedFights.OnePhase, new() { FillDamage = false, RowLines = false, Grid = GridLines.None }, w => w.Pane.PickGrid(null)),
+        ["21-panel-as-it-opens"] = (InventedFights.BusyBurst, new(), w => w.Pane.ShowOptions(true)),
         ["16-buffs-in-the-panel"] = (InventedFights.BusyBurst, new() { OpenLists = { "Buffs and summons" } }, w =>
         {
-            w.ShowOptions(true);
+            w.Pane.ShowOptions(true);
             Arrange(w);
             All<Button>(w).Single(b => Name(b) == "Colour of Fatal").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         }),
@@ -77,14 +77,14 @@ public class FightGraphWindowTests
             new() { Items = ["skill:skill-notifier-1", "skill:skill-notifier-4"], Place = RowPlace.Over, At = 0.76 },
             new() { Items = ["skill:charge-3"], Place = RowPlace.Over, At = 0.25 },
         ] } }, null),
-        ["17-picking-a-fight"] = (InventedFights.ThreePhases, new(), w => w.PickFight()),
-        ["18-many-grid-lines-whole-fight-dps"] = (InventedFights.OnePhase, new() { Grid = GridLines.Many, DpsOfWholeFight = true, Locked = true }, w => w.PickDps(w.View)),
-        ["19-pointing-at-a-name"] = (InventedFights.ThreePhases, new(), w => w.View.PointerMoved(new Point(w.View.LaidRows[0].Area.Right + 14, Middle(w, 0, 0).Y), pressed: false)),
-        ["11-pointing-at-a-row"] = (InventedFights.ThreePhases, new(), w => w.View.PointerMoved(Middle(w, 0, 300), pressed: false)),
+        ["17-picking-a-fight"] = (InventedFights.ThreePhases, new(), w => w.Pane.PickFight()),
+        ["18-many-grid-lines-whole-fight-dps"] = (InventedFights.OnePhase, new() { Grid = GridLines.Many, DpsOfWholeFight = true, Locked = true }, w => w.Pane.PickDps(w.Pane.View)),
+        ["19-pointing-at-a-name"] = (InventedFights.ThreePhases, new(), w => w.Pane.View.PointerMoved(new Point(w.Pane.View.LaidRows[0].Area.Right + 14, Middle(w, 0, 0).Y), pressed: false)),
+        ["11-pointing-at-a-row"] = (InventedFights.ThreePhases, new(), w => w.Pane.View.PointerMoved(Middle(w, 0, 300), pressed: false)),
         ["12-dragging-a-skill"] = (InventedFights.BusyBurst, new(), w =>
         {
-            w.View.Press(Use(w.View, "skill:skill-notifier-1"));
-            w.View.PointerMoved(new Point(420, w.View.ChartArea.Top + 330), pressed: true);
+            w.Pane.View.Press(Use(w.Pane.View, "skill:skill-notifier-1"));
+            w.Pane.View.PointerMoved(new Point(420, w.Pane.View.ChartArea.Top + 330), pressed: true);
         }),
     };
 
@@ -135,10 +135,10 @@ public class FightGraphWindowTests
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options,
             o => saved.Add($"{o.SeparateBossHp} {o.JoinPhases} {string.Join(",", o.Shown.Select(s => $"{s.Key}={s.Value}"))}"));
         Arrange(window);
-        window.ShowOptions(true);
+        window.Pane.ShowOptions(true);
 
         Click(Box(window, "Separate HP"));
-        window.PickPhases(null);
+        window.Pane.PickPhases(null);
         All<RadioButton>(window).Single(b => Equals(b.Content, "Start over in each phase")).IsChecked = true;
         Click(All<CheckBox>(window).First(c => Name(c) == "Total damage")); // the quick button
         Click(Box(window, "Skill 33"));
@@ -154,8 +154,8 @@ public class FightGraphWindowTests
         var options = new GraphOptions { Shown = { [GraphKeys.Bind] = true } };
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
         Arrange(window);
-        window.ShowOptions(true);
-        IEnumerable<string> Drawn() => window.View.LaidRows.SelectMany(r => r.Items);
+        window.Pane.ShowOptions(true);
+        IEnumerable<string> Drawn() => window.Pane.View.LaidRows.SelectMany(r => r.Items);
         string Lists() => string.Join(" ", All<Expander>(window).Where(e => Name(e) != "").Select(e => e.Header));
         void Press(string name) => All<Button>(window).Single(b => Name(b) == name).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.DoesNotContain("Unused", Lists());
@@ -167,12 +167,12 @@ public class FightGraphWindowTests
         Assert.Equal(before.Except(["skill:skill-notifier-33", "bind"]), Drawn());
         Assert.False(options.IsShown(GraphKeys.Bind) || options.IsShown("bar:bind"));
         Assert.EndsWith("Unused (2)", Lists());
-        Assert.DoesNotContain(window.MenuAt(new Point(window.View.Left + 20, window.View.ChartArea.Top + 10)), i => Text(i) == "Show again");
+        Assert.DoesNotContain(window.Pane.MenuAt(new Point(window.Pane.View.Left + 20, window.Pane.View.ChartArea.Top + 10)), i => Text(i) == "Show again");
         Press("Use Skill 33");
         Press("Use Bind");
         Assert.Equal(before, Drawn());
         Assert.True(options.IsShown(GraphKeys.Bind));
-        Choose(window.MenuAt(Use(window.View, "skill:skill-notifier-33")), "Move \"Skill 33\" to Unused");
+        Choose(window.Pane.MenuAt(Use(window.Pane.View, "skill:skill-notifier-33")), "Move \"Skill 33\" to Unused");
         Assert.Equal(["skill:skill-notifier-33"], options.Unused);
         window.Close();
     });
@@ -182,14 +182,14 @@ public class FightGraphWindowTests
     {
         var options = new GraphOptions();
         var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
-        window.ShowOptions(true);
+        window.Pane.ShowOptions(true);
         var skills = All<Expander>(window).Single(e => Name(e) == "Skills");
         Assert.False(skills.IsExpanded);
 
         skills.IsExpanded = true;
 
-        window.ShowOptions(false);
-        window.ShowOptions(true);
+        window.Pane.ShowOptions(false);
+        window.Pane.ShowOptions(true);
         Assert.True(All<Expander>(window).Single(e => Name(e) == "Skills").IsExpanded);
         Assert.Equal(["Skills"], options.OpenLists);
         window.Close();
@@ -201,13 +201,13 @@ public class FightGraphWindowTests
         var options = new GraphOptions { OpenLists = { "Skills" } };
         var window = Open(new Store { ["a"] = InventedFights.BusyBurst() }, options, _ => { });
         Arrange(window);
-        window.ShowOptions(true);
-        Assert.Null(window.PanelWindow);
+        window.Pane.ShowOptions(true);
+        Assert.Null(window.Pane.PanelWindow);
 
         Button(window, "Open in its own window").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
         Assert.True(options.ShowInWindow);
-        var own = window.PanelWindow!;
+        var own = window.Pane.PanelWindow!;
         own.Resources.MergedDictionaries.Add(window.Resources.MergedDictionaries[0]);
         own.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         Assert.Empty(All<ShowPanel>(window));
@@ -220,7 +220,7 @@ public class FightGraphWindowTests
         Point At(string text) => All<TextBlock>(own).First(t => t.Text == text).TranslatePoint(default, All<ShowPanel>(own).Single());
         Assert.True(At("Skill 2").X == At("Skill 1").X && At("Skill 2").Y > At("Skill 1").Y);
         own.Card.Close();
-        window.ShowOptions(true);
+        window.Pane.ShowOptions(true);
         All<Expander>(own).Single(e => Name(e) == "Buffs and summons").IsExpanded = true;
         ArrangeIn(own, new Size(1000, 480));
         Assert.True(At("Skill 2").X > At("Skill 1").X && At("Skill 2").Y == At("Skill 1").Y);
@@ -242,14 +242,14 @@ public class FightGraphWindowTests
         ArrangeIn(own, new Size(344, 590));
         Assert.Equal(At("Skill 1").X, At("Skill 2").X);
         Click(Box(own, "Skill 1"));
-        Assert.DoesNotContain(window.View.LaidRows, r => r.Items.Contains("skill:skill-notifier-1"));
+        Assert.DoesNotContain(window.Pane.View.LaidRows, r => r.Items.Contains("skill:skill-notifier-1"));
 
         own.Close();
-        Assert.Null(window.PanelWindow);
-        window.ShowOptions(true);
-        Assert.NotNull(window.PanelWindow);
-        Button(window.PanelWindow!, "Put back over the chart").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.Null(window.PanelWindow);
+        Assert.Null(window.Pane.PanelWindow);
+        window.Pane.ShowOptions(true);
+        Assert.NotNull(window.Pane.PanelWindow);
+        Button(window.Pane.PanelWindow!, "Put back over the chart").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Null(window.Pane.PanelWindow);
         Assert.Equal(Visibility.Visible, All<ShowPanel>(window).Single().Visibility);
         Assert.False(options.ShowInWindow);
         window.Close();
@@ -262,21 +262,21 @@ public class FightGraphWindowTests
         // Off the screens and without taking the focus.
         (window.WindowStartupLocation, window.Left, window.Top, window.ShowActivated, window.ShowInTaskbar) = (WindowStartupLocation.Manual, -9000, -9000, false, false);
         window.Show();
-        window.ShowOptions(true);
-        var own = window.PanelWindow!;
+        window.Pane.ShowOptions(true);
+        var own = window.Pane.PanelWindow!;
         Assert.True(own.IsVisible);
         Assert.Same(window, own.Owner);
         Assert.True(own.Left >= window.Left + window.ActualWidth);
         own.Top = -8800;
         own.Close();
-        window.ShowOptions(true);
-        Assert.Equal(-8800, window.PanelWindow!.Top, 0);
-        own = window.PanelWindow;
+        window.Pane.ShowOptions(true);
+        Assert.Equal(-8800, window.Pane.PanelWindow!.Top, 0);
+        own = window.Pane.PanelWindow;
 
         window.Close();
 
         Assert.False(own.IsVisible);
-        Assert.Null(window.PanelWindow);
+        Assert.Null(window.Pane.PanelWindow);
     });
 
     private static void ArrangeIn(Window window, Size size)
@@ -297,7 +297,7 @@ public class FightGraphWindowTests
         var noRowLines = Render(window, null);
         Click(Box(window, "Fill DPS"));
         var noFill = Render(window, null);
-        window.PickGrid(null);
+        window.Pane.PickGrid(null);
         All<RadioButton>(window).Single(b => Equals(b.Content, "None")).IsChecked = true;
 
         Assert.Equal((false, false, GridLines.None), (options.RowLines, options.FillDamage, options.Grid));
@@ -311,7 +311,7 @@ public class FightGraphWindowTests
         var options = new GraphOptions();
         MapleOverlay.Core.Alerts.IGlowColorChoice? choice = null;
         var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { }, colorChoice: c => choice = c);
-        window.ShowOptions(true);
+        window.Pane.ShowOptions(true);
         var swatch = All<Button>(window).Single(b => Name(b) == "Colour of Boss HP");
         swatch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
@@ -329,7 +329,7 @@ public class FightGraphWindowTests
     {
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new(), _ => { });
         Arrange(window);
-        var view = window.View;
+        var view = window.Pane.View;
         Assert.Equal((0, 286), (view.From, view.Shown));
         var width = view.ActualWidth - view.Left - view.Right;
 
@@ -352,7 +352,7 @@ public class FightGraphWindowTests
         var fight = InventedFights.ThreePhases() with { Character = "character-2" };
         var window = Open(new Store { ["a"] = fight }, options, _ => saves++);
         Arrange(window);
-        (var view, saves) = (window.View, 0);
+        (var view, saves) = (window.Pane.View, 0);
         var (skills, bind) = (view.LaidRows[0], view.LaidRows[1]);
         Assert.True(skills.Row.IsSkills);
 
@@ -386,7 +386,7 @@ public class FightGraphWindowTests
         Assert.Equal(5, saves);
         Assert.Equal(view.LaidRows.Select(r => r.Row).ToHashSet(), options.Rows["character-2"].ToHashSet());
 
-        window.ShowOptions(true);
+        window.Pane.ShowOptions(true);
         Button(window, "Reset rows").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Empty(options.Rows);
         Assert.All(view.LaidRows, r => Assert.Equal(RowPlace.Below, r.Row.Place));
@@ -400,7 +400,7 @@ public class FightGraphWindowTests
         var saves = 0;
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => saves++);
         Arrange(window);
-        var view = window.View;
+        var view = window.Pane.View;
         saves = 0;
         var (chart, left) = (view.ChartArea, view.Left);
 
@@ -425,7 +425,7 @@ public class FightGraphWindowTests
         Drag(view, new Point(view.ChartArea.Right + 2, 100), new Point(view.ChartArea.Right - 200, 100));
         Assert.Equal(FightGraphView.MinRight, view.Right);
         options.Locked = false;
-        Choose(window.MenuAt(new Point(left + 30, 60)), "Reset the chart's size");
+        Choose(window.Pane.MenuAt(new Point(left + 30, 60)), "Reset the chart's size");
         Assert.Equal(chart, view.ChartArea);
         window.Close();
     });
@@ -437,7 +437,7 @@ public class FightGraphWindowTests
         var options = new GraphOptions { Rows = { [""] = rows } };
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
         var oneLine = Render(window, null);
-        var view = window.View;
+        var view = window.Pane.View;
         FightGraphView.LaidRow Shared() => view.LaidRows.Single(r => r.Items.Contains("buff:fatal"));
         var area = Shared().Area;
         Point At(double seconds, double part) => new(view.Left + (seconds / 286 * view.ChartArea.Width), area.Top + (area.Height * part));
@@ -449,7 +449,7 @@ public class FightGraphWindowTests
 
         Assert.True(Shared().Row.Stacked);
         Assert.False(oneLine.SequenceEqual(Render(window, null)));
-        Choose(window.MenuAt(Grip(view, Shared().Row)), "Show on one line");
+        Choose(window.Pane.MenuAt(Grip(view, Shared().Row)), "Show on one line");
         Assert.False(Shared().Row.Stacked);
         window.Close();
     });
@@ -459,9 +459,9 @@ public class FightGraphWindowTests
     {
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new(), _ => { });
         Arrange(window);
-        var view = window.View;
+        var view = window.Pane.View;
         var phases = new FightGraph(InventedFights.ThreePhases()).Phases;
-        window.PickPhases(null);
+        window.Pane.PickPhases(null);
         CheckBox Phase(int n) => All<CheckBox>(window).Single(b => Name(b).StartsWith($"Phase {n},", StringComparison.Ordinal));
         double? At(double part) => view.Find(new Point(view.Left + (part * view.ChartArea.Width), view.ChartArea.Top + 5)).Seconds;
 
@@ -491,7 +491,7 @@ public class FightGraphWindowTests
         var options = new GraphOptions { Rows = { [""] = [new() { Items = [One] }, new() { Items = [Two] }, new() { Items = ["bind"] }] } };
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
         Arrange(window);
-        var view = window.View;
+        var view = window.Pane.View;
         List<GraphRow> Below() => [.. view.LaidRows.Where(r => r.Row.Place == RowPlace.Below).Select(r => r.Row)];
         GraphRow Of(string key) => view.LaidRows.Single(r => r.Items.Contains(key)).Row;
 
@@ -505,9 +505,9 @@ public class FightGraphWindowTests
         Drag(view, Grip(view, Of(Two)), new Point(300, view.ChartArea.Bottom + Math.Max(y, -3)));
         Assert.Equal((Two, RowPlace.Over), (Below()[0].Items[0], Of(One).Place));
 
-        Choose(window.MenuAt(Grip(view, Of("bind"))), "Move right under the chart");
+        Choose(window.Pane.MenuAt(Grip(view, Of("bind"))), "Move right under the chart");
         Assert.Equal("bind", Below()[0].Items[0]);
-        Assert.DoesNotContain("Move right under the chart", window.MenuAt(Grip(view, Of("bind"))).Select(Text));
+        Assert.DoesNotContain("Move right under the chart", window.Pane.MenuAt(Grip(view, Of("bind"))).Select(Text));
         window.Close();
     });
 
@@ -531,7 +531,7 @@ public class FightGraphWindowTests
         var options = new GraphOptions();
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
         Arrange(window);
-        var view = window.View;
+        var view = window.Pane.View;
         Click(All<ToggleButton>(window).Single(b => Name(b) == "Lock the chart"));
         Assert.True(options.Locked);
         var before = view.LaidRows.Select(r => (r.Row, r.Area, r.Row.Dots)).ToList();
@@ -541,7 +541,7 @@ public class FightGraphWindowTests
         Drag(view, new Point(30, before[0].Area.Top + 8), new Point(30, before[0].Area.Top + 8));
 
         Assert.Equal(before, view.LaidRows.Select(r => (r.Row, r.Area, r.Row.Dots)));
-        Assert.DoesNotContain("Move onto the chart", window.MenuAt(Grip(view, before[1].Row)).Select(Text));
+        Assert.DoesNotContain("Move onto the chart", window.Pane.MenuAt(Grip(view, before[1].Row)).Select(Text));
         view.ZoomMiddle(5);
         var from = view.From;
         Drag(view, new Point(400, view.ChartArea.Top + 50), new Point(300, view.ChartArea.Top + 50));
@@ -559,14 +559,14 @@ public class FightGraphWindowTests
         Assert.False(Named("Zoom out").IsEnabled || Named("Later").IsEnabled || Named("Earlier").IsEnabled);
 
         Press("Zoom in");
-        var (from, shown) = (window.View.From, window.View.Shown);
+        var (from, shown) = (window.Pane.View.From, window.Pane.View.Shown);
         Assert.Equal(143, from + (shown / 2), 6);
         Press("Later");
-        Assert.Equal(from + (shown / 10), window.View.From, 6);
+        Assert.Equal(from + (shown / 10), window.Pane.View.From, 6);
         Press("Earlier");
-        Assert.Equal(from, window.View.From, 6);
+        Assert.Equal(from, window.Pane.View.From, 6);
         Press("Zoom out");
-        Assert.Equal((0, 286), (window.View.From, window.View.Shown));
+        Assert.Equal((0, 286), (window.Pane.View.From, window.Pane.View.Shown));
         window.Close();
     });
 
@@ -575,7 +575,7 @@ public class FightGraphWindowTests
     {
         var window = Open(new Store { ["1"] = InventedFights.OnePhase(), ["2"] = null, ["3"] = InventedFights.BusyBurst() }, new(), _ => { });
         Arrange(window);
-        window.PickFight();
+        window.Pane.PickFight();
         Arrange(window);
 
         var list = All<FightList>(window).Single();
@@ -595,12 +595,12 @@ public class FightGraphWindowTests
         var options = new GraphOptions();
         var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
         Arrange(window);
-        window.PickDps(null);
+        window.Pane.PickDps(null);
 
         All<MapleOverlay.Features.Common.NumberBox>(window).Single(b => b.Label == "Seconds").Value = 12;
         Assert.Equal(new DpsWay(12), options.Dps);
         Assert.Contains(All<Button>(window), b => Equals(b.Content, "last 12 s  ▾"));
-        All<RadioButton>(window).Single(b => b.IsChecked != true).IsChecked = true;
+        All<RadioButton>(window.Pane).Single(b => b.IsChecked != true).IsChecked = true;
         Assert.Equal(DpsWay.WholeFight, options.Dps);
         Assert.Contains(All<Button>(window), b => Equals(b.Content, "whole fight  ▾"));
         window.Close();
@@ -618,9 +618,9 @@ public class FightGraphWindowTests
             var looks = new SamePictureLooks();
             var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new() { Rows = { [""] = rows } }, _ => { }, looks);
             var pixels = Render(window, null);
-            var area = window.View.LaidRows.Single(r => r.Items.Contains("bind")).Area;
+            var area = window.Pane.View.LaidRows.Single(r => r.Items.Contains("bind")).Area;
             var page = (UIElement)window.Content;
-            var at = window.View.TranslatePoint(new Point(area.Right + 14, area.Top + (area.Height / 2)), page);
+            var at = window.Pane.View.TranslatePoint(new Point(area.Right + 14, area.Top + (area.Height / 2)), page);
 
             Assert.Equal(SamePictureLooks.Pixel, pixels[((int)(at.Y * 2) * Width * 2) + (int)(at.X * 2)]);
             window.Close();
@@ -645,51 +645,51 @@ public class FightGraphWindowTests
         var options = new GraphOptions();
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
         Arrange(window);
-        var view = window.View;
+        var view = window.Pane.View;
         var skills = view.LaidRows[0].Row;
         var count = skills.Items.Count;
 
         // A shared row: split, then combined again.
-        var menu = window.MenuAt(Grip(view, skills));
+        var menu = window.Pane.MenuAt(Grip(view, skills));
         Assert.DoesNotContain("Show as lines", menu.Select(Text));
         Choose(menu, "Split into separate rows");
         Assert.Equal(count, view.LaidRows.Count(r => r.Row.IsSkills));
         var first = view.LaidRows[0].Row;
-        var combine = window.MenuAt(Grip(view, first)).OfType<MenuItem>().Single(i => Text(i) == "Combine with");
+        var combine = window.Pane.MenuAt(Grip(view, first)).OfType<MenuItem>().Single(i => Text(i) == "Combine with");
         Assert.Equal(count - 1, combine.Items.Count); // skills only
         Choose(combine.Items.OfType<Control>().ToList(), Text((Control)combine.Items[0]!));
         Assert.Equal(count - 1, view.LaidRows.Count(r => r.Row.IsSkills));
 
         // The bind's row, which has one thing in it.
         var bind = view.LaidRows.First(r => !r.Row.IsSkills).Row;
-        Choose(window.MenuAt(Grip(view, bind)), "Move onto the chart");
+        Choose(window.Pane.MenuAt(Grip(view, bind)), "Move onto the chart");
         Assert.Equal(RowPlace.Over, bind.Place);
-        Click(Toggle(window.MenuAt(Grip(view, bind)), "Shade Bind"));
+        Click(Toggle(window.Pane.MenuAt(Grip(view, bind)), "Shade Bind"));
         Assert.True(options.IsShown(GraphKeys.Bind));
 
         // The chart, in the first burst (0:05 to 0:35), and one use of a skill.
         var x = view.Left + (20d / 286 * view.ChartArea.Width);
-        Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Zoom to this burst");
+        Choose(window.Pane.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Zoom to this burst");
         Assert.Equal((3, 34), (Math.Round(view.From), Math.Round(view.Shown)));
-        Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Show the whole fight");
+        Choose(window.Pane.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Show the whole fight");
         Assert.Equal(286, view.Shown);
-        Choose(window.MenuAt(Use(view, "skill:skill-notifier-33")), "Hide \"Skill 33\"");
+        Choose(window.Pane.MenuAt(Use(view, "skill:skill-notifier-33")), "Hide \"Skill 33\"");
         Assert.False(options.IsShown("skill:skill-notifier-33"));
 
         // A buff can be hidden from its row, and comes back from the chart's menu.
         var row = view.LaidRows.First(r => r.Items.Contains("buff:charge-1")).Row;
-        var split = window.MenuAt(Grip(view, row));
+        var split = window.Pane.MenuAt(Grip(view, row));
         if (row.Items.Count > 1)
         {
             Choose(split, "Split into separate rows");
         }
-        Click(Toggle(window.MenuAt(Grip(view, view.LaidRows.First(r => r.Items.Contains("buff:charge-1")).Row)), "Row Charge 1"));
+        Click(Toggle(window.Pane.MenuAt(Grip(view, view.LaidRows.First(r => r.Items.Contains("buff:charge-1")).Row)), "Row Charge 1"));
         Assert.DoesNotContain(view.LaidRows, r => r.Items.Contains("buff:charge-1"));
-        var again = window.MenuAt(new Point(x, view.ChartArea.Top + 10)).OfType<MenuItem>().Single(i => Text(i) == "Show again");
+        var again = window.Pane.MenuAt(new Point(x, view.ChartArea.Top + 10)).OfType<MenuItem>().Single(i => Text(i) == "Show again");
         Choose([.. again.Items.OfType<Control>()], "Charge 1");
         Assert.Contains(view.LaidRows, r => r.Items.Contains("buff:charge-1"));
 
-        Choose(window.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Reset all rows");
+        Choose(window.Pane.MenuAt(new Point(x, view.ChartArea.Top + 10)), "Reset all rows");
         Assert.Empty(options.Rows);
         window.Close();
     });
@@ -699,7 +699,7 @@ public class FightGraphWindowTests
     {
         var options = new GraphOptions();
         var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
-        window.ShowOptions(true);
+        window.Pane.ShowOptions(true);
         All<Button>(window).Single(b => Name(b) == "Colour of Bind").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
         MapleOverlay.Features.Common.NumberBox Slider(string label) => All<MapleOverlay.Features.Common.NumberBox>(window).Single(b => b.Label == label);
@@ -720,7 +720,7 @@ public class FightGraphWindowTests
         Arrange(window);
         var menu = new ContextMenu { Style = (Style)window.FindResource("ThemedMenu") };
         menu.Resources.MergedDictionaries.Add(window.Resources.MergedDictionaries[0]);
-        foreach (var item in window.MenuAt(Grip(window.View, window.View.LaidRows.First(r => !r.Row.IsSkills).Row)).SkipWhile(i => i is Separator))
+        foreach (var item in window.Pane.MenuAt(Grip(window.Pane.View, window.Pane.View.LaidRows.First(r => !r.Row.IsSkills).Row)).SkipWhile(i => i is Separator))
         {
             menu.Items.Add(item);
         }
@@ -759,7 +759,7 @@ public class FightGraphWindowTests
         var options = new GraphOptions();
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options, _ => { });
         Arrange(window);
-        var view = window.View;
+        var view = window.Pane.View;
         var skills = view.LaidRows[0];
 
         view.Press(Grip(view, skills.Row));
@@ -782,8 +782,8 @@ public class FightGraphWindowTests
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new() { TableOpen = true, Rows = { [""] = rows } }, _ => { });
         Arrange(window);
 
-        Assert.True(window.View.ChartArea.Height >= 160);
-        Assert.All(window.View.LaidRows, r => Assert.True(r.Area.Bottom <= window.View.ActualHeight + 0.01));
+        Assert.True(window.Pane.View.ChartArea.Height >= 160);
+        Assert.All(window.Pane.View.LaidRows, r => Assert.True(r.Area.Bottom <= window.Pane.View.ActualHeight + 0.01));
         window.Close();
     });
 
@@ -810,7 +810,7 @@ public class FightGraphWindowTests
 
     private static Point Middle(FightGraphWindow window, int row, double x)
     {
-        var area = window.View.LaidRows[row].Area;
+        var area = window.Pane.View.LaidRows[row].Area;
         return new Point(x, area.Top + (area.Height / 2));
     }
 
@@ -819,7 +819,7 @@ public class FightGraphWindowTests
     {
         var run = InventedFights.OnePhase() with { Kind = FightKind.Run, BossHp = [] };
         var window = Open(new Store { ["a"] = run }, new() { SeparateBossHp = true }, _ => { });
-        window.ShowOptions(true);
+        window.Pane.ShowOptions(true);
         Render(window, null);
 
         Assert.DoesNotContain(All<CheckBox>(window), c => Name(c).Contains("HP"));
@@ -827,6 +827,98 @@ public class FightGraphWindowTests
     });
 
     /// <summary>Saves a picture of the window with a fight.</summary>
+    [Fact]
+    public void A_window_shows_up_to_four_fights_that_share_the_options() => StaThread.Run(() =>
+    {
+        var store = new Store { ["a"] = InventedFights.OnePhase(), ["b"] = InventedFights.ThreePhases(), ["c"] = InventedFights.BusyBurst(), ["d"] = InventedFights.BusyBurst(), ["e"] = InventedFights.OnePhase(), ["bad"] = null };
+        var options = new GraphOptions();
+        var saves = 0;
+        var window = Open(store, options, _ => saves++);
+        var told = 0;
+        window.OptionsChanged += _ => told++;
+        Assert.False(window.Add("bad"));
+        Assert.True(window.Add("b"));
+        Assert.Equal(["e", "b"], window.Panes.Select(p => p.FightName));
+        Render(window, "50-two-graphs");
+        Assert.True(window.Panes[1].TranslatePoint(default, window.Panes[0]).Y > 100);
+
+        // A change in one shows in the other.
+        (saves, told) = (0, 0);
+        Click(Box(window.Panes[0], "Row lines"));
+        Assert.False(options.RowLines);
+        Assert.Equal(false, Box(window.Panes[1], "Row lines").IsChecked);
+        Assert.Equal((1, 1), (saves, told));
+
+        Click(All<RadioButton>(window).Single(b => Equals(b.Content, "Side by side")));
+        Assert.True(options.SideBySide);
+        Render(window, "51-side-by-side");
+        Assert.True(window.Panes[1].TranslatePoint(default, window.Panes[0]).X > 100);
+
+        Assert.True(window.Add("c"));
+        Assert.True(window.Add("d"));
+        Assert.False(window.Add("a")); // no room
+        Render(window, "52-four-graphs");
+
+        string? apart = null;
+        window.OpenApart += name => apart = name;
+        Button(window.Panes[1], "Own window").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal("b", apart);
+        All<Button>(window.Panes[0]).Single(b => Name(b) == "Close this graph").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(["c", "d"], window.Panes.Select(p => p.FightName));
+        window.Close();
+    });
+
+    [Fact]
+    public void Another_fight_is_picked_from_the_list_for_this_window_or_a_new_one() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["a"] = InventedFights.OnePhase(), ["b"] = InventedFights.ThreePhases() }, new(), _ => { });
+        string? apart = null;
+        window.OpenApart += name => apart = name;
+        Arrange(window);
+        window.Pane.PickAnother();
+        Arrange(window);
+        Render(window, "53-another-graph");
+        List()[1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(["b", "a"], window.Panes.Select(p => p.FightName));
+
+        window.Panes[0].PickAnother();
+        Arrange(window);
+        Box(window.Panes[0], "In a new window").IsChecked = true;
+        List()[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal("b", apart);
+        Assert.Equal(2, window.Panes.Count);
+        window.Close();
+
+        List<Button> List() => [.. All<Button>(window.Panes[0]).Where(b => b.Content is Grid)];
+    });
+
+    [Fact]
+    public void Graphs_open_in_their_own_window_together_or_in_the_one_last_used() => StaThread.Run(() =>
+    {
+        var store = new Store();
+        foreach (var name in new[] { "a", "b", "c", "d", "e", "f" })
+        {
+            store[name] = InventedFights.OnePhase();
+        }
+        var module = new DamageGraphModule(store, () => throw new InvalidOperationException()) { ShowWindow = _ => { } };
+        module.OpenGraph();
+        module.OpenGraph(); // is open already
+        Assert.Equal("f", Assert.Single(module.GraphWindows).Pane.FightName);
+
+        module.OpenGraphs(["a", "f"], GraphPlace.OwnWindows);
+        Assert.Equal(2, module.GraphWindows.Count);
+        module.OpenGraphs(["a", "b", "c", "d", "e"], GraphPlace.OneWindow); // four, and one more window
+        Assert.Equal([1, 1, 4, 1], module.GraphWindows.Select(w => w.Panes.Count));
+        module.OpenGraphs(["b"], GraphPlace.OpenWindow);
+        Assert.Equal([1, 1, 4, 2], module.GraphWindows.Select(w => w.Panes.Count));
+
+        // All of them share the options.
+        Click(Box(module.GraphWindows[0].Pane, "Row lines"));
+        Assert.All(module.GraphWindows.SelectMany(w => w.Panes), p => Assert.Equal(false, Box(p, "Row lines").IsChecked));
+        module.GraphWindows.ToList().ForEach(w => w.Close());
+        Assert.Empty(module.GraphWindows);
+    });
+
     internal static void Draw(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
     {
         var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks);
@@ -867,7 +959,7 @@ public class FightGraphWindowTests
 
     private static int[] Render(FightGraphWindow window, string? name)
     {
-        var size = Arrange(window, name == "24-small-window" ? new Size(520, 420) : null);
+        var size = Arrange(window, name switch { "24-small-window" => new Size(520, 420), "50-two-graphs" => new Size(Width, 860), "51-side-by-side" => new Size(1400, 700), "52-four-graphs" => new Size(1400, 900), _ => null });
         var picture = new RenderTargetBitmap((int)size.Width * 2, (int)size.Height * 2, 192, 192, PixelFormats.Pbgra32);
         var back = new DrawingVisual();
         using (var dc = back.RenderOpen())
@@ -891,7 +983,7 @@ public class FightGraphWindowTests
 
     private static void Click(ToggleButton box)
     {
-        box.IsChecked = box.IsChecked != true;
+        box.IsChecked = box is RadioButton || box.IsChecked != true;
         box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 

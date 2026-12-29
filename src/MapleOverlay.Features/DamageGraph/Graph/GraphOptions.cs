@@ -118,6 +118,9 @@ public sealed class GraphOptions
     /// <summary>The chart's height; 0 for all there is room for.</summary>
     public double ChartHeight { get; set; }
 
+    /// <summary>Graphs that share a window are beside each other instead of one under the other.</summary>
+    public bool SideBySide { get; set; }
+
     /// <summary>"Show and colours" opens in a window of its own instead of over the chart.</summary>
     public bool ShowInWindow { get; set; }
 
@@ -159,7 +162,10 @@ public sealed class GraphOptions
     /// <summary>The rows as the player arranged them, by the character's id; a character without any has the usual ones.</summary>
     public Dictionary<string, List<GraphRow>> Rows { get => _rows; set => _rows = value ?? []; }
 
-    /// <summary>The place of each buff among those it shares a line with now, so that they get different colours.</summary>
+    /// <summary>
+    /// The place of each buff among those it shares a line with now, so that they get different colours. Graphs open at the
+    /// same time share the options: found anew by each before it takes its colours.
+    /// </summary>
     internal Dictionary<string, int> SharedLines { get; } = new(StringComparer.Ordinal);
 
     internal void FindSharedLines(IEnumerable<GraphRow> rows)

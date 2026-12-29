@@ -4,7 +4,7 @@ using System.Windows.Controls;
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>The right-click menus: on a line's button, on a row and what is in it, and on the chart.</summary>
-internal sealed partial class FightGraphWindow
+internal sealed partial class FightGraphPane
 {
     /// <summary>Where a row goes that is put on the chart from the menu: low, where it covers the least.</summary>
     private const double OnChartAt = 0.85;
@@ -163,22 +163,6 @@ internal sealed partial class FightGraphWindow
         }
     }
 
-    // Filled when it opens, as what it offers follows the graph.
-    private void AddMenu(FrameworkElement on, Func<IReadOnlyList<Control>> items)
-    {
-        var menu = new ContextMenu();
-        menu.SetResourceReference(StyleProperty, "ThemedMenu");
-        on.ContextMenu = menu;
-        on.ContextMenuOpening += (_, _) =>
-        {
-            menu.Items.Clear();
-            foreach (var item in items().SkipWhile(i => i is Separator))
-            {
-                menu.Items.Add(item);
-            }
-        };
-    }
-
     private MenuItem ShowOrHide(string key, string? name = null)
     {
         var shown = _options.IsShown(key);
@@ -202,11 +186,5 @@ internal sealed partial class FightGraphWindow
         return item;
     }
 
-    // As a text block: a menu takes an underscore in a skill's name for a shortcut key.
-    private static MenuItem Item(string text, Action does)
-    {
-        var item = new MenuItem { Header = new TextBlock { Text = text } };
-        item.Click += (_, _) => does();
-        return item;
-    }
+    private static MenuItem Item(string text, Action does) => Menus.Item(text, does);
 }

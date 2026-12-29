@@ -10,21 +10,36 @@ using System.Windows.Threading;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
+/// <summary>Where graphs are opened.</summary>
+internal enum GraphPlace
+{
+    /// <summary>Each in a window of its own.</summary>
+    OwnWindows,
+
+    /// <summary>Together in a new window.</summary>
+    OneWindow,
+
+    /// <summary>With the graphs of the window last used.</summary>
+    OpenWindow,
+}
+
 /// <summary>
-/// All saved fights by day, newest first, with the picture taken at their start. The picked one can be named, opened as a
-/// graph and deleted. The fights are read one by one while the window has nothing else to do.
+/// All saved fights: the player's groups first, then the others by day, newest first, with the picture taken at their start.
+/// The picked ones can be named, put in a group, opened as graphs and deleted. The fights are read one by one while the
+/// window has nothing else to do.
 /// </summary>
-internal sealed class SavedFightsWindow : Window
+internal sealed partial class SavedFightsWindow : Window
 {
     private const double SmallWidth = 96, SmallHeight = 54;
 
     private readonly IFightStore _store;
-    private readonly Action<string> _openGraph;
+    private readonly Action<IReadOnlyList<string>, GraphPlace> _openGraphs;
     private readonly Action<string> _edited;
     private readonly Func<string, string, string, bool> _confirm;
     private readonly Dictionary<string, (FightLine? Line, ImageSource? Small)> _read = [];
     private readonly Dictionary<string, Button> _shown = [];
-    private readonly StackPanel _rows = new();
+    private readonly StackPanel _groups = new(), _rows = new() { Background = Brushes.Transparent }; // so that it can be dropped on
+    private readonly FloatingCard _card = new();
     private readonly ContentControl _side = new() { Focusable = false };
     private readonly TextBlock _count = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private DateTime? _day;
@@ -32,9 +47,9 @@ internal sealed class SavedFightsWindow : Window
 
     /// <param name="edited">Called with the name of a fight that was renamed or deleted, or whose picture was.</param>
     /// <param name="confirm">Asks before deleting: title, question, name of the button.</param>
-    public SavedFightsWindow(IFightStore store, Action<string> openGraph, Action<string> edited, Func<string, string, string, bool> confirm)
+    public SavedFightsWindow(IFightStore store, Action<IReadOnlyList<string>, GraphPlace> openGraphs, Action<string> edited, Func<string, string, string, bool> confirm)
     {
-        (_store, _openGraph, _edited, _confirm) = (store, openGraph, edited, confirm);
+        (_store, _openGraphs, _edited, _confirm) = (store, openGraphs, edited, confirm);
         Title = "Saved fights";
         Width = 1060;
         Height = 680;
@@ -49,18 +64,29 @@ internal sealed class SavedFightsWindow : Window
         DockPanel.SetDock(folder, Dock.Right);
         var foot = new DockPanel { Margin = new Thickness(6, 8, 8, 0), Children = { folder, _count } };
         DockPanel.SetDock(foot, Dock.Bottom);
-        var list = new DockPanel { Children = { foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _rows } } };
+        var list = new DockPanel { Children = { foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = new StackPanel { Children = { _groups, _rows } } } } };
         var page = new Grid { Margin = new Thickness(12), ColumnDefinitions = { new() { Width = new GridLength(390) }, new() } };
         Grid.SetColumn(_side, 1);
         page.Children.Add(list);
         page.Children.Add(_side);
-        Content = page;
+        Content = new Grid { Children = { page, _card } };
+        PreviewMouseDown += (_, e) => _card.Pressed(e);
+        SizeChanged += (_, _) => _card.Place();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && _card.About is not null)
+            {
+                _card.Close();
+                e.Handled = true;
+            }
+        };
+        TakeDrops(_rows, null);
         Closed += (_, _) => _round++; // the rest isn't read
         Refresh();
     }
 
-    /// <summary>The name of the picked fight, or null.</summary>
-    internal string? Picked { get; private set; }
+    /// <summary>The name of the fight picked last, or null.</summary>
+    internal string? Picked => _picked.LastOrDefault();
 
     /// <summary>Lists the fights anew, after one was saved or deleted. The picked one stays picked if it is still there.</summary>
     public void Refresh()
@@ -68,13 +94,12 @@ internal sealed class SavedFightsWindow : Window
         _round++;
         _day = null;
         _rows.Children.Clear();
+        _groups.Children.Clear();
+        _sections.Clear();
         _shown.Clear();
         var names = _store.List();
         _count.Text = "";
-        if (Picked is not null && !names.Contains(Picked))
-        {
-            Picked = null;
-        }
+        _picked.RemoveAll(p => !names.Contains(p));
         if (names.Count == 0)
         {
             ShowNote("No fight saved yet.");
@@ -117,7 +142,7 @@ internal sealed class SavedFightsWindow : Window
         {
             return; // can't be read
         }
-        if (line.Started.Date != _day)
+        if (line.Group is null && line.Started.Date != _day)
         {
             _day = line.Started.Date;
             var day = Muted(FightList.Day(line.Started.Date, DateTime.Today));
@@ -126,17 +151,26 @@ internal sealed class SavedFightsWindow : Window
         }
         var row = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(6), Margin = new Thickness(0, 0, 8, 2) };
         row.SetResourceReference(StyleProperty, "Plain");
-        row.Click += (_, _) => Pick(name);
-        row.MouseDoubleClick += (_, _) => _openGraph(name);
+        row.Click += (_, _) => Clicked(name, Keyboard.Modifiers);
+        row.MouseDoubleClick += (_, _) => _openGraphs([name], GraphPlace.OwnWindows);
+        Menus.Add(row, () => MenuOf(name));
+        LetDrag(row, name);
         _shown[name] = row;
         Fill(name);
-        _rows.Children.Add(row);
+        if (line.Group is { } group)
+        {
+            AddTo(group, row);
+        }
+        else
+        {
+            _rows.Children.Add(row);
+        }
         _count.Text = _shown.Count == 1 ? "1 fight" : $"{_shown.Count} fights";
         if (Picked is null)
         {
             Pick(name); // the newest
         }
-        else if (Picked == name)
+        else if (_picked.Contains(name))
         {
             Mark(row, true);
         }
@@ -147,7 +181,8 @@ internal sealed class SavedFightsWindow : Window
     {
         var (line, small) = _read[name];
         var row = _shown[name];
-        var time = line!.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
+        // In a group there is no day over it.
+        var time = (line!.Group is null ? "" : FightList.Day(line.Started.Date, DateTime.Today) + " ") + line.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
         var details = $"{line.Length}, {(line.Damage == "not read" ? "damage not read" : line.Damage)}";
         var words = new StackPanel
         {
@@ -176,22 +211,13 @@ internal sealed class SavedFightsWindow : Window
         }
     }
 
-    internal void Pick(string name)
-    {
-        if (Picked is not null && _shown.TryGetValue(Picked, out var before))
-        {
-            Mark(before, false);
-        }
-        Picked = name;
-        if (_shown.TryGetValue(name, out var row))
-        {
-            Mark(row, true);
-        }
-        ShowPicked();
-    }
-
     private void ShowPicked()
     {
+        if (_picked.Count > 1)
+        {
+            ShowSeveral();
+            return;
+        }
         var name = Picked!;
         if (_store.Load(name) is not { } fight)
         {
@@ -201,13 +227,17 @@ internal sealed class SavedFightsWindow : Window
         var file = _store.Picture(name);
         var large = FightPicture.Decode(file);
 
-        var graph = Plain("Open graph", () => _openGraph(name));
-        graph.SetResourceReference(StyleProperty, "Primary");
-        var deleteFight = Plain("Delete fight", () => Delete(name, "Delete fight", "Delete this fight and its picture? They go to the Recycle Bin.", _store.Delete));
-        deleteFight.SetResourceReference(StyleProperty, "DangerButton");
-        var deletePicture = Plain("Delete picture", () => Delete(name, "Delete picture", "Delete the picture of this fight? The fight stays. The picture goes to the Recycle Bin.", _store.DeletePicture));
+        var deletePicture = Plain("Delete picture", () => DeletePictures([name]));
         deletePicture.IsEnabled = file is not null;
-        var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), Children = { graph, deletePicture, deleteFight } };
+        var buttons = new WrapPanel
+        {
+            Margin = new Thickness(0, 12, 0, 0),
+            Children =
+            {
+                Primary("Open graph", () => _openGraphs([name], GraphPlace.OwnWindows)), AddToOpen([name]), GroupButton([name]),
+                deletePicture, Danger("Delete fight", () => DeleteFights([name])),
+            },
+        };
 
         var label = new TextBlock { Text = "Name", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         DockPanel.SetDock(label, Dock.Left);
@@ -268,32 +298,6 @@ internal sealed class SavedFightsWindow : Window
         }
     }
 
-    private void Delete(string name, string title, string question, Action<string> delete)
-    {
-        if (!_confirm(title, question, title) || !Try(title.ToLowerInvariant(), () => delete(name)))
-        {
-            return;
-        }
-        var names = _store.List();
-        if (names.Contains(name))
-        {
-            Reread(name);
-            ShowPicked();
-        }
-        else
-        {
-            // On to the next older one, or the newest left.
-            Picked = names.FirstOrDefault(n => string.CompareOrdinal(n, name) < 0 && _shown.ContainsKey(n)) ?? names.FirstOrDefault(_shown.ContainsKey);
-            _read.Remove(name);
-            Refresh();
-            if (Picked is not null)
-            {
-                ShowPicked();
-            }
-        }
-        _edited(name);
-    }
-
     private bool Try(string what, Action action)
     {
         try
@@ -318,7 +322,7 @@ internal sealed class SavedFightsWindow : Window
 
     private static Button Plain(string text, Action click)
     {
-        var button = new Button { Content = text, Margin = new Thickness(0, 0, 6, 0) };
+        var button = new Button { Content = text, Margin = new Thickness(0, 0, 6, 6) };
         button.Click += (_, _) => click();
         return button;
     }

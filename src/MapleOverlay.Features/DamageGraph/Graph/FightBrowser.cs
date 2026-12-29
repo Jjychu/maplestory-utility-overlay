@@ -26,6 +26,9 @@ internal sealed class FightBrowser(IFightStore store)
 
     public bool Newer() => MoveTo(store.List().Where(IsNewer).Reverse());
 
+    /// <summary>One more for the same fights, not at any yet.</summary>
+    public FightBrowser Another() => new(store);
+
     /// <summary>One fight without going to it; null if it can't be read.</summary>
     public SavedFight? Read(string name) => store.Load(name);
 

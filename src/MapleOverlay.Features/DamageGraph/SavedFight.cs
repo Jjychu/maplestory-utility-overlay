@@ -67,6 +67,10 @@ public sealed record SavedFight
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Title { get; init; }
 
+    /// <summary>The group the player put the fight in; null for one in no group.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Group { get; init; }
+
     /// <summary>How long the fight lasted.</summary>
     public required double Seconds { get; init; }
 
