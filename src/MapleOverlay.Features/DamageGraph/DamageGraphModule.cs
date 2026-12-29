@@ -95,6 +95,7 @@ public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
         _running.Add(context.Events.Subscribe<BossHpRead>(recorder.On));
         _running.Add(context.Events.Subscribe<BattleAnalysisRead>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillUsed>(recorder.On));
+        _running.Add(context.Events.Subscribe<CooldownRead>(recorder.On));
         _running.Add(context.Events.Subscribe<BuffAppeared>(recorder.On));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(recorder.On));
         _running.Add(context.Events.Subscribe<BossBindAppeared>(recorder.On));

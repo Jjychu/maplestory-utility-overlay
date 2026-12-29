@@ -4,6 +4,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
@@ -526,24 +527,20 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private readonly TimeSpan?[] _acceptedAt = new TimeSpan?[2];
 
     /// <summary>With no number read this soon after the slot went dark, it counts as used.</summary>
-    private static readonly TimeSpan UseVerdictWait = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan UseVerdictWait = BurstCooldowns.NumberWait;
 
     /// <summary>The mini burst waits this long for the burst's slot to go dark too before it counts as used.</summary>
     private static readonly TimeSpan PairGrace = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Two slots that go dark within this of each other went dark from one use.</summary>
-    private static readonly TimeSpan PairWithin = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan PairWithin = BurstCooldowns.PairWithin;
 
     /// <summary>
-    /// The cooldown numbers that are a button's own use: the burst's is 2 min and the mini burst's 1 min, less what
-    /// cooldown reduction takes off (about 25%), so any number in these is its own. A number outside is the other
-    /// button's cooldown on this slot. Nothing is learned, so the very first use is judged too.
+    /// The cooldown numbers that are a button's own use. A number outside is the other button's cooldown on this slot.
+    /// Nothing is learned, so the very first use is judged too.
     /// </summary>
     private static readonly (TimeSpan From, TimeSpan To)[] OwnCooldowns =
-    [
-        (TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(120)),
-        (TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(60)),
-    ];
+    [BurstCooldowns.Burst, BurstCooldowns.MiniBurst];
 
     private bool IsOn(int burst, TimeSpan now)
     {

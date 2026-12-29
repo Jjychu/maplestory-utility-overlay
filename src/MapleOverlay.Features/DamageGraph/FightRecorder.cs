@@ -1,5 +1,6 @@
 using MapleOverlay.Core;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.DamageGraph;
 
@@ -59,6 +60,9 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
 
     // Marks of the last few seconds: a run is only recognised at its second reading, and starts at the one before.
     private readonly List<(TimeSpan At, string Type, string? Id)> _recent = [];
+
+    // The numbers read on the burst's slot, which tell a burst from a mini burst. Kept while a fight is recorded.
+    private readonly List<(TimeSpan At, TimeSpan Remaining)> _burstNumbers = [];
     private BattleAnalysisRead? _last;
     private Recording? _fight;
 
@@ -190,6 +194,20 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
 
     public void On(SkillUsed evt) => Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.SkillId);
 
+    public void On(CooldownRead evt)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        if (evt.SkillId != BurstCooldowns.BurstId)
+        {
+            return;
+        }
+        if (_fight is null)
+        {
+            _burstNumbers.RemoveAll(n => evt.Timestamp - n.At > JustBefore + BurstCooldowns.NumberWait);
+        }
+        _burstNumbers.Add((evt.Timestamp, evt.Remaining));
+    }
+
     public void On(BuffAppeared evt) => Mark(evt.Timestamp, FightMarkTypes.BuffAppeared, evt.BuffId);
 
     public void On(BuffDisappeared evt) => Mark(evt.Timestamp, FightMarkTypes.BuffDisappeared, evt.BuffId);
@@ -275,7 +293,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         _leadIn = null;
         if (end is { } at && at > fight.Start)
         {
-            _finished(fight.Save(at, _clock.UtcNow - (_clock.Now - fight.Start)));
+            _finished(fight.Save(at, _clock.UtcNow - (_clock.Now - fight.Start), _burstNumbers));
         }
     }
 
@@ -333,7 +351,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
 
         public void Mark(TimeSpan at, string type, string? id) => _marks.Add((at, type, id));
 
-        public SavedFight Save(TimeSpan end, DateTimeOffset startedUtc)
+        public SavedFight Save(TimeSpan end, DateTimeOffset startedUtc, IReadOnlyList<(TimeSpan At, TimeSpan Remaining)> burstNumbers)
         {
             bool During(TimeSpan at) => at >= Start && at <= end;
             double Seconds(TimeSpan at) => Math.Round((at - Start).TotalSeconds, 3);
@@ -345,8 +363,48 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
                 Damage = [.. _damage.Where(d => During(d.At)).Select(d => new DamageReading(Seconds(d.At), d.Damage))],
                 BossHp = [.. _hp.Where(h => During(h.At)).Select(h => new HpReading(Seconds(h.At), h.Percent))],
                 // An event can be stamped a moment earlier than one that came before it.
-                Marks = [.. _marks.Where(m => During(m.At)).OrderBy(m => m.At).Select(m => new FightMark(Seconds(m.At), m.Type, m.Id))],
+                Marks = [.. TellBurstsApart([.. _marks.OrderBy(m => m.At)], burstNumbers).Where(m => During(m.At)).Select(m => new FightMark(Seconds(m.At), m.Type, m.Id))],
             };
         }
+
+        /// <summary>
+        /// Leaves one mark for each use of the burst or mini burst, by the number read on the burst's slot just after. With
+        /// no number read, the marks stay as they were seen.
+        /// </summary>
+        private static List<(TimeSpan At, string Type, string? Id)> TellBurstsApart(
+            List<(TimeSpan At, string Type, string? Id)> marks, IReadOnlyList<(TimeSpan At, TimeSpan Remaining)> burstNumbers)
+        {
+            for (var i = 0; i < marks.Count; i++)
+            {
+                if (!IsBurst(marks[i]))
+                {
+                    continue;
+                }
+                var at = marks[i].At;
+                var other = marks.FindIndex(i + 1, m => IsBurst(m) && m.Id != marks[i].Id);
+                if (other >= 0 && marks[other].At - at > BurstCooldowns.PairWithin)
+                {
+                    other = -1;
+                }
+                var number = burstNumbers.Where(n => n.At >= at && n.At - at <= BurstCooldowns.NumberWait)
+                    .Select(n => (TimeSpan?)n.Remaining).FirstOrDefault();
+                if (number is { } left)
+                {
+                    marks[i] = marks[i] with { Id = left >= BurstCooldowns.Burst.From ? BurstCooldowns.BurstId : BurstCooldowns.MiniBurstId };
+                    if (other >= 0)
+                    {
+                        marks.RemoveAt(other);
+                    }
+                }
+                else if (other >= 0)
+                {
+                    i = other; // one use, kind not known: both marks stay
+                }
+            }
+            return marks;
+        }
+
+        private static bool IsBurst((TimeSpan At, string Type, string? Id) mark) =>
+            mark is { Type: FightMarkTypes.SkillUsed, Id: BurstCooldowns.BurstId or BurstCooldowns.MiniBurstId };
     }
 }

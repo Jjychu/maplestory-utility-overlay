@@ -475,4 +475,84 @@ public class FightRecorderTests
 
         Assert.Equal(12, Assert.Single(_saved).Seconds);
     }
+
+    private const string Burst = "skill-notifier-burst";
+    private const string Mini = "skill-notifier-mini-burst";
+
+    private void Used(double at, string id) => _recorder.On(new SkillUsed(id, S(at)));
+
+    private void Number(double at, string id, double left) => _recorder.On(new CooldownRead(id, S(left), S(at)));
+
+    /// <summary>A boss fight from 10 s to 100 s with these events in it; returns its skill marks.</summary>
+    private IEnumerable<(double, string?)> MarksOf(Action events)
+    {
+        BossStarts(10);
+        Hp(10, 100);
+        events();
+        Hp(100, 1);
+        BossEnds(115);
+        return Assert.Single(_saved).Marks.Select(m => (m.Seconds, m.Id));
+    }
+
+    [Theory]
+    [InlineData(110, Burst)] // after a burst its slot shows 1:50 and the mini's 54
+    [InlineData(90, Burst)]
+    [InlineData(54, Mini)] // after a mini burst both show 54
+    [InlineData(38, Mini)] // the burst was still on its way back when the mini burst was used
+    public void The_number_on_the_bursts_slot_tells_which_burst_was_used(double left, string expected) =>
+        Assert.Equal([(5, expected)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Used(15.2, Mini);
+            Number(15.3, Mini, 54);
+            Number(15.5, Burst, left);
+            Number(16.5, Burst, left - 1);
+        }));
+
+    [Theory]
+    [InlineData(Burst, 54, Mini)]
+    [InlineData(Mini, 110, Burst)]
+    [InlineData(Mini, 40, Mini)]
+    public void One_slot_seen_going_dark_is_enough(string seen, double left, string expected) =>
+        Assert.Equal([(5, expected)], MarksOf(() =>
+        {
+            Used(15, seen);
+            Number(15.5, Burst, left);
+        }));
+
+    [Fact]
+    public void With_no_number_in_time_both_marks_stay() =>
+        Assert.Equal([(5, Burst), (5.2, Mini)], MarksOf(() =>
+        {
+            Number(14, Burst, 1); // before the use
+            Used(15, Burst);
+            Used(15.2, Mini);
+            Number(15.3, Mini, 54); // the same after either burst
+            Number(17.5, Burst, 110);
+        }));
+
+    [Fact]
+    public void Each_use_is_judged_by_its_own_number() =>
+        Assert.Equal([(5, Burst), (6, "other"), (63, Mini)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Used(15, Mini);
+            Number(15.5, Burst, 110);
+            Used(16, "other");
+            Used(73, Mini);
+            Number(73.4, Burst, 52);
+        }));
+
+    [Fact]
+    public void A_burst_just_before_a_run_is_seen_starts_is_judged_too()
+    {
+        Ba(10, 0, 0);
+        Used(10.5, Burst);
+        Used(10.5, Mini);
+        Number(10.8, Burst, 54);
+        Runs(11, 30, 100, 1);
+        _recorder.Stop();
+
+        Assert.Equal([Mini], Assert.Single(_saved).Marks.Select(m => m.Id));
+    }
 }

@@ -33,7 +33,13 @@ public readonly record struct FightMark(double Seconds, string Type, string? Id)
 /// <summary>The <see cref="FightMark.Type"/> values. They are in saved files: never change one.</summary>
 public static class FightMarkTypes
 {
+    /// <summary>
+    /// A watched skill was used. Using the burst or the mini burst darkens both buttons: a mark of only one of them is that
+    /// one's use, and marks of both within a moment are one use whose kind isn't known (as in files saved before the two
+    /// were told apart).
+    /// </summary>
     public const string SkillUsed = "skill-used";
+
     public const string BuffAppeared = "buff-appeared";
     public const string BuffDisappeared = "buff-disappeared";
     public const string BindAppeared = "bind-appeared";
