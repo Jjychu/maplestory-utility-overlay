@@ -42,6 +42,18 @@ public sealed class QuickslotServiceTests : IDisposable
     }
 
     [Fact]
+    public void The_ui_size_is_the_one_of_the_earlier_runs_resolution_until_the_game_is_visible()
+    {
+        var calibration = new InMemorySettingsSection();
+        calibration.Set(new CalibrationSettings { UiScale = "default", UiScaleBySize = new() { ["2560x1440"] = "ideal" } });
+        using var service = new QuickslotService(
+            new InMemorySettingsSection(), calibration, new CalibrationProfileStore(_root),
+            new StubGameWindowTracker(GameWindowState.NotFound), new NoScreenshots(), new PixelSize(2560, 1440));
+
+        Assert.Equal("ideal", service.CurrentUiScale());
+    }
+
+    [Fact]
     public void A_confirmed_bar_gives_cells_that_follow_the_window_size()
     {
         _service.Confirm(new QuickslotBarSetup(QuickslotAlignment.Right, 15), "default");

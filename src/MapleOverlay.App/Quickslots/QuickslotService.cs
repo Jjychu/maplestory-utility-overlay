@@ -12,7 +12,7 @@ namespace MapleOverlay.App.Quickslots;
 
 /// <summary>
 /// <see cref="IQuickslots"/> for the game's current client size (while it is minimized or closed: the last size it
-/// was visible at): the confirmed bar put through the layout rules, or the box the player drew for this size.
+/// was visible at, in this run or an earlier one): the confirmed bar put through the layout rules, or the box the player drew for this size.
 /// </summary>
 internal sealed class QuickslotService : IQuickslots, IDisposable
 {
@@ -26,14 +26,14 @@ internal sealed class QuickslotService : IQuickslots, IDisposable
 
     public QuickslotService(
         ISettingsSection bar, ISettingsSection calibration, CalibrationProfileStore profiles,
-        IGameWindowTracker gameWindow, IScreenshotSource screenshots)
+        IGameWindowTracker gameWindow, IScreenshotSource screenshots, PixelSize? sizeAtStart = null)
     {
         _bar = bar ?? throw new ArgumentNullException(nameof(bar));
         _calibration = calibration ?? throw new ArgumentNullException(nameof(calibration));
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         _gameWindow = gameWindow ?? throw new ArgumentNullException(nameof(gameWindow));
         _screenshots = screenshots ?? throw new ArgumentNullException(nameof(screenshots));
-        _lastSize = ClientSize(gameWindow.State);
+        _lastSize = ClientSize(gameWindow.State) ?? sizeAtStart;
         _gameWindow.Changed += OnGameWindowChanged;
     }
 
