@@ -224,6 +224,10 @@ public sealed class RecordedSkillsPipelineTests : IDisposable
         public void Save(SavedFight fight) => Saved.Add(fight);
 
         public SavedFight? LoadLast() => null;
+
+        public IReadOnlyList<string> List() => [];
+
+        public SavedFight? Load(string name) => null;
     }
 
     private sealed class NoTicker : IFightTicker, IDisposable

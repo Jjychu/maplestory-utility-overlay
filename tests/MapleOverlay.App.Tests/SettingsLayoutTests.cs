@@ -86,6 +86,10 @@ public class SettingsLayoutTests
 
         public void Save(SavedFight fight) => throw new NotSupportedException();
 
+        public IReadOnlyList<string> List() => [];
+
+        public SavedFight? Load(string name) => null;
+
         public SavedFight? LoadLast() => Fight;
     }
 

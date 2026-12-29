@@ -2,12 +2,13 @@ using System.Diagnostics;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Features.DamageGraph.Graph;
 
 namespace MapleOverlay.Features.DamageGraph;
 
 /// <summary>
 /// Records boss fights and training dummy runs (<see cref="FightRecorder"/>) from the game's Battle Analysis total and the
-/// boss's HP %, and saves each one (<see cref="IFightStore"/>). The graph that shows them is not built yet. Off by default;
+/// boss's HP %, and saves each one (<see cref="IFightStore"/>). <see cref="OpenGraph"/> shows them. Off by default;
 /// the App reads the panel and the HP % only while it is on (<see cref="IFightReadingsWatcher"/>). The uses, buffs and
 /// binds come from what the other features watch and from a list of the module's own (<see cref="Skills"/>), which
 /// nothing alerts for.
@@ -32,6 +33,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     private SavedFight? _last;
     private bool _lastKnown;
     private bool _saveFailed;
+    private FightGraphWindow? _window;
 
     public DamageGraphModule()
         : this(new FightFileStore(FightFileStore.DefaultFolder), () => new DispatcherFightTicker(TickInterval))
@@ -135,6 +137,33 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     public object? CreateWidget() => null;
 
     public object? CreateSettingsView() => new DamageGraphSettingsView(this, _context);
+
+    /// <summary>Opens the graph window at the newest saved fight, in place of one already open. Only ever called by the player.</summary>
+    public void OpenGraph()
+    {
+        var browser = new FightBrowser(_store);
+        if (!browser.Newest())
+        {
+            return;
+        }
+        _window?.Close();
+        var settings = _context?.Settings;
+        _window = new FightGraphWindow(
+            browser, settings?.Get<DamageGraphSettings>().Graph ?? new GraphOptions(), SaveOptions, new CalibratedLooks(_context?.TemplateImages));
+        _window.Closed += (sender, _) => _window = ReferenceEquals(sender, _window) ? null : _window;
+        _window.Show();
+        _window.Activate();
+    }
+
+    private void SaveOptions(GraphOptions options)
+    {
+        if (_context?.Settings is { } section)
+        {
+            var settings = section.Get<DamageGraphSettings>();
+            settings.Graph = options;
+            section.Set(settings);
+        }
+    }
 
     /// <summary>The newest saved fight, or null. Reads the folder the first time only.</summary>
     public SavedFight? LastFight()

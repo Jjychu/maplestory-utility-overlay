@@ -16,6 +16,12 @@ public interface IFightStore
 
     /// <summary>The newest saved fight that can be read, or null.</summary>
     SavedFight? LoadLast();
+
+    /// <summary>The names of the saved fights, newest first; empty if the folder can't be read.</summary>
+    IReadOnlyList<string> List();
+
+    /// <summary>One fight by its name in <see cref="List"/>, or null if it can't be read.</summary>
+    SavedFight? Load(string name);
 }
 
 /// <summary>
@@ -60,25 +66,39 @@ public sealed class FightFileStore(string folder) : IFightStore
         {
             return null;
         }
-        var newestFirst = Directory.EnumerateFiles(Folder, "*.json")
-            .OrderByDescending(Path.GetFileNameWithoutExtension, StringComparer.Ordinal);
-        foreach (var path in newestFirst)
-        {
-            try
-            {
-                if (JsonSerializer.Deserialize<SavedFight>(File.ReadAllBytes(path), Options)
-                    is { Version: <= SavedFight.CurrentVersion } fight)
-                {
-                    return fight;
-                }
-            }
-            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or IOException or UnauthorizedAccessException)
-            {
-                Trace.TraceWarning($"Couldn't read the saved fight {Path.GetFileName(path)}: {ex.Message}");
-            }
-        }
-        return null;
+        return Names().Select(Load).FirstOrDefault(f => f is not null);
     }
+
+    public IReadOnlyList<string> List()
+    {
+        try
+        {
+            return Directory.Exists(Folder) ? Names() : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"Couldn't list the saved fights: {ex.Message}");
+            return [];
+        }
+    }
+
+    public SavedFight? Load(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        try
+        {
+            return JsonSerializer.Deserialize<SavedFight>(File.ReadAllBytes(Path.Combine(Folder, name + ".json")), Options)
+                is { Version: <= SavedFight.CurrentVersion } fight ? fight : null;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"Couldn't read the saved fight {name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    private List<string> Names() =>
+        [.. Directory.EnumerateFiles(Folder, "*.json").Select(p => Path.GetFileNameWithoutExtension(p)).OrderByDescending(n => n, StringComparer.Ordinal)];
 
     private static void TryDelete(string path)
     {

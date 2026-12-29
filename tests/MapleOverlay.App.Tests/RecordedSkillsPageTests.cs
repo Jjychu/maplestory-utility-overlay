@@ -173,6 +173,10 @@ public class RecordedSkillsPageTests
         public void Save(SavedFight fight) => throw new NotSupportedException();
 
         public SavedFight? LoadLast() => null;
+
+        public IReadOnlyList<string> List() => [];
+
+        public SavedFight? Load(string name) => null;
     }
 
     private sealed class Bar : IQuickslots
