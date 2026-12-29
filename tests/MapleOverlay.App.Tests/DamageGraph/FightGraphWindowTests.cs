@@ -978,6 +978,51 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void A_look_can_be_saved_and_used_on_other_graphs() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var saved = 0;
+        var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => saved++);
+        Arrange(window);
+        var pane = window.Pane;
+        Assert.Contains(pane.SetupMenu(), i => i is MenuItem { IsEnabled: false }); // none yet
+        Click(Box(pane, "Row lines"));
+        options.Colors["damage"] = "#FF0000";
+        var row = pane.View.Rows.All[0];
+        pane.View.Change(_ => row.Dots = true);
+        Choose(pane.SetupMenu(), "Save this look as a setup");
+        Render(window, "60-save-a-setup");
+        All<TextBox>(pane).Single(b => Name(b) == "Name of the setup").Text = " Boss ";
+        Button(pane, "Save").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal("Boss", Assert.Single(options.Setups).Name);
+
+        Click(Box(pane, "Row lines"));
+        options.Colors.Clear();
+        pane.View.Change(rows => rows.All[0].Dots = false);
+        // As it comes back from the settings file.
+        options.Setups = System.Text.Json.JsonSerializer.Deserialize<List<GraphSetup>>(System.Text.Json.JsonSerializer.Serialize(options.Setups))!;
+        saved = 0;
+        Choose(pane.SetupMenu(), "Boss");
+        Arrange(window);
+        Assert.True(saved > 0);
+        Assert.Equal((false, "#FF0000", true), (options.RowLines, options.Colors["damage"], pane.View.Rows.All[0].Dots));
+        Assert.Equal(false, Box(pane, "Row lines").IsChecked);
+
+        // What is changed afterwards leaves the setup as it was, and another character's rows stay.
+        options.Colors["damage"] = "#00FF00";
+        Assert.Equal("#FF0000", options.Setups[0].Look.Colors["damage"]);
+        options.Rows["other"] = [new GraphRow { Items = ["skill:x"] }];
+        options.Use(options.Setups[0], "other");
+        Assert.Equal("skill:x", options.Rows["other"][0].Items[0]);
+
+        options.SaveSetup("boss", "other");
+        Assert.Equal("boss", Assert.Single(options.Setups).Name);
+        options.DeleteSetup("BOSS");
+        Assert.Empty(options.Setups);
+        window.Close();
+    });
+
+    [Fact]
     public void Graphs_open_in_their_own_window_together_or_in_the_one_last_used() => StaThread.Run(() =>
     {
         var store = new Store();

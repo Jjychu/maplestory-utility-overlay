@@ -53,6 +53,10 @@ internal sealed class ChargeUseCounter(string id, int most)
         {
             return;
         }
+        if (read is null && !onCooldown && _count > 1 && !_firstSeen.ContainsKey(1))
+        {
+            return; // the last charge wasn't seen: more likely the icon shows no count just now
+        }
         if (_count is { } before)
         {
             TellUses(before, count, events);

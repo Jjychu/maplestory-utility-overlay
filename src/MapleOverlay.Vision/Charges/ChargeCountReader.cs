@@ -34,6 +34,14 @@ public static class ChargeCountReader
     /// </summary>
     private const double DimmerAllowed = 30;
 
+    /// <summary>
+    /// Some icons have a box in the corner for the count (and a letter in it when there is none). Its left edge is as long as
+    /// a 1 and lies here, but gets darker downwards: 0.75 and less from its brightest to its dimmest pixel, a digit's 0.84 and more.
+    /// </summary>
+    private const int BoxEdgeFrom = 21, BoxEdgeTo = 23;
+
+    private const double DigitEvenness = 0.8;
+
     private const int MaxDigits = 2;
 
     /// <summary>
@@ -166,6 +174,7 @@ public static class ChargeCountReader
         }
 
         double fill = 0, ring = 0, fillSquares = 0, ringSquares = 0;
+        int dimmest = byte.MaxValue, brightest = 0;
         foreach (var (dx, dy) in glyph.Fill)
         {
             var v = icon[(top + dy) * BaseIconSize + left + dx];
@@ -173,8 +182,13 @@ public static class ChargeCountReader
             {
                 return default;
             }
+            (dimmest, brightest) = (Math.Min(dimmest, v), Math.Max(brightest, v));
             fill += v;
             fillSquares += v * v;
+        }
+        if (glyph.Digit == 1 && left is >= BoxEdgeFrom and <= BoxEdgeTo && dimmest < DigitEvenness * brightest)
+        {
+            return default;
         }
         foreach (var (dx, dy) in glyph.Ring)
         {

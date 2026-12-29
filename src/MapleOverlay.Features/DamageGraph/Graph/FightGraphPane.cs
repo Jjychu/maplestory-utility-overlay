@@ -39,6 +39,7 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Button _own = new() { Content = "Own window", ToolTip = "Move this graph to a window of its own", Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _close = new() { Content = "✕", ToolTip = "Close this graph", Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly Button _setups = new() { Content = "Setups", ToolTip = "Save how the graph looks now, or use a look you saved", Margin = new Thickness(6, 0, 0, 0) };
     private readonly WrapPanel _quick = new() { Margin = new Thickness(0, 8, 0, 4) };
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
     private readonly StackPanel _zoom = new() { Orientation = Orientation.Horizontal };
@@ -97,6 +98,7 @@ internal sealed partial class FightGraphPane : UserControl
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
         };
         _showButton.Click += (_, _) => ShowOptions(!IsPanelOpen);
+        _setups.Click += (_, _) => Menus.Open(_setups, SetupMenu());
         AutomationProperties.SetName(_close, "Close this graph");
         _add.Click += (_, _) => PickAnother();
         _own.Click += (_, _) => MoveOut?.Invoke();
@@ -493,13 +495,13 @@ internal sealed partial class FightGraphPane : UserControl
     private UIElement Build()
     {
         var head = new DockPanel();
-        foreach (var button in new[] { _close, _own, _add, _showButton })
+        foreach (var button in new[] { _close, _own, _add, _showButton, _setups })
         {
             DockPanel.SetDock(button, Dock.Right);
         }
         _pick.Content = _title;
         _pick.SetResourceReference(StyleProperty, "Plain");
-        foreach (var part in new UIElement[] { _older, _newer, _close, _own, _add, _showButton, _pick })
+        foreach (var part in new UIElement[] { _older, _newer, _close, _own, _add, _showButton, _setups, _pick })
         {
             head.Children.Add(part);
         }

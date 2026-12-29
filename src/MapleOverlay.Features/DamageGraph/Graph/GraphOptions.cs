@@ -78,6 +78,17 @@ public enum GridLines
     None = 3,
 }
 
+/// <summary>A way to show fights that the player saved under a name.</summary>
+public sealed class GraphSetup
+{
+    public string Name { get; set; } = "";
+
+    /// <summary>Whose rows it holds; another character keeps its own.</summary>
+    public string Character { get; set; } = "";
+
+    public GraphOptions Look { get; set; } = new();
+}
+
 /// <summary>How the graph window shows a fight; remembered from one fight to the next.</summary>
 public sealed class GraphOptions
 {
@@ -88,6 +99,7 @@ public sealed class GraphOptions
     private List<string> _recentColors = [];
     private Dictionary<string, List<GraphRow>> _rows = [];
     private HashSet<string> _unused = [], _openLists = [];
+    private List<GraphSetup> _setups = [];
 
     /// <summary>The boss's HP in a graph of its own under the damage instead of over it.</summary>
     public bool SeparateBossHp { get; set; }
@@ -164,6 +176,59 @@ public sealed class GraphOptions
 
     /// <summary>The rows as the player arranged them, by the character's id; a character without any has the usual ones.</summary>
     public Dictionary<string, List<GraphRow>> Rows { get => _rows; set => _rows = value ?? []; }
+
+    /// <summary>The setups the player saved, by name.</summary>
+    public List<GraphSetup> Setups { get => _setups; set => _setups = value ?? []; }
+
+    /// <summary>Saves how fights are shown now under a name, over a setup that has it already.</summary>
+    internal void SaveSetup(string name, string character)
+    {
+        var look = new GraphOptions();
+        look.TakeLook(this);
+        if (Rows.TryGetValue(character, out var rows))
+        {
+            look.Rows[character] = Copy(rows);
+        }
+        DeleteSetup(name);
+        Setups.Add(new GraphSetup { Name = name, Character = character, Look = look });
+        Setups.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    internal void DeleteSetup(string name) => Setups.RemoveAll(s => string.Equals(s.Name, name, StringComparison.CurrentCultureIgnoreCase));
+
+    /// <summary>Shows fights as a saved setup does. Its rows are for its own character only: another one has other skills.</summary>
+    internal void Use(GraphSetup setup, string character)
+    {
+        TakeLook(setup.Look);
+        if (setup.Character != character)
+        {
+            return;
+        }
+        if (setup.Look.Rows.TryGetValue(character, out var rows))
+        {
+            Rows[character] = Copy(rows);
+        }
+        else
+        {
+            Rows.Remove(character);
+        }
+    }
+
+    // Not what is about the windows rather than the graph, nor the rows.
+    private void TakeLook(GraphOptions from)
+    {
+        (SeparateBossHp, FlipDamage, FlipTotal, FlipBossHp, JoinPhases) = (from.SeparateBossHp, from.FlipDamage, from.FlipTotal, from.FlipBossHp, from.JoinPhases);
+        (Grid, FillDamage, RowLines, NamesWidth, ChartHeight) = (from.Grid, from.FillDamage, from.RowLines, from.NamesWidth, from.ChartHeight);
+        (DpsOfWholeFight, DpsSeconds) = (from.DpsOfWholeFight, from.DpsSeconds);
+        (Unused, Shown, Colors, Opacities) = ([.. from.Unused], new(from.Shown), new(from.Colors), new(from.Opacities));
+        foreach (var (id, color) in from.SkillColors)
+        {
+            SkillColors[id] = color;
+        }
+    }
+
+    private static List<GraphRow> Copy(IEnumerable<GraphRow> rows) =>
+        [.. rows.Select(r => new GraphRow { Items = [.. r.Items], Place = r.Place, At = r.At, Height = r.Height, Dots = r.Dots, Stacked = r.Stacked })];
 
     /// <summary>
     /// The place of each buff among those it shares a line with now, so that they get different colours. Graphs open at the

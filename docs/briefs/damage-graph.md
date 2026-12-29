@@ -84,6 +84,7 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - Fights can be sorted into groups (folders), chosen in a column at the left under "Recent", and several picked at once. Graphs of several fights open in own windows or two in one, which are pointed at together and have one bar that moves both, with a Sync button. *(added 2026-12-29)*
 - The app takes one picture of the game window when a boss fight starts (not for the dummy), 1280 wide, about 200 KB. It shows character names and chat, so it stays on the PC, can be deleted apart from its fight, and can be switched off ("Picture at the start"). The fight is saved also if the picture fails.
 - The player sets the shortest fight to save (10 s at first, boss fights and runs alike), and can have a banner say that recording has started; its place and time are a card on the Banners page.
+- "Setups" in the graph window saves the look under a name and uses it again on any fight.
 
 **What gets recorded**
 - The Damage Graph page gets a **list of its own**, "Recorded skills", for each character: slots picked on the quickslot grid, recorded in fights and never alerting. What the other features already watch is recorded as before, so a skill in both is recorded once.
