@@ -92,7 +92,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         .ToList();
 
     public IReadOnlyList<WatchedItem> WatchedItems =>
-        [.. Settings.Summons.Select(s => new WatchedItem(s.Id, s.Name, IsSlotWatched(s) ? s.Slot : null, s.Enabled))];
+        [.. Settings.Summons.Select(s => new WatchedItem(s.Id, s.Name, IsSlotWatched(s) ? s.Slot : null, s.Enabled, s.Picture?.ToImage()))];
 
     private static bool IsSlotWatched(Summon summon) => summon is { Enabled: true, Glow: true, GlowWhenReady: true, Slot: not null };
 

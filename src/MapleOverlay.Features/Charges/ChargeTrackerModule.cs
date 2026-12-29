@@ -45,7 +45,7 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
 
     /// <summary>The buffs only: a quickslot skill's count says nothing of when it was used.</summary>
     public IReadOnlyList<WatchedItem> WatchedItems =>
-        [.. Skills.Where(s => s.IsBuff).Select(s => new WatchedItem(s.Id, s.Name, IsOn: s.IsWatched))];
+        [.. Skills.Where(s => s.IsBuff).Select(s => new WatchedItem(s.Id, s.Name, IsOn: s.IsWatched, Picture: s.Picture?.ToImage()))];
 
     public bool OwnsChargeIcon(string iconId) => iconId.StartsWith(IconPrefix, StringComparison.Ordinal);
 

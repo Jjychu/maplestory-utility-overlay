@@ -149,7 +149,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         _window?.Close();
         var settings = _context?.Settings;
         _window = new FightGraphWindow(
-            browser, settings?.Get<DamageGraphSettings>().Graph ?? new GraphOptions(), SaveOptions, new CalibratedLooks(_context?.TemplateImages));
+            browser, settings?.Get<DamageGraphSettings>().Graph ?? new GraphOptions(), SaveOptions, new SkillLooks(_context?.TemplateImages, _uses.Find));
         _window.Closed += (sender, _) => _window = ReferenceEquals(sender, _window) ? null : _window;
         _window.Show();
         _window.Activate();

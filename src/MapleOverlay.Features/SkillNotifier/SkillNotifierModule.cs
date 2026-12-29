@@ -76,7 +76,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWa
     /// <summary>The skills, the burst buttons and the burst buffs. Either look of a slot can be the one that is used.</summary>
     public IReadOnlyList<WatchedItem> WatchedItems =>
         [.. Settings.Skills.Concat(Settings.ReadyChecks)
-                .Select(s => new WatchedItem(s.Id, s.Name, s.Enabled ? s.Slot : null, s.Enabled && (!s.IsReadyCheck || s.Slot is not null))),
+                .Select(s => new WatchedItem(s.Id, s.Name, s.Enabled ? s.Slot : null, s.Enabled && (!s.IsReadyCheck || s.Slot is not null), s.Icon?.ToImage())),
             .. Enumerable.Range(0, 2).Select(i => new WatchedItem(
                 BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst buff" : "Mini burst buff",
                 IsOn: IsUsed(i) && BurstOf(i).Source == BurstSource.BuffIcon))];

@@ -95,7 +95,15 @@ public class FightGraphWindowTests
         window.Close();
     });
 
-    private static FightGraphWindow Open(IFightStore store, GraphOptions options, Action<GraphOptions> save)
+    /// <summary>Saves a picture of the window with a fight.</summary>
+    internal static void Draw(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
+    {
+        var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks);
+        Render(window, name);
+        window.Close();
+    }
+
+    private static FightGraphWindow Open(IFightStore store, GraphOptions options, Action<GraphOptions> save, ISkillLooks? looks = null)
     {
         var images = new FakeTemplateImages();
         foreach (var (id, picture) in InventedFights.Pictures)
@@ -104,7 +112,7 @@ public class FightGraphWindowTests
         }
         var browser = new FightBrowser(store);
         Assert.True(browser.Newest());
-        var window = new FightGraphWindow(browser, options, save, new CalibratedLooks(images));
+        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images));
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         return window;

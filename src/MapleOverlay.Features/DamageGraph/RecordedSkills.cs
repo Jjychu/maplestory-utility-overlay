@@ -90,7 +90,11 @@ internal sealed class UseSources(Func<IReadOnlyList<RecordedSkill>> own, Func<IR
         return first is null || first.Items.Any(i => i.Id == skillId);
     }
 
-    public string? NameOf(string id) =>
-        own().FirstOrDefault(s => s.Id == id)?.Name
-        ?? others().SelectMany(f => f.Items).FirstOrDefault(i => i.Id == id)?.Name;
+    public string? NameOf(string id) => Find(id)?.Name;
+
+    /// <summary>The skill, buff or summon with an id, as it is set up now; null if nothing is.</summary>
+    public WatchedItem? Find(string id) =>
+        own().FirstOrDefault(s => s.Id == id) is { } skill
+            ? new WatchedItem(skill.Id, skill.Name, skill.Slot, Picture: skill.Picture?.ToImage())
+            : others().SelectMany(f => f.Items).FirstOrDefault(i => i.Id == id);
 }

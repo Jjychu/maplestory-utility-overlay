@@ -387,7 +387,7 @@ internal sealed class FightGraphView : FrameworkElement
                 SkillBadge.Draw(dc, new Point(12, middle), 16, picture, 1, null, PixelsPerDip);
                 x = 24;
             }
-            var name = Text(_looks.Name(row.Id), 12, Ink);
+            var name = Text(_looks.Name(row.Id, graph.Fight), 12, Ink);
             name.MaxTextWidth = Left - 6 - x;
             name.MaxLineCount = 1;
             name.Trimming = TextTrimming.CharacterEllipsis;
@@ -434,7 +434,7 @@ internal sealed class FightGraphView : FrameworkElement
         {
             lines.Add(("Boss HP: " + hp, null));
         }
-        lines.AddRange(moment.Uses.Where(u => !_options.HiddenSkills.Contains(u.Id)).Select(u => (_looks.Name(u.Id), (string?)u.Id)));
+        lines.AddRange(moment.Uses.Where(u => !_options.HiddenSkills.Contains(u.Id)).Select(u => (_looks.Name(u.Id, graph.Fight), (string?)u.Id)));
 
         const double Height = 19;
         var texts = lines.Select((l, i) => Text(l.Text, 12, Ink, i == 0 ? FontWeights.SemiBold : FontWeights.Normal)).ToList();

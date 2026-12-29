@@ -127,7 +127,7 @@ internal sealed class FightGraphWindow : Window
         _skills.Visibility = graph.SkillIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var id in graph.SkillIds)
         {
-            var name = _looks.Name(id);
+            var name = _looks.Name(id, graph.Fight);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new SkillBadgeElement(_looks.Picture(id), FightGraphView.NumberOf(graph, id), 18));
             row.Children.Add(new TextBlock { Text = $"{name}  ×{graph.Uses.Count(u => u.Id == id)}", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });

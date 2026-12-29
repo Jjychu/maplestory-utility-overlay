@@ -10,25 +10,30 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 /// <summary>What the graph calls a recorded id and which picture it has. The id of the boss's bind is null.</summary>
 internal interface ISkillLooks
 {
-    string Name(string? id);
+    /// <param name="fight">Its own saved names come first, so an old fight reads as it did then.</param>
+    string Name(string? id, SavedFight fight);
 
     /// <summary>Null if there is none: the graph then shows a coloured number.</summary>
     ImageSource? Picture(string? id);
 }
 
-/// <summary>The player's calibrated icons, and a name made from the id.</summary>
-internal sealed class CalibratedLooks(ITemplateImages? images) : ISkillLooks
+/// <summary>
+/// Names from the fight, else what is set up now, else made from the id. Pictures from what is set up now, else the calibrated icons.
+/// </summary>
+/// <param name="find">What is set up now under an id, in any feature.</param>
+internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedItem?>? find = null) : ISkillLooks
 {
     private readonly Dictionary<string, ImageSource?> _pictures = new(StringComparer.Ordinal);
 
-    public string Name(string? id) => NameFromId(id);
+    public string Name(string? id, SavedFight fight) =>
+        id is not null && (fight.Names.GetValueOrDefault(id) ?? find?.Invoke(id)?.Name) is { Length: > 0 } name ? name : NameFromId(id);
 
     public ImageSource? Picture(string? id)
     {
         id ??= KnownIcons.BossBind;
         if (!_pictures.TryGetValue(id, out var picture))
         {
-            _pictures[id] = picture = images?.Get(id) is { Width: > 0, Height: > 0 } image ? ToBitmap(image) : null;
+            _pictures[id] = picture = (find?.Invoke(id)?.Picture ?? images?.Get(id)) is { Width: > 0, Height: > 0 } image ? ToBitmap(image) : null;
         }
         return picture;
     }

@@ -4,11 +4,12 @@ namespace MapleOverlay.Core;
 /// <param name="Id">The id in <c>SkillUsed</c>, <c>BuffAppeared</c> and the other events about it.</param>
 /// <param name="Name">What the player calls it.</param>
 /// <param name="Slot">The quickslot whose uses are published under <paramref name="Id"/> now; null if none is.</param>
+/// <param name="Picture">The picture the feature keeps of it, so another can show it; null without one or when it is a calibrated icon.</param>
 /// <param name="IsOn">False for one the player switched off: it isn't watched, only its name is known.</param>
-public sealed record WatchedItem(string Id, string Name, QuickslotSlot? Slot = null, bool IsOn = true);
+public sealed record WatchedItem(string Id, string Name, QuickslotSlot? Slot = null, bool IsOn = true, TemplateImageData? Picture = null);
 
 /// <summary>
-/// Implemented by a module that has skills, buffs or summons watched, so another module can name them
+/// Implemented by a module that has skills, buffs or summons watched, so another module can name and picture them
 /// (<see cref="IModuleContext.OtherFeatures"/>) without knowing the module.
 /// </summary>
 public interface IWatchedItems
