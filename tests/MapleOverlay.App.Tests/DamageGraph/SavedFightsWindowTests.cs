@@ -192,6 +192,30 @@ public class SavedFightsWindowTests
     });
 
     [Fact]
+    public void The_character_and_the_boss_show_with_a_fight_and_the_boss_can_be_named() => StaThread.Run(() =>
+    {
+        _store.Fights["5"] = _store.Fights["5"]! with { Character = "character-1" };
+        _store.Fights["4"] = _store.Fights["4"]! with { Character = "character-9" }; // deleted since
+        var window = Open();
+        Assert.EndsWith("  •  Hero", Name(Rows(window)[0]));
+        Assert.Contains(All<TextBlock>(window), t => t.Text.EndsWith("\nRecorded on Hero", StringComparison.Ordinal));
+
+        var boss = Box(window, "Boss");
+        boss.Text = " Big Slime ";
+        boss.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, boss, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+        Assert.Equal("Big Slime", _store.Fights["5"]!.Boss);
+        Assert.EndsWith("Hero  •  Big Slime", Name(Rows(window)[0]));
+        Assert.Equal(["5"], _edited);
+        Render(window, "44-character-and-boss");
+
+        window.Pick("4");
+        Assert.DoesNotContain(All<TextBlock>(window), t => t.Text.Contains("Recorded on", StringComparison.Ordinal));
+        window.Pick("2"); // a run has no boss
+        Assert.DoesNotContain(All<TextBox>(window), b => Name(b) == "Boss");
+        window.Close();
+    });
+
+    [Fact]
     public void Several_fights_are_picked_with_ctrl_and_shift_and_opened_together() => StaThread.Run(() =>
     {
         var window = Open();
@@ -239,7 +263,7 @@ public class SavedFightsWindowTests
         {
             _opened.AddRange(names);
             _place = place;
-        }, _edited.Add, (_, _, _) => _yes);
+        }, _edited.Add, (_, _, _) => _yes, id => id == "character-1" ? "Hero" : null);
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         Wait();
@@ -331,6 +355,8 @@ public class SavedFightsWindowTests
         public void SetNotes(string name, string? notes) => Fights[name] = Fights[name]! with { Notes = notes };
 
         public void SetGroup(string name, string? group) => Fights[name] = Fights[name]! with { Group = group };
+
+        public void SetBoss(string name, string? boss) => Fights[name] = Fights[name]! with { Boss = boss };
 
         public void Delete(string name)
         {

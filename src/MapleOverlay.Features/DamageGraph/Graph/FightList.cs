@@ -15,13 +15,15 @@ internal sealed class FightList : ScrollViewer
     private readonly StackPanel _rows = new();
     private readonly Action<string> _pick;
     private readonly string? _current;
+    private readonly Func<string, string?>? _characterName;
     private DateTime? _day;
 
     /// <param name="read">Keeps the lines of fights read before; a saved fight never changes.</param>
     /// <param name="pick">Called with the name of the fight that was clicked.</param>
-    public FightList(FightBrowser browser, Dictionary<string, FightLine?> read, Action<string> pick)
+    /// <param name="characterName">The name of a character by its id. Null: no column for it.</param>
+    public FightList(FightBrowser browser, Dictionary<string, FightLine?> read, Action<string> pick, Func<string, string?>? characterName = null)
     {
-        (_pick, _current) = (pick, browser.Name);
+        (_pick, _current, _characterName) = (pick, browser.Name, characterName);
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         MaxHeight = 460;
         Focusable = false;
@@ -55,7 +57,9 @@ internal sealed class FightList : ScrollViewer
             if ((Whole ?? this).Parent is not null) // closed: the rest isn't read
             {
                 var name = names.Peek();
-                read[name] = browser.Read(name) is { } fight ? FightLine.Of(fight) : null;
+                read[name] = browser.Read(name) is { } fight
+                    ? FightLine.Of(fight, fight.Character is { } id ? _characterName?.Invoke(id) : null)
+                    : null;
                 Next(browser, read, names);
             }
         }, DispatcherPriority.Background);
@@ -75,8 +79,13 @@ internal sealed class FightList : ScrollViewer
             _rows.Children.Add(day);
         }
         var cells = new Grid();
-        var texts = new[] { (line.Started.ToString("HH:mm", CultureInfo.InvariantCulture), 52), (line.Kind, 84), (line.Length, 52), (line.Damage, 84), (line.BossHp, 0) };
-        for (var i = 0; i < texts.Length; i++)
+        List<(string Text, int Width)> texts = [(line.Started.ToString("HH:mm", CultureInfo.InvariantCulture), 52), (line.Kind, 84), (line.Length, 52), (line.Damage, 84)];
+        if (_characterName is not null)
+        {
+            texts.Add((line.Character ?? "", 90));
+        }
+        texts.Add((line.BossHp, 0));
+        for (var i = 0; i < texts.Count; i++)
         {
             var (text, width) = texts[i];
             cells.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(width) : new GridLength(1, GridUnitType.Star) });
@@ -90,17 +99,18 @@ internal sealed class FightList : ScrollViewer
         {
             row.SetResourceReference(BackgroundProperty, "Theme.AccentSoft");
         }
-        AutomationProperties.SetName(row, string.Join(", ", texts.Select(t => t.Item1).Where(t => t.Length > 0)));
+        AutomationProperties.SetName(row, string.Join(", ", texts.Select(t => t.Text).Append(line.Boss ?? "").Where(t => t.Length > 0)));
         row.Click += (_, _) => _pick(name);
         _rows.Children.Add(row);
     }
 }
 
 /// <summary>A saved fight as one line of the list.</summary>
-internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null, string? Notes = null)
+internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null, string? Notes = null, string? Character = null, string? Boss = null)
 {
-    public static FightLine Of(SavedFight fight) => new(
+    /// <param name="character">The name of the character it was recorded on; null where that isn't known.</param>
+    public static FightLine Of(SavedFight fight, string? character = null) => new(
         fight.StartedUtc.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss fight" : "Dummy"), GraphText.Time(fight.Seconds),
         fight.Damage.Count > 0 ? GraphText.Damage(fight.Damage[^1].Damage) : "not read",
-        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group, fight.Notes);
+        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group, fight.Notes, character, fight.Boss);
 }

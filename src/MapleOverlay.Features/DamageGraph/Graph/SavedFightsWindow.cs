@@ -36,6 +36,7 @@ internal sealed partial class SavedFightsWindow : Window
     private readonly Action<IReadOnlyList<string>, GraphPlace> _openGraphs;
     private readonly Action<string> _edited;
     private readonly Func<string, string, string, bool> _confirm;
+    private readonly Func<string, string?>? _characterName;
     private readonly Dictionary<string, (FightLine? Line, ImageSource? Small)> _read = [];
     private readonly Dictionary<string, Button> _shown = [];
     private readonly StackPanel _places = new(), _rows = new();
@@ -48,9 +49,11 @@ internal sealed partial class SavedFightsWindow : Window
 
     /// <param name="edited">Called with the name of a fight that was renamed or deleted, or whose picture was.</param>
     /// <param name="confirm">Asks before deleting: title, question, name of the button.</param>
-    public SavedFightsWindow(IFightStore store, Action<IReadOnlyList<string>, GraphPlace> openGraphs, Action<string> edited, Func<string, string, string, bool> confirm)
+    /// <param name="characterName">The name of a character by its id; null for one that isn't there any more.</param>
+    public SavedFightsWindow(IFightStore store, Action<IReadOnlyList<string>, GraphPlace> openGraphs, Action<string> edited, Func<string, string, string, bool> confirm,
+        Func<string, string?>? characterName = null)
     {
-        (_store, _openGraphs, _edited, _confirm) = (store, openGraphs, edited, confirm);
+        (_store, _openGraphs, _edited, _confirm, _characterName) = (store, openGraphs, edited, confirm, characterName);
         Title = "Saved fights";
         Width = 960;
         Height = 680;
@@ -154,8 +157,11 @@ internal sealed partial class SavedFightsWindow : Window
     }
 
     private void Read(string name) => _read[name] = _store.Load(name) is { } fight
-        ? (FightLine.Of(fight), FightPicture.Decode(_store.Picture(name), (int)SmallWidth * 2))
+        ? (FightLine.Of(fight, NameOfCharacter(fight)), FightPicture.Decode(_store.Picture(name), (int)SmallWidth * 2))
         : (null, null);
+
+    // Looked up each time: a saved fight holds the id alone.
+    private string? NameOfCharacter(SavedFight fight) => fight.Character is { } id ? _characterName?.Invoke(id) : null;
 
     private void Add(string name)
     {
@@ -201,11 +207,7 @@ internal sealed partial class SavedFightsWindow : Window
         var row = _shown[name];
         var time = line!.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
         var details = $"{line.Length}, {(line.Damage == "not read" ? "damage not read" : line.Damage)}";
-        var last = Muted(line.BossHp);
-        if (_place is null && line.Group is { } group)
-        {
-            last.Text = last.Text.Length > 0 ? $"{last.Text}  •  {group}" : group;
-        }
+        var last = Muted(string.Join("  •  ", new[] { line.BossHp, _place is null ? line.Group : null, line.Character, line.Boss }.Where(t => !string.IsNullOrEmpty(t))));
         var words = new StackPanel
         {
             Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
@@ -280,13 +282,22 @@ internal sealed partial class SavedFightsWindow : Window
         var notes = TextKept("Notes", fight.Notes, "Anything you want to remember about this fight. Saved when you click elsewhere; Esc puts the old text back.",
             text => Edit(name, "save the notes", () => _store.SetNotes(name, text)), lines: true);
         var noting = new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { notesLabel, notes } };
-        var about = Muted((fight with { Title = null }).Describe());
+        var described = (fight with { Title = null }).Describe();
+        var about = Muted(NameOfCharacter(fight) is { } character ? $"{described}\nRecorded on {character}" : described);
         about.TextWrapping = TextWrapping.Wrap;
         about.Margin = new Thickness(0, 10, 0, 0);
 
         var picture = new Border { Margin = new Thickness(0, 0, 0, 12), Child = Frame(large, 0, 0, fight.Kind == FightKind.Boss ? "No picture was kept of this fight" : "Pictures are taken of boss fights only") };
         var side = new Grid { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, RowDefinitions = { new(), new() { Height = GridLength.Auto } } };
         var words = new StackPanel { Children = { naming, noting, about, buttons } };
+        if (fight.Kind == FightKind.Boss)
+        {
+            var bossLabel = new TextBlock { Text = "Boss", VerticalAlignment = VerticalAlignment.Center, Width = notesLabel.Width };
+            DockPanel.SetDock(bossLabel, Dock.Left);
+            var boss = TextKept("Boss", fight.Boss, "Which boss it was. Fights of the same boss can be compared in Stats.",
+                text => Edit(name, "name the boss", () => _store.SetBoss(name, text)));
+            words.Children.Insert(1, new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { bossLabel, boss } });
+        }
         Grid.SetRow(words, 1);
         side.Children.Add(picture);
         side.Children.Add(words);

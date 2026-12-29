@@ -125,6 +125,30 @@ public sealed class FightFileStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_boss_and_a_linked_video_are_kept_in_the_file_and_taken_out_again()
+    {
+        _store.Save(Fight());
+        var name = _store.List()[0];
+        var path = Path.Combine(_folder, name + ".json");
+        var before = File.ReadAllText(path);
+
+        _store.SetBoss(name, " Big Slime ");
+        _store.SetRecording(name, @"C:\Videos\fight.mp4", -2.5);
+        var fight = _store.Load(name)!;
+        Assert.Equal(("Big Slime", @"C:\Videos\fight.mp4", -2.5), (fight.Boss, fight.Recording, fight.RecordingStart));
+
+        _store.SetRecording(name, @"C:\Videos\other.mp4", null); // the start isn't known
+        fight = _store.Load(name)!;
+        Assert.Equal((@"C:\Videos\other.mp4", null), (fight.Recording, fight.RecordingStart));
+
+        _store.SetRecording(name, @"C:\Videos\other.mp4", 0);
+        Assert.Equal(0, _store.Load(name)!.RecordingStart);
+        _store.SetRecording(name, " ", 4); // no video, so no start either
+        _store.SetBoss(name, null);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(before), JsonNode.Parse(File.ReadAllText(path))));
+    }
+
+    [Fact]
     public void The_file_holds_exactly_the_agreed_fields_and_short_arrays()
     {
         _store.Save(Fight());
