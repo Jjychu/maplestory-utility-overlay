@@ -1,0 +1,36 @@
+name: Temporary render
+on:
+  push:
+    branches: [claude/recorded-skills]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      MAPLEOVERLAY_RENDER_DIR: ${{ github.workspace }}\render
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests/MapleOverlay.App.Tests -c Release --filter "FullyQualifiedName~RecordedSkills"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render
+          path: render
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [Features, App, Capture]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests/MapleOverlay.${{ matrix.project }}.Tests -c Release --blame-hang-timeout 2m
