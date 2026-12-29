@@ -585,7 +585,7 @@ internal sealed partial class FightGraphPane : UserControl
         {
             var phase = i;
             var time = graph.Phases[i];
-            var box = Option($"Phase {i + 1}, {GraphText.Time(time.From)} to {GraphText.Time(End(i))}", !graph.Hidden.Contains(i), v =>
+            var box = Option($"Phase {i + 1}, {GraphText.Time(graph.Clock(time.From))} to {GraphText.Time(graph.Clock(End(i)))}", !graph.Hidden.Contains(i), v =>
             {
                 graph.Pick(phase, v);
                 KeepOne();
@@ -606,6 +606,14 @@ internal sealed partial class FightGraphPane : UserControl
                 Changed();
             };
             choice.Children.Add(one);
+        }
+        if (graph.Hp.Transitions.Count > 0)
+        {
+            var heading = new TextBlock { Text = "Transitions", FontSize = 12, Margin = new Thickness(0, 10, 0, 2) };
+            heading.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+            choice.Children.Add(heading);
+            choice.Children.Add(Option("Fold transitions", _options.FoldTransitions, v => _options.FoldTransitions = v,
+                "The timeline goes straight from one phase to the next. Leave it off to have the times match a recording. DPS never counts transitions."));
         }
         OpenCard("phases", "Phases", 260, from, choice);
 

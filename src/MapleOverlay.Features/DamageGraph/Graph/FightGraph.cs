@@ -10,7 +10,7 @@ internal sealed record Moment(double Seconds, double? PerSecond, double? Total, 
 internal sealed class FightGraph
 {
     private readonly HashSet<int> _hidden = [];
-    private (DpsWay Way, bool Joined, string Hidden) _counted;
+    private (DpsWay Way, bool Joined, bool Fold, string Hidden) _counted;
 
     public FightGraph(SavedFight fight)
     {
@@ -72,15 +72,27 @@ internal sealed class FightGraph
 
     public IReadOnlyList<TableRow> Rows { get; }
 
+    /// <summary>Some of the fight isn't shown: hidden phases or folded transitions.</summary>
+    public bool IsCut => _hidden.Count > 0 || (_counted.Fold && Hp.Transitions.Count > 0);
+
+    /// <summary>What the clock says at a moment: without the transitions before it, if they are folded.</summary>
+    public double Clock(double seconds) => _counted.Fold ? seconds - Hp.Transitions.Sum(t => t.Overlap(new Span(0, seconds))) : seconds;
+
     /// <param name="joined">The numbers run on over all phases instead of starting over in each.</param>
-    public void Count(DpsWay way, bool joined = true)
+    /// <param name="fold">The transitions between phases take no room and no time on the clock. The damage per second never counts them.</param>
+    public void Count(DpsWay way, bool joined = true, bool fold = false)
     {
-        var now = (way, joined, string.Join(",", _hidden.Order()));
+        var now = (way, joined, fold, string.Join(",", _hidden.Order()));
         if (now == _counted)
         {
             return;
         }
+        var cut = now.fold != _counted.Fold || now.Item4 != _counted.Hidden;
         _counted = now;
+        if (cut)
+        {
+            FindShown();
+        }
         if (Total.IsEmpty)
         {
             return;
@@ -88,18 +100,17 @@ internal sealed class FightGraph
         if (StartsOver)
         {
             var shown = Phases.Where((_, i) => !_hidden.Contains(i)).ToList();
-            PerSecond = [.. shown.SelectMany(p => DamagePerSecond.Lines(Total, way, p))];
+            PerSecond = [.. shown.SelectMany(p => DamagePerSecond.Lines(Total, way, p, Hp.Transitions)).SelectMany(Cut)];
             Totals = [.. shown.SelectMany(p =>
             {
                 var before = DamagePerSecond.CountedFrom(Total, p).Value;
-                return Total.Runs.Select(r => ReadCurve.Cut(r, p)).Where(r => r.Count > 0).Select(r => (IReadOnlyList<CurvePoint>)[.. r.Select(c => c with { Value = c.Value - before })]);
+                return Total.Runs.Select(r => ReadCurve.Cut(r, p)).Where(r => r.Count > 0).SelectMany(Cut).Select(r => (IReadOnlyList<CurvePoint>)[.. r.Select(c => c with { Value = c.Value - before })]);
             })];
             return;
         }
-        (PerSecond, Totals) = (InShown(DamagePerSecond.Lines(Total, way)), InShown(Total.Runs));
+        (PerSecond, Totals) = ([.. DamagePerSecond.Lines(Total, way, skipped: Hp.Transitions).SelectMany(Cut)], [.. Total.Runs.SelectMany(Cut)]);
 
-        IReadOnlyList<IReadOnlyList<CurvePoint>> InShown(IReadOnlyList<IReadOnlyList<CurvePoint>> lines) =>
-            _hidden.Count == 0 ? lines : [.. lines.SelectMany(l => Shown.Select(s => ReadCurve.Cut(l, s))).Where(l => l.Count > 0)];
+        IEnumerable<IReadOnlyList<CurvePoint>> Cut(IReadOnlyList<CurvePoint> line) => IsCut ? Shown.Select(s => ReadCurve.Cut(line, s)).Where(l => l.Count > 0) : [line];
     }
 
     /// <summary>Shows a phase or leaves it out; one always stays.</summary>
@@ -109,6 +120,11 @@ internal sealed class FightGraph
         {
             return;
         }
+        Count(_counted.Way, _counted.Joined, _counted.Fold);
+    }
+
+    private void FindShown()
+    {
         var parts = new List<Span>();
         foreach (var time in Phases.Where((_, i) => !_hidden.Contains(i)))
         {
@@ -119,8 +135,14 @@ internal sealed class FightGraph
             }
             parts.Add(time);
         }
+        if (_counted.Fold)
+        {
+            foreach (var gone in Hp.Transitions)
+            {
+                parts = [.. parts.SelectMany(p => p.Overlap(gone) > 0 ? new[] { p with { To = gone.From }, p with { From = gone.To } } : [p]).Where(p => p.Seconds > 0)];
+            }
+        }
         Shown = parts;
-        Count(_counted.Way, _counted.Joined);
     }
 
     public bool IsShown(double seconds) => Shown.Any(s => s.Contains(seconds));
@@ -139,7 +161,7 @@ internal sealed class FightGraph
         var total = Total.At(seconds);
         var fromPhase = total is not null && phase is { From: > 0 };
         return new(
-            seconds, DamagePerSecond.At(Total, seconds, Dps, phase), fromPhase ? total - DamagePerSecond.CountedFrom(Total, phase).Value : total, Hp.At(seconds),
+            seconds, DamagePerSecond.At(Total, seconds, Dps, phase, Hp.Transitions), fromPhase ? total - DamagePerSecond.CountedFrom(Total, phase).Value : total, Hp.At(seconds),
             [.. Uses.Where(u => Math.Abs(u.Seconds - seconds) <= near && IsShown(u.Seconds))], fromPhase && Total.At(phase!.Value.From) is null);
     }
 

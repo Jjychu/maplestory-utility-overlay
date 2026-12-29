@@ -43,6 +43,11 @@ public class FightGraphWindowTests
             new() { Items = ["bind", "buff:fatal", "buff:charge-1", "buff:summon-janus"], Height = 26 },
             new() { Items = ["skill:skill-notifier-1"] },
         ] } }, null),
+        ["29-folded-transitions"] = (InventedFights.ThreePhases, new() { FoldTransitions = true }, w =>
+        {
+            w.Pane.PickPhases(null);
+            (w.Pane.View.Marked, w.Pane.View.Playing) = (new Span(126, 156), 170);
+        }),
         ["26-phases-start-over"] = (InventedFights.ThreePhases, new() { JoinPhases = false }, w => w.Pane.PickPhases(null)),
         ["27-phases-1-and-3"] = (InventedFights.ThreePhases, new(), w =>
         {
@@ -900,10 +905,10 @@ public class FightGraphWindowTests
         one.Pointed += part => told = part;
         one.PointerMoved(new Point(one.Left + 200, 150), pressed: false);
         Assert.InRange(told!.Value, 0.01, 0.99);
-        Assert.False(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 0)).Bounds.IsEmpty);
+        Assert.False(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 1)).Bounds.IsEmpty);
         Render(window, "52-pointing-at-both");
         one.PointerMoved(new Point(5, 150), pressed: false);
-        Assert.True(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 0)) is null or { Bounds.IsEmpty: true });
+        Assert.True(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 1)) is null or { Bounds.IsEmpty: true });
 
         // Out of sync each moves alone, and the bar moves both by as much.
         var before = saves;

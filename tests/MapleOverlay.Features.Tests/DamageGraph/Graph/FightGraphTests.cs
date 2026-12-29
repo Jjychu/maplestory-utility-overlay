@@ -52,6 +52,25 @@ public class FightGraphTests
     }
 
     [Fact]
+    public void Transitions_never_count_for_the_rate_and_take_no_time_once_folded()
+    {
+        // 10 a second but for a transition from 10 to 20, all of it read.
+        var damage = Enumerable.Range(0, 31).Select(s => new DamageReading(s, 10 * (s <= 10 ? s : Math.Max(10, s - 10))));
+        var graph = Graph(30, damage, [.. Falling(0, 10, 100, 50), .. Falling(20, 30, 50, 0)]);
+        Assert.Equal((new Span(0, 30), 22d, false), (graph.Shown.Single(), graph.Clock(22), graph.IsCut));
+        Assert.All(graph.PerSecond.SelectMany(l => l), p => Assert.Equal(10, p.Value, 6));
+        graph.Count(DpsWay.WholeFight);
+        Assert.Equal(10, graph.At(30).PerSecond!.Value, 6);
+
+        graph.Count(DpsWay.WholeFight, fold: true);
+        Assert.Equal([new Span(0, 10), new Span(20, 30)], graph.Shown);
+        Assert.Equal((2, 2, 12d, true), (graph.PerSecond.Count, graph.Totals.Count, graph.Clock(22), graph.IsCut));
+        Assert.Equal(10, graph.At(30).PerSecond!.Value, 6);
+        graph.Pick(0, false);
+        Assert.Equal([new Span(20, 30)], graph.Shown);
+    }
+
+    [Fact]
     public void The_whole_fights_average_counts_the_damage_over_a_gap_too()
     {
         var graph = Graph(40, [.. Steady(0, 10, 10), .. Steady(20, 40, 10, start: 600)]);

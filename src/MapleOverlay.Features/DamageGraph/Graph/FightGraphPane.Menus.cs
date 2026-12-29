@@ -42,6 +42,10 @@ internal sealed partial class FightGraphPane
             if (_graph.Phases.Count > 1)
             {
                 menu.Add(Item("Phases", () => PickPhases(null)));
+                if (_graph.Hp.Transitions.Count > 0)
+                {
+                    menu.Add(Checked("Fold transitions", _options.FoldTransitions, v => _options.FoldTransitions = v));
+                }
             }
         }
         var hidden = _graph.SkillIds.Select(GraphKeys.Skill).Concat(_graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => !_options.IsUnused(k) && !_options.IsShown(GraphKeys.InRow(k))).ToList();

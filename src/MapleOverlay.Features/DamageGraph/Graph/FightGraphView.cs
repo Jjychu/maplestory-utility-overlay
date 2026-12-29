@@ -48,6 +48,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     public FightGraphView(ISkillLooks looks)
     {
         _looks = looks;
+        AddVisualChild(_marks);
         AddVisualChild(_pointer);
         SetResourceReference(InkProperty, "Theme.Text");
         ClipToBounds = true;
@@ -98,7 +99,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
     }
 
-    protected override int VisualChildrenCount => 1;
+    protected override int VisualChildrenCount => 2;
 
     private double Length => Math.Max(OwnLength, _leastLength);
 
@@ -122,12 +123,12 @@ internal sealed partial class FightGraphView : FrameworkElement
     public void Show(FightGraph graph, GraphOptions options, GraphRows rows)
     {
         EndDrag();
+        graph.Count(options.Dps, options.JoinPhases, options.FoldTransitions);
         var other = !ReferenceEquals(graph.Shown, _parts); // another fight or other phases
-        graph.Count(options.Dps, options.JoinPhases);
         (_graph, _options, _rows, _parts) = (graph, options, rows, graph.Shown);
         if (other)
         {
-            (_pointed, _pointedInOther) = (null, null);
+            (_pointed, _pointedInOther, _marked, _playing) = (null, null, null, null);
             (_from, _shown) = (0, Length);
         }
         var colors = GraphColors.For(options, Ink);
@@ -195,7 +196,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>Zooms around the middle of what is shown.</summary>
     internal void ZoomMiddle(double steps) => Zoom(steps, Left + (PlotWidth / 2));
 
-    protected override Visual GetVisualChild(int index) => _pointer;
+    protected override Visual GetVisualChild(int index) => index == 0 ? _marks : _pointer;
 
     protected override Size MeasureOverride(Size availableSize) => new(
         double.IsInfinity(availableSize.Width) ? 900 : availableSize.Width,
@@ -221,6 +222,10 @@ internal sealed partial class FightGraphView : FrameworkElement
         if (e.ClickCount == 2 && ChartEdgeAt(e.GetPosition(this)) is { } edge)
         {
             ResetSize(edge);
+        }
+        else if (e.ClickCount == 2 && MomentAt(e.GetPosition(this)) is { } moment && Picked is not null)
+        {
+            Picked(moment);
         }
         else if (Press(e.GetPosition(this)))
         {
@@ -316,6 +321,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             Row(dc, graph, row, colors, grid, muted);
         }
+        DrawMarks();
         DrawPointer();
     }
 
@@ -402,13 +408,13 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     /// <summary>How many shown seconds of the fight come before a moment: phases that are left out take no room.</summary>
     internal double Packed(double seconds) =>
-        _graph is { Shown.Count: > 0, Hidden.Count: > 0 } graph ? graph.Shown.Sum(s => Math.Clamp(seconds, s.From, s.To) - s.From) : seconds;
+        _graph is { Shown.Count: > 0, IsCut: true } graph ? graph.Shown.Sum(s => Math.Clamp(seconds, s.From, s.To) - s.From) : seconds;
 
     /// <summary>The moment of the fight at a place of the chart.</summary>
     private double SecondsAt(double x)
     {
         var packed = _from + ((x - Left) / PlotWidth * _shown);
-        if (_graph is not { Hidden.Count: > 0 } graph)
+        if (_graph is not { IsCut: true } graph)
         {
             return packed;
         }
@@ -523,11 +529,12 @@ internal sealed partial class FightGraphView : FrameworkElement
         double[] steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
         var step = steps.FirstOrDefault(s => s / _shown * PlotWidth >= room, 1200);
         var (first, last, free) = (SecondsAt(Left), SecondsAt(Left + PlotWidth), double.MinValue);
-        foreach (var part in _graph!.Hidden.Count > 0 ? _graph.Shown : [new Span(first, last)])
+        foreach (var part in _graph!.IsCut ? _graph.Shown : [new Span(first, last)])
         {
-            for (var at = Math.Ceiling(Math.Max(part.From, first) / step) * step; at <= Math.Min(part.To, last) + 0.001; at += step)
+            var skipped = part.From - _graph.Clock(part.From); // the same in all of a part
+            for (var at = (Math.Ceiling((Math.Max(part.From, first) - skipped) / step) * step) + skipped; at <= Math.Min(part.To, last) + 0.001; at += step)
             {
-                var text = Text(GraphText.Time(at), 11, ink);
+                var text = Text(GraphText.Time(at - skipped), 11, ink);
                 var x = XOf(at) - (text.Width / 2);
                 if (x >= free) // two parts may meet right after a number
                 {
@@ -688,7 +695,7 @@ internal sealed partial class FightGraphView : FrameworkElement
 
         List<(string Text, string? Id)> lines =
         [
-            (GraphText.Time(seconds, tenths: true), null),
+            (GraphText.Time(graph.Clock(seconds), tenths: true), null),
             .. graph.Hp.Transitions.Where(t => t.Contains(seconds)).Select(t => ($"Transition to phase {graph.PhaseAt(t.To) + 1}", (string?)null)),
             .. graph.Bursts.Where(b => b.Time.Contains(seconds)).Select(b => (GraphText.Into(b, seconds), (string?)null)),
             ($"DPS, {GraphText.Dps(graph.Dps, graph.StartsOver)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),

@@ -135,6 +135,9 @@ public sealed class GraphOptions
     /// <summary>The HP counts down and the damage adds up over all phases, instead of both, and the DPS, starting over in each.</summary>
     public bool JoinPhases { get; set; } = true;
 
+    /// <summary>The timeline leaves the transitions between phases out; with them it runs like a recording of the fight.</summary>
+    public bool FoldTransitions { get; set; }
+
     public GridLines Grid { get; set; }
 
     /// <summary>The area under the damage per second is filled, not only its line drawn.</summary>
@@ -240,6 +243,7 @@ public sealed class GraphOptions
     private void TakeLook(GraphOptions from)
     {
         (SeparateBossHp, FlipDamage, FlipTotal, FlipBossHp, JoinPhases) = (from.SeparateBossHp, from.FlipDamage, from.FlipTotal, from.FlipBossHp, from.JoinPhases);
+        FoldTransitions = from.FoldTransitions;
         (Grid, FillDamage, RowLines, NamesWidth, ChartHeight) = (from.Grid, from.FillDamage, from.RowLines, from.NamesWidth, from.ChartHeight);
         (DpsOfWholeFight, DpsSeconds) = (from.DpsOfWholeFight, from.DpsSeconds);
         (Unused, Shown, Colors, Opacities) = ([.. from.Unused], new(from.Shown), new(from.Colors), new(from.Opacities));
