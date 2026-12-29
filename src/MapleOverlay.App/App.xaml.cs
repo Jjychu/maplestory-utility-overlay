@@ -214,7 +214,7 @@ public partial class App : Application
                     _calibrationWindow.StartAt(stepId, redraw);
                 }
             }
-        }, title => ShowSettings(title));
+        }, title => ShowSettings(title), _overlayGate.KeepShown);
         IEditLayoutItem[] bannerItems =
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem, alerts.BossBindBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
@@ -260,8 +260,12 @@ public partial class App : Application
 
     private AlertServices? _alerts;
 
-    private sealed class AppActions(Action editLayout, Action calibrate, Action<string, bool> calibrateAt, Action<string> openPage) : IAppActions
+    private sealed class AppActions(
+        Action editLayout, Action calibrate, Action<string, bool> calibrateAt, Action<string> openPage,
+        Func<IDisposable> keepWidgetsShown) : IAppActions
     {
+        public IDisposable KeepWidgetsShown() => keepWidgetsShown();
+
         public void OpenSettingsPage(string title) => openPage(title);
 
         public void Calibrate(string stepId, bool redraw) => calibrateAt(stepId, redraw);
@@ -275,6 +279,7 @@ public partial class App : Application
 
         public ClientRect? BoundsOf(object view)
         {
+            (view as FrameworkElement)?.UpdateLayout(); // a widget only just shown has no size yet
             if (view is not FrameworkElement { IsVisible: true, ActualWidth: > 0 } element
                 || Window.GetWindow(element) is not { } window || PresentationSource.FromVisual(window) is null)
             {

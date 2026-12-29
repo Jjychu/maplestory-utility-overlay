@@ -13,6 +13,12 @@ public interface IAppActions
     ClientRect? BoundsOf(object view) => null;
 
     /// <summary>
+    /// Keeps the widgets on the game although the settings window is in front, until disposed: what a settings page's
+    /// Test button shows on a widget would otherwise be hidden.
+    /// </summary>
+    IDisposable KeepWidgetsShown() => NoHold.Instance;
+
+    /// <summary>
     /// Opens calibration on one step. <paramref name="redraw"/> drops that step's saved box, so it has to be taken
     /// again.
     /// </summary>
@@ -34,6 +40,16 @@ public static class AppPages
 {
     /// <summary>The banner settings shared by every module.</summary>
     public const string Banners = "Banners";
+}
+
+/// <summary>Holds nothing: the <see cref="IAppActions.KeepWidgetsShown"/> of an App that isn't there.</summary>
+public sealed class NoHold : IDisposable
+{
+    public static NoHold Instance { get; } = new();
+
+    public void Dispose()
+    {
+    }
 }
 
 /// <summary>An <see cref="IAppActions"/> that does nothing.</summary>
