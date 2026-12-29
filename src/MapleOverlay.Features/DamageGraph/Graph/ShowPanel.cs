@@ -8,15 +8,18 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>
 /// "Show and colours": everything the graph can show, each with a box and its colour. Skills, buffs and what the player
-/// doesn't use are in drop-downs. A click on a colour opens its card (<see cref="ColorCard"/>).
+/// doesn't use are in drop-downs. In a wide window the options of each part lie side by side. A click on a colour opens its card (<see cref="ColorCard"/>).
 /// </summary>
 internal sealed class ShowPanel : Border
 {
+    /// <summary>The space between sections, and the least width of an option with a name alone and of one with switches.</summary>
+    private const double Apart = 12, NameWidth = 190, SwitchesWidth = 260;
+
     private readonly GraphOptions _options;
     private readonly ISkillLooks _looks;
     private readonly Action<string, FrameworkElement> _pickColor;
     private readonly Action _changed, _resetRows, _move;
-    private readonly Columns _rows = new() { Space = 12 };
+    private readonly StackPanel _rows = new();
     private readonly Button _place = new() { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
     private Panel _into;
     private bool _alone;
@@ -71,22 +74,22 @@ internal sealed class ShowPanel : Border
         _graph = graph;
         _swatches.Clear();
         _rows.Children.Clear();
-        _into = _rows;
-        Section("Lines");
+        Section("Lines", NameWidth);
         Item(GraphKeys.Damage, "Damage per second");
         Item(GraphKeys.Total, "Total damage");
         if (!graph.Hp.IsEmpty)
         {
             Item(GraphKeys.BossHp, "Boss HP");
         }
-        Section("Shaded times");
-        Pairs([.. graph.Bursts.Select(b => b.Kind).Distinct().Order().Select(k => (GraphKeys.Of(k), GraphText.Name(k))), (GraphKeys.NoDamage, "No damage")]);
+        Section("Shaded times", 130);
+        List<(string Key, string Name)> shades = [.. graph.Bursts.Select(b => b.Kind).Distinct().Order().Select(k => (GraphKeys.Of(k), GraphText.Name(k))), (GraphKeys.NoDamage, "No damage")];
+        shades.ForEach(s => Item(s.Key, s.Name));
         var skills = graph.SkillIds.Select(id => (Key: GraphKeys.Skill(id), Name: NameOf(id))).ToList();
         var bars = graph.Bars.Select(b => (Key: GraphKeys.Buff(b.Id), Name: NameOf(b.Id))).ToList();
         DropDown("Skills", [.. skills.Where(s => !_options.IsUnused(s.Key))]);
         DropDown("Buffs and summons", [.. bars.Where(b => !_options.IsUnused(b.Key))]);
         DropDown("Unused", [.. skills.Concat(bars).Where(t => _options.IsUnused(t.Key))]);
-        var veil = new StackPanel { Margin = new Thickness(0, 0, 12, 0), Children = { new TextBlock { Text = "Background of rows on the chart" } } };
+        var veil = new StackPanel { Margin = new Thickness(0, Apart, 12, 0), MaxWidth = 300, HorizontalAlignment = HorizontalAlignment.Left, Children = { new TextBlock { Text = "Background of rows on the chart" } } };
         veil.Children.Add(ColorCard.OpacityBox(_options, GraphKeys.RowVeil, "Background of rows on the chart", _changed));
         var reset = new Button { Content = "Reset colours", ToolTip = "Puts all colours and opacities back as they were at first", Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         reset.Click += (_, _) =>
@@ -104,11 +107,12 @@ internal sealed class ShowPanel : Border
         string NameOf(string? id) => _looks.Name(id, graph.Fight);
     }
 
-    private void Section(string name)
+    private void Section(string name, double narrowest)
     {
-        var text = new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(0, 0, 0, 2) };
+        var text = new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(0, _rows.Children.Count == 0 ? 0 : Apart, 0, 2) };
         text.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-        _into = new StackPanel { Children = { text } };
+        _into = new Columns(narrowest) { Margin = new Thickness(0, 0, 12, 0) };
+        _rows.Children.Add(text);
         _rows.Children.Add(_into);
     }
 
@@ -121,8 +125,8 @@ internal sealed class ShowPanel : Border
         {
             return;
         }
-        var list = new Columns { Margin = new Thickness(0, 0, 12, 0) };
-        var drop = new Expander { Header = $"{name} ({items.Count})", Content = list, IsExpanded = _options.OpenLists.Contains(name) };
+        var list = new Columns(items.Any(i => IsBar(i.Key)) ? SwitchesWidth : NameWidth) { Margin = new Thickness(0, 0, 12, 0) };
+        var drop = new Expander { Header = $"{name} ({items.Count})", Content = list, IsExpanded = _options.OpenLists.Contains(name), Margin = new Thickness(0, Apart, 0, 0) };
         drop.SetResourceReference(StyleProperty, "SubExpander");
         AutomationProperties.SetName(drop, name);
         drop.Expanded += (_, _) => Keep(true);
@@ -150,20 +154,6 @@ internal sealed class ShowPanel : Border
         {
             _ = open ? _options.OpenLists.Add(name) : _options.OpenLists.Remove(name);
             _changed();
-        }
-    }
-
-    // Two to a line.
-    private void Pairs(IReadOnlyList<(string Key, string Name)> items)
-    {
-        foreach (var pair in items.Chunk(2))
-        {
-            var both = new UniformGrid { Columns = 2 };
-            foreach (var (key, name) in pair)
-            {
-                both.Children.Add(Line(key, name));
-            }
-            _into.Children.Add(both);
         }
     }
 

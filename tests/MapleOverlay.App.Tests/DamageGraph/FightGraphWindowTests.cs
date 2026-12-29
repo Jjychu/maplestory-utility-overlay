@@ -216,18 +216,18 @@ public class FightGraphWindowTests
         Assert.NotNull(own.Card.About); // over the panel, not over the chart
         ArrangeIn(own, new Size(344, 590));
         Save((Visual)own.Content, new Size(344, 590), "22-panel-in-its-own-window");
-        // Side by side once there is room, and back.
-        var lines = All<TextBlock>(own).Single(t => t.Text == "Lines");
-        var shaded = All<TextBlock>(own).Single(t => t.Text == "Shaded times");
-        Point At(UIElement text) => text.TranslatePoint(default, All<ShowPanel>(own).Single());
-        Assert.True(At(shaded).X == At(lines).X && At(shaded).Y > At(lines).Y);
-        ArrangeIn(own, new Size(1000, 480));
-        Assert.True(At(shaded).X > At(lines).X + 200 && At(shaded).Y == At(lines).Y);
+        // The options of a part lie side by side once there is room, the parts stay under each other.
+        Point At(string text) => All<TextBlock>(own).First(t => t.Text == text).TranslatePoint(default, All<ShowPanel>(own).Single());
+        Assert.True(At("Skill 2").X == At("Skill 1").X && At("Skill 2").Y > At("Skill 1").Y);
         own.Card.Close();
+        window.ShowOptions(true);
+        All<Expander>(own).Single(e => Name(e) == "Buffs and summons").IsExpanded = true;
         ArrangeIn(own, new Size(1000, 480));
+        Assert.True(At("Skill 2").X > At("Skill 1").X && At("Skill 2").Y == At("Skill 1").Y);
+        Assert.True(At("Shaded times").X == At("Lines").X && At("Shaded times").Y > At("Lines").Y);
         Save((Visual)own.Content, new Size(1000, 480), "29-panel-in-a-wide-window");
         ArrangeIn(own, new Size(344, 590));
-        Assert.Equal(At(lines).X, At(shaded).X);
+        Assert.Equal(At("Skill 1").X, At("Skill 2").X);
         Click(Box(own, "Skill 1"));
         Assert.DoesNotContain(window.View.LaidRows, r => r.Items.Contains("skill:skill-notifier-1"));
 
