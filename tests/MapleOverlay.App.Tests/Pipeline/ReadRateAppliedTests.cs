@@ -90,6 +90,8 @@ public sealed class ReadRateAppliedTests : IDisposable
         Assert.Equal(DetectorFamily.Quickslots, DetectionRates.FamilyOf(CooldownReadyDetector.DetectorId));
         Assert.Equal(DetectorFamily.BuffBar, DetectionRates.FamilyOf(BuffBarDetector.DetectorId));
         Assert.Equal(DetectorFamily.BossBar, DetectionRates.FamilyOf(BossBindDetector.DetectorId));
+        Assert.Equal(DetectorFamily.BossBar, DetectionRates.FamilyOf(BossHpDetector.DetectorId));
+        Assert.Null(DetectionRates.FamilyOf(MapleOverlay.Vision.BattleAnalysis.BattleAnalysisDetector.DetectorId)); // times its own looks
         Assert.Null(DetectionRates.FamilyOf("scaled-match-watcher"));
 
         var rates = new DetectionRates();

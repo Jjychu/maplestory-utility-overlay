@@ -25,6 +25,7 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     // Held while a frame runs through the detectors. Taken before _planGate where both are.
     private readonly object _frameGate = new();
     private Plan _plan = new([], null);
+    private volatile bool _regionsMoved;
     private PixelSize? _client;
     private Func<PixelSize, IReadOnlyList<ClientRect>>? _extraRegions;
     private long _frames;
@@ -134,8 +135,13 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
     // rectangles that is still in flight is skipped by OnFrame instead of being read as if it held the new ones.
     private void Apply(IDetector[] detectors)
     {
-        var regions = _client is { } size ? Union(detectors, size) : null;
         var current = Volatile.Read(ref _plan);
+        if (!ReferenceEquals(detectors, current.Detectors))
+        {
+            // Before the rectangles are asked for, so a change can't fall between the two.
+            Follow(current.Detectors, detectors);
+        }
+        var regions = _client is { } size ? Union(detectors, size) : null;
         if (regions is not null && current.Regions is not null && regions.SequenceEqual(current.Regions))
         {
             regions = current.Regions; // the same rectangles: keep the list capture already holds
@@ -146,6 +152,24 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
             RegionsChanged?.Invoke(regions);
         }
     }
+
+    // Swapped detectors are let go of, so they can't keep this pipeline busy or be kept alive by it.
+    private void Follow(IDetector[] old, IDetector[] detectors)
+    {
+        foreach (var moving in old.OfType<IMovingRegions>())
+        {
+            moving.RegionsChanged -= OnDetectorRegionsChanged;
+        }
+        foreach (var moving in detectors.OfType<IMovingRegions>())
+        {
+            moving.RegionsChanged += OnDetectorRegionsChanged;
+        }
+    }
+
+    // Raised from inside a detector's Process, where the detector may hold a lock of its own that its RegionsOfInterest
+    // needs too. Taking _planGate here could then wait for a UI thread that holds it and waits for the detector, so this
+    // only leaves a note; Detect acts on it once the frame's detectors are done.
+    private void OnDetectorRegionsChanged(object? sender, EventArgs e) => _regionsMoved = true;
 
     private IReadOnlyList<ClientRect>? Union(IDetector[] detectors, PixelSize size)
     {
@@ -269,6 +293,12 @@ internal sealed class DetectionPipeline(IEventPublisher events, Action<string, E
                 slowest = took;
                 slowestId = detector.Id;
             }
+        }
+
+        if (_regionsMoved)
+        {
+            _regionsMoved = false; // first: a change after this is another one
+            RefreshRegions();
         }
 
         _slowestId = slowestId;

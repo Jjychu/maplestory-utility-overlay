@@ -12,8 +12,8 @@ internal sealed class ModuleEnablement(ISettingsSection section)
 {
     public const string SectionKey = "module-states";
 
-    /// <summary>Modules that start off: one that needs its own calibration or only suits some players.</summary>
-    public static readonly IReadOnlySet<string> OffByDefault = new HashSet<string>(StringComparer.Ordinal) { "boss-bind" };
+    /// <summary>Modules that start off: one that needs its own calibration, costs extra reading or only suits some players.</summary>
+    public static readonly IReadOnlySet<string> OffByDefault = new HashSet<string>(StringComparer.Ordinal) { "boss-bind", "damage-graph" };
 
     private readonly ISettingsSection _section = section ?? throw new ArgumentNullException(nameof(section));
 

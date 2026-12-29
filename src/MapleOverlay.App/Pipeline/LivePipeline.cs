@@ -146,7 +146,8 @@ internal sealed class LivePipeline : IDisposable
         IClock clock, IEventPublisher events, IUiDispatcher ui, CalibrationProfileStore profiles, ISettingsSection calibrationSettings,
         Func<QuickslotBarSetup?>? quickslotBar = null, Func<IReadOnlyList<QuickslotWatch>>? quickslotWatches = null,
         Func<CountdownIcons>? countdowns = null, Func<GameArea?>? gameArea = null, Action<string>? weakMatch = null, DetectionRates? rates = null,
-        Func<IReadOnlyList<ChargeWatch>>? charges = null, Func<string, bool>? ownsChargeIcon = null)
+        Func<IReadOnlyList<ChargeWatch>>? charges = null, Func<string, bool>? ownsChargeIcon = null,
+        Func<bool>? fightReadings = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(events);
@@ -169,7 +170,7 @@ internal sealed class LivePipeline : IDisposable
             new ProfileDetectorLoader(
                 profiles, () => calibrationSettings.Get<Calibration.CalibrationSettings>().ValidUiScale, quickslotBar, quickslotWatches,
                 size => calibrationSettings.Get<Calibration.CalibrationSettings>().UiScaleFor(size, profiles), countdowns, bossFight, weakMatch,
-                quickslotBarState, rates, charges, ownsChargeIcon),
+                quickslotBarState, rates, charges, ownsChargeIcon, fightReadings),
             pipeline,
             // An uncalibrated UI size still has to be watched, or switching to the calibrated one goes unnoticed.
             size => UiLayout.UiScalesDiffer(size) && quickslotBar?.Invoke() is not null);

@@ -19,16 +19,19 @@ internal sealed class DetectorInputs
     private readonly Func<IReadOnlyList<QuickslotWatch>> _watches;
     private readonly Func<IEnumerable<string>> _countdownIds;
     private readonly Func<IReadOnlyList<ChargeWatch>> _charges;
+    private readonly Func<bool> _fightReadings;
     private readonly ConditionalWeakTable<byte[], string> _hashes = [];
     private string _last;
 
     /// <param name="bar">The quickslot bar as it now is: its setup, the UI size and where its cells are.</param>
     /// <param name="watches">The cells the modules want watched.</param>
     /// <param name="countdownIds">The calibrated icons whose countdown is read, in any order.</param>
+    /// <param name="fightReadings">Whether the Battle Analysis panel and the boss's HP % are read.</param>
     public DetectorInputs(
         Func<string> bar, Func<IReadOnlyList<QuickslotWatch>> watches, Func<IEnumerable<string>> countdownIds,
-        Func<IReadOnlyList<ChargeWatch>>? charges = null)
+        Func<IReadOnlyList<ChargeWatch>>? charges = null, Func<bool>? fightReadings = null)
     {
+        _fightReadings = fightReadings ?? (() => false);
         _charges = charges ?? (() => []);
         _bar = bar ?? throw new ArgumentNullException(nameof(bar));
         _watches = watches ?? throw new ArgumentNullException(nameof(watches));
@@ -63,6 +66,7 @@ internal sealed class DetectorInputs
             }
         }
         text.Append('|').AppendJoin(';', _countdownIds().Order(StringComparer.Ordinal));
+        text.Append('|').Append(_fightReadings());
         return text.Append('|').AppendJoin(';', _charges().Select(c => $"{c.Id}:{c.Slot}").Order(StringComparer.Ordinal)).ToString();
     }
 

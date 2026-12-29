@@ -11,5 +11,6 @@ internal static class ModuleRegistrations
         registry.Register(new MapleOverlay.Features.Summons.SummonTimersModule());
         registry.Register(new MapleOverlay.Features.BossBind.BossBindModule());
         registry.Register(new MapleOverlay.Features.Charges.ChargeTrackerModule());
+        registry.Register(new MapleOverlay.Features.DamageGraph.DamageGraphModule());
     }
 }
