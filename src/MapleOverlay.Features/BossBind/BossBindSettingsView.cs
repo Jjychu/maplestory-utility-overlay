@@ -127,11 +127,17 @@ public sealed class BossBindSettingsView : UserControl
         var card = new Border();
         card.SetResourceReference(StyleProperty, "Card");
         var body = new StackPanel();
-        body.Children.Add(new TextBlock
+        // The card's title line, with Test at the top right as on the other pages.
+        var test = new Button { Content = "Test", VerticalAlignment = VerticalAlignment.Center };
+        test.ToolTip = "Shows the alerts that are on, as if the bind were ending";
+        test.Click += (_, _) => _test();
+        DockPanel.SetDock(test, Dock.Right);
+        var cardTitle = new TextBlock
         {
             Text = "Alerts when the boss's bind is almost off",
-            FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8),
-        });
+            FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+        };
+        body.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { test, cardTitle } });
 
         // Alerts (the times, the countdown, the banner and the sounds) and Screen effect, each tab with its own box.
         var timesPage = new StackPanel();
@@ -245,20 +251,13 @@ public sealed class BossBindSettingsView : UserControl
         tabbed.Children.Add(pages);
         body.Children.Add(tabbed);
 
-        var test = new Button { Content = "Test", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
-        test.ToolTip = "Shows the alerts that are on, as if the bind were ending";
-        test.Click += (_, _) => _test();
         var recalibrate = new Button
         {
-            Content = "Recalibrate icon", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 8, 0, 0),
+            Content = "Recalibrate icon", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0),
             ToolTip = "Box the bind icon again, while you have the boss bound",
         };
         recalibrate.Click += (_, _) => _context?.Actions.Calibrate(BossBindModule.IconId, redraw: true);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { } };
-        test.Margin = new Thickness(0, 8, 0, 0);
-        buttons.Children.Add(test);
-        buttons.Children.Add(recalibrate);
-        body.Children.Add(buttons);
+        body.Children.Add(recalibrate);
         card.Child = body;
         page.Children.Add(card);
 
