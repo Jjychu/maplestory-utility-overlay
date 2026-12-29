@@ -1,29 +1,28 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>
-/// The graph window: one fight, or up to <see cref="Most"/> at the same time, one under the other or side by side. All of
-/// them, in every window, share the options, so a change in one shows in the others.
+/// The graph window: one fight, or two, one under the other or side by side. Two are pointed at together and have a bar that
+/// moves both. All graphs, in every window, share the options, so a change in one shows in the others.
 /// </summary>
 internal sealed class FightGraphWindow : Window
 {
-    /// <summary>More graphs in one window would have no room left.</summary>
-    public const int Most = 4;
+    public const int Most = 2;
 
     private readonly GraphOptions _options;
     private readonly Func<FightBrowser, FightGraphPane> _newPane;
     private readonly FightBrowser _browser;
     private readonly List<FightGraphPane> _panes = [];
-    private readonly UniformGrid _grid = new();
+    private readonly Grid _grid = new();
+    private readonly BothBar _both = new();
     private readonly DockPanel _bar = new() { Margin = new Thickness(12, 8, 12, 0), Visibility = Visibility.Collapsed };
-    private readonly TextBlock _count = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 12, 0) };
     private readonly RadioButton _under = new() { Content = "Under each other" }, _beside = new() { Content = "Side by side" };
     private FightGraphPane _pane;
+    private bool _linking, _placedBeside;
 
     /// <param name="browser">At the first fight to show.</param>
     /// <param name="save">Called with the options after each change.</param>
@@ -63,6 +62,14 @@ internal sealed class FightGraphWindow : Window
             };
             pane.CloseAsked += () => Remove(pane);
             pane.Captioned += ShowCaption;
+            pane.Viewed += () => Link(pane);
+            pane.View.Pointed += part =>
+            {
+                foreach (var other in _panes.Where(p => p != pane))
+                {
+                    other.View.PointAlso(part);
+                }
+            };
             return pane;
         };
 
@@ -79,8 +86,16 @@ internal sealed class FightGraphWindow : Window
                 Grow();
             };
         }
-        _count.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-        _bar.Children.Add(_count);
+        _both.Synced += on =>
+        {
+            options.Sync = on;
+            save(options);
+            Link(_pane);
+            OptionsChanged?.Invoke(this);
+        };
+        _both.Moved += by => Both(p => p.Look(p.View.From + by, p.View.Shown), p => p.View.MaxFrom > 0);
+        _both.Zoomed += steps => Both(p => p.View.ZoomMiddle(steps));
+        _both.Whole += () => Both(p => p.Look(0, double.MaxValue));
         _bar.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _under, _beside } });
         DockPanel.SetDock(_bar, Dock.Top);
         Content = new DockPanel { Children = { _bar, _grid } };
@@ -160,7 +175,14 @@ internal sealed class FightGraphWindow : Window
             pane.CatchUp();
         }
         (_beside.IsChecked, _under.IsChecked) = (_options.SideBySide, !_options.SideBySide);
-        Place();
+        if (_panes.Count > 1) // one that is only being made may save its first options
+        {
+            if (_placedBeside != _options.SideBySide)
+            {
+                Place(); // not at each change: a graph taken out and put back would lose what is being dragged
+            }
+            Link(_pane);
+        }
     }
 
     /// <summary>A fight was renamed or deleted in the window of the saved fights.</summary>
@@ -168,31 +190,95 @@ internal sealed class FightGraphWindow : Window
 
     private void Place()
     {
-        var count = _panes.Count;
-        (_grid.Rows, _grid.Columns) = count == Most ? (2, 2) : _options.SideBySide ? (1, count) : (count, 1);
-        if (!_grid.Children.OfType<Border>().Select(b => b.Child).SequenceEqual(_panes))
+        var (two, beside) = (_panes.Count > 1, _options.SideBySide);
+        _placedBeside = beside;
+        foreach (var old in _grid.Children.OfType<Border>())
         {
-            foreach (var old in _grid.Children.OfType<Border>())
+            old.Child = null;
+        }
+        _grid.Children.Clear();
+        _grid.RowDefinitions.Clear();
+        _grid.ColumnDefinitions.Clear();
+        // Under each other the bar for both lies between them, else under them.
+        _grid.RowDefinitions.Add(new RowDefinition());
+        if (two)
+        {
+            _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            if (beside)
             {
-                old.Child = null;
+                _grid.ColumnDefinitions.Add(new ColumnDefinition());
+                _grid.ColumnDefinitions.Add(new ColumnDefinition());
             }
-            _grid.Children.Clear();
-            foreach (var pane in _panes)
+            else
             {
-                var frame = new Border { Child = pane };
-                frame.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
-                _grid.Children.Add(frame);
-                pane.Shares = count > 1;
+                _grid.RowDefinitions.Add(new RowDefinition());
             }
         }
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < _panes.Count; i++)
         {
-            ((Border)_grid.Children[i]).BorderThickness = new Thickness(i % _grid.Columns > 0 ? 1 : 0, i >= _grid.Columns ? 1 : 0, 0, 0);
+            Put(_panes[i], beside ? 0 : 2 * i, beside ? i : 0, new Thickness(beside ? i : 0, 0, 0, 0));
+            _panes[i].Shares = two;
         }
-        _bar.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        _under.Visibility = _beside.Visibility = count < Most ? Visibility.Visible : Visibility.Collapsed; // four are two by two
-        _count.Text = $"{count} graphs";
+        if (two)
+        {
+            Grid.SetColumnSpan(Put(_both, 1, 0, new Thickness(0, 1, 0, beside ? 0 : 1)), beside ? 2 : 1);
+        }
+        _bar.Visibility = two ? Visibility.Visible : Visibility.Collapsed;
+        Link(_panes[0]);
         ShowCaption();
+
+        Border Put(UIElement what, int row, int column, Thickness line)
+        {
+            var frame = new Border { Child = what, BorderThickness = line };
+            frame.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+            Grid.SetRow(frame, row);
+            Grid.SetColumn(frame, column);
+            _grid.Children.Add(frame);
+            return frame;
+        }
+    }
+
+    // Brings the other graph in line with the one that changed, and the bar for both with the two.
+    private void Link(FightGraphPane changed)
+    {
+        if (_linking || !_panes.Contains(changed))
+        {
+            return;
+        }
+        _linking = true;
+        var two = _panes.Count > 1;
+        var sync = two && _options.Sync;
+        var length = sync ? _panes.Max(p => p.View.OwnLength) : 0;
+        var left = two ? _panes.Max(p => p.View.OwnLeft) : 0;
+        foreach (var pane in _panes)
+        {
+            pane.Fit(length, left);
+            pane.OwnTimeline = !sync;
+        }
+        if (sync)
+        {
+            foreach (var other in _panes.Where(p => p != changed))
+            {
+                other.Look(changed.View.From, changed.View.Shown);
+            }
+        }
+        _linking = false;
+        if (two)
+        {
+            _both.Show([.. _panes.Select(p => p.View)], _options.Sync);
+        }
+    }
+
+    // Does the same to both graphs, however far apart the times they show are.
+    private void Both(Action<FightGraphPane> what, Predicate<FightGraphPane>? where = null)
+    {
+        _linking = true;
+        foreach (var pane in _panes.FindAll(where ?? (_ => true)))
+        {
+            what(pane);
+        }
+        _linking = false;
+        Link(_panes[0]);
     }
 
     private void ShowCaption() => Title = _panes.Count > 1 ? $"Damage Graph: {_panes.Count} fights" : $"Damage Graph: {_panes.FirstOrDefault()?.Caption}";
@@ -205,8 +291,8 @@ internal sealed class FightGraphWindow : Window
         {
             return;
         }
-        Width = Math.Min(area.Width, Math.Max(ActualWidth, 700 * _grid.Columns));
-        Height = Math.Min(area.Height, Math.Max(ActualHeight, 430 * _grid.Rows));
+        Width = Math.Min(area.Width, Math.Max(ActualWidth, 700 * (_options.SideBySide ? 2 : 1)));
+        Height = Math.Min(area.Height, Math.Max(ActualHeight, 430 * (_options.SideBySide ? 1 : 2)));
         Left = Math.Min(Left, area.Right - Width);
         Top = Math.Min(Top, area.Bottom - Height);
     }

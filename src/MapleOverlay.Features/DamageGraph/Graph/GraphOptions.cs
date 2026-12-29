@@ -121,6 +121,9 @@ public sealed class GraphOptions
     /// <summary>Graphs that share a window are beside each other instead of one under the other.</summary>
     public bool SideBySide { get; set; }
 
+    /// <summary>Two graphs in a window show the same time at the same scale, and zoom and move together.</summary>
+    public bool Sync { get; set; } = true;
+
     /// <summary>"Show and colours" opens in a window of its own instead of over the chart.</summary>
     public bool ShowInWindow { get; set; }
 

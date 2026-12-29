@@ -50,6 +50,7 @@ internal sealed partial class FightGraphPane : UserControl
     private FightGraph? _graph;
     private string? _shownName;
     private GraphRows? _rows;
+    private bool _settingBar;
 
     /// <param name="save">Called with the options after each change.</param>
     /// <param name="character">The active character's id: a fight that doesn't say whose it is opens with its rows.</param>
@@ -74,7 +75,13 @@ internal sealed partial class FightGraphPane : UserControl
             }
         };
         View.SizeChanged += (_, _) => PlaceTimeline();
-        _scroll.ValueChanged += (_, _) => View.From = _scroll.Value;
+        _scroll.ValueChanged += (_, _) =>
+        {
+            if (!_settingBar)
+            {
+                Look(_scroll.Value, View.Shown);
+            }
+        };
         _older.Click += (_, _) => Step(_browser.Older);
         _newer.Click += (_, _) => Step(_browser.Newer);
         _whole.Click += (_, _) => Look(0, double.MaxValue);
@@ -122,7 +129,28 @@ internal sealed partial class FightGraphPane : UserControl
     /// <summary>Whether it shares its window: then it can be closed or moved out by itself.</summary>
     public bool Shares
     {
-        set => _own.Visibility = _close.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        set
+        {
+            _own.Visibility = _close.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            _add.Visibility = value ? Visibility.Collapsed : Visibility.Visible; // two are the most
+        }
+    }
+
+    /// <summary>Another part of the fight is shown, or the fight, its phases or its scales changed.</summary>
+    public event Action? Viewed;
+
+    /// <summary>Whether it has a bar of its own to move along the fight.</summary>
+    public bool OwnTimeline
+    {
+        set => _timeline.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <inheritdoc cref="FightGraphView.Fit"/>
+    public void Fit(double length, double left)
+    {
+        View.Fit(length, left);
+        PlaceTimeline();
+        ShowPart();
     }
 
     /// <summary>The mouse was pressed somewhere in the window.</summary>
@@ -431,20 +459,23 @@ internal sealed partial class FightGraphPane : UserControl
     /// <summary>Sets the scroll bar to the part of the fight that is shown; it is there only while zoomed in.</summary>
     private void ShowPart()
     {
-        var from = View.From; // the bar moves the view while its limits change
+        _settingBar = true;
         _scroll.Maximum = View.MaxFrom;
         _scroll.ViewportSize = _scroll.LargeChange = View.Shown;
         _scroll.SmallChange = View.Shown / 20;
-        _scroll.Value = from;
+        _scroll.Value = View.From;
+        _settingBar = false;
         var zoomed = View.MaxFrom > 0;
         _scroll.Visibility = zoomed ? Visibility.Visible : Visibility.Hidden;
         _whole.IsEnabled = _out.IsEnabled = zoomed;
         _earlier.IsEnabled = View.From > 0;
         _later.IsEnabled = View.From < View.MaxFrom;
         _in.IsEnabled = View.Shown > FightGraphView.MinShown;
+        Viewed?.Invoke();
     }
 
-    private void Look(double from, double seconds)
+    /// <summary>Shows a part of the fight.</summary>
+    public void Look(double from, double seconds)
     {
         View.Look(from, seconds);
         ShowPart();

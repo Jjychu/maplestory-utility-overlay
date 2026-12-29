@@ -829,7 +829,7 @@ public class FightGraphWindowTests
 
     /// <summary>Saves a picture of the window with a fight.</summary>
     [Fact]
-    public void A_window_shows_up_to_four_fights_that_share_the_options() => StaThread.Run(() =>
+    public void A_window_shows_two_fights_that_share_the_options() => StaThread.Run(() =>
     {
         var store = new Store { ["a"] = InventedFights.OnePhase(), ["b"] = InventedFights.ThreePhases(), ["c"] = InventedFights.BusyBurst(), ["d"] = InventedFights.BusyBurst(), ["e"] = InventedFights.OnePhase(), ["bad"] = null };
         var options = new GraphOptions();
@@ -855,17 +855,80 @@ public class FightGraphWindowTests
         Render(window, "51-side-by-side");
         Assert.True(window.Panes[1].TranslatePoint(default, window.Panes[0]).X > 100);
 
-        Assert.True(window.Add("c"));
-        Assert.True(window.Add("d"));
-        Assert.False(window.Add("a")); // no room
-        Render(window, "52-four-graphs");
+        Assert.False(window.Add("c")); // no room
 
         string? apart = null;
         window.OpenApart += name => apart = name;
         Button(window.Panes[1], "Own window").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal("b", apart);
+        Assert.True(window.Add("c"));
         All<Button>(window.Panes[0]).Single(b => Name(b) == "Close this graph").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.Equal(["c", "d"], window.Panes.Select(p => p.FightName));
+        Assert.Equal(["c"], window.Panes.Select(p => p.FightName));
+        Assert.Equal(80, window.Pane.View.Shown); // alone again, no longer as long as the other
+        window.Close();
+    });
+
+    [Fact]
+    public void Two_graphs_are_pointed_at_together_and_moved_by_one_bar_the_same_time_only_when_in_sync() => StaThread.Run(() =>
+    {
+        // 1:52 above 4:46.
+        var options = new GraphOptions();
+        var saves = 0;
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases(), ["b"] = InventedFights.OnePhase() }, options, _ => saves++);
+        window.Add("a");
+        Render(window, "50-two-graphs");
+        var (one, two) = (window.Panes[0].View, window.Panes[1].View);
+        ButtonBase Named(string name) => All<ButtonBase>(window).Single(b => Name(b) == name);
+        void Press(string name) => Named(name).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        var bar = All<ScrollBar>(window).Single(b => Name(b) == "Move both graphs");
+        (double, double) At(FightGraphView view) => (Math.Round(view.From, 6), Math.Round(view.Shown, 6));
+
+        // The shorter fight has empty time after it, so both have the same scale.
+        Assert.Equal((0, 286), At(one));
+        Assert.Equal((0, 286), At(two));
+        Assert.Equal(one.Left, two.Left);
+
+        one.Zoom(6, 300);
+        Assert.Equal(At(one), At(two));
+        Assert.True(one.Shown < 100);
+        bar.Value = 60;
+        Assert.Equal(60, one.From, 6);
+        Assert.Equal(At(one), At(two));
+
+        // Pointing at one reads both at the same time.
+        double? told = null;
+        one.Pointed += part => told = part;
+        one.PointerMoved(new Point(one.Left + 200, 150), pressed: false);
+        Assert.InRange(told!.Value, 0.01, 0.99);
+        Assert.False(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 0)).Bounds.IsEmpty);
+        Render(window, "52-pointing-at-both");
+        one.PointerMoved(new Point(5, 150), pressed: false);
+        Assert.True(VisualTreeHelper.GetDrawing((Visual)VisualTreeHelper.GetChild(two, 0)) is null or { Bounds.IsEmpty: true });
+
+        // Out of sync each moves alone, and the bar moves both by as much.
+        var before = saves;
+        ((ToggleButton)Named("Sync")).IsChecked = false;
+        Press("Sync");
+        Assert.Equal((false, before + 1), (options.Sync, saves));
+        var apart = two.From;
+        window.Panes[0].Look(10, one.Shown);
+        Assert.Equal((10, apart), (one.From, two.From));
+        Assert.Equal(10, bar.Value, 6);
+        bar.Value = 25;
+        Assert.Equal((25, apart + 15), (Math.Round(one.From, 6), Math.Round(two.From, 6)));
+        bar.Value = bar.Maximum; // until the first is at its end
+        Assert.Equal(one.MaxFrom, one.From, 6);
+        Assert.Equal(apart - 10, two.From - one.From, 6);
+        Render(window, "53-out-of-sync");
+
+        // In sync again: both where the one last clicked or opened is, here the second.
+        var there = At(two);
+        ((ToggleButton)Named("Sync")).IsChecked = true;
+        Press("Sync");
+        Assert.Equal(there, At(two));
+        Assert.Equal(At(one), At(two));
+        Press("Show all of both fights");
+        Assert.Equal((0, 286), At(one));
         window.Close();
     });
 
@@ -878,7 +941,7 @@ public class FightGraphWindowTests
         Arrange(window);
         window.Pane.PickAnother();
         Arrange(window);
-        Render(window, "53-another-graph");
+        Render(window, "54-another-graph");
         List()[1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(["b", "a"], window.Panes.Select(p => p.FightName));
 
@@ -908,10 +971,10 @@ public class FightGraphWindowTests
 
         module.OpenGraphs(["a", "f"], GraphPlace.OwnWindows);
         Assert.Equal(2, module.GraphWindows.Count);
-        module.OpenGraphs(["a", "b", "c", "d", "e"], GraphPlace.OneWindow); // four, and one more window
-        Assert.Equal([1, 1, 4, 1], module.GraphWindows.Select(w => w.Panes.Count));
+        module.OpenGraphs(["a", "b", "c", "d", "e"], GraphPlace.OneWindow); // two in each
+        Assert.Equal([1, 1, 2, 2, 1], module.GraphWindows.Select(w => w.Panes.Count));
         module.OpenGraphs(["b"], GraphPlace.OpenWindow);
-        Assert.Equal([1, 1, 4, 2], module.GraphWindows.Select(w => w.Panes.Count));
+        Assert.Equal([1, 1, 2, 2, 2], module.GraphWindows.Select(w => w.Panes.Count));
 
         // All of them share the options.
         Click(Box(module.GraphWindows[0].Pane, "Row lines"));
@@ -960,7 +1023,7 @@ public class FightGraphWindowTests
 
     private static int[] Render(FightGraphWindow window, string? name)
     {
-        var size = Arrange(window, name switch { "24-small-window" => new Size(520, 420), "50-two-graphs" => new Size(Width, 860), "51-side-by-side" => new Size(1400, 700), "52-four-graphs" => new Size(1400, 900), _ => null });
+        var size = Arrange(window, name switch { "24-small-window" => new Size(520, 420), "50-two-graphs" or "52-pointing-at-both" or "53-out-of-sync" => new Size(Width, 860), "51-side-by-side" => new Size(1400, 700), _ => null });
         var picture = new RenderTargetBitmap((int)size.Width * 2, (int)size.Height * 2, 192, 192, PixelFormats.Pbgra32);
         var back = new DrawingVisual();
         using (var dc = back.RenderOpen())

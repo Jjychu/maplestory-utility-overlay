@@ -41,6 +41,8 @@ internal sealed partial class FightGraphView : FrameworkElement
     private double _from;
     private double _shown = MinShown;
     private Point? _pointed;
+    private double? _pointedInOther;
+    private double _ownLeft = MinLeft, _leastLeft, _leastLength;
     private Frame _frame = new(default, [], 0, 0);
 
     public FightGraphView(ISkillLooks looks)
@@ -55,8 +57,17 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>The part shown was changed with the mouse.</summary>
     public event Action? Moved;
 
-    /// <summary>The room left of the chart: as wide as the longest numbers beside it.</summary>
-    public double Left { get; private set; } = MinLeft;
+    /// <summary>The chart is pointed at, at this part of its width; null for no longer.</summary>
+    public event Action<double?>? Pointed;
+
+    /// <summary>The room left of the chart: as wide as the longest numbers beside it, here or in the graph beside or under it.</summary>
+    public double Left => Math.Max(_ownLeft, _leastLeft);
+
+    /// <summary>The room this graph's own numbers need left of the chart.</summary>
+    public double OwnLeft => _ownLeft;
+
+    /// <summary>The seconds of the fight, of the phases that aren't left out.</summary>
+    public double OwnLength => Math.Max(1, _graph?.Shown.Sum(s => s.Seconds) ?? 1);
 
     /// <summary>The room right of the chart, as wide as the player made it. The chart keeps the larger part.</summary>
     public double Right => Math.Clamp(double.IsNaN(_options.NamesWidth) ? RightAtFirst : _options.NamesWidth, MinRight, Math.Max(MinRight, (ActualWidth - Left) * 0.45));
@@ -89,7 +100,7 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     protected override int VisualChildrenCount => 1;
 
-    private double Length => Math.Max(1, _graph?.Shown.Sum(s => s.Seconds) ?? 1);
+    private double Length => Math.Max(OwnLength, _leastLength);
 
     private Brush Ink => (Brush)GetValue(InkProperty);
 
@@ -116,13 +127,40 @@ internal sealed partial class FightGraphView : FrameworkElement
         (_graph, _options, _rows, _parts) = (graph, options, rows, graph.Shown);
         if (other)
         {
-            _pointed = null;
+            (_pointed, _pointedInOther) = (null, null);
             (_from, _shown) = (0, Length);
         }
         var colors = GraphColors.For(options, Ink);
-        Left = Math.Ceiling(Math.Max(MinLeft, ScaleGroups(graph).SelectMany(g => ScaleTexts(g, colors)).Max(t => (double?)t.Width + 12) ?? 0));
+        _ownLeft = Math.Ceiling(Math.Max(MinLeft, ScaleGroups(graph).SelectMany(g => ScaleTexts(g, colors)).Max(t => (double?)t.Width + 12) ?? 0));
         InvalidateMeasure();
         LayAgain();
+    }
+
+    /// <summary>Fits this graph to the other one in its window: at least so much time to look at, empty after the fight, and room for its numbers.</summary>
+    public void Fit(double length, double left)
+    {
+        if (length == _leastLength && left == _leastLeft)
+        {
+            return;
+        }
+        var whole = _shown >= Length;
+        (_leastLength, _leastLeft) = (length, left);
+        if (whole)
+        {
+            (_from, _shown) = (0, Length);
+        }
+        Look(_from, _shown);
+        LayAgain();
+    }
+
+    /// <summary>Reads the same place as the graph that is pointed at; null for none.</summary>
+    public void PointAlso(double? part)
+    {
+        if (_pointedInOther != part)
+        {
+            _pointedInOther = part;
+            DrawPointer();
+        }
     }
 
     /// <summary>Shows a part of the fight, as much of it as there is.</summary>
@@ -175,6 +213,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     {
         (_pointed, Highlighted) = (null, null);
         DrawPointer();
+        Pointed?.Invoke(null);
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -630,11 +669,11 @@ internal sealed partial class FightGraphView : FrameworkElement
     private void DrawPointer()
     {
         using var dc = _pointer.RenderOpen();
-        if (_graph is not { } graph || _pointed is not { } pointed)
+        if (_graph is not { } graph || (_pointed ?? InOther()) is not { } pointed)
         {
             return;
         }
-        if (DrawHandles(dc, graph, pointed) || pointed.X < Left || pointed.X > Left + PlotWidth)
+        if ((_pointed is not null && DrawHandles(dc, graph, pointed)) || pointed.X < Left || pointed.X > Left + PlotWidth)
         {
             return;
         }
@@ -693,6 +732,8 @@ internal sealed partial class FightGraphView : FrameworkElement
             dc.DrawText(texts[i], new Point(left, middle - (texts[i].Height / 2)));
         }
     }
+
+    private Point? InOther() => _pointedInOther is { } part ? new Point(Left + (part * PlotWidth), DamagePlot.Top + (DamagePlot.Height * 0.55)) : null;
 
     /// <summary>The least room for a text that is cut short.</summary>
     private const double MinText = 20;
