@@ -339,7 +339,8 @@ public sealed class ChargeSettingsView : UserControl
         picture.Margin = new Thickness(0, 0, 12, 0);
         DockPanel.SetDock(picture, Dock.Left);
         header.Children.Add(picture);
-        var on = new CheckBox { Content = "On", IsChecked = skill.Enabled, ToolTip = "Show this count" };
+        var on = new CheckBox { IsChecked = skill.Enabled, ToolTip = "Show this count" };
+        System.Windows.Automation.AutomationProperties.SetName(on, "On"); // the switch has no words beside it, as on the other pages
         on.SetResourceReference(StyleProperty, "Switch");
         on.Click += (_, _) => _module.SetEnabled(skill, on.IsChecked == true);
         on.VerticalAlignment = VerticalAlignment.Center;
@@ -558,6 +559,8 @@ public sealed class ChargeSettingsView : UserControl
         glow.Children.Add(columns);
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
+        // The tabs share one cell and the closed one is hidden, not collapsed: the page is as tall as the taller one
+        // whichever is open, so it doesn't jump between them.
         var pages = new Grid { Margin = new Thickness(0, 10, 0, 0) };
         foreach (var (name, content, box) in new (string, UIElement, CheckBox)[] { ("Alerts", alerts, alertsBox), ("Glow", glow, glowBox) })
         {
@@ -565,13 +568,13 @@ public sealed class ChargeSettingsView : UserControl
             tab.SetResourceReference(StyleProperty, "MainTab");
             TabSwitch.SetBox(tab, box);
             box.Margin = new Thickness(0, 0, 3, 0);
-            content.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
+            content.Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
             tab.Checked += (_, _) =>
             {
                 _tab = name;
                 foreach (UIElement other in pages.Children)
                 {
-                    other.Visibility = other == content ? Visibility.Visible : Visibility.Collapsed;
+                    other.Visibility = other == content ? Visibility.Visible : Visibility.Hidden;
                 }
             };
             tabs.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 22, 0), Children = { box, tab } });
