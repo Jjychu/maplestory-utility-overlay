@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using MapleOverlay.Core;
@@ -59,8 +57,8 @@ public sealed class DamageGraphSettingsView : UserControl
         title.FontSize = 16;
         page.Children.Add(title);
 
-        var open = new Button { Content = "Open folder", VerticalAlignment = VerticalAlignment.Center, ToolTip = "The saved fights, one file each" };
-        open.Click += (_, _) => OpenFolder(_module.Folder);
+        var open = new Button { Content = "Saved fights", VerticalAlignment = VerticalAlignment.Center, ToolTip = "All fights with their pictures: name them, open them, delete them" };
+        open.Click += (_, _) => _module.OpenSavedFights();
         _graph.SetResourceReference(StyleProperty, "Primary");
         _graph.Click += (_, _) => _module.OpenGraph();
         DockPanel.SetDock(open, Dock.Right);
@@ -68,7 +66,16 @@ public sealed class DamageGraphSettingsView : UserControl
         var heading = new TextBlock { Text = "Last fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _last.SetResourceReference(StyleProperty, "Muted");
         _failed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
-        page.Children.Add(Card(new DockPanel { Children = { open, _graph, heading } }, _last, _failed));
+        var picture = new CheckBox { Content = "Take a picture at the start", IsChecked = _module.PictureAtStart, Margin = new Thickness(0, 12, 0, 0) };
+        picture.SetResourceReference(StyleProperty, "Switch");
+        picture.Click += (_, _) => _module.PictureAtStart = picture.IsChecked == true;
+        var about = new TextBlock
+        {
+            Text = "One picture of the game as each boss fight starts, so you can tell the fights apart. It can show names and chat. It stays on this PC.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
+        };
+        about.SetResourceReference(StyleProperty, "Muted");
+        page.Children.Add(Card(new DockPanel { Children = { open, _graph, heading } }, _last, _failed, picture, about));
 
         page.Children.Add(new RecordedListCard(_module, context));
 
@@ -107,17 +114,4 @@ public sealed class DamageGraphSettingsView : UserControl
     {
         Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
     };
-
-    private static void OpenFolder(string folder)
-    {
-        try
-        {
-            Directory.CreateDirectory(folder);
-            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            Trace.TraceWarning($"Couldn't open the fights folder: {ex.Message}");
-        }
-    }
 }

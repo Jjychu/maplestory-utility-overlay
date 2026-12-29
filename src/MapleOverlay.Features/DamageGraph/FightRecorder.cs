@@ -100,6 +100,9 @@ public sealed class FightRecorder(
     // The Battle Analysis run now in the panel was on during a boss fight: not a run of its own until it is reset.
     private bool _spent;
 
+    /// <summary>True while a boss fight is recorded.</summary>
+    internal bool IsInBossFight => _fight?.Kind == FightKind.Boss;
+
     public void On(BossFightStarted evt)
     {
         ArgumentNullException.ThrowIfNull(evt);

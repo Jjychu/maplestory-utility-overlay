@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MapleOverlay.Core.Settings;
+using Microsoft.VisualBasic.FileIO;
 
 namespace MapleOverlay.Features.DamageGraph;
 
@@ -14,6 +16,9 @@ public interface IFightStore
     /// <summary>Writes one fight. Called off the UI thread, one at a time; may throw.</summary>
     void Save(SavedFight fight);
 
+    /// <summary>Writes one fight and the picture taken at its start (a JPEG). A picture that can't be written doesn't cost the fight.</summary>
+    void Save(SavedFight fight, byte[]? picture) => Save(fight);
+
     /// <summary>The newest saved fight that can be read, or null.</summary>
     SavedFight? LoadLast();
 
@@ -22,14 +27,36 @@ public interface IFightStore
 
     /// <summary>One fight by its name in <see cref="List"/>, or null if it can't be read.</summary>
     SavedFight? Load(string name);
+
+    /// <summary>The picture taken at the start of a fight, or null.</summary>
+    byte[]? Picture(string name) => null;
+
+    /// <summary>Names a fight; null or blank takes the name away. May throw.</summary>
+    void Rename(string name, string? title)
+    {
+    }
+
+    /// <summary>Deletes a fight and its picture. May throw.</summary>
+    void Delete(string name)
+    {
+    }
+
+    /// <summary>Deletes the picture and keeps the fight. May throw.</summary>
+    void DeletePicture(string name)
+    {
+    }
 }
 
 /// <summary>
 /// One JSON file for each fight, named by the local date and time it started. A file is written under another name and
-/// moved into place, so a half-written one is never taken for a fight. Nothing is ever deleted.
+/// moved into place, so a half-written one is never taken for a fight. The picture is beside it under the same name.
+/// Only what the player deletes is deleted, and it goes to the Recycle Bin.
 /// </summary>
-public sealed class FightFileStore(string folder) : IFightStore
+/// <param name="recycle">Moves a file to the Recycle Bin.</param>
+public sealed class FightFileStore(string folder, Action<string>? recycle = null) : IFightStore
 {
+    private readonly Action<string> _recycle = recycle ?? (path => FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin));
+
     private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary><c>%APPDATA%\MapleOverlay\fights</c>, beside the settings file.</summary>
@@ -37,7 +64,9 @@ public sealed class FightFileStore(string folder) : IFightStore
 
     public string Folder { get; } = folder ?? throw new ArgumentNullException(nameof(folder));
 
-    public void Save(SavedFight fight)
+    public void Save(SavedFight fight) => Save(fight, null);
+
+    public void Save(SavedFight fight, byte[]? picture)
     {
         ArgumentNullException.ThrowIfNull(fight);
         Directory.CreateDirectory(Folder);
@@ -47,11 +76,78 @@ public sealed class FightFileStore(string folder) : IFightStore
         {
             path = Path.Combine(Folder, $"{name}-{i}.json");
         }
+        Write(path, JsonSerializer.SerializeToUtf8Bytes(fight, Options), replace: false);
+        if (picture is null)
+        {
+            return;
+        }
+        try
+        {
+            Write(Path.ChangeExtension(path, PictureType), picture, replace: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"Couldn't save the picture of the fight: {ex.Message}");
+        }
+    }
+
+    private const string PictureType = ".jpg";
+
+    public byte[]? Picture(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        try
+        {
+            var path = PathOf(name, PictureType);
+            return File.Exists(path) ? File.ReadAllBytes(path) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"Couldn't read the picture of the fight {name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    // Only the name is touched: whatever else the file holds stays as it was written.
+    public void Rename(string name, string? title)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var path = PathOf(name, ".json");
+        var file = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
+        file.Remove("title");
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            file["title"] = title.Trim();
+        }
+        Write(path, JsonSerializer.SerializeToUtf8Bytes(file, Options), replace: true);
+    }
+
+    public void Delete(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        DeletePicture(name); // first: if it fails, the fight is still there to try again
+        _recycle(PathOf(name, ".json"));
+    }
+
+    public void DeletePicture(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var path = PathOf(name, PictureType);
+        if (File.Exists(path))
+        {
+            _recycle(path);
+        }
+    }
+
+    private string PathOf(string name, string type) => Path.Combine(Folder, name + type);
+
+    private static void Write(string path, byte[] bytes, bool replace)
+    {
         var temporary = path + ".tmp";
         try
         {
-            File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(fight, Options));
-            File.Move(temporary, path);
+            File.WriteAllBytes(temporary, bytes);
+            File.Move(temporary, path, replace);
         }
         catch
         {

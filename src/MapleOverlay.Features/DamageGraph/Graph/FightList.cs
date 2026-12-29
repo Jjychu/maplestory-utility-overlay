@@ -77,7 +77,7 @@ internal sealed class FightList : ScrollViewer
         {
             var (text, width) = texts[i];
             cells.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(width) : new GridLength(1, GridUnitType.Star) });
-            var cell = new TextBlock { Text = text, FontWeight = name == _current ? FontWeights.SemiBold : FontWeights.Normal };
+            var cell = new TextBlock { Text = text, ToolTip = i == 1 ? line.Title : null, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 6, 0), FontWeight = name == _current ? FontWeights.SemiBold : FontWeights.Normal };
             Grid.SetColumn(cell, i);
             cells.Children.Add(cell);
         }
@@ -94,10 +94,10 @@ internal sealed class FightList : ScrollViewer
 }
 
 /// <summary>A saved fight as one line of the list.</summary>
-internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp)
+internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp, string? Title = null)
 {
     public static FightLine Of(SavedFight fight) => new(
-        fight.StartedUtc.ToLocalTime().DateTime, fight.Kind == FightKind.Boss ? "Boss fight" : "Dummy", GraphText.Time(fight.Seconds),
+        fight.StartedUtc.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss fight" : "Dummy"), GraphText.Time(fight.Seconds),
         fight.Damage.Count > 0 ? GraphText.Damage(fight.Damage[^1].Damage) : "not read",
-        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "");
+        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title);
 }

@@ -63,6 +63,10 @@ public sealed record SavedFight
 
     public required DateTimeOffset StartedUtc { get; init; }
 
+    /// <summary>What the player named the fight; null for one without a name.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; init; }
+
     /// <summary>How long the fight lasted.</summary>
     public required double Seconds { get; init; }
 
@@ -93,7 +97,7 @@ public sealed record SavedFight
         var length = TimeSpan.FromSeconds(Math.Round(Seconds));
         var parts = new List<string>
         {
-            Kind == FightKind.Boss ? "Boss fight" : "Run without a boss",
+            Title ?? (Kind == FightKind.Boss ? "Boss fight" : "Run without a boss"),
             StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv),
             string.Create(inv, $"{(int)length.TotalMinutes}:{length.Seconds:00} long"),
             Damage.Count > 0 ? $"{Short(Damage[^1].Damage)} damage" : "no damage read",

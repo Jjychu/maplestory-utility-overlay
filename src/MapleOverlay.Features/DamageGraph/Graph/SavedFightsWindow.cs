@@ -1,0 +1,363 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace MapleOverlay.Features.DamageGraph.Graph;
+
+/// <summary>
+/// All saved fights by day, newest first, with the picture taken at their start. The picked one can be named, opened as a
+/// graph and deleted. The fights are read one by one while the window has nothing else to do.
+/// </summary>
+internal sealed class SavedFightsWindow : Window
+{
+    private const double SmallWidth = 96, SmallHeight = 54;
+
+    private readonly IFightStore _store;
+    private readonly Action<string> _openGraph;
+    private readonly Action<string> _edited;
+    private readonly Func<string, string, string, bool> _confirm;
+    private readonly Dictionary<string, (FightLine? Line, ImageSource? Small)> _read = [];
+    private readonly Dictionary<string, Button> _shown = [];
+    private readonly StackPanel _rows = new();
+    private readonly ContentControl _side = new() { Focusable = false };
+    private readonly TextBlock _count = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private DateTime? _day;
+    private int _round;
+
+    /// <param name="edited">Called with the name of a fight that was renamed or deleted, or whose picture was.</param>
+    /// <param name="confirm">Asks before deleting: title, question, name of the button.</param>
+    public SavedFightsWindow(IFightStore store, Action<string> openGraph, Action<string> edited, Func<string, string, string, bool> confirm)
+    {
+        (_store, _openGraph, _edited, _confirm) = (store, openGraph, edited, confirm);
+        Title = "Saved fights";
+        Width = 1060;
+        Height = 680;
+        MinWidth = 720;
+        MinHeight = 380;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        ShowInTaskbar = true;
+
+        var folder = new Button { Content = "Open folder", ToolTip = "The saved fights and their pictures, as files", HorizontalAlignment = HorizontalAlignment.Left };
+        folder.Click += (_, _) => OpenFolder(_store.Folder);
+        _count.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        DockPanel.SetDock(folder, Dock.Right);
+        var foot = new DockPanel { Margin = new Thickness(6, 8, 8, 0), Children = { folder, _count } };
+        DockPanel.SetDock(foot, Dock.Bottom);
+        var list = new DockPanel { Children = { foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _rows } } };
+        var page = new Grid { Margin = new Thickness(12), ColumnDefinitions = { new() { Width = new GridLength(390) }, new() } };
+        Grid.SetColumn(_side, 1);
+        page.Children.Add(list);
+        page.Children.Add(_side);
+        Content = page;
+        Closed += (_, _) => _round++; // the rest isn't read
+        Refresh();
+    }
+
+    /// <summary>The name of the picked fight, or null.</summary>
+    internal string? Picked { get; private set; }
+
+    /// <summary>Lists the fights anew, after one was saved or deleted. The picked one stays picked if it is still there.</summary>
+    public void Refresh()
+    {
+        _round++;
+        _day = null;
+        _rows.Children.Clear();
+        _shown.Clear();
+        var names = _store.List();
+        _count.Text = "";
+        if (Picked is not null && !names.Contains(Picked))
+        {
+            Picked = null;
+        }
+        if (names.Count == 0)
+        {
+            ShowNote("No fight saved yet.");
+        }
+        else if (Picked is null)
+        {
+            ShowNote("");
+        }
+        Next(new Queue<string>(names), _round);
+    }
+
+    private void Next(Queue<string> names, int round)
+    {
+        // What was read before is there at once.
+        while (names.TryPeek(out var known) && _read.ContainsKey(known))
+        {
+            Add(names.Dequeue());
+        }
+        if (names.Count == 0)
+        {
+            return;
+        }
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (round == _round)
+            {
+                Read(names.Peek());
+                Next(names, round);
+            }
+        }, DispatcherPriority.Background);
+    }
+
+    private void Read(string name) => _read[name] = _store.Load(name) is { } fight
+        ? (FightLine.Of(fight), FightPicture.Decode(_store.Picture(name), (int)SmallWidth * 2))
+        : (null, null);
+
+    private void Add(string name)
+    {
+        if (_read[name].Line is not { } line)
+        {
+            return; // can't be read
+        }
+        if (line.Started.Date != _day)
+        {
+            _day = line.Started.Date;
+            var day = Muted(FightList.Day(line.Started.Date, DateTime.Today));
+            day.Margin = new Thickness(6, _rows.Children.Count == 0 ? 0 : 12, 0, 4);
+            _rows.Children.Add(day);
+        }
+        var row = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(6), Margin = new Thickness(0, 0, 8, 2) };
+        row.SetResourceReference(StyleProperty, "Plain");
+        row.Click += (_, _) => Pick(name);
+        row.MouseDoubleClick += (_, _) => _openGraph(name);
+        _shown[name] = row;
+        Fill(name);
+        _rows.Children.Add(row);
+        _count.Text = _shown.Count == 1 ? "1 fight" : $"{_shown.Count} fights";
+        if (Picked is null)
+        {
+            Pick(name); // the newest
+        }
+        else if (Picked == name)
+        {
+            Mark(row, true);
+        }
+    }
+
+    // The row's own things, also after its fight was renamed or its picture deleted.
+    private void Fill(string name)
+    {
+        var (line, small) = _read[name];
+        var row = _shown[name];
+        var time = line!.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
+        var details = $"{line.Length}, {(line.Damage == "not read" ? "damage not read" : line.Damage)}";
+        var words = new StackPanel
+        {
+            Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new TextBlock { Text = $"{time}  {line.Kind}", FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = line.Title },
+                Muted(details), Muted(line.BossHp),
+            },
+        };
+        var picture = Frame(small, SmallWidth, SmallHeight, "No picture");
+        DockPanel.SetDock(picture, Dock.Left);
+        row.Content = new DockPanel { Children = { picture, words } };
+        AutomationProperties.SetName(row, string.Join(", ", new[] { time, line.Kind, details, line.BossHp }.Where(t => t.Length > 0)));
+    }
+
+    private static void Mark(Button row, bool picked)
+    {
+        if (picked)
+        {
+            row.SetResourceReference(BackgroundProperty, "Theme.AccentSoft");
+        }
+        else
+        {
+            row.ClearValue(BackgroundProperty);
+        }
+    }
+
+    internal void Pick(string name)
+    {
+        if (Picked is not null && _shown.TryGetValue(Picked, out var before))
+        {
+            Mark(before, false);
+        }
+        Picked = name;
+        if (_shown.TryGetValue(name, out var row))
+        {
+            Mark(row, true);
+        }
+        ShowPicked();
+    }
+
+    private void ShowPicked()
+    {
+        var name = Picked!;
+        if (_store.Load(name) is not { } fight)
+        {
+            ShowNote("This fight can't be read.");
+            return;
+        }
+        var file = _store.Picture(name);
+        var large = FightPicture.Decode(file);
+
+        var graph = Plain("Open graph", () => _openGraph(name));
+        graph.SetResourceReference(StyleProperty, "Primary");
+        var deleteFight = Plain("Delete fight", () => Delete(name, "Delete fight", "Delete this fight and its picture? They go to the Recycle Bin.", _store.Delete));
+        deleteFight.SetResourceReference(StyleProperty, "DangerButton");
+        var deletePicture = Plain("Delete picture", () => Delete(name, "Delete picture", "Delete the picture of this fight? The fight stays. The picture goes to the Recycle Bin.", _store.DeletePicture));
+        deletePicture.IsEnabled = file is not null;
+        var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), Children = { graph, deletePicture, deleteFight } };
+
+        var label = new TextBlock { Text = "Name", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        DockPanel.SetDock(label, Dock.Left);
+        var naming = new DockPanel { Children = { label, NameBox(name, fight.Title) } };
+        var about = Muted((fight with { Title = null }).Describe());
+        about.TextWrapping = TextWrapping.Wrap;
+        about.Margin = new Thickness(0, 10, 0, 0);
+
+        var picture = new Border { Margin = new Thickness(0, 0, 0, 12), Child = Frame(large, 0, 0, fight.Kind == FightKind.Boss ? "No picture was kept of this fight" : "Pictures are taken of boss fights only") };
+        var side = new Grid { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, RowDefinitions = { new(), new() { Height = GridLength.Auto } } };
+        var words = new StackPanel { Children = { naming, about, buttons } };
+        Grid.SetRow(words, 1);
+        side.Children.Add(picture);
+        side.Children.Add(words);
+        _side.Content = side;
+    }
+
+    private TextBox NameBox(string name, string? title)
+    {
+        var box = new TextBox { Text = title ?? "", MaxLength = 60, ToolTip = "What this fight is called in the lists. Enter saves it, Esc puts the old name back." };
+        AutomationProperties.SetName(box, "Name of the fight");
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                box.Text = title ?? "";
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter)
+            {
+                Keep();
+                e.Handled = true;
+            }
+        };
+        box.LostKeyboardFocus += (_, _) => Keep();
+        return box;
+
+        void Keep()
+        {
+            var wanted = string.IsNullOrWhiteSpace(box.Text) ? null : box.Text.Trim();
+            if (wanted == title || !Try("rename the fight", () => _store.Rename(name, wanted)))
+            {
+                return;
+            }
+            title = wanted;
+            Reread(name);
+            _edited(name);
+        }
+    }
+
+    // After a change to one fight, its row alone.
+    private void Reread(string name)
+    {
+        Read(name);
+        if (_shown.ContainsKey(name) && _read[name].Line is not null)
+        {
+            Fill(name);
+        }
+    }
+
+    private void Delete(string name, string title, string question, Action<string> delete)
+    {
+        if (!_confirm(title, question, title) || !Try(title.ToLowerInvariant(), () => delete(name)))
+        {
+            return;
+        }
+        var names = _store.List();
+        if (names.Contains(name))
+        {
+            Reread(name);
+            ShowPicked();
+        }
+        else
+        {
+            // On to the next older one, or the newest left.
+            Picked = names.FirstOrDefault(n => string.CompareOrdinal(n, name) < 0 && _shown.ContainsKey(n)) ?? names.FirstOrDefault(_shown.ContainsKey);
+            _read.Remove(name);
+            Refresh();
+            if (Picked is not null)
+            {
+                ShowPicked();
+            }
+        }
+        _edited(name);
+    }
+
+    private bool Try(string what, Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Trace.TraceWarning($"Couldn't {what}: {ex.Message}");
+            _count.Text = $"Couldn't {what}. The reason is in log.txt.";
+            return false;
+        }
+    }
+
+    private void ShowNote(string text)
+    {
+        var note = Muted(text);
+        (note.HorizontalAlignment, note.VerticalAlignment) = (HorizontalAlignment.Center, VerticalAlignment.Center);
+        _side.Content = note;
+    }
+
+    private static Button Plain(string text, Action click)
+    {
+        var button = new Button { Content = text, Margin = new Thickness(0, 0, 6, 0) };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private static TextBlock Muted(string text)
+    {
+        var block = new TextBlock { Text = text, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+        block.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        return block;
+    }
+
+    // A width of 0 takes the room there is.
+    private static FrameworkElement Frame(ImageSource? picture, double width, double height, string without)
+    {
+        if (picture is not null)
+        {
+            var image = new Image { Source = picture, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            (image.Width, image.Height) = width > 0 ? (width, height) : (double.NaN, double.NaN);
+            return image;
+        }
+        var note = Muted(without);
+        (note.FontSize, note.HorizontalAlignment, note.VerticalAlignment) = (width > 0 ? 10 : 12, HorizontalAlignment.Center, VerticalAlignment.Center);
+        var empty = new Border { Child = note, CornerRadius = new CornerRadius(4) };
+        empty.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
+        (empty.Width, empty.Height) = width > 0 ? (width, height) : (double.NaN, 200);
+        return empty;
+    }
+
+    private static void OpenFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Couldn't open the fights folder: {ex.Message}");
+        }
+    }
+}

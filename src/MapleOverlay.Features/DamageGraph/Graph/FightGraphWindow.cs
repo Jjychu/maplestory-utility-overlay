@@ -148,6 +148,18 @@ internal sealed partial class FightGraphWindow : Window
         ShowPart();
     }
 
+    /// <summary>A fight was renamed or deleted in the window of the saved fights.</summary>
+    internal void Reread(string name)
+    {
+        _lines.Remove(name);
+        _browser.Refresh();
+        (_older.IsEnabled, _newer.IsEnabled) = (_browser.HasOlder, _browser.HasNewer);
+        if (name == _browser.Name && _browser.Read(name) is { } fight)
+        {
+            _title.Text = fight.Describe() + "  ▾";
+        }
+    }
+
     /// <summary>The window "Show and colours" is in, if it has one of its own now.</summary>
     internal ShowWindow? PanelWindow => _showWindow;
 

@@ -205,7 +205,7 @@ public partial class App : Application
                     _calibrationWindow.StartAt(stepId, redraw);
                 }
             }
-        }, title => ShowSettings(title), _overlayGate.KeepShown);
+        }, title => ShowSettings(title), _overlayGate.KeepShown, PictureOfGame);
         IEditLayoutItem[] bannerItems =
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem, alerts.BossBindBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
@@ -258,8 +258,10 @@ public partial class App : Application
 
     private sealed class AppActions(
         Action editLayout, Action calibrate, Action<string, bool> calibrateAt, Action<string> openPage,
-        Func<IDisposable> keepWidgetsShown) : IAppActions
+        Func<IDisposable> keepWidgetsShown, Func<Task<TemplateImageData?>> pictureOfGame) : IAppActions
     {
+        public Task<TemplateImageData?> PictureOfGameAsync() => pictureOfGame();
+
         public IDisposable KeepWidgetsShown() => keepWidgetsShown();
 
         public void OpenSettingsPage(string title) => openPage(title);
@@ -609,6 +611,9 @@ public partial class App : Application
             Detect = DetectCharacter,
         };
     }
+
+    private async Task<TemplateImageData?> PictureOfGame() =>
+        await GrabForDetection(CancellationToken.None) is var (width, height, bgra) ? new TemplateImageData(width, height, bgra) : null;
 
     /// <summary>One game picture for reading the name; null when the game can't be seen (not running, minimised).</summary>
     private async Task<(int Width, int Height, byte[] Bgra)?> GrabForDetection(CancellationToken cancellationToken)

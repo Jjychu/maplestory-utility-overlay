@@ -72,13 +72,13 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 
 **A3. Comparing bursts:** folded under the chart; damage of the bursts laid over each other from their first second, also with bursts of other fights.
 
-**B. The settings page** *(built 2026-12-29, before A3; "Saved fights" comes with C, until then "Open folder")*
+**B. The settings page** *(built 2026-12-29, before A3)*
 - The last fight on top, with "Open graph" and "Saved fights". Then one list, "What gets recorded", in two parts: skills, and buffs and summons, with "+ Skill" and "+ Buff or summon".
 - What another feature records is in the list with its name on it ("From Skill Notifier"). What is switched off there is greyed out, "Off in Skill Notifier, not recorded", with a **Record** button that adds it to this list with the same slot or icon, name and picture.
 - "+ Buff or summon" adds a row whose icon is boxed in calibration. It is only recorded and never alerts.
 - A line says that damage, boss HP and the bind are always recorded. "Setting up the game" is folded at the bottom.
 
-**C. Saved fights**
+**C. Saved fights** *(built 2026-12-29, before A3; deleting goes to the Recycle Bin)*
 - A window of its own: fights by day with a small picture, time, length, damage and HP. The picked one has a large picture, rename, "Open graph", "Delete picture" and "Delete fight"; "Open folder" is here.
 - The app takes one picture of the game window when a boss fight starts (not for the dummy), 1280 wide, about 200 KB. It shows character names and chat, so it stays on the PC, can be deleted apart from its fight, and can be switched off ("Take a picture at the start"). The fight is saved also if the picture fails.
 

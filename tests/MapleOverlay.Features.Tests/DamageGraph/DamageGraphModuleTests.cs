@@ -17,12 +17,15 @@ public class DamageGraphModuleTests
     private readonly ManualTicker _ticker = new();
     private readonly FakeStore _store = new();
     private readonly DamageGraphModule _module;
+    private readonly Camera _camera = new();
+    private readonly Context _context;
 
     public DamageGraphModuleTests()
     {
         _bus = new EventBus(_dispatcher, _handlerErrors.Add);
         _module = new DamageGraphModule(_store, () => _ticker);
-        _module.Initialize(new Context(_bus, _clock));
+        _context = new Context(_bus, _clock) { Actions = _camera };
+        _module.Initialize(_context);
     }
 
     private void Publish(params IOverlayEvent[] events)
@@ -37,6 +40,10 @@ public class DamageGraphModuleTests
     private void BossFight(double seconds = 30)
     {
         Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        if (!_camera.Never)
+        {
+            _module.PictureOfFight?.Wait(TimeSpan.FromSeconds(10)); // the JPEG is made on another thread
+        }
         _clock.AdvanceSeconds(seconds);
         Publish(new BossHpRead(1, _clock.Now));
         _clock.AdvanceSeconds(15);
@@ -186,6 +193,82 @@ public class DamageGraphModuleTests
         Assert.True(section.Get<DamageGraphSettings>().Graph.FlipTotal);
     }
 
+    [Fact]
+    public void A_boss_fight_is_saved_with_the_one_picture_taken_at_its_start()
+    {
+        _module.Start();
+        BossFight();
+        _module.Stop();
+
+        Assert.Equal(1, _camera.Taken);
+        Assert.NotNull(Assert.Single(_store.Pictures));
+    }
+
+    [Fact]
+    public void Without_a_picture_the_fight_is_still_saved()
+    {
+        _camera.Fails = true;
+        _module.Start();
+        BossFight();
+        _camera.Fails = false;
+        _camera.Never = true; // still being taken when the fight is over
+        BossFight();
+        _module.Stop();
+
+        Assert.Equal([null, null], _store.Pictures);
+    }
+
+    [Fact]
+    public void Pictures_can_be_switched_off_and_the_choice_is_saved()
+    {
+        Assert.True(_module.PictureAtStart);
+        _module.PictureAtStart = false;
+        Assert.False(_context.Settings.Get<DamageGraphSettings>().PictureAtStart);
+        _module.Start();
+        BossFight();
+        _module.Stop();
+
+        Assert.Equal(0, _camera.Taken);
+        Assert.Null(Assert.Single(_store.Pictures));
+    }
+
+    [Fact]
+    public void A_fight_not_worth_saving_leaves_its_picture_to_no_other()
+    {
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now), new BossFightEnded(_clock.Now)); // nothing was read
+        _module.PictureAtStart = false;
+        BossFight();
+        _module.Stop();
+
+        Assert.Equal(1, _camera.Taken);
+        Assert.Null(Assert.Single(_store.Pictures));
+    }
+
+    private sealed class Camera : IAppActions
+    {
+        public int Taken { get; private set; }
+
+        public bool Fails { get; set; }
+
+        public bool Never { get; set; }
+
+        public Task<TemplateImageData?> PictureOfGameAsync()
+        {
+            Taken++;
+            return Fails ? throw new IOException("No game.") : Never ? new TaskCompletionSource<TemplateImageData?>().Task
+                : Task.FromResult<TemplateImageData?>(new TemplateImageData(8, 4, new byte[8 * 4 * 4]));
+        }
+
+        public void EditLayout()
+        {
+        }
+
+        public void Calibrate()
+        {
+        }
+    }
+
     private sealed class OtherSettings
     {
         public int NextNumber { get; set; }
@@ -204,6 +287,14 @@ public class DamageGraphModuleTests
         public TimeSpan Delay { get; set; }
 
         public string Folder => "";
+
+        public List<byte[]?> Pictures { get; } = [];
+
+        public void Save(SavedFight fight, byte[]? picture)
+        {
+            Save(fight);
+            Pictures.Add(picture);
+        }
 
         public void Save(SavedFight fight)
         {
@@ -245,6 +336,8 @@ public class DamageGraphModuleTests
         public IEventSubscriber Events => events;
 
         public IClock Clock => clock;
+
+        public IAppActions Actions { get; init; } = NoAppActions.Instance;
 
         public ISettingsSection Settings { get; } = new InMemorySettingsSection("damage-graph");
 

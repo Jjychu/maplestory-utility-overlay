@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MapleOverlay.Features.DamageGraph;
 
 namespace MapleOverlay.Features.Tests.DamageGraph;
@@ -61,6 +62,60 @@ public sealed class FightFileStoreTests : IDisposable
         Assert.Equal([null, 20, 10], _store.List().Select(n => _store.Load(n)?.Seconds));
         Assert.Null(_store.Load("gone"));
         Assert.Equal(20, _store.LoadLast()!.Seconds);
+    }
+
+    [Fact]
+    public void The_picture_is_beside_its_fight_and_can_be_deleted_apart_from_it()
+    {
+        var recycled = new List<string>();
+        var store = new FightFileStore(_folder, path =>
+        {
+            recycled.Add(Path.GetFileName(path));
+            File.Delete(path);
+        });
+        store.Save(Fight(minute: 5), [1, 2, 3]);
+        store.Save(Fight(minute: 6), null);
+        var (with, without) = ("2026-03-04_21-05-06", "2026-03-04_21-06-06");
+        Assert.Equal([without, with], store.List());
+        Assert.Equal([1, 2, 3], store.Picture(with));
+        Assert.Null(store.Picture(without));
+
+        store.DeletePicture(without); // nothing to delete
+        store.DeletePicture(with);
+        Assert.Null(store.Picture(with));
+        Assert.NotNull(store.Load(with));
+
+        store.Save(Fight(minute: 7), [4]);
+        store.Delete("2026-03-04_21-07-06");
+        Assert.Equal([without, with], store.List());
+        Assert.Equal([with + ".jpg", "2026-03-04_21-07-06.jpg", "2026-03-04_21-07-06.json"], recycled);
+    }
+
+    [Fact]
+    public void A_fight_is_saved_also_when_its_picture_cant_be()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "2026-03-04_21-05-06.jpg")); // in the picture's way
+        _store.Save(Fight(), [1]);
+
+        Assert.NotNull(_store.LoadLast());
+        Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
+    }
+
+    [Fact]
+    public void A_name_is_kept_in_the_file_and_nothing_else_in_it_changes()
+    {
+        _store.Save(Fight());
+        var name = _store.List()[0];
+        var path = Path.Combine(_folder, name + ".json");
+        File.WriteAllText(path, "{\"added\":1," + File.ReadAllText(path)[1..]);
+        var before = File.ReadAllText(path);
+
+        _store.Rename(name, "  Second try ");
+        Assert.Equal("Second try", _store.Load(name)!.Title);
+        Assert.StartsWith("Second try, ", _store.Load(name)!.Describe());
+        _store.Rename(name, " ");
+        Assert.Null(_store.Load(name)!.Title);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(before), JsonNode.Parse(File.ReadAllText(path))));
     }
 
     [Fact]

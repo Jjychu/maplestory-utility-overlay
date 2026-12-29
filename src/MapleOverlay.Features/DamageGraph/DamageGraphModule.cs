@@ -114,8 +114,12 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         }
         var recorder = _recorder = new FightRecorder(context.Clock, fight => Save(fight with { Character = _characterId }), _uses.Counts, _uses.NameOf, _uses.CountsBuff);
         // DetectionPaused doesn't end a fight: a pause is a gap in the readings.
-        _running.Add(context.Events.Subscribe<BossFightStarted>(recorder.On));
-        _running.Add(context.Events.Subscribe<BossFightEnded>(recorder.On));
+        _running.Add(context.Events.Subscribe<BossFightStarted>(evt => OnFightStarted(recorder, evt)));
+        _running.Add(context.Events.Subscribe<BossFightEnded>(evt =>
+        {
+            recorder.On(evt);
+            _picture = null; // of a fight that wasn't worth saving
+        }));
         _running.Add(context.Events.Subscribe<BossHpRead>(recorder.On));
         _running.Add(context.Events.Subscribe<BattleAnalysisRead>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillUsed>(recorder.On));
@@ -142,6 +146,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         _running.Clear();
         _recorder?.Stop();
         _recorder = null;
+        _picture = null;
         // The app may be closing: a write left behind on a background thread would be cut off.
         if (!_saving.Wait(StopWait))
         {
@@ -154,10 +159,12 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     public object? CreateSettingsView() => new DamageGraphSettingsView(this, _context);
 
     /// <summary>Opens the graph window at the newest saved fight, in place of one already open. Only ever called by the player.</summary>
-    public void OpenGraph()
+    public void OpenGraph() => OpenGraph(null);
+
+    private void OpenGraph(string? name)
     {
         var browser = new FightBrowser(_store);
-        if (!browser.Newest())
+        if (!(name is null ? browser.Newest() : browser.Go(name)))
         {
             return;
         }
@@ -203,15 +210,18 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     }
 
     // Off the UI thread, one after another; a failure costs that fight only.
-    private void Save(SavedFight fight) => _saving = _saving.ContinueWith(
-        _ => Write(fight), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+    private void Save(SavedFight fight)
+    {
+        var picture = TakenFor(fight);
+        _saving = _saving.ContinueWith(_ => Write(fight, picture), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+    }
 
-    private void Write(SavedFight fight)
+    private void Write(SavedFight fight, byte[]? picture)
     {
         var saved = false;
         try
         {
-            _store.Save(fight);
+            _store.Save(fight, picture);
             saved = true;
         }
         catch (Exception ex)

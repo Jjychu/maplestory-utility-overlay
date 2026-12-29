@@ -1,0 +1,230 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using MapleOverlay.Core;
+using MapleOverlay.Features.DamageGraph;
+using MapleOverlay.Features.DamageGraph.Graph;
+
+namespace MapleOverlay.App.Tests.DamageGraph;
+
+public class SavedFightsWindowTests
+{
+    private readonly Store _store = new();
+    private readonly List<string> _opened = [], _edited = [];
+    private bool _yes = true;
+
+    public SavedFightsWindowTests()
+    {
+        var today = DateTime.Today;
+        Add("5", InventedFights.ThreePhases() with { Title = "First clear", StartedUtc = today.AddHours(0.4) }, 1);
+        Add("4", InventedFights.BusyBurst() with { StartedUtc = today.AddHours(0.2) }, 2);
+        Add("3", InventedFights.OnePhase() with { StartedUtc = today.AddDays(-1).AddHours(20.5) }, 3);
+        Add("2", InventedFights.OnePhase() with { Kind = FightKind.Run, BossHp = [], StartedUtc = today.AddDays(-1).AddHours(19) }, 0);
+        _store.Fights["1"] = null; // can't be read
+    }
+
+    private void Add(string name, SavedFight fight, int picture)
+    {
+        _store.Fights[name] = fight;
+        if (picture > 0)
+        {
+            _store.Pictures[name] = FightPicture.Encode(Scene(picture));
+        }
+    }
+
+    [Fact]
+    public void Lists_the_fights_that_can_be_read_and_picks_the_newest() => StaThread.Run(() =>
+    {
+        var window = Open();
+        Assert.Equal(4, Rows(window).Count);
+        Assert.Contains(All<TextBlock>(window), t => t.Text == "4 fights");
+        Assert.Equal("5", window.Picked);
+        Assert.Contains(All<TextBlock>(window), t => t.Text == "Today");
+        Assert.Contains(All<TextBlock>(window), t => t.Text == "Yesterday");
+        Assert.Contains("First clear", Name(Rows(window)[0]));
+        Assert.Equal("First clear", Box(window).Text);
+        Render(window, "40-saved-fights");
+
+        window.Pick("2");
+        Render(window, "41-saved-fights-no-picture");
+        Assert.False(Button(window, "Delete picture").IsEnabled);
+
+        window.Pick("3");
+        Press(Button(window, "Open graph"));
+        Assert.Equal(["3"], _opened);
+        window.Close();
+    });
+
+    [Fact]
+    public void A_name_shows_in_the_list_at_once() => StaThread.Run(() =>
+    {
+        var window = Open();
+        window.Pick("4");
+        Box(window).Text = " Second try ";
+        Box(window).RaiseEvent(new System.Windows.Input.KeyboardFocusChangedEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, 0, Box(window), null) { RoutedEvent = System.Windows.Input.Keyboard.LostKeyboardFocusEvent });
+
+        Assert.Equal("Second try", _store.Fights["4"]!.Title);
+        Assert.Contains("Second try", Name(Rows(window)[1]));
+        Assert.Equal(["4"], _edited);
+        window.Close();
+    });
+
+    [Fact]
+    public void Deletes_only_after_a_yes_and_goes_on_to_the_next_older_fight() => StaThread.Run(() =>
+    {
+        var window = Open();
+        window.Pick("4");
+        _yes = false;
+        Press(Button(window, "Delete fight"));
+        Press(Button(window, "Delete picture"));
+        Assert.Equal(5, _store.Fights.Count);
+        Assert.Equal(3, _store.Pictures.Count);
+
+        _yes = true;
+        Press(Button(window, "Delete picture"));
+        Assert.False(_store.Pictures.ContainsKey("4"));
+        Assert.Equal("4", window.Picked);
+        Press(Button(window, "Delete fight"));
+        Wait();
+        Assert.False(_store.Fights.ContainsKey("4"));
+        Assert.Equal("3", window.Picked);
+        Assert.Equal(3, Rows(window).Count);
+        window.Close();
+    });
+
+    [Fact]
+    public void Says_so_when_deleting_fails_and_when_there_is_nothing() => StaThread.Run(() =>
+    {
+        var window = Open();
+        _store.Fails = true;
+        Press(Button(window, "Delete fight"));
+        Assert.Contains(All<TextBlock>(window), t => t.Text.StartsWith("Couldn't delete fight", StringComparison.Ordinal));
+        Assert.Empty(_edited);
+
+        _store.Fights.Clear();
+        window.Refresh();
+        Assert.Contains(All<TextBlock>(window), t => t.Text == "No fight saved yet.");
+        window.Close();
+    });
+
+    [Fact]
+    public void The_picture_is_a_small_jpeg_no_wider_than_1280() => StaThread.Run(() =>
+    {
+        var file = FightPicture.Encode(new TemplateImageData(2560, 1440, new byte[2560 * 1440 * 4]));
+        var picture = Assert.IsAssignableFrom<BitmapSource>(FightPicture.Decode(file));
+        Assert.Equal((1280, 720), (picture.PixelWidth, picture.PixelHeight));
+        Assert.Null(FightPicture.Decode([1, 2, 3]));
+        Assert.Null(FightPicture.Decode(null));
+    });
+
+    private SavedFightsWindow Open()
+    {
+        var window = new SavedFightsWindow(_store, _opened.Add, _edited.Add, (_, _, _) => _yes);
+        window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
+        window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
+        Wait();
+        return window;
+    }
+
+    private static void Wait() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+    private static void Render(SavedFightsWindow window, string name)
+    {
+        var size = new Size(1044, 641);
+        var root = (FrameworkElement)window.Content;
+        root.Measure(size);
+        root.Arrange(new Rect(size));
+        root.UpdateLayout();
+        Wait();
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+        var picture = new RenderTargetBitmap((int)size.Width * 2, (int)size.Height * 2, 192, 192, PixelFormats.Pbgra32);
+        var back = new DrawingVisual();
+        using (var dc = back.RenderOpen())
+        {
+            dc.DrawRectangle((Brush)window.FindResource("Theme.Bg"), null, new Rect(size));
+        }
+        picture.Render(back);
+        picture.Render(root);
+        Directory.CreateDirectory(folder);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(picture));
+        using var file = File.Create(Path.Combine(folder, $"{name}.png"));
+        png.Save(file);
+    }
+
+    /// <summary>A made-up scene in place of the game: sky, hills and a bar on top.</summary>
+    private static TemplateImageData Scene(int kind)
+    {
+        const int Width = 1280, Height = 720;
+        var pixels = new byte[Width * Height * 4];
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                var hill = 480 + (70 * Math.Sin((x / 190.0) + kind)) + (30 * Math.Sin(x / 57.0));
+                var (r, g, b) = y is > 20 and < 40 && x is > 300 and < 980 ? (200, 40, 50)
+                    : y > hill ? (40 + (kind * 15), 90 - (kind * 12), 70) : (60 + (y / 8), 50 + (kind * 20), 110 + (y / 6));
+                var at = ((y * Width) + x) * 4;
+                (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = ((byte)b, (byte)g, (byte)r, 255);
+            }
+        }
+        return new TemplateImageData(Width, Height, pixels);
+    }
+
+    private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+    private static string Name(DependencyObject element) => AutomationProperties.GetName(element);
+
+    private static TextBox Box(DependencyObject from) => All<TextBox>(from).Single();
+
+    private static Button Button(DependencyObject from, string content) => All<Button>(from).Single(b => Equals(b.Content, content));
+
+    private static List<Button> Rows(DependencyObject from) => [.. All<Button>(from).Where(b => b.Content is DockPanel)];
+
+    private static IEnumerable<T> All<T>(DependencyObject from) =>
+        LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>()
+            .SelectMany(child => (child is T match ? new[] { match } : []).Concat(All<T>(child)));
+
+    private sealed class Store : IFightStore
+    {
+        public Dictionary<string, SavedFight?> Fights { get; } = [];
+
+        public Dictionary<string, byte[]> Pictures { get; } = [];
+
+        public bool Fails { get; set; }
+
+        public string Folder => "";
+
+        public IReadOnlyList<string> List() => [.. Fights.Keys.OrderDescending(StringComparer.Ordinal)];
+
+        public SavedFight? Load(string name) => Fights.GetValueOrDefault(name);
+
+        public SavedFight? LoadLast() => null;
+
+        public byte[]? Picture(string name) => Pictures.GetValueOrDefault(name);
+
+        public void Rename(string name, string? title) => Fights[name] = Fights[name]! with { Title = title };
+
+        public void Delete(string name)
+        {
+            if (Fails)
+            {
+                throw new IOException("In use.");
+            }
+            Fights.Remove(name);
+            Pictures.Remove(name);
+        }
+
+        public void DeletePicture(string name) => Pictures.Remove(name);
+
+        public void Save(SavedFight fight) => throw new NotSupportedException();
+    }
+}
