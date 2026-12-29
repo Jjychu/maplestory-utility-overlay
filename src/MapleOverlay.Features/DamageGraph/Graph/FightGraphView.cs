@@ -390,7 +390,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         return to > from ? new Span(from, to) : null;
     }
 
-    /// <summary>The shaded times, from the first row above the chart down through the skills right under it.</summary>
+    /// <summary>The shaded times, from the first row above the chart to the chart's lower edge.</summary>
     private void Shades(DrawingContext dc, FightGraph graph, GraphColors colors)
     {
         void Shade(Span time, Brush fill)
@@ -491,7 +491,7 @@ internal sealed partial class FightGraphView : FrameworkElement
                 var x = XOf(at) - (text.Width / 2);
                 if (x >= free) // two parts may meet right after a number
                 {
-                    dc.DrawText(text, new Point(x, _frame.TimeTop + 4));
+                    dc.DrawText(text, new Point(x, _frame.TimeTop + 6));
                     free = x + text.Width + 4;
                 }
             }

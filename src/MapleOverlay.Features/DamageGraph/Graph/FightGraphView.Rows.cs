@@ -318,13 +318,10 @@ internal sealed partial class FightGraphView
             var top = Math.Min(plot.Top + (row.At * plot.Height), plot.Bottom - row.Height);
             laid.Add(new LaidRow(row, new Rect(Left, top, PlotWidth, row.Height), items));
         }
-        y = plot.Bottom + RowSpace;
-        var skills = below.TakeWhile(r => r.Row.IsSkills).ToList();
-        skills.ForEach(r => Put(r.Row, r.Items));
-        var time = y;
-        y += TimeHeight;
-        below.Skip(skills.Count).ToList().ForEach(r => Put(r.Row, r.Items));
-        return new Frame(plot, laid, time, y);
+        // The times belong to the chart: what is under them is in the player's order.
+        y = plot.Bottom + TimeHeight + RowSpace;
+        below.ForEach(r => Put(r.Row, r.Items));
+        return new Frame(plot, laid, plot.Bottom, y);
     }
 
     // Those over the chart come first: they lie on top.
@@ -428,7 +425,7 @@ internal sealed partial class FightGraphView
         {
             return null;
         }
-        const double Rim = 20, Free = 8; // the chart's own edges are for right above and right under it; the last of them also where a row lies there
+        const double Rim = 20, Free = 8; // the chart's own edges are for right above and right under it, also where a row lies there
         var plot = _frame.Plot;
         var whole = drag.Item is null || row.Items.Count == 1;
         foreach (var other in _frame.Rows.Where(r => !(r.Row.Place == RowPlace.Over && (at.Y > plot.Bottom - Free || at.Y < plot.Top + Free)) && at.Y >= r.Area.Top && at.Y < r.Area.Bottom).OrderBy(r => r.Row.Place != RowPlace.Over))
@@ -444,7 +441,7 @@ internal sealed partial class FightGraphView
                 return new RowDrop(other.Row.Place, Into: other.Row);
             }
         }
-        if (at.Y > plot.Top + Rim && at.Y < plot.Bottom - Rim)
+        if (at.Y > plot.Top + Rim && at.Y < plot.Bottom - Free)
         {
             var height = whole ? row.Height : GraphRows.DefaultHeight;
             return new RowDrop(RowPlace.Over, At: Math.Clamp((at.Y - (height / 2) - plot.Top) / plot.Height, 0, 1 - (height / plot.Height)));

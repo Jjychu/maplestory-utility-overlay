@@ -12,14 +12,14 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 /// </summary>
 internal sealed class ShowPanel : Border
 {
-    /// <summary>The space between sections, and the least width of an option with a name alone and of one with switches.</summary>
-    private const double Apart = 12, NameWidth = 190, SwitchesWidth = 260;
+    /// <summary>The space between sections.</summary>
+    private const double Apart = 12;
 
     private readonly GraphOptions _options;
     private readonly ISkillLooks _looks;
     private readonly Action<string, FrameworkElement> _pickColor;
     private readonly Action _changed, _resetRows, _move;
-    private readonly StackPanel _rows = new();
+    private readonly Sections _rows = new();
     private readonly Button _place = new() { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
     private Panel _into;
     private bool _alone;
@@ -74,14 +74,14 @@ internal sealed class ShowPanel : Border
         _graph = graph;
         _swatches.Clear();
         _rows.Children.Clear();
-        Section("Lines", NameWidth);
+        Section("Lines");
         Item(GraphKeys.Damage, "Damage per second");
         Item(GraphKeys.Total, "Total damage");
         if (!graph.Hp.IsEmpty)
         {
             Item(GraphKeys.BossHp, "Boss HP");
         }
-        Section("Shaded times", 130);
+        Section("Shaded times", atLeast: 2);
         List<(string Key, string Name)> shades = [.. graph.Bursts.Select(b => b.Kind).Distinct().Order().Select(k => (GraphKeys.Of(k), GraphText.Name(k))), (GraphKeys.NoDamage, "No damage")];
         shades.ForEach(s => Item(s.Key, s.Name));
         var skills = graph.SkillIds.Select(id => (Key: GraphKeys.Skill(id), Name: NameOf(id))).ToList();
@@ -107,11 +107,11 @@ internal sealed class ShowPanel : Border
         string NameOf(string? id) => _looks.Name(id, graph.Fight);
     }
 
-    private void Section(string name, double narrowest)
+    private void Section(string name, int atLeast = 1)
     {
         var text = new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(0, _rows.Children.Count == 0 ? 0 : Apart, 0, 2) };
         text.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-        _into = new Columns(narrowest) { Margin = new Thickness(0, 0, 12, 0) };
+        _into = new Columns(atLeast) { Margin = new Thickness(0, 0, 12, 0) };
         _rows.Children.Add(text);
         _rows.Children.Add(_into);
     }
@@ -125,12 +125,14 @@ internal sealed class ShowPanel : Border
         {
             return;
         }
-        var list = new Columns(items.Any(i => IsBar(i.Key)) ? SwitchesWidth : NameWidth) { Margin = new Thickness(0, 0, 12, 0) };
+        var list = new Columns { Margin = new Thickness(0, 0, 12, 0) };
         var drop = new Expander { Header = $"{name} ({items.Count})", Content = list, IsExpanded = _options.OpenLists.Contains(name), Margin = new Thickness(0, Apart, 0, 0) };
         drop.SetResourceReference(StyleProperty, "SubExpander");
         AutomationProperties.SetName(drop, name);
         drop.Expanded += (_, _) => Keep(true);
         drop.Collapsed += (_, _) => Keep(false);
+        drop.Expanded += (_, _) => _rows.InvalidateMeasure(); // the columns follow what is open
+        drop.Collapsed += (_, _) => _rows.InvalidateMeasure();
         foreach (var (key, called) in items)
         {
             var unused = _options.IsUnused(key);

@@ -225,7 +225,20 @@ public class FightGraphWindowTests
         ArrangeIn(own, new Size(1000, 480));
         Assert.True(At("Skill 2").X > At("Skill 1").X && At("Skill 2").Y == At("Skill 1").Y);
         Assert.True(At("Shaded times").X == At("Lines").X && At("Shaded times").Y > At("Lines").Y);
+        // All parts have the same columns, as wide as the buffs with their buttons need.
+        double[] second = [At("Total damage").X, At("No damage").X, At("Skill 1").X];
+        Assert.Single(second.Distinct());
+        var both = second[0];
+        double Swatch(string name) => All<Button>(own).Single(b => Name(b) == "Colour of " + name).TranslatePoint(default, All<ShowPanel>(own).Single()).X;
+        Assert.Equal(Swatch("Skill 1"), Swatch("Fatal"));
         Save((Visual)own.Content, new Size(1000, 480), "29-panel-in-a-wide-window");
+        // Too narrow for a second column of buffs: none for the skills either.
+        ArrangeIn(own, new Size(400, 590));
+        Assert.Equal(At("Skill 1").X, At("Skill 2").X);
+        All<Expander>(own).Single(e => Name(e) == "Buffs and summons").IsExpanded = false;
+        ArrangeIn(own, new Size(1000, 480));
+        Assert.True(At("Skill 1").X < both);
+        Save((Visual)own.Content, new Size(1000, 480), "30-only-skills-open");
         ArrangeIn(own, new Size(344, 590));
         Assert.Equal(At("Skill 1").X, At("Skill 2").X);
         Click(Box(own, "Skill 1"));
@@ -468,10 +481,10 @@ public class FightGraphWindowTests
     });
 
     [Theory]
-    [InlineData(-15)] // still on the chart
     [InlineData(-3)]
     [InlineData(3)]
-    [InlineData(8)]
+    [InlineData(12)]
+    [InlineData(28)]
     public void A_row_of_skills_can_be_put_right_under_the_chart(double y) => StaThread.Run(() =>
     {
         const string One = "skill:skill-notifier-1", Two = "skill:skill-notifier-2";
@@ -484,6 +497,7 @@ public class FightGraphWindowTests
 
         Drag(view, Grip(view, Of(Two)), new Point(300, view.ChartArea.Bottom + y));
         Assert.Equal(Two, Below()[0].Items[0]);
+        Assert.True(view.LaidRows.Single(r => r.Row == Below()[0]).Area.Top > view.ChartArea.Bottom + 20); // under the times, like every row
 
         // Also where another row lies at the chart's lower edge.
         view.Change(rows => rows.Move(Of(One), null, new RowDrop(RowPlace.Over, At: 1)));
