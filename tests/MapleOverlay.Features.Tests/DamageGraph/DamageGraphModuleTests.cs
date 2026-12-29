@@ -172,6 +172,25 @@ public class DamageGraphModuleTests
         Assert.Null(_module.LastFight());
     }
 
+    [Fact]
+    public void Saving_the_graphs_options_keeps_what_else_is_in_the_section()
+    {
+        var section = new InMemorySettingsSection("damage-graph");
+        section.Set(new OtherSettings { NextNumber = 7 });
+
+        var settings = section.Get<DamageGraphSettings>();
+        settings.Graph.TotalDamage = true;
+        section.Set(settings);
+
+        Assert.Equal(7, section.Get<OtherSettings>().NextNumber);
+        Assert.True(section.Get<DamageGraphSettings>().Graph.TotalDamage);
+    }
+
+    private sealed class OtherSettings
+    {
+        public int NextNumber { get; set; }
+    }
+
     private sealed class FakeStore : IFightStore
     {
         public List<SavedFight> Saved { get; } = [];
