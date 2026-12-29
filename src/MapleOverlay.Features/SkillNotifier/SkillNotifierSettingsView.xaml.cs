@@ -1591,7 +1591,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings);
+            host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings, skill);
             // The page's own trigger rows go into the panel's timing column.
             if (host.Content is IExtraRows panel && DetailHost.Content is DependencyObject detail
                 && LogicalTreeHelper.FindLogicalNode(detail, "BorderExtras") is StackPanel extras)
@@ -1609,7 +1609,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateColorOptions(skill, Settings);
+            host.Content = _alerts?.CreateColorOptions(skill, Settings, icon: skill);
         }
     }
 }
