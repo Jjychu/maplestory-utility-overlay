@@ -89,7 +89,7 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 **What gets recorded**
 - The Damage Graph page gets a **list of its own**, "Recorded skills", for each character: slots picked on the quickslot grid, recorded in fights and never alerting. What the other features already watch is recorded as before, so a skill in both is recorded once.
 - **Skills with charges** (ascents) show how many are left in the slot's bottom right corner, and don't go dark on every use. For a skill marked as having charges, each step the count goes down is a use. The Charge Tracker's reader (`IChargeWatcher`, `ChargeCountRead`) reads that number on any slot. A charge that comes back in the same moment as a use hides it.
-- **Buffs and summons** (such as Gene Iframe) set up in the Summon Notifier or Charge Tracker are recorded already. The list says so and shows which they are.
+- **Buffs and summons** (such as Gene Iframe) set up in the Summon Notifier are recorded already; those of the Charge Tracker only with "Each use takes 1 off" on. The list says so and shows which they are.
 - The saved fight keeps each recorded id's name, so an old fight still reads well after a skill is renamed or removed. Never the character's name.
 
 ## What was tested

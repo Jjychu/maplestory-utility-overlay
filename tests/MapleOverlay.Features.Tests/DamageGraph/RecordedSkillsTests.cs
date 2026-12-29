@@ -193,40 +193,30 @@ public class RecordedSkillsTests
     private static Func<TimeSpan, IOverlayEvent> Count(string id, int count) => at => new ChargeCountRead(id, count, at);
 
     [Fact]
-    public void Another_features_count_tells_a_use_when_it_reaches_the_number_set_there()
+    public void Another_features_count_tells_a_use_each_time_it_goes_down_by_one()
     {
         _context.Others =
         [
             new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-1", "Orbit", A)]),
-            new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(5)), new WatchedItem("charge-2", "Off", B, IsOn: false, UsedBy: new CountRule(5))]),
+            new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, TicksDown: true), new WatchedItem("charge-2", "Off", B, IsOn: false, TicksDown: true)]),
         ];
-
         var fight = Fight(
-            Count("charge-1", 4), Count("charge-1", 5), Count("charge-1", 6), Used("skill-notifier-1"), // the count is what tells
-            Count("charge-1", 0), Count("charge-1", 7), Count("charge-2", 1), Count("charge-2", 5));
-
-        Assert.Equal([(2, "charge-1"), (6, "charge-1")], Uses(fight));
+            Count("charge-1", 3), Count("charge-1", 2), Used("skill-notifier-1"), Count("charge-1", 1), // the count is what tells
+            Count("charge-1", 8), Count("charge-1", 0), Count("charge-2", 2), Count("charge-2", 1), Count("charge-3", 2), Count("charge-3", 1));
+        Assert.Equal([(2, "charge-1"), (4, "charge-1")], Uses(fight));
         Assert.Equal("Stacks", fight.Names!["charge-1"]);
-    }
-
-    [Fact]
-    public void Another_features_count_tells_a_use_when_it_goes_back_to_zero()
-    {
-        _context.Others = [new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", A, UsedBy: new CountRule(null))])];
-        Assert.Equal([(2, "charge-1"), (4, "charge-1")], Uses(Fight(
-            Count("charge-1", 9), Count("charge-1", 0),
-            Count("charge-1", 8), Count("charge-1", 1), Count("charge-1", 2), Count("charge-1", 1))));
 
         // Nothing is known of what happened while the bar was hidden.
-        Assert.Empty(Uses(Fight(Count("charge-1", 9), at => new QuickslotBarHidden(at), at => new QuickslotBarShown(at), Count("charge-1", 0))));
+        Assert.Empty(Uses(Fight(Count("charge-1", 2), at => new QuickslotBarHidden(at), at => new QuickslotBarShown(at), Count("charge-1", 1))));
     }
 
     [Fact]
-    public void Another_features_count_tells_a_use_each_time_it_goes_down()
+    public void A_buff_no_feature_names_is_not_recorded()
     {
-        _context.Others = [new WatchedFeature("Charge Tracker", true, [new WatchedItem("charge-1", "Stacks", IsBuff: true, UsedBy: new CountRule(null, AnyDrop: true))])];
-        Assert.Equal([(3, "charge-1"), (5, "charge-1")], Uses(Fight(
-            Count("charge-1", 8), Count("charge-1", 9), Count("charge-1", 3), Count("charge-1", 4), Count("charge-1", 0), Count("charge-1", 2))));
+        _context.Others = [new WatchedFeature("Charge Tracker", true, [])];
+        var fight = Fight(at => new BuffAppeared("charge-2", at), Count("charge-2", 1), Count("charge-2", 0), at => new BuffDisappeared("charge-2", at));
+        Assert.Empty(Uses(fight));
+        Assert.DoesNotContain(fight.Marks, m => m.Id == "charge-2");
     }
 
     [Fact]
@@ -304,7 +294,7 @@ public class RecordedSkillsTests
         var burst = new WatchedItem("skill-notifier-miniburst-one", "Mini burst buff", IsOn: false, IsBuff: true);
         _context.Others = [new WatchedFeature("Skill Notifier", true, [skill, burst]), new WatchedFeature("Summon Notifier", true, [summon])];
         SavedFight Seen() => Fight(at => new BuffAppeared(summon.Id, at), at => new BuffAppeared(burst.Id, at), at => new BuffAppeared("unknown", at));
-        Assert.Equal([burst.Id, "unknown"], Seen().Marks.Select(m => m.Id));
+        Assert.Equal([burst.Id], Seen().Marks.Select(m => m.Id));
 
         Assert.True(_module.Record(skill));
         Assert.True(_module.Record(summon));
@@ -313,7 +303,7 @@ public class RecordedSkillsTests
         var own = Assert.Single(_module.Skills);
         Assert.Equal(("Orbit", B, 2), (own.Name, own.Slot!.Value, own.Picture!.Width));
         Assert.Equal(summon.Id, Assert.Single(_module.CalibrationRequirements.Icons).IconId); // the icon it has already
-        Assert.Equal([summon.Id, burst.Id, "unknown"], Seen().Marks.Select(m => m.Id));
+        Assert.Equal([summon.Id, burst.Id], Seen().Marks.Select(m => m.Id));
     }
 
     [Fact]

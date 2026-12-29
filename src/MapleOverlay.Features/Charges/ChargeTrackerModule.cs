@@ -43,13 +43,13 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
     public IReadOnlyList<ChargeWatch> ChargeWatches =>
         [.. Skills.Where(s => s.IsWatched).Select(s => new ChargeWatch(s.Id, s.IsBuff ? null : s.Slot))];
 
-    /// <summary>The buffs, and the quickslot skills whose count says when they are used.</summary>
+    /// <summary>Only those whose count goes down by 1 with each use: the others' counts tell nothing worth recording.</summary>
     public IReadOnlyList<WatchedItem> WatchedItems =>
     [
-        .. Skills.Where(s => s.IsBuff || s.UsedWhen != ChargeUse.Never).Select(s => new WatchedItem(
+        .. Skills.Where(s => s.TicksDown).Select(s => new WatchedItem(
             s.Id, s.Name, !s.IsBuff && s.IsWatched ? s.Slot : null, IsOn: s.IsWatched, Picture: s.CleanPicture?.ToImage() ?? s.Picture?.ToImage(), IsBuff: s.IsBuff,
             OffSlot: s.IsBuff || s.IsWatched ? null : s.Slot,
-            UsedBy: s.UsedWhen == ChargeUse.Never ? null : new CountRule(s.UsedWhen == ChargeUse.AtNumber ? s.UsedAt : null, s.UsedWhen == ChargeUse.GoesDown))),
+            TicksDown: true)),
     ];
 
     public bool OwnsChargeIcon(string iconId) => iconId.StartsWith(IconPrefix, StringComparison.Ordinal);
@@ -245,11 +245,11 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
         EvaluateAll();
     }
 
-    /// <summary>When the skill counts as used, and the number for "at a number".</summary>
-    public void SetUsed(ChargeSkill skill, ChargeUse when, int at)
+    /// <summary>Whether each use takes 1 off the skill's count.</summary>
+    public void SetTicksDown(ChargeSkill skill, bool on)
     {
         ArgumentNullException.ThrowIfNull(skill);
-        (skill.UsedWhen, skill.UsedAt) = (when, Math.Clamp(at, 1, ChargeAlert.MaxNumber));
+        skill.TicksDown = on;
         OwnSection?.Set(_own);
         Saved?.Invoke(this, EventArgs.Empty);
     }

@@ -82,21 +82,21 @@ public class ChargeTrackerModuleTests
     }
 
     [Fact]
-    public void A_quickslot_skill_is_named_to_other_features_once_its_count_tells_its_uses()
+    public void Only_a_skill_that_ticks_down_is_named_to_other_features()
     {
         var module = new ChargeTrackerModule();
         module.Initialize(new TestContext(_bus, new FakeClock(), _settings, _images));
         var skill = module.AddQuickslotSkill(new QuickslotSlot(0, 2), null)!;
         var buff = module.AddBuff()!;
-        Assert.Equal(buff.Id, Assert.Single(module.WatchedItems).Id);
+        Assert.Empty(module.WatchedItems);
 
-        module.SetUsed(skill, ChargeUse.AtNumber, 8);
-        module.SetUsed(buff, ChargeUse.BackToZero, 8);
-        Assert.Equal([(new QuickslotSlot(0, 2), new CountRule(8)), ((QuickslotSlot?)null, new CountRule(null))], module.WatchedItems.Select(i => (i.Slot, i.UsedBy!)));
-        module.SetUsed(buff, ChargeUse.GoesDown, 8);
-        Assert.Equal(new CountRule(null, AnyDrop: true), module.WatchedItems[1].UsedBy);
+        module.SetTicksDown(skill, true);
+        module.SetTicksDown(buff, true);
+        Assert.Equal([(new QuickslotSlot(0, 2), false, true), ((QuickslotSlot?)null, true, true)], module.WatchedItems.Select(i => (i.Slot, i.IsBuff, i.TicksDown)));
+        module.SetTicksDown(buff, false);
         module.SetEnabled(skill, false);
-        Assert.Equal((null, new QuickslotSlot(0, 2), false), (module.WatchedItems[0].Slot, module.WatchedItems[0].OffSlot!.Value, module.WatchedItems[0].IsOn));
+        var off = Assert.Single(module.WatchedItems);
+        Assert.Equal((null, new QuickslotSlot(0, 2), false), (off.Slot, off.OffSlot!.Value, off.IsOn));
     }
 
     [Fact]

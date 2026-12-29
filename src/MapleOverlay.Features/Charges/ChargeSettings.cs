@@ -19,15 +19,6 @@ public sealed class ChargePicture
         Width > 0 && Height > 0 && Bgra.Length == Width * Height * 4 ? new TemplateImageData(Width, Height, Bgra) : null;
 }
 
-/// <summary>When a tracked skill counts as used, for recordings of fights.</summary>
-public enum ChargeUse
-{
-    Never,
-    AtNumber,
-    BackToZero,
-    GoesDown,
-}
-
 /// <summary>One skill whose count is shown: on a quickslot, or a buff whose icon is calibrated under <see cref="Id"/>.</summary>
 public sealed class ChargeSkill
 {
@@ -52,10 +43,8 @@ public sealed class ChargeSkill
     /// </summary>
     public ChargePicture? CleanPicture { get; set; }
 
-    public ChargeUse UsedWhen { get; set; }
-
-    /// <summary>The number for <see cref="ChargeUse.AtNumber"/>.</summary>
-    public int UsedAt { get; set; } = ChargeAlert.DefaultNumber;
+    /// <summary>Each use takes 1 off the count: its uses are recorded in fights. Any other skill isn't recorded at all.</summary>
+    public bool TicksDown { get; set; }
 
     public ChargeAlert Alert { get; set; } = new();
 

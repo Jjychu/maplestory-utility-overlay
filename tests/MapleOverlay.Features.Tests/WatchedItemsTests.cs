@@ -59,18 +59,9 @@ public class WatchedItemsTests
         Assert.Same(boxed, summons.WatchedItems.Single(i => i.Id == summon.Id).Picture);
 
         var charges = new ChargeTrackerModule();
-        charges.AddBuff()!.CleanPicture = ChargePicture.From(boxed);
+        var charge = charges.AddBuff()!;
+        (charge.CleanPicture, charge.TicksDown) = (ChargePicture.From(boxed), true);
         Assert.Equal(boxed.Bgra.ToArray(), charges.WatchedItems[0].Picture!.Bgra.ToArray());
-    }
-
-    [Fact]
-    public void The_charge_tracker_names_its_buffs_and_not_its_quickslot_skills()
-    {
-        var module = new ChargeTrackerModule();
-        module.AddQuickslotSkill(A, null);
-        var buff = module.AddBuff()!;
-
-        Assert.Equal([new WatchedItem(buff.Id, buff.Name, IsBuff: true)], module.WatchedItems);
     }
 
     [Fact]

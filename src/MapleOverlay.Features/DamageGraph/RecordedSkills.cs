@@ -109,7 +109,7 @@ internal sealed class UseSources(
         {
             return false;
         }
-        if (on.SelectMany(f => f.Items).FirstOrDefault(i => i is { IsOn: true, UsedBy: not null } && i.Slot == slot) is { } counted)
+        if (on.SelectMany(f => f.Items).FirstOrDefault(i => i is { IsOn: true, TicksDown: true } && i.Slot == slot) is { } counted)
         {
             return counted.Id == skillId;
         }
@@ -118,13 +118,12 @@ internal sealed class UseSources(
     }
 
     /// <summary>
-    /// False for a buff that is switched off where it is set up and isn't in the module's own list: its icon may be seen
-    /// all the same. The bursts' buffs always count, as they tell which burst it was.
+    /// Whether a buff is recorded: one that is switched on where it is set up, or in the module's own list. Any other icon may
+    /// be seen all the same (one the Charge Tracker follows). The bursts' buffs always count, as they tell which burst it was.
     /// </summary>
     public bool CountsBuff(string id)
     {
-        var off = others().Where(f => f.Items.Any(i => i.Id == id)).ToList();
-        return off.Count == 0 || BurstCooldowns.IsBurstBuff(id) || ownBuffs().Any(b => b.Id == id) || off.Any(f => f.IsOn && f.Items.Any(i => i.Id == id && i.IsOn));
+        return BurstCooldowns.IsBurstBuff(id) || ownBuffs().Any(b => b.Id == id) || others().Any(f => f.IsOn && f.Items.Any(i => i.Id == id && i.IsOn));
     }
 
     /// <summary>What another feature has set up under an id, if both are switched on.</summary>

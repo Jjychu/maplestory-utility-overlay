@@ -528,13 +528,10 @@ public sealed class ChargeSettingsView : UserControl
             ToolTip = "Open the Banners page (under App): how banners look and behave",
         };
         defaults.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
-        var usedAt = new SettingRow("Used at", Number(skill.UsedAt, n => _module.SetUsed(skill, skill.UsedWhen, n))) { IsEnabled = skill.UsedWhen == ChargeUse.AtNumber, BorderThickness = new Thickness(0) };
-        var used = Choice([("Never", ChargeUse.Never), ("It reaches a number", ChargeUse.AtNumber), ("It goes back to 0", ChargeUse.BackToZero), ("It goes down at all", ChargeUse.GoesDown)], skill.UsedWhen, v =>
-        {
-            _module.SetUsed(skill, v, skill.UsedAt);
-            usedAt.IsEnabled = v == ChargeUse.AtNumber;
-        });
-        System.Windows.Automation.AutomationProperties.SetName(used, "Counts as used when");
+        var ticksDown = new CheckBox { IsChecked = skill.TicksDown };
+        ticksDown.SetResourceReference(StyleProperty, "Switch");
+        System.Windows.Automation.AutomationProperties.SetName(ticksDown, "Each use takes 1 off");
+        ticksDown.Click += (_, _) => _module.SetTicksDown(skill, ticksDown.IsChecked == true);
         var alerts = new StackPanel
         {
             Children =
@@ -543,8 +540,7 @@ public sealed class ChargeSettingsView : UserControl
                 new SettingRow("Only in boss fights", boss) { BorderThickness = new Thickness(0) },
                 Head(banner, "Banner", defaults), Head(sound, "Sound", null), soundOptions,
                 new SettingHeading("Damage graph"),
-                new SettingRow("Counts as used when", used) { BorderThickness = new Thickness(0), ToolTip = "Its uses are recorded in fights for the Damage Graph" },
-                usedAt,
+                new SettingRow("Each use takes 1 off", ticksDown) { BorderThickness = new Thickness(0), ToolTip = "Each time the count goes down by 1 is recorded as a use. Without this, the skill is not in the Damage Graph." },
             },
         };
 

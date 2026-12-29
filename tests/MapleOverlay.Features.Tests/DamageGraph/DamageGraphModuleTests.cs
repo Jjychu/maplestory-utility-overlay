@@ -101,7 +101,7 @@ public class DamageGraphModuleTests
         Publish(new BossFightStarted(_clock.Now), new BattleAnalysisRead(1000, TimeSpan.FromSeconds(64), _clock.Now));
         _clock.AdvanceSeconds(1);
         Publish(
-            new SkillUsed("a", _clock.Now), new BuffAppeared("b", _clock.Now), new BuffDisappeared("b", _clock.Now),
+            new SkillUsed("a", _clock.Now), new BuffAppeared("skill-notifier-burst-one", _clock.Now), new BuffDisappeared("skill-notifier-burst-one", _clock.Now),
             new BossBindAppeared(_clock.Now), new BossBindEnded(_clock.Now),
             new BattleAnalysisRead(1500, TimeSpan.FromSeconds(65), _clock.Now), new BossHpRead(98.7, _clock.Now));
         Publish(new BossFightEnded(_clock.Now));
