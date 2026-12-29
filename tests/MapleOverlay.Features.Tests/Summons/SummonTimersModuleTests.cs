@@ -627,6 +627,7 @@ public class SummonTimersModuleTests
         Assert.Equal(12, Load<Summon>("""{ "glowTimed": false, "glowLimitSeconds": 12, "glowSeconds": 30 }""").GlowSeconds);
         Assert.Equal(30, Load<Summon>("""{ "glowTimed": true, "glowLimitSeconds": 12, "glowSeconds": 30 }""").GlowSeconds);
         Assert.Equal(Summon.DefaultGlowSeconds, Load<Summon>("{}").GlowSeconds);
+        Assert.Equal(7.3, new Summon { GlowSeconds = 7.3000000001 }.GlowSeconds);
         var saved = System.Text.Json.JsonSerializer.Serialize(Load<Summon>("""{ "glowLimitSeconds": 12 }"""), SettingsJson.Options);
         Assert.DoesNotContain("glowLimitSeconds", saved, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("glowTimed", saved, StringComparison.OrdinalIgnoreCase);

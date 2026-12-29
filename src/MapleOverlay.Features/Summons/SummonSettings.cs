@@ -80,7 +80,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     private bool _isMissing;
     private TemplateImageData? _icon;
     private bool _glowWhenReady;
-    private int _glowSeconds = DefaultGlowSeconds;
+    private double _glowSeconds = DefaultGlowSeconds;
     private bool _hasOwnGlow;
     private double _glowIntensity = 0.7;
     private int _glowStopFadeMilliseconds = AlertSettings.DefaultGlowStopFadeMilliseconds;
@@ -636,10 +636,10 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     /// The glow's max duration, 1-60 s: it stays until the summon is recast (or, with <see cref="GlowWhenReady"/>, until
     /// the skill is used) and stops after this long at the latest, in case that was not seen.
     /// </summary>
-    public int GlowSeconds
+    public double GlowSeconds
     {
         get => _glowSeconds;
-        set => Set(ref _glowSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
+        set => Set(ref _glowSeconds, Math.Round(Math.Clamp(value, 1, MaxGlowSeconds), 1));
     }
 
     /// <summary>

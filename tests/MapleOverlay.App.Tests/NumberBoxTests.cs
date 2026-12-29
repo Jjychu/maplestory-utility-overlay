@@ -67,6 +67,30 @@ public sealed class NumberBoxTests
         Assert.Equal((0, "Off"), (box.Value, box.Text));
     });
 
+    [Fact]
+    public void Beside_a_slider_one_click_types_and_there_is_no_bar() => Shown(box =>
+    {
+        box.HasSlider = true;
+        Down(box, 1000);
+        Up(box, 1050);
+
+        Assert.True(box.IsTyping);
+        Assert.Equal(Visibility.Hidden, box.OpenBar!.Visibility);
+        box.Editor!.Text = "8";
+        box.Close();
+        Assert.Equal(8, box.Value);
+    });
+
+    [Fact]
+    public void A_click_on_a_slider_track_is_one_step() => StaThread.Run(() =>
+    {
+        var box = new NumberBox { Minimum = 0.1, Maximum = 1, SmallChange = 0.01, Value = 0.5 };
+        var slider = new SliderBox(box).Children.OfType<Slider>().Single();
+
+        Assert.Equal(0.01, slider.LargeChange);
+        Assert.True(box.HasSlider);
+    });
+
     private static void Down(UIElement on, int time) => Raise(on, Mouse.MouseDownEvent, time);
 
     private static void Up(UIElement on, int time) => Raise(on, Mouse.MouseUpEvent, time);

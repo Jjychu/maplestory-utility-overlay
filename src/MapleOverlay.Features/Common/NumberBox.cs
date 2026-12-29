@@ -15,7 +15,7 @@ namespace MapleOverlay.Features.Common;
 /// <summary>
 /// A small box showing a number. One click (or a press and drag) opens a bar over it, centred on the box and filled to the
 /// value, while the number stays where it was: a click beside the fill edge steps, a drag changes the value from where it
-/// was, and a double click on the number types one. It takes a slider's place, so <see cref="RangeBase.Value"/>, the range,
+/// was, and a double click on the number types one. Beside a slider (<see cref="HasSlider"/>) one click types. It takes a slider's place, so <see cref="RangeBase.Value"/>, the range,
 /// <see cref="RangeBase.SmallChange"/> (the step) and <see cref="RangeBase.ValueChanged"/> work as a slider's do.
 /// </summary>
 public partial class NumberBox : RangeBase
@@ -41,6 +41,8 @@ public partial class NumberBox : RangeBase
     public static readonly DependencyProperty LabelProperty = Register(nameof(Label), "");
 
     public static readonly DependencyProperty IconProperty = Register<object?>(nameof(Icon), null);
+
+    public static readonly DependencyProperty HasSliderProperty = Register(nameof(HasSlider), false);
 
     private static readonly ControlTemplate BoxTemplate = (ControlTemplate)XamlReader.Parse("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -173,6 +175,17 @@ public partial class NumberBox : RangeBase
         {
             _describe = value;
             Show();
+        }
+    }
+
+    /// <summary>A slider stands beside the box, so there is no bar: one click types.</summary>
+    public bool HasSlider
+    {
+        get => (bool)GetValue(HasSliderProperty);
+        set
+        {
+            SetValue(HasSliderProperty, value);
+            Cursor = value ? Cursors.IBeam : Cursors.Hand;
         }
     }
 
@@ -316,6 +329,11 @@ public partial class NumberBox : RangeBase
         {
             return;
         }
+        if (HasSlider)
+        {
+            StartTyping();
+            return;
+        }
         // The box is where the number will be, so this press counts as the first of a double click on it.
         _numberPressedAt = e.Timestamp;
         Press(this, e.GetPosition(this), clickSteps: false, clickTypes: false);
@@ -432,7 +450,7 @@ public partial class NumberBox : RangeBase
         }
         if (IsTyping)
         {
-            EndTyping(apply: true);
+            FinishTyping(apply: true);
             return;
         }
         var onNumber = ReferenceEquals(sender, _bar.Number);
@@ -483,6 +501,16 @@ public partial class NumberBox : RangeBase
         }
     }
 
+    /// <summary>Ends typing; without a bar to go back to, the whole overlay goes.</summary>
+    private void FinishTyping(bool apply)
+    {
+        EndTyping(apply);
+        if (HasSlider)
+        {
+            Close();
+        }
+    }
+
     private void OnWindowMouseDown(object sender, MouseButtonEventArgs e)
     {
         for (var node = e.OriginalSource as DependencyObject; node is not null; node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
@@ -500,13 +528,13 @@ public partial class NumberBox : RangeBase
         switch (e.Key)
         {
             case Key.Escape when IsTyping:
-                EndTyping(apply: false);
+                FinishTyping(apply: false);
                 break;
             case Key.Escape:
                 Close();
                 break;
             case Key.Enter when IsTyping:
-                EndTyping(apply: true);
+                FinishTyping(apply: true);
                 break;
             case Key.Tab:
                 Close(); // focus is back on the box, so Tab goes on from it
@@ -594,6 +622,11 @@ public partial class NumberBox : RangeBase
             _tag.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
             _tag.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
             _tag.Visibility = _tagText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+            if (box.HasSlider)
+            {
+                Track.Visibility = _tag.Visibility = Visibility.Hidden;
+            }
 
             _canvas.Children.Add(Track);
             _canvas.Children.Add(Number);

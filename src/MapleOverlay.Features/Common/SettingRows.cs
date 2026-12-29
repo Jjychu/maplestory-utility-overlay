@@ -134,6 +134,7 @@ public sealed class SliderBox : DockPanel
             {
                 return;
             }
+            value.HasSlider = true;
             value.MinWidth = Math.Max(value.MinWidth, 58);
             value.Margin = new Thickness(8, 0, 0, 0);
             SetDock(value, Dock.Right);
@@ -145,6 +146,7 @@ public sealed class SliderBox : DockPanel
             Follow(Slider.MinimumProperty, NumberBox.MinimumProperty);
             Follow(Slider.MaximumProperty, NumberBox.MaximumProperty);
             Follow(Slider.SmallChangeProperty, NumberBox.SmallChangeProperty);
+            Follow(Slider.LargeChangeProperty, NumberBox.SmallChangeProperty); // a click beside the thumb is one step
             Follow(Slider.TickFrequencyProperty, NumberBox.SmallChangeProperty);
             Follow(Slider.ValueProperty, NumberBox.ValueProperty, BindingMode.TwoWay);
             Follow(IsEnabledProperty, IsEnabledProperty);
