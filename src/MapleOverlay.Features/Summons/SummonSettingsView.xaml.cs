@@ -194,8 +194,7 @@ public partial class SummonSettingsView : UserControl
         {
             var hasSlot = _selected.Slot is not null;
             Part<FrameworkElement>("GlowOptions").Visibility = hasSlot ? Visibility.Visible : Visibility.Collapsed;
-            Part<FrameworkElement>("ClearSlotButton").Visibility = hasSlot ? Visibility.Visible : Visibility.Collapsed;
-            Part<Button>("PickSlotButton").Content = hasSlot ? "Change" : "Pick";
+            Part<FrameworkElement>("NoSlotHint").Visibility = hasSlot ? Visibility.Collapsed : Visibility.Visible;
             ShowWarnings();
         }
     }
@@ -640,15 +639,6 @@ public partial class SummonSettingsView : UserControl
         finally
         {
             button.IsEnabled = true;
-        }
-    }
-
-    private void OnClearSlotClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: Summon summon })
-        {
-            summon.Slot = null;
-            summon.Picture = null;
         }
     }
 
