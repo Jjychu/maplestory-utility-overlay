@@ -56,13 +56,12 @@ internal sealed class WidgetHost : Border
             Padding = new Thickness(4, 1, 4, 1),
             FontSize = 11,
             IsHitTestVisible = false,
-            Visibility = Visibility.Collapsed,
         };
         // A Canvas takes no layout space, so the tag never changes the host's size or the widget's place.
-        _labelLayer = new Canvas { IsHitTestVisible = false, Width = 0, Height = 0 };
+        _labelLayer = new Canvas { IsHitTestVisible = false, Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Left };
         _labelLayer.Children.Add(_label);
         _label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        _labelHeight = _label.DesiredSize.Height;
+        _labelHeight = _label.DesiredSize.Height; // measured before SetEditMode collapses it, which would make it 0
         SetLabelAbove(true);
         _content = new ContentControl
         {
@@ -179,6 +178,9 @@ internal sealed class WidgetHost : Border
         Canvas.SetTop(_label, above ? -_labelHeight - 2 : 2);
         _labelLayer.VerticalAlignment = above ? VerticalAlignment.Top : VerticalAlignment.Bottom;
     }
+
+    /// <summary>Where the name tag is, from the widget's top-left corner (for tests).</summary>
+    internal Rect LabelBounds => _label.TransformToAncestor(this).TransformBounds(new Rect(_label.RenderSize));
 
     /// <summary>The element holding the widget (for tests).</summary>
     internal ContentControl ContentHost => _content;

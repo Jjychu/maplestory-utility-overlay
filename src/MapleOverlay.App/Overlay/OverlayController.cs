@@ -209,6 +209,7 @@ internal sealed class OverlayController : IDisposable
         if (editing)
         {
             _undoEdits = SnapshotLayout();
+            SetLayoutPreviews(true);
             ShowEditItems();
         }
         else
@@ -216,6 +217,10 @@ internal sealed class OverlayController : IDisposable
             HideEditItems();
         }
         _view.SetEditMode(editing);
+        if (!editing)
+        {
+            SetLayoutPreviews(false); // last: ending a resize in progress still measures the widget
+        }
         EditLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -309,6 +314,25 @@ internal sealed class OverlayController : IDisposable
             }
         }
         return 0;
+    }
+
+    /// <summary>
+    /// Has the modules' widgets show sample content while editing. Stopped modules are told too, as one can be turned on
+    /// meanwhile.
+    /// </summary>
+    private void SetLayoutPreviews(bool on)
+    {
+        foreach (var module in _registry.Modules)
+        {
+            try
+            {
+                (module as ILayoutPreview)?.SetLayoutPreview(on);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError($"Module '{module.Id}' failed to switch its layout preview: {ex}");
+            }
+        }
     }
 
     /// <summary>Shows each edit-layout item's preview at its current spot (built for the current game window size).</summary>
