@@ -30,6 +30,7 @@ internal sealed partial class FightGraphView
         Resize,
         ChartWidth,
         ChartHeight,
+        Select,
     }
 
     /// <summary>The player dragged an edge of the chart; true once it is let go.</summary>
@@ -53,7 +54,7 @@ internal sealed partial class FightGraphView
 
     internal Rect ChartArea => _frame.Plot;
 
-    private bool Dragging => _drag is { Kind: DragKind.Move or DragKind.Resize or DragKind.ChartWidth or DragKind.ChartHeight };
+    private bool Dragging => _drag is { Kind: DragKind.Move or DragKind.Resize or DragKind.ChartWidth or DragKind.ChartHeight or DragKind.Select };
 
     /// <summary>The rows as they are now.</summary>
     internal GraphRows Rows => _rows;
@@ -99,9 +100,16 @@ internal sealed partial class FightGraphView
     }
 
     /// <summary>The mouse was pressed; true if a drag may follow.</summary>
-    internal bool Press(Point at)
+    /// <param name="select">A drag over the chart picks a section instead of moving along.</param>
+    internal bool Press(Point at, bool select = false)
     {
         _pointed = at;
+        if ((select || Selecting) && MomentAt(at) is not null)
+        {
+            _drag = new Dragged(DragKind.Select, at, _from);
+            Select(at.X, at.X);
+            return true;
+        }
         if (ChartEdgeAt(at) is { } side)
         {
             _drag = new Dragged(side, at, _from, Height: side == DragKind.ChartWidth ? Right : _frame.Plot.Height);
@@ -157,7 +165,11 @@ internal sealed partial class FightGraphView
                 var pull = drag.Row is not null && (drag.Item is null || Math.Abs(moved.Y) > Math.Abs(moved.X));
                 _drag = drag = drag with { Kind = pull ? DragKind.Move : DragKind.Pan };
             }
-            if (drag.Kind == DragKind.Pan)
+            if (drag.Kind == DragKind.Select)
+            {
+                Select(drag.Start.X, at.X);
+            }
+            else if (drag.Kind == DragKind.Pan)
             {
                 From = drag.From - (moved.X * _shown / PlotWidth);
                 Moved?.Invoke();
@@ -177,7 +189,9 @@ internal sealed partial class FightGraphView
         Highlighted = over is not null && at.X > over.Area.Right && Find(at).Key is { } named && GraphKeys.IsSkill(named) ? GraphKeys.IdOf(named) : null;
         Cursor = _drag switch
         {
+            { Kind: DragKind.Select } => Cursors.Cross,
             { Kind: DragKind.Move } => Cursors.SizeAll,
+            null when Selecting && MomentAt(at) is not null => Cursors.Cross,
             { Kind: DragKind.Resize or DragKind.ChartHeight } => Cursors.SizeNS,
             { Kind: DragKind.ChartWidth } => Cursors.SizeWE,
             _ when ChartEdgeAt(at) is { } side => side == DragKind.ChartWidth ? Cursors.SizeWE : Cursors.SizeNS,
@@ -200,6 +214,10 @@ internal sealed partial class FightGraphView
         {
             _rows.Move(row, drag.Item, drop);
             Changed();
+        }
+        else if (drag?.Kind == DragKind.Select)
+        {
+            PickSelected();
         }
         else if (drag?.Kind == DragKind.Resize)
         {
@@ -266,6 +284,11 @@ internal sealed partial class FightGraphView
         if (_drag is not null)
         {
             _drag = null;
+            if (_selecting is not null)
+            {
+                _selecting = null;
+                DrawMarks();
+            }
             DrawPointer();
         }
     }

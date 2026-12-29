@@ -238,15 +238,16 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
+        var select = Selecting || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         if (e.ClickCount == 2 && ChartEdgeAt(e.GetPosition(this)) is { } edge)
         {
             ResetSize(edge);
         }
-        else if (e.ClickCount == 2 && MomentAt(e.GetPosition(this)) is { } moment && Picked is not null)
+        else if (!select && e.ClickCount == 2 && MomentAt(e.GetPosition(this)) is { } moment && Picked is not null)
         {
             Picked(moment);
         }
-        else if (Press(e.GetPosition(this)))
+        else if (Press(e.GetPosition(this), select))
         {
             CaptureMouse();
         }

@@ -6,9 +6,25 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 internal sealed partial class FightGraphPane
 {
     private StatsWindow? _statsWindow;
-    private (FightGraph Of, StatChoices Choices, FightStats Stats)? _stats;
+    private (FightGraph Of, StatChoices Choices, Span? Section, FightStats Stats)? _stats;
+    private Span? _section;
 
     internal StatsWindow? StatsShown => _statsWindow;
+
+    /// <summary>The part of the fight the stats are of; null for all of it.</summary>
+    internal Span? Section => _section;
+
+    /// <summary>Shows the stats of a section of the fight alone, opening their window if need be; null for the whole fight.</summary>
+    internal void PickSection(Span? section)
+    {
+        _selectButton.IsChecked = View.Selecting = false;
+        View.Section = _section = section;
+        FillStats();
+        if (section is not null && _statsWindow is null)
+        {
+            ShowStats(true);
+        }
+    }
 
     internal void ShowStats(bool open)
     {
@@ -37,6 +53,7 @@ internal sealed partial class FightGraphPane
             _save(_options);
             FillStats();
         };
+        window.SectionChosen += PickSection;
         window.BossNamed += boss => Keep(_browser.Name!, "name the boss", () => _browser.Store.SetBoss(_browser.Name!, boss));
         window.Closed += (_, _) =>
         {
@@ -74,9 +91,9 @@ internal sealed partial class FightGraphPane
             return;
         }
         var choices = _options.Stats.GetValueOrDefault(RowsOf) ?? GuessChoices(fight);
-        if (_stats is not { } known || known.Of != _graph || known.Choices != choices)
+        if (_stats is not { } known || known.Of != _graph || known.Choices != choices || known.Section != _section)
         {
-            _stats = known = (_graph, choices, FightStats.Of(_graph, choices));
+            _stats = known = (_graph, choices, _section, FightStats.Of(_graph, choices, _section));
         }
         window.Show(new StatsPage(fight, CharacterOf(fight), known.Stats, choices, _graph.SkillIds, [.. _graph.Bars.Select(b => b.Id).OfType<string>()], Colors, _options.BossNames));
     }

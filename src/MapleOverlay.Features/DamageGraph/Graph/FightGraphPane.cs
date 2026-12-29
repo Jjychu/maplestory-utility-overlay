@@ -41,6 +41,7 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _setups = new() { Content = "Setups", ToolTip = "Save how the graph looks now, or use a look you saved", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _statsButton = new() { Content = "Stats", ToolTip = "The fight in numbers: bursts, binds, skills, wasted time", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly CheckBox _selectButton = new() { Content = "Select section", ToolTip = "Then drag over the chart to see the stats of that section alone. Dragging with Shift held does the same. Esc shows the whole fight again", Margin = new Thickness(0, 0, 6, 4) };
     private readonly Button _recordingButton = new() { Content = "Recording", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Func<string, string?> _characterName;
     private readonly Action<string> _edited;
@@ -112,6 +113,10 @@ internal sealed partial class FightGraphPane : UserControl
         Recording = new LinkedRecording(this, _browser.Store, Keep);
         Recording.At += at => View.Playing = at;
         View.Picked += Watch;
+        View.SectionPicked += PickSection;
+        _selectButton.SetResourceReference(StyleProperty, "Chip");
+        AutomationProperties.SetName(_selectButton, "Select section");
+        _selectButton.Click += (_, _) => View.Selecting = _selectButton.IsChecked == true;
         AutomationProperties.SetName(_close, "Close this graph");
         _add.Click += (_, _) => PickAnother();
         _own.Click += (_, _) => MoveOut?.Invoke();
@@ -188,6 +193,11 @@ internal sealed partial class FightGraphPane : UserControl
             ShowOptions(false);
             return true;
         }
+        if (View.Selecting || _section is not null)
+        {
+            PickSection(null);
+            return true;
+        }
         return false;
     }
 
@@ -237,6 +247,7 @@ internal sealed partial class FightGraphPane : UserControl
         (_graph, _shownName) = (new FightGraph(fight, _options.Bursts.GetValueOrDefault(fight.Character ?? _character)), _browser.Name);
         ShowTitle(fight);
         Recording.Close(); // of the fight before
+        View.Section = _section = null;
         if (_options.GiveColors(_graph.SkillIds))
         {
             _save(_options);
@@ -720,6 +731,7 @@ internal sealed partial class FightGraphPane : UserControl
         Drop("Bursts", "What a burst and a mini burst start with, and how long they last", PickBursts);
         Drop("Flip", "Turn scales upside down", PickFlips);
         Drop("Grid lines", "How many grid lines the chart has", PickGrid);
+        _quick.Children.Add(_selectButton);
 
         void Setting(string text, bool now, Action<bool> set, string tip)
         {

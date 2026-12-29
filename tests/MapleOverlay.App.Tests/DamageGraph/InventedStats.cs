@@ -44,6 +44,13 @@ internal static class InventedStats
         RorDamage = Exact(296.4 * Trillion), RorShare = Exact(0.23),
         NoDamage = [new(41, 45.5), new(98, 106.2), new(220, 223)],
         HasReadyTimes = true,
+        Parts =
+        [
+            new(BurstKind.Burst, 1, new Span(5, 35), Exact(231.8 * Trillion), Exact(0.18), 7.7 * Trillion, [("skill-notifier-33", 1), ("charge-3", 1), ("skill-notifier-1", 5), ("skill-notifier-2", 2)]),
+            new(null, 1, new Span(35, 64), Exact(70.1 * Trillion), Exact(0.054), 2.7 * Trillion, [("skill-notifier-1", 3), ("skill-notifier-4", 1)]),
+            new(BurstKind.MiniBurst, 1, new Span(64, 84), Exact(102.4 * Trillion), Exact(0.08), 5.1 * Trillion, [("skill-notifier-2", 2), ("skill-notifier-1", 2)]),
+            new(null, 2, new Span(84, 126), new Amount(64 * Trillion, Certainty.AtLeast), new Amount(0.05, Certainty.AtLeast), null, []),
+        ],
         Skills =
         [
             new("skill-notifier-1", 24, 11, 0.6, 0) { OffCooldown = 17, FromSkips = 7 }, new("skill-notifier-2", 13, 6, 1.8, 1) { OffCooldown = 9, FromSkips = 3 },

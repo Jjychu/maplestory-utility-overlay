@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using MapleOverlay.Features.DamageGraph.Stats;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
@@ -27,6 +28,14 @@ internal sealed partial class FightGraphPane
         if (menu.Count > 0)
         {
             menu.Add(Item("What counts as a burst", () => PickBursts(null)));
+        }
+        if (seconds is { } inside && FightStats.PartsOf(_graph!).Where(p => p.Time.Contains(inside)).Select(p => ((BurstKind? Kind, int Number, Span Time)?)p).LastOrDefault() is { } part)
+        {
+            menu.Add(Item(part.Kind is { } kind ? $"Stats of this {GraphText.Name(kind).ToLowerInvariant()} only" : "Stats of this part outside bursts only", () => PickSection(part.Time)));
+        }
+        if (_section is not null)
+        {
+            menu.Add(Item("Stats of the whole fight", () => PickSection(null)));
         }
         if (seconds is { } watched && _browser.Current?.Recording is not null)
         {

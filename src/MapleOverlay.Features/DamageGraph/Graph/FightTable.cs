@@ -29,12 +29,16 @@ internal enum RowKind
 internal sealed record TableRow(RowKind Kind, BurstKind? Burst, Span? Time, Amount? Damage, Amount? Share, Amount? Bound, Amount? HpLost, double NotRead)
 {
     /// <summary>One row for each burst, then the rest and the whole fight.</summary>
-    public static IReadOnlyList<TableRow> Build(double length, ReadCurve total, BossPhases hp, IReadOnlyList<BurstWindow> bursts, IReadOnlyList<Span> binds)
+    public static IReadOnlyList<TableRow> Build(double length, ReadCurve total, BossPhases hp, IReadOnlyList<BurstWindow> bursts, IReadOnlyList<Span> binds) =>
+        Build(new Span(0, length), total, hp, bursts, binds, total.IsEmpty ? null : new Amount(total.Last.Value, DamageIn(total, new Span(0, length))!.Value.Certainty));
+
+    /// <summary>The same for a section of the fight, with shares of the section's damage.</summary>
+    /// <param name="bursts">Only as much of each as is in the section.</param>
+    public static IReadOnlyList<TableRow> OfSection(Span section, ReadCurve total, BossPhases hp, IReadOnlyList<BurstWindow> bursts, IReadOnlyList<Span> binds) =>
+        Build(section, total, hp, bursts, binds, DamageIn(total, section));
+
+    private static List<TableRow> Build(Span fight, ReadCurve total, BossPhases hp, IReadOnlyList<BurstWindow> bursts, IReadOnlyList<Span> binds, Amount? wholeDamage)
     {
-        var fight = new Span(0, length);
-        Amount? wholeDamage = total.IsEmpty
-            ? null
-            : new Amount(total.Last.Value, DamageIn(total, fight)!.Value.Certainty);
         var wholeHp = HpIn(hp, fight);
 
         var rows = bursts.Select(b =>

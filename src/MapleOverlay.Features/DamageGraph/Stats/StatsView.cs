@@ -15,7 +15,7 @@ internal sealed partial class StatsView : StackPanel
 {
     private readonly ISkillLooks _looks;
     private readonly List<(Button Button, Span Time)> _times = [];
-    private readonly StackPanel _overview = new(), _shares = new(), _bursts = new(), _binds = new(), _ror = new(), _skills = new();
+    private readonly StackPanel _overview = new(), _shares = new(), _bursts = new(), _parts = new(), _binds = new(), _ror = new(), _skills = new();
     private readonly ComboBox _originBox = StatsParts.Choice("Origin skill"), _rorBox = StatsParts.Choice("Ring of Restraint");
     private readonly NumberBox _before = Seconds("Seconds before the burst", 0, StatChoices.MostBefore), _lasts = Seconds("Seconds Ring of Restraint lasts", 1, StatChoices.MostRorSeconds);
     private readonly StackPanel _beforeLine, _lastsLine;
@@ -32,6 +32,7 @@ internal sealed partial class StatsView : StackPanel
         _lastsLine = Line("Lasts", _lasts);
         Group("Overview", _overview);
         Group("Burst", _shares, Choices(Line("Origin skill", _originBox), _beforeLine), _bursts);
+        Group("Skills used in each part", _parts);
         Group("Bind", _binds);
         Group("Ring of Restraint", Choices(Line("Skill or buff", _rorBox), _lastsLine), _ror);
         Group("Skills and wasted time", _skills);
@@ -44,6 +45,9 @@ internal sealed partial class StatsView : StackPanel
     /// <summary>A time was clicked; null when it was clicked again or isn't there any more.</summary>
     public event Action<Span?>? Pointed;
 
+    /// <summary>The numbers of one part alone are asked for.</summary>
+    public event Action<Span>? SectionWanted;
+
     public event Action<StatChoices>? ChoicesChanged;
 
     /// <summary>Shows a fight's numbers.</summary>
@@ -52,7 +56,7 @@ internal sealed partial class StatsView : StackPanel
     {
         (_page, _choices) = (page, Copy(page.Choices));
         _times.Clear();
-        foreach (var part in new[] { _overview, _shares, _bursts, _binds, _ror, _skills })
+        foreach (var part in new[] { _overview, _shares, _bursts, _parts, _binds, _ror, _skills })
         {
             part.Children.Clear();
         }
@@ -60,6 +64,7 @@ internal sealed partial class StatsView : StackPanel
         FillOverview(page);
         FillShares(page);
         FillBursts(page);
+        FillParts(page);
         FillBinds(page);
         FillRor(page);
         FillSkills(page);

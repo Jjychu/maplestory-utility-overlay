@@ -9,6 +9,44 @@ internal sealed partial class FightGraphView
     private readonly DrawingVisual _marks = new();
     private Span? _marked;
     private double? _playing;
+    private Span? _section, _selecting;
+
+    /// <summary>A section was dragged over, or a drag for one went nowhere (null).</summary>
+    public event Action<Span?>? SectionPicked;
+
+    /// <summary>The next drag over the chart picks a section, also without Shift.</summary>
+    public bool Selecting { get; set; }
+
+    /// <summary>The section that is looked at alone, or null: the chart beside it is dimmed.</summary>
+    public Span? Section
+    {
+        get => _section;
+        set
+        {
+            _section = value;
+            BringIntoView(value);
+            DrawMarks();
+        }
+    }
+
+    // From where the drag began to where the mouse is, as far as the chart and the fight go.
+    private void Select(double startX, double x)
+    {
+        double At(double place) => Math.Clamp(SecondsAt(Math.Clamp(place, Left, Left + PlotWidth)), _graph!.Shown[0].From, _graph.Shown[^1].To);
+        var (a, b) = (At(startX), At(x));
+        _selecting = new Span(Math.Min(a, b), Math.Max(a, b));
+        DrawMarks();
+    }
+
+    // A click or a hair's breadth is no section.
+    private void PickSelected()
+    {
+        const double Shortest = 1;
+        var picked = _selecting is { } s && s.Seconds >= Shortest ? s : (Span?)null;
+        _selecting = null;
+        DrawMarks();
+        SectionPicked?.Invoke(picked);
+    }
 
     /// <summary>A moment of the chart was double-clicked.</summary>
     public event Action<double>? Picked;
@@ -20,17 +58,23 @@ internal sealed partial class FightGraphView
         set
         {
             _marked = value;
-            if (value is { } time)
-            {
-                var (from, to) = (Packed(time.From), Packed(time.To));
-                if (from < _from || to > _from + _shown)
-                {
-                    var seconds = Math.Max(_shown, (to - from) * 1.2);
-                    Look(((from + to) / 2) - (seconds / 2), seconds);
-                    Moved?.Invoke();
-                }
-            }
+            BringIntoView(value);
             DrawMarks();
+        }
+    }
+
+    private void BringIntoView(Span? stretch)
+    {
+        if (stretch is not { } time)
+        {
+            return;
+        }
+        var (from, to) = (Packed(time.From), Packed(time.To));
+        if (from < _from || to > _from + _shown)
+        {
+            var seconds = Math.Max(_shown, (to - from) * 1.2);
+            Look(((from + to) / 2) - (seconds / 2), seconds);
+            Moved?.Invoke();
         }
     }
 
@@ -60,6 +104,19 @@ internal sealed partial class FightGraphView
             return;
         }
         var accent = Resource("Theme.Accent", Brushes.Orange);
+        if ((_selecting ?? _section) is { } section)
+        {
+            var (from, to) = (Math.Clamp(XOf(section.From), Left, Left + PlotWidth), Math.Clamp(XOf(section.To), Left, Left + PlotWidth));
+            var dim = Resource("Theme.Bg", Brushes.Black).Clone();
+            dim.Opacity = 0.6;
+            var height = _frame.TimeTop - Top;
+            dc.DrawRectangle(dim, null, new Rect(Left, Top, from - Left, height));
+            dc.DrawRectangle(dim, null, new Rect(to, Top, Left + PlotWidth - to, height));
+            foreach (var edge in new[] { from, to })
+            {
+                dc.DrawLine(new Pen(accent, 1.5), new Point(edge, Top), new Point(edge, _frame.TimeTop));
+            }
+        }
         if (_marked is { } time && Visible(time) is { } x)
         {
             var veil = accent.Clone();

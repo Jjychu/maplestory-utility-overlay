@@ -41,18 +41,22 @@ internal static class StatsText
     public static string Damage(double? damage) => damage is { } d ? GraphText.Damage(d) : Unknown;
 
     /// <summary>"Damage read for 94% of the fight.", and what that means if it is little.</summary>
-    public static string Read(double share)
+    public static string Read(double share, bool section = false)
     {
         if (share <= 0)
         {
-            return "The damage wasn't read in this fight.";
+            return $"The damage wasn't read {In(section)}.";
         }
-        var read = string.Create(Inv, $"Damage read for {Math.Floor((share * 100) + 1e-6):0}% of the fight."); // never 100% with something missing
+        var read = string.Create(Inv, $"Damage read for {Math.Floor((share * 100) + 1e-6):0}% of the {(section ? "section" : "fight")}."); // never 100% with something missing
         return share < NearlyAll ? read + " The numbers are of the part that was read." : read;
     }
 
     public static string? Times(double? burst, double? normal) =>
         burst is { } b && normal is > 0 and var n ? string.Create(Inv, $"{b / n:0.0}× your normal") : null;
+
+    public static string In(bool section) => section ? "in this section" : "in this fight";
+
+    public static string Name(FightPart part) => $"{(part.Kind is { } kind ? GraphText.Name(kind) : "Normal")} {part.Number}";
 
     public static string Name(BurstStats burst) => $"{GraphText.Name(burst.Kind)} {burst.Number}";
 

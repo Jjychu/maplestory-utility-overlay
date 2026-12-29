@@ -462,6 +462,89 @@ public class FightStatsTests
         Assert.Equal((2, 1, 1), (skill.OffCooldown, skill.FromSkips, skill.Missed));
     }
 
+    // Parts and sections
+
+    [Fact]
+    public void Each_burst_and_the_time_between_has_the_skills_used_in_it()
+    {
+        var stats = Stats(Graph(200, Damage((200, 10)), null,
+            Use(5, "a"), Use(20, Burst), Use(20, "b"), Use(21, "a"), Use(30, "b"), Use(50, "a"), Use(100, Mini), Use(110, "c"), Use(200, "a")));
+
+        Assert.Equal(
+            [(null, 1, new Span(0, 20)), (BurstKind.Burst, 1, new Span(20, 50)), (null, 2, new Span(50, 100)), (BurstKind.MiniBurst, 1, new Span(100, 120)), (null, 3, new Span(120, 200))],
+            stats.Parts.Select(p => (p.Kind, p.Number, p.Time)));
+        Assert.Equal(["a1", "b2 a1", "a1", "c1", "a1"], stats.Parts.Select(p => string.Join(" ", p.Used.Select(u => u.Id + u.Uses))));
+        Assert.Equal([200d, 300, 500, 200, 800], stats.Parts.Select(p => p.Damage!.Value.Value));
+        Assert.All(stats.Parts, p => Assert.Equal(10, p.ActiveDps!.Value, 6));
+    }
+
+    [Fact]
+    public void Bursts_right_after_each_other_have_no_part_between()
+    {
+        var stats = Stats(Graph(60, Damage((60, 10)), null, Use(0, Burst), Use(30.4, Burst)));
+
+        Assert.Equal([(BurstKind.Burst, 1), (BurstKind.Burst, 2)], stats.Parts.Select(p => (p.Kind!.Value, p.Number)));
+    }
+
+    private static FightStats Section(FightGraph graph, double from, double to, StatChoices? choices = null) => FightStats.Of(graph, choices ?? new StatChoices(), new Span(from, to));
+
+    [Fact]
+    public void A_section_has_only_its_own_numbers()
+    {
+        var graph = Graph(200, Damage((100, 10), (200, 30)), Falling(0, 200, 100, 0),
+            [Use(10, Burst), Use(120, Burst), Use(5, "a"), Use(130, "a"), Use(160, "b"), .. Bind(90, 110), .. Buff("up", 50, 125)]);
+
+        var stats = Section(graph, 100, 180);
+
+        Assert.Equal((80d, 1d, Exact(2400), 30d, 30d), (stats.Length, stats.ReadShare, stats.Damage, stats.Dps, stats.ActiveDps));
+        var burst = Assert.Single(stats.Bursts);
+        Assert.Equal((2, new Span(120, 150), Exact(900), Exact(0.375), 0d), (burst.Number, burst.Time, burst.Damage, burst.Share, burst.BelowBest));
+        Assert.Equal((Exact(0.375), Exact(0.625)), (stats.BurstShare, stats.OutsideShare));
+        var bind = Assert.Single(stats.Binds);
+        Assert.Equal((new Span(100, 110), Exact(300), Exact(0.125)), (bind.Time, bind.Damage, bind.Share));
+        Assert.Equal([("a", 1, 1), ("b", 1, 0)], stats.Skills.Select(s => (s.Id, s.Uses, s.InBurst)));
+        Assert.Equal(25, Assert.Single(stats.Buffs).Seconds);
+        Assert.Equal([(null, 2, new Span(100, 120)), (BurstKind.Burst, 2, new Span(120, 150)), (null, 3, new Span(150, 180))], stats.Parts.Select(p => (p.Kind, p.Number, p.Time)));
+    }
+
+    [Fact]
+    public void A_burst_the_section_cuts_is_not_compared()
+    {
+        var graph = Graph(100, Damage((100, 10)), null, Use(10, Burst), Use(60, Burst));
+
+        var stats = Section(graph, 20, 100);
+
+        Assert.Equal([(new Span(20, 40), Exact(200), null), (new Span(60, 90), Exact(300), 0d)], stats.Bursts.Select(b => (b.Time, b.Damage!.Value, b.BelowBest)));
+        Assert.All(stats.Bursts[0].Opening, Assert.Null); // its first seconds aren't in it
+        Assert.Equal(1, Assert.Single(stats.Groups).Count);
+        Assert.Empty(Section(graph, 41, 59).Bursts);
+    }
+
+    [Fact]
+    public void Waiting_and_skips_in_a_section_go_by_what_came_before_it()
+    {
+        // Cooldown 20; ready at 30, 60 and, by a skip, 80.
+        var graph = Graph(130, null, null, Use(10, "a"), Ready(30), Use(40, "a"), Ready(60), Use(80, "a"), Ready(80), Use(81, "a"));
+
+        var skill = Assert.Single(Section(graph, 50, 90).Skills);
+        Assert.Equal((2, 1, 1, 10.5, 1), (skill.Uses, skill.OffCooldown!.Value, skill.FromSkips!.Value, skill.Delay!.Value, skill.Missed!.Value));
+
+        // Not used, but it could have been.
+        Assert.Equal(("a", 0, (double?)null, 1), Assert.Single(Section(Graph(100, null, null, Use(10, "a"), Ready(30), Use(90, "a")), 35, 60).Skills) is var s ? (s.Id, s.Uses, s.Delay, s.Missed!.Value) : default);
+    }
+
+    [Fact]
+    public void All_of_the_fight_as_a_section_is_the_fight()
+    {
+        var graph = Graph(100, Damage((40, 10), (50, 0), (100, 20)), Transition40To50(100), [Use(10, Burst), Use(12, "a"), Ready(30), Use(35, "a"), Ready(70), .. Bind(15, 25)]);
+        var (all, section) = (Stats(graph), Section(graph, 0, 100));
+
+        Assert.Equal((all.Damage, all.Dps, all.ActiveDps, all.BurstShare, all.OutsideShare, all.BindDamage), (section.Damage, section.Dps, section.ActiveDps, section.BurstShare, section.OutsideShare, section.BindDamage));
+        Assert.Equal(all.Skills, section.Skills);
+        Assert.Equal(all.NoDamage, section.NoDamage);
+        Assert.Equal(all.Parts.Select(p => (p.Time, p.Damage, p.Share)), section.Parts.Select(p => (p.Time, p.Damage, p.Share)));
+    }
+
     // Buffs
 
     [Fact]

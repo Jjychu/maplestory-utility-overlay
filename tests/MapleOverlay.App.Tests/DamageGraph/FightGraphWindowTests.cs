@@ -1178,6 +1178,48 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void A_section_dragged_over_the_chart_has_stats_of_its_own() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["2"] = InventedFights.ThreePhases(), ["1"] = InventedFights.OnePhase() }, new(), _ => { });
+        Arrange(window);
+        var (pane, view) = (window.Pane, window.Pane.View);
+        var (from, to) = (new Point(view.ChartArea.Left + 100, view.ChartArea.Top + 50), new Point(view.ChartArea.Left + 300, view.ChartArea.Top + 80));
+
+        view.Press(to, select: true); // also from right to left
+        view.PointerMoved(from, pressed: true);
+        Assert.Null(pane.Section);
+        view.Release();
+
+        Assert.Equal((view.Find(from).Seconds!.Value, view.Find(to).Seconds!.Value), (pane.Section!.Value.From, pane.Section.Value.To));
+        Assert.Equal(pane.Section, view.Section);
+        Assert.Equal(pane.Section, pane.StatsShown!.Page!.Stats.Section);
+        Assert.Equal(0, view.From); // it didn't move along
+
+        view.Press(from, select: true);
+        view.PointerMoved(to, pressed: true);
+        Assert.True(pane.Escape()); // only the drag
+        Assert.NotNull(pane.Section);
+        Assert.True(pane.Escape());
+        Assert.Null(pane.Section);
+        Assert.Null(pane.StatsShown.Page.Stats.Section);
+
+        var chip = All<CheckBox>(window).Single(b => Name(b) == "Select section");
+        Click(chip);
+        Drag(view, from, to);
+        Assert.NotNull(pane.Section);
+        Assert.False(chip.IsChecked == true || view.Selecting);
+        Choose(pane.MenuAt(from), "Stats of the whole fight");
+        Assert.Null(pane.Section);
+        Choose(pane.MenuAt(from), pane.MenuAt(from).Select(Text).Single(t => t.StartsWith("Stats of this", StringComparison.Ordinal)));
+        Assert.Contains(pane.Section!.Value, pane.StatsShown.Page.Stats.Parts.Select(p => p.Time));
+
+        Press(All<Button>(window).Single(b => Name(b) == "Older fight"));
+        Assert.Null(pane.Section);
+        window.Close();
+        pane.Leave();
+    });
+
+    [Fact]
     public void The_title_names_the_character_the_fight_was_recorded_on() => StaThread.Run(() =>
     {
         var store = new Store { ["1"] = InventedFights.ThreePhases() with { Character = "id-1" } };

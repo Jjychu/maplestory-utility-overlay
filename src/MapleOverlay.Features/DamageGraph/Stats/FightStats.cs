@@ -16,10 +16,21 @@ internal sealed record DamageStretch(Span Time, Amount? Damage, Amount? Share)
 /// <param name="Opening">The damage of its first <see cref="FightStats.Openings"/> seconds; null where it is shorter than that or wasn't read.</param>
 /// <param name="BelowBest">How far its damage is below the best of its kind, 0 to 1; 0 for the best, null where it isn't known exactly.</param>
 internal sealed record BurstStats(
-    BurstKind Kind, int Number, Span Time, bool? WithOrigin, Amount? Damage, Amount? Share, IReadOnlyList<Amount?> Opening, Amount? HpLost, double? BelowBest);
+    BurstKind Kind, int Number, Span Time, bool? WithOrigin, Amount? Damage, Amount? Share, IReadOnlyList<Amount?> Opening, Amount? HpLost, double? BelowBest)
+{
+    /// <summary>It lasted as long as its kind does and none of it is cut off, and its damage is known exactly: it can be compared with others.</summary>
+    public bool IsWhole { get; init; }
+}
 
 /// <summary>The bursts of one sort together. Only those whose damage is known exactly and that weren't cut short count.</summary>
 internal sealed record BurstGroup(string Name, int Count, double? Average, double? Best, double? Worst, IReadOnlyList<double?> AverageOpening);
+
+/// <summary>A burst, a mini burst or the time between two of them, and the skills used in it.</summary>
+/// <param name="Kind">Null for the time outside of bursts.</param>
+/// <param name="Number">Counted from 1 over the whole fight, each kind for itself.</param>
+/// <param name="ActiveDps">Damage per second without the changes of phase, stretches without damage and what wasn't read.</param>
+/// <param name="Used">Each skill used in it with how often, in the order of first use.</param>
+internal sealed record FightPart(BurstKind? Kind, int Number, Span Time, Amount? Damage, Amount? Share, double? ActiveDps, IReadOnlyList<(string Id, int Uses)> Used);
 
 /// <summary>One skill.</summary>
 /// <param name="Delay">The average seconds between ready and used; null if no such time was seen.</param>
@@ -51,7 +62,13 @@ internal sealed partial record FightStats
 
     public required double Length { get; init; }
 
-    /// <summary>In how much of the fight the damage was read, 0 to 1.</summary>
+    /// <summary>The section of the fight all numbers are of; null for the whole fight.</summary>
+    public Span? Section { get; init; }
+
+    /// <summary>The bursts and the times between them, in the order of time.</summary>
+    public IReadOnlyList<FightPart> Parts { get; init; } = [];
+
+    /// <summary>In how much of it the damage was read, 0 to 1.</summary>
     public double ReadShare { get; init; }
 
     public Amount? Damage { get; init; }

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using MapleOverlay.Features.DamageGraph.Graph;
@@ -15,10 +16,10 @@ internal sealed partial class StatsView
         var active = Tile(Fact("Active DPS", StatsText.Rate(stats.ActiveDps), $"{GraphText.Time(stats.ActiveSeconds)} of doing damage", size: 32),
             "Damage per second while you did damage: phase changes, times without damage and what wasn't read are left out.");
         var average = Tile(Fact("Average DPS", StatsText.Rate(stats.Dps), "without phase changes", size: 20),
-            "Damage per second over the whole fight without phase changes. Times without damage do count in it. Active DPS also leaves out times without damage and what wasn't read.");
+            $"Damage per second over the whole {(page.IsSection ? "section" : "fight")} without phase changes. Times without damage do count in it. Active DPS also leaves out times without damage and what wasn't read.");
         var total = Tile(Fact(stats.Damage?.Certainty switch { Certainty.AtLeast => "Total damage, at least", Certainty.AtMost => "Total damage, at most", _ => "Total damage" },
             StatsText.Damage(stats.Damage?.Value), size: 20), StatsText.WhyInexact(stats.Damage));
-        var length = Tile(Fact("Fight length", GraphText.Time(stats.Length), size: 20), null);
+        var length = Tile(Fact(page.IsSection ? "Section length" : "Fight length", GraphText.Time(stats.Length), size: 20), null);
         var tiles = new Grid
         {
             Margin = new Thickness(0, 0, -6, 0),
@@ -42,7 +43,7 @@ internal sealed partial class StatsView
         var (stats, colors) = (page.Stats, page.Colors);
         if (stats.Bursts.Count == 0)
         {
-            _shares.Children.Add(Text("No burst was recorded in this fight.", "Theme.Muted"));
+            _shares.Children.Add(Text($"No burst was recorded {StatsText.In(page.IsSection)}.", "Theme.Muted"));
             return;
         }
         var parts = new[]
@@ -139,12 +140,63 @@ internal sealed partial class StatsView
         _bursts.Children.Add(table);
     }
 
+    // Each burst and the times between them, with the skills used in it.
+    private void FillParts(StatsPage page)
+    {
+        var parts = page.Stats.Parts;
+        if (!parts.Any(p => p.Used.Count > 0))
+        {
+            _parts.Children.Add(Text($"No skill was recorded {StatsText.In(page.IsSection)}.", "Theme.Muted"));
+            return;
+        }
+        foreach (var part in parts)
+        {
+            var name = StatsText.Name(part);
+            var title = new StackPanel { Orientation = Orientation.Horizontal, Width = 118, Children = { Swatch(part.Kind is { } kind ? page.Colors.Brush(GraphKeys.Of(kind)) : null), Strong(name, 12) } };
+            var time = TimeButton(part.Time, $"Skills in {name}");
+            time.Margin = new Thickness(0, 0, 14, 0);
+            var numbers = Text($"{StatsText.Short(part.Damage, GraphText.Damage)}, {StatsText.Short(part.Share, StatsText.Share)}  •  {StatsText.Rate(part.ActiveDps)}", "Theme.Muted");
+            numbers.ToolTip = StatsText.WhyInexact(part.Damage) ?? "Damage, share of all damage and active DPS";
+            var line = Facts(title, time, numbers);
+            if (part.Time != page.Stats.Section)
+            {
+                var only = new Button { Content = "Only this", FontSize = 12, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Show the stats of this part alone" };
+                only.SetResourceReference(StyleProperty, "Plain");
+                AutomationProperties.SetName(only, $"Only {name}");
+                only.Click += (_, _) => SectionWanted?.Invoke(part.Time);
+                line.Children.Add(only);
+            }
+            var used = Facts([.. part.Used.Select(u => Used(u.Id, u.Uses))]);
+            used.Margin = new Thickness(16, 3, 0, 0);
+            if (part.Used.Count == 0)
+            {
+                used.Children.Add(Text("No skill used", "Theme.Muted"));
+            }
+            var row = new Border { BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 5, 0, 4), Child = new StackPanel { Children = { line, used } } };
+            row.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+            _parts.Children.Add(row);
+        }
+    }
+
+    // A skill's picture, or its name without one, and how often it was used.
+    private StackPanel Used(string id, int uses)
+    {
+        var name = _looks.Name(id, _page!.Fight);
+        var used = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 3), Background = Brushes.Transparent, ToolTip = $"{name}, used {(uses == 1 ? "once" : $"{uses} times")}" };
+        AutomationProperties.SetName(used, $"{name}, {uses}");
+        used.Children.Add(_looks.Picture(id) is { } picture
+            ? new Image { Source = picture, Width = 20, Height = 20, Margin = new Thickness(0, 0, 4, 0) }
+            : new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
+        used.Children.Add(Text($"×{uses}"));
+        return used;
+    }
+
     private void FillBinds(StatsPage page)
     {
         var stats = page.Stats;
         if (stats.Binds.Count == 0)
         {
-            _binds.Children.Add(Text("No bind was recorded in this fight.", "Theme.Muted"));
+            _binds.Children.Add(Text($"No bind was recorded {StatsText.In(page.IsSection)}.", "Theme.Muted"));
             return;
         }
         _binds.Children.Add(Facts(
@@ -164,7 +216,7 @@ internal sealed partial class StatsView
         }
         if (stats.Ror.Count == 0)
         {
-            _ror.Children.Add(Text("It wasn't used in this fight.", "Theme.Muted"));
+            _ror.Children.Add(Text($"It wasn't used {StatsText.In(page.IsSection)}.", "Theme.Muted"));
             return;
         }
         _ror.Children.Add(Facts(

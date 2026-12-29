@@ -179,7 +179,7 @@ public class StatsWindowTests
     {
         var window = Open(InventedStats.Full());
 
-        Assert.Equal(["Overview", "Burst", "Bind", "Ring of Restraint", "Skills and wasted time"], All<Expander>(window).Select(Name));
+        Assert.Equal(["Overview", "Burst", "Skills used in each part", "Bind", "Ring of Restraint", "Skills and wasted time"], All<Expander>(window).Select(Name));
         Assert.DoesNotContain(Texts(window), t => t.StartsWith("Best 30", StringComparison.Ordinal));
         window.Close();
     });
@@ -224,6 +224,33 @@ public class StatsWindowTests
         Assert.StartsWith("For 2 more uses", StatsText.Unsplit(new("a", 7, 0, null, null) { OffCooldown = 3, FromSkips = 2 }));
         Assert.Equal("This skill wasn't seen coming ready.", StatsText.Unsplit(new("a", 7, 0, null, null)));
     }
+
+    [Fact]
+    public void One_part_alone_can_be_asked_for_and_the_whole_fight_again() => StaThread.Run(() =>
+    {
+        var window = Open(InventedStats.Full());
+        var chosen = new List<Span?>();
+        window.SectionChosen += chosen.Add;
+        var back = All<Button>(window).Single(b => Equals(b.Content, "Whole fight"));
+        Assert.Equal(Visibility.Collapsed, back.Visibility);
+        Assert.Contains("For one section alone, drag over the chart with Shift held.", Texts(window));
+        Assert.Contains("No skill used", Texts(window));
+        Assert.Contains(All<StackPanel>(window), p => p.ToolTip is "Quick Slash, used 5 times");
+
+        Click(All<Button>(window).Single(b => Name(b) == "Only Mini burst 1"));
+        var part = new Span(64, 84);
+        var full = InventedStats.Full();
+        window.Show(full with { Stats = full.Stats with { Section = part } });
+
+        Assert.Contains("Only 1:04 – 1:24 of the fight", Texts(window));
+        Assert.Contains("Section length", Texts(window));
+        Assert.Contains("Damage read for 96% of the section.", Texts(window));
+        Assert.DoesNotContain(All<Button>(window), b => Name(b) == "Only Mini burst 1");
+        Assert.Equal(Visibility.Visible, back.Visibility);
+        Click(back);
+        Assert.Equal([part, null], chosen);
+        window.Close();
+    });
 
     [Fact]
     public void Numbers_are_written_as_they_are_known()

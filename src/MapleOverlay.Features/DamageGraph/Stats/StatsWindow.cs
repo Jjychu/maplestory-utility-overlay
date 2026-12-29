@@ -13,7 +13,10 @@ namespace MapleOverlay.Features.DamageGraph.Stats;
 /// <param name="BuffIds">The buffs seen in it.</param>
 /// <param name="BossNames">The names given to bosses before.</param>
 internal sealed record StatsPage(SavedFight Fight, string? CharacterName, FightStats Stats, StatChoices Choices,
-    IReadOnlyList<string> SkillIds, IReadOnlyList<string> BuffIds, GraphColors Colors, IReadOnlyList<string> BossNames);
+    IReadOnlyList<string> SkillIds, IReadOnlyList<string> BuffIds, GraphColors Colors, IReadOnlyList<string> BossNames)
+{
+    public bool IsSection => Stats.Section is not null;
+}
 
 /// <summary>The numbers of the fight a graph shows, in a window of their own beside it.</summary>
 internal sealed class StatsWindow : Window
@@ -26,6 +29,8 @@ internal sealed class StatsWindow : Window
     private readonly TextBox _boss = new() { MaxLength = 40, Width = 200, ToolTip = "Which boss this was; Saved fights shows it too. Enter saves it, Esc puts the old name back." };
     private readonly Button _bosses = new() { Content = "▾", ToolTip = "Names used before", Margin = new Thickness(4, 0, 0, 0) };
     private readonly StackPanel _bossLine;
+    private readonly TextBlock _section = StatsParts.Text("");
+    private readonly Button _wholeFight = new() { Content = "Whole fight", ToolTip = "Show the stats of the whole fight again", Margin = new Thickness(10, 0, 0, 0) };
     private StatsPage? _page;
     private string? _bossNow;
 
@@ -38,6 +43,10 @@ internal sealed class StatsWindow : Window
         _view.Pointed += time => Pointed?.Invoke(time);
         _view.ChoicesChanged += choices => ChoicesChanged?.Invoke(choices);
 
+        _view.SectionWanted += part => SectionChosen?.Invoke(part);
+        _wholeFight.Click += (_, _) => SectionChosen?.Invoke(null);
+        var sectionLine = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), Children = { _section, _wholeFight } };
+
         _name.TextTrimming = TextTrimming.CharacterEllipsis;
         AutomationProperties.SetName(_boss, "Boss");
         AutomationProperties.SetName(_bosses, "Boss names used before");
@@ -48,7 +57,7 @@ internal sealed class StatsWindow : Window
         boss.Margin = new Thickness(0, 0, 8, 0);
         _bossLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { boss, _boss, _bosses } };
 
-        var page = new StackPanel { Margin = new Thickness(16, 12, 16, 12), MaxWidth = Widest, Children = { _name, _about, _bossLine, _read, _view } };
+        var page = new StackPanel { Margin = new Thickness(16, 12, 16, 12), MaxWidth = Widest, Children = { _name, _about, _bossLine, sectionLine, _read, _view } };
         var scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = page };
         GentleScroll.Attach(scroller);
         _root.Children.Add(scroller);
@@ -70,6 +79,9 @@ internal sealed class StatsWindow : Window
     /// <summary>A stat with a time was clicked: that stretch is shown on the graph and gone to in the recording; null when it is let go.</summary>
     public event Action<Span?>? Pointed;
 
+    /// <summary>The stats of a section alone are asked for, or of the whole fight again (null).</summary>
+    public event Action<Span?>? SectionChosen;
+
     /// <summary>The player chose which skill is what; with all choices.</summary>
     public event Action<StatChoices>? ChoicesChanged;
 
@@ -85,7 +97,11 @@ internal sealed class StatsWindow : Window
         Title = $"Stats: {kind}, {date}";
         (_name.Text, _name.ToolTip) = (kind, page.Fight.Title);
         _about.Text = page.CharacterName is { Length: > 0 } character ? $"{date}  •  Recorded on {character}" : date;
-        _read.Text = StatsText.Read(page.Stats.ReadShare);
+        _read.Text = StatsText.Read(page.Stats.ReadShare, page.IsSection);
+        _section.Text = page.Stats.Section is { } section ? $"Only {StatsText.Between(section)} of the fight" : "For one section alone, drag over the chart with Shift held.";
+        _section.FontWeight = page.IsSection ? FontWeights.SemiBold : FontWeights.Normal;
+        _section.SetResourceReference(TextBlock.ForegroundProperty, page.IsSection ? "Theme.Accent" : "Theme.Muted");
+        _wholeFight.Visibility = page.IsSection ? Visibility.Visible : Visibility.Collapsed;
         _bossLine.Visibility = page.Fight.Kind == FightKind.Boss ? Visibility.Visible : Visibility.Collapsed;
         _bosses.Visibility = page.BossNames.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // What is being typed for this fight stays.
