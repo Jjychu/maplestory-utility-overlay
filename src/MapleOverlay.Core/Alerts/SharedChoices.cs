@@ -21,7 +21,7 @@ public interface ISwitchedSoundChoice : ISoundChoice
     bool On { get; set; }
 
     /// <summary>What the box does.</summary>
-    string SwitchToolTip => "Tick at each second of the countdown";
+    string SwitchToolTip => "Play a sound at each second of the countdown";
 }
 
 /// <summary>Something that keeps its own glow colour; raises a change for it.</summary>

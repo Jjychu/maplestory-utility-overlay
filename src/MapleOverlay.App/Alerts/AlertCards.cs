@@ -1,3 +1,4 @@
+using MapleOverlay.App.Theme;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -97,40 +98,32 @@ internal abstract class AlertCard : Expander
         ToolTip = toolTip,
     };
 
-    protected static Slider Slider(double min, double max, double step, string toolTip) => new()
+    protected static NumberBox Number(double min, double max, double step, string toolTip) => new()
     {
         Minimum = min,
         Maximum = max,
         SmallChange = step,
-        TickFrequency = step,
-        IsSnapToTickEnabled = true,
-        VerticalAlignment = VerticalAlignment.Center,
         ToolTip = toolTip,
     };
 
-    /// <summary>"Label  [slider]  value".</summary>
-    protected static Grid SliderRow(string label, Slider slider, Func<double, string> format, out TextBlock value)
+    /// <summary>"Label  [value]".</summary>
+    protected static Grid NumberRow(string label, NumberBox box)
     {
-        var text = new TextBlock { Text = format(slider.Value), MinWidth = 52, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        slider.ValueChanged += (_, _) => text.Text = format(slider.Value);
-        value = text;
-        var row = LabelRow(label, slider);
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(text, 2);
-        row.Children.Add(text);
-        return row;
+        box.Label = label;
+        System.Windows.Automation.AutomationProperties.SetName(box, label);
+        return LabelRow(label, box);
     }
 
     protected static Grid LabelRow(string label, FrameworkElement control)
     {
-        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        var text = new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         control.VerticalAlignment = VerticalAlignment.Center;
         var row = new Grid
         {
             Margin = new Thickness(0, 3, 0, 3),
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = new GridLength(78) },
+                new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
             Children = { text, control },
@@ -201,11 +194,11 @@ internal sealed class BannerSettingsCard : AlertCard
             }
         };
         Edit = SettingsUi.Button("Edit", editLayout, "Drag the banner over the game.");
-        Edit.Margin = new Thickness(8, 0, 0, 0);
-        DockPanel.SetDock(Edit, Dock.Right);
-        var placementRow = new DockPanel { Children = { Edit, Placement } };
+        Edit.Margin = new Thickness(8, 3, 16, 3);
+        Placement.Width = 140;
 
-        BannerSeconds = Slider(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
+        BannerSeconds = Number(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
+        (BannerSeconds.NumberFormat, BannerSeconds.Unit) = ("0.0", " s");
         BannerSeconds.Rested(() => Save(s => SetSeconds(s, BannerSeconds.Value)), () => Loading);
 
         CombineBox = Choice(CombineChoices, skill
@@ -260,24 +253,60 @@ internal sealed class BannerSettingsCard : AlertCard
         var children = new List<UIElement>
         {
             PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
-            LabelRow("Position", placementRow),
-            SliderRow("Time", BannerSeconds, Seconds, out var secondsValue),
-            SettingsUi.Label("When several banners show"), CombineBox,
         };
-        if (skill)
+        children.Add(Columns(skill));
+        // Reset at the right, the test buttons before it.
+        Reset.Margin = new Thickness(0, 6, 0, 0); // level with the test buttons
+        DockPanel.SetDock(Reset, Dock.Right);
+        Reset.VerticalAlignment = VerticalAlignment.Top;
+        children.Add(new DockPanel
         {
-            children.Add(SettingsUi.Label("When the same skill is ready again"));
-            children.Add(RepeatBox);
-        }
-        children.Add(SettingsUi.Buttons(skill ? [TestSeveral, TestRepeat, Reset] : [TestSeveral, Reset]));
+            Children = { Reset, SettingsUi.Buttons(skill ? [TestSeveral, TestRepeat] : [TestSeveral]) },
+        });
         var content = new StackPanel();
         foreach (var child in children)
         {
             content.Children.Add(child);
         }
         Content = content;
-        BannerSecondsValue = secondsValue;
         Reload();
+    }
+
+    /// <summary>Where and how long on the left, what several banners do on the right.</summary>
+    private Grid Columns(bool skill)
+    {
+        BannerSeconds.Label = "Time";
+        System.Windows.Automation.AutomationProperties.SetName(BannerSeconds, "Time");
+        System.Windows.Automation.AutomationProperties.SetName(Placement, "Position");
+        System.Windows.Automation.AutomationProperties.SetName(CombineBox, "Several banners");
+        System.Windows.Automation.AutomationProperties.SetName(RepeatBox, "Same skill again");
+        Edit.Margin = new Thickness(6, 0, 0, 0);
+        var where = new StackPanel
+        {
+            Children =
+            {
+                new SettingHeading("Placement"),
+                new SettingRow("Position", new StackPanel { Orientation = Orientation.Horizontal, Children = { Placement, Edit } }),
+                new SettingRow("Time", new SliderBox(BannerSeconds)),
+            },
+        };
+        // The choices' texts are long, so each sits under its name.
+        var several = new StackPanel { Children = { new SettingHeading("Several banners"), CombineBox } };
+        CombineBox.Margin = new Thickness(0, 4, 0, 6);
+        if (skill)
+        {
+            RepeatBox.Margin = new Thickness(0, 4, 0, 0);
+            several.Children.Add(new SettingHeading("Same skill again"));
+            several.Children.Add(RepeatBox);
+        }
+        var columns = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(several, 2);
+        columns.Children.Add(where);
+        columns.Children.Add(several);
+        return columns;
     }
 
     private static string TestTextFor(BannerKind kind) => kind switch
@@ -342,11 +371,9 @@ internal sealed class BannerSettingsCard : AlertCard
 
     internal Button Edit { get; }
 
-    private static string Seconds(double value) => value.ToString("0.0", CultureInfo.InvariantCulture) + " s";
 
-    internal Slider BannerSeconds { get; }
+    internal NumberBox BannerSeconds { get; }
 
-    internal TextBlock BannerSecondsValue { get; }
 
     internal ComboBox CombineBox { get; }
 
@@ -376,7 +403,7 @@ internal sealed class BannerSettingsCard : AlertCard
     }
 
     protected override void Describe(AlertSettings value) =>
-        Summary.Text = $"{Spaced(PlacementOf(value).ToString())}, {Seconds(_kind == BannerKind.Skill ? value.BannerSeconds : SourceOf(value).Seconds)}";
+        Summary.Text = $"{Spaced(PlacementOf(value).ToString())}, {BannerSeconds.Text}";
 
     /// <summary>"TopCenter" as "Top center".</summary>
     private static string Spaced(string name) =>
@@ -441,18 +468,18 @@ internal sealed class GlowSettingsCard : AlertCard
             item => item is KeyValuePair<GlowStyle, string> choice ? GlowStyles.Group(choice.Key) : "");
         GlowStyleBox.SelectionChanged += (_, _) => Save(s => s.GlowStyle = GlowStyleBox.SelectedValue is GlowStyle g ? g : s.GlowStyle);
 
-        FlashMilliseconds = Slider(AlertSettings.GlowDurationStepMilliseconds, AlertSettings.MaxFlashMilliseconds, AlertSettings.GlowDurationStepMilliseconds, "How long a glow lasts.");
+        FlashMilliseconds = Number(AlertSettings.GlowDurationStepMilliseconds, AlertSettings.MaxFlashMilliseconds, AlertSettings.GlowDurationStepMilliseconds, "How long a glow lasts.");
         FlashMilliseconds.Rested(() => Save(s => s.FlashMilliseconds = (int)FlashMilliseconds.Value), () => Loading);
-        FlashIntensity = Slider(0.1, 1, 0.05, "How solid the glow is at its brightest.");
+        FlashIntensity = Number(0.1, 1, 0.01, "How solid the glow is at its brightest.");
         FlashIntensity.Rested(() => Save(s => s.FlashIntensity = FlashIntensity.Value), () => Loading);
 
         const string stopFadeToolTip =
             "How fast a glow disappears when it is stopped early, above all when you use the skill. 0 is instant. "
             + "Noticing that you used the skill takes a couple of captured frames (about 0.13 s) on top of this.";
-        GlowStopFade = Slider(0, AlertSettings.MaxGlowStopFadeMilliseconds, 10, stopFadeToolTip);
+        GlowStopFade = Number(0, AlertSettings.MaxGlowStopFadeMilliseconds, 10, stopFadeToolTip);
         GlowStopFade.Rested(() => Save(s => s.GlowStopFadeMilliseconds = (int)GlowStopFade.Value), () => Loading);
 
-        GlowSpeed = Slider(AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent, 5, "How fast the moving glow styles go. The soft glow does not move.");
+        GlowSpeed = Number(AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent, 1, "How fast the moving glow styles go. The soft glow does not move.");
         // Saved once the slider rests: every step would rewrite the settings file and redraw the page.
         GlowSpeed.Rested(() => Save(s => s.GlowSpeedPercent = (int)GlowSpeed.Value), () => Loading);
 
@@ -478,15 +505,28 @@ internal sealed class GlowSettingsCard : AlertCard
 
         Undo = SettingsUi.Button("Undo glow", UndoGlow, "Back to how these were when you opened them. Skills you already have keep their own.");
 
-        var speedValue = new TextBlock { Text = $"{(int)GlowSpeed.Value}%", MinWidth = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        GlowSpeed.ValueChanged += (_, _) => speedValue.Text = $"{(int)GlowSpeed.Value}%";
-        GlowSpeed.Width = 60;
-        GlowSpeed.Margin = new Thickness(4, 0, 4, 0);
-        var speedLabel = new TextBlock { Text = "Speed", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var styleRow = LabelRow("Style", new StackPanel { Orientation = Orientation.Horizontal, Children = { GlowStyleBox, speedLabel, GlowSpeed, speedValue } });
-        var lengthRow = SliderRow("Max duration", FlashMilliseconds, v => (v / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " s", out var lengthValue);
-        var strengthRow = SliderRow("Strength", FlashIntensity, Percent, out var strengthValue);
-        var fadeRow = SliderRow("Fade when used", GlowStopFade, v => $"{(int)v} ms", out var stopFadeValue);
+        (GlowSpeed.Unit, GlowSpeed.Label) = ("%", "Speed");
+        System.Windows.Automation.AutomationProperties.SetName(GlowSpeed, "Speed");
+        (FlashMilliseconds.DisplayScale, FlashMilliseconds.Unit) = (0.001, " s");
+        (FlashIntensity.DisplayScale, FlashIntensity.Unit) = (100, "%");
+        GlowStopFade.Unit = " ms";
+        System.Windows.Automation.AutomationProperties.SetName(FlashIntensity, "Strength");
+        FlashIntensity.Label = "Strength";
+        GlowStyleBox.Width = 140;
+        var styleRow = Pair("Style", GlowStyleBox);
+        var speedRow = Pair("Speed", GlowSpeed);
+        var strengthRow = Pair("Strength", FlashIntensity);
+        foreach (var (box, name) in new[] { (FlashMilliseconds, "Max duration"), (GlowStopFade, "Fade") })
+        {
+            box.Label = name;
+            System.Windows.Automation.AutomationProperties.SetName(box, name);
+        }
+        if (skillDefaults is not null)
+        {
+            FlashMilliseconds.ToolTip += " Using the skill always ends it.";
+        }
+        var lengthRow = Pair("Max duration", FlashMilliseconds);
+        var fadeRow = Pair("Fade", GlowStopFade);
         if (applyToAll is not null)
         {
             AddApplyButton(styleRow, GlowSetting.Style, applyToAll);
@@ -495,39 +535,34 @@ internal sealed class GlowSettingsCard : AlertCard
             AddApplyButton(fadeRow, GlowSetting.FadeWhenUsed, applyToAll);
         }
 
-        var rows = new StackPanel();
-        rows.Children.Add(styleRow);
-        if (skillDefaults is not null)
-        {
-            AddSkillRows(rows, skillDefaults, lengthRow, applyToAll);
-        }
-        else
-        {
-            rows.Children.Add(lengthRow);
-        }
+        // Colour, then how long it lasts and fades, with the preview in the space beside them.
+        var middle = new StackPanel();
+        UIElement? when = skillDefaults is null ? null : AddSkillRows(middle, skillDefaults, applyToAll);
+        middle.Children.Add(new WrapPanel { Children = { lengthRow, fadeRow } });
+        var preview = PreviewBox(_preview);
+        (preview.Width, preview.Margin) = (150, default);
 
-        Content = new StackPanel
+        var rows = new StackPanel
         {
             Children =
             {
-                new TextBlock
-                {
-                    Text = "'All' applies the setting to every skill.",
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 0, 0, 8),
-                    Opacity = 0.7,
-                },
-                PreviewBox(_preview),
-                rows,
-                strengthRow,
-                fadeRow,
-                SettingsUi.Buttons(Undo, Reset),
+                new WrapPanel { Children = { styleRow, speedRow, strengthRow } },
+                new PreviewBeside { Children = { middle, preview } },
             },
         };
-        GlowLengthValue = lengthValue;
-        GlowStrengthValue = strengthValue;
-        GlowStopFadeValue = stopFadeValue;
-        GlowSpeedValue = speedValue;
+        if (when is not null)
+        {
+            rows.Children.Add(when);
+        }
+
+        var note = new TextBlock
+        {
+            Text = "'All' applies the setting to every skill", TextWrapping = TextWrapping.Wrap, Opacity = 0.7,
+            TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 6, 0, 0),
+        };
+        var buttons = SettingsUi.Buttons(Undo, Reset);
+        DockPanel.SetDock(buttons, Dock.Left);
+        Content = new StackPanel { Children = { rows, new DockPanel { Children = { buttons, note } } } };
         Reload();
 
         // What "Undo glow" goes back to: the values each time the card comes on screen.
@@ -548,6 +583,20 @@ internal sealed class GlowSettingsCard : AlertCard
             }
         };
         ShowUndo();
+    }
+
+    // A label close to its control, with room at the end for an "All" button.
+    private static Grid Pair(string label, FrameworkElement control)
+    {
+        var text = new TextBlock { Text = label, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        control.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(control, 1);
+        return new Grid
+        {
+            Margin = new Thickness(0, 3, 16, 3),
+            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { text, control },
+        };
     }
 
     private GlowValues Read()
@@ -583,23 +632,23 @@ internal sealed class GlowSettingsCard : AlertCard
     private sealed record GlowValues(
         GlowStyle Style, int Length, double Strength, int Fade, int Speed, string? Color, bool SkipOnly);
 
-    // Colour, "When" and the max duration: as on a skill, in the same order.
-    private void AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Grid lengthRow, Action<GlowSetting>? applyToAll)
+    // Colour goes into the given rows; "When" is returned to go under them.
+    private UIElement AddSkillRows(StackPanel rows, IGlowDefaultsChoice own, Action<GlowSetting>? applyToAll)
     {
-        var colour = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-        colour.Children.Add(new ColorOptionsView(own, own, labelWidth: 78) { VerticalAlignment = VerticalAlignment.Center });
+        var colour = new Grid
+        {
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+        };
+        colour.Children.Add(new ColorOptionsView(own, own) { VerticalAlignment = VerticalAlignment.Center });
         var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
+        when.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
         if (applyToAll is not null)
         {
             AddApplyButton(colour, GlowSetting.Color, applyToAll);
             AddApplyButton(when, GlowSetting.GlowWhen, applyToAll);
         }
-        var note = new TextBlock { Text = "Using the skill always ends it.", Margin = new Thickness(78, 0, 0, 6) };
-        note.SetResourceReference(FrameworkElement.StyleProperty, "Muted");
-        foreach (var row in new UIElement[] { colour, when, lengthRow, note })
-        {
-            rows.Children.Add(row);
-        }
+        rows.Children.Add(colour);
 
         _showSkillDefaults = () =>
         {
@@ -615,6 +664,7 @@ internal sealed class GlowSettingsCard : AlertCard
             _showSkillDefaults();
         };
         Unloaded += (_, _) => own.PropertyChanged -= OnChanged;
+        return when;
     }
 
     private Grid Choices(string label, string off, string on, Action<bool> set, out RadioButton first, out RadioButton second)
@@ -661,10 +711,10 @@ internal sealed class GlowSettingsCard : AlertCard
             timer.Stop();
             button.Content = label;
         };
-        button.Margin = new Thickness(8, 0, 0, 0);
-        button.Padding = new Thickness(8, 1, 8, 2);
+        button.Margin = new Thickness(4, 0, 0, 0); // right after its own setting
+        button.Padding = new Thickness(6, 0, 6, 1);
         button.FontSize = 11;
-        button.MinWidth = 40;
+        button.MinWidth = 30;
         button.VerticalAlignment = VerticalAlignment.Center;
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(button, row.ColumnDefinitions.Count - 1);
@@ -677,21 +727,17 @@ internal sealed class GlowSettingsCard : AlertCard
 
     internal ComboBox GlowStyleBox { get; }
 
-    internal Slider FlashMilliseconds { get; }
+    internal NumberBox FlashMilliseconds { get; }
 
-    internal Slider FlashIntensity { get; }
+    internal NumberBox FlashIntensity { get; }
 
-    internal Slider GlowStopFade { get; }
+    internal NumberBox GlowStopFade { get; }
 
-    internal Slider GlowSpeed { get; }
+    internal NumberBox GlowSpeed { get; }
 
-    internal TextBlock GlowLengthValue { get; }
 
-    internal TextBlock GlowStrengthValue { get; }
 
-    internal TextBlock GlowStopFadeValue { get; }
 
-    internal TextBlock GlowSpeedValue { get; }
 
     internal Button Undo { get; }
 

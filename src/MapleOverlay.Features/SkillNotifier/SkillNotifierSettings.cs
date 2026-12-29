@@ -193,7 +193,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
     /// <summary>
     /// Burst and mini burst only: for this many seconds before it is ready the banner counts down, a second at a time
-    /// ("Burst ready in 3s"), with the tick sound if that is on (0: no countdown).
+    /// ("Burst ready in 3s"), with the countdown sound if that is on (0: no countdown).
     /// </summary>
     public int CountdownSeconds
     {
@@ -302,6 +302,53 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             if (value > 0)
             {
                 SoundLeads = [.. _soundLeads, value];
+            }
+        }
+    }
+
+    private List<int> _silentLeads = [];
+    private bool _readyBannerOff;
+    private bool _readySoundOff;
+
+    /// <summary>Early times with both their banner and their sound switched off: kept so they can be switched on again.</summary>
+    public List<int> SilentLeads
+    {
+        get => [.. _silentLeads];
+        set
+        {
+            var next = NormalizedLeads(value);
+            if (!next.SequenceEqual(_silentLeads))
+            {
+                _silentLeads = next;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SilentLeads)));
+            }
+        }
+    }
+
+    /// <summary>Burst and mini burst only: no banner at the moment it is ready.</summary>
+    public bool ReadyBannerOff
+    {
+        get => _readyBannerOff;
+        set
+        {
+            if (_readyBannerOff != value)
+            {
+                _readyBannerOff = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ReadyBannerOff)));
+            }
+        }
+    }
+
+    /// <summary>Burst and mini burst only: no sound at the moment it is ready.</summary>
+    public bool ReadySoundOff
+    {
+        get => _readySoundOff;
+        set
+        {
+            if (_readySoundOff != value)
+            {
+                _readySoundOff = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ReadySoundOff)));
             }
         }
     }
@@ -907,6 +954,9 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         TickSoundPath = from.TickSoundPath;
         TickSoundVolume = from.TickSoundVolume;
         SoundLeads = from.SoundLeads;
+        SilentLeads = from.SilentLeads;
+        ReadyBannerOff = from.ReadyBannerOff;
+        ReadySoundOff = from.ReadySoundOff;
         WarnSoundPath = from.WarnSoundPath;
         WarnSoundVolume = from.WarnSoundVolume;
         GlowLeadSeconds = from.GlowLeadSeconds;
@@ -960,9 +1010,9 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     internal string TabSignature(string tab) => tab switch
     {
         "Alerts" => TabSignature("Banner") + "|" + TabSignature("Sound"),
-        "Banner" => string.Join("|", string.Join(",", BannerLeads), CountdownSeconds),
+        "Banner" => string.Join("|", string.Join(",", BannerLeads), CountdownSeconds, string.Join(",", SilentLeads), ReadyBannerOff),
         "Sound" => string.Join("|", SoundPath, SoundVolume, string.Join(",", SoundLeads), WarnSoundPath, WarnSoundVolume,
-            TickSound, TickSoundPath, TickSoundVolume),
+            TickSound, TickSoundPath, TickSoundVolume, ReadySoundOff),
         "Glow" => string.Join("|", GlowColor, GlowStyle, HasOwnGlow, GlowMilliseconds, GlowIntensity,
             GlowStopFadeMilliseconds, GlowSpeedPercent, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
             _earlyLook?.TabSignature("Glow")),
@@ -982,12 +1032,15 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 break;
             case "Banner":
                 BannerLeads = from.BannerLeads;
+                SilentLeads = from.SilentLeads;
+                ReadyBannerOff = from.ReadyBannerOff;
                 CountdownSeconds = from.CountdownSeconds;
                 break;
             case "Sound":
                 SoundPath = from.SoundPath;
                 SoundVolume = from.SoundVolume;
                 SoundLeads = from.SoundLeads;
+                ReadySoundOff = from.ReadySoundOff;
                 WarnSoundPath = from.WarnSoundPath;
                 WarnSoundVolume = from.WarnSoundVolume;
                 TickSound = from.TickSound;
@@ -1976,6 +2029,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         skill.SoundPath = null;
         skill.SoundVolume = SoundDefaults.Volume;
         skill.SoundLeads = [];
+        skill.ReadySoundOff = false;
         skill.WarnSoundPath = null;
         skill.WarnSoundVolume = SoundDefaults.Volume;
         skill.TickSound = false;
@@ -1987,6 +2041,8 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public void ResetBanner(WatchedSkill skill)
     {
         skill.BannerLeads = [];
+        skill.SilentLeads = [];
+        skill.ReadyBannerOff = false;
         skill.CountdownSeconds = 0;
     }
 

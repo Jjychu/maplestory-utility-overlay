@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using MapleOverlay.App.Alerts;
-using MapleOverlay.App.Alerts;
 using MapleOverlay.App.Calibration;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.QuickMenu;
@@ -126,7 +125,7 @@ public class SettingsLayoutTests
             view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
             view.Arrange(new Rect(view.DesiredSize));
             view.UpdateLayout();
-            var rows = new[] { "BannerLeadRow", "SoundLeadRow", "GlowLeadRow" };
+            var rows = new[] { "CountdownRow", "SoundLeadRow", "GlowLeadRow" };
             var tabs = new[] { "Alerts", "Glow", "Border" };
 
             view.Select(settings.Skills[0]);
@@ -140,7 +139,7 @@ public class SettingsLayoutTests
                 view.Arrange(new Rect(0, 0, NarrowestPage, view.DesiredSize.Height));
                 view.UpdateLayout();
                 // The glow tabs open on Ready, so their early-warning rows show once Early warning is picked.
-                Assert.All(new[] { "BannerLeadRow", "SoundLeadRow", "TickRow" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
+                Assert.All(new[] { "CountdownRow", "SoundLeadRow", "TickRow" }, name => Assert.Equal(Visibility.Visible, Find(view, name).Visibility));
                 Assert.Equal(Visibility.Collapsed, Find(view, "GlowLeadRow").Visibility);
                 foreach (var tabs2 in new[] { "GlowSubTabs" })
                 {
@@ -199,7 +198,37 @@ public class SettingsLayoutTests
     }
 
     [Fact]
-    public void Summon_notifier_page_hints_that_buffs_work_too()
+    public void Summon_notifier_keeps_its_height_across_tabs_while_its_buttons_follow_the_open_one()
+    {
+        StaThread.Run(() =>
+        {
+            var settings = new SummonSettings();
+            settings.Summons[0].Slot = new MapleOverlay.Core.QuickslotSlot(0, 3);
+            settings.Summons[0].Glow = true;
+            var view = new SummonSettingsView(settings, _ => { }, alerts: new CardAlerts());
+            double Lay()
+            {
+                view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
+                view.Arrange(new Rect(view.DesiredSize));
+                view.UpdateLayout();
+                return view.DesiredSize.Height;
+            }
+            Lay();
+            view.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle); // the height is taken once laid out
+            var seen = new List<(double Page, double Buttons)>();
+            foreach (var tab in new[] { "Alerts", "Glow", "Border" })
+            {
+                ((RadioButton)Find(view, tab + "Tab")).IsChecked = true;
+                var page = Lay();
+                seen.Add((page, ((Button)Find(view, "UndoSummonButton")).TranslatePoint(new Point(), view).Y));
+            }
+            Assert.Single(seen.Select(s => Math.Round(s.Page)).Distinct());
+            Assert.True(seen.Select(s => Math.Round(s.Buttons)).Distinct().Count() > 1);
+        });
+    }
+
+    [Fact]
+    public void Summon_notifier_add_button_says_buffs_work_too()
     {
         StaThread.Run(() =>
         {
@@ -207,7 +236,6 @@ public class SettingsLayoutTests
             view.Measure(new Size(NarrowestPage, double.PositiveInfinity));
             view.Arrange(new Rect(view.DesiredSize));
             view.UpdateLayout();
-            Assert.Contains("any buff", ((TextBlock)Find(view, "BuffHint")).Text);
             Assert.Contains("any other buff", (string)((Button)Find(view, "AddButton")).ToolTip);
         });
     }
@@ -264,7 +292,7 @@ public class SettingsLayoutTests
             view.Measure(new Size(smallest, double.PositiveInfinity));
             view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
             view.UpdateLayout();
-            ((Button)Find(view, "DefaultsButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            ((Button)view.FindName("DefaultsButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             for (var i = 0; i < 2; i++)
             {
                 Expand(view);
@@ -337,7 +365,7 @@ public class SettingsLayoutTests
                 Assert.True(bounds.Right <= NarrowestPage + 0.5, $"{Describe(element)} ends at {bounds.Right:0} of {NarrowestPage}");
                 checkedCount++;
             }
-            if (next is TextBoxBase or ComboBox or Slider or Border { ClipToBounds: true }) // a clipped preview draws past its box
+            if (next is TextBoxBase or ComboBox or Border { ClipToBounds: true }) // a clipped preview draws past its box
             {
                 continue; // their insides scroll or overlap by design
             }

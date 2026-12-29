@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using MapleOverlay.Features.Common;
 using MapleOverlay.App.Alerts;
 using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.TestSupport;
@@ -62,7 +63,7 @@ public class SoundLineTests
     }
 
     [Fact]
-    public void Volume_opens_a_slider_and_play_plays_at_it()
+    public void Volume_is_a_number_box_and_play_plays_at_it()
     {
         var skill = Skill();
         var sound = new FakeAlertServices();
@@ -70,14 +71,9 @@ public class SoundLineTests
         {
             var line = new SoundOptionsView(skill, sound.Sound, "Ready");
             var window = Show(line);
-            var button = Descendants(line).OfType<ToggleButton>().First(b => Equals(b.ToolTip, "Volume"));
-            button.IsChecked = true;
-            var popup = Descendants(line).OfType<Popup>().Single(p => p.Child is Border { Child: Slider });
-            Assert.True(popup.IsOpen);
-            ((Slider)((Border)popup.Child).Child).Value = 0.8;
-            Assert.Equal(0.8, skill.SoundVolume, 3);
-            popup.IsOpen = false;
-            Assert.False(button.IsChecked);
+            var volume = Descendants(line).OfType<NumberBox>().Single();
+            volume.Value = 0.8;
+            Assert.Equal((0.8, "80%"), (Math.Round(skill.SoundVolume, 3), volume.Text));
 
             Descendants(line).OfType<Button>().Single(b => Equals(b.Content, "▶")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Single(sound.PlayedSounds);
@@ -89,7 +85,7 @@ public class SoundLineTests
     public void The_tick_line_has_a_box_that_greys_it_out()
     {
         var skill = Skill();
-        Shown(skill.TickSoundOptions, "Tick", () => null, line =>
+        Shown(skill.TickSoundOptions, "Countdown", () => null, line =>
         {
             var box = Descendants(line).OfType<System.Windows.Controls.CheckBox>().Single();
             var file = Descendants(line).OfType<ComboBox>().Single();
@@ -122,7 +118,7 @@ public class SoundLineTests
     private static WatchedSkill Skill()
     {
         var settings = new SkillNotifierSettings();
-        return settings.AddSkill("W");
+        return settings.AddSkill("W")!;
     }
 
     private static void Shown(MapleOverlay.Core.Alerts.ISoundChoice choice, string name, Func<string?> pick, Action<FrameworkElement> check) =>

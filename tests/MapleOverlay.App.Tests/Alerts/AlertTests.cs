@@ -745,7 +745,7 @@ public class AlertWindowAndSettingsViewTests
     }
 
     [Fact]
-    public void Sliders_show_their_value_with_the_glow_length_in_seconds()
+    public void Number_boxes_show_their_value_with_the_glow_length_in_seconds()
     {
         StaThread.Run(() =>
         {
@@ -754,12 +754,12 @@ public class AlertWindowAndSettingsViewTests
             var banner = new BannerSettingsCard(settings, fake, () => { });
             var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
             Assert.Equal(("1.5 s", "2 s", "70%", "200 ms"),
-                (banner.BannerSecondsValue.Text, view.GlowLengthValue.Text, view.GlowStrengthValue.Text, view.GlowStopFadeValue.Text));
+                (banner.BannerSeconds.Text, view.FlashMilliseconds.Text, view.FlashIntensity.Text, view.GlowStopFade.Text));
 
             view.FlashMilliseconds.Value = 2500;
             view.GlowStopFade.Value = 0;
 
-            Assert.Equal(("2.5 s", "0 ms"), (view.GlowLengthValue.Text, view.GlowStopFadeValue.Text));
+            Assert.Equal(("2.5 s", "0 ms"), (view.FlashMilliseconds.Text, view.GlowStopFade.Text));
             PumpUntilSlidersRest();
             var saved = settings.Get<AlertSettings>();
             Assert.Equal((2500, 0), (saved.FlashMilliseconds, saved.GlowStopFadeMilliseconds));
@@ -776,10 +776,10 @@ public class AlertWindowAndSettingsViewTests
             var saves = settings.SaveCount;
             var view = new GlowSettingsCard(settings, new FakeAlertServices(), () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
             var slider = view.FlashMilliseconds;
-            Assert.Equal((100.0, 100.0, 100.0, true), (slider.Minimum, slider.SmallChange, slider.TickFrequency, slider.IsSnapToTickEnabled));
+            Assert.Equal((100.0, 100.0), (slider.Minimum, slider.SmallChange));
 
             PumpUntilSlidersRest();
-            Assert.Equal(("2.25 s", saves, 2250), (view.GlowLengthValue.Text, settings.SaveCount, settings.Get<AlertSettings>().FlashMilliseconds));
+            Assert.Equal(("2.25 s", saves, 2250), (view.FlashMilliseconds.Text, settings.SaveCount, settings.Get<AlertSettings>().FlashMilliseconds));
         });
     }
 
@@ -811,7 +811,7 @@ public class AlertWindowAndSettingsViewTests
             Assert.True(view.Undo.IsEnabled);
             view.Undo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
-            Assert.Equal((new AlertSettings().FlashMilliseconds, "2 s"), (settings.Get<AlertSettings>().FlashMilliseconds, view.GlowLengthValue.Text));
+            Assert.Equal((new AlertSettings().FlashMilliseconds, "2 s"), (settings.Get<AlertSettings>().FlashMilliseconds, view.FlashMilliseconds.Text));
             Assert.False(view.Undo.IsEnabled);
         });
     }
@@ -846,7 +846,7 @@ public class AlertWindowAndSettingsViewTests
                 (defaults.FlashMilliseconds, defaults.FlashIntensity, defaults.GlowStyle, defaults.GlowStopFadeMilliseconds),
                 (saved.FlashMilliseconds, saved.FlashIntensity, saved.GlowStyle, saved.GlowStopFadeMilliseconds));
             Assert.Equal(2.5, saved.BannerSeconds);
-            Assert.Equal("200 ms", view.GlowStopFadeValue.Text);
+            Assert.Equal("200 ms", view.GlowStopFade.Text);
 
             banner.Reset.RaiseEvent(click);
             saved = settings.Get<AlertSettings>();

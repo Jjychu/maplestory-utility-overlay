@@ -62,10 +62,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         _actions = actions ?? NoAppActions.Instance;
         _icons = icons;
         InitializeComponent();
-        if (Compact)
-        {
-            ApplyCompactPage();
-        }
+        ArrangePage();
         DataContext = settings;
         RememberForUndo();
 
@@ -333,6 +330,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         AddButton.IsEnabled = Settings.Skills.Count < SkillNotifierSettings.MaxSkills;
         AddAltButton.IsEnabled = AddButton.IsEnabled && Settings.Skills.Any(s => Settings.AlternativeLookOf(s) is null && !s.IsAlternative);
         AltViewToggle.IsChecked = _showAlt;
+        ShowSkillSet();
         BarSummary.Text = _quickslots.BarSummary ?? (_quickslots.IsSetUp ? $"{_quickslots.Columns} columns" : "Bar not set up");
         BarSummary.SetResourceReference(TextBlock.ForegroundProperty, _quickslots.IsSetUp ? "Theme.Muted" : "Theme.Warn");
         FillPresets();
@@ -362,7 +360,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     /// <summary>
     /// Beside Test: on a skill that has a partner on its slot, a button that opens the other one ("Alt" on the main skill,
-    /// "Main" on the alternative look); none otherwise. On Burst and Mini burst, a line saying they take no alternative look.
+    /// "Main" on the alternative look); none otherwise (Burst and Mini burst take no alternative look).
     /// </summary>
     private void ShowLooks()
     {
@@ -380,24 +378,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 ? $"Open the main skill, \"{other.Name}\""
                 : $"Open the alternative look, \"{other.Name}\" (it has its own alerts)";
         }
-        if (LogicalTreeHelper.FindLogicalNode(detail, "LooksRow") is StackPanel row)
-        {
-            row.Children.Clear();
-            row.Visibility = Visibility.Collapsed;
-            if (_selected.IsReadyCheck)
-            {
-                var note = new TextBlock
-                {
-                    Text = "Burst and Mini burst are fixed entries and take no alternative look.",
-                    FontSize = 11,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 4, 0, 0),
-                };
-                note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-                row.Children.Add(note);
-                row.Visibility = Visibility.Visible;
-            }
-        }
+
     }
 
     private void OnLookSwitchClick(object sender, RoutedEventArgs e)
@@ -431,10 +412,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
-        if (Compact)
-        {
-            ApplyCompactDetail(detail);
-        }
         detail.DataContext = _selected;
         DetailHost.Content = detail;
         if (LogicalTreeHelper.FindLogicalNode(detail, _tab + "Tab") is RadioButton tab)
@@ -452,8 +429,13 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     part.Visibility = Visibility.Collapsed;
                 }
             }
+            // The countdown takes the right column, which the banner's row otherwise reaches across.
+            if (LogicalTreeHelper.FindLogicalNode(detail, "BannerHead") is UIElement head)
+            {
+                Grid.SetColumnSpan(head, 1);
+            }
             // Only these have a cooldown to count down: each alert can also come ahead of it.
-            foreach (var name in new[] { "LeadBlock", "BannerLeadRow", "SoundLeadRow", "TickRow", "GlowSubTabs" })
+            foreach (var name in new[] { "LeadBlock", "CountdownRow", "SoundLeadRow", "TickRow", "GlowSubTabs" })
             {
                 if (LogicalTreeHelper.FindLogicalNode(detail, name) is UIElement part)
                 {
@@ -673,7 +655,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         OffBarSection.Visibility = OffBarList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         DrawBurstStatus();
-        DrawList();
         NoSkillsText.Visibility = Settings.Skills.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -709,6 +690,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         BurstChips.Children.Clear();
         foreach (var check in Settings.ReadyChecks)
         {
+            // One on the grid has its letter there, so only the others get a chip.
+            if (check.Slot is { } shown && shown.Column < _quickslots.Columns)
+            {
+                continue;
+            }
             var picked = check.Slot is not null;
             var on = picked && check.Enabled;
             var text = new TextBlock
@@ -768,6 +754,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             ToolTip = $"Row {slot.Row + 1}, column {slot.Column + 1}: " + (skill?.Name ?? "empty")
                 + (look is not null ? $" and its alternative look \"{look.Name}\"" : ""),
         };
+        button.Width = button.Height = 28;
         button.SetResourceReference(Control.BackgroundProperty, "Theme.Bg");
         button.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
         button.SetResourceReference(
@@ -1244,9 +1231,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnRenameClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Parent: Panel row }
-            && row.Children.OfType<Grid>().FirstOrDefault() is { } grid
-            && grid.Children is [TextBlock text, TextBox box])
+        if (DetailHost.Content is DependencyObject detail
+            && LogicalTreeHelper.FindLogicalNode(detail, "NameText") is TextBlock text
+            && LogicalTreeHelper.FindLogicalNode(detail, "NameBox") is TextBox box)
         {
             text.Visibility = Visibility.Collapsed;
             box.Visibility = Visibility.Visible;
@@ -1335,11 +1322,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateSoundOptions(skill.TickSoundOptions, "Tick");
+            host.Content = _alerts?.CreateSoundOptions(skill.TickSoundOptions, "Countdown");
         }
     }
-
-    private void OnAlertColumnsSized(object sender, SizeChangedEventArgs e) => AlertColumns.Size(sender, e);
 
     private void OnAlertsSwitchClick(object sender, RoutedEventArgs e)
     {
@@ -1384,7 +1369,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private WatchedSkill? _leadOwner;
 
-    private static List<int> LeadsOf(WatchedSkill skill) => [.. skill.BannerLeads.Union(skill.SoundLeads).OrderDescending()];
+    private static List<int> LeadsOf(WatchedSkill skill) => [.. skill.BannerLeads.Union(skill.SoundLeads).Union(skill.SilentLeads).OrderDescending()];
 
     private void ShowLeads(DependencyObject detail)
     {
@@ -1392,55 +1377,104 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             return;
         }
-        var timeline = host.Children.OfType<TimelineEditor>().FirstOrDefault() ?? LeadTimeline(host);
+        var timeline = host.Children.OfType<AlertTimeline>().FirstOrDefault() ?? LeadTimeline(host);
         if (!ReferenceEquals(_leadOwner, skill))
         {
+            if (_leadOwner is not null)
+            {
+                _leadOwner.PropertyChanged -= OnLeadOwnerChanged;
+            }
             _leadOwner = skill;
+            skill.PropertyChanged += OnLeadOwnerChanged;
             timeline.Select(null);
         }
         var leads = LeadsOf(skill);
         timeline.CanAdd = leads.Count < WatchedSkill.MaxBannerLeads;
+        timeline.BannerOn = t => t == 0 ? !skill.ReadyBannerOff : skill.BannerLeads.Contains(t);
+        timeline.SoundOn = t => t == 0 ? !skill.ReadySoundOff : skill.SoundLeads.Contains(t);
+        timeline.BannerEnabled = skill.ShowBanner;
+        timeline.SoundEnabled = skill.PlaySound;
+        timeline.Countdown = skill.ShowBanner || skill.TickSound ? skill.CountdownSeconds : 0;
+        timeline.CountdownSound = skill.TickSound;
         timeline.SetTimes([.. leads, 0]);
     }
 
-    // A time that only one of the two has keeps to that one: a change applies to whichever had it, a new time to both.
-    private TimelineEditor LeadTimeline(StackPanel host)
+    private void OnLeadOwnerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        var timeline = new TimelineEditor(
-            0, WatchedSkill.MaxLeadSeconds, t => t == 0 ? "Ready" : $"{t}s", $"{WatchedSkill.MaxLeadSeconds} s before", "ready")
+        if (ReferenceEquals(sender, _selected) && DetailHost.Content is DependencyObject detail)
+        {
+            ShowLeads(detail);
+        }
+    }
+
+    // Switching a time's banner or sound keeps the time itself, also with both off.
+    private static void SetLead(WatchedSkill skill, int seconds, bool banner, bool sound)
+    {
+        static List<int> With(List<int> times, int time, bool on) => on ? [.. times, time] : [.. times.Where(t => t != time)];
+        // Held in the silent list while the two others change, so the time is never missing from all three.
+        skill.SilentLeads = With(skill.SilentLeads, seconds, true);
+        skill.BannerLeads = With(skill.BannerLeads, seconds, banner);
+        skill.SoundLeads = With(skill.SoundLeads, seconds, sound);
+        skill.SilentLeads = With(skill.SilentLeads, seconds, !banner && !sound);
+    }
+
+    private AlertTimeline LeadTimeline(StackPanel host)
+    {
+        var timeline = new AlertTimeline(0, WatchedSkill.MaxLeadSeconds, $"{WatchedSkill.MaxLeadSeconds} s before", "ready")
         {
             DragMin = 1,
-            IsFixed = t => t == 0,
+            Fixed = 0,
             CanRemove = t => t != 0,
         };
-        timeline.AddRequested += () =>
+        void Change(Func<List<int>, List<int>> change)
+        {
+            if (_selected is { } skill)
+            {
+                (skill.BannerLeads, skill.SoundLeads, skill.SilentLeads) = (change(skill.BannerLeads), change(skill.SoundLeads), change(skill.SilentLeads));
+                ShowLeads(Detail);
+            }
+        }
+        timeline.AddRequested += seconds =>
+        {
+            if (_selected is { } skill && seconds > 0)
+            {
+                SetLead(skill, seconds, banner: true, sound: true);
+                ShowLeads(Detail);
+            }
+        };
+        timeline.RemoveRequested += seconds => Change(times => [.. times.Where(t => t != seconds)]);
+        timeline.Moved += (from, to) => Change(times => [.. times.Select(t => t == from ? to : t)]);
+        timeline.BannerToggled += seconds =>
         {
             if (_selected is not { } skill)
             {
                 return;
             }
-            var current = LeadsOf(skill);
-            var next = new[] { 30, 20, 10, 5, 3, 2, 1 }.FirstOrDefault(t => !current.Contains(t));
-            next = next == 0 ? 1 : next;
-            (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads, next], [.. skill.SoundLeads, next]);
+            if (seconds == 0)
+            {
+                skill.ReadyBannerOff = !skill.ReadyBannerOff;
+            }
+            else
+            {
+                SetLead(skill, seconds, !skill.BannerLeads.Contains(seconds), skill.SoundLeads.Contains(seconds));
+            }
             ShowLeads(Detail);
-            timeline.Select(next);
         };
-        timeline.RemoveRequested += seconds =>
+        timeline.SoundToggled += seconds =>
         {
-            if (_selected is { } skill)
+            if (_selected is not { } skill)
             {
-                (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads.Where(t => t != seconds)], [.. skill.SoundLeads.Where(t => t != seconds)]);
-                ShowLeads(Detail);
+                return;
             }
-        };
-        timeline.Moved += (from, to) =>
-        {
-            if (_selected is { } skill)
+            if (seconds == 0)
             {
-                (skill.BannerLeads, skill.SoundLeads) = ([.. skill.BannerLeads.Select(t => t == from ? to : t)], [.. skill.SoundLeads.Select(t => t == from ? to : t)]);
-                ShowLeads(Detail);
+                skill.ReadySoundOff = !skill.ReadySoundOff;
             }
+            else
+            {
+                SetLead(skill, seconds, skill.BannerLeads.Contains(seconds), !skill.SoundLeads.Contains(seconds));
+            }
+            ShowLeads(Detail);
         };
         host.Children.Add(timeline);
         return timeline;
@@ -1454,6 +1488,16 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
             host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings);
+            // The page's own trigger rows go into the panel's timing column.
+            if (host.Content is IExtraRows panel && DetailHost.Content is DependencyObject detail
+                && LogicalTreeHelper.FindLogicalNode(detail, "BorderExtras") is StackPanel extras)
+            {
+                foreach (var row in extras.Children.OfType<FrameworkElement>().ToList())
+                {
+                    extras.Children.Remove(row);
+                    panel.AddRow(row);
+                }
+            }
         }
     }
 
@@ -1485,39 +1529,11 @@ internal sealed class NotConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
 }
 
-/// <summary>The mini burst's wait (an int, or a slider's value) as text: "Off" at 0, else the seconds.</summary>
-public sealed class WaitLabelConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        WholeNumber(value) is int seconds and > 0 ? $"{seconds} s" : "Off";
-
-    /// <summary>An int, or a slider's double rounded to the nearest whole number; null for anything else.</summary>
-    public static int? WholeNumber(object? value) => value switch
-    {
-        int whole => whole,
-        double number when double.IsFinite(number) => (int)Math.Round(number),
-        _ => null,
-    };
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        throw new NotSupportedException();
-}
-
 /// <summary>Is the bound enum value the one named by the parameter (for a radio button in a group).</summary>
 internal sealed class IsValueConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is not null && string.Equals(value.ToString(), parameter as string, StringComparison.Ordinal);
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        throw new NotSupportedException();
-}
-
-/// <summary>A length in milliseconds (an int, or a slider's value) as seconds with one decimal ("1.5 s").</summary>
-public sealed class SecondsLabelConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        WaitLabelConverter.WholeNumber(value) is int ms ? $"{ms / 1000.0:0.0} s" : "";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();

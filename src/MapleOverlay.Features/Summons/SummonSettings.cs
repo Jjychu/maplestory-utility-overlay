@@ -80,7 +80,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     private bool _isMissing;
     private TemplateImageData? _icon;
     private bool _glowWhenReady;
-    private int _glowSeconds = DefaultGlowSeconds;
+    private double _glowSeconds = DefaultGlowSeconds;
     private bool _hasOwnGlow;
     private double _glowIntensity = 0.7;
     private int _glowStopFadeMilliseconds = AlertSettings.DefaultGlowStopFadeMilliseconds;
@@ -181,6 +181,33 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     /// <summary>Every time it warns at, longest first.</summary>
     [JsonIgnore]
     public IReadOnlyList<int> WarnTimes => [.. MoreWarnings.Append(WarnSeconds).Distinct().OrderDescending()];
+
+    private List<int> _bannerOff = [];
+    private List<int> _soundOff = [];
+
+    /// <summary>The warning times that show no banner.</summary>
+    public List<int> BannerOff
+    {
+        get => [.. _bannerOff];
+        set => SetTimes(ref _bannerOff, value);
+    }
+
+    /// <summary>The warning times that play no sound.</summary>
+    public List<int> SoundOff
+    {
+        get => [.. _soundOff];
+        set => SetTimes(ref _soundOff, value);
+    }
+
+    private void SetTimes(ref List<int> field, List<int>? value, [CallerMemberName] string? name = null)
+    {
+        List<int> next = [.. (value ?? []).Where(t => t is >= MinWarnSeconds and <= MaxWarnSeconds).Distinct().OrderDescending()];
+        if (!next.SequenceEqual(field))
+        {
+            field = next;
+            Raise(name!);
+        }
+    }
 
     [JsonIgnore]
     public bool CanAddWarning => ExtraWarnings.Count < MaxExtraWarnings;
@@ -491,7 +518,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
 
     /// <summary>
     /// For this many seconds before it runs out the banner counts down a second at a time ("ending in 3s"), with the
-    /// tick sound if that is on (0: no countdown).
+    /// countdown sound if that is on (0: no countdown).
     /// </summary>
     public int CountdownSeconds
     {
@@ -609,10 +636,10 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
     /// The glow's max duration, 1-60 s: it stays until the summon is recast (or, with <see cref="GlowWhenReady"/>, until
     /// the skill is used) and stops after this long at the latest, in case that was not seen.
     /// </summary>
-    public int GlowSeconds
+    public double GlowSeconds
     {
         get => _glowSeconds;
-        set => Set(ref _glowSeconds, Math.Clamp(value, 1, MaxGlowSeconds));
+        set => Set(ref _glowSeconds, Math.Round(Math.Clamp(value, 1, MaxGlowSeconds), 1));
     }
 
     /// <summary>
@@ -815,6 +842,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         TickSound = from.TickSound;
         TickSoundPath = from.TickSoundPath;
         TickSoundVolume = from.TickSoundVolume;
+        BannerOff = from.BannerOff;
+        SoundOff = from.SoundOff;
         if (!MoreWarnings.SequenceEqual(from.MoreWarnings))
         {
             ExtraWarnings.Clear();
@@ -870,6 +899,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, System.Text.Json.Se
         TickSound = TickSound,
         TickSoundPath = TickSoundPath,
         TickSoundVolume = TickSoundVolume,
+        BannerOff = BannerOff,
+        SoundOff = SoundOff,
         Picture = Picture,
     };
 

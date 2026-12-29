@@ -17,10 +17,10 @@ internal sealed partial class FlashService
 
     private readonly Dictionary<string, Sustained> _sustained = new(StringComparer.Ordinal);
 
-    private sealed class Sustained(ClientRect target, AlertColor color, GlowStyle? style, double strength)
+    private sealed class Sustained(ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speed)
     {
         /// <summary>Everything but the strength: a change of any of it needs a new window.</summary>
-        public (ClientRect, AlertColor, GlowStyle?) Picture => (target, color, style);
+        public (ClientRect, AlertColor, GlowStyle?, int?) Picture => (target, color, style, speed);
 
         public ClientRect Target => target;
 
@@ -28,13 +28,15 @@ internal sealed partial class FlashService
 
         public GlowStyle? Style => style;
 
+        public int? Speed => speed;
+
         public double Strength { get; set; } = strength;
 
         public IGlowWindow? Window { get; set; }
     }
 
-    public void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength) =>
-        Guarded(() => Keep(tag, new Sustained(target, color, style, Math.Clamp(strength, 0, 1))));
+    public void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speedPercent = null) =>
+        Guarded(() => Keep(tag, new Sustained(target, color, style, Math.Clamp(strength, 0, 1), speedPercent)));
 
     public void EndSustained(string tag) => Guarded(() =>
     {
@@ -92,7 +94,7 @@ internal sealed partial class FlashService
         }
         glow.Window = Open(
             layout.Bounds, IsStill(style),
-            scale => BuildVisual(style, glow.Color, layout, target, scale, current.GlowSpeedPercent / 100.0), stopFade: null);
+            scale => BuildVisual(style, glow.Color, layout, target, scale, (glow.Speed ?? current.GlowSpeedPercent) / 100.0), stopFade: null);
         Track(glow.Window, b => GlowLayout.For(b, target, style)?.Bounds);
         Strengthen(glow);
     }

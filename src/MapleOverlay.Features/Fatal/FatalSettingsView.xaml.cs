@@ -18,7 +18,7 @@ public partial class FatalSettingsView : UserControl
     private readonly Dictionary<FatalDisplayMode, RadioButton> _modes = [];
     // What "Undo all changes" goes back to: the settings as they were when this page was made.
     private FatalSettings? _opened;
-    private readonly TimelineEditor _timeline = new(0, FatalSettings.MaxLeadSeconds, t => t == 0 ? "At 0" : $"{t}s", $"{FatalSettings.MaxLeadSeconds} s before", "At 0");
+    private readonly AlertTimeline _timeline = new(0, FatalSettings.MaxLeadSeconds, $"{FatalSettings.MaxLeadSeconds} s before", "0") { DotsOnly = true };
     private bool _filling;
 
     public FatalSettingsView(IModuleContext? context = null)
@@ -59,7 +59,7 @@ public partial class FatalSettingsView : UserControl
             }
         };
         _timeline.CanRemove = _ => _timeline.Times.Count > 1; // the last one stays: the switch is how the sound is turned off
-        ApplyCompact(); // one card in both styles
+        ArrangePage();
 
         DataContextChanged += (_, e) =>
         {
@@ -98,6 +98,61 @@ public partial class FatalSettingsView : UserControl
             }
         };
         Refresh();
+    }
+
+    // Laid out as the Skill Notifier's page: headed rows with the preview centred beside them, and
+    // the sound's box to the left of its name.
+    private void ArrangePage()
+    {
+        var page = (FrameworkElement)Content;
+        page.MaxWidth = 760;
+        ((TextBlock)TitleRow.Children[2]).FontSize = 16;
+
+        var stage = (Border)Preview.Parent;
+        var icon = (Panel)IconCard.Child;
+        var digitStyle = (Panel)DigitStyleBox.Parent;
+        var digitSize = (Panel)DigitSize.Parent;
+        var choices = (Panel)ModeChoices.Parent;
+        ((Panel)stage.Parent).Children.Remove(stage);
+        choices.Children.Remove(ModeChoices);
+        digitStyle.Children.Remove(DigitStyleBox);
+        digitSize.Children.Remove(DigitSize);
+        digitSize.Children.Remove(ResetDigitsButton);
+        ((Panel)DigitColorHost.Parent).Children.Remove(DigitColorHost);
+        icon.Children.Clear();
+
+        var size = new DockPanel();
+        ResetDigitsButton.Margin = new Thickness(0, 0, 8, 0);
+        size.Children.Add(ResetDigitsButton); // left of the slider, so the number ends where the other controls do
+        size.Children.Add(new SliderBox(DigitSize));
+        var sizeRow = new SettingRow("Digit size", size);
+        size.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var rows = new StackPanel
+        {
+            Children =
+            {
+                new SettingHeading("Icon"),
+                new SettingRow("Show", ModeChoices),
+                new SettingRow("Digit style", DigitStyleBox),
+                sizeRow,
+                new SettingRow { Control = DigitColorHost },
+            },
+        };
+        var columns = new Grid();
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        columns.Children.Add(rows);
+        stage.HorizontalAlignment = HorizontalAlignment.Center;
+        stage.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(stage, 2);
+        columns.Children.Add(stage);
+        icon.Children.Add(columns);
+
+        var line = (Panel)SoundSwitch.Parent;
+        SoundSwitch.Margin = new Thickness(0, 0, 6, 0);
+        line.Children.RemoveAt(1);
+        line.Children.Add(new SettingHeading("Sound") { BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center });
     }
 
     private FatalSettings? Settings => DataContext as FatalSettings;
@@ -170,20 +225,11 @@ public partial class FatalSettingsView : UserControl
         _timeline.SetTimes(times);
     }
 
-    /// <summary>Adds "at 0" if it is missing, else the first free time from 5 s before upwards.</summary>
-    private void AddTime()
+    private void AddTime(int seconds)
     {
-        if (Settings is not { } settings)
-        {
-            return;
-        }
-        var times = Times(settings);
-        var free = new[] { 0 }.Concat(Enumerable.Range(5, FatalSettings.MaxLeadSeconds - 4)).Concat(Enumerable.Range(1, 4))
-            .Where(s => !times.Contains(s)).Cast<int?>().FirstOrDefault();
-        if (free is { } seconds)
+        if (Settings is { } settings)
         {
             SetTime(settings, seconds, true);
-            _timeline.Select(seconds);
         }
     }
 

@@ -372,7 +372,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         if (_scrubber is { } scrubber)
         {
             scrubber.Step(delta);
-            ScrubSlider.Value = scrubber.Index; // raises ValueChanged
+            ScrubFrame.Value = scrubber.Index; // raises ValueChanged
         }
     }
 
@@ -382,7 +382,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             return;
         }
-        scrubber.Seek((int)ScrubSlider.Value);
+        scrubber.Seek((int)ScrubFrame.Value);
         ApplyScrub();
     }
 
@@ -1170,8 +1170,8 @@ internal sealed partial class CalibrationWizardWindow : Window
         if (scrubbing && _scrubber is { } scrubber)
         {
             _refreshing = true;
-            ScrubSlider.Maximum = Math.Max(0, scrubber.Clip.Count - 1);
-            ScrubSlider.Value = scrubber.Index;
+            ScrubFrame.Maximum = Math.Max(0, scrubber.Clip.Count - 1);
+            ScrubFrame.Value = scrubber.Index;
             _refreshing = false;
             ScrubLabel.Text = scrubber.Label;
             StepLeftButton.IsEnabled = scrubber.CanStepBack;

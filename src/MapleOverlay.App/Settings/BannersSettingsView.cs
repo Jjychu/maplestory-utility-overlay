@@ -5,7 +5,7 @@ namespace MapleOverlay.App.Settings;
 
 /// <summary>
 /// The "Banners" page under App: one card per banner source (Skill notifier, Summons, Burst and Mini burst) with its own position, time and how
-/// its banners combine, and their Test and Reset buttons. Both styles list the sources on the left and show the picked one's card on the right.
+/// its banners combine, and their Test and Reset buttons. The sources are listed across the top, with the picked one's card below.
 /// </summary>
 internal sealed class BannersSettingsView : StackPanel
 {
@@ -28,9 +28,13 @@ internal sealed class BannersSettingsView : StackPanel
             _rows = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
             _host = new ContentControl { Focusable = false, VerticalAlignment = VerticalAlignment.Top };
             var columns = new Grid { Margin = new Thickness(0, 10, 0, 0) };
-            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
-            columns.ColumnDefinitions.Add(new ColumnDefinition());
-            Grid.SetColumn(_host, 1);
+            // The sources across the top, as the Skill Notifier's icons, and the picked one's card below.
+            MaxWidth = 760;
+            _rows.Orientation = Orientation.Horizontal;
+            _rows.Margin = new Thickness(0, 0, 0, 8);
+            columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            columns.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(_host, 1);
             columns.Children.Add(_rows);
             columns.Children.Add(_host);
             Children.Add(columns);
@@ -60,7 +64,7 @@ internal sealed class BannersSettingsView : StackPanel
                 Padding = new Thickness(10, 6, 8, 6),
                 Margin = new Thickness(0, 1, 0, 1),
                 HorizontalContentAlignment = HorizontalAlignment.Left,
-                BorderThickness = new Thickness(2, 0, 0, 0),
+                BorderThickness = new Thickness(0, 0, 0, 2),
             };
             row.SetResourceReference(FrameworkElement.StyleProperty, "Plain");
             row.SetResourceReference(Control.BackgroundProperty, i == index ? "Theme.Hover" : "Theme.Bg");

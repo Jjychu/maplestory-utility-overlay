@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
-using MapleOverlay.App.Theme;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Core.Alerts;
 using Button = System.Windows.Controls.Button;
 using Binding = System.Windows.Data.Binding;
@@ -69,7 +69,9 @@ internal sealed class SoundOptionsView : DockPanel
         SetDock(play, Dock.Right);
         Children.Add(play);
 
-        var volume = VolumeButton();
+        // A slider beside the volume's number.
+        var box = VolumeBox();
+        FrameworkElement volume = new SliderBox(box) { Width = 160, Margin = new Thickness(8, 0, 0, 0) };
         SetDock(volume, Dock.Right);
         Children.Add(volume);
 
@@ -116,7 +118,7 @@ internal sealed class SoundOptionsView : DockPanel
         var caption = new DockPanel { Width = 92, Background = Brushes.Transparent };
         if (choice is ISwitchedSoundChoice switched)
         {
-            var box = new System.Windows.Controls.CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            var box = new System.Windows.Controls.CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
             box.SetResourceReference(StyleProperty, "FillBox");
             box.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(ISwitchedSoundChoice.On)) { Mode = BindingMode.TwoWay });
             SetDock(box, Dock.Left);
@@ -127,8 +129,8 @@ internal sealed class SoundOptionsView : DockPanel
         return caption;
     }
 
-    /// <summary>A speaker and the percentage; clicking opens the slider under it.</summary>
-    private FrameworkElement VolumeButton()
+    /// <summary>A speaker and the percentage, in a number box.</summary>
+    private NumberBox VolumeBox()
     {
         var speaker = new System.Windows.Shapes.Path
         {
@@ -138,44 +140,21 @@ internal sealed class SoundOptionsView : DockPanel
             VerticalAlignment = VerticalAlignment.Center,
         };
         speaker.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Theme.Text");
-        var percent = new TextBlock { MinWidth = 32, TextAlignment = TextAlignment.Right };
-        percent.SetBinding(TextBlock.TextProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { StringFormat = "P0" });
-        var button = new ToggleButton
-        {
-            Content = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { speaker, percent } },
-            ToolTip = "Volume",
-            Margin = new Thickness(4, 0, 0, 0),
-            Padding = new Thickness(7, 2, 7, 3),
-        };
-        button.SetResourceReference(StyleProperty, "VolumeButton");
-
-        var slider = new Slider
+        var volume = new NumberBox
         {
             Minimum = 0,
             Maximum = 1,
-            Width = 160,
-            TickFrequency = 0.01,
-            IsSnapToTickEnabled = true,
             SmallChange = 0.01,
-            VerticalAlignment = VerticalAlignment.Center,
+            DisplayScale = 100,
+            Unit = "%",
+            Icon = speaker,
+            Label = "Volume",
+            ToolTip = "Volume",
+            Margin = new Thickness(4, 0, 0, 0),
         };
-        slider.SetBinding(RangeBase.ValueProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { Mode = BindingMode.TwoWay, Source = _choice });
-        var box = new Border { Child = slider, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
-        box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
-        box.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
-        var popup = new Popup
-        {
-            PlacementTarget = button,
-            Placement = PlacementMode.Bottom,
-            StaysOpen = false,
-            AllowsTransparency = true,
-            Child = box,
-        };
-        popup.SetBinding(Popup.IsOpenProperty, new Binding(nameof(ToggleButton.IsChecked)) { Source = button, Mode = BindingMode.TwoWay });
-        // Else the click that closes the popup from the button opens it again.
-        popup.Opened += (_, _) => button.IsHitTestVisible = false;
-        popup.Closed += (_, _) => button.IsHitTestVisible = true;
-        return new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { button, popup } };
+        System.Windows.Automation.AutomationProperties.SetName(volume, "Volume");
+        volume.SetBinding(RangeBase.ValueProperty, new Binding(nameof(ISoundChoice.SoundVolume)) { Mode = BindingMode.TwoWay, Source = _choice });
+        return volume;
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
@@ -260,20 +239,20 @@ internal sealed class ColorOptionsView : DockPanel
 {
     private readonly IGlowColorChoice _choice;
     private readonly IRecentColors _recent;
-    private readonly WrapPanel _swatches = new();
+    private readonly RightWrapPanel _swatches = new();
     private readonly List<Button> _recentSwatches = [];
     private int _presetCount;
     private readonly Border _current;
 
     public ColorOptionsView(
-        IGlowColorChoice choice, IRecentColors recent, double labelWidth = 64, IReadOnlyList<string>? presets = null)
+        IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null)
     {
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
         _recent = recent ?? throw new ArgumentNullException(nameof(recent));
         Margin = new Thickness(0, 0, 0, 4);
 
         // The label is apart from the swatches, so what wraps stays under them.
-        var caption = new TextBlock { Text = "Colour", Width = labelWidth, VerticalAlignment = VerticalAlignment.Center };
+        var caption = new TextBlock { Text = "Colour", Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         SetDock(caption, Dock.Left);
         Children.Add(caption);
         var swatches = _swatches;

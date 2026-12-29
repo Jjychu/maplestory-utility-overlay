@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
@@ -49,10 +50,14 @@ public partial class SummonSettingsView : UserControl
         _alerts = alerts;
         _actions = actions ?? NoAppActions.Instance;
         InitializeComponent();
-        if (_actions.CompactLayout)
+        ArrangePage();
+        DetailHost.SizeChanged += (_, e) =>
         {
-            ApplyCompactPage();
-        }
+            if (DetailHost.MinHeight > 0 && e.NewSize.Height > DetailHost.MinHeight)
+            {
+                DetailHost.MinHeight = e.NewSize.Height;
+            }
+        };
         DataContext = settings;
         RememberForUndo();
 
@@ -136,6 +141,10 @@ public partial class SummonSettingsView : UserControl
         else
         {
             ShowUndo();
+            if (ReferenceEquals(sender, _selected) && DetailHost.Content is not null)
+            {
+                ShowWarnings(); // the timeline shows the switches and the countdown
+            }
         }
     }
 
@@ -176,13 +185,10 @@ public partial class SummonSettingsView : UserControl
             var built = (FrameworkElement)((DataTemplate)Resources["SummonDetail"]).LoadContent();
             RadioGroups.Scope(built, ++_detailBuilt);
             built.DataContext = _selected;
-            if (_actions.CompactLayout)
-            {
-                ApplyCompactDetail(built);
-            }
             DetailHost.Content = built;
             Part<RadioButton>(_tab + "Tab").IsChecked = true;
             ShowTab();
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepPageHeight(built));
         }
         if (_selected is not null)
         {
@@ -194,13 +200,38 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    // Hidden, not collapsed: the box stays as tall as the tallest section, so switching doesn't move things.
+    // Collapsed: the buttons follow the open tab's last row.
     private void ShowTab()
     {
         foreach (var name in new[] { "Alerts", "Glow", "Border" })
         {
-            Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
+            Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
         }
+    }
+
+    /// <summary>
+    /// Keeps the page as tall as it is with the summon's tallest tab, as on the Skill Notifier: the card and its buttons
+    /// fit the open tab, and the spare room is left under them, so switching tabs doesn't move the scroll position.
+    /// </summary>
+    private void KeepPageHeight(FrameworkElement card)
+    {
+        if (DetailHost.Content != card)
+        {
+            return;
+        }
+        DetailHost.MinHeight = 0;
+        var tallest = 0.0;
+        var open = _tab;
+        foreach (var name in new[] { "Alerts", "Glow", "Border" })
+        {
+            _tab = name;
+            ShowTab();
+            DetailHost.UpdateLayout();
+            tallest = Math.Max(tallest, DetailHost.DesiredSize.Height);
+        }
+        _tab = open;
+        ShowTab();
+        DetailHost.MinHeight = tallest;
     }
 
     private void OnAlertTabChecked(object sender, RoutedEventArgs e)
@@ -236,38 +267,31 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
+    /// <summary>One summon in the list: its icon.</summary>
     private Button Row(Summon summon)
     {
         var picture = new Image();
         picture.SetBinding(Image.SourceProperty, new Binding(nameof(Summon.Icon)) { Source = summon, Converter = new IconImageConverter() });
-        var frame = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 7, 0), Child = picture };
-        frame.SetResourceReference(Border.BackgroundProperty, "Theme.Bg");
-
-        var name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        name.SetBinding(TextBlock.TextProperty, new Binding(nameof(Summon.Name)) { Source = summon });
-        var status = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap };
-        status.SetBinding(TextBlock.TextProperty, new Binding(nameof(Summon.Status)) { Source = summon });
-        var style = new Style(typeof(TextBlock));
-        style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("Theme.Muted")));
-        var missing = new DataTrigger { Binding = new Binding(nameof(Summon.IsMissing)) { Source = summon }, Value = true };
-        missing.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("Theme.Warn")));
-        style.Triggers.Add(missing);
-        status.Style = style;
-
-        DockPanel.SetDock(frame, Dock.Left);
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, status } };
-        if (_actions.CompactLayout)
+        var frame = new Border
         {
-            return CompactRow(summon, frame);
-        }
+            Width = IconSize - 6, Height = IconSize - 6, CornerRadius = new CornerRadius(4), Child = picture,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        frame.SetResourceReference(Border.BackgroundProperty, "Theme.Bg");
         var row = new Button
         {
-            Style = (Style)Resources["SummonRow"],
             Tag = summon,
-            Content = new DockPanel { Children = { frame, text } },
+            Content = frame,
+            Width = IconSize,
+            Height = IconSize,
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 0, 4, 0),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
         };
-        row.SetResourceReference(Control.BackgroundProperty, "Theme.Card");
-        row.SetResourceReference(Control.ForegroundProperty, "Theme.Text");
+        row.SetResourceReference(StyleProperty, "Plain");
+        row.SetResourceReference(BackgroundProperty, "Theme.Bg");
+        row.SetBinding(ToolTipProperty, new Binding(nameof(Summon.Name)) { Source = summon });
         row.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(Summon.Name)) { Source = summon });
         row.Click += (_, _) => Select(summon);
         return row;
@@ -283,30 +307,28 @@ public partial class SummonSettingsView : UserControl
     private static int IndexOf(Summon summon, int seconds) =>
         Enumerable.Range(0, summon.ExtraWarnings.Count + 1).First(i => SecondsOf(summon, i) == seconds);
 
-    private TimelineEditor WarningTimeline()
+    private AlertTimeline WarningTimeline()
     {
         var host = Part<StackPanel>("WarningTags");
         if (host.Children.Count > 0)
         {
-            return (TimelineEditor)host.Children[0];
+            return (AlertTimeline)host.Children[0];
         }
-        var timeline = new TimelineEditor(-30, 30, Time, "30 s before it runs out", "30 s after")
+        var timeline = new AlertTimeline(Summon.MinWarnSeconds, Summon.MaxWarnSeconds, "30 s before it runs out", "30 s after");
+        timeline.AddRequested += seconds =>
         {
-            ToolTip = "Left: before it runs out. Right: after it ran out, if you haven't recast.",
-        };
-        timeline.AddRequested += () =>
-        {
-            if (_selected is { } summon)
+            if (_selected is { CanAddWarning: true } summon)
             {
                 summon.AddWarning();
+                summon.ExtraWarnings[^1].Seconds = seconds;
                 ShowWarnings();
-                timeline.Select(SecondsOf(summon, summon.ExtraWarnings.Count));
             }
         };
         timeline.RemoveRequested += seconds =>
         {
             if (_selected is { } summon)
             {
+                (summon.BannerOff, summon.SoundOff) = ([.. summon.BannerOff.Where(t => t != seconds)], [.. summon.SoundOff.Where(t => t != seconds)]);
                 RemoveWarning(IndexOf(summon, seconds));
             }
         };
@@ -317,6 +339,7 @@ public partial class SummonSettingsView : UserControl
                 return;
             }
             var index = IndexOf(summon, from);
+            (summon.BannerOff, summon.SoundOff) = ([.. summon.BannerOff.Select(t => t == from ? to : t)], [.. summon.SoundOff.Select(t => t == from ? to : t)]);
             if (index == 0)
             {
                 summon.WarnSeconds = to;
@@ -324,6 +347,22 @@ public partial class SummonSettingsView : UserControl
             else
             {
                 summon.ExtraWarnings[index - 1].Seconds = to;
+            }
+        };
+        timeline.BannerToggled += seconds =>
+        {
+            if (_selected is { } summon)
+            {
+                summon.BannerOff = summon.BannerOff.Contains(seconds) ? [.. summon.BannerOff.Where(t => t != seconds)] : [.. summon.BannerOff, seconds];
+                ShowWarnings();
+            }
+        };
+        timeline.SoundToggled += seconds =>
+        {
+            if (_selected is { } summon)
+            {
+                summon.SoundOff = summon.SoundOff.Contains(seconds) ? [.. summon.SoundOff.Where(t => t != seconds)] : [.. summon.SoundOff, seconds];
+                ShowWarnings();
             }
         };
         timeline.CanRemove = _ => _selected is { } summon && summon.ExtraWarnings.Count > 0;
@@ -341,6 +380,12 @@ public partial class SummonSettingsView : UserControl
             timeline.Select(null);
         }
         timeline.CanAdd = summon.CanAddWarning;
+        timeline.BannerOn = t => !summon.BannerOff.Contains(t);
+        timeline.SoundOn = t => !summon.SoundOff.Contains(t);
+        timeline.BannerEnabled = summon.ShowBanner;
+        timeline.SoundEnabled = summon.PlaySound;
+        timeline.Countdown = summon.ShowBanner || summon.TickSound ? summon.CountdownSeconds : 0;
+        timeline.CountdownSound = summon.TickSound;
         timeline.SetTimes(Enumerable.Range(0, summon.ExtraWarnings.Count + 1).Select(i => SecondsOf(summon, i)));
     }
 
@@ -619,11 +664,11 @@ public partial class SummonSettingsView : UserControl
     {
         if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
         {
-            host.Content = _alerts?.CreateSoundOptions(summon.TickSoundOptions, "Tick");
+            host.Content = _alerts?.CreateSoundOptions(summon.TickSoundOptions, "Countdown");
         }
     }
 
-    private void OnAlertColumnsSized(object sender, SizeChangedEventArgs e) => MapleOverlay.Features.Common.AlertColumns.Size(sender, e);
+    private void OnBannerDefaultsClick(object sender, RoutedEventArgs e) => _actions.OpenSettingsPage(AppPages.Banners);
 
     private void OnAlertsSwitchClick(object sender, RoutedEventArgs e)
     {

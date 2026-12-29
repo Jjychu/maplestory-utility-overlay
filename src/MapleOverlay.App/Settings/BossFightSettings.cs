@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Vision.BossBar;
 
@@ -46,22 +47,18 @@ internal sealed class BossFightSettingsView : StackPanel
     {
         ArgumentNullException.ThrowIfNull(settings);
         var seconds = settings.Get<BossFightSettings>().EndAfter.TotalSeconds;
-        EndAfter = new Slider
+        EndAfter = new NumberBox
         {
             Minimum = BossFightTracker.MinEndAfter.TotalSeconds,
             Maximum = BossFightTracker.MaxEndAfter.TotalSeconds,
             SmallChange = 1,
-            LargeChange = 5,
-            TickFrequency = 1,
-            IsSnapToTickEnabled = true,
             Value = seconds,
-            VerticalAlignment = VerticalAlignment.Center,
+            Unit = " s",
+            Label = "Fight ends after",
         };
-        var value = new TextBlock { MinWidth = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        value.Text = Seconds(seconds);
+        System.Windows.Automation.AutomationProperties.SetName(EndAfter, "Fight ends after");
         EndAfter.ValueChanged += (_, e) =>
         {
-            value.Text = Seconds(e.NewValue);
             var saved = settings.Get<BossFightSettings>();
             saved.EndAfterSeconds = (int)e.NewValue;
             settings.Set(saved);
@@ -69,11 +66,9 @@ internal sealed class BossFightSettingsView : StackPanel
         };
         var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
         var label = new TextBlock { Text = "Fight ends after", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-        DockPanel.SetDock(label, Dock.Left);
-        DockPanel.SetDock(value, Dock.Right);
-        row.Children.Add(label);
-        row.Children.Add(value);
+        DockPanel.SetDock(EndAfter, Dock.Right);
         row.Children.Add(EndAfter);
+        row.Children.Add(label);
         row.ToolTip = ToolTipText;
         Children.Add(row);
     }
@@ -82,7 +77,5 @@ internal sealed class BossFightSettingsView : StackPanel
         "How long the boss HP bar must be gone, while the game's UI shows, before the fight counts as over. "
         + "Longer rides out a slow phase change; shorter ends the fight sooner after the boss dies.";
 
-    internal Slider EndAfter { get; }
-
-    private static string Seconds(double seconds) => string.Create(CultureInfo.InvariantCulture, $"{seconds:0} s");
+    internal NumberBox EndAfter { get; }
 }

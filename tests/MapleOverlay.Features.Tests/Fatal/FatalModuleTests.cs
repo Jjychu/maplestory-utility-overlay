@@ -541,9 +541,9 @@ public class FatalModuleTests
             _settings.PlaySound = true;
             _settings.PlaySoundAtZero = true;
             var view = Assert.IsType<FatalSettingsView>(_module.CreateSettingsView());
-            var timeline = (TimelineEditor)((System.Windows.Controls.StackPanel)view.FindName("TimeHost")).Children[0];
+            var timeline = (AlertTimeline)((System.Windows.Controls.StackPanel)view.FindName("TimeHost")).Children[0];
 
-            Click(timeline, "+ Time");
+            timeline.Add(5); // a double click on the line
             Assert.Equal([5], _settings.LeadAlertSeconds);
             Assert.Equal(5, timeline.Selected);
 
@@ -553,13 +553,9 @@ public class FatalModuleTests
             Assert.Equal([7], _settings.LeadAlertSeconds);
             Assert.Equal(7, timeline.Selected);
             Assert.True(_settings.PlaySoundAtZero);
-            Assert.False(timeline.Move(7, 0)); // the time at 0 is already there: tags never merge
+            Assert.False(timeline.Move(7, 0)); // the time at 0 is already there: two never merge
         });
     }
-
-    private static void Click(TimelineEditor timeline, string text) =>
-        timeline.Children.OfType<System.Windows.Controls.StackPanel>().Single().Children.OfType<System.Windows.Controls.Button>()
-            .Single(b => Equals(b.Content, text)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     [Fact]
     public void Default_constructor_starts_and_stops()

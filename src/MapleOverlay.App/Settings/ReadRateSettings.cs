@@ -101,7 +101,7 @@ internal sealed class ReadRateSettingsView : StackPanel
         {
             var slider = new Slider
             {
-                Minimum = min, Maximum = max, SmallChange = step, LargeChange = step * 5, TickFrequency = step,
+                Minimum = min, Maximum = max, SmallChange = step, LargeChange = step, TickFrequency = step,
                 IsSnapToTickEnabled = true, Value = value, VerticalAlignment = VerticalAlignment.Center,
                 IsDirectionReversed = shortestOnRight,
             };

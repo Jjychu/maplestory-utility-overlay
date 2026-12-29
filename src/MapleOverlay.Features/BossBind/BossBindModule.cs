@@ -128,7 +128,7 @@ public sealed class BossBindModule : IFeatureModule
     public object? CreateSettingsView() => new BossBindSettingsView(_context, Settings, Test) { DataContext = Settings };
 
     /// <summary>Plays the alerts that are switched on, as the end of a bind would.</summary>
-    public void Test() => Alert("Boss bind ending in 3s");
+    public void Test() => Alert("Boss bind ending in 3s", time: -1); // no time of its own, so none of the per-time switches
 
     private void Reset()
     {
@@ -178,7 +178,7 @@ public sealed class BossBindModule : IFeatureModule
         Reset();
         if (alertEnd && Settings.AlertAtEnd)
         {
-            Alert("Boss bind ended");
+            Alert("Boss bind ended", 0);
         }
     }
 
@@ -199,11 +199,11 @@ public sealed class BossBindModule : IFeatureModule
         {
             // Several at once (a late first read) are one alert, for the nearest.
             // Inside the countdown the banner shows each second itself, so a warning's banner would be shown twice.
-            Alert($"Boss bind ending in {due.Min()}s", banner: !InCountdown(due.Min()));
+            Alert($"Boss bind ending in {due.Min()}s", due.Min(), banner: !InCountdown(due.Min()));
         }
         if (left <= -TimeSpan.FromMilliseconds(Settings.EndDelayMilliseconds) && _fired.Add(0) && Settings.AlertAtEnd)
         {
-            Alert("Boss bind ended");
+            Alert("Boss bind ended", 0);
         }
     }
 
@@ -231,13 +231,14 @@ public sealed class BossBindModule : IFeatureModule
         }
     }
 
-    private void Alert(string text, bool banner = true)
+    // time is the warning's own (0: the end), whose banner and sound can each be off.
+    private void Alert(string text, int time, bool banner = true)
     {
         if (_context?.Alerts is not { } alerts)
         {
             return;
         }
-        if (banner && Settings.ShowBanner)
+        if (banner && Settings.ShowBanner && !Settings.BannerOffTimes.Contains(time))
         {
             alerts.BossBindBanner.Show(text, _context.TemplateImages.Get(IconId), ModuleId);
         }
@@ -245,7 +246,7 @@ public sealed class BossBindModule : IFeatureModule
         {
             ScreenGlowLimits.Flash(alerts.Flash, Settings);
         }
-        if (Settings.PlaySound)
+        if (Settings.PlaySound && !Settings.SoundOffTimes.Contains(time))
         {
             alerts.Sound.Play(Settings.SoundPath, Settings.SoundVolume);
         }

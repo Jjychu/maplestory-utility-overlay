@@ -93,7 +93,7 @@ public partial class App : Application
         // Before any window is made.
         var appearance = Settings.Global(AppearanceSettings.SectionKey).Get<AppearanceSettings>();
         AppTheme.Apply(
-            AppTheme.Parse(appearance.Theme), appearance.AccentColor, AppTheme.ParseStyle(appearance.Style), appearance.BorderlessPages);
+            AppTheme.Parse(appearance.Theme), appearance.AccentColor, appearance.BorderlessPages);
 
         // Before anything starts, so the copy that is about to quit never captures or takes the hotkey.
         _elevation = new Win32Elevation();
@@ -264,8 +264,6 @@ public partial class App : Application
     {
         public void OpenSettingsPage(string title) => openPage(title);
 
-        public bool CompactLayout => AppTheme.IsCompact;
-
         public void Calibrate(string stepId, bool redraw) => calibrateAt(stepId, redraw);
 
         public bool Confirm(string title, string question, string action) =>
@@ -416,7 +414,7 @@ public partial class App : Application
         var home = new HomeView(HomeState, new HomeActions(
             ShowCalibration, ShowBarSetup, StartEditLayout,
             () => ShowSettings(GeneralSettingsView.Title),
-            () => characterDetect.Automatic.IsChecked = characterDetect.Automatic.IsChecked != true), AppTheme.IsCompact);
+            () => characterDetect.Automatic.IsChecked = characterDetect.Automatic.IsChecked != true));
         var features = SettingsPage.FromModules(FeatureOrder().Sort(_modules!.Modules, m => m.Id)).Select((page, i) => page with
         {
             Group = i == 0 ? "Features" : null,
@@ -429,7 +427,7 @@ public partial class App : Application
             {
                 _pipeline!.SetRates(s);
                 _nameWatcher.Every = TimeSpan.FromSeconds(s.NameCheck);
-            }), AppTheme.IsCompact))
+            })))
         {
             Switch = new PageSwitch(() => _pipeline!.Controller.IsEnabled, on => _pipeline!.Controller.SetEnabled(on)),
         };
@@ -463,8 +461,7 @@ public partial class App : Application
                 () => SaveDebugScreenshot(null),
                 OpenSettingsFolder),
             new AppearanceSettingsView(Settings.Global(AppearanceSettings.SectionKey), ReopenSettings),
-            characterDetect,
-            AppTheme.IsCompact);
+            characterDetect);
     }
 
     private BossFightsPageView BossFightsPage() => new(new BossFightSettingsView(

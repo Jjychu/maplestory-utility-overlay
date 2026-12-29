@@ -36,12 +36,9 @@ internal sealed class HomeView : StackPanel
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private string? _drawn;
     private bool _expanded;
-    private readonly bool _compact;
 
-    /// <param name="compact">Plain rows with a thin rule between them instead of cards.</param>
-    public HomeView(Func<HomeState> state, HomeActions actions, bool compact = false)
+    public HomeView(Func<HomeState> state, HomeActions actions)
     {
-        _compact = compact;
         _state = state ?? throw new ArgumentNullException(nameof(state));
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));
         _timer.Tick += (_, _) => Refresh();
@@ -127,7 +124,7 @@ internal sealed class HomeView : StackPanel
         return Wrap(new StackPanel { Children = { line, details } });
     }
 
-    private Border Wrap(UIElement content) => _compact ? SettingsUi.PlainRow(content) : SettingsUi.Box(content);
+    private static Border Wrap(UIElement content) => SettingsUi.PlainRow(content);
 
     private static DockPanel Line(string name, string value, bool warning, FrameworkElement? control)
     {

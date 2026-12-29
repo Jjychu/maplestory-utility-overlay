@@ -627,6 +627,7 @@ public class SummonTimersModuleTests
         Assert.Equal(12, Load<Summon>("""{ "glowTimed": false, "glowLimitSeconds": 12, "glowSeconds": 30 }""").GlowSeconds);
         Assert.Equal(30, Load<Summon>("""{ "glowTimed": true, "glowLimitSeconds": 12, "glowSeconds": 30 }""").GlowSeconds);
         Assert.Equal(Summon.DefaultGlowSeconds, Load<Summon>("{}").GlowSeconds);
+        Assert.Equal(7.3, new Summon { GlowSeconds = 7.3000000001 }.GlowSeconds);
         var saved = System.Text.Json.JsonSerializer.Serialize(Load<Summon>("""{ "glowLimitSeconds": 12 }"""), SettingsJson.Options);
         Assert.DoesNotContain("glowLimitSeconds", saved, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("glowTimed", saved, StringComparison.OrdinalIgnoreCase);
@@ -875,7 +876,7 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
-    public void Warning_times_are_tags_on_one_timeline_that_can_be_added_and_removed_and_the_last_one_stays()
+    public void Warning_times_are_dots_on_one_timeline_that_can_be_added_and_removed_and_the_last_one_stays()
     {
         OnSta(() =>
         {
@@ -889,7 +890,7 @@ public class SummonTimersModuleTests
             Assert.Equal([10, -5], timeline.Times);
 
             timeline.Select(10);
-            ClickButton(timeline, "Delete");
+            timeline.Remove(10);
 
             Assert.Equal(-5, janus.WarnSeconds); // the extra one took its place
             Assert.Empty(janus.ExtraWarnings);
@@ -943,17 +944,12 @@ public class SummonTimersModuleTests
         });
     }
 
-    private static TimelineEditor Timeline(SummonSettingsView view)
+    private static AlertTimeline Timeline(SummonSettingsView view)
     {
         var host = (ContentControl)view.FindName("DetailHost");
         var tags = (StackPanel)LogicalTreeHelper.FindLogicalNode((DependencyObject)host.Content, "WarningTags");
-        return (TimelineEditor)tags.Children[0];
+        return (AlertTimeline)tags.Children[0];
     }
-
-    private static void ClickButton(TimelineEditor timeline, string text) =>
-        Click(timeline.Children.OfType<StackPanel>().Single().Children.OfType<Button>().Single(b => Equals(b.Content, text)));
-
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     private static void OnSta(Action test)
     {

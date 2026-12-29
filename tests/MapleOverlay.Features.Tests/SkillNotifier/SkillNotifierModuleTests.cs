@@ -627,7 +627,7 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void The_pencil_opens_the_name_for_editing()
+    public void Rename_opens_the_name_for_editing()
     {
         RunOnSta(() =>
         {
@@ -637,11 +637,11 @@ public class SkillNotifierModuleTests
             view.Measure(new Size(600, 2000));
             view.Arrange(new Rect(0, 0, 600, 2000));
             view.UpdateLayout();
-            var pencil = Descendants(view).OfType<Button>().Single(b => Equals(b.ToolTip, "Rename"));
+            var rename = Descendants(view).OfType<Button>().Single(b => b.Name == "RenameButton");
             var box = Descendants(view).OfType<TextBox>().Single(b => b.Name == "NameBox");
             Assert.Equal(Visibility.Collapsed, box.Visibility);
 
-            pencil.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            rename.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             Assert.Equal(Visibility.Visible, box.Visibility);
         });

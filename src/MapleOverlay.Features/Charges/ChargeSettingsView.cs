@@ -8,8 +8,7 @@ using MapleOverlay.Features.Common;
 namespace MapleOverlay.Features.Charges;
 
 /// <summary>
-/// The Charge Tracker page, laid out as the Summon Notifier's: the tracked skills on the left (a slim column of icons in
-/// the Compact style) and the selected one's settings on the right. The look of the counts is on
+/// The Charge Tracker page, laid out as the Summon Notifier's: the tracked skills on the left (a slim column of icons and the selected one's settings on the right. The look of the counts is on
 /// a page of its own behind a button under the title, as Skill Notifier's Defaults is, so a long list can't push it away.
 /// </summary>
 public sealed class ChargeSettingsView : UserControl
@@ -18,11 +17,11 @@ public sealed class ChargeSettingsView : UserControl
 
     private readonly ChargeTrackerModule _module;
     private readonly IModuleContext? _context;
-    private const double BoxHeight = 340;
 
     private readonly StackPanel _list = new();
     private readonly Grid _detail = new();
     private UIElement _box = new Border();
+    private UIElement? _editor; // the settings card, under the icons
     private ChargeSkill? _selected;
     private string _tab = "Alerts";
     private readonly TextBlock _character = Muted("");
@@ -100,6 +99,7 @@ public sealed class ChargeSettingsView : UserControl
     private UIElement Build()
     {
         var page = new StackPanel { Margin = new Thickness(4) };
+        page.MaxWidth = 760; // wider, and a row's label and control drift too far apart
 
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var editLayout = new Button
@@ -116,6 +116,7 @@ public sealed class ChargeSettingsView : UserControl
         header.Children.Add(editLayout);
         var title = new TextBlock { Text = "Charge Tracker", Margin = new Thickness(0) };
         title.SetResourceReference(StyleProperty, "PageTitle");
+        title.FontSize = 16;
         var heading = new StackPanel();
         heading.Children.Add(title);
         heading.Children.Add(_character);
@@ -142,13 +143,15 @@ public sealed class ChargeSettingsView : UserControl
         };
         _add.Children.Add(_addSkill);
         _add.Children.Add(_addBuff);
-        var toolbar = new DockPanel { Margin = new Thickness(0, 8, 0, 10), LastChildFill = false };
+        // The title's line holds the look, and the icons' card the two add buttons.
+        look.Margin = new Thickness(0, 0, 8, 0);
+        look.VerticalAlignment = VerticalAlignment.Center; // as tall as Edit layout, also beside a two-line title
         DockPanel.SetDock(look, Dock.Right);
-        toolbar.Children.Add(look);
-        toolbar.Children.Add(_add);
-        page.Children.Add(toolbar);
+        _box = BuildBox();
+        header.Children.Insert(header.Children.IndexOf(heading), look);
+        header.Margin = new Thickness(0, 0, 0, 6);
         _skills.Children.Add(_empty);
-        _skills.Children.Add(_box = BuildBox());
+        _skills.Children.Add(_box);
         page.Children.Add(_skills);
         BuildLook();
         page.Children.Add(_look);
@@ -197,35 +200,26 @@ public sealed class ChargeSettingsView : UserControl
                 Width = PreviewSize, Height = PreviewSize, Child = new ChargeWidget { DataContext = _preview },
             },
         });
-        var sizeRow = new DockPanel();
         var reset = new Button { Content = "Reset", Margin = new Thickness(8, 0, 0, 0), ToolTip = "Back to the default digit size" };
-        var percent = new TextBlock { Width = 48, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var slider = new Slider
+        var size = new NumberBox
         {
             Minimum = ChargeSharedSettings.MinDigitSizePercent, Maximum = ChargeSharedSettings.MaxDigitSizePercent,
-            TickFrequency = 1, IsSnapToTickEnabled = true, SmallChange = 1, LargeChange = 5,
-            VerticalAlignment = VerticalAlignment.Center,
+            SmallChange = 1, Unit = "%", Label = "Digit size", Value = _module.DigitSizePercent,
         };
-        slider.ValueChanged += (_, _) =>
+        System.Windows.Automation.AutomationProperties.SetName(size, "Digit size");
+        size.ValueChanged += (_, _) =>
         {
-            percent.Text = $"{slider.Value:0}%";
-            if ((int)slider.Value != _module.DigitSizePercent)
+            if ((int)size.Value != _module.DigitSizePercent)
             {
-                _module.DigitSizePercent = (int)slider.Value;
+                _module.DigitSizePercent = (int)size.Value;
             }
-            _preview.DigitSizePercent = (int)slider.Value;
+            _preview.DigitSizePercent = (int)size.Value;
         };
-        slider.Value = _module.DigitSizePercent;
-        percent.Text = $"{slider.Value:0}%";
-        reset.Click += (_, _) => slider.Value = ChargeSharedSettings.DefaultDigitSizePercent;
-        var label = new TextBlock { Text = "Digit size", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(label, Dock.Left);
-        DockPanel.SetDock(reset, Dock.Right);
-        DockPanel.SetDock(percent, Dock.Right);
-        sizeRow.Children.Add(label);
+        reset.Click += (_, _) => size.Value = ChargeSharedSettings.DefaultDigitSizePercent;
+        var sizeRow = new StackPanel { Orientation = Orientation.Horizontal };
+        sizeRow.Children.Add(new TextBlock { Text = "Digit size", Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+        sizeRow.Children.Add(size);
         sizeRow.Children.Add(reset);
-        sizeRow.Children.Add(percent);
-        sizeRow.Children.Add(slider);
         body.Children.Add(sizeRow);
 
         var digitsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
@@ -235,7 +229,6 @@ public sealed class ChargeSettingsView : UserControl
         {
             body.Children.Add(new ContentControl { Content = colors, Focusable = false, Margin = new Thickness(0, 10, 0, 0) });
         }
-
 
         var card = new Border { Child = body };
         card.SetResourceReference(StyleProperty, "Card");
@@ -260,42 +253,20 @@ public sealed class ChargeSettingsView : UserControl
         row.Children.Add(box);
     }
 
-    private bool Compact => _context?.Actions.CompactLayout == true;
-
-    /// <summary>The box holding the list and the selected skill's settings.</summary>
+    /// <summary>The icons in a card across the top and the picked one's settings in a card below, as the Skill Notifier's page.</summary>
     private UIElement BuildBox()
     {
-        var grid = new Grid();
-        var detail = new Border { Child = _detail, VerticalAlignment = VerticalAlignment.Top };
-        if (!Compact)
-        {
-            detail.SetResourceReference(StyleProperty, "Card");
-        }
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = Compact ? GridLength.Auto : new GridLength(160) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var column = new Border { Child = _list, Margin = new Thickness(0, 0, 12, 0) };
-        if (Compact)
-        {
-            detail.VerticalAlignment = VerticalAlignment.Stretch;
-        }
-        Grid.SetColumn(detail, 1);
-        grid.Children.Add(column);
-        grid.Children.Add(detail);
-        if (!Compact)
-        {
-            return grid;
-        }
-        column.BorderThickness = new Thickness(0, 0, 1, 0);
-        column.Padding = new Thickness(0, 0, 4, 0);
-        column.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
-        var box = new Border
-        {
-            Child = grid, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10),
-            MinHeight = BoxHeight,
-        };
-        box.SetResourceReference(Border.BackgroundProperty, "Theme.CardFill");
-        box.SetResourceReference(Border.BorderBrushProperty, "Theme.CardLine");
-        return box;
+        var detail = new Border { Child = _detail };
+        detail.SetResourceReference(StyleProperty, "Card");
+        _list.Orientation = Orientation.Horizontal;
+        _add.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(_add, Dock.Right);
+        var bar = new Border { Child = new DockPanel { Children = { _add, _list } } };
+        bar.SetResourceReference(StyleProperty, "Card");
+        bar.Margin = new Thickness(0, 0, 0, 8);
+        bar.Padding = new Thickness(8, 4, 8, 4);
+        _editor = detail;
+        return new StackPanel { Children = { bar, detail } };
     }
 
     private void Select(ChargeSkill skill)
@@ -316,7 +287,8 @@ public sealed class ChargeSettingsView : UserControl
         }
         _list.Children.Clear();
         _detail.Children.Clear();
-        _box.Visibility = _selected is null ? Visibility.Collapsed : Visibility.Visible;
+        // The icons' card holds the add buttons, so only the settings below it go.
+        (_editor ?? _box).Visibility = _selected is null ? Visibility.Collapsed : Visibility.Visible;
         _empty.Visibility = _selected is null ? Visibility.Visible : Visibility.Collapsed;
         foreach (var skill in _module.Skills)
         {
@@ -341,41 +313,21 @@ public sealed class ChargeSettingsView : UserControl
         Child = new ChargeWidget { DataContext = _module.Model(skill.Id), Visibility = Visibility.Visible },
     };
 
-    /// <summary>One skill in the list: just its icon in the Compact style, else with its name and where it is.</summary>
+    /// <summary>One skill in the list: its icon.</summary>
     private Button Row(ChargeSkill skill)
     {
-        var picture = Picture(skill, Compact ? 30 : 26);
-        var row = new Button { Margin = new Thickness(0, 2, 0, 2), ToolTip = skill.Name, Opacity = skill.Enabled ? 1 : 0.55 };
+        var row = new Button
+        {
+            Width = 36, Height = 36, Padding = new Thickness(0), Margin = new Thickness(0, 2, 4, 2),
+            ToolTip = skill.Name, Opacity = skill.Enabled ? 1 : 0.55, Content = Picture(skill, 30),
+        };
         row.SetResourceReference(StyleProperty, "Plain");
         row.SetResourceReference(ForegroundProperty, "Theme.Text");
-        row.SetResourceReference(BackgroundProperty, Compact ? "Theme.Bg" : "Theme.Card");
+        row.SetResourceReference(BackgroundProperty, "Theme.Bg");
         row.SetResourceReference(BorderBrushProperty, skill == _selected ? "Theme.Accent" : "Theme.Line");
         row.BorderThickness = new Thickness(skill == _selected ? 2 : 1);
         System.Windows.Automation.AutomationProperties.SetName(row, skill.Name);
         row.Click += (_, _) => Select(skill);
-        if (Compact)
-        {
-            row.Width = row.Height = 36;
-            row.Padding = new Thickness(0);
-            row.Content = picture;
-            return row;
-        }
-
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0) };
-        text.Children.Add(new TextBlock { Text = skill.Name, TextTrimming = TextTrimming.CharacterEllipsis });
-        var status = new TextBlock
-        {
-            Text = !skill.IsBuff ? "Quickslot" : Missing(skill) ? "Icon not boxed" : "Buff", FontSize = 11,
-        };
-        status.SetResourceReference(TextBlock.ForegroundProperty, Missing(skill) ? "Theme.Warn" : "Theme.Muted");
-        text.Children.Add(status);
-        DockPanel.SetDock(picture, Dock.Left);
-        var content = new DockPanel();
-        content.Children.Add(picture);
-        content.Children.Add(text);
-        row.Content = content;
-        row.Padding = new Thickness(7, 5, 7, 5);
-        row.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         return row;
     }
 
@@ -387,23 +339,18 @@ public sealed class ChargeSettingsView : UserControl
         picture.Margin = new Thickness(0, 0, 12, 0);
         DockPanel.SetDock(picture, Dock.Left);
         header.Children.Add(picture);
-        var on = new CheckBox { Content = "On", IsChecked = skill.Enabled, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Show this count" };
+        var on = new CheckBox { Content = "On", IsChecked = skill.Enabled, ToolTip = "Show this count" };
         on.SetResourceReference(StyleProperty, "Switch");
         on.Click += (_, _) => _module.SetEnabled(skill, on.IsChecked == true);
-        DockPanel.SetDock(on, Dock.Right);
-        header.Children.Add(on);
+        on.VerticalAlignment = VerticalAlignment.Center;
+        var test = new Button { Content = "Test", ToolTip = "Shows what is switched on, at full strength", Margin = new Thickness(0, 0, 10, 0) };
+        test.Click += (_, _) => _module.Test(skill);
+        var corner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { test, on } };
+        DockPanel.SetDock(corner, Dock.Right);
+        header.Children.Add(corner);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBox { Text = skill.Name, MaxLength = 30, Width = 220, HorizontalAlignment = HorizontalAlignment.Left };
-        name.LostFocus += (_, _) => _module.Rename(skill, name.Text);
-        name.KeyDown += (_, e) =>
-        {
-            if (e.Key == System.Windows.Input.Key.Enter)
-            {
-                _module.Rename(skill, name.Text);
-            }
-        };
-        text.Children.Add(name);
+        text.Children.Add(NameLine(skill));
         var source = Muted(Source(skill));
         if (Missing(skill))
         {
@@ -411,14 +358,6 @@ public sealed class ChargeSettingsView : UserControl
         }
         text.Children.Add(source);
         header.Children.Add(text);
-
-        var boss = new CheckBox
-        {
-            Content = "Only in boss fights", IsChecked = skill.BossFightsOnly, HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 14, 0, 0),
-        };
-        boss.SetResourceReference(StyleProperty, "Switch");
-        boss.Click += (_, _) => _module.SetBossFightsOnly(skill, boss.IsChecked == true);
 
         var change = Action(skill.IsBuff ? "Box its icon" : "Change slot");
         change.Click += async (_, _) =>
@@ -457,7 +396,6 @@ public sealed class ChargeSettingsView : UserControl
 
         var top = new StackPanel();
         top.Children.Add(header);
-        top.Children.Add(boss);
         top.Children.Add(Alerts(skill));
         var detail = new DockPanel { LastChildFill = false };
         DockPanel.SetDock(top, Dock.Top);
@@ -469,80 +407,164 @@ public sealed class ChargeSettingsView : UserControl
         static Button Action(string label) => new() { Content = label, Margin = new Thickness(0, 12, 8, 0) };
     }
 
-    /// <summary>The number that sets things off, then what goes off: banner and sound, and an icon glow.</summary>
+    /// <summary>The name with a pencil beside it; the pencil opens the name for editing, as on the other pages.</summary>
+    private StackPanel NameLine(ChargeSkill skill)
+    {
+        var title = new TextBlock
+        {
+            Text = skill.Name, FontWeight = FontWeights.SemiBold, MaxWidth = 220,
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        };
+        var name = new TextBox { Text = skill.Name, MaxLength = 30, Width = 220, Visibility = Visibility.Collapsed };
+        var pencil = new Button { Content = "✎", ToolTip = "Rename", Margin = new Thickness(6, 0, 0, 0) };
+        pencil.SetResourceReference(StyleProperty, "Plain");
+        System.Windows.Automation.AutomationProperties.SetName(pencil, "Rename");
+        void End()
+        {
+            _module.Rename(skill, name.Text);
+            title.Text = name.Text = skill.Name;
+            title.Visibility = Visibility.Visible;
+            name.Visibility = Visibility.Collapsed;
+        }
+        pencil.Click += (_, _) =>
+        {
+            title.Visibility = Visibility.Collapsed;
+            name.Visibility = Visibility.Visible;
+            name.Focus();
+            name.SelectAll();
+        };
+        name.LostKeyboardFocus += (_, _) => End();
+        name.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                End();
+                e.Handled = true;
+            }
+        };
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { title, name, pencil } };
+    }
+
+    /// <summary>The number that sets things off, then what goes off: banner and sound on one tab, an icon glow on the other.</summary>
     private UIElement Alerts(ChargeSkill skill)
     {
         var alert = skill.Alert;
-        var page = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        var page = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
 
-        var when = new WrapPanel();
-        when.Children.Add(Label("Alert when the count reaches"));
-        when.Children.Add(Number(alert.At, n => alert.At = n));
-        page.Children.Add(when);
+        var boss = new CheckBox { IsChecked = skill.BossFightsOnly };
+        boss.SetResourceReference(StyleProperty, "Switch");
+        System.Windows.Automation.AutomationProperties.SetName(boss, "Only in boss fights");
+        boss.Click += (_, _) => _module.SetBossFightsOnly(skill, boss.IsChecked == true);
 
-        var build = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        var on = Box("Build up", alert.BuildUp, "The glow starts faint and grows stronger as the count gets closer");
-        on.Margin = new Thickness(0, 0, 12, 0);
-        build.Children.Add(on);
-        var range = new StackPanel { Orientation = Orientation.Horizontal, IsEnabled = alert.BuildUp };
-        range.Children.Add(Label("from"));
-        range.Children.Add(Number(alert.From, n => alert.From = n));
-        range.Children.Add(Label("  to full strength at"));
-        range.Children.Add(Number(alert.Peak ?? alert.At, n => alert.Peak = n == alert.At ? null : n));
-        build.Children.Add(range);
-        page.Children.Add(build);
+        var on = new CheckBox { IsChecked = alert.BuildUp, ToolTip = "The glow starts faint and grows stronger as the count gets closer" };
+        on.SetResourceReference(StyleProperty, "Switch");
+        System.Windows.Automation.AutomationProperties.SetName(on, "Build up");
+        var from = new SettingRow("From count", Number(alert.From, n => alert.From = n)) { IsEnabled = alert.BuildUp };
+        var peak = new SettingRow("Full strength at", Number(alert.Peak ?? alert.At, n => alert.Peak = n == alert.At ? null : n)) { IsEnabled = alert.BuildUp };
+        var first = new SettingRow("Opacity at first (%)", Number(alert.FromPercent, n => alert.FromPercent = n)) { IsEnabled = alert.BuildUp };
+        var last = new SettingRow("Opacity at full (%)", Number(alert.ToPercent, n => alert.ToPercent = n));
+        on.Click += (_, _) => from.IsEnabled = peak.IsEnabled = first.IsEnabled = alert.BuildUp = on.IsChecked == true;
 
-        var opacity = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        opacity.Children.Add(Label("Glow opacity (%)"));
-        var start = new StackPanel { Orientation = Orientation.Horizontal, IsEnabled = alert.BuildUp };
-        start.Children.Add(Label("from"));
-        start.Children.Add(Number(alert.FromPercent, n => alert.FromPercent = n));
-        opacity.Children.Add(start);
-        opacity.Children.Add(Label("  to"));
-        opacity.Children.Add(Number(alert.ToPercent, n => alert.ToPercent = n));
-        page.Children.Add(opacity);
-        on.Click += (_, _) => start.IsEnabled = range.IsEnabled = alert.BuildUp = on.IsChecked == true;
-
-        var banner = Box("Banner", alert.Banner, "Show a banner when the number is reached");
-        banner.Click += (_, _) => alert.Banner = banner.IsChecked == true;
-        var sound = Box("Sound", alert.Sound, "Play a sound when the number is reached");
-        var soundOptions = Host(_context?.Alerts?.CreateSoundOptions(alert, "Alert"), alert.Sound);
+        var alertsBox = TabBox("Banner and sound, both on or both off");
+        var glowBox = TabBox("Glow an icon while the count is in range");
+        var banner = LineBox(alert.Banner, "Show a banner when the number is reached", "Banner");
+        var sound = LineBox(alert.Sound, "Play a sound when the number is reached", "Sound");
+        var soundOptions = Host(_context?.Alerts?.CreateSoundOptions(alert, "Alert"), true);
+        void Show()
+        {
+            banner.IsChecked = alert.Banner;
+            sound.IsChecked = soundOptions.IsEnabled = alert.Sound;
+            alertsBox.IsChecked = alert.Banner || alert.Sound;
+            glowBox.IsChecked = alert.Glow;
+        }
+        Show();
+        banner.Click += (_, _) =>
+        {
+            alert.Banner = banner.IsChecked == true;
+            Show();
+        };
         sound.Click += (_, _) =>
         {
             alert.Sound = sound.IsChecked == true;
-            soundOptions.Visibility = alert.Sound ? Visibility.Visible : Visibility.Collapsed;
+            Show();
         };
-        var alerts = new StackPanel { Children = { banner, sound, soundOptions } };
+        alertsBox.Click += (_, _) =>
+        {
+            alert.Banner = alert.Sound = alertsBox.IsChecked == true;
+            Show();
+        };
+        glowBox.Click += (_, _) => alert.Glow = glowBox.IsChecked == true;
+
+        var defaults = new Button
+        {
+            Name = "BannerDefaultsButton", Content = "Banner defaults", HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "Open the Banners page (under App): how banners look and behave",
+        };
+        defaults.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
+        var alerts = new StackPanel
+        {
+            Children =
+            {
+                new SettingRow("Alert when the count reaches", Number(alert.At, n => alert.At = n)) { BorderThickness = new Thickness(0) },
+                new SettingRow("Only in boss fights", boss) { BorderThickness = new Thickness(0) },
+                Head(banner, "Banner", defaults), Head(sound, "Sound", null), soundOptions,
+            },
+        };
 
         var glow = new StackPanel();
-        var glowOn = Box("Glow an icon", alert.Glow, "Glow while the count is in range");
-        glowOn.Click += (_, _) => alert.Glow = glowOn.IsChecked == true;
-        glow.Children.Add(glowOn);
         var where = Choice(
             [("Tracker icon", (true, false)), (skill.IsBuff ? "Buff icon" : "Quickslot icon", (false, true)), ("Both", (true, true))],
             (alert.GlowTracker, alert.GlowGame), v => (alert.GlowTracker, alert.GlowGame) = v);
-        glow.Children.Add(Row("Where", where));
         var styles = GlowStyles.All.Where(s => !HiddenEffects.IsHidden(s.Style) || s.Style == alert.GlowStyle)
             .Select(s => (s.Label, (GlowStyle?)s.Style));
-        glow.Children.Add(Row("Style", Choice([("Default", null), .. styles], alert.GlowStyle, v => alert.GlowStyle = v)));
-        if (_context?.Alerts?.CreateColorOptions(alert, _module) is UIElement colors)
+        var style = Choice([("Default", null), .. styles], alert.GlowStyle, v => alert.GlowStyle = v);
+        var speed = new NumberBox
         {
-            glow.Children.Add(Host(colors, true));
-        }
-        if (_context?.Alerts?.CreateGlowPreview(alert) is UIElement preview)
+            Minimum = AlertSettings.MinGlowSpeedPercent, Maximum = AlertSettings.MaxGlowSpeedPercent, SmallChange = 1, Unit = "%",
+            Label = "Speed", Value = alert.GlowSpeed ?? _context?.Alerts?.GlowDefaults.SpeedPercent ?? AlertSettings.DefaultGlowSpeedPercent,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(speed, "Speed");
+        speed.ValueChanged += (_, _) => alert.GlowSpeed = (int)Math.Round(speed.Value);
+        var colors = _context?.Alerts?.CreateColorOptions(alert, _module) as UIElement;
+        var preview = _context?.Alerts?.CreateGlowPreview(alert) as UIElement;
+        // Appearance on the left, when and how strongly on the right, with the preview centred under them.
+        var look = new StackPanel
         {
-            glow.Children.Add(Host(preview, true));
+            Children = { new SettingHeading("Appearance"), new SettingRow("Where", where), new SettingRow("Style", style),
+                new SettingRow("Speed", new SliderBox(speed)) { ToolTip = "How fast the moving glow styles go. The soft glow does not move." },
+            },
+        };
+        if (colors is not null)
+        {
+            look.Children.Add(new SettingRow { Control = Host(colors, true) });
         }
+        var timing = new StackPanel { Children = { new SettingHeading("Timing and trigger") } };
+        timing.Children.Add(new SettingRow("Build up", on));
+        foreach (var row in new[] { from, peak, first, last })
+        {
+            timing.Children.Add(row);
+        }
+        if (preview is not null)
+        {
+            timing.Children.Add(new Viewbox { Child = preview, Width = 120, Height = 90, Margin = new Thickness(0, -10, 0, 0) });
+        }
+        var columns = new Grid();
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(timing, 2);
+        columns.Children.Add(look);
+        columns.Children.Add(timing);
+        glow.Children.Add(columns);
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
         var pages = new Grid { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var (name, content) in new (string, UIElement)[] { ("Alerts", alerts), ("Glow", glow) })
+        foreach (var (name, content, box) in new (string, UIElement, CheckBox)[] { ("Alerts", alerts, alertsBox), ("Glow", glow, glowBox) })
         {
-            var tab = new RadioButton
-            {
-                Content = name, GroupName = "charge-tab", IsChecked = name == _tab, Margin = new Thickness(0, 0, 8, 0),
-            };
-            tab.SetResourceReference(StyleProperty, "AlertTab");
+            var tab = new RadioButton { Content = name, GroupName = "charge-tab", IsChecked = name == _tab };
+            tab.SetResourceReference(StyleProperty, "MainTab");
+            TabSwitch.SetBox(tab, box);
+            box.Margin = new Thickness(0, 0, 3, 0);
             content.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
             tab.Checked += (_, _) =>
             {
@@ -552,20 +574,15 @@ public sealed class ChargeSettingsView : UserControl
                     other.Visibility = other == content ? Visibility.Visible : Visibility.Collapsed;
                 }
             };
-            tabs.Children.Add(tab);
+            tabs.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 22, 0), Children = { box, tab } });
             pages.Children.Add(content);
         }
-        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 0, 0, 6), Margin = new Thickness(0, 12, 0, 0) };
+        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1) };
         rail.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         page.Children.Add(rail);
         page.Children.Add(pages);
 
-        var test = new Button { Content = "Test", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0), ToolTip = "Shows what is switched on, at full strength" };
-        test.Click += (_, _) => _module.Test(skill);
-        page.Children.Add(test);
         return page;
-
-        static TextBlock Label(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
 
         static TextBox Number(int value, Action<int> set)
         {
@@ -592,11 +609,34 @@ public sealed class ChargeSettingsView : UserControl
             return box;
         }
 
-        static CheckBox Box(string text, bool value, string tip)
+        static CheckBox TabBox(string tip)
         {
-            var box = new CheckBox { Content = text, IsChecked = value, ToolTip = tip, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6) };
-            box.SetResourceReference(StyleProperty, "Switch");
+            var box = new CheckBox { ToolTip = tip, VerticalAlignment = VerticalAlignment.Center };
+            box.SetResourceReference(StyleProperty, "FillBox");
             return box;
+        }
+
+        static CheckBox LineBox(bool value, string tip, string name)
+        {
+            var box = TabBox(tip);
+            box.IsChecked = value;
+            box.Margin = new Thickness(0, 0, 3, 0);
+            System.Windows.Automation.AutomationProperties.SetName(box, name);
+            return box;
+        }
+
+        // The heading of a part: its box, then its name, and what goes with it at the right.
+        static DockPanel Head(CheckBox box, string text, FrameworkElement? rest)
+        {
+            box.Margin = new Thickness(0, 0, 6, 0);
+            var line = new DockPanel { Margin = new Thickness(0, 4, 0, 4), Children = { box } };
+            if (rest is not null)
+            {
+                DockPanel.SetDock(rest, Dock.Right);
+                line.Children.Add(rest);
+            }
+            line.Children.Add(new SettingHeading(text) { BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center });
+            return line;
         }
 
         static ContentControl Host(object? content, bool visible) => new()
@@ -604,14 +644,6 @@ public sealed class ChargeSettingsView : UserControl
             Content = content, Focusable = false, Margin = new Thickness(0, 4, 0, 6),
             Visibility = visible && content is not null ? Visibility.Visible : Visibility.Collapsed,
         };
-
-        static StackPanel Row(string label, UIElement control)
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-            row.Children.Add(new TextBlock { Text = label, Width = 56, VerticalAlignment = VerticalAlignment.Center });
-            row.Children.Add(control);
-            return row;
-        }
 
         static ComboBox Choice<T>(IEnumerable<(string Name, T Value)> items, T selected, Action<T> set)
         {

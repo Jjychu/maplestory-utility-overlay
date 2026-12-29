@@ -67,6 +67,33 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         }
     }
 
+    private List<int> _bannerOff = [];
+    private List<int> _soundOff = [];
+
+    /// <summary>The warning times (0: the end) that show no banner.</summary>
+    public List<int> BannerOffTimes
+    {
+        get => [.. _bannerOff];
+        set => SetOff(ref _bannerOff, value, nameof(BannerOffTimes));
+    }
+
+    /// <summary>The warning times (0: the end) that play no sound.</summary>
+    public List<int> SoundOffTimes
+    {
+        get => [.. _soundOff];
+        set => SetOff(ref _soundOff, value, nameof(SoundOffTimes));
+    }
+
+    private void SetOff(ref List<int> field, List<int>? value, string name)
+    {
+        List<int> next = [.. (value ?? []).Where(t => t is >= 0 and <= MaxWarnSeconds).Distinct().OrderDescending()];
+        if (!next.SequenceEqual(field))
+        {
+            field = next;
+            Raise(name);
+        }
+    }
+
     /// <summary>How late "Boss bind ended" can come after the estimated end, at most, in milliseconds.</summary>
     public const int MaxEndDelayMilliseconds = 1000;
 
@@ -88,7 +115,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
 
     /// <summary>
     /// For this many seconds before the bind ends the banner counts down a second at a time ("Boss bind ending in 3s"),
-    /// with the tick sound if that is on (0: no countdown, the default).
+    /// with the countdown sound if that is on (0: no countdown, the default).
     /// </summary>
     public int CountdownSeconds
     {
@@ -331,6 +358,8 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         ArgumentNullException.ThrowIfNull(other);
         WarnSeconds = new ObservableCollection<int>(other.WarnSeconds);
         AlertAtEnd = other.AlertAtEnd;
+        BannerOffTimes = other.BannerOffTimes;
+        SoundOffTimes = other.SoundOffTimes;
         EndDelayMilliseconds = other.EndDelayMilliseconds;
         CountdownSeconds = other.CountdownSeconds;
         TickSound = other.TickSound;
@@ -350,6 +379,7 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
     {
         ArgumentNullException.ThrowIfNull(other);
         return WarnSeconds.SequenceEqual(other.WarnSeconds) && AlertAtEnd == other.AlertAtEnd
+            && BannerOffTimes.SequenceEqual(other.BannerOffTimes) && SoundOffTimes.SequenceEqual(other.SoundOffTimes)
             && EndDelayMilliseconds == other.EndDelayMilliseconds && CountdownSeconds == other.CountdownSeconds && TickSound == other.TickSound && TickSoundPath == other.TickSoundPath
             && TickSoundVolume == other.TickSoundVolume && ShowBanner == other.ShowBanner
             && PlaySound == other.PlaySound && ScreenGlow == other.ScreenGlow && SoundPath == other.SoundPath

@@ -35,22 +35,11 @@ public sealed class AppThemeTests
     public void A_saved_name_reads_as_its_theme_and_anything_else_including_the_old_maple_looks_as_dark(string? name, string expected) =>
         Assert.Equal(expected, AppTheme.Parse(name).ToString());
 
-    [Theory]
-    [InlineData(null, "Normal")]
-    [InlineData("", "Normal")]
-    [InlineData("Wide", "Normal")]
-    [InlineData("1", "Normal")]
-    [InlineData("Normal", "Normal")]
-    [InlineData("compact", "Compact")]
-    public void A_saved_style_reads_as_its_name_and_anything_else_as_normal(string? name, string expected) =>
-        Assert.Equal(expected, AppTheme.ParseStyle(name).ToString());
-
     [Fact]
-    public void A_new_install_is_dark_and_normal()
+    public void A_new_install_is_dark()
     {
         var saved = new AppearanceSettings();
         Assert.Equal(ThemeKind.Dark, AppTheme.Parse(saved.Theme));
-        Assert.Equal(StyleKind.Normal, AppTheme.ParseStyle(saved.Style));
     }
 
     [Fact]
@@ -147,30 +136,6 @@ public sealed class AppThemeTests
 
             Assert.Equal(nameof(ThemeKind.Warm), section.Get<AppearanceSettings>().Theme);
             Assert.Equal(ThemeKind.Warm, AppTheme.Kind);
-            Assert.Equal(1, reopened);
-        }
-        finally
-        {
-            AppTheme.Apply(ThemeKind.Dark, AccentColor.Default);
-        }
-    });
-
-    [Fact]
-    public void Picking_a_style_saves_it_applies_it_and_asks_for_the_window_to_reopen() => StaThread.Run(() =>
-    {
-        var section = new InMemorySettingsSection(AppearanceSettings.SectionKey);
-        var reopened = 0;
-        var view = new AppearanceSettingsView(section, () => reopened++);
-        try
-        {
-            Assert.Equal(["Normal", "Compact"], view.StyleBox.Items.Cast<ComboBoxItem>().Select(i => (string)i.Content));
-            Assert.Equal(nameof(StyleKind.Normal), section.Get<AppearanceSettings>().Style);
-
-            view.StyleBox.SelectedItem = view.StyleBox.Items.Cast<ComboBoxItem>().Single(i => (StyleKind)i.Tag == StyleKind.Compact);
-
-            Assert.Equal(nameof(StyleKind.Compact), section.Get<AppearanceSettings>().Style);
-            Assert.Equal(nameof(ThemeKind.Dark), section.Get<AppearanceSettings>().Theme); // the theme is untouched
-            Assert.True(AppTheme.IsCompact);
             Assert.Equal(1, reopened);
         }
         finally

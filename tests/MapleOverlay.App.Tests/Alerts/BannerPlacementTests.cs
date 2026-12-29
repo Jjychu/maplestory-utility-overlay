@@ -484,7 +484,7 @@ public class BannerPerSourceTests
 
             card.Placement.SelectedItem = BannerPlacement.BottomRight;
             card.CombineBox.SelectedValue = BannerCombine.Stacked;
-            Assert.True(card.BannerSeconds.TickFrequency <= 0.5); // 1.5 s is a step of the slider (the value saves when the slider rests)
+            Assert.True(card.BannerSeconds.SmallChange <= 0.5); // 1.5 s is a step of the box (the value saves when it rests)
             var saved = settings.Get<AlertSettings>();
             Assert.Equal(BannerPlacement.BottomRight, saved.BossBindBanner.Placement);
             Assert.Equal(BannerCombine.Stacked, saved.BossBindBanner.Combine);
