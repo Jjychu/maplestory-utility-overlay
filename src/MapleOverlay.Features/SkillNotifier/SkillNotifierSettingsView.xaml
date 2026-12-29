@@ -55,7 +55,6 @@
                         <Button DockPanel.Dock="Right" Content="Change slot" Tag="{Binding}" Click="OnPickSlotClick" Margin="6,0,0,0" VerticalAlignment="Center" />
                         <Button DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center" Margin="6,0,0,0"
                                 ToolTip="Try the open tab's alert now (on Burst and Mini burst, the open part of it). Shows nothing while that tab's switch is off." />
-                        <Button x:Name="RenameButton" DockPanel.Dock="Right" Content="Rename" VerticalAlignment="Center" Click="OnRenameClick" />
                         <!-- Only on a skill that has an alternative look: "Alt" on the main skill, "Main" on the alternative look. -->
                         <Button x:Name="LookSwitchButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,6,0" VerticalAlignment="Center"
                                 Click="OnLookSwitchClick" />
@@ -109,6 +108,8 @@
                                              Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
                                              KeyDown="OnNameKeyDown" LostKeyboardFocus="OnNameLostFocus" />
                                 </Grid>
+                            <Button x:Name="RenameButton" Content="✎" Style="{DynamicResource Plain}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    ToolTip="Rename" AutomationProperties.Name="Rename" Click="OnRenameClick" />
                             <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="8,0,8,0">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -124,7 +125,6 @@
                         </WrapPanel>
                     </DockPanel>
 
-                    <StackPanel x:Name="LooksRow" Margin="0,0,0,4" Visibility="Collapsed" />
                     <Grid x:Name="AlertGrid">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />

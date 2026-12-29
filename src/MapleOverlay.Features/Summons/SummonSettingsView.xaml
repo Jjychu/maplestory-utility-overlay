@@ -202,15 +202,18 @@
                         </Grid>
                     </Border>
 
-                    <WrapPanel Margin="0,4,0,0">
+                    <!-- Delete stays at the bottom right, level with the others' last line when they wrap. -->
+                    <DockPanel Margin="0,4,0,0">
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Bottom" Content="Delete" Style="{DynamicResource DangerButton}" Margin="0,4,0,0"
+                                Visibility="{Binding IsClassSummon, Mode=OneWay, Converter={StaticResource Visible}}"
+                                Tag="{Binding}" Click="OnRemoveClick" />
+                        <WrapPanel>
                         <Button x:Name="UndoSummonButton" Content="Undo this summon's changes" Click="OnUndoSummonClick" Margin="0,4,6,0"
                                 ToolTipService.ShowOnDisabled="True" ToolTip="This summon back to how it was when you opened this window" />
                         <Button Content="Recalibrate icon" Tag="{Binding}" Click="OnRecalibrateClick" Margin="0,4,6,0"
                                 IsEnabled="{Binding Enabled}" ToolTip="Takes this summon's icon again" />
-                        <Button Content="Delete" Style="{DynamicResource DangerButton}" Margin="0,4,0,0"
-                                Visibility="{Binding IsClassSummon, Mode=OneWay, Converter={StaticResource Visible}}"
-                                Tag="{Binding}" Click="OnRemoveClick" />
-                    </WrapPanel>
+                        </WrapPanel>
+                    </DockPanel>
                 </StackPanel>
             </Border>
         </DataTemplate>

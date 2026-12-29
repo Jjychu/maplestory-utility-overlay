@@ -191,12 +191,12 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    // Hidden, not collapsed: the box stays as tall as the tallest section, so switching doesn't move things.
+    // Collapsed: the buttons follow the open tab's last row.
     private void ShowTab()
     {
         foreach (var name in new[] { "Alerts", "Glow", "Border" })
         {
-            Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Hidden;
+            Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

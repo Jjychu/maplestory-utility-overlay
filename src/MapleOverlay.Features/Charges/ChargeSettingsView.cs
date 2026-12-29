@@ -339,23 +339,18 @@ public sealed class ChargeSettingsView : UserControl
         picture.Margin = new Thickness(0, 0, 12, 0);
         DockPanel.SetDock(picture, Dock.Left);
         header.Children.Add(picture);
-        var on = new CheckBox { Content = "On", IsChecked = skill.Enabled, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Show this count" };
+        var on = new CheckBox { Content = "On", IsChecked = skill.Enabled, ToolTip = "Show this count" };
         on.SetResourceReference(StyleProperty, "Switch");
         on.Click += (_, _) => _module.SetEnabled(skill, on.IsChecked == true);
-        DockPanel.SetDock(on, Dock.Right);
-        header.Children.Add(on);
+        on.VerticalAlignment = VerticalAlignment.Center;
+        var test = new Button { Content = "Test", ToolTip = "Shows what is switched on, at full strength", Margin = new Thickness(0, 0, 10, 0) };
+        test.Click += (_, _) => _module.Test(skill);
+        var corner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { test, on } };
+        DockPanel.SetDock(corner, Dock.Right);
+        header.Children.Add(corner);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBox { Text = skill.Name, MaxLength = 30, Width = 220, HorizontalAlignment = HorizontalAlignment.Left };
-        name.LostFocus += (_, _) => _module.Rename(skill, name.Text);
-        name.KeyDown += (_, e) =>
-        {
-            if (e.Key == System.Windows.Input.Key.Enter)
-            {
-                _module.Rename(skill, name.Text);
-            }
-        };
-        text.Children.Add(name);
+        text.Children.Add(NameLine(skill));
         var source = Muted(Source(skill));
         if (Missing(skill))
         {
@@ -410,6 +405,44 @@ public sealed class ChargeSettingsView : UserControl
         return detail;
 
         static Button Action(string label) => new() { Content = label, Margin = new Thickness(0, 12, 8, 0) };
+    }
+
+    /// <summary>The name with a pencil beside it; the pencil opens the name for editing, as on the other pages.</summary>
+    private StackPanel NameLine(ChargeSkill skill)
+    {
+        var title = new TextBlock
+        {
+            Text = skill.Name, FontWeight = FontWeights.SemiBold, MaxWidth = 220,
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        };
+        var name = new TextBox { Text = skill.Name, MaxLength = 30, Width = 220, Visibility = Visibility.Collapsed };
+        var pencil = new Button { Content = "✎", ToolTip = "Rename", Margin = new Thickness(6, 0, 0, 0) };
+        pencil.SetResourceReference(StyleProperty, "Plain");
+        System.Windows.Automation.AutomationProperties.SetName(pencil, "Rename");
+        void End()
+        {
+            _module.Rename(skill, name.Text);
+            title.Text = name.Text = skill.Name;
+            title.Visibility = Visibility.Visible;
+            name.Visibility = Visibility.Collapsed;
+        }
+        pencil.Click += (_, _) =>
+        {
+            title.Visibility = Visibility.Collapsed;
+            name.Visibility = Visibility.Visible;
+            name.Focus();
+            name.SelectAll();
+        };
+        name.LostKeyboardFocus += (_, _) => End();
+        name.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                End();
+                e.Handled = true;
+            }
+        };
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { title, name, pencil } };
     }
 
     /// <summary>The number that sets things off, then what goes off: banner and sound on one tab, an icon glow on the other.</summary>
@@ -549,9 +582,6 @@ public sealed class ChargeSettingsView : UserControl
         page.Children.Add(rail);
         page.Children.Add(pages);
 
-        var test = new Button { Content = "Test", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0), ToolTip = "Shows what is switched on, at full strength" };
-        test.Click += (_, _) => _module.Test(skill);
-        page.Children.Add(test);
         return page;
 
         static TextBox Number(int value, Action<int> set)

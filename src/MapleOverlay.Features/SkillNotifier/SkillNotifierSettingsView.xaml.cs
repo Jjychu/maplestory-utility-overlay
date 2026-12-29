@@ -360,7 +360,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     /// <summary>
     /// Beside Test: on a skill that has a partner on its slot, a button that opens the other one ("Alt" on the main skill,
-    /// "Main" on the alternative look); none otherwise. On Burst and Mini burst, a line saying they take no alternative look.
+    /// "Main" on the alternative look); none otherwise (Burst and Mini burst take no alternative look).
     /// </summary>
     private void ShowLooks()
     {
@@ -378,24 +378,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 ? $"Open the main skill, \"{other.Name}\""
                 : $"Open the alternative look, \"{other.Name}\" (it has its own alerts)";
         }
-        if (LogicalTreeHelper.FindLogicalNode(detail, "LooksRow") is StackPanel row)
-        {
-            row.Children.Clear();
-            row.Visibility = Visibility.Collapsed;
-            if (_selected.IsReadyCheck)
-            {
-                var note = new TextBlock
-                {
-                    Text = "Burst and Mini burst are fixed entries and take no alternative look.",
-                    FontSize = 11,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 4, 0, 0),
-                };
-                note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-                row.Children.Add(note);
-                row.Visibility = Visibility.Visible;
-            }
-        }
+
     }
 
     private void OnLookSwitchClick(object sender, RoutedEventArgs e)
