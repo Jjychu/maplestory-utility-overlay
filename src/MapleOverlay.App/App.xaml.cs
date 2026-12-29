@@ -122,10 +122,7 @@ public partial class App : Application
         ModuleRegistrations.RegisterAll(_modules);
         // A feature that is off isn't watched for.
         var watchers = _modules.Modules.OfType<IQuickslotWatcher>().ToArray();
-        IReadOnlyList<QuickslotWatch> Watches() => watchers
-            .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
-            .SelectMany(w => w.QuickslotWatches)
-            .ToList();
+        var watches = new ModuleWatches(_modules.Modules, id => _overlay?.IsEnabled(id) ?? true);
         var countdownWatchers = _modules.Modules.OfType<IBuffCountdownWatcher>().ToArray();
         CountdownIcons Countdowns() => new(
             countdownWatchers
@@ -134,10 +131,6 @@ public partial class App : Application
                 .ToHashSet(StringComparer.Ordinal),
             id => countdownWatchers.Any(w => w.OwnsIcon(id)));
         var chargeWatchers = _modules.Modules.OfType<IChargeWatcher>().ToArray();
-        IReadOnlyList<ChargeWatch> Charges() => chargeWatchers
-            .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
-            .SelectMany(w => w.ChargeWatches)
-            .ToList();
         var fightWatchers = _modules.Modules.OfType<IFightReadingsWatcher>().ToArray();
         bool FightReadings() => fightWatchers.Any(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? false));
         var barSettings = Settings.Global(QuickslotBarSettings.SectionKey);
@@ -149,10 +142,10 @@ public partial class App : Application
         _gameArea = new GameAreaStore(Settings.Global(GameAreaSettings.SectionKey));
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
-            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current,
+            () => barSettings.Get<QuickslotBarSettings>().Setup(), watches.Quickslots, Countdowns, () => _gameArea!.Current,
             weakMatch: OnScaledIconWeak,
             rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()),
-            charges: Charges, ownsChargeIcon: id => chargeWatchers.Any(w => w.OwnsChargeIcon(id)),
+            charges: watches.Charges, ownsChargeIcon: id => chargeWatchers.Any(w => w.OwnsChargeIcon(id)),
             fightReadings: FightReadings);
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
@@ -189,7 +182,8 @@ public partial class App : Application
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
-        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId, Features.Charges.ChargeTrackerModule.ModuleId]);
+        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId, Features.Charges.ChargeTrackerModule.ModuleId,
+            Features.DamageGraph.DamageGraphModule.ModuleId]);
         _detection = new CharacterDetection(
             _characters, Settings.Global(CharacterDetectSettings.SectionKey), GrabForDetection,
             new CharacterNameReader(new WindowsTextRecognizer()),
@@ -221,8 +215,9 @@ public partial class App : Application
         IEditLayoutItem[] bannerItems =
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem, alerts.BossBindBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
-            bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions));
-        var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings, chargeWatchers, Charges, FightReadings);
+            bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions,
+            () => watches.Features(module.Id)));
+        var reloadCells = ReloadWhenCellsChange(watchers, watches.Quickslots, countdownWatchers, Countdowns, barSettings, chargeWatchers, watches.Charges, FightReadings);
         _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
         _overlay.ModuleEnabledChanged += (_, _) =>
         {

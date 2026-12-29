@@ -168,11 +168,12 @@ internal static class DetectorFactory
                     ? both.Select(l => new QuickslotLook(l.SkillId, l.Icon, LevelOf(l.Icon))).ToList()
                     : null;
                 cells.Add(new WatchedQuickslotCell(
-                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level, watch.ReadsCooldown, looks));
+                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level, watch.ReadsCooldown, looks,
+                    watch.RecordOnly));
             }
             else if (boxed.TryGetValue(watch.SkillId, out var cell))
             {
-                cells.Add(cell with { ReadsCooldown = watch.ReadsCooldown });
+                cells.Add(cell with { ReadsCooldown = watch.ReadsCooldown, RecordOnly = watch.RecordOnly });
             }
         }
         return new QuickslotWatchConfig(

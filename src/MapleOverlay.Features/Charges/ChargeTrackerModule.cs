@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.Charges;
 /// Charge tracker: shows the count on any skill icon (quickslot charges or buff stacks) large, with the icon, in a
 /// widget of its own that the player puts anywhere.
 /// </summary>
-public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher, IMultiWidgetModule, ILayoutPreview, IGlowColorChoice, IRecentColors
+public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher, IMultiWidgetModule, ILayoutPreview, IGlowColorChoice, IRecentColors, IWatchedItems
 {
     private const int MaxRecentColors = 3;
     /// <summary>Keys the saved settings: never change it.</summary>
@@ -42,6 +42,10 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
 
     public IReadOnlyList<ChargeWatch> ChargeWatches =>
         [.. Skills.Where(s => s.IsWatched).Select(s => new ChargeWatch(s.Id, s.IsBuff ? null : s.Slot))];
+
+    /// <summary>The buffs only: a quickslot skill's count says nothing of when it was used.</summary>
+    public IReadOnlyList<WatchedItem> WatchedItems =>
+        [.. Skills.Where(s => s.IsBuff).Select(s => new WatchedItem(s.Id, s.Name, IsOn: s.IsWatched))];
 
     public bool OwnsChargeIcon(string iconId) => iconId.StartsWith(IconPrefix, StringComparison.Ordinal);
 

@@ -15,7 +15,12 @@ namespace MapleOverlay.Features.DamageGraph;
 /// </remarks>
 /// <param name="clock">For the wall-clock time a fight started at.</param>
 /// <param name="finished">Called with each fight worth saving.</param>
-public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
+/// <param name="countsUse">
+/// False for a skill whose use is already counted under another id, or by its charges. Null: every use counts.
+/// </param>
+/// <param name="nameOf">What the player calls the skill or buff with this id now; null where it isn't known.</param>
+public sealed class FightRecorder(
+    IClock clock, Action<SavedFight> finished, Func<string, bool>? countsUse = null, Func<string, string?>? nameOf = null)
 {
     /// <summary>A boss fight with no reading of either kind for this long is over: the game was closed.</summary>
     public static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(5);
@@ -67,6 +72,12 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
     // The skills known to be ready. One that flashes ready again while in here was used and had its cooldown skipped at
     // once, so its slot never went dark and no SkillUsed came.
     private readonly HashSet<string> _up = new(StringComparer.Ordinal);
+
+    // The charges last seen on each recorded skill that has them. None after a time they couldn't be seen.
+    private readonly Dictionary<string, int> _charges = new(StringComparer.Ordinal);
+
+    // As they were at each mark: a skill can be renamed, removed or belong to another preset when the fight ends.
+    private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
     private BattleAnalysisRead? _last;
     private Recording? _fight;
 
@@ -200,7 +211,7 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
     {
         ArgumentNullException.ThrowIfNull(evt);
         _up.Remove(evt.SkillId);
-        Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.SkillId);
+        MarkUse(evt.Timestamp, evt.SkillId);
     }
 
     public void On(SkillReady evt)
@@ -208,7 +219,26 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         ArgumentNullException.ThrowIfNull(evt);
         if (!_up.Add(evt.SkillId) && !evt.Missed)
         {
-            Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.SkillId);
+            MarkUse(evt.Timestamp, evt.SkillId);
+        }
+    }
+
+    /// <summary>
+    /// Each step down is a use. The first count seen, also after <see cref="QuickslotsUnseen"/>, only tells where it
+    /// stands. The Charge Tracker's counts are not uses: they can be of buffs or anything else.
+    /// </summary>
+    public void On(ChargeCountRead evt)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        if (!evt.Id.StartsWith(RecordedSkill.IdPrefix, StringComparison.Ordinal))
+        {
+            return;
+        }
+        var uses = _charges.TryGetValue(evt.Id, out var before) ? before - evt.Count : 0;
+        _charges[evt.Id] = evt.Count;
+        for (var i = 0; i < uses; i++)
+        {
+            Mark(evt.Timestamp, FightMarkTypes.SkillUsed, evt.Id);
         }
     }
 
@@ -218,8 +248,15 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         _up.Add(evt.SkillId);
     }
 
-    /// <summary>The bar went or detection paused: a skill may be used unseen, so none is known to be ready.</summary>
-    public void QuickslotsUnseen() => _up.Clear();
+    /// <summary>
+    /// The bar went or detection paused: a skill may be used unseen, so none is known to be ready, or how many charges
+    /// it has.
+    /// </summary>
+    public void QuickslotsUnseen()
+    {
+        _up.Clear();
+        _charges.Clear();
+    }
 
     public void On(CooldownRead evt)
     {
@@ -273,9 +310,21 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         FinishRun();
     }
 
+    private void MarkUse(TimeSpan at, string skillId)
+    {
+        if (countsUse?.Invoke(skillId) != false)
+        {
+            Mark(at, FightMarkTypes.SkillUsed, skillId);
+        }
+    }
+
     private void Mark(TimeSpan at, string type, string? id)
     {
         Advance(at);
+        if (id is not null && nameOf?.Invoke(id) is { } name)
+        {
+            _names[id] = name;
+        }
         _recent.RemoveAll(m => at - m.At > JustBefore);
         _recent.Add((at, type, id));
         _fight?.Mark(at, type, id);
@@ -320,9 +369,17 @@ public sealed class FightRecorder(IClock clock, Action<SavedFight> finished)
         _leadIn = null;
         if (end is { } at && at > fight.Start)
         {
-            _finished(fight.Save(at, _clock.UtcNow - (_clock.Now - fight.Start), _burstNumbers));
+            var saved = fight.Save(at, _clock.UtcNow - (_clock.Now - fight.Start), _burstNumbers);
+            _finished(saved with { Names = NamesIn(saved) });
         }
     }
+
+    // A burst's mark can have been given the other burst's id, which may not have been marked itself.
+    private Dictionary<string, string> NamesIn(SavedFight fight) =>
+        fight.Marks.Select(m => m.Id).OfType<string>().Distinct(StringComparer.Ordinal)
+            .Select(id => (Id: id, Name: _names.GetValueOrDefault(id) ?? nameOf?.Invoke(id)))
+            .Where(n => n.Name is not null)
+            .ToDictionary(n => n.Id, n => n.Name!, StringComparer.Ordinal);
 
     /// <summary>A fight while it is being recorded.</summary>
     private sealed class Recording(FightKind kind, TimeSpan start, long? totalBefore)

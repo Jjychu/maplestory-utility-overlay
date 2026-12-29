@@ -1,0 +1,277 @@
+using System.Text.Json;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.Core.Events;
+using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.DamageGraph;
+using MapleOverlay.TestSupport;
+
+namespace MapleOverlay.Features.Tests.DamageGraph;
+
+/// <summary>The module's own list: what is saved, what it asks to have watched and what of it reaches a fight.</summary>
+public class RecordedSkillsTests
+{
+    private static readonly QuickslotSlot A = new(0, 1), B = new(1, 4), C = new(0, 9);
+
+    private readonly FakeClock _clock = new(TimeSpan.FromSeconds(100));
+    private readonly ManualUiDispatcher _dispatcher = new();
+    private readonly EventBus _bus;
+    private readonly Store _store = new();
+    private readonly Context _context;
+    private readonly DamageGraphModule _module;
+
+    public RecordedSkillsTests()
+    {
+        _bus = new EventBus(_dispatcher);
+        _context = new Context(_bus, _clock);
+        _module = NewModule();
+    }
+
+    private DamageGraphModule NewModule()
+    {
+        var module = new DamageGraphModule(_store, () => new NoTicker());
+        module.Initialize(_context);
+        return module;
+    }
+
+    /// <summary>Records a boss fight in which <paramref name="events"/> happen, one a second, and returns what was saved.</summary>
+    private SavedFight Fight(params Func<TimeSpan, IOverlayEvent>[] events)
+    {
+        _module.Start();
+        _bus.Publish(new BossFightStarted(_clock.Now));
+        _bus.Publish(new BossHpRead(100, _clock.Now));
+        foreach (var evt in events)
+        {
+            _clock.AdvanceSeconds(1);
+            _bus.Publish(evt(_clock.Now));
+        }
+        _clock.AdvanceSeconds(1);
+        _bus.Publish(new BossHpRead(1, _clock.Now));
+        _bus.Publish(new BossFightEnded(_clock.Now));
+        _dispatcher.RunPending();
+        _module.Stop();
+        return _store.Saved[^1];
+    }
+
+    private static IEnumerable<(double, string?)> Uses(SavedFight fight) =>
+        fight.Marks.Where(m => m.Type == FightMarkTypes.SkillUsed).Select(m => (m.Seconds, m.Id));
+
+    private static Func<TimeSpan, IOverlayEvent> Used(string id) => at => new SkillUsed(id, at);
+
+    private static Func<TimeSpan, IOverlayEvent> Count(string id, int count) => at => new ChargeCountRead(id, count, at);
+
+    [Fact]
+    public void A_skill_is_watched_by_its_slot_and_one_with_charges_only_by_its_count()
+    {
+        var picture = FakeTemplateImages.Solid(32, 32, 10, 20, 30);
+        var plain = _module.AddSkill(A, picture)!;
+        var ascent = _module.AddSkill(B, null)!;
+        _module.SetHasCharges(ascent, true);
+
+        Assert.Equal(["damage-graph-1", "damage-graph-2"], _module.Skills.Select(s => s.Id));
+        var watch = Assert.Single(_module.QuickslotWatches);
+        Assert.Equal((plain.Id, A, true), (watch.SkillId, watch.Slot!.Value, watch.RecordOnly));
+        Assert.Equal(picture.Bgra.ToArray(), watch.Icon!.Bgra.ToArray());
+        Assert.Equal([new ChargeWatch(ascent.Id, B)], _module.ChargeWatches);
+        Assert.False(_module.OwnsChargeIcon("charge-1"));
+
+        _module.SetHasCharges(ascent, false);
+        Assert.Empty(_module.ChargeWatches);
+        Assert.Equal([A, B], _module.QuickslotWatches.Select(w => w.Slot!.Value));
+    }
+
+    [Fact]
+    public void Every_change_is_saved_and_tells_the_app()
+    {
+        var told = 0;
+        _module.QuickslotWatchesChanged += (_, _) => told++;
+        _module.ChargeWatchesChanged += (_, _) => told++;
+        var skill = _module.AddSkill(A, null)!;
+        _module.AddSkill(B, null);
+        _module.RenameSkill(skill, "  Ascent ");
+        _module.RenameSkill(skill, "   "); // not a name
+        _module.SetSkillSlot(skill, C, FakeTemplateImages.Solid(2, 2, 1, 2, 3));
+        _module.SetHasCharges(skill, true);
+        Assert.Equal(10, told);
+
+        var again = NewModule();
+        Assert.Equal([("damage-graph-1", "Ascent", C, true), ("damage-graph-2", "Skill 2", B, false)], again.Skills.Select(s => (s.Id, s.Name, s.Slot!.Value, s.HasCharges)));
+        Assert.Equal(2, again.Skills[0].Picture!.ToImage()!.Width);
+
+        _module.RemoveSkill(skill);
+        Assert.Equal("damage-graph-2", Assert.Single(NewModule().Skills).Id);
+    }
+
+    [Fact]
+    public void The_list_has_room_for_so_many()
+    {
+        for (var i = 0; i < DamageGraphModule.MaxSkills; i++)
+        {
+            Assert.NotNull(_module.AddSkill(new QuickslotSlot(0, i), null));
+        }
+        Assert.Null(_module.AddSkill(B, null));
+    }
+
+    [Fact]
+    public void Each_character_has_its_own_list_and_no_id_is_given_twice()
+    {
+        var character = new Characters();
+        _context.Character = character;
+        var module = NewModule();
+        module.AddSkill(A, null);
+        module.AddSkill(B, null);
+        module.RemoveSkill(module.Skills[1]);
+        var redrawn = 0;
+        module.SkillsChanged += (_, _) => redrawn++;
+
+        character.Select("two");
+        Assert.Empty(module.Skills);
+        Assert.Equal(1, redrawn);
+        Assert.Equal("damage-graph-3", module.AddSkill(C, null)!.Id);
+
+        character.Select("one");
+        Assert.Equal("damage-graph-1", Assert.Single(module.Skills).Id);
+    }
+
+    [Fact]
+    public void What_else_is_in_the_modules_settings_stays()
+    {
+        var character = new Characters();
+        _context.Character = character;
+        _context.Settings.Set(new Dictionary<string, JsonElement> { ["graph"] = JsonSerializer.SerializeToElement("combined") });
+        NewModule().AddSkill(A, null);
+        _context.Character = null; // both in one section
+        NewModule().AddSkill(A, null);
+
+        var saved = _context.Settings.Get<Dictionary<string, JsonElement>>();
+        Assert.Equal("combined", saved["graph"].GetString());
+        Assert.Equal(3, saved["nextNumber"].GetInt32());
+        Assert.Equal(1, saved["skills"].GetArrayLength());
+    }
+
+    [Fact]
+    public void Own_skills_are_recorded_with_their_names_by_slot_or_by_charges()
+    {
+        var plain = _module.AddSkill(A, null)!;
+        var ascent = _module.AddSkill(B, null)!;
+        _module.SetHasCharges(ascent, true);
+        _module.RenameSkill(ascent, "Ascent");
+
+        var fight = Fight(Count(ascent.Id, 3), Used(plain.Id), Count(ascent.Id, 2), Count("charge-1", 4), Count("charge-1", 3), Count(ascent.Id, 0));
+
+        Assert.Equal([(2, plain.Id), (3, ascent.Id), (6, ascent.Id), (6, ascent.Id)], Uses(fight));
+        Assert.Equal(new Dictionary<string, string> { [plain.Id] = "Skill 1", [ascent.Id] = "Ascent" }, fight.Names);
+    }
+
+    [Fact]
+    public void The_count_after_the_bar_was_hidden_or_a_pause_is_not_a_use()
+    {
+        var id = _module.AddSkill(B, null)!.Id;
+        _module.SetHasCharges(_module.Skills[0], true);
+
+        var fight = Fight(
+            Count(id, 5), at => new QuickslotBarHidden(at), at => new QuickslotBarShown(at), Count(id, 3), Count(id, 2),
+            at => new DetectionPaused(at), Count(id, 1), Count(id, 0));
+
+        Assert.Equal([(5, id), (8, id)], Uses(fight));
+    }
+
+    [Fact]
+    public void A_slot_another_feature_watches_too_is_recorded_once_under_the_other_features_id()
+    {
+        var own = _module.AddSkill(A, null)!.Id;
+        _context.Others =
+        [
+            new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-1", "Orbit", A), new WatchedItem("skill-notifier-2", "Orbit II", A)]),
+            new WatchedFeature("Summon Notifier", true, [new WatchedItem("summon-1", "Fountain", A), new WatchedItem("summon-2", "Janus")]),
+        ];
+
+        var fight = Fight(Used("skill-notifier-1"), Used(own), Used("summon-1"), Used("skill-notifier-2"), at => new BuffAppeared("summon-2", at));
+
+        Assert.Equal([(1, "skill-notifier-1"), (4, "skill-notifier-2")], Uses(fight));
+        Assert.Equal(
+            new Dictionary<string, string> { ["skill-notifier-1"] = "Orbit", ["skill-notifier-2"] = "Orbit II", ["summon-2"] = "Janus" }, fight.Names);
+    }
+
+    [Fact]
+    public void A_feature_that_is_off_leaves_the_slot_to_the_own_skill()
+    {
+        var own = _module.AddSkill(A, null)!.Id;
+        _context.Others = [new WatchedFeature("Skill Notifier", false, [new WatchedItem("skill-notifier-1", "Orbit", A)])];
+
+        Assert.Equal([(1, own)], Uses(Fight(Used(own))));
+    }
+
+    [Fact]
+    public void A_skill_with_charges_is_not_also_counted_by_another_feature_seeing_its_slot_go_dark()
+    {
+        var own = _module.AddSkill(A, null)!;
+        _module.SetHasCharges(own, true);
+        _context.Others = [new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-1", "Ascent", A), new WatchedItem("skill-notifier-2", "Orbit", B)])];
+
+        var fight = Fight(
+            Count(own.Id, 2), Used("skill-notifier-1"), Count(own.Id, 1), Used("skill-notifier-2"),
+            at => new SkillReady("skill-notifier-1", at), at => new SkillReady("skill-notifier-1", at, Skipped: true));
+
+        Assert.Equal([(3, own.Id), (4, "skill-notifier-2")], Uses(fight));
+    }
+
+    private sealed class Store : IFightStore
+    {
+        public List<SavedFight> Saved { get; } = [];
+
+        public string Folder => "";
+
+        public void Save(SavedFight fight) => Saved.Add(fight);
+
+        public SavedFight? LoadLast() => null;
+    }
+
+    private sealed class NoTicker : IFightTicker, IDisposable
+    {
+        public IDisposable Start(Action onTick) => this;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class Characters : ICharacterData
+    {
+        private readonly Dictionary<string, InMemorySettingsSection> _sections = [];
+
+        public string Id { get; private set; } = "one";
+
+        public string Name => Id;
+
+        public ISettingsSection Settings =>
+            _sections.TryGetValue(Id, out var section) ? section : _sections[Id] = new InMemorySettingsSection(Id);
+
+        public event EventHandler? Changed;
+
+        public void Select(string id)
+        {
+            Id = id;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private sealed class Context(IEventSubscriber events, IClock clock) : IModuleContext
+    {
+        public IEventSubscriber Events => events;
+
+        public IClock Clock => clock;
+
+        public ISettingsSection Settings { get; } = new InMemorySettingsSection("damage-graph");
+
+        public IAlertServices Alerts { get; } = new FakeAlertServices();
+
+        public ITemplateImages TemplateImages { get; } = new FakeTemplateImages();
+
+        public ICharacterData? Character { get; set; }
+
+        public IReadOnlyList<WatchedFeature> Others { get; set; } = [];
+
+        public IReadOnlyList<WatchedFeature> OtherFeatures => Others;
+    }
+}

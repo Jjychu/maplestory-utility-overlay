@@ -116,6 +116,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
     // The look at a fight start: going on, and how long it has looked (frames the bar showed uncovered).
     private bool _looking;
+    private bool _lookReported;
     private TimeSpan _lookedFor;
     private TimeSpan? _lookLast;
     private volatile bool _barHidden;
@@ -221,6 +222,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             // A boss fight started: what is up now glows, however it got there (a flash missed, a fade taken for a use).
             _fightsSeen = _fight.StartedCount;
             _looking = true;
+            _lookReported = false;
             _lookedFor = TimeSpan.Zero;
             _lookLast = null;
             foreach (var state in _states.Values)
@@ -388,7 +390,11 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         }
     }
 
-    /// <summary>Reports the look once every cell is judged, or after <see cref="LookFor"/> with what was judged.</summary>
+    /// <summary>
+    /// Reports the look once every cell is judged, or after <see cref="LookFor"/> with what was judged. Cells that are only
+    /// recorded (<see cref="WatchedQuickslotCell.RecordOnly"/>) are looked at too, so that their next use is seen, but the
+    /// report neither waits for them nor lists them.
+    /// </summary>
     private void FinishLook(TimeSpan now, QuickslotWatchConfig config, IEventPublisher events)
     {
         if (_lookLast is { } last && now > last)
@@ -396,12 +402,17 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             _lookedFor += now - last < TimeSpan.FromSeconds(0.25) ? now - last : TimeSpan.FromSeconds(0.25);
         }
         _lookLast = now;
-        var cells = config.Cells.Select(c => (Cell: c, State: _states[c.SkillId])).ToList();
-        if (cells.Any(c => c.State.Look == CellLook.Pending) && _lookedFor < LookFor)
+        var timeUp = _lookedFor >= LookFor;
+        if (timeUp || _states.Values.All(s => s.Look != CellLook.Pending))
+        {
+            _looking = false;
+        }
+        var cells = config.Cells.Where(c => !c.RecordOnly).Select(c => (Cell: c, State: _states[c.SkillId])).ToList();
+        if (_lookReported || cells.Count == 0 || (!timeUp && cells.Any(c => c.State.Look == CellLook.Pending)))
         {
             return;
         }
-        _looking = false;
+        _lookReported = true;
         var up = cells.Where(c => c.State.Look == CellLook.Up).Select(c => c.State.LookId ?? c.State.IdOf(c.Cell)).ToList();
         var notUp = cells.Where(c => c.State.Look != CellLook.Up).Select(c => c.State.IdOf(c.Cell)).ToList();
         foreach (var (_, state) in cells)

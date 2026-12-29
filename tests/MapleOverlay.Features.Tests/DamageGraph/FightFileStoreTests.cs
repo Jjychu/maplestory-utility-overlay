@@ -28,6 +28,7 @@ public sealed class FightFileStoreTests : IDisposable
         Damage = [new DamageReading(0.5, 0), new DamageReading(1.625, 2_205_460_638_112_000)],
         BossHp = [new HpReading(0.25, 100), new HpReading(65.25, 0.1)],
         Marks = [new FightMark(3, FightMarkTypes.SkillUsed, "skill-notifier-1"), new FightMark(4, FightMarkTypes.BindAppeared, null)],
+        Names = new Dictionary<string, string> { ["skill-notifier-1"] = "Orbit" },
     };
 
     [Fact]
@@ -45,6 +46,7 @@ public sealed class FightFileStoreTests : IDisposable
         Assert.Equal(saved.Damage, loaded.Damage);
         Assert.Equal(saved.BossHp, loaded.BossHp);
         Assert.Equal(saved.Marks, loaded.Marks);
+        Assert.Equal(saved.Names, loaded.Names);
     }
 
     [Fact]
@@ -55,13 +57,29 @@ public sealed class FightFileStoreTests : IDisposable
         using var json = JsonDocument.Parse(File.ReadAllText(Directory.GetFiles(_folder).Single()));
         var root = json.RootElement;
         Assert.Equal(
-            ["version", "kind", "startedUtc", "seconds", "damage", "bossHp", "marks"], // no name of any kind
+            ["version", "kind", "startedUtc", "seconds", "damage", "bossHp", "marks", "names"], // no character's name
             root.EnumerateObject().Select(p => p.Name));
         Assert.Equal(1, root.GetProperty("version").GetInt32());
         Assert.Equal("boss", root.GetProperty("kind").GetString());
         Assert.Equal("[[0.5,0],[1.625,2205460638112000]]", root.GetProperty("damage").GetRawText());
         Assert.Equal("[[0.25,100],[65.25,0.1]]", root.GetProperty("bossHp").GetRawText());
         Assert.Equal("[[3,\"skill-used\",\"skill-notifier-1\"],[4,\"bind-appeared\",null]]", root.GetProperty("marks").GetRawText());
+        Assert.Equal("{\"skill-notifier-1\":\"Orbit\"}", root.GetProperty("names").GetRawText());
+    }
+
+    [Fact]
+    public void A_file_from_before_names_were_saved_still_loads()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(
+            Path.Combine(_folder, "2026-01-01_00-00-00.json"),
+            "{\"version\":1,\"kind\":\"boss\",\"startedUtc\":\"2026-01-01T00:00:00+00:00\",\"seconds\":5,\"damage\":[],\"bossHp\":[],"
+            + "\"marks\":[[3,\"skill-used\",\"skill-notifier-1\"]]}");
+
+        var fight = _store.LoadLast()!;
+
+        Assert.Single(fight.Marks);
+        Assert.Empty(fight.Names);
     }
 
     [Fact]

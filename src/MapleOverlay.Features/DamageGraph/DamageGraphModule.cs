@@ -8,9 +8,11 @@ namespace MapleOverlay.Features.DamageGraph;
 /// <summary>
 /// Records boss fights and training dummy runs (<see cref="FightRecorder"/>) from the game's Battle Analysis total and the
 /// boss's HP %, and saves each one (<see cref="IFightStore"/>). The graph that shows them is not built yet. Off by default;
-/// the App reads the panel and the HP % only while it is on (<see cref="IFightReadingsWatcher"/>).
+/// the App reads the panel and the HP % only while it is on (<see cref="IFightReadingsWatcher"/>). The uses, buffs and
+/// binds come from what the other features watch and from a list of the module's own (<see cref="Skills"/>), which
+/// nothing alerts for.
 /// </summary>
-public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
+public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWatcher, IQuickslotWatcher, IChargeWatcher
 {
     public const string ModuleId = "damage-graph";
 
@@ -42,6 +44,7 @@ public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
         ArgumentNullException.ThrowIfNull(tickerFactory);
         _store = store;
         _tickerFactory = tickerFactory;
+        _uses = new UseSources(() => Skills, () => OtherFeatures);
     }
 
     public string Id => ModuleId;
@@ -79,6 +82,11 @@ public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
             throw new InvalidOperationException("Initialize can only be called once.");
         }
         _context = context;
+        LoadSkills();
+        if (context.Character is { } character)
+        {
+            character.Changed += OnCharacterChanged;
+        }
     }
 
     public void Start()
@@ -88,7 +96,7 @@ public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
         {
             return;
         }
-        var recorder = _recorder = new FightRecorder(context.Clock, Save);
+        var recorder = _recorder = new FightRecorder(context.Clock, Save, _uses.Counts, _uses.NameOf);
         // DetectionPaused doesn't end a fight: a pause is a gap in the readings.
         _running.Add(context.Events.Subscribe<BossFightStarted>(recorder.On));
         _running.Add(context.Events.Subscribe<BossFightEnded>(recorder.On));
@@ -98,6 +106,7 @@ public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
         _running.Add(context.Events.Subscribe<CooldownRead>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillReady>(recorder.On));
         _running.Add(context.Events.Subscribe<SkillSeenReady>(recorder.On));
+        _running.Add(context.Events.Subscribe<ChargeCountRead>(recorder.On));
         _running.Add(context.Events.Subscribe<QuickslotBarHidden>(_ => recorder.QuickslotsUnseen()));
         _running.Add(context.Events.Subscribe<DetectionPaused>(_ => recorder.QuickslotsUnseen()));
         _running.Add(context.Events.Subscribe<BuffAppeared>(recorder.On));
@@ -125,7 +134,7 @@ public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
 
     public object? CreateWidget() => null;
 
-    public object? CreateSettingsView() => new DamageGraphSettingsView(this);
+    public object? CreateSettingsView() => new DamageGraphSettingsView(this, _context);
 
     /// <summary>The newest saved fight, or null. Reads the folder the first time only.</summary>
     public SavedFight? LastFight()

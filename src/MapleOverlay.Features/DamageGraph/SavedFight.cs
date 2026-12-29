@@ -76,6 +76,12 @@ public sealed record SavedFight
 
     public IReadOnlyList<FightMark> Marks { get; init; } = [];
 
+    /// <summary>
+    /// What the player called the skills and buffs in <see cref="Marks"/> at the time, by id. An id without a name is
+    /// left out; files from before names were saved have none.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
+
     /// <summary>The fight in a line, for the settings page (in the PC's own time).</summary>
     public string Describe()
     {

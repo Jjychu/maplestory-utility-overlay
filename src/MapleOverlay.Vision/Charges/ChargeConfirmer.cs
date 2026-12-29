@@ -45,6 +45,12 @@ internal sealed class ChargeConfirmer(string id)
         _blank = false;
     }
 
+    /// <summary>
+    /// The icon went unseen for a while: the count is published again when it is next read, even if it is the same, so
+    /// that whoever follows its steps knows where it stands.
+    /// </summary>
+    public void Forget() => _published = null;
+
     private void Publish(int count, TimeSpan timestamp, IEventPublisher events)
     {
         if (count != _published)

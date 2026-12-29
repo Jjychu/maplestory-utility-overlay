@@ -73,6 +73,29 @@ public class ChargeDetectorTests
     }
 
     [Fact]
+    public void After_the_bar_was_hidden_or_detection_paused_the_count_is_published_again_though_it_is_the_same()
+    {
+        var box = new QuickslotBox(40, 20, 32, 32);
+        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", box)]);
+        var events = new Recorder();
+        void Look(double at) => detector.Process(Frame("quickslot-5-140927", 40, 20, at), events);
+
+        Look(0);
+        Look(0.1);
+        Look(0.2);
+        Assert.Equal([5], events.Counts.Select(c => c.Count));
+
+        Look(30); // no frames meanwhile: the game was minimized
+        Look(30.1);
+        Assert.Equal([5, 5], events.Counts.Select(c => c.Count));
+
+        detector.Process(new CapturedFrame(Width + 1, Height, (Width + 1) * 4, new byte[(Width + 1) * Height * 4], TimeSpan.FromSeconds(30.2)), events);
+        Look(30.3);
+        Look(30.4);
+        Assert.Equal([5, 5, 5], events.Counts.Select(c => c.Count));
+    }
+
+    [Fact]
     public void A_buff_that_is_gone_counts_as_zero()
     {
         var template = BuffIconTemplate.FromBgra("charge-1", ["buff-bar"], 32, 32, Icon("buff-7-141101"), hasCount: true);

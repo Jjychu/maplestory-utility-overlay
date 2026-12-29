@@ -10,7 +10,10 @@ public sealed record BuffDisappeared(string BuffId, TimeSpan Timestamp) : IOverl
 /// <summary>The remaining-time countdown on a buff icon was read.</summary>
 public sealed record BuffTimerRead(string BuffId, TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
 
-/// <summary>The count on a watched icon (<see cref="ChargeWatch"/>) changed, or was first read.</summary>
+/// <summary>
+/// The count on a watched icon (<see cref="ChargeWatch"/>) changed, or was first read. A quickslot's count also comes,
+/// changed or not, when it is read again after the bar was hidden or detection was paused.
+/// </summary>
 public sealed record ChargeCountRead(string Id, int Count, TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>Where a watched buff's icon is now on the buff bar (client pixels); sent when it is first seen and when it moves.</summary>

@@ -46,9 +46,10 @@ public sealed record QuickslotLook(string SkillId, TemplateImageData? Picture, d
 /// publishes the id of the one that matches. Null or fewer than two: the cell is <see cref="SkillId"/>'s alone, with no
 /// extra work.
 /// </param>
+/// <param name="RecordOnly">Nothing alerts for the skill: <c>SkillsUpAtFightStart</c> neither waits for it nor lists it.</param>
 public sealed record WatchedQuickslotCell(
     string SkillId, QuickslotBox Box, double? ReadyThreshold = null, double? ReadyLevel = null, bool ReadsCooldown = false,
-    IReadOnlyList<QuickslotLook>? Looks = null);
+    IReadOnlyList<QuickslotLook>? Looks = null, bool RecordOnly = false);
 
 /// <summary>
 /// What the quickslot detector watches: the cells and their thresholds. Immutable; swap the whole config

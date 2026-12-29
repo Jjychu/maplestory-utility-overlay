@@ -2,13 +2,14 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using MapleOverlay.Core;
 using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.DamageGraph;
 
 /// <summary>
-/// The Damage Graph page: what it records, what the game needs for it, the last saved fight and the folder. Built in code,
-/// in the arrangement of the other feature pages; there is nothing to set yet.
+/// The Damage Graph page: what it records, what the game needs for it, the list of recorded skills
+/// (<see cref="RecordedSkillsCard"/>), the last saved fight and the folder. Built in code, in the arrangement of the other feature pages.
 /// </summary>
 public sealed class DamageGraphSettingsView : UserControl
 {
@@ -20,11 +21,11 @@ public sealed class DamageGraphSettingsView : UserControl
         TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed,
     };
 
-    public DamageGraphSettingsView(DamageGraphModule module)
+    public DamageGraphSettingsView(DamageGraphModule module, IModuleContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(module);
         _module = module;
-        Content = Build();
+        Content = Build(context);
         Loaded += (_, _) =>
         {
             _module.FightSaved -= OnFightSaved;
@@ -46,7 +47,7 @@ public sealed class DamageGraphSettingsView : UserControl
         _failed.Visibility = _module.SaveFailed ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private UIElement Build()
+    private UIElement Build(IModuleContext? context)
     {
         var page = new StackPanel { Margin = new Thickness(4) };
         page.MaxWidth = 760; // as the other pages
@@ -64,6 +65,8 @@ public sealed class DamageGraphSettingsView : UserControl
             Paragraph("Open Battle Analysis and start it before the fight, and keep its small panel in sight. MapleOverlay only reads "
                 + "it, it can't start it for you. If it stops when the boss changes phase, start it again: the damage is added up. While the panel is hidden or covered, the damage has a gap."),
             Paragraph("The numbers are read only where the game draws its UI at a whole scale: 1280x720, or the Ideal UI size at higher resolutions.")));
+
+        page.Children.Add(new RecordedSkillsCard(_module, context));
 
         var open = new Button { Content = "Open folder", VerticalAlignment = VerticalAlignment.Center, ToolTip = "The saved fights, one file each" };
         open.Click += (_, _) => OpenFolder(_module.Folder);
