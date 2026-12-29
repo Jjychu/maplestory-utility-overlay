@@ -56,6 +56,7 @@ public class FightGraphWindowTests
             Click(All<CheckBox>(w).Single(b => Name(b).StartsWith("Phase 3,", StringComparison.Ordinal)));
             w.Pane.View.PointerMoved(new Point(w.Pane.View.Left + 300, 200), pressed: false);
         }),
+        ["29-phases-share-the-bar"] = (InventedFights.SharedBar, new(), w => w.Pane.View.PointAt(64)),
         ["20-lines-only"] = (InventedFights.OnePhase, new() { FillDamage = false, RowLines = false, Grid = GridLines.None }, w => w.Pane.PickGrid(null)),
         ["21-panel-as-it-opens"] = (InventedFights.BusyBurst, new(), w => w.Pane.ShowOptions(true)),
         ["16-buffs-in-the-panel"] = (InventedFights.BusyBurst, new() { OpenLists = { "Buffs and summons" } }, w =>

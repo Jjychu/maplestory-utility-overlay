@@ -68,6 +68,7 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - Options (fill, row lines, HP apart, phases, flips, grid lines) are on the line of the quick buttons. "Show and colours" has skills, buffs and "Unused" in drop-downs and can have its own window.
 - Buffs that share a row are on one line, divided where they overlap; "Stack" puts them under each other. The chart's right and lower edges can be dragged.
 - "Phases" picks which boss phases are shown and whether DPS, total damage and HP go on over all of them or start over in each.
+- 5 s or more without an HP reading is a transition: shaded, named, and a new phase after it, also when both phases share one HP bar *(built 2026-12-29)*.
 - Not taken from the mockup: big numbers in the header, quieter buttons, a colour of its own for each buff.
 
 **A3. Comparing bursts:** folded under the chart; damage of the bursts laid over each other from their first second, also with bursts of other fights.

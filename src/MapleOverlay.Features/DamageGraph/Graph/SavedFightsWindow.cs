@@ -40,6 +40,7 @@ internal sealed partial class SavedFightsWindow : Window
     private readonly Dictionary<string, Button> _shown = [];
     private readonly StackPanel _groups = new(), _rows = new() { Background = Brushes.Transparent }; // so that it can be dropped on
     private readonly FloatingCard _card = new();
+    private readonly Grid _root = new() { Focusable = true, FocusVisualStyle = null };
     private readonly ContentControl _side = new() { Focusable = false };
     private readonly TextBlock _count = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private DateTime? _day;
@@ -69,8 +70,19 @@ internal sealed partial class SavedFightsWindow : Window
         Grid.SetColumn(_side, 1);
         page.Children.Add(list);
         page.Children.Add(_side);
-        Content = new Grid { Children = { page, _card } };
-        PreviewMouseDown += (_, e) => _card.Pressed(e);
+        _root.Children.Add(page);
+        _root.Children.Add(_card);
+        Content = _root;
+        PreviewMouseDown += (_, e) =>
+        {
+            if (Keyboard.FocusedElement is TextBox { IsMouseOver: false })
+            {
+                LetGo(); // a click on nothing in particular leaves the focus where it was
+            }
+            _card.Pressed(e);
+        };
+        Loaded += (_, _) => LetGo();
+        Closing += (_, _) => LetGo(); // keeps what is being typed
         SizeChanged += (_, _) => _card.Place();
         PreviewKeyDown += (_, e) =>
         {
@@ -196,6 +208,7 @@ internal sealed partial class SavedFightsWindow : Window
         var picture = Frame(small, SmallWidth, SmallHeight, "No picture");
         DockPanel.SetDock(picture, Dock.Left);
         row.Content = new DockPanel { Children = { picture, words } };
+        row.ToolTip = line.Notes;
         AutomationProperties.SetName(row, string.Join(", ", new[] { time, line.Kind, details, line.BossHp }.Where(t => t.Length > 0)));
     }
 
@@ -241,36 +254,60 @@ internal sealed partial class SavedFightsWindow : Window
 
         var label = new TextBlock { Text = "Name", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         DockPanel.SetDock(label, Dock.Left);
-        var naming = new DockPanel { Children = { label, NameBox(name, fight.Title) } };
+        var naming = new DockPanel
+        {
+            Children =
+            {
+                label,
+                TextKept("Name of the fight", fight.Title, "What this fight is called in the lists. Enter saves it, Esc puts the old name back.",
+                    text => Edit(name, "rename the fight", () => _store.Rename(name, text))),
+            },
+        };
+        var notesLabel = new TextBlock { Text = "Notes", VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0), Width = 42 };
+        label.Width = notesLabel.Width;
+        label.Margin = default;
+        DockPanel.SetDock(notesLabel, Dock.Left);
+        var notes = TextKept("Notes", fight.Notes, "Anything you want to remember about this fight. Saved when you click elsewhere; Esc puts the old text back.",
+            text => Edit(name, "save the notes", () => _store.SetNotes(name, text)), lines: true);
+        var noting = new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { notesLabel, notes } };
         var about = Muted((fight with { Title = null }).Describe());
         about.TextWrapping = TextWrapping.Wrap;
         about.Margin = new Thickness(0, 10, 0, 0);
 
         var picture = new Border { Margin = new Thickness(0, 0, 0, 12), Child = Frame(large, 0, 0, fight.Kind == FightKind.Boss ? "No picture was kept of this fight" : "Pictures are taken of boss fights only") };
         var side = new Grid { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, RowDefinitions = { new(), new() { Height = GridLength.Auto } } };
-        var words = new StackPanel { Children = { naming, about, buttons } };
+        var words = new StackPanel { Children = { naming, noting, about, buttons } };
         Grid.SetRow(words, 1);
         side.Children.Add(picture);
         side.Children.Add(words);
         _side.Content = side;
     }
 
-    private TextBox NameBox(string name, string? title)
+    /// <summary>Takes the focus out of the text box that has it.</summary>
+    internal void LetGo() => _root.Focus();
+
+    // A box whose text is saved when it is left; Enter leaves it too, unless it has several lines.
+    private TextBox TextKept(string label, string? now, string tip, Func<string?, bool> save, bool lines = false)
     {
-        var box = new TextBox { Text = title ?? "", MaxLength = 60, ToolTip = "What this fight is called in the lists. Enter saves it, Esc puts the old name back." };
-        AutomationProperties.SetName(box, "Name of the fight");
-        box.KeyDown += (_, e) =>
+        var box = new TextBox { Text = now ?? "", MaxLength = lines ? 2000 : 60, ToolTip = tip };
+        if (lines)
+        {
+            (box.AcceptsReturn, box.TextWrapping, box.VerticalScrollBarVisibility, box.MinLines, box.MaxLines) = (true, TextWrapping.Wrap, ScrollBarVisibility.Auto, 3, 6);
+        }
+        AutomationProperties.SetName(box, label);
+        box.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
             {
-                box.Text = title ?? "";
-                e.Handled = true;
+                box.Text = now ?? "";
             }
-            else if (e.Key == Key.Enter)
+            else if (e.Key != Key.Enter || (lines && Keyboard.Modifiers != ModifierKeys.Control))
             {
-                Keep();
-                e.Handled = true;
+                return;
             }
+            Keep();
+            LetGo();
+            e.Handled = true;
         };
         box.LostKeyboardFocus += (_, _) => Keep();
         return box;
@@ -278,14 +315,22 @@ internal sealed partial class SavedFightsWindow : Window
         void Keep()
         {
             var wanted = string.IsNullOrWhiteSpace(box.Text) ? null : box.Text.Trim();
-            if (wanted == title || !Try("rename the fight", () => _store.Rename(name, wanted)))
+            if (wanted != now && save(wanted))
             {
-                return;
+                now = wanted;
             }
-            title = wanted;
-            Reread(name);
-            _edited(name);
         }
+    }
+
+    private bool Edit(string name, string what, Action change)
+    {
+        if (!Try(what, change))
+        {
+            return false;
+        }
+        Reread(name);
+        _edited(name);
+        return true;
     }
 
     // After a change to one fight, its row alone.

@@ -31,6 +31,16 @@ internal static class InventedFights
         Binds = [(7, 17), (128, 138)],
     }.Save();
 
+    /// <summary>2:00, two phases that share the HP bar, with the bar gone for 12 s between them.</summary>
+    public static SavedFight SharedBar() => new Plan(120, seed: 6)
+    {
+        Hidden = [(58, 70)],
+        Bursts = [(5, true), (72, true)],
+        Uses = [("skill-notifier-1", 11), ("skill-notifier-2", 19), ("charge-3", 24)],
+        Buffs = [("fatal", 0, 22), ("fatal", 74, 98)],
+        Binds = [(7, 17)],
+    }.Save();
+
     /// <summary>1:20, with 14 skills used within a few seconds of the burst.</summary>
     public static SavedFight BusyBurst()
     {

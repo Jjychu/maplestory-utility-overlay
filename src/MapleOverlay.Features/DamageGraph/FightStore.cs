@@ -36,6 +36,11 @@ public interface IFightStore
     {
     }
 
+    /// <summary>Keeps the player's notes with a fight; null or blank takes them away. May throw.</summary>
+    void SetNotes(string name, string? notes)
+    {
+    }
+
     /// <summary>Puts a fight in a group; null or blank takes it out. A group is there as long as a fight is in it. May throw.</summary>
     void SetGroup(string name, string? group)
     {
@@ -114,6 +119,8 @@ public sealed class FightFileStore(string folder, Action<string>? recycle = null
     }
 
     public void Rename(string name, string? title) => Set(name, "title", title);
+
+    public void SetNotes(string name, string? notes) => Set(name, "notes", notes);
 
     public void SetGroup(string name, string? group) => Set(name, "group", group);
 

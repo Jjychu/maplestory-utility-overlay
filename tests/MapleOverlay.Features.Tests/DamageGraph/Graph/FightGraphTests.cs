@@ -196,6 +196,23 @@ public class FightGraphTests
     }
 
     [Fact]
+    public void Hp_unread_for_five_seconds_is_a_transition_also_when_the_bar_goes_on_where_it_was()
+    {
+        // Phases 1 and 2 share a bar, phase 3 has one of its own; 3 s without a reading are no transition.
+        var graph = Graph(70, [.. Steady(0, 20, 10), .. Enumerable.Range(21, 11).Select(s => new DamageReading(s, 200)), .. Steady(32, 70, 10, 210)],
+            [.. Falling(0, 10, 100, 80), .. Falling(13, 20, 75, 60), .. Falling(30, 40, 58, 2), .. Falling(50, 70, 100, 0)]);
+
+        Assert.Equal([new Span(20, 30), new Span(40, 50)], graph.Hp.Transitions);
+        Assert.Equal([new Span(0, 30), new Span(30, 50), new Span(50, 70)], graph.Phases);
+        Assert.Equal((200d, 100d), (graph.Hp.Full(true), graph.Hp.Full(false)));
+        Assert.Equal([100d, 100, 0], Enumerable.Range(0, 3).Select(i => graph.Hp.Added(i, joined: true)));
+        Assert.Equal((200d, 100d), (graph.Hp.Full(true, new HashSet<int> { 0 }), graph.Hp.Full(true, new HashSet<int> { 0, 1 })));
+        Assert.Equal((42, true), graph.Hp.Lost(new Span(0, 30)));
+        Assert.Equal((1, 58d), graph.At(30).BossHp);
+        Assert.Empty(graph.NoDamage); // only in the transition
+    }
+
+    [Fact]
     public void Healing_by_twenty_points_or_less_is_the_same_phase()
     {
         var graph = Graph(3, hp: [new(0, 60), new(1, 50), new(2, 70), new(3, 65)]);

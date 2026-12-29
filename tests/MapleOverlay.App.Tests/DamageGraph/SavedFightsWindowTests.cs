@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -22,7 +23,7 @@ public class SavedFightsWindowTests
     public SavedFightsWindowTests()
     {
         var today = DateTime.Today;
-        Add("5", InventedFights.ThreePhases() with { Title = "First clear", StartedUtc = today.AddHours(0.4) }, 1);
+        Add("5", InventedFights.ThreePhases() with { Title = "First clear", Notes = "Died once in phase 2.\nBind came late, hold it for the second burst.", StartedUtc = today.AddHours(0.4) }, 1);
         Add("4", InventedFights.BusyBurst() with { StartedUtc = today.AddHours(0.2) }, 2);
         Add("3", InventedFights.OnePhase() with { StartedUtc = today.AddDays(-1).AddHours(20.5) }, 3);
         Add("2", InventedFights.OnePhase() with { Kind = FightKind.Run, BossHp = [], StartedUtc = today.AddDays(-1).AddHours(19) }, 0);
@@ -73,6 +74,37 @@ public class SavedFightsWindowTests
         Assert.Contains("Second try", Name(Rows(window)[1]));
         Assert.Equal(["4"], _edited);
         window.Close();
+    });
+
+    [Fact]
+    public void Enter_and_a_click_elsewhere_let_go_of_the_name_and_leaving_the_notes_saves_them() => StaThread.Run(() =>
+    {
+        var window = Open();
+        (window.WindowStartupLocation, window.Left, window.Top, window.ShowActivated, window.ShowInTaskbar) = (WindowStartupLocation.Manual, -9000, -9000, false, false);
+        window.Show();
+        Wait();
+        Assert.Same(window.Content, FocusManager.GetFocusedElement(window));
+
+        var name = Box(window);
+        name.Focus();
+        Assert.Same(name, FocusManager.GetFocusedElement(window));
+        name.Text = "Again";
+        name.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(name)!, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Assert.Same(window.Content, FocusManager.GetFocusedElement(window));
+        Assert.Equal("Again", _store.Fights["5"]!.Title);
+
+        var notes = Box(window, "Notes");
+        Assert.StartsWith("Died once", notes.Text);
+        notes.Focus();
+        notes.Text = " Two lines\nof notes ";
+        ((UIElement)window.Content).RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseDownEvent });
+        Assert.Same(window.Content, FocusManager.GetFocusedElement(window));
+        Assert.Equal("Two lines\nof notes", _store.Fights["5"]!.Notes);
+
+        Box(window, "Notes").Focus();
+        Box(window, "Notes").Text = "";
+        window.Close(); // saves too
+        Assert.Null(_store.Fights["5"]!.Notes);
     });
 
     [Fact]
@@ -247,7 +279,7 @@ public class SavedFightsWindowTests
 
     private static string Name(DependencyObject element) => AutomationProperties.GetName(element);
 
-    private static TextBox Box(DependencyObject from) => All<TextBox>(from).Single();
+    private static TextBox Box(DependencyObject from, string name = "Name of the fight") => All<TextBox>(from).Single(b => Name(b) == name);
 
     private static Button Button(DependencyObject from, string content) => All<Button>(from).Single(b => Equals(b.Content, content));
 
@@ -276,6 +308,8 @@ public class SavedFightsWindowTests
         public byte[]? Picture(string name) => Pictures.GetValueOrDefault(name);
 
         public void Rename(string name, string? title) => Fights[name] = Fights[name]! with { Title = title };
+
+        public void SetNotes(string name, string? notes) => Fights[name] = Fights[name]! with { Notes = notes };
 
         public void SetGroup(string name, string? group) => Fights[name] = Fights[name]! with { Group = group };
 

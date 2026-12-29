@@ -147,7 +147,18 @@ internal static class StillTimes
 {
     public const double MinSeconds = 3;
 
-    public static IReadOnlyList<Span> Find(ReadCurve total)
+    /// <param name="transitions">Between phases there is nothing to hit: not counted.</param>
+    public static IReadOnlyList<Span> Find(ReadCurve total, IReadOnlyList<Span> transitions)
+    {
+        IEnumerable<Span> left = Find(total);
+        foreach (var gone in transitions)
+        {
+            left = left.SelectMany(s => s.Overlap(gone) > 0 ? new[] { new Span(s.From, gone.From), new Span(gone.To, s.To) } : [s]);
+        }
+        return [.. left.Where(s => s.Seconds >= MinSeconds)];
+    }
+
+    private static List<Span> Find(ReadCurve total)
     {
         var found = new List<Span>();
         foreach (var run in total.Runs)

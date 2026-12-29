@@ -529,8 +529,25 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     private void Gaps(DrawingContext dc, FightGraph graph, Brush ink)
     {
-        var hp = HasHp ? graph.Hp.Gaps.ToList() : [];
-        foreach (var gap in ShowsDamage || ShowsTotal ? graph.Total.Gaps : [])
+        var hp = HasHp ? graph.Hp.Gaps.Except(graph.Hp.Transitions).ToList() : [];
+        var unread = ShowsDamage || ShowsTotal ? graph.Total.Gaps.ToList() : [];
+        var veil = ink.Clone();
+        veil.Opacity = 0.09;
+        foreach (var transition in graph.Hp.Transitions)
+        {
+            if (Visible(transition) is { } x)
+            {
+                dc.DrawRectangle(veil, null, new Rect(x.From, _frame.Plot.Top, x.Seconds, _frame.TimeTop - _frame.Plot.Top));
+            }
+            var gap = unread.FindIndex(g => transition.Overlap(g) >= 0.7 * Math.Max(transition.Seconds, g.Seconds));
+            var average = gap >= 0 && graph.AverageOver(unread[gap]) is > 0 and var rate ? $", average {GraphText.Rate(rate)}" : "";
+            if (gap >= 0)
+            {
+                unread.RemoveAt(gap);
+            }
+            Gap(dc, DamagePlot, transition, "Transition" + average, ink, 0.5);
+        }
+        foreach (var gap in unread)
         {
             // Overlaid, one that both numbers have is named once.
             var both = Separate ? -1 : hp.FindIndex(h => h.Overlap(gap) >= 0.7 * Math.Max(h.Seconds, gap.Seconds));
@@ -633,6 +650,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         List<(string Text, string? Id)> lines =
         [
             (GraphText.Time(seconds, tenths: true), null),
+            .. graph.Hp.Transitions.Where(t => t.Contains(seconds)).Select(t => ($"Transition to phase {graph.PhaseAt(t.To) + 1}", (string?)null)),
             .. graph.Bursts.Where(b => b.Time.Contains(seconds)).Select(b => (GraphText.Into(b, seconds), (string?)null)),
             ($"DPS, {GraphText.Dps(graph.Dps, graph.StartsOver)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
             ((graph.StartsOver ? $"Total in phase {graph.PhaseAt(seconds) + 1}: " : "Total so far: ")

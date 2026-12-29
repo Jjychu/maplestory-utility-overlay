@@ -116,6 +116,9 @@ public sealed class FightFileStoreTests : IDisposable
         _store.SetGroup(name, "Weekly");
         Assert.Equal(("Second try", "Weekly"), (_store.Load(name)!.Title, _store.Load(name)!.Group));
         _store.SetGroup(name, null);
+        _store.SetNotes(name, "Died twice.\nNo bind in phase 2.");
+        Assert.Equal("Died twice.\nNo bind in phase 2.", _store.Load(name)!.Notes);
+        _store.SetNotes(name, "");
         _store.Rename(name, " ");
         Assert.Null(_store.Load(name)!.Title);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(before), JsonNode.Parse(File.ReadAllText(path))));

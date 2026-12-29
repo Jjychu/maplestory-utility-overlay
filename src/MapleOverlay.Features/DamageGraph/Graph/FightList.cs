@@ -97,10 +97,10 @@ internal sealed class FightList : ScrollViewer
 }
 
 /// <summary>A saved fight as one line of the list.</summary>
-internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null)
+internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null, string? Notes = null)
 {
     public static FightLine Of(SavedFight fight) => new(
         fight.StartedUtc.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss fight" : "Dummy"), GraphText.Time(fight.Seconds),
         fight.Damage.Count > 0 ? GraphText.Damage(fight.Damage[^1].Damage) : "not read",
-        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group);
+        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group, fight.Notes);
 }

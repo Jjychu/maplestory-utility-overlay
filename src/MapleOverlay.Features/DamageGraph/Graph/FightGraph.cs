@@ -26,7 +26,7 @@ internal sealed class FightGraph
         Bars = [.. bars.Where(b => !BurstCooldowns.IsBurstBuff(b.Id))]; // those are the windows
         Uses = SkillUse.Find(fight);
         SkillIds = [.. Uses.Select(u => u.Id).Distinct().OrderBy(id => id.TrimEnd([.. "0123456789"]), StringComparer.Ordinal).ThenBy(id => id.Length).ThenBy(id => id, StringComparer.Ordinal)];
-        NoDamage = StillTimes.Find(Total);
+        NoDamage = StillTimes.Find(Total, Hp.Transitions);
         Rows = TableRow.Build(fight.Seconds, Total, Hp, Bursts, Bars.FirstOrDefault(b => b.Id is null)?.Bars ?? []);
     }
 
@@ -62,7 +62,7 @@ internal sealed class FightGraph
 
     public IReadOnlyList<BarRow> Bars { get; }
 
-    /// <summary>Where the damage was read and didn't go up for a while.</summary>
+    /// <summary>Where the damage was read and didn't go up for a while, but for the transitions between phases.</summary>
     public IReadOnlyList<Span> NoDamage { get; }
 
     public IReadOnlyList<SkillUse> Uses { get; }

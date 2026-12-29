@@ -187,7 +187,7 @@ internal sealed partial class FightGraphPane : UserControl
             return;
         }
         (_graph, _shownName) = (new FightGraph(fight), _browser.Name);
-        _title.Text = fight.Describe() + "  ▾";
+        (_title.Text, _title.ToolTip) = (fight.Describe() + "  ▾", fight.Notes);
         if (_options.GiveColors(_graph.SkillIds))
         {
             _save(_options);
@@ -213,7 +213,7 @@ internal sealed partial class FightGraphPane : UserControl
         if (name == _browser.Name && _browser.Read(name) is { } fight)
         {
             _browser.Go(name);
-            _title.Text = fight.Describe() + "  ▾";
+            (_title.Text, _title.ToolTip) = (fight.Describe() + "  ▾", fight.Notes);
             Captioned?.Invoke();
         }
     }
@@ -551,7 +551,7 @@ internal sealed partial class FightGraphPane : UserControl
         {
             var phase = i;
             var time = graph.Phases[i];
-            var box = Option($"Phase {i + 1}, {GraphText.Time(time.From)} to {GraphText.Time(time.To)}", !graph.Hidden.Contains(i), v =>
+            var box = Option($"Phase {i + 1}, {GraphText.Time(time.From)} to {GraphText.Time(End(i))}", !graph.Hidden.Contains(i), v =>
             {
                 graph.Pick(phase, v);
                 KeepOne();
@@ -574,6 +574,9 @@ internal sealed partial class FightGraphPane : UserControl
             choice.Children.Add(one);
         }
         OpenCard("phases", "Phases", 260, from, choice);
+
+        // Without the transition after it.
+        double End(int phase) => graph.Hp.Transitions.Where(t => t.To == graph.Phases[phase].To).Select(t => (double?)t.From).FirstOrDefault() ?? graph.Phases[phase].To;
 
         // The last one shown can't be left out too.
         void KeepOne() => boxes.ForEach(b => b.IsEnabled = b.IsChecked != true || boxes.Count(o => o.IsChecked == true) > 1);
