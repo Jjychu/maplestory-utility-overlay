@@ -247,11 +247,11 @@
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,16,6" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
                                                 <TextBlock Text="Speed" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <common:NumberBox x:Name="GlowSpeedEarly" Minimum="25" Maximum="300" SmallChange="5" Unit="%" Label="Speed" AutomationProperties.Name="Speed" Value="{Binding GlowSpeedPercent, Delay=250}" />
+                                                <common:NumberBox x:Name="GlowSpeedEarly" Minimum="25" Maximum="300" SmallChange="1" Unit="%" Label="Speed" AutomationProperties.Name="Speed" Value="{Binding GlowSpeedPercent, Delay=250}" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
                                                 <TextBlock Text="Strength" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <common:NumberBox x:Name="SGlowIntensity1" Minimum="0.1" Maximum="1" SmallChange="0.05" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" />
+                                                <common:NumberBox x:Name="SGlowIntensity1" Minimum="0.1" Maximum="1" SmallChange="0.01" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" />
                                             </StackPanel>
                                         </WrapPanel>
                                         <common:PreviewBeside Margin="0,0,0,2">
@@ -285,11 +285,11 @@
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,16,6" ToolTip="How fast the moving glow styles go. The soft glow does not move.">
                                             <TextBlock Text="Speed" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <common:NumberBox x:Name="GlowSpeed" Minimum="25" Maximum="300" SmallChange="5" Unit="%" Label="Speed" AutomationProperties.Name="Speed" Value="{Binding GlowSpeedPercent, Delay=250}" />
+                                            <common:NumberBox x:Name="GlowSpeed" Minimum="25" Maximum="300" SmallChange="1" Unit="%" Label="Speed" AutomationProperties.Name="Speed" Value="{Binding GlowSpeedPercent, Delay=250}" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
                                             <TextBlock Text="Strength" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <common:NumberBox x:Name="SGlowIntensity2" Minimum="0.1" Maximum="1" SmallChange="0.05" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" />
+                                            <common:NumberBox x:Name="SGlowIntensity2" Minimum="0.1" Maximum="1" SmallChange="0.01" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" />
                                         </StackPanel>
                                     </WrapPanel>
                                     <common:PreviewBeside Margin="0,0,0,2">

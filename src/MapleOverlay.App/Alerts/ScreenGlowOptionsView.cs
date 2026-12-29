@@ -34,11 +34,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel
     private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly NumberBox _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
     private readonly CheckBox _repeat = new() { Content = "Loop", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly NumberBox _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 5);
-    private readonly NumberBox _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.05);
-    private readonly NumberBox _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 5);
+    private readonly NumberBox _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 1);
+    private readonly NumberBox _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.01);
+    private readonly NumberBox _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 1);
     private readonly NumberBox _ramp = Slide(ScreenGlowLimits.MinRampMilliseconds, ScreenGlowLimits.MaxRampMilliseconds, 100);
-    private readonly NumberBox _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 5);
+    private readonly NumberBox _size = Slide(ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent, 1);
     private readonly StackPanel _sizeRow;
     private readonly CheckBox[] _sides = [Corner("Top", "Top side"), Corner("Right", "Right side"), Corner("Bottom", "Bottom side"), Corner("Left", "Left side")];
     private readonly StackPanel _sideRow;
