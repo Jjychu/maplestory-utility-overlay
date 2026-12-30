@@ -76,6 +76,12 @@ public class RecordedSkillsTests
         // Its count tells its uses, its slot going dark doesn't.
         var fight = Fight(Charge(RecordedSkill.AscentId), Used(RecordedSkill.AscentId), Charge(RecordedSkill.AscentId));
         Assert.Equal([RecordedSkill.AscentId, RecordedSkill.AscentId], Uses(fight).Select(u => u.Item2));
+
+        // Several at one moment, as after the bar was hidden, are all kept.
+        var now = TimeSpan.Zero;
+        var together = Fight(at => new ChargeUsed(RecordedSkill.AscentId, now = at), _ => new ChargeUsed(RecordedSkill.AscentId, now), _ => new ChargeUsed(RecordedSkill.AscentId, now));
+        Assert.Equal(3, Uses(together).Count(u => u.Item2 == RecordedSkill.AscentId));
+        Assert.Single(Uses(together).Select(u => u.Item1).Distinct());
     }
 
     [Fact]

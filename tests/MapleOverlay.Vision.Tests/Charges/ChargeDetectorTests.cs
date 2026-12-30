@@ -239,11 +239,11 @@ public class ChargeDetectorTests
     }
 
     [Fact]
-    public void Back_from_being_hidden_with_no_number_and_a_cooldown_is_not_all_charges_used_at_once()
+    public void All_charges_used_while_the_bar_was_hidden_are_each_a_use()
     {
-        Assert.Empty(UsesOf((0, 1, "3"), (1, 3, "gone"), (3, 6, "cooldown")));
-        Assert.Empty(UsesOf((0, 1, "3"), (1, 3, "gone"), (3, 6, "cooldown"), (6, 8, "3")));
-        Assert.Equal([0.9], UsesOf((0, 1, "1"), (1, 3, "gone"), (3, 6, "cooldown"))); // the last one can go unseen
+        // As two real fights end: three ascents, which the player confirmed, at the moment the bar went.
+        Assert.Equal([0.9, 0.9, 0.9], UsesOf((0, 1, "3"), (1, 3, "gone"), (3, 6, "cooldown")));
+        Assert.Equal([0.9, 0.9], UsesOf((0, 1, "3"), (1, 3, "gone"), (3, 6, "1")));
     }
 
     [Fact]
