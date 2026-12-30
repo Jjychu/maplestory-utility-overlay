@@ -4,6 +4,7 @@ using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Features.DamageGraph;
+using MapleOverlay.Features.DamageGraph.Graph;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.Features.Tests.DamageGraph;
@@ -27,12 +28,22 @@ public class DamageGraphModuleTests
         _context = new Context(_bus, _clock) { Actions = _camera };
         _module.Initialize(_context);
         _module.ShortestSeconds = 0; // some fights here last a moment
+        _module.RecordBossFights = true;
+    }
+
+    [Fact]
+    public void At_first_only_battle_analysis_starts_a_recording_and_a_minute_is_the_shortest()
+    {
+        var settings = new DamageGraphSettings();
+        Assert.Equal((false, true, 60), (settings.RecordBossFights, settings.RecordAnalysis, settings.ShortestSeconds));
+        Assert.Equal((3, false), (settings.Graph.DpsSeconds, settings.Graph.RowLines));
+        var stats = new StatChoices();
+        Assert.Equal((10, 20), (stats.OriginBefore, stats.RorSeconds));
     }
 
     [Fact]
     public void A_fight_shorter_than_the_player_set_is_dropped_with_its_picture()
     {
-        Assert.Equal(10, new DamageGraphSettings().ShortestSeconds);
         _module.ShortestSeconds = 60;
         _module.Start();
         BossFight(seconds: 30);

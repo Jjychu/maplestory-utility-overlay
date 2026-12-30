@@ -145,6 +145,27 @@ public class ReadVideoWindowTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)] // also where a section doesn't start with the video
+    public void Each_fight_of_a_video_is_linked_at_its_own_place(double from) => StaThread.Run(() =>
+    {
+        // A boss from 4 to 10 s and again from 30 s on.
+        var window = Window(_ => new DrawnVideo(40, DrawnVideo.NoBossBar)
+            .Put(4, 0, 0, DrawnVideo.BossBar).Put(10, 0, 0, DrawnVideo.NoBossBar).Put(30, 0, 0, DrawnVideo.BossBar));
+        Finish(window.UseAsync("2026-03-10 14-35-10.mp4"));
+        window.Section.SetStart(from);
+
+        Finish(window.ReadAsync());
+
+        Assert.Equal(2, _kept.Count);
+        Assert.All(_kept, f => Assert.Equal("2026-03-10 14-35-10.mp4", f.Recording));
+        Assert.InRange(_kept[0].RecordingStart!.Value, 4, 5);
+        Assert.InRange(_kept[1].RecordingStart!.Value, 30, 31);
+        Assert.StartsWith("2 fights saved", window.Status);
+        window.Close();
+    });
+
     [Fact]
     public void Says_which_of_several_fights_are_cut()
     {

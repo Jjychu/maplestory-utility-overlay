@@ -44,7 +44,7 @@ public class FightGraphTests
         var graph = Graph(20, Enumerable.Range(0, 21).Select(s => new DamageReading(s, s <= 10 ? 0 : 300)));
 
         double[] At(params double[] times) => [.. times.Select(t => Math.Round(graph.At(t).PerSecond!.Value, 6))];
-        Assert.Equal([0, 30, 60, 60, 30, 0], At(10, 10.5, 11, 15, 15.5, 16)); // 5 s at first
+        Assert.Equal([0, 50, 100, 100, 50, 0], At(10, 10.5, 11, 13, 13.5, 14)); // 3 s at first
         graph.Count(new DpsWay(1));
         Assert.Equal([0, 150, 300, 150, 0], At(10, 10.5, 11, 11.5, 12));
         Assert.Equal(300, graph.PerSecond.Single().Max(p => p.Value), 6);

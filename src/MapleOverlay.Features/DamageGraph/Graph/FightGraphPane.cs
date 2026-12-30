@@ -123,6 +123,7 @@ internal sealed partial class FightGraphPane : UserControl
         _recordingButton.Click += (_, _) => RecordingClicked();
         Recording = new LinkedRecording(this, _browser.Store, Keep);
         Recording.At += at => View.Playing = at;
+        _strip = MakeStrip();
         View.Picked += Watch;
         View.SectionPicked += PickSection;
         _selectButton.SetResourceReference(StyleProperty, "Chip");
@@ -301,6 +302,7 @@ internal sealed partial class FightGraphPane : UserControl
         {
             _browser.Go(name);
             ShowTitle(fight);
+            ShowVideo();
             Captioned?.Invoke();
         }
         FillStats();
@@ -543,6 +545,7 @@ internal sealed partial class FightGraphPane : UserControl
         ShowQuick(_graph!);
         ShowPart();
         _table.Show(_graph!, Colors);
+        ShowVideo();
         FillStats();
     }
 
@@ -635,15 +638,17 @@ internal sealed partial class FightGraphPane : UserControl
         _under.Children.Add(page);
         DockPanel.SetDock(_quick, Dock.Top);
         DockPanel.SetDock(table, Dock.Bottom);
+        DockPanel.SetDock(_strip, Dock.Bottom);
         DockPanel.SetDock(_timeline, Dock.Bottom);
         page.Children.Add(_quick);
         page.Children.Add(table);
+        page.Children.Add(_strip);
         page.Children.Add(_timeline);
         foreach (var part in new UIElement[] { View, _lock, _show })
         {
             _chart.Children.Add(part);
         }
-        page.Children.Add(_chart);
+        page.Children.Add(BuildBody());
         DockPanel.SetDock(head, Dock.Top);
         return new Grid { Children = { new DockPanel { Children = { head, _under } }, _card } };
     }
@@ -777,6 +782,7 @@ internal sealed partial class FightGraphPane : UserControl
         Drop("Bursts", "What a burst and a mini burst start with, and how long they last", PickBursts);
         Drop("Flip", "Turn scales upside down", PickFlips);
         Drop("Grid lines", "How many grid lines the chart has", PickGrid);
+        Setting("Video", _options.ShowVideo, SwitchVideo, "The fight's recording behind the lines of the chart, or above the graph");
         _quick.Children.Add(_selectButton);
 
         void Setting(string text, bool now, Action<bool> set, string tip)
