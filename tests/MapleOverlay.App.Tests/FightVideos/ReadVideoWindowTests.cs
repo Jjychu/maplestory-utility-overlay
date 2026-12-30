@@ -21,7 +21,7 @@ public class ReadVideoWindowTests
         DrawnVideo? opened = null;
         var window = Window(_ => opened = new DrawnVideo(10).WithDamage());
         Assert.False(window.Start.IsEnabled);
-        window.Use(Path.Combine("videos", "2026-03-10 14-35-10.mp4"));
+        Finish(window.UseAsync(Path.Combine("videos", "2026-03-10 14-35-10.mp4")));
         Assert.True(window.Start.IsEnabled);
 
         Finish(window.ReadAsync());
@@ -50,7 +50,7 @@ public class ReadVideoWindowTests
         };
         window.SlotsChoice.IsChecked = true;
         Assert.All(window.SlotButtons, b => Assert.False(b.IsEnabled)); // no video yet
-        window.Use("a.mp4");
+        Finish(window.UseAsync("a.mp4"));
         Assert.False(window.Start.IsEnabled); // none picked
 
         window.SlotButtons[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -61,7 +61,7 @@ public class ReadVideoWindowTests
         window.SlotButtons[2].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.Equal([new QuickslotSlot(0, 0)], asked.Taken);
 
-        window.Use("b.mp4"); // another video may have another bar
+        Finish(window.UseAsync("b.mp4")); // another video may have another bar
         Assert.False(window.Start.IsEnabled);
         window.Close();
     });
@@ -70,7 +70,7 @@ public class ReadVideoWindowTests
     public void A_characters_setup_is_asked_for() => StaThread.Run(() =>
     {
         var window = Window(_ => new DrawnVideo(3).WithDamage());
-        window.Use("a.mp4");
+        Finish(window.UseAsync("a.mp4"));
         window.CharacterChoice.IsChecked = true;
 
         Finish(window.ReadAsync());
@@ -87,11 +87,11 @@ public class ReadVideoWindowTests
             "none.mp4" => new DrawnVideo(3, DrawnVideo.NoUi),
             _ => throw new VideoException("Can't be played."),
         });
-        window.Use("broken.mp4");
+        Finish(window.UseAsync("broken.mp4"));
         Finish(window.ReadAsync());
         Assert.Equal("Can't be played.", window.Status);
 
-        window.Use("none.mp4");
+        Finish(window.UseAsync("none.mp4"));
         Finish(window.ReadAsync());
         Assert.StartsWith("No fight found", window.Status);
         Assert.Empty(_kept);
@@ -103,7 +103,7 @@ public class ReadVideoWindowTests
     {
         using var reached = new ManualResetEventSlim();
         var window = Window(_ => new DrawnVideo(36000) { Shown = at => { if (at.TotalSeconds > 5) { reached.Set(); } } });
-        window.Use("long.mp4");
+        Finish(window.UseAsync("long.mp4"));
         var reading = window.ReadAsync();
         Assert.Equal("Cancel", window.Cancel.Content);
         Assert.False(window.Start.IsEnabled);
@@ -117,6 +117,46 @@ public class ReadVideoWindowTests
         Assert.Empty(_kept);
         window.Close();
     });
+
+    [Fact]
+    public void Only_the_chosen_section_is_read() => StaThread.Run(() =>
+    {
+        var window = Window(_ => new DrawnVideo(20).WithDamage());
+        Finish(window.UseAsync("2026-03-10 14-35-10.mp4"));
+        Assert.Equal(VideoSection.Whole, window.Section.Section);
+        window.Section.SetStart(3);
+        window.Section.SetEnd(9);
+
+        Finish(window.ReadAsync());
+
+        var fight = Assert.Single(_kept);
+        Assert.InRange(fight.RecordingStart!.Value, 3, 4);
+        Assert.InRange(fight.RecordingStart!.Value + fight.Seconds, 8, 9);
+        Assert.Equal(new DateTime(2026, 3, 10, 14, 35, 13), fight.StartedUtc.LocalDateTime, TimeSpan.FromSeconds(1));
+        Assert.Equal("1 fight saved. It was already going at the section's start and was still going at its end: only the part in between is saved.", window.Status);
+
+        window.Section.SetStart(12); // once more, for another part
+        Finish(window.ReadAsync());
+        Assert.InRange(_kept[1].RecordingStart!.Value, 12, 13);
+        Assert.Equal("1 fight saved. It was already going at the section's start: only the part after that is saved.", window.Status);
+
+        Finish(window.UseAsync("b.mp4"));
+        Assert.Equal(VideoSection.Whole, window.Section.Section);
+        window.Close();
+    });
+
+    [Fact]
+    public void Says_which_of_several_fights_are_cut()
+    {
+        var fight = new SavedFight { Kind = FightKind.Boss, StartedUtc = DateTimeOffset.UnixEpoch, Seconds = 60 };
+        var two = new FightVideoResult([fight, fight], true, true);
+        Assert.Equal("", ReadVideoWindow.Cut(two));
+        Assert.StartsWith(" The first was already going", ReadVideoWindow.Cut(two with { CutAtStart = true }));
+        Assert.StartsWith(" The last was still going", ReadVideoWindow.Cut(two with { CutAtEnd = true }));
+        Assert.Equal(
+            " The first was already going at the section's start, and the last was still going at its end: only their parts inside the section are saved.",
+            ReadVideoWindow.Cut(two with { CutAtStart = true, CutAtEnd = true }));
+    }
 
     [Theory]
     [InlineData(0.01, 60, "Reading... 1%")]

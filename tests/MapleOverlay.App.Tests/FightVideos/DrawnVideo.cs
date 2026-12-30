@@ -7,7 +7,8 @@ namespace MapleOverlay.App.Tests.FightVideos;
 /// <summary>A video drawn from the screenshots: a boss fight at 720p with Battle Analysis open, going through its totals.</summary>
 internal sealed class DrawnVideo : IVideoSource, IDisposable
 {
-    internal const string BossBar = "screenshots/03_720p_boss-bar_buff-timers.png", NoUi = "screenshots/33_1080p-ideal_cutscene-a_no-ui.png";
+    internal const string BossBar = "screenshots/03_720p_boss-bar_buff-timers.png", NoUi = "screenshots/33_1080p-ideal_cutscene-a_no-ui.png",
+        NoBossBar = "screenshots/01_720p_quickslot-white-flash-R_no-boss-bar.png";
 
     private readonly TemplateImage _scene;
     private readonly List<(double From, int X, int Y, TemplateImage Picture)> _parts = [];
@@ -49,9 +50,19 @@ internal sealed class DrawnVideo : IVideoSource, IDisposable
         return this;
     }
 
+    /// <summary>False for a file that can only be gone through from its start.</summary>
+    public bool CanJump { get; init; } = true;
+
+    /// <summary>How many seconds before the moment asked for a jump lands.</summary>
+    public double JumpsShort { get; init; }
+
     public bool GoTo(TimeSpan time)
     {
-        _at = time;
+        if (!CanJump && time > TimeSpan.Zero)
+        {
+            return false;
+        }
+        _at = time > TimeSpan.FromSeconds(JumpsShort) ? time - TimeSpan.FromSeconds(JumpsShort) : TimeSpan.Zero;
         return true;
     }
 

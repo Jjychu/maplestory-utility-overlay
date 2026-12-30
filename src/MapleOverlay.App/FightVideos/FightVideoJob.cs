@@ -24,14 +24,23 @@ internal sealed class FightVideoJob(
 {
     public string Path => path;
 
-    /// <summary>The quickslots as the video shows them; null if they aren't seen in any of the places looked at.</summary>
+    /// <summary>How long the video is; null if the file doesn't say.</summary>
     /// <exception cref="VideoException">The file can't be read.</exception>
-    public Task<VideoSlots?> SlotsAsync(CancellationToken cancel = default) => Task.Run(() =>
+    public Task<TimeSpan?> LengthAsync(CancellationToken cancel = default) => Task.Run(() =>
+    {
+        var video = open(path);
+        using var closing = video as IDisposable;
+        return video.Duration;
+    }, cancel);
+
+    /// <summary>The quickslots as a section of the video shows them; null if they aren't seen in any of the places looked at.</summary>
+    /// <exception cref="VideoException">The file can't be read.</exception>
+    public Task<VideoSlots?> SlotsAsync(VideoSection section, CancellationToken cancel = default) => Task.Run(() =>
     {
         var video = open(path);
         using var closing = video as IDisposable;
         var size = new PixelSize(video.Width, video.Height);
-        if (FightVideoReader.Detect(video, calibration.UiScaleFor(size, profiles), out var picture, cancel) is not { Bar: { } bar } layout
+        if (FightVideoReader.Detect(video, section, calibration.UiScaleFor(size, profiles), out var picture, cancel) is not { Bar: { } bar } layout
             || QuickslotGrids.For(size, layout.UiScale, bar, null) is not { } grid)
         {
             return null;
@@ -50,25 +59,25 @@ internal sealed class FightVideoJob(
         return new VideoSlots(layout, grid.Columns, pictures);
     }, cancel);
 
-    /// <summary>Reads the whole video.</summary>
+    /// <summary>Reads a section of the video.</summary>
     /// <param name="layout">How the UI is drawn, if it is known already.</param>
-    /// <param name="progress">Told how much of the video is done, from 0 to 1; null while that isn't known.</param>
+    /// <param name="progress">Told how much of the section is done, from 0 to 1; null while that isn't known.</param>
     /// <exception cref="VideoException">The file can't be read.</exception>
-    public Task<FightVideoResult> ReadAsync(FightVideoSetup setup, FightVideoLayout? layout, IProgress<double?> progress, CancellationToken cancel) => Task.Run(() =>
+    public Task<FightVideoResult> ReadAsync(VideoSection section, FightVideoSetup setup, FightVideoLayout? layout, IProgress<double?> progress, CancellationToken cancel) => Task.Run(() =>
     {
         var video = open(path);
         using var closing = video as IDisposable;
         var size = new PixelSize(video.Width, video.Height);
         var reader = new FightVideoReader(profiles, endAfter, shortest);
-        layout ??= FightVideoReader.Detect(video, calibration.UiScaleFor(size, profiles), out _, cancel)
+        layout ??= FightVideoReader.Detect(video, section, calibration.UiScaleFor(size, profiles), out _, cancel)
             // Where nothing tells the UI size, it is the game's own default.
             ?? new FightVideoLayout(calibration.KnownUiScaleFor(size, profiles) ?? UiLayout.DefaultUi, null);
         layout = layout with { Bar = layout.Bar ?? savedBar };
         var info = new FileInfo(path);
         var began = RecordingStart.Began(path, info.CreationTime, info.LastWriteTime, video.Duration);
-        var length = video.Duration;
-        var result = reader.Read(video, setup, layout, new DateTimeOffset(began),
-            new Relay(at => progress.Report(length is { } whole ? Math.Min(1, at / whole) : null)), cancel);
+        var length = (section.To ?? video.Duration) - section.From;
+        var result = reader.Read(video, section, setup, layout, new DateTimeOffset(began),
+            new Relay(at => progress.Report(length is { } whole && whole > TimeSpan.Zero ? Math.Min(1, (at - section.From) / whole) : null)), cancel);
         return result with
         {
             Fights = [.. result.Fights.Select(f => f with { Recording = path, RecordingStart = Math.Round((f.StartedUtc - new DateTimeOffset(began)).TotalSeconds, 2) })],
