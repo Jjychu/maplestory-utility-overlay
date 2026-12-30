@@ -1,3 +1,7 @@
+using MapleOverlay.Core.Alerts;
+using Counting = MapleOverlay.Features.DamageGraph.Stats.Counting;
+using SkillsView = MapleOverlay.Features.DamageGraph.Stats.SkillsView;
+
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>What can be shown, hidden and coloured in the graph, by key. The keys are in the settings file: never change one.</summary>
@@ -8,6 +12,9 @@ internal static class GraphKeys
     public const string BossHp = "boss-hp";
     public const string Burst = "burst";
     public const string MiniBurst = "mini-burst";
+
+    /// <summary>A burst that Origin was used for. Origin's marks have its colour too.</summary>
+    public const string Origin = "origin-burst";
 
     /// <summary>A burst or mini burst: which one wasn't read.</summary>
     public const string UnknownBurst = "unknown-burst";
@@ -56,7 +63,7 @@ internal static class GraphKeys
     /// <summary>How solid it is drawn at first, from 0 to 1: shading lets the lines through.</summary>
     public static double OpacityAtFirst(string key) => key switch
     {
-        Burst or MiniBurst or UnknownBurst => 0.1,
+        Burst or Origin or MiniBurst or UnknownBurst => 0.1,
         NoDamage => 0.22,
         RowVeil => 0.6,
         _ when key == Bind || IsBuff(key) => 0.16,
@@ -76,6 +83,16 @@ public enum GridLines
 
     /// <summary>The numbers of <see cref="Few"/> without their lines.</summary>
     None = 3,
+}
+
+/// <summary>Where the graph window shows the fight's video. The numbers are in the settings file.</summary>
+public enum VideoPlace
+{
+    /// <summary>Inside the chart, behind its lines.</summary>
+    Behind = 0,
+
+    /// <summary>Over the graph, which has the room under it.</summary>
+    Above = 1,
 }
 
 /// <summary>A way to show fights that the player saved under a name.</summary>
@@ -113,7 +130,7 @@ public sealed class GraphOptions
     private Dictionary<string, bool> _shown = [];
     private Dictionary<string, string> _colors = [];
     private Dictionary<string, double> _opacities = [];
-    private Dictionary<string, int> _skillColors = [];
+    private Dictionary<string, Dictionary<string, SkillShade>> _skillShades = [];
     private List<string> _recentColors = [];
     private Dictionary<string, List<GraphRow>> _rows = [];
     private HashSet<string> _unused = [], _openLists = [];
@@ -164,8 +181,44 @@ public sealed class GraphOptions
     /// <summary>"Show and colours" opens in a window of its own instead of over the chart.</summary>
     public bool ShowInWindow { get; set; }
 
+    /// <summary>The fight's linked video shows with the graph.</summary>
+    public bool ShowVideo { get; set; }
+
+    public VideoPlace VideoPlace { get; set; }
+
+    /// <summary>How see-through the chart is over the video behind it, from 0 (as without a video) to 1 (gone).</summary>
+    public double VideoTransparency { get; set; } = 0.5;
+
+    /// <summary>The part of the height a video above the graph has.</summary>
+    public double VideoShare { get; set; } = 0.55;
+
+    // The settings file can be written by hand.
+    internal double Transparency => double.IsNaN(VideoTransparency) ? 0.5 : Math.Clamp(VideoTransparency, 0, 1);
+
+    internal double ShareOfVideo => double.IsNaN(VideoShare) ? 0.55 : Math.Clamp(VideoShare, 0.1, 0.9);
+
     /// <summary>The stats open in a window of their own instead of beside the graph.</summary>
     public bool StatsInWindow { get; set; }
+
+    /// <summary>The stats leave out the time without damage.</summary>
+    public bool StatsLeaveOut { get; set; } = true;
+
+    /// <summary>The stats tell of the first seconds of each burst instead of all of it.</summary>
+    public bool StatsFirst { get; set; }
+
+    /// <summary>How many those are for bursts with Origin, and for all others.</summary>
+    public double StatsOriginSeconds { get; set; } = Counting.OriginAtFirst;
+
+    /// <inheritdoc cref="StatsOriginSeconds"/>
+    public double StatsSeconds { get; set; } = Counting.AtFirst;
+
+    /// <summary>How the stats show the skills.</summary>
+    public SkillsView StatsSkills { get; set; }
+
+    internal Counting Counting => new(StatsLeaveOut, Seconds(StatsOriginSeconds, Counting.OriginAtFirst), Seconds(StatsSeconds, Counting.AtFirst));
+
+    // The settings file can be written by hand.
+    private static double Seconds(double chosen, double usual) => double.IsNaN(chosen) ? usual : Math.Clamp(chosen, Counting.Fewest, Counting.Most);
 
     /// <summary>Skills, buffs and the bind the player doesn't want in any graph, by key. They are recorded all the same.</summary>
     public HashSet<string> Unused { get => _unused; set => _unused = value ?? []; }
@@ -196,8 +249,8 @@ public sealed class GraphOptions
     /// <summary>How solid the player wants things, from 0 to 1 by key; what isn't in it is as at first.</summary>
     public Dictionary<string, double> Opacities { get => _opacities; set => _opacities = value ?? []; }
 
-    /// <summary>Which ready-made colour each skill was given when it was first seen, so it keeps it from fight to fight.</summary>
-    public Dictionary<string, int> SkillColors { get => _skillColors; set => _skillColors = value ?? []; }
+    /// <summary>The colour each skill was given when it was first seen, by character id (empty for none) and skill id, so it keeps it from fight to fight.</summary>
+    public Dictionary<string, Dictionary<string, SkillShade>> SkillShades { get => _skillShades; set => _skillShades = value ?? []; }
 
     /// <summary>The colours last picked in the colour picker, newest first.</summary>
     public List<string> RecentColors { get => _recentColors; set => _recentColors = value ?? []; }
@@ -274,10 +327,6 @@ public sealed class GraphOptions
         (Grid, FillDamage, RowLines, NamesWidth, ChartHeight) = (from.Grid, from.FillDamage, from.RowLines, from.NamesWidth, from.ChartHeight);
         (DpsOfWholeFight, DpsSeconds) = (from.DpsOfWholeFight, from.DpsSeconds);
         (Unused, Shown, Colors, Opacities) = ([.. from.Unused], new(from.Shown), new(from.Colors), new(from.Opacities));
-        foreach (var (id, color) in from.SkillColors)
-        {
-            SkillColors[id] = color;
-        }
     }
 
     private static List<GraphRow> Copy(IEnumerable<GraphRow> rows) =>
@@ -306,16 +355,14 @@ public sealed class GraphOptions
     internal double Opacity(string key) =>
         Opacities.TryGetValue(key, out var own) && !double.IsNaN(own) ? Math.Clamp(own, 0, 1) : GraphKeys.OpacityAtFirst(key);
 
-    /// <summary>Gives each skill without a colour the one that the fewest others in this fight have. True if one was given.</summary>
-    internal bool GiveColors(IReadOnlyList<string> skillIds)
+    /// <summary>Gives each skill that has no colour yet its icon's, or another shade of it. True if one was given.</summary>
+    /// <param name="iconColor">The colour of a skill's icon; null without an icon.</param>
+    internal bool GiveColors(IReadOnlyList<string> skillIds, string character, Func<string, AlertColor?> iconColor)
     {
-        var given = false;
-        foreach (var id in skillIds.Where(id => !SkillColors.ContainsKey(id)).ToList())
+        if (!SkillShades.TryGetValue(character, out var own) || own is null)
         {
-            SkillColors[id] = Enumerable.Range(0, GraphColors.SkillCount)
-                .MinBy(i => (skillIds.Count(other => SkillColors.TryGetValue(other, out var index) && index == i), i));
-            given = true;
+            SkillShades[character] = own = [];
         }
-        return given;
+        return Graph.SkillShades.Give(own, skillIds, iconColor);
     }
 }

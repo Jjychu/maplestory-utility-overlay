@@ -9,7 +9,7 @@ internal sealed class ShowWindow : Window
 {
     public ShowWindow(ShowPanel panel)
     {
-        Title = "Show and colours";
+        Title = "Show and Colours";
         Width = 360;
         Height = 620;
         MinWidth = 330;

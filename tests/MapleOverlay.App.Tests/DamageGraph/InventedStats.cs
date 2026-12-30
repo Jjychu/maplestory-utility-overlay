@@ -12,21 +12,19 @@ internal static class InventedStats
     /// <summary>A boss fight with everything chosen and nearly everything read.</summary>
     public static StatsPage Full() => Page(InventedFights.ThreePhases() with { Names = Names, Boss = "Pink Bean" }, new FightStats
     {
-        Length = 286, ReadShare = 0.96, Damage = Exact(1286.4 * Trillion), ActiveDps = 5.42 * Trillion, ActiveSeconds = 237, InBursts = Exact(0.727),
+        Length = 286, ReadShare = 0.96, Damage = Exact(1286.4 * Trillion), InBursts = Exact(0.727),
         Bursts =
         [
-            new(BurstKind.Burst, 1, new Span(5, 35), true, Exact(231.8 * Trillion), Exact(0.18), Opening(121, 163, 190), Exact(41.2), 0.146) { NormalShare = Exact(0.094), OriginShare = Exact(0.148) },
-            new(BurstKind.MiniBurst, 1, new Span(64, 84), false, Exact(102.4 * Trillion), Exact(0.08), Opening(78, 102, null), Exact(17.9), 0),
-            new(BurstKind.Burst, 2, new Span(126, 156), false, Exact(271.3 * Trillion), Exact(0.211), Opening(148, 196, 224), Exact(39.5), 0) { NormalShare = Exact(0.115) },
-            new(BurstKind.Unknown, 1, new Span(190, 210), false, new Amount(78.2 * Trillion, Certainty.AtLeast), new Amount(0.061, Certainty.AtLeast), Opening(null, null, null), new Amount(12.4, Certainty.AtLeast), null),
-            new(BurstKind.Burst, 3, new Span(248, 278), true, Exact(171 * Trillion), Exact(0.133), Opening(93, 122, 143), Exact(26.1), 0.37) { NormalShare = Exact(0.072), OriginShare = Exact(0.111) },
+            new(BurstKind.Burst, 1, new Span(5, 35), true, 30, Exact(231.8 * Trillion), Exact(0.18), Start(24, 190), Exact(41.2), 0.146),
+            new(BurstKind.MiniBurst, 1, new Span(64, 84), false, 20, Exact(102.4 * Trillion), Exact(0.08), Start(14, 78), Exact(17.9), 0),
+            new(BurstKind.Burst, 2, new Span(126, 156), false, 30, Exact(271.3 * Trillion), Exact(0.211), Start(14, 148), Exact(39.5), 0),
+            new(BurstKind.Unknown, 1, new Span(190, 210), false, 20, new Amount(78.2 * Trillion, Certainty.AtLeast), new Amount(0.061, Certainty.AtLeast), Start(14, null), new Amount(12.4, Certainty.AtLeast), null),
+            new(BurstKind.Burst, 3, new Span(248, 278), true, 30, Exact(171 * Trillion), Exact(0.133), Start(24, 143), Exact(26.1), 0.37),
         ],
         Groups = [new(BurstKind.Burst, 3, 224.7 * Trillion, 271.3 * Trillion, 171 * Trillion), new(BurstKind.MiniBurst, 1, 102.4 * Trillion, 102.4 * Trillion, 102.4 * Trillion)],
-        Split =
-        [
-            new(BurstSet.Origin, 2, 60, Exact(402.8 * Trillion), Exact(0.313), 201.4 * Trillion) { NormalShare = Exact(0.166), OriginShare = Exact(0.259) }, new(BurstSet.Normal, 1, 30, Exact(271.3 * Trillion), Exact(0.211), 271.3 * Trillion) { NormalShare = Exact(0.115) },
-            new(BurstSet.All, 3, 90, Exact(674.1 * Trillion), Exact(0.524), 224.7 * Trillion) { NormalShare = Exact(0.281) },
-        ],
+        AllBursts = new(3, 90, Exact(674.1 * Trillion), Exact(0.524), Start(62, 481)),
+        WithoutDamage = 74, NoDamage = [new Span(88, 120), new Span(212, 246)],
+        Uses = [.. Enumerable.Range(0, 24).Select(i => new SkillUsed("skill-notifier-1", 6 + (i * 11.5), i % 4 == 3 ? UseWay.Skip : UseWay.NaturalCooldown)), new("skill-notifier-2", 30, UseWay.NotSeen), new("skill-notifier-33", 7, UseWay.NaturalCooldown), new("skill-notifier-33", 250, UseWay.NotSeen)],
         HasReadyTimes = true,
         Parts =
         [
@@ -42,8 +40,9 @@ internal static class InventedStats
         ],
         Skills =
         [
-            new("skill-notifier-1", 24, 18) { OffCooldown = 17, FromSkips = 7 }, new("skill-notifier-2", 13, 6) { OffCooldown = 9, FromSkips = 3 },
-            new("skill-notifier-4", 8, 3) { OffCooldown = 8, FromSkips = 0 }, new("charge-3", 10, 4) { OffCooldown = 10, FromSkips = 0 }, new("skill-notifier-33", 2, 2) { OffCooldown = 1, FromSkips = 0 }, new("skill-notifier-34", 1, 1) { OffCooldown = 1, FromSkips = 0 },
+            new("skill-notifier-1", 24, 18) { OffCooldown = 17, FromSkips = 7, Waits = new(2.2, 17, 9, 8, 5, 1) }, new("skill-notifier-2", 13, 6) { OffCooldown = 9, FromSkips = 3, Waits = new(1.9, 8, 6, 4, 1, 0) },
+            new("skill-notifier-4", 8, 3) { OffCooldown = 8, FromSkips = 0, Waits = new(3, 14.2, 3, 2, 1, 1) }, new("charge-3", 10, 4) { OffCooldown = 10, FromSkips = 0, Waits = new(0.4, 0.8, 9, 0, 0, 0) },
+            new("skill-notifier-33", 2, 2) { OffCooldown = 1, FromSkips = 0 }, new("skill-notifier-34", 1, 1) { OffCooldown = 1, FromSkips = 0 },
         ],
         Buffs =
         [
@@ -69,11 +68,22 @@ internal static class InventedStats
         ],
     }, new StatChoices { Origin = "skill-notifier-33", OriginBefore = 3, Ror = "charge-3" });
 
+    /// <summary>A long one: 12 bursts and as many mini bursts, with skills used up to 11 times in one.</summary>
+    public static StatsPage Long()
+    {
+        var full = Full();
+        BurstStats[] bursts = [.. Enumerable.Range(1, 12).SelectMany(n => new[] { BurstKind.Burst, BurstKind.MiniBurst }, (n, kind) =>
+            new BurstStats(kind, n, new Span((n * 100) + (kind == BurstKind.Burst ? 0 : 50), (n * 100) + (kind == BurstKind.Burst ? 30 : 65)), false, kind == BurstKind.Burst ? 30 : 15, Exact(50 * Trillion), Exact(0.04), Start(14, 30), null, null))];
+        FightPart[] parts = [.. bursts.Select(b => new FightPart(b.Kind, b.Number, b.Time, [new("skill-notifier-1", b.Number % 12, 0), new("skill-notifier-2", 1, 0)]))];
+        var stats = full.Stats with { Bursts = bursts, Parts = parts };
+        return full with { Whole = stats, Stats = stats };
+    }
+
     /// <summary>An older boss fight of which little was read, with nothing chosen.</summary>
     public static StatsPage Little() => Page(InventedFights.OnePhase() with { StartedUtc = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero) }, new FightStats
     {
-        Length = 112, ReadShare = 0.41, Damage = new Amount(190.2 * Trillion, Certainty.AtLeast), ActiveDps = 4.1 * Trillion, ActiveSeconds = 46,
-        Bursts = [new(BurstKind.Burst, 1, new Span(6, 36), null, new Amount(91 * Trillion, Certainty.AtLeast), null, Opening(null, null, null), null, null)],
+        Length = 112, ReadShare = 0.41, Damage = new Amount(190.2 * Trillion, Certainty.AtLeast),
+        Bursts = [new(BurstKind.Burst, 1, new Span(6, 36), null, 30, new Amount(91 * Trillion, Certainty.AtLeast), null, Start(14, null), null, null)],
         Parts =
         [
             Part(BurstKind.Burst, 1, 6, 36, new Amount(91, Certainty.AtLeast), new PartUse("skill-notifier-1", 3, 0)) with { Share = null },
@@ -85,7 +95,7 @@ internal static class InventedStats
     /// <summary>A run without a boss and without a burst.</summary>
     public static StatsPage Run() => Page(InventedFights.SharedBar() with { Kind = FightKind.Run, BossHp = [], StartedUtc = new DateTimeOffset(2026, 1, 3, 12, 0, 0, TimeSpan.Zero) }, new FightStats
     {
-        Length = 120, ReadShare = 1, Damage = Exact(320 * Trillion), ActiveDps = 2.7 * Trillion, ActiveSeconds = 120, InBursts = Exact(0),
+        Length = 120, ReadShare = 1, Damage = Exact(320 * Trillion), InBursts = Exact(0),
         Parts = [Part(null, 1, 0, 120, Exact(320)) with { Share = Exact(1) }],
     }, new StatChoices { Ror = "charge-3" });
 
@@ -103,11 +113,11 @@ internal static class InventedStats
     {
         var graph = new FightGraph(fight);
         var options = new GraphOptions();
-        options.GiveColors(graph.SkillIds);
+        options.GiveColors(graph.SkillIds, "", _ => null);
         return new StatsPage(fight, stats, stats, choices, graph.SkillIds, [.. graph.Bars.Where(b => b.Id is not null).Select(b => b.Id!)], new GraphColors(options, dark: true));
     }
 
     private static Amount Exact(double value) => new(value, Certainty.Exact);
 
-    private static IReadOnlyList<Amount?> Opening(params double?[] trillions) => [.. trillions.Select(t => t is { } v ? Exact(v * Trillion) : (Amount?)null)];
+    private static BurstStart Start(double seconds, double? trillions) => trillions is { } t ? new(seconds, Exact(t * Trillion), Exact(t / 1286.4)) : new(seconds, null, null);
 }

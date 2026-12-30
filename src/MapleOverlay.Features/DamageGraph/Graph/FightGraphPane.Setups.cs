@@ -42,7 +42,6 @@ internal sealed partial class FightGraphPane
     private void UseSetup(GraphSetup setup)
     {
         _options.Use(setup, RowsOf);
-        _options.GiveColors(_graph!.SkillIds);
         _save(_options);
         CatchUp();
         PlaceTimeline();

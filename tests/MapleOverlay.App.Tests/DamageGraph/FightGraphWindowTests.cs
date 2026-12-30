@@ -188,13 +188,30 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void Skills_have_the_colours_of_their_icons_but_not_those_of_the_active_character_in_a_fight_of_another() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var fight = InventedFights.ThreePhases();
+        string? Icon() => options.SkillShades["me"]["skill-notifier-4"].Icon;
+        Open(new Store { ["a"] = fight with { Character = "me" } }, options, _ => { }, character: "other").Close();
+        Assert.Null(Icon());
+
+        Open(new Store { ["a"] = fight with { Character = "me" } }, options, _ => { }, character: "me").Close();
+
+        Assert.NotNull(Icon());
+        Assert.Equal(options.SkillShades["me"].Count, options.SkillShades["me"].Values.Select(s => s.Color).Distinct().Count());
+    });
+
+    [Fact]
     public void What_is_shown_and_the_options_are_saved_at_each_change() => StaThread.Run(() =>
     {
         var saved = new List<string>();
-        var options = new GraphOptions { SkillColors = InventedFights.ThreePhases().Marks.Where(m => m.Id is not null).Select(m => m.Id!).Distinct().ToDictionary(id => id, _ => 0) };
+        var options = new GraphOptions();
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options,
             o => saved.Add($"{o.SeparateBossHp} {o.JoinPhases} {string.Join(",", o.Shown.Select(s => $"{s.Key}={s.Value}"))}"));
         Arrange(window);
+        Assert.Single(saved); // the colours the skills were given
+        saved.Clear();
         window.Pane.ShowOptions(true);
 
         Click(Box(window, "Separate HP"));
@@ -264,7 +281,11 @@ public class FightGraphWindowTests
         window.Pane.ShowOptions(true);
         Assert.Null(window.Pane.PanelWindow);
 
-        Button(window, "Open in its own window").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        All<Button>(window).Single(b => Name(b) == "Close Show and Colours").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(Visibility.Collapsed, All<ShowPanel>(window).Single().Visibility);
+        window.Pane.ShowOptions(true);
+        Button Move(Window where, string name) => All<Button>(All<ShowPanel>(where).Single()).Single(b => Name(b) == name);
+        Move(window, "Open in a window of its own").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
         Assert.True(options.ShowInWindow);
         var own = window.Pane.PanelWindow!;
@@ -272,6 +293,8 @@ public class FightGraphWindowTests
         own.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         Assert.Empty(All<ShowPanel>(window));
         ArrangeIn(own, new Size(344, 590));
+        Assert.Equal(Visibility.Collapsed, All<Button>(own).Single(b => Name(b) == "Close Show and Colours").Visibility); // the window has its own
+        Save((Visual)own.Content, new Size(344, 590), "22-panel-in-its-own-window-alone");
         All<Button>(own).Single(b => Name(b) == "Colour of Boss HP").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.NotNull(own.Card.About); // over the panel, not over the chart
         ArrangeIn(own, new Size(344, 590));
@@ -308,7 +331,7 @@ public class FightGraphWindowTests
         Assert.Null(window.Pane.PanelWindow);
         window.Pane.ShowOptions(true);
         Assert.NotNull(window.Pane.PanelWindow);
-        Button(window.Pane.PanelWindow!, "Put back over the chart").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Move(window.Pane.PanelWindow!, "Put back over the graph").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Null(window.Pane.PanelWindow);
         Assert.Equal(Visibility.Visible, All<ShowPanel>(window).Single().Visibility);
         Assert.False(options.ShowInWindow);
@@ -646,6 +669,18 @@ public class FightGraphWindowTests
 
         Assert.Contains(All<TextBlock>(window), t => t.Text.Contains("1:52 long"));
         Assert.Empty(All<FightList>(window));
+
+        // The window with all of them is a click away.
+        var asked = 0;
+        window.SavedFightsAsked += () => asked++;
+        window.Pane.PickFight();
+        Arrange(window);
+        Render(window, "84-list-of-fights");
+        double Top(Visual part) => part.TransformToAncestor(window.Pane).Transform(default).Y;
+        Assert.True(Top(Button(window, "Open Saved Fights")) < Top(All<FightList>(window).Single())); // on the title's line: a long list doesn't push it down
+        Button(window, "Open Saved Fights").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(1, asked);
+        Assert.Empty(All<FightList>(window));
         window.Close();
     });
 
@@ -660,7 +695,7 @@ public class FightGraphWindowTests
         All<MapleOverlay.Features.Common.NumberBox>(window).Single(b => b.Label == "Seconds").Value = 12;
         Assert.Equal(new DpsWay(12), options.Dps);
         Assert.Contains(All<Button>(window), b => Equals(b.Content, "last 12 s  ▾"));
-        All<RadioButton>(window.Pane).Single(b => b.IsChecked != true).IsChecked = true;
+        All<RadioButton>(window.Pane).Single(b => (b.Content as string)?.StartsWith("Average of the whole", StringComparison.Ordinal) == true).IsChecked = true;
         Assert.Equal(DpsWay.WholeFight, options.Dps);
         Assert.Contains(All<Button>(window), b => Equals(b.Content, "whole fight  ▾"));
         window.Close();
@@ -1108,9 +1143,36 @@ public class FightGraphWindowTests
         Assert.Empty(module.GraphWindows);
     });
 
-    internal static void Draw(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
+    /// <summary>What the stats of a fight show as its graph opens them.</summary>
+    internal static StatsPage StatsOf(SavedFight fight, GraphOptions options, ISkillLooks looks)
     {
         var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks);
+        window.Pane.ShowStats(true);
+        var page = window.Pane.StatsShown!.Page!;
+        window.Close();
+        return page;
+    }
+
+    /// <summary>"Show and Colours" over the graph, and in its own window.</summary>
+    internal static void DrawPanel(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
+    {
+        var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks, character: fight.Character);
+        options.OpenLists.Add("Skills");
+        window.Pane.ShowOptions(true);
+        Render(window, name);
+        All<Button>(All<ShowPanel>(window).Single()).Single(b => Name(b) == "Open in a window of its own").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        var own = window.Pane.PanelWindow!;
+        own.Resources.MergedDictionaries.Add(window.Resources.MergedDictionaries[0]);
+        own.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
+        ArrangeIn(own, new Size(344, 590));
+        Save((Visual)own.Content, new Size(344, 590), name + "-window");
+        window.Close();
+        options.ShowInWindow = false;
+    }
+
+    internal static void Draw(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
+    {
+        var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks, character: fight.Character);
         Render(window, name);
         window.Close();
     }
@@ -1133,7 +1195,7 @@ public class FightGraphWindowTests
         Assert.Equal(StatsPanel.Widest, stats.ActualWidth);
         Assert.Equal(alone - StatsPanel.Widest, pane.View.ActualWidth, 3);
         Assert.Contains(stats.Page!.SkillIds, id => id == "skill-notifier-1");
-        Assert.NotNull(stats.Page!.Stats.ActiveDps);
+        Assert.NotNull(stats.Page!.Stats.Dps);
 
         // A burst picked in the list is highlighted on the graph.
         var burst = stats.Page!.Whole.Bursts[0].Time;
@@ -1192,6 +1254,46 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void Leaving_out_time_without_damage_is_remembered_and_counts_in_sections_and_kinds() => StaThread.Run(() =>
+    {
+        // Nothing is done from 40 to 60, and the burst is from 30 to 60.
+        var fight = InventedFights.ThreePhases() with
+        {
+            Seconds = 100, BossHp = [], Damage = [.. Enumerable.Range(0, 101).Select(s => new DamageReading(s, 1000L * (Math.Min(s, 40) + Math.Max(0, s - 60))))],
+            Marks = [new(30, FightMarkTypes.SkillUsed, BurstCooldowns.BurstId)],
+        };
+        var (options, saved) = (new GraphOptions(), 0);
+        var window = Open(new Store { ["1"] = fight }, options, _ => saved++);
+        window.Pane.ShowStats(true);
+        var stats = window.Pane.StatsShown!;
+        var box = All<CheckBox>(stats).Single(b => Name(b) == "Leave out time without damage");
+        Assert.Equal((80, 10), (stats.Page!.Stats.Length, stats.Page.Stats.Bursts[0].Seconds));
+        var before = saved;
+
+        box.IsChecked = false;
+        box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        Assert.Equal((false, before + 1), (options.StatsLeaveOut, saved));
+        Assert.Equal((100, 30), (stats.Page.Stats.Length, stats.Page.Stats.Bursts[0].Seconds));
+        var first = All<CheckBox>(stats).Single(b => Name(b) == "Only the first seconds of each burst");
+        first.IsChecked = true;
+        first.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        All<NumberBox>(stats).Single(b => Name(b) == "First seconds of bursts").Value = 8;
+        Assert.Equal((true, 24, 8, before + 3), (options.StatsFirst, options.StatsOriginSeconds, options.StatsSeconds, saved));
+        Assert.Equal((true, 8, 8), (stats.Page.First, stats.Page.Stats.Bursts[0].Start.Seconds, stats.Page.Stats.AllBursts!.Start.Seconds));
+        All<ComboBox>(stats).Single(b => Name(b) == "How to show the skills").SelectedIndex = (int)SkillsView.Timeline;
+        Assert.Equal(SkillsView.Timeline, options.StatsSkills);
+        window.Pane.PickSection(new Span(30, 60));
+        Assert.Equal(SkillsView.Timeline, stats.Page.Skills);
+        Assert.Equal(30, stats.Page.Stats.Length);
+        options.StatsLeaveOut = true;
+        window.Pane.PickSection(null);
+        Press(All<Button>(stats).Single(b => Name(b) == "Normal")); // without the time outside of bursts
+        Assert.Equal((10, 20), (stats.Page.Stats.Length, stats.Page.Scope.WithoutDamage));
+        window.Close();
+    });
+
+    [Fact]
     public void The_buff_picked_in_the_stats_is_remembered() => StaThread.Run(() =>
     {
         var store = new Store { ["1"] = InventedFights.ThreePhases() };
@@ -1231,7 +1333,7 @@ public class FightGraphWindowTests
         Press(All<Button>(panel).Single(b => Name(b) == "Normal"));
         var kinds = panel.Page!.Kinds;
 
-        Press(All<Button>(window).Single(b => Name(b) == "Open in a window of its own"));
+        Press(All<Button>(All<StatsPanel>(window).Single()).Single(b => Name(b) == "Open in a window of its own"));
         Assert.True(options.StatsInWindow && saved > 0);
         Assert.Same(panel, pane.StatsWindow!.Content);
         Assert.StartsWith("Stats: Boss fight, ", pane.StatsWindow.Title);
@@ -1307,7 +1409,8 @@ public class FightGraphWindowTests
     {
         var fight = InventedFights.ThreePhases();
         fight = fight with { Marks = [.. fight.Marks, new(10, FightMarkTypes.SkillUsed, "big-one")] };
-        var window = Open(new Store { ["1"] = fight }, new(), _ => { });
+        var options = new GraphOptions();
+        var window = Open(new Store { ["1"] = fight }, options, _ => { });
         Arrange(window);
         var pane = window.Pane;
         List<string> Labels() => [.. Enumerable.Range(0, (int)pane.View.ActualWidth).Select(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))).OfType<string>().Distinct()];
@@ -1321,7 +1424,25 @@ public class FightGraphWindowTests
         Arrange(window);
 
         Assert.StartsWith("Burst (Origin)  ", Assert.Single(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal)));
+        // Its bursts and its marks have one colour, and one box among the shaded times; it isn't with the skills.
+        var skill = GraphKeys.Skill("big-one");
+        var colors = new GraphColors(options, dark: true, "", "big-one");
+        Assert.Equal(("#F08C3A", "#F08C3A"), (colors.Hex(GraphKeys.Origin), colors.Hex(skill)));
+        pane.ShowOptions(true);
+        Arrange(window);
+        var panel = All<ShowPanel>(window).Single();
+        Assert.DoesNotContain(All<Button>(panel), b => Name(b) == "Don't use big-one");
         Render(window, "82-origin-in-the-graph");
+        Click(Box(window, "Origin"));
+        Arrange(window);
+        Assert.False(options.IsShown(GraphKeys.Origin) || options.IsShown(skill));
+        Assert.DoesNotContain(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal));
+        Click(Box(window, "Origin"));
+        Assert.True(options.IsShown(GraphKeys.Origin) && options.IsShown(skill) && options.IsShown(GraphKeys.Burst));
+        options.Colors[GraphKeys.Origin] = "#112233";
+        Assert.Equal("#112233", colors.Hex(skill));
+        options.Colors[skill] = "#445566"; // picked at a mark
+        Assert.Equal(("#112233", "#445566"), (colors.Hex(GraphKeys.Origin), colors.Hex(skill)));
         window.Close();
         pane.Leave();
     });
@@ -1438,15 +1559,11 @@ public class FightGraphWindowTests
         var under = button.TranslatePoint(new Point(0, button.ActualHeight), panel.Card);
         Assert.InRange(under.X, 0, panel.Card.ActualWidth); // the card is under its button
         Assert.InRange(under.Y, -10, 0);
-        // "(end not seen)" goes under a long name, in one piece.
-        var unsure = All<Button>(panel).Single(b => Name(b).StartsWith("Burst or mini 1,", StringComparison.Ordinal));
-        var said = All<TextBlock>(unsure).Single();
-        var unseen = said.Inlines.OfType<System.Windows.Documents.Run>().Single(r => r.Text.Contains("not", StringComparison.Ordinal));
-        var (from, to) = (unseen.ContentStart.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward), unseen.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward));
-        Assert.True(from.Y > 5, "it isn't under the name");
-        Assert.Equal(from.Y, to.Y);
-        Assert.InRange(to.Right, 0, said.ActualWidth + 1);
-        Assert.InRange(to.Bottom, 0, said.ActualHeight + 1);
+        // "(end not seen)" is in full in the line under a name.
+        var unseen = All<TextBlock>(panel).Where(t => t.Text == "(end not seen)").ToList();
+        Assert.NotEmpty(unseen);
+        Assert.All(unseen, t => Assert.False(Theme.TrimmedText.IsCut(t)));
+        Assert.All(unseen, t => Assert.InRange(t.TranslatePoint(new Point(t.ActualWidth, 0), panel).X, 0, panel.ActualWidth - 14));
         Press(All<Button>(window).Single(b => Equals(b.Content, "Back to the usual")));
         Assert.Equal(30, lasts.Value);
         Assert.Empty(options.Bursts);
@@ -1493,7 +1610,7 @@ public class FightGraphWindowTests
         pane.Recording.PickVideo = () => @"C:\nowhere\fight.mp4";
         Press(All<Button>(window).Single(b => b.Content as string == "Recording"));
         Assert.Equal(@"C:\nowhere\fight.mp4", store["1"]!.Recording);
-        Assert.Equal(@"C:\nowhere\fight.mp4", pane.Recording.Shown!.Path);
+        Assert.Equal(@"C:\nowhere\fight.mp4", pane.Recording.Shown!.Player.Path);
         Assert.Contains(pane.MenuAt(on), i => Text(i).StartsWith("Watch from", StringComparison.Ordinal));
 
         Choose(pane.Recording.Menu("1", store["1"]!), "Remove the recording's link");
@@ -1511,7 +1628,7 @@ public class FightGraphWindowTests
             Arrange(window);
             var pane = window.Pane;
             pane.Recording.Watch("1", store["1"]!, 0);
-            var player = pane.Recording.Shown!;
+            var player = pane.Recording.Player;
             player.Opened(6000);
             pane.ShowStats(true);
             var burst = pane.StatsShown!.Page!.Whole.Bursts[0].Time;
@@ -1533,6 +1650,194 @@ public class FightGraphWindowTests
             File.Delete(video);
         }
     });
+
+    // Whether it shows, by itself and by what it is in.
+    private static bool Shows(FrameworkElement element, FrameworkElement upTo)
+    {
+        for (DependencyObject? at = element; at is not null && at != upTo; at = LogicalTreeHelper.GetParent(at))
+        {
+            if (at is UIElement { Visibility: not Visibility.Visible })
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static string? Says(FightGraphPane pane) =>
+        All<TextBlock>(pane.Strip).Where(t => Shows(t, pane) && t.Text.Contains(' ', StringComparison.Ordinal) && t.Text != "Graph transparency").Select(t => t.Text).SingleOrDefault();
+
+    [Fact]
+    public void The_video_shows_in_the_chart_or_above_the_graph_and_moves_to_its_own_window_and_back() => StaThread.Run(() =>
+    {
+        var video = Path.GetTempFileName(); // empty: the test says when it is open
+        try
+        {
+            var store = new Store { ["1"] = InventedFights.ThreePhases() with { Recording = video, RecordingStart = 100 } };
+            var (options, saved) = (new GraphOptions(), 0);
+            var window = Open(store, options, _ => saved++);
+            Arrange(window);
+            var pane = window.Pane;
+            var player = pane.Recording.Player;
+            player.HasPicture = false;
+            Assert.Equal((null, Visibility.Collapsed), (player.Path, pane.Strip.Visibility)); // off at first
+            Assert.Null(pane.View.OverVideo);
+
+            Tick(Box(window, "Video"), true);
+            Arrange(window);
+            player.Opened(6000);
+            Assert.True(options.ShowVideo && saved > 0);
+            Assert.Null(pane.Recording.Shown); // no window for it
+            var chart = (Grid)pane.View.Parent;
+            var behind = Assert.IsType<Grid>(player.Screen.Parent);
+            Assert.Same(chart, behind.Parent);
+            Assert.True(chart.Children.IndexOf(behind) < chart.Children.IndexOf(pane.View));
+            var area = pane.View.ChartArea;
+            Assert.Equal((area.X, area.Y, area.Width, area.Height), (behind.Margin.Left, behind.Margin.Top, behind.Width, behind.Height));
+            Assert.Equal(0.5, pane.View.OverVideo);
+
+            // A double click, here "Watch from", goes there without a window.
+            pane.Recording.Watch("1", store["1"]!, 42);
+            Assert.Equal((142, 42, null), (player.VideoSeconds, pane.View.Playing, pane.Recording.Shown));
+
+            All<MapleOverlay.Features.Common.NumberBox>(pane.Strip).Single().Value = 80;
+            Assert.Equal(0.8, options.VideoTransparency);
+            Assert.Equal(0.2, pane.View.OverVideo!.Value, 6);
+
+            RadioButton Place(string name) => All<RadioButton>(pane.Strip).Single(b => Equals(b.Content, name));
+            Place("Above the graph").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Arrange(window);
+            Assert.Equal(VideoPlace.Above, options.VideoPlace);
+            Assert.Null(pane.View.OverVideo); // as solid as without a video
+            var above = Assert.IsType<Grid>(player.Screen.Parent);
+            Assert.NotSame(behind, above);
+            Assert.True(above.TransformToAncestor(pane).Transform(new Point(0, above.ActualHeight)).Y <= pane.View.TransformToAncestor(pane).Transform(new Point()).Y);
+            Assert.Equal(142, player.VideoSeconds);
+
+            Press(All<Button>(pane.Strip).Single(b => Equals(b.Content, "Video in own window")));
+            Assert.Same(player, pane.Recording.Shown!.Player);
+            Assert.Equal((142, 42), (player.VideoSeconds, pane.View.Playing));
+            Assert.Equal("The recording is in its own window.", Says(pane));
+            Assert.NotSame(above, player.Screen.Parent);
+            Press(All<Button>(pane.Strip).Single(b => Equals(b.Content, "Show it here")));
+            Assert.Null(pane.Recording.Shown);
+            Assert.Same(above, player.Screen.Parent);
+            Assert.Equal((142, 42), (player.VideoSeconds, pane.View.Playing));
+
+            // Off: the recording has a window again.
+            Tick(Box(window, "Video"), false);
+            Assert.Equal((null, Visibility.Collapsed), (player.Path, pane.Strip.Visibility));
+            pane.Recording.Watch("1", store["1"]!, 0);
+            Assert.NotNull(pane.Recording.Shown);
+            Tick(Box(window, "Video"), true); // asked for here: the window goes
+            Assert.Null(pane.Recording.Shown);
+            Assert.Same(above, player.Screen.Parent);
+
+            pane.Leave();
+            Assert.Null(player.Path);
+            window.Close();
+        }
+        finally
+        {
+            File.Delete(video);
+        }
+
+        static void Tick(CheckBox box, bool on)
+        {
+            box.IsChecked = on;
+            box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
+    });
+
+    [Fact]
+    public void Where_there_is_no_video_to_show_the_bar_says_why() => StaThread.Run(() =>
+    {
+        var video = Path.GetTempFileName();
+        try
+        {
+            var store = new Store
+            {
+                ["4"] = InventedFights.ThreePhases(),
+                ["3"] = InventedFights.ThreePhases() with { Recording = @"C:\nowhere\fight.mp4", RecordingStart = 10 },
+                ["2"] = InventedFights.ThreePhases() with { Recording = video, RecordingStart = 10 },
+                ["1"] = InventedFights.ThreePhases() with { Recording = video },
+            };
+            var window = Open(store, new GraphOptions { ShowVideo = true }, _ => { });
+            Arrange(window);
+            var pane = window.Pane;
+            pane.Recording.Player.HasPicture = false;
+            void Older() => Press(All<Button>(window).Single(b => Name(b) == "Older fight"));
+            Assert.Equal("No recording is linked to this fight.", Says(pane));
+            Render(window, "76-video-none");
+
+            Older();
+            Assert.StartsWith("The video file wasn't found", Says(pane), StringComparison.Ordinal);
+            Assert.Null(pane.View.OverVideo); // the graph is as ever
+
+            Older();
+            pane.Recording.Player.Opened(600);
+            Assert.Equal("0:00 of the fight", Says(pane));
+            pane.Recording.Player.Failed();
+            Assert.StartsWith("Windows can't play", Says(pane), StringComparison.Ordinal);
+
+            Older();
+            pane.Recording.Player.Opened(600);
+            Assert.Contains(All<TextBlock>(pane.Strip), t => t.Text.StartsWith("Where the fight starts in this video isn't known", StringComparison.Ordinal));
+
+            window.Close();
+        }
+        finally
+        {
+            File.Delete(video);
+        }
+    });
+
+    [Fact]
+    public void The_chart_fades_with_the_transparency_and_the_numbers_beside_it_do_not() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, new(), _ => { });
+        var size = Arrange(window);
+        var view = window.Pane.View;
+        var (at, area) = (view.TransformToAncestor((Visual)window.Content).Transform(new Point()), view.ChartArea);
+        var (inside, beside) = (new Rect(at.X + area.X + 2, at.Y + area.Y + 4, area.Width - 4, area.Height - 8), new Rect(at.X, at.Y + area.Y, view.Left - 4, area.Height));
+
+        var solid = Colours(inside);
+        var numbers = Colours(beside);
+        view.OverVideo = 0.3;
+        var faded = Colours(inside);
+        Assert.Equal(numbers, Colours(beside));
+        view.OverVideo = 0;
+        Assert.InRange(faded, 1, solid * 0.6);
+        Assert.Equal(0, Colours(inside));
+        window.Close();
+
+        // How far the pixels are from the background, all together.
+        double Colours(Rect part)
+        {
+            Arrange(window);
+            var pixels = Render(window, null);
+            var wide = (int)size.Width * 2;
+            var back = ((SolidColorBrush)window.FindResource("Theme.Bg")).Color;
+            var sum = 0.0;
+            for (var y = (int)(part.Top * 2); y < (int)(part.Bottom * 2); y++)
+            {
+                for (var x = (int)(part.Left * 2); x < (int)(part.Right * 2); x++)
+                {
+                    var p = pixels[(y * wide) + x];
+                    sum += Math.Abs(((p >> 16) & 255) - back.R) + Math.Abs(((p >> 8) & 255) - back.G) + Math.Abs((p & 255) - back.B);
+                }
+            }
+            return sum;
+        }
+    });
+
+    [Fact]
+    public void Video_settings_written_by_hand_are_kept_in_range()
+    {
+        Assert.Equal((1, 0.9), (new GraphOptions { VideoTransparency = 7 }.Transparency, new GraphOptions { VideoShare = 5 }.ShareOfVideo));
+        Assert.Equal((0.5, 0.55), (new GraphOptions { VideoTransparency = double.NaN }.Transparency, new GraphOptions { VideoShare = double.NaN }.ShareOfVideo));
+        Assert.Equal((0, 0.1), (new GraphOptions { VideoTransparency = -1 }.Transparency, new GraphOptions { VideoShare = -1 }.ShareOfVideo));
+    }
 
     [Fact]
     public void A_section_dragged_over_the_chart_has_stats_of_its_own() => StaThread.Run(() =>
@@ -1589,7 +1894,7 @@ public class FightGraphWindowTests
     });
 
     private static FightGraphWindow Open(IFightStore store, GraphOptions options, Action<GraphOptions> save, ISkillLooks? looks = null,
-        Action<MapleOverlay.Core.Alerts.IGlowColorChoice>? colorChoice = null, Func<string, string?>? characterName = null)
+        Action<MapleOverlay.Core.Alerts.IGlowColorChoice>? colorChoice = null, Func<string, string?>? characterName = null, string? character = null)
     {
         var images = new FakeTemplateImages();
         foreach (var (id, picture) in InventedFights.Pictures)
@@ -1598,7 +1903,7 @@ public class FightGraphWindowTests
         }
         var browser = new FightBrowser(store);
         Assert.True(browser.Newest());
-        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images), colorChoice: (choice, recent) =>
+        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images), character, colorChoice: (choice, recent) =>
         {
             colorChoice?.Invoke(choice);
             return new MapleOverlay.App.Alerts.ColorOptionsView(choice, recent);

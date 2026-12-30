@@ -68,6 +68,7 @@ public sealed partial class DamageGraphModule
             }
         };
         window.OpenApart += apart => OpenGraphs([apart], GraphPlace.OwnWindows);
+        window.SavedFightsAsked += OpenSavedFights;
         window.Activated += (_, _) =>
         {
             if (_windows.Remove(window))
@@ -100,6 +101,10 @@ public sealed partial class DamageGraphModule
                 _fightsWindow = null;
             };
             ShowWindow(_fightsWindow);
+        }
+        if (_fightsWindow.WindowState == WindowState.Minimized)
+        {
+            _fightsWindow.WindowState = WindowState.Normal;
         }
         _fightsWindow.Activate();
     }
