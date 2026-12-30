@@ -50,6 +50,7 @@ public sealed class RecordedSkillsPipelineTests : IDisposable
                 bar, otherFeatures: () => _watches.Features(module.Id)));
         }
         _graph.ShortestSeconds = 0; // the fights here last a moment
+        _graph.RecordBossFights = true;
     }
 
     public void Dispose()

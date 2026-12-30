@@ -373,7 +373,7 @@ public class FightGraphWindowTests
     [Fact]
     public void The_lines_of_the_rows_the_grid_and_the_fill_can_be_left_out() => StaThread.Run(() =>
     {
-        var options = new GraphOptions();
+        var options = new GraphOptions { RowLines = true };
         var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
         var all = Render(window, null);
         Click(Box(window, "Row lines"));
@@ -695,7 +695,7 @@ public class FightGraphWindowTests
         All<MapleOverlay.Features.Common.NumberBox>(window).Single(b => b.Label == "Seconds").Value = 12;
         Assert.Equal(new DpsWay(12), options.Dps);
         Assert.Contains(All<Button>(window), b => Equals(b.Content, "last 12 s  ▾"));
-        All<RadioButton>(window.Pane).Single(b => b.IsChecked != true).IsChecked = true;
+        All<RadioButton>(window.Pane).Single(b => (b.Content as string)?.StartsWith("Average of the whole", StringComparison.Ordinal) == true).IsChecked = true;
         Assert.Equal(DpsWay.WholeFight, options.Dps);
         Assert.Contains(All<Button>(window), b => Equals(b.Content, "whole fight  ▾"));
         window.Close();
@@ -940,8 +940,8 @@ public class FightGraphWindowTests
         // A change in one shows in the other.
         (saves, told) = (0, 0);
         Click(Box(window.Panes[0], "Row lines"));
-        Assert.False(options.RowLines);
-        Assert.Equal(false, Box(window.Panes[1], "Row lines").IsChecked);
+        Assert.True(options.RowLines);
+        Assert.Equal(true, Box(window.Panes[1], "Row lines").IsChecked);
         Assert.Equal((1, 1), (saves, told));
 
         Click(All<RadioButton>(window).Single(b => Equals(b.Content, "Side by side")));
@@ -1099,8 +1099,8 @@ public class FightGraphWindowTests
         Choose(pane.SetupMenu(), "Boss");
         Arrange(window);
         Assert.True(saved > 0);
-        Assert.Equal((false, "#FF0000", true), (options.RowLines, options.Colors["damage"], pane.View.Rows.All[0].Dots));
-        Assert.Equal(false, Box(pane, "Row lines").IsChecked);
+        Assert.Equal((true, "#FF0000", true), (options.RowLines, options.Colors["damage"], pane.View.Rows.All[0].Dots));
+        Assert.Equal(true, Box(pane, "Row lines").IsChecked);
 
         // What is changed afterwards leaves the setup as it was, and another character's rows stay.
         options.Colors["damage"] = "#00FF00";
@@ -1138,7 +1138,7 @@ public class FightGraphWindowTests
 
         // All of them share the options.
         Click(Box(module.GraphWindows[0].Pane, "Row lines"));
-        Assert.All(module.GraphWindows.SelectMany(w => w.Panes), p => Assert.Equal(false, Box(p, "Row lines").IsChecked));
+        Assert.All(module.GraphWindows.SelectMany(w => w.Panes), p => Assert.Equal(true, Box(p, "Row lines").IsChecked));
         module.GraphWindows.ToList().ForEach(w => w.Close());
         Assert.Empty(module.GraphWindows);
     });
@@ -1610,7 +1610,7 @@ public class FightGraphWindowTests
         pane.Recording.PickVideo = () => @"C:\nowhere\fight.mp4";
         Press(All<Button>(window).Single(b => b.Content as string == "Recording"));
         Assert.Equal(@"C:\nowhere\fight.mp4", store["1"]!.Recording);
-        Assert.Equal(@"C:\nowhere\fight.mp4", pane.Recording.Shown!.Path);
+        Assert.Equal(@"C:\nowhere\fight.mp4", pane.Recording.Shown!.Player.Path);
         Assert.Contains(pane.MenuAt(on), i => Text(i).StartsWith("Watch from", StringComparison.Ordinal));
 
         Choose(pane.Recording.Menu("1", store["1"]!), "Remove the recording's link");
@@ -1628,7 +1628,7 @@ public class FightGraphWindowTests
             Arrange(window);
             var pane = window.Pane;
             pane.Recording.Watch("1", store["1"]!, 0);
-            var player = pane.Recording.Shown!;
+            var player = pane.Recording.Player;
             player.Opened(6000);
             pane.ShowStats(true);
             var burst = pane.StatsShown!.Page!.Whole.Bursts[0].Time;
@@ -1650,6 +1650,194 @@ public class FightGraphWindowTests
             File.Delete(video);
         }
     });
+
+    // Whether it shows, by itself and by what it is in.
+    private static bool Shows(FrameworkElement element, FrameworkElement upTo)
+    {
+        for (DependencyObject? at = element; at is not null && at != upTo; at = LogicalTreeHelper.GetParent(at))
+        {
+            if (at is UIElement { Visibility: not Visibility.Visible })
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static string? Says(FightGraphPane pane) =>
+        All<TextBlock>(pane.Strip).Where(t => Shows(t, pane) && t.Text.Contains(' ', StringComparison.Ordinal) && t.Text != "Graph transparency").Select(t => t.Text).SingleOrDefault();
+
+    [Fact]
+    public void The_video_shows_in_the_chart_or_above_the_graph_and_moves_to_its_own_window_and_back() => StaThread.Run(() =>
+    {
+        var video = Path.GetTempFileName(); // empty: the test says when it is open
+        try
+        {
+            var store = new Store { ["1"] = InventedFights.ThreePhases() with { Recording = video, RecordingStart = 100 } };
+            var (options, saved) = (new GraphOptions(), 0);
+            var window = Open(store, options, _ => saved++);
+            Arrange(window);
+            var pane = window.Pane;
+            var player = pane.Recording.Player;
+            player.HasPicture = false;
+            Assert.Equal((null, Visibility.Collapsed), (player.Path, pane.Strip.Visibility)); // off at first
+            Assert.Null(pane.View.OverVideo);
+
+            Tick(Box(window, "Video"), true);
+            Arrange(window);
+            player.Opened(6000);
+            Assert.True(options.ShowVideo && saved > 0);
+            Assert.Null(pane.Recording.Shown); // no window for it
+            var chart = (Grid)pane.View.Parent;
+            var behind = Assert.IsType<Grid>(player.Screen.Parent);
+            Assert.Same(chart, behind.Parent);
+            Assert.True(chart.Children.IndexOf(behind) < chart.Children.IndexOf(pane.View));
+            var area = pane.View.ChartArea;
+            Assert.Equal((area.X, area.Y, area.Width, area.Height), (behind.Margin.Left, behind.Margin.Top, behind.Width, behind.Height));
+            Assert.Equal(0.5, pane.View.OverVideo);
+
+            // A double click, here "Watch from", goes there without a window.
+            pane.Recording.Watch("1", store["1"]!, 42);
+            Assert.Equal((142, 42, null), (player.VideoSeconds, pane.View.Playing, pane.Recording.Shown));
+
+            All<MapleOverlay.Features.Common.NumberBox>(pane.Strip).Single().Value = 80;
+            Assert.Equal(0.8, options.VideoTransparency);
+            Assert.Equal(0.2, pane.View.OverVideo!.Value, 6);
+
+            RadioButton Place(string name) => All<RadioButton>(pane.Strip).Single(b => Equals(b.Content, name));
+            Place("Above the graph").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Arrange(window);
+            Assert.Equal(VideoPlace.Above, options.VideoPlace);
+            Assert.Null(pane.View.OverVideo); // as solid as without a video
+            var above = Assert.IsType<Grid>(player.Screen.Parent);
+            Assert.NotSame(behind, above);
+            Assert.True(above.TransformToAncestor(pane).Transform(new Point(0, above.ActualHeight)).Y <= pane.View.TransformToAncestor(pane).Transform(new Point()).Y);
+            Assert.Equal(142, player.VideoSeconds);
+
+            Press(All<Button>(pane.Strip).Single(b => Equals(b.Content, "Video in own window")));
+            Assert.Same(player, pane.Recording.Shown!.Player);
+            Assert.Equal((142, 42), (player.VideoSeconds, pane.View.Playing));
+            Assert.Equal("The recording is in its own window.", Says(pane));
+            Assert.NotSame(above, player.Screen.Parent);
+            Press(All<Button>(pane.Strip).Single(b => Equals(b.Content, "Show it here")));
+            Assert.Null(pane.Recording.Shown);
+            Assert.Same(above, player.Screen.Parent);
+            Assert.Equal((142, 42), (player.VideoSeconds, pane.View.Playing));
+
+            // Off: the recording has a window again.
+            Tick(Box(window, "Video"), false);
+            Assert.Equal((null, Visibility.Collapsed), (player.Path, pane.Strip.Visibility));
+            pane.Recording.Watch("1", store["1"]!, 0);
+            Assert.NotNull(pane.Recording.Shown);
+            Tick(Box(window, "Video"), true); // asked for here: the window goes
+            Assert.Null(pane.Recording.Shown);
+            Assert.Same(above, player.Screen.Parent);
+
+            pane.Leave();
+            Assert.Null(player.Path);
+            window.Close();
+        }
+        finally
+        {
+            File.Delete(video);
+        }
+
+        static void Tick(CheckBox box, bool on)
+        {
+            box.IsChecked = on;
+            box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
+    });
+
+    [Fact]
+    public void Where_there_is_no_video_to_show_the_bar_says_why() => StaThread.Run(() =>
+    {
+        var video = Path.GetTempFileName();
+        try
+        {
+            var store = new Store
+            {
+                ["4"] = InventedFights.ThreePhases(),
+                ["3"] = InventedFights.ThreePhases() with { Recording = @"C:\nowhere\fight.mp4", RecordingStart = 10 },
+                ["2"] = InventedFights.ThreePhases() with { Recording = video, RecordingStart = 10 },
+                ["1"] = InventedFights.ThreePhases() with { Recording = video },
+            };
+            var window = Open(store, new GraphOptions { ShowVideo = true }, _ => { });
+            Arrange(window);
+            var pane = window.Pane;
+            pane.Recording.Player.HasPicture = false;
+            void Older() => Press(All<Button>(window).Single(b => Name(b) == "Older fight"));
+            Assert.Equal("No recording is linked to this fight.", Says(pane));
+            Render(window, "76-video-none");
+
+            Older();
+            Assert.StartsWith("The video file wasn't found", Says(pane), StringComparison.Ordinal);
+            Assert.Null(pane.View.OverVideo); // the graph is as ever
+
+            Older();
+            pane.Recording.Player.Opened(600);
+            Assert.Equal("0:00 of the fight", Says(pane));
+            pane.Recording.Player.Failed();
+            Assert.StartsWith("Windows can't play", Says(pane), StringComparison.Ordinal);
+
+            Older();
+            pane.Recording.Player.Opened(600);
+            Assert.Contains(All<TextBlock>(pane.Strip), t => t.Text.StartsWith("Where the fight starts in this video isn't known", StringComparison.Ordinal));
+
+            window.Close();
+        }
+        finally
+        {
+            File.Delete(video);
+        }
+    });
+
+    [Fact]
+    public void The_chart_fades_with_the_transparency_and_the_numbers_beside_it_do_not() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, new(), _ => { });
+        var size = Arrange(window);
+        var view = window.Pane.View;
+        var (at, area) = (view.TransformToAncestor((Visual)window.Content).Transform(new Point()), view.ChartArea);
+        var (inside, beside) = (new Rect(at.X + area.X + 2, at.Y + area.Y + 4, area.Width - 4, area.Height - 8), new Rect(at.X, at.Y + area.Y, view.Left - 4, area.Height));
+
+        var solid = Colours(inside);
+        var numbers = Colours(beside);
+        view.OverVideo = 0.3;
+        var faded = Colours(inside);
+        Assert.Equal(numbers, Colours(beside));
+        view.OverVideo = 0;
+        Assert.InRange(faded, 1, solid * 0.6);
+        Assert.Equal(0, Colours(inside));
+        window.Close();
+
+        // How far the pixels are from the background, all together.
+        double Colours(Rect part)
+        {
+            Arrange(window);
+            var pixels = Render(window, null);
+            var wide = (int)size.Width * 2;
+            var back = ((SolidColorBrush)window.FindResource("Theme.Bg")).Color;
+            var sum = 0.0;
+            for (var y = (int)(part.Top * 2); y < (int)(part.Bottom * 2); y++)
+            {
+                for (var x = (int)(part.Left * 2); x < (int)(part.Right * 2); x++)
+                {
+                    var p = pixels[(y * wide) + x];
+                    sum += Math.Abs(((p >> 16) & 255) - back.R) + Math.Abs(((p >> 8) & 255) - back.G) + Math.Abs((p & 255) - back.B);
+                }
+            }
+            return sum;
+        }
+    });
+
+    [Fact]
+    public void Video_settings_written_by_hand_are_kept_in_range()
+    {
+        Assert.Equal((1, 0.9), (new GraphOptions { VideoTransparency = 7 }.Transparency, new GraphOptions { VideoShare = 5 }.ShareOfVideo));
+        Assert.Equal((0.5, 0.55), (new GraphOptions { VideoTransparency = double.NaN }.Transparency, new GraphOptions { VideoShare = double.NaN }.ShareOfVideo));
+        Assert.Equal((0, 0.1), (new GraphOptions { VideoTransparency = -1 }.Transparency, new GraphOptions { VideoShare = -1 }.ShareOfVideo));
+    }
 
     [Fact]
     public void A_section_dragged_over_the_chart_has_stats_of_its_own() => StaThread.Run(() =>

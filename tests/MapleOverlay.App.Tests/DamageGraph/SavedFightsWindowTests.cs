@@ -217,7 +217,7 @@ public class SavedFightsWindowTests
         var window = Open();
         window.Recording.PickVideo = () => Video;
         Press(Button(window, "Link recording"));
-        Assert.Equal((Video, Video), (_store.Fights["5"]!.Recording, window.Recording.Shown!.Path));
+        Assert.Equal((Video, Video), (_store.Fights["5"]!.Recording, window.Recording.Shown!.Player.Path));
         Assert.Equal(["5"], _edited);
         Assert.Equal(Video, Button(window, "Recording  ▾").ToolTip);
         Assert.Contains(window.MenuOf("5").OfType<MenuItem>(), i => i.Header as string == "Watch the recording" || (i.Header as TextBlock)?.Text == "Watch the recording");

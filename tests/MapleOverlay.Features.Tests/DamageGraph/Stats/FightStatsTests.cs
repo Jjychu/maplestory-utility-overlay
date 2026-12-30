@@ -384,8 +384,8 @@ public class FightStatsTests
         var stats = Stats(graph, new StatChoices { Ror = "ring" });
 
         var times = stats.Details.Single().Times;
-        Assert.Equal([new Span(10, 22), new Span(70, 85), new Span(170, 200)], times.Select(t => t.Time));
-        Assert.Equal([null, GraphText.WhyNotSeen(85, 200), GraphText.WhyNotSeen(200, 200)], times.Select(t => t.Unseen));
+        Assert.Equal([new Span(10, 22), new Span(70, 90), new Span(170, 200)], times.Select(t => t.Time));
+        Assert.Equal([null, GraphText.WhyNotSeen(90, 200), GraphText.WhyNotSeen(200, 200)], times.Select(t => t.Unseen));
         Assert.NotNull(Assert.Single(stats.Bursts).Unseen);
     }
 

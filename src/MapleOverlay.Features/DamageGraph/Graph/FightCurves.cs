@@ -137,7 +137,7 @@ internal sealed class ReadCurve
 /// <param name="Last">Over this many seconds before it; null for all of the fight so far.</param>
 internal readonly record struct DpsWay(double? Last)
 {
-    public const double Fewest = 1, Most = 60, AtFirst = 5;
+    public const double Fewest = 1, Most = 60, AtFirst = 3;
 
     public static DpsWay WholeFight { get; } = new(null);
 }
