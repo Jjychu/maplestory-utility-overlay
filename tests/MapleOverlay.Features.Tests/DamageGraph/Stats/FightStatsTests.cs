@@ -461,6 +461,16 @@ public class FightStatsTests
     }
 
     [Fact]
+    public void Each_use_says_how_the_skill_came_ready()
+    {
+        var graph = Graph(100, null, null, Use(10, "a"), Skip(18), Ready(18), Use(20, "a"), Use(25, "b"), Unseen(30), Use(40, "a"));
+
+        Assert.Equal([new SkillUsed("a", 10, UseWay.NaturalCooldown), new("a", 20, UseWay.Skip), new("b", 25, UseWay.NaturalCooldown), new("a", 40, UseWay.NotSeen)], Stats(graph).Uses);
+        Assert.Equal([new SkillUsed("a", 20, UseWay.Skip), new("b", 25, UseWay.NaturalCooldown)], Section(graph, 15, 30).Uses);
+        Assert.Equal([new SkillUsed("a", 10, UseWay.NotSeen)], Stats(Graph(100, null, null, Use(10, "a"))).Uses); // saved without ready times
+    }
+
+    [Fact]
     public void How_long_a_skill_waited_is_from_coming_ready_to_its_use()
     {
         SkillWaits? Waits(params FightMark[] marks) => Skill(Graph(100, null, null, marks)).Waits;

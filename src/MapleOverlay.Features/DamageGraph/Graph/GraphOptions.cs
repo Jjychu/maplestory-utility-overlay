@@ -1,4 +1,5 @@
 using Counting = MapleOverlay.Features.DamageGraph.Stats.Counting;
+using SkillsView = MapleOverlay.Features.DamageGraph.Stats.SkillsView;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
@@ -180,6 +181,9 @@ public sealed class GraphOptions
 
     /// <inheritdoc cref="StatsOriginSeconds"/>
     public double StatsSeconds { get; set; } = Counting.AtFirst;
+
+    /// <summary>How the stats show the skills.</summary>
+    public SkillsView StatsSkills { get; set; }
 
     internal Counting Counting => new(StatsLeaveOut, Seconds(StatsOriginSeconds, Counting.OriginAtFirst), Seconds(StatsSeconds, Counting.AtFirst));
 

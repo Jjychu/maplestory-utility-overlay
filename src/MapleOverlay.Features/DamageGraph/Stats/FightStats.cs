@@ -78,6 +78,17 @@ internal sealed record SkillStats(string Id, int Uses, int InBurst)
     public SkillWaits? Waits { get; init; }
 }
 
+/// <summary>How a skill had come ready for a use.</summary>
+internal enum UseWay
+{
+    NaturalCooldown,
+    Skip,
+    NotSeen,
+}
+
+/// <summary>One use of a skill.</summary>
+internal readonly record struct SkillUsed(string Id, double Seconds, UseWay Way);
+
 /// <summary>
 /// How long a skill stood ready before it was used, without changes of phase and what is left out. Only of the uses it was
 /// seen coming ready for: their number is that of the four last ones together.
@@ -144,6 +155,9 @@ internal sealed partial record FightStats
     /// <summary>The stretches without damage in it, whether they are left out or not.</summary>
     public double WithoutDamage { get; init; }
 
+    /// <summary>When those were.</summary>
+    public IReadOnlyList<Span> NoDamage { get; init; } = [];
+
     /// <summary>The sections of the fight all numbers are of, taken together, in the order of time; none for the whole fight.</summary>
     public IReadOnlyList<Span> Sections { get; init; } = [];
 
@@ -173,6 +187,9 @@ internal sealed partial record FightStats
     public BurstSum? AllBursts { get; init; }
 
     public IReadOnlyList<SkillStats> Skills { get; init; } = [];
+
+    /// <summary>Every use of them, in the order of time.</summary>
+    public IReadOnlyList<SkillUsed> Uses { get; init; } = [];
 
     /// <summary>False in fights saved before ready times were: then no use is told apart.</summary>
     public bool HasReadyTimes { get; init; }

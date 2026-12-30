@@ -29,6 +29,9 @@ internal sealed record StatsPage(SavedFight Fight, FightStats Whole, FightStats 
     /// <summary>The bursts are told by their first seconds instead of whole.</summary>
     public bool First { get; init; }
 
+    /// <summary>How the skills are shown.</summary>
+    public SkillsView Skills { get; init; }
+
     public bool IsSection => Scope.Sections.Count > 0;
 
     /// <summary>No kind that there is is counted.</summary>
@@ -49,6 +52,9 @@ internal sealed partial class StatsPanel : Border
 
     /// <summary>In a window of its own and from this width on the lists stand side by side.</summary>
     public const double WideFrom = 900;
+
+    /// <summary>From this width on there is room for the skills' names beside their numbers.</summary>
+    private const double RoomyFrom = 480;
 
     private const double Side = 14, MostContent = 760, MostWide = 1280;
 
@@ -74,7 +80,8 @@ internal sealed partial class StatsPanel : Border
     private readonly StackPanel _firstNumbers = new() { Orientation = Orientation.Horizontal }, _burstList = new();
     private readonly StackPanel _onlyButtons = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox _buffBox = Choice("Buff to show");
-    private readonly StackPanel _buffTimes = new();
+    private readonly StackPanel _buffTimes = new(), _skillList = new();
+    private readonly ComboBox _skillBox = Choice("How to show the skills");
     private readonly HashSet<(string? Buff, double? From)> _openTimes = []; // no moment: all times together
     private readonly StackPanel _burstChoice = new() { Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
     private Action? _fillBurstChoice;
@@ -82,7 +89,7 @@ internal sealed partial class StatsPanel : Border
     private readonly StackPanel _content;
     private StatsPage? _page;
     private StatChoices _choices = new();
-    private bool _filling, _alone, _wide, _canPutBack = true;
+    private bool _filling, _alone, _wide, _roomy, _canPutBack = true;
 
     public StatsPanel(ISkillLooks looks)
     {
@@ -110,6 +117,10 @@ internal sealed partial class StatsPanel : Border
         _buffBox.ToolTip = "Which buff to show";
         _buffBox.SelectionChanged += (_, _) => PickBuff();
         _focus.Children.Add(FocusSection());
+        _skillBox.ItemsSource = SkillPicks;
+        _skillBox.ToolTip = "How to show the skills";
+        _skillBox.SelectionChanged += (_, _) => PickSkillsView();
+        _skills.Children.Add(BoxSection("Skills", _skillBox, _skillList));
 
         _leaveOut.Click += (_, _) => LeaveOutWanted?.Invoke(_leaveOut.IsChecked == true);
         _leaveOutSays.TextWrapping = TextWrapping.Wrap;
@@ -171,6 +182,9 @@ internal sealed partial class StatsPanel : Border
     /// <summary>The player picked the buff to see each time of; empty for the bind.</summary>
     public event Action<string>? BuffPicked;
 
+    /// <summary>The player picked how to show the skills.</summary>
+    public event Action<SkillsView>? SkillsPicked;
+
     /// <summary>To a window of its own, or back beside the graph.</summary>
     public event Action? MoveWanted;
 
@@ -231,12 +245,12 @@ internal sealed partial class StatsPanel : Border
 
     private void FitWidth()
     {
-        var wide = _alone && ActualWidth >= WideFrom;
-        if (wide == _wide)
+        var (wide, roomy) = (_alone && ActualWidth >= WideFrom, _alone && ActualWidth >= RoomyFrom);
+        if (wide == _wide && roomy == _roomy)
         {
             return;
         }
-        _wide = wide;
+        (_wide, _roomy) = (wide, roomy);
         _content.MaxWidth = wide ? MostWide : MostContent;
         _rightColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         PlaceLists();

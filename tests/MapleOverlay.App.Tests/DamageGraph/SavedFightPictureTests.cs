@@ -41,6 +41,15 @@ public class SavedFightPictureTests
         var (store, looks) = (new FightFileStore(folder), LooksBeside(folder));
         foreach (var name in store.List().Where(n => store.Load(n) is { Seconds: >= 60 }))
         {
+            foreach (var view in Enum.GetValues<SkillsView>())
+            {
+                var options = OptionsBeside(folder);
+                options.StatsSkills = view;
+                var panel = StatsPanelTests.Open(FightGraphWindowTests.StatsOf(store.Load(name)!, options, looks), looks);
+                StatsPanelTests.Render(panel, $"skills-{name}-{view}", StatsPanel.Widest);
+                panel.Alone = true;
+                StatsPanelTests.Render(panel, $"skills-{name}-{view}-wide", 1040);
+            }
             foreach (var what in new[] { "on", "off", "first" })
             {
                 var options = OptionsBeside(folder);

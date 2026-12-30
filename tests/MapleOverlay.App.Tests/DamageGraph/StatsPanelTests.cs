@@ -76,13 +76,13 @@ public class StatsPanelTests
             "DPS", "4.5T/s", "Damage", "1,286.4T", "Time", "4:46", "Share of the fight", "100%",
             "Origin bursts", "31%", "Normal bursts", "21%", "Minis", "8%", "Burst or mini", "≥ 6%", "Normal", "27%",
             "Burst 1 (Origin)", "231.8T", "Mini 1", "Burst or mini 1", "≥ 78.2T", "30 s", "7.7T/s", "All bursts, whole", "First 24 s + 14 s",
-            "Off cooldown", "From skips", "Not seen directly", "17 / 7 / 0", "Duration", "Damage during it", "DPS during it", "9.9T/s", "0:30",
+            "Natural CD", "From skips", "Not seen", "24", "wait", "2.2 s", "Duration", "Damage during it", "DPS during it", "9.9T/s", "0:30",
         }, Texts(panel).ToHashSet());
         Assert.DoesNotContain(Texts(panel), t => t.StartsWith("Damage read for", StringComparison.Ordinal)); // nearly all of it was
         Assert.Equal("0:05 to 0:35, 15% below best. Click to highlight it on the graph and see it alone.", Button(panel, "Burst 1 (Origin), 0:05 to 0:35").ToolTip);
 
         panel.Alone = false; // the same beside the graph, with shorter heads
-        Assert.Superset(new HashSet<string> { "Origin bursts", "31%", "Burst 1 (Origin)", "30 s, 7.7T/s", "17 / 7 / 0", "Duration", "0:30" }, Texts(panel).ToHashSet());
+        Assert.Superset(new HashSet<string> { "Origin bursts", "31%", "Burst 1 (Origin)", "30 s, 7.7T/s", "wait", "2.2 s", "Duration", "0:30" }, Texts(panel).ToHashSet());
     });
 
     [Fact]
@@ -114,6 +114,98 @@ public class StatsPanelTests
         Assert.Equal([""], picked); // only what the player did
     });
 
+    [Theory]
+    [InlineData("bars", 0)]
+    [InlineData("table", 1)]
+    [InlineData("per-burst", 2)]
+    [InlineData("timeline", 3)]
+    [InlineData("speed", 4)]
+    public void Skills_of_a_long_fight_fit_the_narrowest_panel(string name, int view) => StaThread.Run(() =>
+    {
+        var panel = Open(InventedStats.Long() with { Skills = (SkillsView)view });
+        Render(panel, $"90-skills-{name}", StatsPanel.Narrowest);
+        Arrange(panel, new Size(StatsPanel.Narrowest, 500)); // with a scroll bar
+
+        var right = StatsPanel.Narrowest - 14;
+        Assert.All(All<FrameworkElement>(panel).Where(e => IsThere(e) && e is TextBlock or SplitBar or UseTimeline or BurstBlocks or StatsTable),
+            e => Assert.True(e.TranslatePoint(new Point(e.ActualWidth, 0), panel).X <= right + 0.5, $"{e} {(e as TextBlock)?.Text}"));
+        // What is cut off is said in full on pointing at it.
+        Assert.All(All<TextBlock>(panel).Where(t => IsThere(t) && Theme.TrimmedText.IsCut(t)), t => Assert.NotNull(t.ToolTip));
+
+        panel.Alone = true;
+        Arrange(panel, new Size(1040, 9000));
+        if (All<UseTimeline>(panel).SingleOrDefault() is { } chart)
+        {
+            // The last name is beside the last line.
+            var last = All<TextBlock>((Grid)chart.Parent).Single(t => t.Text == "Once a Fight");
+            var middle = last.TranslatePoint(new Point(0, last.ActualHeight / 2), chart).Y;
+            Assert.Equal(chart.ActualHeight - UseTimeline.Under - 13, middle, 1.0);
+        }
+        Render(panel, $"91-skills-{name}-wide", 1040);
+        Assert.DoesNotContain(All<TextBlock>(panel), t => IsThere(t) && Theme.TrimmedText.IsCut(t));
+    });
+
+    [Fact]
+    public void The_box_picks_how_the_skills_are_shown() => StaThread.Run(() =>
+    {
+        var full = InventedStats.Full();
+        var panel = Open(full);
+        var picked = new List<SkillsView>();
+        panel.SkillsPicked += picked.Add;
+        var box = All<ComboBox>(panel).Single(b => Name(b) == "How to show the skills");
+        Assert.Equal(["Bars", "Table", "Per burst", "Timeline", "Speed"], box.Items.Cast<object>().Select(i => i.ToString()));
+        Assert.Equal(0, box.SelectedIndex);
+        Assert.Contains("Natural CD: 17, From skips: 7", All<SplitBar>(panel).Select(b => (string)b.ToolTip));
+
+        box.SelectedIndex = 1;
+        Assert.Superset(new HashSet<string> { "Nat.", "Skips", "Wait", "Max", "17", "2.2 s", "17 s", "14 s", "–" }, Texts(panel).ToHashSet());
+        box.SelectedIndex = 4;
+        Assert.Superset(new HashSet<string> { "<1 s", "1–2 s", "2–5 s", ">5 s", "wait", "2.2 s", "–" }, Texts(panel).ToHashSet());
+        Assert.Contains("<1 s: 9, 1–2 s: 8, 2–5 s: 5, >5 s: 1", All<SplitBar>(panel).Select(b => (string)b.ToolTip));
+        Assert.Contains("It wasn't seen coming ready before any use.", All<SplitBar>(panel).Select(b => (string)b.ToolTip));
+        box.SelectedIndex = 3;
+        Assert.Single(All<UseTimeline>(panel));
+        Assert.Equal([SkillsView.Table, SkillsView.Speed, SkillsView.Timeline], picked);
+
+        // Another fight is shown the same way, and showing it picks nothing. The timeline works without ready times too.
+        panel.Show(InventedStats.Little() with { Skills = SkillsView.Timeline });
+        Assert.Single(All<UseTimeline>(panel));
+        Assert.DoesNotContain("Natural CD", Texts(panel));
+        panel.Show(InventedStats.Little() with { Skills = SkillsView.Speed });
+        Assert.Empty(All<SplitBar>(panel));
+        panel.Show(InventedStats.Run() with { Skills = SkillsView.PerBurst });
+        Assert.Equal(3, picked.Count);
+    });
+
+    [Fact]
+    public void Per_burst_has_the_bursts_and_then_the_minis_without_the_time_outside() => StaThread.Run(() =>
+    {
+        var panel = Open(InventedStats.Full() with { Skills = SkillsView.PerBurst });
+        Arrange(panel, new Size(StatsPanel.Widest, 3000));
+
+        Assert.Equal(["B1", "B2", "B3", "?1", "M1"], Heads());
+        Assert.Contains("Burst 1 (Origin), 0:05 to 0:35", All<TextBlock>(panel).Select(t => t.ToolTip as string));
+        // Down each column; not used is no 0.
+        Assert.Equal(["5", "2", "–", "1", "1", "–"], All<TextBlock>(All<BurstBlocks>(panel).Single()).Select(t => t.Text).Where(t => t == "–" || int.TryParse(t, out _)).Take(6));
+
+        panel.Show(InventedStats.Long() with { Skills = SkillsView.PerBurst });
+        Arrange(panel, new Size(StatsPanel.Widest, 3000));
+        Assert.Equal([.. Enumerable.Range(1, 12).Select(n => $"B{n}"), .. Enumerable.Range(1, 12).Select(n => $"M{n}")], Heads());
+        Assert.True(All<BurstBlocks>(panel).Single().Children.Count >= 4);
+        panel.Alone = true;
+        Arrange(panel, new Size(1040, 3000));
+        Assert.Single(All<BurstBlocks>(panel).Single().Children.Cast<object>()); // room for all beside each other
+
+        List<string> Heads() => [.. All<TextBlock>(All<BurstBlocks>(panel).Single()).Select(t => t.Text).Where(t => t.Length is 2 or 3 && t[0] is 'B' or 'M' or '?' && char.IsAsciiDigit(t[1]))];
+    });
+
+    [Theory]
+    [InlineData(490, 230, 120)]
+    [InlineData(188, 230, 60)]
+    [InlineData(188, 900, 10)]
+    [InlineData(20000, 230, 3600)]
+    public void Times_under_the_timeline_have_room(double seconds, double width, double step) => Assert.Equal(step, UseTimeline.StepFor(seconds, width));
+
     [Fact]
     public void Nothing_is_wider_than_the_narrowest_panel() => StaThread.Run(() =>
     {
@@ -138,8 +230,8 @@ public class StatsPanelTests
         Assert.DoesNotContain("Boss HP lost", texts);
         Assert.DoesNotContain("From skips", texts);
         Assert.DoesNotContain("0T", texts);
-        Assert.DoesNotContain("0 / 0 / 9", texts);
-        Assert.Contains(texts, t => t.StartsWith("Which uses came from skips isn't known", StringComparison.Ordinal));
+        Assert.DoesNotContain(texts, t => t == "wait");
+        Assert.Contains(texts, t => t.StartsWith("Which uses came from skips and how long skills waited isn't known", StringComparison.Ordinal));
 
         panel.Show(InventedStats.Run());
         Assert.Contains("No skill was recorded in this fight.", Texts(panel));
@@ -344,7 +436,7 @@ public class StatsPanelTests
         panel.Show(Only(full, PartKinds.None));
         Assert.Empty(On());
         Assert.Contains("Nothing selected. Choose what to count above.", Texts(panel));
-        Assert.DoesNotContain("Skills", Texts(panel));
+        Assert.False(IsShown(panel, "Skills"));
         Assert.False(IsShown(panel, "Bursts"));
         Assert.False(IsThere(Choice(panel, "Buff to show")));
         Assert.Contains("31%", Texts(panel)); // what each kind did still shows

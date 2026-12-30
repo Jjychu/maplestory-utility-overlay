@@ -48,6 +48,9 @@ internal static class StatsText
     /// <summary>"32 s", from a minute on "1:42".</summary>
     public static string Lasted(double seconds) => Math.Round(seconds) >= 60 ? GraphText.Time(seconds) : GraphText.Seconds(seconds);
 
+    /// <summary>How long a skill waited: "2.2 s".</summary>
+    public static string Wait(double? seconds) => seconds is { } s ? string.Create(Inv, $"{s:0.0} s") : Unknown;
+
     /// <summary>What the numbers are of if a good part of the damage wasn't read; else null.</summary>
     /// <param name="of">"fight", "section" or "selection".</param>
     public static string? Unread(double share, string of = "fight") => share switch

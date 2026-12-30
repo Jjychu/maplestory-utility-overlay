@@ -23,7 +23,8 @@ internal static class InventedStats
         ],
         Groups = [new(BurstKind.Burst, 3, 224.7 * Trillion, 271.3 * Trillion, 171 * Trillion), new(BurstKind.MiniBurst, 1, 102.4 * Trillion, 102.4 * Trillion, 102.4 * Trillion)],
         AllBursts = new(3, 90, Exact(674.1 * Trillion), Exact(0.524), Start(62, 481)),
-        WithoutDamage = 74,
+        WithoutDamage = 74, NoDamage = [new Span(88, 120), new Span(212, 246)],
+        Uses = [.. Enumerable.Range(0, 24).Select(i => new SkillUsed("skill-notifier-1", 6 + (i * 11.5), i % 4 == 3 ? UseWay.Skip : UseWay.NaturalCooldown)), new("skill-notifier-2", 30, UseWay.NotSeen), new("skill-notifier-33", 7, UseWay.NaturalCooldown), new("skill-notifier-33", 250, UseWay.NotSeen)],
         HasReadyTimes = true,
         Parts =
         [
@@ -39,8 +40,9 @@ internal static class InventedStats
         ],
         Skills =
         [
-            new("skill-notifier-1", 24, 18) { OffCooldown = 17, FromSkips = 7 }, new("skill-notifier-2", 13, 6) { OffCooldown = 9, FromSkips = 3 },
-            new("skill-notifier-4", 8, 3) { OffCooldown = 8, FromSkips = 0 }, new("charge-3", 10, 4) { OffCooldown = 10, FromSkips = 0 }, new("skill-notifier-33", 2, 2) { OffCooldown = 1, FromSkips = 0 }, new("skill-notifier-34", 1, 1) { OffCooldown = 1, FromSkips = 0 },
+            new("skill-notifier-1", 24, 18) { OffCooldown = 17, FromSkips = 7, Waits = new(2.2, 17, 9, 8, 5, 1) }, new("skill-notifier-2", 13, 6) { OffCooldown = 9, FromSkips = 3, Waits = new(1.9, 8, 6, 4, 1, 0) },
+            new("skill-notifier-4", 8, 3) { OffCooldown = 8, FromSkips = 0, Waits = new(3, 14.2, 3, 2, 1, 1) }, new("charge-3", 10, 4) { OffCooldown = 10, FromSkips = 0, Waits = new(0.4, 0.8, 9, 0, 0, 0) },
+            new("skill-notifier-33", 2, 2) { OffCooldown = 1, FromSkips = 0 }, new("skill-notifier-34", 1, 1) { OffCooldown = 1, FromSkips = 0 },
         ],
         Buffs =
         [
@@ -65,6 +67,17 @@ internal static class InventedStats
             new(new("fatal", 95, 0.364) { Damage = Exact(610.2 * Trillion), DamageShare = Exact(0.474) }, [new(new Span(100, 195), 95, Exact(610.2 * Trillion), Exact(0.474), 35, (BurstKind.Burst, 2))]),
         ],
     }, new StatChoices { Origin = "skill-notifier-33", OriginBefore = 3, Ror = "charge-3" });
+
+    /// <summary>A long one: 12 bursts and as many mini bursts, with skills used up to 11 times in one.</summary>
+    public static StatsPage Long()
+    {
+        var full = Full();
+        BurstStats[] bursts = [.. Enumerable.Range(1, 12).SelectMany(n => new[] { BurstKind.Burst, BurstKind.MiniBurst }, (n, kind) =>
+            new BurstStats(kind, n, new Span((n * 100) + (kind == BurstKind.Burst ? 0 : 50), (n * 100) + (kind == BurstKind.Burst ? 30 : 65)), false, kind == BurstKind.Burst ? 30 : 15, Exact(50 * Trillion), Exact(0.04), Start(14, 30), null, null))];
+        FightPart[] parts = [.. bursts.Select(b => new FightPart(b.Kind, b.Number, b.Time, [new("skill-notifier-1", b.Number % 12, 0), new("skill-notifier-2", 1, 0)]))];
+        var stats = full.Stats with { Bursts = bursts, Parts = parts };
+        return full with { Whole = stats, Stats = stats };
+    }
 
     /// <summary>An older boss fight of which little was read, with nothing chosen.</summary>
     public static StatsPage Little() => Page(InventedFights.OnePhase() with { StartedUtc = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero) }, new FightStats

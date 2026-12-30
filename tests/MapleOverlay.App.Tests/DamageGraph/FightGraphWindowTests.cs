@@ -1229,7 +1229,10 @@ public class FightGraphWindowTests
         All<NumberBox>(stats).Single(b => Name(b) == "First seconds of bursts").Value = 8;
         Assert.Equal((true, 24, 8, before + 3), (options.StatsFirst, options.StatsOriginSeconds, options.StatsSeconds, saved));
         Assert.Equal((true, 8, 8), (stats.Page.First, stats.Page.Stats.Bursts[0].Start.Seconds, stats.Page.Stats.AllBursts!.Start.Seconds));
+        All<ComboBox>(stats).Single(b => Name(b) == "How to show the skills").SelectedIndex = (int)SkillsView.Timeline;
+        Assert.Equal(SkillsView.Timeline, options.StatsSkills);
         window.Pane.PickSection(new Span(30, 60));
+        Assert.Equal(SkillsView.Timeline, stats.Page.Skills);
         Assert.Equal(30, stats.Page.Stats.Length);
         options.StatsLeaveOut = true;
         window.Pane.PickSection(null);

@@ -10,7 +10,7 @@ namespace MapleOverlay.Features.DamageGraph.Stats;
 /// <param name="folding">The columns that give way.</param>
 internal sealed class StatsTable(params int[] folding) : Panel
 {
-    private const double Between = 14, Above = 3, MostExtra = 34, NarrowestName = 60, BeforeNote = 5;
+    private const double Above = 3, MostExtra = 34, BeforeNote = 5;
 
     private readonly List<Row> _rows = [];
     private double[] _widths = [];
@@ -19,6 +19,12 @@ internal sealed class StatsTable(params int[] folding) : Panel
 
     /// <summary>Some columns have given way.</summary>
     public bool Folded { get; private set; }
+
+    /// <summary>The room between two columns.</summary>
+    public double Between { get; init; } = 14;
+
+    /// <summary>The names are never cut off shorter than this.</summary>
+    public double NarrowestName { get; init; } = 60;
 
     /// <summary>The heads go too when columns give way: what is left needs none.</summary>
     public bool FoldsHeads { get; init; }

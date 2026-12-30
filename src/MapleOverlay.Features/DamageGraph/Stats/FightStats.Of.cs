@@ -41,14 +41,16 @@ internal sealed partial record FightStats
         var allBursts = bursts.Where(b => b.Kind == BurstKind.Burst).ToList();
         var inBursts = rows.ConvertAll(r => r.Damage);
         List<Span> used = [.. within.Select(w => w.To >= graph.Fight.Seconds ? w with { To = double.PositiveInfinity } : w)]; // also at the very end
-        var (skills, skips) = SkillsOf(graph, used, gone);
+        var (skills, uses, skips) = SkillsOf(graph, used, gone);
+        var still = Inside(graph.NoDamage, within);
         var buffs = BuffsOf(graph, choices).Select(b => (b.Id, Times: Merge(Inside(b.Times, within)))).ToList();
         var binds = buffs.Where(b => b.Id is null).SelectMany(b => b.Times).ToList();
 
         return new FightStats
         {
             Length = counted,
-            WithoutDamage = Inside(graph.NoDamage, within).Sum(s => s.Seconds),
+            WithoutDamage = still.Sum(s => s.Seconds),
+            NoDamage = still,
             Sections = sections,
             Parts = PartsOf(graph, within, used, all, skips),
             ReadShare = total.IsEmpty || length <= 0 ? 0 : Math.Clamp(1 - (notRead / length), 0, 1),
@@ -58,6 +60,7 @@ internal sealed partial record FightStats
             Groups = GroupsOf(bursts),
             AllBursts = allBursts.Count > 0 ? SumOf(allBursts, all) : null,
             Skills = skills,
+            Uses = uses,
             HasReadyTimes = graph.Fight.Marks.Any(m => m.Type == FightMarkTypes.SkillReady),
             Buffs = [.. buffs.Select(b => Up(b.Id, b.Times))],
             Details = [.. buffs.Where(b => b.Times.Count > 0).Select(b => new BuffDetail(Up(b.Id, b.Times), [.. b.Times.Select(t => TimeOf(b.Id, t))])
@@ -267,20 +270,23 @@ internal sealed partial record FightStats
             .Where(t => t.Seconds > 0)).OrderBy(t => t.From);
     }
 
-    /// <returns>The skills, and all uses in the fight that came after a skipped cooldown.</returns>
-    private static (List<SkillStats> Skills, HashSet<SkillUse> Skips) SkillsOf(FightGraph graph, IReadOnlyList<Span> within, IReadOnlyList<Span> gone)
+    /// <returns>The skills, their uses, and all uses in the fight that came after a skipped cooldown.</returns>
+    private static (List<SkillStats> Skills, List<SkillUsed> Uses, HashSet<SkillUse> Skips) SkillsOf(FightGraph graph, IReadOnlyList<Span> within, IReadOnlyList<Span> gone)
     {
-        var skips = new HashSet<SkillUse>();
+        var (skips, natural) = (new HashSet<SkillUse>(), new HashSet<SkillUse>());
         var cooldowns = SkillCooldowns.Steady(graph.Fight);
         var marks = graph.Fight.Marks.OrderBy(m => m.Seconds).ToList();
         List<Span> noWait = [.. graph.Hp.Transitions, .. gone]; // the two never overlap
         List<SkillStats> skills = [.. graph.SkillIds.Select(id =>
         {
             var uses = graph.Uses.Where(u => u.Id == id && IsIn(within, u.Seconds)).ToList();
-            var (ran, skipped, waits) = WaysOf(id, marks, within, skips, cooldowns.TryGetValue(id, out var cooldown) ? cooldown : null, noWait);
+            var (ran, skipped, waits) = WaysOf(id, marks, within, skips, natural, cooldowns.TryGetValue(id, out var cooldown) ? cooldown : null, noWait);
             return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds)))) { OffCooldown = ran, FromSkips = skipped, Waits = SkillWaits.Of(waits) };
         }).Where(s => s.Uses > 0)];
-        return (skills, skips);
+        var isKnown = marks.Exists(m => m.Type == FightMarkTypes.SkillReady);
+        List<SkillUsed> used = [.. graph.Uses.Where(u => IsIn(within, u.Seconds)).OrderBy(u => u.Seconds).Select(u =>
+            new SkillUsed(u.Id, u.Seconds, !isKnown ? UseWay.NotSeen : skips.Contains(u) ? UseWay.Skip : natural.Contains(u) ? UseWay.NaturalCooldown : UseWay.NotSeen))];
+        return (skills, used, skips);
     }
 
     /// <summary>
@@ -291,7 +297,7 @@ internal sealed partial record FightStats
     /// <param name="cooldown">If it is always the same: a skill that is never reset can't have come ready in any other way.</param>
     /// <param name="noWait">Time in which there was nothing to use it on.</param>
     private static (int? Ran, int? Skipped, List<double> Waits) WaysOf(
-        string id, List<FightMark> marks, IReadOnlyList<Span> within, HashSet<SkillUse> allSkips, double? cooldown, IReadOnlyList<Span> noWait)
+        string id, List<FightMark> marks, IReadOnlyList<Span> within, HashSet<SkillUse> allSkips, HashSet<SkillUse> allNatural, double? cooldown, IReadOnlyList<Span> noWait)
     {
         const double AtOnce = 1; // ready sooner than this after a use: that use had no cooldown
         double? used = null; // the last use, if nothing was unseen since
@@ -332,9 +338,9 @@ internal sealed partial record FightStats
                 before = mark.Seconds;
                 ran += counts && skipped == false ? 1 : 0;
                 skips += counts && skipped == true ? 1 : 0;
-                if (skipped == true)
+                if (skipped is { } bySkip)
                 {
-                    allSkips.Add(new SkillUse(mark.Seconds, id));
+                    (bySkip ? allSkips : allNatural).Add(new SkillUse(mark.Seconds, id));
                 }
                 if (counts && readyAt is { } since)
                 {

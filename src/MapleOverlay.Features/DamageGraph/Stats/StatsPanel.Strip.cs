@@ -303,60 +303,6 @@ internal sealed partial class StatsPanel
         return button;
     }
 
-    private static readonly Brush[] WayColors = [Solid("#4B9BF0"), Solid("#E05A8A"), Solid("#8A90A0")];
-
-    private static SolidColorBrush Solid(string hex)
-    {
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-        brush.Freeze();
-        return brush;
-    }
-
-    // Each skill with a bar of how it came ready for its uses.
-    private void FillSkillBars(StatsPage page, StackPanel content)
-    {
-        var stats = page.Stats;
-        string[] ways = ["off cooldown", "from skips", "not seen directly"];
-        var shown = stats.Skills.Any(s => s.NotSeen > 0) ? 3 : 2;
-        foreach (var skill in stats.Skills)
-        {
-            var row = new DockPanel();
-            var numbers = new StackPanel { Orientation = Orientation.Horizontal };
-            DockPanel.SetDock(numbers, Dock.Right);
-            row.Children.Add(numbers);
-            row.Children.Add(Named(_looks.Name(skill.Id, page.Fight), _looks.Picture(skill.Id)));
-            numbers.Children.Add(Strong($"{skill.Uses}", 13));
-            var box = new StackPanel { Margin = new Thickness(0, 0, 0, 9), Background = Brushes.Transparent, Children = { row } };
-            if (stats.HasReadyTimes)
-            {
-                int[] uses = [skill.OffCooldown ?? 0, skill.FromSkips ?? 0, skill.NotSeen ?? skill.Uses];
-                var split = Text(string.Join(" / ", uses.Take(shown)), "Theme.Muted");
-                split.Margin = new Thickness(8, 0, 0, 0);
-                numbers.Children.Add(split);
-                var bar = new Grid { Height = 5, Margin = new Thickness(0, 3, 0, 0) };
-                for (var i = 0; i < uses.Length; i++)
-                {
-                    bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(uses[i], GridUnitType.Star) });
-                    var piece = new Border { Background = WayColors[i] };
-                    Grid.SetColumn(piece, i);
-                    bar.Children.Add(piece);
-                }
-                box.Children.Add(bar);
-                box.ToolTip = string.Join(", ", uses.Take(shown).Select((u, i) => $"{u} {ways[i]}"));
-            }
-            content.Children.Add(box);
-        }
-        if (stats.HasReadyTimes)
-        {
-            var legend = new WrapPanel();
-            for (var i = 0; i < shown; i++)
-            {
-                legend.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0), Children = { Swatch(WayColors[i]), Text($"{char.ToUpperInvariant(ways[i][0])}{ways[i][1..]}", "Theme.Muted") } });
-            }
-            content.Children.Add(legend);
-        }
-    }
-
     // How long the picked buff was up and the damage done in that time, and each time it was, to open for the skills used in it.
     private void FillBuffDetail(StatsPage page, BuffDetail detail)
     {
