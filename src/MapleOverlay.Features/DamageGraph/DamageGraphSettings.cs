@@ -22,6 +22,11 @@ public sealed class DamageGraphSettings
     /// <summary>Whether a banner says that a fight was saved.</summary>
     public bool BannerWhenSaved { get; set; } = true;
 
+    /// <summary>The Windows virtual-key code of the key that starts and stops a recording by hand; 0 for none.</summary>
+    public int RecordKey { get; set; }
+
+    public System.Windows.Input.ModifierKeys RecordModifiers { get; set; }
+
     /// <summary>A fight or run shorter than this isn't saved.</summary>
     public int ShortestSeconds { get; set; } = DefaultShortestSeconds;
 

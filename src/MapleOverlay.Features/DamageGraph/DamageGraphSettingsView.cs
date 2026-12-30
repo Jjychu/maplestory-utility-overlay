@@ -99,8 +99,18 @@ public sealed class DamageGraphSettingsView : UserControl
         savedBanner.Click += (_, _) => _module.BannerWhenSaved = savedBanner.IsChecked == true;
         var look = new Button { Content = "Banner settings", ToolTip = "Open the Banners page (under App): where it shows and how long", Margin = new Thickness(0, 0, 10, 0) };
         look.Click += (_, _) => context?.Actions.OpenSettingsPage(AppPages.Banners);
+        var key = new HotkeyBox("Key to start and stop recording", _module.RecordKey) { HorizontalAlignment = HorizontalAlignment.Right };
+        key.Chosen += chosen => _module.RecordKey = chosen;
+        var byHand = new TextBlock
+        {
+            Text = "Boss fights and Battle Analysis runs are recorded by themselves. For anything else, start and stop a recording with this key while the game is in front, "
+                + "or in the quick menu. Battle Analysis has to be running. Most keys without Ctrl need MapleOverlay to run as administrator.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 6),
+        };
+        byHand.SetResourceReference(StyleProperty, "Muted");
         page.Children.Add(Card(
             new TextBlock { Text = "Recording", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
+            new SettingRow("Start and stop by hand", key) { BorderThickness = new Thickness(0) }, byHand,
             new SettingRow("Shortest fight to save", shortest) { BorderThickness = new Thickness(0), ToolTip = "Shorter boss fights and training runs aren't kept" },
             new SettingRow("Banner when recording starts", new StackPanel { Orientation = Orientation.Horizontal, Children = { look, banner } }) { BorderThickness = new Thickness(0) },
             new SettingRow("Banner when a fight is saved", savedBanner) { BorderThickness = new Thickness(0) },

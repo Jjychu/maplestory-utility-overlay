@@ -100,21 +100,27 @@ internal static class QuickMenuContents
     public const string Toggles = "Toggle";
     public const string Open = "Open";
     public const string DetectText = "Detect character";
+    public const string RecordText = "Record damage";
+    public const string StopRecordText = "Stop recording damage";
     public const string DetectionText = "Detection";
 
     /// <summary>The key that detects the character from the game (1-9 pick a character, S opens settings).</summary>
     public const char DetectShortcut = 'D';
 
+    /// <summary>The key that starts and stops recording a fight by hand.</summary>
+    public const char RecordShortcut = 'R';
+
     /// <param name="calibrate">Null unless calibration is needed (then shown in amber at the top instead of the plain "Calibrate").</param>
     /// <param name="saveScreenshot">Null unless the debug view is on.</param>
     /// <param name="presetsFor">A character's presets by id: one group per feature that has two or more.</param>
     /// <param name="order">The player's order of the features; null lists them as registered.</param>
+    /// <param name="record">Whether a fight is being recorded by hand, and what starts or stops it; null while the Damage Graph is off.</param>
     public static IReadOnlyList<QuickMenuEntry> Build(
         CharacterMenu characters, OverlayController overlay, PipelineMenu pipeline,
         Action editLayout, Action openCalibration, Action openApp,
         Action? calibrate = null, Action? saveScreenshot = null, bool closeAfterCharacter = true,
         Action<string>? openSettings = null, Func<string, IReadOnlyList<PresetGroup>>? presetsFor = null,
-        ModuleOrder? order = null)
+        ModuleOrder? order = null, (bool IsOn, Action Toggle)? record = null)
     {
         var entries = new List<QuickMenuEntry>();
         if (calibrate is not null)
@@ -149,6 +155,10 @@ internal static class QuickMenuContents
 
         entries.Add(new QuickMenuEntry(Open, "Edit layout", null, editLayout) { IsButton = true });
         entries.Add(new QuickMenuEntry(Open, "Open MapleOverlay", null, openApp, ReturnsToGame: false) { IsButton = true });
+        if (record is var (isOn, toggle))
+        {
+            entries.Add(new QuickMenuEntry(Open, isOn ? StopRecordText : RecordText, RecordShortcut, toggle));
+        }
         if (calibrate is null)
         {
             // When calibration is needed, the amber row at the top is the way in.

@@ -33,7 +33,7 @@ internal sealed partial class FightGraphPane
         {
             menu.Add(Item(part.Kind is { } kind ? $"Stats of this {GraphText.Name(kind).ToLowerInvariant()} only" : "Stats of this part outside bursts only", () => PickSection(part.Time)));
         }
-        if (_section is not null)
+        if (_sections.Count > 0)
         {
             menu.Add(Item("Stats of the whole fight", () => PickSection(null)));
         }

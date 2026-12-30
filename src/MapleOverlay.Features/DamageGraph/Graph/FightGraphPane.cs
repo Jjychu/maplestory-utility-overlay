@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.Common;
+using MapleOverlay.Features.DamageGraph.Stats;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
@@ -194,7 +195,7 @@ internal sealed partial class FightGraphPane : UserControl
             ShowOptions(false);
             return true;
         }
-        if (View.Selecting || _section is not null)
+        if (View.Selecting || _sections.Count > 0)
         {
             PickSection(null);
             return true;
@@ -253,7 +254,7 @@ internal sealed partial class FightGraphPane : UserControl
         (_graph, _shownName) = (new FightGraph(fight, _options.Bursts.GetValueOrDefault(fight.Character ?? _character)), _browser.Name);
         ShowTitle(fight);
         Recording.Close(); // of the fight before
-        View.Section = _section = _part = null;
+        (View.Sections, _sections, _part) = ([], [], null);
         if (_options.GiveColors(_graph.SkillIds))
         {
             _save(_options);
@@ -274,7 +275,8 @@ internal sealed partial class FightGraphPane : UserControl
     private void ShowTitle(SavedFight fight)
     {
         var who = CharacterOf(fight) is { } name ? $", on {name}" : "";
-        (_title.Text, _title.ToolTip) = (fight.Describe() + who + "  ▾", fight.Notes);
+        _title.Text = fight.Describe() + who + "  ▾";
+        _title.ToolTip = fight.Describe() + who + (fight.Notes is { Length: > 0 } notes ? "\n\n" + notes : ""); // whole also where there is no room for it
         _recordingButton.ToolTip = fight.Recording is null ? "Link a video of this fight, to watch any moment of the graph" : "Watch this fight. Double-click the chart to go to a moment";
     }
 
@@ -496,10 +498,14 @@ internal sealed partial class FightGraphPane : UserControl
 
     private void Redraw()
     {
+        var before = _part is null && _sections.Count == 0 ? [] : FightStats.PartsOf(_graph!);
         if (_graph!.Define(Rules))
         {
             _stats = null;
+            FollowParts(before);
         }
+        var origins = FightStats.OriginsOf(_graph, ChoicesOf(_graph.Fight));
+        _graph.Origins = _graph.Bursts.Where((_, i) => origins?[i] == true).Select(b => b.Time).ToHashSet();
         _options.FindSharedLines(_rows!.All);
         View.Show(_graph!, _options, _rows);
         ShowLock();

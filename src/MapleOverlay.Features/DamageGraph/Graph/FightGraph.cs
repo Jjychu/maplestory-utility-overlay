@@ -55,9 +55,8 @@ internal sealed class FightGraph
     public bool IsWhole(BurstKind kind, Span time)
     {
         const double Tolerance = 0.05; // shorter by no more than this isn't cut short
-        return kind != BurstKind.Unknown && (_rules.Of(kind).FollowsBuff
-            ? time.From > 0 && time.To < Fight.Seconds && !Bursts.Any(b => b.Time.From == time.To)
-            : time.Seconds >= _rules.Length(kind) - Tolerance);
+        return kind != BurstKind.Unknown && time.Seconds >= BurstWindows.FullLength(time.From, kind, _bars, _rules) - Tolerance
+            && (_rules.Of(kind).End is null || (time.From > 0 && time.To < Fight.Seconds)); // an icon says nothing of what was before or after
     }
 
     public SavedFight Fight { get; }
@@ -90,7 +89,14 @@ internal sealed class FightGraph
 
     public IReadOnlyList<BurstWindow> Bursts { get; private set; }
 
+    /// <summary>The times of the bursts that Origin was used for, as far as it is known which skill that is.</summary>
+    public IReadOnlySet<Span> Origins { get; set; } = new HashSet<Span>();
+
+    /// <summary>What has bars in the graph: the bursts' own buffs have none, their windows show them.</summary>
     public IReadOnlyList<BarRow> Bars { get; }
+
+    /// <summary>Every buff and the bind, also the bursts' own buffs.</summary>
+    public IReadOnlyList<BarRow> Icons => _bars;
 
     /// <summary>Where the damage was read and didn't go up for a while, but for the transitions between phases.</summary>
     public IReadOnlyList<Span> NoDamage { get; }

@@ -119,6 +119,7 @@ public sealed class GraphOptions
     private HashSet<string> _unused = [], _openLists = [];
     private List<GraphSetup> _setups = [];
     private Dictionary<string, StatChoices> _stats = [];
+    private Dictionary<string, string> _statsBuffs = [];
     private List<string> _bossNames = [];
     private Dictionary<string, BurstRules> _bursts = [];
 
@@ -206,6 +207,9 @@ public sealed class GraphOptions
 
     /// <summary>What the statistics need to know, by character id (empty for none).</summary>
     public Dictionary<string, StatChoices> Stats { get => _stats; set => _stats = value ?? []; }
+
+    /// <summary>The buff the stats tell each time of, by character id (empty for none). An empty one is the bind.</summary>
+    public Dictionary<string, string> StatsBuffs { get => _statsBuffs; set => _statsBuffs = value ?? []; }
 
     /// <summary>What counts as a burst, by character id (empty for none); a character without any has the usual.</summary>
     public Dictionary<string, BurstRules> Bursts { get => _bursts; set => _bursts = value ?? []; }

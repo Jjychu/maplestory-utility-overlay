@@ -13,11 +13,14 @@ public sealed record BurstRule
     /// <summary>How long it lasts; 0 for the usual length.</summary>
     public double Seconds { get; init; }
 
-    /// <summary>It lasts as long as the buff it starts with is up, not <see cref="Seconds"/>.</summary>
+    /// <summary>The graph key of the buff or bind whose icon ends it by disappearing; null if it lasts <see cref="Seconds"/>.</summary>
+    public string? EndsWith { get; init; }
+
+    /// <summary>As saved until 2026-12-30: it ends with the buff it starts with. Read, no longer set.</summary>
     public bool WhileUp { get; init; }
 
     [JsonIgnore]
-    internal bool FollowsBuff => WhileUp && Start is not null && !GraphKeys.IsSkill(Start);
+    internal string? End => EndsWith is not null ? GraphKeys.IsSkill(EndsWith) ? null : EndsWith : WhileUp && Start is not null && !GraphKeys.IsSkill(Start) ? Start : null;
 }
 
 /// <summary>What the player says a burst and a mini burst are, for one character. Never changed, only replaced: other threads read it.</summary>

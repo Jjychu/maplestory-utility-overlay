@@ -47,17 +47,31 @@ internal static class StatsText
     public static string In(bool section) => section ? "in this section" : "in this fight";
 
     /// <summary>"Burst 2", "Mini 1", "Normal 3".</summary>
-    public static string Name(FightPart part) =>
-        $"{part.Kind switch { null => "Normal", BurstKind.MiniBurst => "Mini", BurstKind.Unknown => "Burst or mini", _ => "Burst" }} {part.Number}";
+    public static string Name(FightPart part, IReadOnlyList<BurstStats> bursts) => Name(part.Kind, part.Number, bursts);
+
+    /// <summary>The same, with "(Origin)" after a burst that Origin was used for.</summary>
+    /// <param name="bursts">Those of the whole fight.</param>
+    public static string Name(BurstKind? kind, int number, IReadOnlyList<BurstStats> bursts) =>
+        GraphText.WithOrigin(Name(kind, number), bursts.Any(b => b.Kind == kind && b.Number == number && b.WithOrigin == true));
+
+    public static string Name(BurstSet set) => set switch { BurstSet.Origin => "Origin bursts", BurstSet.Normal => "Normal bursts", _ => "All bursts" };
+
+    public static string Name(BurstKind? kind, int number) =>
+        $"{kind switch { null => "Normal", BurstKind.MiniBurst => "Mini", BurstKind.Unknown => "Burst or mini", _ => "Burst" }} {number}";
 
     /// <param name="only">There is no other of its kind: nothing to be best of.</param>
-    public static string AgainstBest(double? below, bool only) => below switch
+    /// <param name="full">In words; else as short as it goes.</param>
+    public static string AgainstBest(double? below, bool only, bool full = true) => below switch
     {
         null => Unknown,
         _ when only => "",
         <= 0 => "Best",
-        { } b => $"{Share(b)} below best",
+        { } b => full ? $"{Share(b)} below best" : b < 0.005 ? "−<1%" : $"−{Share(b)}",
     };
+
+    /// <summary>"Burst 2" for a time wholly in it, "Burst 2, 8 s" for one partly in bursts.</summary>
+    public static string InBurst(BuffTime time, IReadOnlyList<BurstStats> bursts) => time.Burst is not { } burst ? Unknown
+        : Name(burst.Kind, burst.Number, bursts) + (time.InBurst >= time.Seconds - 0.5 ? "" : $", {GraphText.Seconds(time.InBurst)}");
 
     public static string Count(int? count) => count is { } c ? $"{c}" : Unknown;
 

@@ -387,6 +387,32 @@ public class FightGraphTests
         Assert.Equal([new Span(0, 12), new Span(50, 65), new Span(190, 200)], graph.Bursts.Select(b => b.Time));
     }
 
+    private static FightMark[] Icon(string id, double from, double to) => [new(from, FightMarkTypes.BuffAppeared, id), new(to, FightMarkTypes.BuffDisappeared, id)];
+
+    [Fact]
+    public void A_burst_can_end_when_an_icon_disappears()
+    {
+        // Up from before the first burst's start; coming up during the second; not seen in the third; still up at the end.
+        var graph = Graph(400, null, null, [Use(10, Burst), .. Icon("b", 8, 33), Use(100, Burst), .. Icon("b", 104, 145), Use(200, Burst), Use(300, Mini), new(390, FightMarkTypes.BuffAppeared, "b"), Use(388, Burst)]);
+
+        graph.Define(new BurstRules { Burst = new() { EndsWith = "buff:b", Seconds = 25 } });
+
+        Assert.Equal([new Span(10, 33), new Span(100, 145), new Span(200, 225), new Span(300, 320), new Span(388, 400)], graph.Bursts.Select(b => b.Time));
+        Assert.Equal([true, true, true, true, false], graph.Bursts.Select(b => graph.IsWhole(b.Kind, b.Time)));
+    }
+
+    [Fact]
+    public void An_icon_left_from_before_does_not_end_a_burst_and_the_next_burst_does()
+    {
+        var graph = Graph(200, null, null, [Use(10, "a"), .. Icon("b", 2, 10.4), .. Icon("b", 11, 60), Use(100, "a"), .. Icon("b", 101, 150), Use(130, Burst)]);
+
+        graph.Define(new BurstRules { MiniBurst = new() { Start = "skill:a", EndsWith = "buff:b" } });
+        Assert.Equal([new BurstWindow(BurstKind.MiniBurst, new Span(10, 60)), new BurstWindow(BurstKind.Burst, new Span(130, 160))], graph.Bursts); // the second overlaps a burst
+
+        graph.Define(new BurstRules { Burst = new() { Start = "skill:a", EndsWith = "bind" } }); // no bind in this fight
+        Assert.Equal([new Span(10, 40), new Span(100, 130)], graph.Bursts.Select(b => b.Time));
+    }
+
     [Fact]
     public void The_damage_since_a_burst_started_is_told()
     {
@@ -527,6 +553,7 @@ public class FightGraphTests
             GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact)));
         Assert.Equal("≥50.9T, 5%", GraphText.BurstLabels(BurstKind.MiniBurst, new Amount(50.9e12, Certainty.AtLeast), new Amount(0.05, Certainty.AtLeast))[1]);
         Assert.Equal(["Mini burst"], GraphText.BurstLabels(BurstKind.MiniBurst, null, null));
+        Assert.All(GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact), origin: true), l => Assert.Contains("Origin", l, StringComparison.Ordinal));
     }
 
     [Fact]

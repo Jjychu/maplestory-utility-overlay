@@ -9,7 +9,8 @@ internal sealed partial class FightGraphView
     private readonly DrawingVisual _marks = new();
     private Span? _marked;
     private double? _playing;
-    private Span? _section, _selecting;
+    private Span? _selecting;
+    private IReadOnlyList<Span> _sections = [];
 
     /// <summary>A section was dragged over, or a drag for one went nowhere (null).</summary>
     public event Action<Span?>? SectionPicked;
@@ -17,14 +18,14 @@ internal sealed partial class FightGraphView
     /// <summary>The next drag over the chart picks a section, also with the left button.</summary>
     public bool Selecting { get; set; }
 
-    /// <summary>The section that is looked at alone, or null: the chart beside it is dimmed.</summary>
-    public Span? Section
+    /// <summary>The sections that are looked at alone, in the order of time, or none: the rest of the chart is dimmed.</summary>
+    public IReadOnlyList<Span> Sections
     {
-        get => _section;
+        get => _sections;
         set
         {
-            _section = value;
-            BringIntoView(value);
+            _sections = value;
+            BringIntoView(value.Count > 0 ? new Span(value[0].From, value[^1].To) : null);
             DrawMarks();
         }
     }
@@ -107,18 +108,24 @@ internal sealed partial class FightGraphView
             return;
         }
         var accent = Resource("Theme.Accent", Brushes.Orange);
-        if ((_selecting ?? _section ?? _marked) is { } section)
+        IReadOnlyList<Span> alone = _selecting is { } dragged ? [dragged] : _sections.Count > 0 ? _sections : _marked is { } marked ? [marked] : [];
+        if (alone.Count > 0)
         {
-            var (from, to) = (Math.Clamp(XOf(section.From), Left, Left + PlotWidth), Math.Clamp(XOf(section.To), Left, Left + PlotWidth));
             var dim = Resource("Theme.Bg", Brushes.Black).Clone();
             dim.Opacity = 0.6;
             var height = _frame.TimeTop - Top;
-            dc.DrawRectangle(dim, null, new Rect(Left, Top, from - Left, height));
-            dc.DrawRectangle(dim, null, new Rect(to, Top, Left + PlotWidth - to, height));
-            foreach (var edge in _selecting is null && _section is null ? [] : new[] { from, to })
+            var dimmed = Left;
+            foreach (var section in alone)
             {
-                dc.DrawLine(new Pen(accent, 1.5), new Point(edge, Top), new Point(edge, _frame.TimeTop));
+                var (from, to) = (Math.Clamp(XOf(section.From), Left, Left + PlotWidth), Math.Clamp(XOf(section.To), Left, Left + PlotWidth));
+                dc.DrawRectangle(dim, null, new Rect(dimmed, Top, Math.Max(0, from - dimmed), height));
+                dimmed = Math.Max(dimmed, to);
+                foreach (var edge in _selecting is null && _sections.Count == 0 ? [] : new[] { from, to })
+                {
+                    dc.DrawLine(new Pen(accent, 1.5), new Point(edge, Top), new Point(edge, _frame.TimeTop));
+                }
             }
+            dc.DrawRectangle(dim, null, new Rect(dimmed, Top, Left + PlotWidth - dimmed, height));
         }
         if (_marked is { } time && Visible(time) is { } x)
         {

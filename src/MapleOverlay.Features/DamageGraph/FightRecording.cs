@@ -73,6 +73,15 @@ public sealed class FightRecording
     /// <summary>Time went by: call about once a second, so that a fight also ends when nothing is read any more.</summary>
     public void Advance(TimeSpan now) => _recorder.Advance(now);
 
+    /// <inheritdoc cref="FightRecorder.IsByHand"/>
+    public bool IsByHand => _recorder.IsByHand;
+
+    /// <inheritdoc cref="FightRecorder.StartByHand"/>
+    public bool StartByHand(TimeSpan now) => _recorder.StartByHand(now);
+
+    /// <inheritdoc cref="FightRecorder.StopByHand"/>
+    public bool StopByHand(TimeSpan now) => _recorder.StopByHand(now);
+
     /// <summary>Records no more; a fight still going on ends here.</summary>
     public void Stop()
     {

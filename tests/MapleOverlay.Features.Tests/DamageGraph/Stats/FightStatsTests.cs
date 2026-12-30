@@ -249,6 +249,26 @@ public class FightStatsTests
         Assert.Equal([false, true], Stats(Graph(100, null, null, Use(10, Mini), Use(25, Mini), Use(25, "origin")), choices).Bursts.Select(b => b.WithOrigin));
     }
 
+    [Fact]
+    public void Bursts_with_origin_without_it_and_all_of_them_are_summed_up()
+    {
+        // Bursts from 10 to 40, 60 to 90 and 110 to 140, a mini burst from 150; Origin in the first and in the mini burst.
+        var graph = Graph(200, Damage((50, 10), (200, 20)), null, Use(10, Burst), Use(12, "origin"), Use(60, Burst), Use(110, Burst), Use(150, Mini), Use(152, "origin"));
+        var choices = new StatChoices { Origin = "origin" };
+
+        Assert.Equal(
+            [
+                new BurstSum(BurstSet.Origin, 1, 30, Exact(300), Exact(300 / 3500d), 300), new BurstSum(BurstSet.Normal, 2, 60, Exact(1200), Exact(1200 / 3500d), 600),
+                new BurstSum(BurstSet.All, 3, 90, Exact(1500), Exact(1500 / 3500d), 500),
+            ], Stats(graph, choices).Split.Select(s => s with { MainShare = null }));
+        // 24 s of the one with Origin, 14 s of each other, none of the mini burst.
+        Assert.Equal([240 / 3500d, 560 / 3500d, 800 / 3500d], Stats(graph, choices).Split.Select(s => s.MainShare!.Value.Value), (a, b) => Math.Abs(a - b) < 1e-9);
+        Assert.Equal([24, 14, 14, null], Stats(graph, choices).Bursts.Select(b => b.MainSeconds));
+        Assert.Equal(20, Stats(graph, choices).Split[1].Dps!.Value.Value);
+        Assert.Equal([BurstSet.Normal], Section(graph, 50, 145, choices).Split.Select(s => s.Set)); // nothing to combine
+        Assert.Empty(Stats(graph).Split); // no skill was chosen
+    }
+
     // Bind, Ring of Restraint and buffs
 
     [Fact]
@@ -378,7 +398,7 @@ public class FightStatsTests
         Assert.Equal([(BurstKind.Burst, 1), (BurstKind.Burst, 2)], stats.Parts.Select(p => (p.Kind!.Value, p.Number)));
     }
 
-    private static FightStats Section(FightGraph graph, double from, double to, StatChoices? choices = null) => FightStats.Of(graph, choices ?? new StatChoices(), new Span(from, to));
+    private static FightStats Section(FightGraph graph, double from, double to, StatChoices? choices = null) => FightStats.Of(graph, choices ?? new StatChoices(), [new Span(from, to)]);
 
     [Fact]
     public void A_section_has_only_its_own_numbers()
@@ -423,6 +443,28 @@ public class FightStatsTests
     }
 
     [Fact]
+    public void Several_sections_count_together()
+    {
+        // Bursts from 10 to 40 and from 60 to 90, "up" from the first into the time after it and in the second.
+        var graph = Graph(100, Damage((50, 10), (100, 30)), null, [Use(10, Burst), Use(60, Burst), Use(20, "a"), Use(50, "a"), Use(60, "b"), .. Buff("up", 30, 45), .. Buff("up", 70, 80), .. Bind(75, 95)]);
+        FightStats Of(params Span[] sections) => FightStats.Of(graph, new StatChoices(), sections);
+        var (first, between, second) = (new Span(10, 40), new Span(40, 60), new Span(60, 90));
+
+        var both = Of(second, first); // in any order
+        Assert.Equal([first, second], both.Sections);
+        Assert.Equal((60d, Exact(1200), 20d, Exact(1)), (both.Length, both.Damage, both.ActiveDps, both.InBursts));
+        Assert.Equal([(1, Exact(0.25)), (2, Exact(0.75))], both.Bursts.Select(b => (b.Number, b.Share!.Value)));
+        Assert.Equal([("a", 1), ("b", 1)], both.Skills.Select(s => (s.Id, s.Uses)));
+        Assert.Equal([new Span(30, 40), new Span(70, 80)], both.Details.Single(d => d.All.Id == "up").Times.Select(t => t.Time));
+        Assert.Equal((20d, 20 / 60d, Exact(400)), both.Buffs.Where(b => b.Id == "up").Select(b => (b.Seconds, b.Share, b.Damage!.Value)).Single());
+
+        // One after the other: up from one to the next is up once. A use where the next part begins is of that part.
+        Assert.Equal(new Span(30, 45), Assert.Single(Of(first, between).Details).Times.Single().Time);
+        Assert.Equal([("a", 2)], Of(first, between).Skills.Select(s => (s.Id, s.Uses)));
+        Assert.Equal(Stats(graph).Damage, Of([.. FightStats.PartsOf(graph).Select(p => p.Time)]).Damage);
+    }
+
+    [Fact]
     public void All_of_the_fight_as_a_section_is_the_fight()
     {
         var graph = Graph(100, Damage((40, 10), (50, 0), (100, 20)), Transition40To50(100), [Use(10, Burst), Use(12, "a"), Ready(30), Use(35, "a"), Ready(70), .. Bind(15, 25)]);
@@ -432,5 +474,25 @@ public class FightStatsTests
         Assert.Equal(all.Skills, section.Skills);
         Assert.Equal(all.Buffs, section.Buffs);
         Assert.Equal(all.Parts.Select(p => p.Time), section.Parts.Select(p => p.Time));
+    }
+
+    [Fact]
+    public void Each_time_of_a_buff_and_the_bind_has_its_damage_and_how_much_of_it_was_in_a_burst()
+    {
+        // Bursts from 10 to 40; the ring is up in it, and half in the next one.
+        var graph = Graph(100, Damage((50, 10), (100, 30)), null, [Use(10, Burst), Use(60, Burst), .. Buff("ring", 12, 27), .. Buff("ring", 50, 70), .. Bind(20, 30)]);
+        var stats = Stats(graph, new StatChoices { Ror = "ring" });
+
+        Assert.Equal([null, "ring"], stats.Details.Select(d => d.All.Id));
+        var (bind, ring) = (stats.Details[0], stats.Details[1]);
+        Assert.Equal(
+            [
+                new BuffTime(new Span(12, 27), 15, Exact(150), Exact(0.075), 15, (BurstKind.Burst, 1)),
+                new BuffTime(new Span(50, 70), 20, Exact(600), Exact(0.3), 10, (BurstKind.Burst, 2)),
+            ], ring.Times);
+        Assert.Equal([Exact(10), Exact(30)], ring.Times.Select(t => t.Dps!.Value));
+        Assert.Equal((7d, Exact(70)), (ring.InBind!.Seconds, ring.InBind.Damage));
+        Assert.Null(bind.InBind);
+        Assert.Equal([null, "ring"], Stats(graph).Details.Select(d => d.All.Id)); // any buff has them, not only a chosen ring
     }
 }

@@ -99,6 +99,58 @@ public sealed class FightRecorder(
     // The Battle Analysis run now in the panel was on during a boss fight: not a run of its own until it is reset.
     private bool _spent;
 
+    // Recorded because the player said so, until they say stop: neither a boss nor a run begins or ends it.
+    private bool _byHand;
+
+    /// <summary>True while the player records by hand.</summary>
+    public bool IsByHand => _byHand;
+
+    /// <summary>
+    /// Records from now on whatever is fought, until <see cref="StopByHand"/>. A run that was being recorded by itself ends
+    /// here, and nothing is recorded by itself meanwhile: a boss that comes is part of it. False during a boss fight, which
+    /// is recorded already and isn't to be cut in two.
+    /// </summary>
+    public bool StartByHand(TimeSpan now)
+    {
+        Advance(now);
+        if (IsInBossFight)
+        {
+            return false;
+        }
+        if (!_byHand)
+        {
+            FinishRun();
+            // An older total says nothing of when the damage since was done.
+            _fight = new Recording(FightKind.Run, now, _last is { } last && now - last.Timestamp <= JustBefore ? last.TotalDamage : null);
+            _byHand = true;
+        }
+        return true;
+    }
+
+    /// <summary>Ends what the player records by hand. False if nothing was read in it, so that there is nothing to save.</summary>
+    public bool StopByHand(TimeSpan now)
+    {
+        Advance(now);
+        return _byHand && FinishByHand(now);
+    }
+
+    private bool FinishByHand(TimeSpan end)
+    {
+        var fight = _fight!;
+        (_fight, _byHand) = (null, false);
+        _spent = true; // the analysis goes on: what is left of it is no run of its own
+        if (fight.LastReading is null || end <= fight.Start)
+        {
+            return false;
+        }
+        if (fight.LastHp is not null)
+        {
+            fight.Kind = FightKind.Boss;
+        }
+        Save(fight, end);
+        return true;
+    }
+
     /// <summary>True while a boss fight is recorded.</summary>
     internal bool IsInBossFight => _fight?.Kind == FightKind.Boss;
 
@@ -108,7 +160,7 @@ public sealed class FightRecorder(
         Advance(evt.Timestamp);
         _bossOn = true;
         _bossUntil = evt.Timestamp;
-        if (_fight?.Kind == FightKind.Boss)
+        if (_byHand || _fight?.Kind == FightKind.Boss)
         {
             return;
         }
@@ -138,6 +190,12 @@ public sealed class FightRecorder(
     {
         ArgumentNullException.ThrowIfNull(evt);
         Advance(evt.Timestamp);
+        if (_byHand)
+        {
+            _bossUntil = evt.Timestamp;
+            _fight!.Add(evt);
+            return;
+        }
         if (_bossOn)
         {
             if (_leadIn is { } leadIn && _fight is not null)
@@ -170,6 +228,11 @@ public sealed class FightRecorder(
         _last = evt;
         var moved = last is not null && evt.Duration > last.Duration;
 
+        if (_byHand)
+        {
+            _fight!.Add(evt, reset);
+            return;
+        }
         if (_bossOn)
         {
             _spent = evt.Duration > TimeSpan.Zero && (_spent || moved || reset || last is null);
@@ -323,7 +386,15 @@ public sealed class FightRecorder(
         {
             return;
         }
-        if (fight.Kind == FightKind.Boss)
+        if (_byHand)
+        {
+            // Forgotten, with the game closed for one.
+            if (now - (fight.LastReading ?? fight.Start) >= CloseAfter)
+            {
+                FinishByHand(fight.LastReading ?? fight.Start);
+            }
+        }
+        else if (fight.Kind == FightKind.Boss)
         {
             if (now - (fight.LastReading ?? fight.Start) >= CloseAfter)
             {
@@ -339,6 +410,10 @@ public sealed class FightRecorder(
     /// <summary>Recording stops: what is being recorded ends at its last reading.</summary>
     public void Stop()
     {
+        if (_byHand)
+        {
+            FinishByHand(_fight!.LastReading ?? _fight.Start);
+        }
         if (_fight?.Kind == FightKind.Boss)
         {
             Finish(_fight.LastReading);
@@ -410,9 +485,14 @@ public sealed class FightRecorder(
         _leadIn = null;
         if (end is { } at && at > fight.Start && at - fight.Start >= (shortest?.Invoke() ?? TimeSpan.Zero))
         {
-            var saved = fight.Save(at, _clock.UtcNow - (_clock.Now - fight.Start), _burstNumbers);
-            _finished(saved with { Names = NamesIn(saved) });
+            Save(fight, at);
         }
+    }
+
+    private void Save(Recording fight, TimeSpan end)
+    {
+        var saved = fight.Save(end, _clock.UtcNow - (_clock.Now - fight.Start), _burstNumbers);
+        _finished(saved with { Names = NamesIn(saved) });
     }
 
     // A burst's mark can have been given the other burst's id, which may not have been marked itself.

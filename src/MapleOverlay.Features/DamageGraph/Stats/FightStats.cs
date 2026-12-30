@@ -12,6 +12,32 @@ internal sealed record BurstStats(
 {
     /// <summary>It lasted as long as its kind does and none of it is cut off, and its damage is known exactly: it can be compared with others.</summary>
     public bool IsWhole { get; init; }
+
+    /// <summary>The seconds in which most of it is done: 24 with Origin, 14 without; null for a mini burst or if Origin isn't known.</summary>
+    public double? MainSeconds => Kind != BurstKind.Burst ? null : WithOrigin switch { true => FightStats.OriginSeconds, false => FightStats.NormalSeconds, null => null };
+
+    /// <summary>The share of the whole fight's damage done in the first <see cref="MainSeconds"/>, or in all of it if it was shorter.</summary>
+    public Amount? MainShare { get; init; }
+}
+
+/// <summary>Which bursts a <see cref="BurstSum"/> is of. Mini bursts are in none.</summary>
+internal enum BurstSet
+{
+    Origin,
+
+    /// <summary>Those without Origin.</summary>
+    Normal,
+    All,
+}
+
+/// <summary>What some of the bursts come to.</summary>
+/// <param name="Average">Of those whose damage is known exactly and that weren't cut short; null without any.</param>
+internal sealed record BurstSum(BurstSet Set, int Count, double Seconds, Amount? Damage, Amount? Share, double? Average)
+{
+    /// <summary>The share of the whole fight's damage done in the first seconds of each (<see cref="BurstStats.MainSeconds"/>), together.</summary>
+    public Amount? MainShare { get; init; }
+
+    public Amount? Dps => Damage is { } d && Seconds > 0 ? d with { Value = d.Value / Seconds } : null;
 }
 
 /// <summary>All bursts or all mini bursts together. Only those whose damage is known exactly and that weren't cut short count.</summary>
@@ -57,6 +83,22 @@ internal sealed record BuffStats(string? Id, double Seconds, double Share)
     public Amount? DamageShare { get; init; }
 }
 
+/// <summary>One time that a buff or the bind was up.</summary>
+/// <param name="Seconds">How long, without a change of phase in it.</param>
+/// <param name="InBurst">How many of its seconds were in a burst or mini burst.</param>
+/// <param name="Burst">The one most of those were in; null if it was up outside of all.</param>
+internal sealed record BuffTime(Span Time, double Seconds, Amount? Damage, Amount? Share, double InBurst, (BurstKind Kind, int Number)? Burst)
+{
+    public Amount? Dps => Damage is { } d && Seconds > 0 ? d with { Value = d.Value / Seconds } : null;
+}
+
+/// <summary>A buff or the bind (<see cref="BuffStats.Id"/> null), all of it together and each time it was up.</summary>
+internal sealed record BuffDetail(BuffStats All, IReadOnlyList<BuffTime> Times)
+{
+    /// <summary>While the bind was up too; null if it never was, and for the bind itself.</summary>
+    public BuffStats? InBind { get; init; }
+}
+
 /// <summary>
 /// The numbers of one fight. What wasn't read is never taken for a time without damage; a number that part of is missing from
 /// says so (<see cref="Certainty"/>) or is null.
@@ -64,12 +106,17 @@ internal sealed record BuffStats(string? Id, double Seconds, double Share)
 internal sealed partial record FightStats
 {
     /// <summary>The first seconds of a burst that are looked at by themselves.</summary>
+    public const double OriginSeconds = 24, NormalSeconds = 14;
+
     public static readonly double[] Openings = [14, 20, 24];
 
     public required double Length { get; init; }
 
-    /// <summary>The section of the fight all numbers are of; null for the whole fight.</summary>
-    public Span? Section { get; init; }
+    /// <summary>The sections of the fight all numbers are of, taken together, in the order of time; none for the whole fight.</summary>
+    public IReadOnlyList<Span> Sections { get; init; } = [];
+
+    /// <summary>The section, if it is just one.</summary>
+    public Span? Section => Sections is [var only] ? only : null;
 
     /// <summary>The bursts and the times between them, in the order of time.</summary>
     public IReadOnlyList<FightPart> Parts { get; init; } = [];
@@ -92,6 +139,9 @@ internal sealed partial record FightStats
     /// <summary>The bursts and the mini bursts, those there are.</summary>
     public IReadOnlyList<BurstGroup> Groups { get; init; } = [];
 
+    /// <summary>The bursts with Origin, those without, and all of them if there are both; none if no skill was chosen as Origin.</summary>
+    public IReadOnlyList<BurstSum> Split { get; init; } = [];
+
     public IReadOnlyList<SkillStats> Skills { get; init; } = [];
 
     /// <summary>False in fights saved before ready times were: then no use is told apart.</summary>
@@ -99,4 +149,7 @@ internal sealed partial record FightStats
 
     /// <summary>The bind first, then Ring of Restraint if it was chosen, then the buffs.</summary>
     public IReadOnlyList<BuffStats> Buffs { get; init; } = [];
+
+    /// <summary>Those of <see cref="Buffs"/> that were up, in the same order, with each time.</summary>
+    public IReadOnlyList<BuffDetail> Details { get; init; } = [];
 }

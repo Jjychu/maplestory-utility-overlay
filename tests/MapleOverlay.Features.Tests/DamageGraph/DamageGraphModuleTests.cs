@@ -381,4 +381,31 @@ public class DamageGraphModuleTests
 
         public ITemplateImages TemplateImages { get; } = new FakeTemplateImages();
     }
+
+    [Fact]
+    public void Recording_by_hand_is_started_stopped_and_told()
+    {
+        var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
+        _module.ToggleRecording();
+        Assert.Equal("Turn Damage Graph on to record", banner.Banners[^1]);
+        _module.Start();
+        _module.ToggleRecording();
+        Assert.True(_module.IsRecordingByHand);
+        Assert.Equal("Recording until you stop it", banner.Banners[^1]);
+        _module.ToggleRecording();
+        Assert.StartsWith("Nothing to save", banner.Banners[^1]);
+
+        _module.RecordKey = (0x75, System.Windows.Input.ModifierKeys.None);
+        _module.ToggleRecording();
+        Assert.Equal("Recording until you press F6", banner.Banners[^1]);
+        Publish(new BattleAnalysisRead(1000, TimeSpan.FromSeconds(5), _clock.Now));
+        _clock.AdvanceSeconds(4);
+        Publish(new BattleAnalysisRead(3000, TimeSpan.FromSeconds(9), _clock.Now));
+        _module.ShortestSeconds = 60; // the player said when it ends, so it is saved however short it is
+        _module.ToggleRecording();
+        _module.Stop();
+
+        Assert.Equal((FightKind.Run, 4d), (Assert.Single(_store.Saved).Kind, _store.Saved[0].Seconds));
+        Assert.StartsWith("Run saved: 0:04", banner.Banners[^1]);
+    }
 }

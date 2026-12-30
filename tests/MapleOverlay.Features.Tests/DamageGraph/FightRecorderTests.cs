@@ -753,4 +753,80 @@ public class FightRecorderTests
             [new FightMark(2, "skills-unseen", null), new FightMark(5, "skill-used", "a"), new FightMark(10, "skills-unseen", null)],
             Assert.Single(_saved).Marks);
     }
+
+    // By hand
+
+    [Fact]
+    public void By_hand_it_records_from_start_to_stop_and_no_run_of_its_own_beside_it()
+    {
+        Runs(0, 5);
+        Assert.True(_recorder.StartByHand(S(5.5)));
+        Assert.True(_recorder.IsByHand);
+        Runs(6, 40, 600, 6);
+        Ba(100, 4000, 40); // standing still ends a run, but not this
+        Assert.True(_recorder.StopByHand(S(110)));
+        Runs(111, 140, 4000, 41);
+        _recorder.Stop();
+
+        var fight = Assert.Single(_saved);
+        Assert.Equal((FightKind.Run, 104.5), (fight.Kind, fight.Seconds));
+        Assert.Equal((0.5, 100), Damage(fight).First());
+        Assert.Equal(3500, fight.Damage[^1].Damage);
+        Assert.False(_recorder.IsByHand);
+    }
+
+    [Fact]
+    public void A_boss_that_comes_while_recording_by_hand_is_part_of_it()
+    {
+        _recorder.StartByHand(S(0));
+        Runs(1, 10);
+        BossStarts(11);
+        Hp(12, 99);
+        Hp(20, 1);
+        BossEnds(35);
+        Assert.Empty(_saved);
+        Assert.True(_recorder.StopByHand(S(50)));
+
+        var fight = Assert.Single(_saved);
+        Assert.Equal((FightKind.Boss, 50d, 2), (fight.Kind, fight.Seconds, fight.BossHp.Count));
+    }
+
+    [Fact]
+    public void A_boss_fight_that_is_recorded_already_is_not_cut_in_two()
+    {
+        BossStarts(10);
+        Hp(11, 99);
+        Assert.False(_recorder.StartByHand(S(20)));
+        Hp(30, 50);
+        BossEnds(45);
+
+        Assert.Equal(20, Assert.Single(_saved).Seconds);
+        Assert.False(_recorder.StopByHand(S(50)));
+    }
+
+    [Fact]
+    public void By_hand_with_nothing_read_saves_nothing_and_an_old_total_is_not_counted()
+    {
+        _recorder.StartByHand(S(0));
+        Assert.False(_recorder.StopByHand(S(30)));
+        Assert.Empty(_saved);
+
+        Ba(40, 1000, 5);
+        _recorder.StartByHand(S(200));
+        Ba(201, 9000, 160);
+        Ba(202, 9100, 161);
+        _recorder.StopByHand(S(203));
+        Assert.Equal([(1, 0), (2, 100)], Damage(Assert.Single(_saved)));
+    }
+
+    [Fact]
+    public void A_forgotten_recording_by_hand_ends_at_its_last_reading()
+    {
+        _recorder.StartByHand(S(0));
+        Runs(1, 20);
+        _recorder.Advance(S(20) + FightRecorder.CloseAfter);
+
+        Assert.Equal(20, Assert.Single(_saved).Seconds);
+        Assert.False(_recorder.IsByHand);
+    }
 }

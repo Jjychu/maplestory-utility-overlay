@@ -51,6 +51,7 @@ public partial class App : Application
     private CharacterStore? _characters;
     private QuickMenuHotkey? _hotkey;
     private QuickMenuHotkey? _detectHotkey;
+    private QuickMenuHotkey? _recordHotkey;
     private CharacterDetection? _detection;
     private readonly CharacterNameWatcher _nameWatcher = new();
     private bool _detectAutomatically; // also read on the capture thread
@@ -75,6 +76,8 @@ public partial class App : Application
         var crashes = CrashReporter.ForApp(this);
         crashes.Install(this);
         DarkTheme.Register();
+        TrimmedText.Register();
+        WindowDrawing.Register(this);
         Trace.TraceInformation(
             $"MapleOverlay {Updates.UpdateCheck.CurrentVersion} starting on {Environment.OSVersion.VersionString}");
 
@@ -242,6 +245,11 @@ public partial class App : Application
             new Win32HotkeyApi(), new Win32ForegroundWindowReader(), _gameWindow,
             () => detectSettings.Get<CharacterDetectSettings>().ToKeys());
         _detectHotkey.Pressed += (_, _) => DetectCharacter();
+        var graph = _modules.Modules.OfType<Features.DamageGraph.DamageGraphModule>().Single();
+        _recordHotkey = new QuickMenuHotkey(
+            new Win32HotkeyApi(), new Win32ForegroundWindowReader(), _gameWindow,
+            () => new QuickMenuSettings { VirtualKey = graph.RecordKey.VirtualKey, Modifiers = graph.RecordKey.Modifiers });
+        _recordHotkey.Pressed += (_, _) => graph.ToggleRecording();
         StartRecalibrationPrompt(Settings, _gameWindow);
         WatchUiScale(Settings);
         WatchCharacterName();
@@ -536,6 +544,7 @@ public partial class App : Application
         // Taken now, so the saved picture shows the moment the key was pressed and not the menu's aftermath.
         var grabbed = _debugWindow?.IsShown == true ? GrabAsync() : null;
         var needed = CalibrationNeeded();
+        var graph = _modules!.Modules.OfType<Features.DamageGraph.DamageGraphModule>().Single();
         var menuSettings = Settings!.Global(QuickMenuSettings.SectionKey);
         _quickMenu = new QuickMenuWindow(
             () => QuickMenuContents.Build(
@@ -547,7 +556,8 @@ public partial class App : Application
                 closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter,
                 openSettings: title => ShowSettings(title),
                 presetsFor: CharacterPresets,
-                order: FeatureOrder()),
+                order: FeatureOrder(),
+                record: graph.IsRunning ? (graph.IsRecordingByHand, graph.ToggleRecording) : null),
             hotkey, _gameWindow.State.ClientBounds,
             status: () => QuickMenuContents.Status(CharacterMenu(), PipelineMenu(), CharacterPresets));
         _quickMenu.Closed += (_, _) => _quickMenu = null;
@@ -1157,6 +1167,7 @@ public partial class App : Application
         _tray?.Dispose();
         _hotkey?.Dispose();
         _detectHotkey?.Dispose();
+        _recordHotkey?.Dispose();
         _quickMenu?.CloseOnce();
         _debugWindow?.Close();
         _quickslots?.Dispose();

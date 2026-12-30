@@ -84,7 +84,7 @@ public class RecordedSkillsPageTests
         Assert.Equal([new QuickslotSlot(1, 5)], _context.Bar.Asked!.Taken); // the other skill's
         Assert.Contains("Row 2 • Slot 1", Texts());
 
-        var name = All<TextBox>().First();
+        var name = All<TextBox>().First(b => !b.IsReadOnly);
         Click("Rename");
         name.Text = "Ascent";
         name.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, name, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });

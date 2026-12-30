@@ -571,6 +571,7 @@ internal sealed class QuickMenuWindow : Window
             >= Key.D1 and <= Key.D9 => (char)('1' + (key - Key.D1)),
             >= Key.NumPad1 and <= Key.NumPad9 => (char)('1' + (key - Key.NumPad1)),
             Key.D when Keyboard.Modifiers == ModifierKeys.None => QuickMenuContents.DetectShortcut,
+            Key.R when Keyboard.Modifiers == ModifierKeys.None => QuickMenuContents.RecordShortcut,
             _ => null,
         };
         if (!picks && typed is null)

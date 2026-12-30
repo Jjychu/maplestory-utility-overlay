@@ -8,7 +8,7 @@ internal sealed class StatsWindow : Window
     public StatsWindow(StatsPanel panel)
     {
         Title = "Stats";
-        (Width, Height, MinWidth, MinHeight) = (500, 820, 420, 320);
+        (Width, Height, MinWidth, MinHeight) = (960, 820, 420, 320);
         ShowInTaskbar = false;
         Content = panel;
     }

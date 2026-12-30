@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
@@ -43,6 +44,10 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
         if (id is null)
         {
             return "Bind";
+        }
+        if (BurstCooldowns.IsBurstBuff(id))
+        {
+            return BurstCooldowns.IsBuff(id, BurstCooldowns.BurstBuff) ? "Burst buff" : "Mini burst buff";
         }
         var words = id.StartsWith("skill-notifier-", StringComparison.Ordinal) ? "skill-" + id["skill-notifier-".Length..] : id;
         if (words.StartsWith("summon-", StringComparison.Ordinal) && words.Length > 7 && !char.IsAsciiDigit(words[7]))

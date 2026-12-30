@@ -37,6 +37,9 @@ internal static class GraphText
     public static string Dps(DpsWay way, bool perPhase = false) =>
         way.Last is { } last ? string.Create(Inv, $"last {last:0.#} s") : perPhase ? "whole phase" : "whole fight";
 
+    /// <summary>"15 s".</summary>
+    public static string Seconds(double seconds) => string.Create(Inv, $"{seconds:0} s");
+
     public static string Percent(double percent) => string.Create(Inv, $"{percent:0.0}%");
 
     public static string Name(BurstKind? kind) => kind switch
@@ -46,23 +49,30 @@ internal static class GraphText
         _ => "Burst or mini burst",
     };
 
+    /// <summary>"Burst (Origin)" for one that Origin was used for.</summary>
+    public static string WithOrigin(string name, bool origin) => origin ? name + " (Origin)" : name;
+
     /// <summary>How far into a burst a moment is: "Burst: 0:12 of 0:30".</summary>
-    public static string Into(BurstWindow burst, double seconds) =>
-        $"{Name(burst.Kind)}: {Time(Math.Floor(seconds - burst.Time.From))} of {Time(burst.Time.Seconds)}";
+    public static string Into(BurstWindow burst, double seconds, bool origin = false) =>
+        $"{WithOrigin(Name(burst.Kind), origin)}: {Time(Math.Floor(seconds - burst.Time.From))} of {Time(burst.Time.Seconds)}";
 
     /// <summary>The damage done from a burst's start to a moment in it: "Damage since it started: 12.5T".</summary>
     public static string Since(BurstWindow burst, double seconds, ReadCurve total) =>
         "Damage since it started: " + (TableRow.DamageIn(total, burst.Time with { To = seconds }) is { } done ? Of(done, Damage) : "not read");
 
     /// <summary>What can stand over a burst, from the longest to the shortest: with its name, without it, rounded, and without the share.</summary>
-    public static IReadOnlyList<string> BurstLabels(BurstKind? kind, Amount? damage, Amount? share)
+    public static IReadOnlyList<string> BurstLabels(BurstKind? kind, Amount? damage, Amount? share, bool origin = false)
     {
         if (damage is null)
         {
-            return [Name(kind)];
+            return [WithOrigin(Name(kind), origin)];
         }
         var part = share is { } s ? string.Create(Inv, $", {s.Value * 100:0}%") : "";
         var (exact, round) = (Signs(Of(damage, Damage)), Signs(Of(damage, OnScale)));
+        if (origin) // said however little room there is
+        {
+            return [$"{WithOrigin(Name(kind), origin)}  {Of(damage, Damage)}{part}", $"Origin  {exact}{part}", $"Origin  {round}{part}", $"Origin  {round}", "Origin"];
+        }
         return [$"{Name(kind)}  {Of(damage, Damage)}{part}", exact + part, round + part, round + " …", round];
 
         static string Signs(string text) => text.Replace("at least ", "≥", StringComparison.Ordinal).Replace("at most ", "≤", StringComparison.Ordinal);

@@ -299,6 +299,7 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     private void DrawChart(DrawingContext dc)
     {
+        _burstLabels.Clear();
         if (_graph is not { } graph)
         {
             return;
@@ -538,8 +539,9 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             return;
         }
-        var name = GraphText.Name(burst.Kind);
-        var labels = GraphText.BurstLabels(burst.Kind, row.Damage, row.Share);
+        var origin = _graph!.Origins.Contains(burst.Time);
+        var name = GraphText.WithOrigin(GraphText.Name(burst.Kind), origin);
+        var labels = GraphText.BurstLabels(burst.Kind, row.Damage, row.Share, origin);
         var texts = labels.Select((label, i) =>
         {
             var made = Text(label, 12, Ink);
@@ -552,7 +554,14 @@ internal sealed partial class FightGraphView : FrameworkElement
         var text = texts.Find(t => t.Width <= room) ?? texts[^1];
         Trim(text, room);
         dc.DrawText(text, new Point(x.From, Top - 21));
+        _burstLabels.Add((new Rect(x.From, Top - 24, Math.Max(MinText, Math.Min(room, text.Width)), 24), labels[0]));
     }
+
+    // The labels over the bursts and what they say in full.
+    private readonly List<(Rect Place, string Full)> _burstLabels = [];
+
+    /// <summary>All that the label pointed at would say if there were room for it.</summary>
+    internal string? FullLabelAt(Point at) => _burstLabels.Where(l => l.Place.Contains(at)).Select(l => l.Full).FirstOrDefault();
 
     /// <summary>The grid lines of a plot with the numbers of its scales beside them.</summary>
     private void Grid(DrawingContext dc, Axis[] scales, Pen grid, GraphColors colors)
@@ -763,6 +772,14 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             return;
         }
+        if (_pointed is { } over && !Dragging && FullLabelAt(over) is { } full)
+        {
+            var label = Text(full, 12, Ink);
+            var box = new Rect(Math.Clamp(over.X + 12, 2, Math.Max(2, ActualWidth - label.Width - 16)), Top + 4, label.Width + 14, label.Height + 8);
+            dc.DrawRoundedRectangle(Resource("Theme.Panel", Brushes.Black), new Pen(Resource("Theme.Control", Brushes.Gray), 1), box, 5, 5);
+            dc.DrawText(label, new Point(box.X + 7, box.Y + 4));
+            return;
+        }
         if ((_pointed is not null && DrawHandles(dc, graph, pointed)) || pointed.X < Left || pointed.X > Left + PlotWidth)
         {
             return;
@@ -780,7 +797,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         [
             (GraphText.Time(graph.Clock(seconds), tenths: true), null),
             .. graph.Hp.Transitions.Where(t => t.Contains(seconds)).Select(t => ($"Transition to phase {graph.PhaseAt(t.To) + 1}", (string?)null)),
-            .. graph.Bursts.Where(b => b.Time.Contains(seconds)).SelectMany(b => new[] { (GraphText.Into(b, seconds), (string?)null), (GraphText.Since(b, seconds, graph.Total), null) }),
+            .. graph.Bursts.Where(b => b.Time.Contains(seconds)).SelectMany(b => new[] { (GraphText.Into(b, seconds, graph.Origins.Contains(b.Time)), (string?)null), (GraphText.Since(b, seconds, graph.Total), null) }),
             ($"DPS, {GraphText.Dps(graph.Dps, graph.StartsOver)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
             ((graph.StartsOver ? $"Total in phase {graph.PhaseAt(seconds) + 1}: " : "Total so far: ")
                 + (moment.Total is { } total ? (moment.AtLeast ? "at least " : "") + GraphText.Damage(total) : "not read"), null),

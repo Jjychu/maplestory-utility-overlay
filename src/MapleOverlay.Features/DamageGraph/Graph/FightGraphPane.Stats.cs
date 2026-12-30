@@ -7,7 +7,7 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 /// <summary>The panel with the fight's statistics, which follows the fight that is shown.</summary>
 internal sealed partial class FightGraphPane
 {
-    /// <summary>With less than this left for the graph, the panel opens in a window of its own.</summary>
+    /// <summary>With less than this left for the graph, the panel opens in a window of its own, or moves to one.</summary>
     private const double LeastGraph = 480;
 
     private readonly StatsPanel _statsPanel;
@@ -15,7 +15,8 @@ internal sealed partial class FightGraphPane
     private StatsWindow? _statsWindow;
     private Rect? _statsAt;
     private (FightGraph Of, StatChoices Choices, FightStats Whole, FightStats Stats)? _stats;
-    private Span? _section, _part;
+    private IReadOnlyList<Span> _sections = [];
+    private Span? _part;
 
     /// <summary>The panel while it is open, wherever it is.</summary>
     internal StatsPanel? StatsShown => IsStatsOpen ? _statsPanel : null;
@@ -23,8 +24,11 @@ internal sealed partial class FightGraphPane
     /// <summary>The window the panel is in, if it has one of its own now.</summary>
     internal StatsWindow? StatsWindow => _statsWindow;
 
-    /// <summary>The section of the fight the stats are of; null for all of it.</summary>
-    internal Span? Section => _section;
+    /// <summary>The sections of the fight the stats are of, in the order of time; none for all of it.</summary>
+    internal IReadOnlyList<Span> Sections => _sections;
+
+    /// <summary>The section, if it is just one.</summary>
+    internal Span? Section => _sections is [var only] ? only : null;
 
     /// <summary>The part of the fight that is marked on the graph and in the panel.</summary>
     internal Span? Part => _part;
@@ -33,39 +37,82 @@ internal sealed partial class FightGraphPane
 
     private StatsPanel MakeStats()
     {
-        var panel = new StatsPanel(_looks) { Width = StatsPanel.Widest, Visibility = Visibility.Collapsed };
+        var panel = new StatsPanel(_looks) { Width = StatsPanel.Widest, Visibility = Visibility.Collapsed, BurstChoice = () => MakeBurstChoice() };
         panel.PartWanted += PickPart;
-        panel.SectionWanted += PickSection;
+        panel.SectionsWanted += sections =>
+        {
+            var added = sections.Except(_sections).ToList();
+            PickSections(sections);
+            if (added is [var one])
+            {
+                Recording.GoTo(one.From);
+            }
+        };
         panel.WatchWanted += Watch;
         panel.CloseWanted += () => ShowStats(false);
-        panel.MoveWanted += MoveStats;
+        panel.MoveWanted += () =>
+        {
+            var apart = _statsWindow is null;
+            _options.StatsInWindow = apart;
+            _save(_options);
+            MoveStats(apart);
+        };
         panel.ChoicesChanged += choices =>
         {
             _options.Stats[RowsOf] = choices;
             _save(_options);
-            FillStats();
+            Redraw(); // the graph names the bursts with Origin
+        };
+        panel.BuffPicked += buff =>
+        {
+            _options.StatsBuffs[RowsOf] = buff;
+            _save(_options);
         };
         View.Clicked += at =>
         {
             if (IsStatsOpen && _graph!.Bursts.Where(b => b.Time.Contains(at)).Select(b => (Span?)b.Time).LastOrDefault() is { } burst)
             {
-                PickPart(burst == _part ? null : burst);
+                if (_statsWindow is not null)
+                {
+                    _statsPanel.Toggle(burst); // as a click on it there
+                }
+                else
+                {
+                    PickPart(burst == _part ? null : burst);
+                }
             }
         };
-        SizeChanged += (_, _) => FitStats();
+        SizeChanged += (_, _) =>
+        {
+            FitStats();
+            if (IsSqueezed)
+            {
+                // Not while the window is being laid out.
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (IsSqueezed)
+                    {
+                        MoveStats(apart: true, byItself: true);
+                    }
+                });
+            }
+        };
         return panel;
     }
 
     /// <summary>Shows the stats of a section of the fight alone, opening the panel if need be; null for the whole fight.</summary>
-    internal void PickSection(Span? section)
+    internal void PickSection(Span? section) => PickSections(section is { } one ? [one] : []);
+
+    /// <summary>The same for several sections taken together, in the order of time; none for the whole fight.</summary>
+    internal void PickSections(IReadOnlyList<Span> sections)
     {
         _selectButton.IsChecked = View.Selecting = false;
-        View.Section = _section = section;
-        if (section is not null)
+        View.Sections = _sections = sections;
+        if (sections.Count > 0 || _statsWindow is not null)
         {
-            _part = FightStats.PartsOf(_graph!).Where(p => p.Time == section).Select(p => (Span?)p.Time).FirstOrDefault();
+            _part = Section is { } section ? FightStats.PartsOf(_graph!).Where(p => p.Time == section).Select(p => (Span?)p.Time).FirstOrDefault() : null;
         }
-        if (section is not null && !IsStatsOpen)
+        if (sections.Count > 0 && !IsStatsOpen)
         {
             ShowStats(true);
         }
@@ -79,9 +126,9 @@ internal sealed partial class FightGraphPane
     internal void PickPart(Span? part)
     {
         _part = part;
-        if (part is not null && _section is not null && _section != part)
+        if (part is not null && _sections.Count > 0 && Section != part)
         {
-            View.Section = _section = null; // another part than the one that was looked at alone
+            View.Sections = _sections = []; // another part than the one that was looked at alone
             FillStats();
         }
         else
@@ -119,40 +166,42 @@ internal sealed partial class FightGraphPane
     {
         StatsParts.Press(_statsButton, false);
         (_part, View.Marked) = (null, null);
-        if (_section is not null)
+        if (_sections.Count > 0)
         {
-            View.Section = _section = null; // nothing would say why the rest is dimmed
+            View.Sections = _sections = []; // nothing would say why the rest is dimmed
         }
     }
 
-    private void MoveStats()
+    /// <param name="byItself">For want of room, not because the player asked: what they do goes on in the graph's window.</param>
+    private void MoveStats(bool apart, bool byItself = false)
     {
-        var apart = _statsWindow is null;
-        _options.StatsInWindow = apart;
-        _save(_options);
-        var (part, section) = (_part, _section);
+        var (part, sections) = (_part, _sections);
+        if (apart && sections.Count == 0 && part is { } marked)
+        {
+            sections = [marked]; // what is picked in the window is what its numbers are of
+        }
         ShowStats(false);
-        (_part, _section, View.Section) = (part, section, section);
-        OpenStats(apart);
+        (_part, _sections, View.Sections) = (part, sections, sections);
+        OpenStats(apart, activate: !byItself);
     }
 
-    private void OpenStats(bool apart)
+    private void OpenStats(bool apart, bool activate = true)
     {
         StatsParts.Press(_statsButton, true);
         if (apart)
         {
-            OpenStatsWindow();
+            OpenStatsWindow(activate);
         }
         _statsPanel.Visibility = Visibility.Visible;
         FitStats();
         FillStats();
     }
 
-    private void OpenStatsWindow()
+    private void OpenStatsWindow(bool activate)
     {
         _under.Children.Remove(_statsPanel);
         _statsPanel.Alone = true;
-        var window = _statsWindow = new StatsWindow(_statsPanel);
+        var window = _statsWindow = new StatsWindow(_statsPanel) { ShowActivated = activate };
         window.Closing += (_, _) => _statsAt = window.IsLoaded ? window.RestoreBounds : _statsAt;
         window.Closed += (_, _) =>
         {
@@ -177,8 +226,16 @@ internal sealed partial class FightGraphPane
     }
 
     // Beside the graph the panel gives way as far as it can; its own window sets its width.
-    private void FitStats() =>
+    private void FitStats()
+    {
+        _statsPanel.CanPutBack = HasRoomBeside;
         _statsPanel.Width = _statsWindow is not null ? double.NaN : ActualWidth > 0 ? Math.Clamp(ActualWidth - LeastGraph, StatsPanel.Narrowest, StatsPanel.Widest) : StatsPanel.Widest;
+    }
+
+    // At its narrowest it leaves the graph enough. Not laid out yet: nothing says it doesn't.
+    private bool HasRoomBeside => ActualWidth <= 0 || ActualWidth >= StatsPanel.Narrowest + LeastGraph;
+
+    private bool IsSqueezed => IsStatsOpen && _statsWindow is null && !HasRoomBeside;
 
     // Changes a saved fight; the graphs and lists that show it read it again.
     private bool Keep(string name, string what, Action change)
@@ -202,22 +259,18 @@ internal sealed partial class FightGraphPane
         {
             return;
         }
-        var choices = _options.Stats.GetValueOrDefault(RowsOf) ?? GuessChoices(fight);
+        var choices = ChoicesOf(fight);
         if (_stats is not { } known || known.Of != _graph || known.Choices != choices)
         {
             var whole = FightStats.Of(_graph, choices);
             known = (_graph, choices, whole, whole);
         }
-        if (known.Stats.Section != _section)
+        if (!known.Stats.Sections.SequenceEqual(_sections))
         {
-            known.Stats = _section is null ? known.Whole : FightStats.Of(_graph, choices, _section);
+            known.Stats = _sections.Count == 0 ? known.Whole : FightStats.Of(_graph, choices, _sections);
         }
         _stats = known;
-        if (_part is { } part && !known.Whole.Parts.Any(p => p.Time == part))
-        {
-            _part = null; // something else counts as a burst now
-        }
-        _statsPanel.Show(new StatsPage(fight, known.Whole, known.Stats, choices, _graph.SkillIds, [.. _graph.Bars.Select(b => b.Id).OfType<string>()], Colors, _part));
+        _statsPanel.Show(new StatsPage(fight, known.Whole, known.Stats, choices, _graph.SkillIds, [.. _graph.Icons.Select(b => b.Id).OfType<string>()], Colors, _part, _options.StatsBuffs.GetValueOrDefault(RowsOf)));
         if (View.Marked != _part)
         {
             View.Marked = _part;
@@ -227,6 +280,27 @@ internal sealed partial class FightGraphPane
             window.Title = $"Stats: {StatsText.Kind(fight)}, {StatsText.Date(fight)}";
         }
     }
+
+    // Something else counts as a burst now: what is picked is still the same burst, at its new times, or gone with it. A
+    // stretch that was dragged over the chart stays.
+    private void FollowParts(IReadOnlyList<(BurstKind? Kind, int Number, Span Time)> before)
+    {
+        if (before.Count == 0)
+        {
+            return;
+        }
+        var now = FightStats.PartsOf(_graph!);
+        _part = _part is { } part ? Moved(part) : null;
+        View.Sections = _sections = [.. _sections.Select(Moved).OfType<Span>().OrderBy(s => s.From)];
+
+        Span? Moved(Span time)
+        {
+            var was = before.FirstOrDefault(p => p.Time == time);
+            return was.Time != time ? time : now.Where(p => p.Kind == was.Kind && p.Number == was.Number).Select(p => (Span?)p.Time).FirstOrDefault();
+        }
+    }
+
+    private StatChoices ChoicesOf(SavedFight fight) => _options.Stats.GetValueOrDefault(RowsOf) ?? GuessChoices(fight);
 
     // Until the player chooses: the ones that are called so. Kept as long as the fight is shown, so that nothing is worked out twice.
     private StatChoices GuessChoices(SavedFight fight)
@@ -242,6 +316,6 @@ internal sealed partial class FightGraphPane
             Ror = buffs.Concat(_graph.SkillIds).FirstOrDefault(id => Called(id, "ror") || Called(id, "restraint")),
         };
 
-        bool Called(string id, string word) => _looks.Name(id, fight).Split(' ', '-', '(', ')').Contains(word, StringComparer.OrdinalIgnoreCase);
+        bool Called(string id, string word) => _looks.Name(id, fight).Split(' ', '-', '(', ')').Select(w => w.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')).Contains(word, StringComparer.OrdinalIgnoreCase); // also "RoR4"
     }
 }

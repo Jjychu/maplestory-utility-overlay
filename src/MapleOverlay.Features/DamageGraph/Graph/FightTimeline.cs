@@ -83,7 +83,7 @@ internal static class BurstWindows
         var windows = uses.Select(u => new BurstWindow(
             Came(burstUp, u.At) ? BurstKind.Burst
                 : u.Kind == BurstKind.Unknown && burstUp.Count > 0 && Came(miniUp, u.At) && u.At + BuffWithin <= fight.Seconds ? BurstKind.MiniBurst : u.Kind,
-            new Span(u.At, u.At))).Select(w => w with { Time = new Span(w.Time.From, w.Time.From + rules.Length(w.Kind)) }).ToList();
+            new Span(u.At, u.At))).Select(w => w with { Time = From(w.Time.From, w.Kind, buffs, rules).Time }).ToList();
         AddUnseen(burstUp, BurstKind.Burst);
         AddUnseen(miniUp, BurstKind.MiniBurst);
 
@@ -108,11 +108,34 @@ internal static class BurstWindows
             {
                 if (!windows.Exists(w => w.Time.Overlap(buff) > 0 && (w.Kind == kind || w.Kind != BurstKind.MiniBurst)))
                 {
-                    windows.Add(new BurstWindow(kind, buff with { To = Math.Min(buff.To, buff.From + rules.Length(kind)) }));
+                    windows.Add(new BurstWindow(kind, rules.Of(kind).End is null ? buff with { To = Math.Min(buff.To, buff.From + rules.Length(kind)) } : From(buff.From, kind, buffs, rules).Time));
                 }
             }
         }
     }
+
+    /// <summary>
+    /// A burst that starts at a moment. The icon that ends it must be up then or come up within the burst's length in
+    /// seconds; else that length counts. One that goes at once is left from before.
+    /// </summary>
+    private static (Span Time, bool ByIcon) From(double at, BurstKind kind, IReadOnlyList<BarRow> buffs, BurstRules rules)
+    {
+        var length = rules.Length(kind);
+        if (kind != BurstKind.Unknown && rules.Of(kind).End is { } end && buffs.FirstOrDefault(b => b.Id == GraphKeys.IdOf(end)) is { } icon)
+        {
+            foreach (var up in icon.Bars.OrderBy(b => b.From))
+            {
+                if (up.From <= at + length && (up.From >= at || up.To - at >= BurstRule.Shortest))
+                {
+                    return (new Span(at, up.To), true);
+                }
+            }
+        }
+        return (new Span(at, at + length), false);
+    }
+
+    /// <summary>The burst lasted as long as the rules say, as far as nothing cut it short: until its icon went, or its seconds.</summary>
+    internal static double FullLength(double at, BurstKind kind, IReadOnlyList<BarRow> buffs, BurstRules rules) => From(at, kind, buffs, rules).Time.Seconds;
 
     // From each use of a skill, or each time a buff came up, that isn't in the window before.
     private static List<BurstWindow> FromStart(SavedFight fight, IReadOnlyList<BarRow> buffs, BurstKind kind, BurstRules rules)
@@ -120,8 +143,8 @@ internal static class BurstWindows
         var (rule, length) = (rules.Of(kind), rules.Length(kind));
         var id = GraphKeys.IdOf(rule.Start!);
         var starts = GraphKeys.IsSkill(rule.Start!)
-            ? fight.Marks.Where(m => m.Type == FightMarkTypes.SkillUsed && m.Id == id).OrderBy(m => m.Seconds).Select(m => new Span(m.Seconds, m.Seconds + length))
-            : (buffs.FirstOrDefault(b => b.Id == id)?.Bars ?? []).Select(b => rule.FollowsBuff ? b
+            ? fight.Marks.Where(m => m.Type == FightMarkTypes.SkillUsed && m.Id == id).OrderBy(m => m.Seconds).Select(m => From(m.Seconds, kind, buffs, rules).Time)
+            : (buffs.FirstOrDefault(b => b.Id == id)?.Bars ?? []).Select(b => rule.End is not null ? From(b.From, kind, buffs, rules).Time
                 : b.From <= 0 ? b with { To = Math.Min(b.To, length) } // up when the fight began: nobody knows since when
                 : b with { To = b.From + length });
         var found = new List<BurstWindow>();

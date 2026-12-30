@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Features.DamageGraph;
 using MapleOverlay.Features.DamageGraph.Graph;
 using MapleOverlay.Features.DamageGraph.Stats;
@@ -105,17 +106,16 @@ public class FightGraphWindowTests
         window.Pane.PickBursts(null);
         Arrange(window);
         ComboBox Start(string kind) => All<ComboBox>(window).Single(b => Name(b) == $"{kind} starts with");
-        CheckBox WhileUp(string kind) => All<CheckBox>(window).Single(b => Name(b) == $"{kind}: as long as it is up");
+        ComboBox End(string kind) => All<ComboBox>(window).Single(b => Name(b) == $"{kind} ends");
         void Pick(ComboBox box, string name) => box.SelectedItem = box.Items.Cast<object>().Single(i => i.ToString() == name);
         var usual = All<Button>(window).Single(b => Equals(b.Content, "Back to the usual"));
-        Assert.Equal(("The burst button", Visibility.Collapsed, false), (Start("Burst").SelectedItem.ToString(), WhileUp("Burst").Visibility, usual.IsEnabled));
+        Assert.Equal(("The burst button", "After a set time", false), (Start("Burst").SelectedItem.ToString(), End("Burst").SelectedItem.ToString(), usual.IsEnabled));
 
         Pick(Start("Burst"), "Fatal");
-        Assert.Equal(Visibility.Visible, WhileUp("Burst").Visibility);
-        Click(WhileUp("Burst"));
+        Pick(End("Burst"), "Fatal disappears");
         Pick(Start("Mini burst"), "Skill 33");
 
-        Assert.Equal(new BurstRules { Burst = new() { Start = "buff:fatal", WhileUp = true }, MiniBurst = new() { Start = "skill:skill-notifier-33" } }, options.Bursts[""]);
+        Assert.Equal(new BurstRules { Burst = new() { Start = "buff:fatal", EndsWith = "buff:fatal" }, MiniBurst = new() { Start = "skill:skill-notifier-33" } }, options.Bursts[""]);
         Assert.Equal(options.Bursts[""], System.Text.Json.JsonSerializer.Deserialize<GraphOptions>(saved)!.Bursts[""]);
         window.Pane.View.PointAt(new FightGraph(InventedFights.ThreePhases(), options.Bursts[""]).Bursts[1].Time.From + 4);
         Render(window, "61-what-a-burst-is");
@@ -1168,6 +1168,31 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void The_buff_picked_in_the_stats_is_remembered() => StaThread.Run(() =>
+    {
+        var store = new Store { ["1"] = InventedFights.ThreePhases() };
+        var (options, saved) = (new GraphOptions(), 0);
+        var window = Open(store, options, _ => saved++);
+        window.Pane.ShowStats(true);
+        var box = All<ComboBox>(window.Pane.StatsShown!).Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Buff to show");
+        var before = saved;
+
+        box.SelectedIndex = box.Items.Count - 1;
+
+        var picked = ((StatsPick)box.SelectedItem).Id;
+        Assert.NotNull(picked);
+        Assert.Equal((picked, before + 1), (Assert.Single(options.StatsBuffs).Value, saved));
+        Assert.Empty(options.Stats); // which skill is the ring is still guessed
+        window.Close();
+
+        var again = Open(store, options, _ => { });
+        again.Pane.ShowStats(true);
+        box = All<ComboBox>(again.Pane.StatsShown!).Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Buff to show");
+        Assert.Equal(picked, ((StatsPick)box.SelectedItem).Id);
+        again.Close();
+    });
+
+    [Fact]
     public void Stats_can_have_their_own_window_and_go_back() => StaThread.Run(() =>
     {
         var options = new GraphOptions();
@@ -1201,11 +1226,117 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void Parts_switched_on_in_the_stats_window_are_counted_together() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions { StatsInWindow = true };
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, options, _ => { });
+        Arrange(window);
+        var pane = window.Pane;
+        pane.ShowStats(true);
+        var (own, page) = (pane.StatsWindow!, pane.StatsShown!.Page!);
+        var bursts = page.Whole.Bursts.Take(2).ToList();
+        void PressPart(Span time) => Press(All<Button>(own).Single(b => Name(b).EndsWith($", {StatsText.Between(time)}", StringComparison.Ordinal)));
+
+        PressPart(bursts[1].Time);
+        PressPart(bursts[0].Time);
+
+        Assert.Equal(bursts.Select(b => b.Time), pane.Sections);
+        Assert.Equal(pane.Sections, pane.View.Sections);
+        Assert.Null(pane.Part);
+        page = pane.StatsShown.Page!;
+        Assert.Equal(bursts.Sum(b => b.Time.Seconds), page.Stats.Length, 6);
+        Assert.Equal(bursts.Sum(b => b.Damage!.Value.Value), page.Stats.Damage!.Value.Value, 0);
+        Arrange(window);
+        Render(window, "81-two-parts-on");
+        PressPart(bursts[1].Time);
+        Assert.Equal((bursts[0].Time, bursts[0].Time), (pane.Section!.Value, pane.Part!.Value));
+        Assert.True(pane.Escape());
+        Assert.Empty(pane.Sections);
+        Assert.False(pane.StatsShown.Page!.IsSection);
+        window.Close();
+        pane.Leave();
+    });
+
+    [Fact]
+    public void The_graph_names_the_bursts_with_origin_once_it_is_chosen() => StaThread.Run(() =>
+    {
+        var fight = InventedFights.ThreePhases();
+        fight = fight with { Marks = [.. fight.Marks, new(10, FightMarkTypes.SkillUsed, "big-one")] };
+        var window = Open(new Store { ["1"] = fight }, new(), _ => { });
+        Arrange(window);
+        var pane = window.Pane;
+        List<string> Labels() => [.. Enumerable.Range(0, (int)pane.View.ActualWidth).Select(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))).OfType<string>().Distinct()];
+        pane.ShowStats(true);
+        Arrange(window);
+        Assert.DoesNotContain(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal));
+        Press(All<Button>(pane.StatsShown!).Single(b => Name(b) == "Stats settings"));
+        var origin = All<ComboBox>(pane.StatsShown!).Single(b => Name(b) == "Origin skill");
+
+        origin.SelectedItem = origin.Items.Cast<StatsPick>().Single(p => p.Id == "big-one");
+        Arrange(window);
+
+        Assert.StartsWith("Burst (Origin)  ", Assert.Single(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal)));
+        Render(window, "82-origin-in-the-graph");
+        window.Close();
+        pane.Leave();
+    });
+
+    [Fact]
+    public void The_burst_that_is_looked_at_keeps_being_it_when_bursts_are_defined_anew() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, new(), _ => { });
+        Arrange(window);
+        var pane = window.Pane;
+        pane.ShowStats(true);
+        var graph = new FightGraph(InventedFights.ThreePhases());
+        var burst = graph.Bursts.First(b => b.Kind == BurstKind.Burst).Time;
+        pane.PickPart(burst);
+        pane.PickSection(burst);
+        pane.PickBursts(null);
+        Arrange(window);
+        var seconds = All<NumberBox>(window).First(b => Name(b) == "Burst lasts");
+
+        seconds.Value = 12;
+
+        var shorter = burst with { To = burst.From + 12 };
+        Assert.Equal((shorter, shorter), (pane.Section, pane.Part));
+        Assert.Equal([shorter], pane.View.Sections);
+
+        var dragged = new Span(3, 50); // no burst: it stays where it is
+        pane.PickSection(dragged);
+        seconds.Value = 20;
+        Assert.Equal(dragged, pane.Section);
+        window.Close();
+        pane.Leave();
+    });
+
+    [Fact]
+    public void A_bursts_own_icon_can_end_it() => StaThread.Run(() =>
+    {
+        var fight = InventedFights.ThreePhases();
+        const string Icon = "skill-notifier-burst-character-1";
+        var options = new GraphOptions();
+        var window = Open(new Store { ["1"] = fight with { Marks = [.. fight.Marks, new(6, FightMarkTypes.BuffAppeared, Icon), new(33, FightMarkTypes.BuffDisappeared, Icon)] } }, options, _ => { });
+        Arrange(window);
+        window.Pane.ShowStats(true);
+        var panel = window.Pane.StatsShown!;
+        Press(All<Button>(panel).Single(b => Name(b) == "Stats settings"));
+        var ends = All<ComboBox>(panel).Single(b => Name(b) == "Burst ends");
+
+        ends.SelectedItem = ends.Items.Cast<StatsPick>().Single(p => p.Name == "Burst buff disappears");
+
+        Assert.Equal(33, panel.Page!.Whole.Bursts[0].Time.To);
+        Assert.Contains(All<ComboBox>(panel).Single(b => Name(b) == "Buff to show").Items.Cast<StatsPick>(), p => p.Name == "Burst buff");
+        window.Close();
+        window.Pane.Leave();
+    });
+
+    [Fact]
     public void Without_room_beside_the_graph_stats_open_in_their_own_window() => StaThread.Run(() =>
     {
         var options = new GraphOptions();
         var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, options, _ => { });
-        ArrangeIn(window, new Size(800, 600));
+        ArrangeIn(window, new Size(740, 600));
         window.Pane.ShowStats(true);
         Assert.NotNull(window.Pane.StatsWindow);
         Assert.False(options.StatsInWindow); // only here
@@ -1214,10 +1345,67 @@ public class FightGraphWindowTests
         ArrangeIn(window, new Size(1100, 600));
         window.Pane.ShowStats(true);
         Assert.Null(window.Pane.StatsWindow);
-        ArrangeIn(window, new Size(850, 600)); // made smaller since: the panel gives way
-        Assert.Equal(370, window.Pane.StatsShown!.Width);
+        ArrangeIn(window, new Size(770, 600)); // made smaller since: the panel gives way
+        Assert.Equal(290, window.Pane.StatsShown!.Width);
+
+        var part = window.Pane.StatsShown.Page!.Whole.Parts[1].Time;
+        window.Pane.PickSection(part);
+        // Smaller than it can give way: it moves out and the graph has all of the window.
+        Arrange(window, new Size(700, 600));
+        var own = window.Pane.StatsWindow!;
+        Arrange(window, new Size(700, 600));
+        Assert.True(window.Pane.View.ActualWidth > 600);
+        Assert.Equal((part, part), (window.Pane.Section!.Value, window.Pane.Part!.Value));
+        Assert.False(options.StatsInWindow);
+        var back = All<Button>(own).Single(b => Name(b) == "Put back beside the graph");
+        Assert.False(back.IsEnabled);
+        Assert.StartsWith("Make the graph's window wider", (string)back.ToolTip);
+        Arrange(window, new Size(760, 600));
+        Assert.True(back.IsEnabled);
+        Press(back);
+        Arrange(window, new Size(760, 600));
+        Assert.Null(window.Pane.StatsWindow);
+        Assert.Equal(StatsPanel.Narrowest, window.Pane.StatsShown!.Width);
         window.Close();
         window.Pane.Leave();
+    });
+
+    [Fact]
+    public void What_a_burst_is_can_also_be_chosen_in_the_stats_settings() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, options, _ => { });
+        Arrange(window);
+        window.Pane.ShowStats(true);
+        var panel = window.Pane.StatsShown!;
+        Assert.DoesNotContain(All<ComboBox>(panel), b => Name(b) == "Burst starts with");
+        Press(All<Button>(panel).Single(b => Name(b) == "Stats settings"));
+        var lasts = All<MapleOverlay.Features.Common.NumberBox>(panel).Single(b => Name(b) == "Burst lasts");
+
+        lasts.Value = 45;
+
+        Assert.Equal(45, Assert.Single(options.Bursts).Value.Burst.Seconds);
+        Assert.Equal(45, panel.Page!.Whole.Bursts.First(b => b.Kind == BurstKind.Burst).Time.Seconds);
+        Render(window, "78-stats-settings");
+        Press(All<Button>(panel).Single(b => Equals(b.Content, "Back to the usual")));
+        Assert.Equal(30, lasts.Value);
+        Assert.Empty(options.Bursts);
+        window.Close();
+        window.Pane.Leave();
+    });
+
+    [Fact]
+    public void A_shortened_label_over_a_burst_is_told_in_full_when_pointed_at() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, new(), _ => { });
+        Arrange(window);
+        var view = window.Pane.View;
+        var labels = Enumerable.Range(0, (int)view.ActualWidth).Select(x => view.FullLabelAt(new Point(x, view.ChartArea.Top - 12))).OfType<string>().Distinct().ToList();
+
+        Assert.Equal(5, labels.Count);
+        Assert.Contains(labels, l => l.StartsWith("Mini burst  at least ", StringComparison.Ordinal));
+        Assert.Null(view.FullLabelAt(new Point(view.ChartArea.Left + 100, view.ChartArea.Top + 50)));
+        window.Close();
     });
 
     [Fact]
@@ -1291,7 +1479,7 @@ public class FightGraphWindowTests
         view.Release();
 
         Assert.Equal((view.Find(from).Seconds!.Value, view.Find(to).Seconds!.Value), (pane.Section!.Value.From, pane.Section.Value.To));
-        Assert.Equal(pane.Section, view.Section);
+        Assert.Equal(pane.Sections, view.Sections);
         Assert.Equal(pane.Section, pane.StatsShown!.Page!.Stats.Section);
         Assert.Equal(0, view.From); // it didn't move along
 
