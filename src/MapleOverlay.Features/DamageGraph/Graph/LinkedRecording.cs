@@ -6,6 +6,13 @@ using Microsoft.Win32;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
+/// <summary>The video files that can be picked.</summary>
+public static class VideoTypes
+{
+    /// <summary>For a dialog that asks for a file.</summary>
+    public static string Filter { get; } = $"Videos|{string.Join(";", RecordingWindow.Types.Select(t => "*" + t))}|All files|*.*";
+}
+
 /// <summary>
 /// The videos the player links to fights, for a graph and for the list of saved fights: links one, plays it in a window of
 /// its own, takes the link away.
@@ -24,7 +31,7 @@ internal sealed class LinkedRecording(FrameworkElement owner, IFightStore store,
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Pick the recording of this fight", Filter = $"Videos|{string.Join(";", RecordingWindow.Types.Select(t => "*" + t))}|All files|*.*",
+            Title = "Pick the recording of this fight", Filter = VideoTypes.Filter,
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     };

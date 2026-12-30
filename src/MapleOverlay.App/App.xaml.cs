@@ -55,6 +55,7 @@ public partial class App : Application
     private readonly CharacterNameWatcher _nameWatcher = new();
     private bool _detectAutomatically; // also read on the capture thread
     private QuickMenuWindow? _quickMenu;
+    private FightVideos.ReadVideoWindow? _readVideo;
     private IScreenshotSource? _screenshots;
     private IElevation? _elevation;
     private SingleInstance? _instance;
@@ -205,7 +206,7 @@ public partial class App : Application
                     _calibrationWindow.StartAt(stepId, redraw);
                 }
             }
-        }, title => ShowSettings(title), _overlayGate.KeepShown, PictureOfGame);
+        }, title => ShowSettings(title), _overlayGate.KeepShown, PictureOfGame, ShowReadVideo);
         IEditLayoutItem[] bannerItems =
             [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem, alerts.BossBindBannerEditItem, alerts.FightBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
@@ -258,8 +259,10 @@ public partial class App : Application
 
     private sealed class AppActions(
         Action editLayout, Action calibrate, Action<string, bool> calibrateAt, Action<string> openPage,
-        Func<IDisposable> keepWidgetsShown, Func<Task<TemplateImageData?>> pictureOfGame) : IAppActions
+        Func<IDisposable> keepWidgetsShown, Func<Task<TemplateImageData?>> pictureOfGame, Action readFightVideo) : IAppActions
     {
+        public void ReadFightVideo() => readFightVideo();
+
         public Task<TemplateImageData?> PictureOfGameAsync() => pictureOfGame();
 
         public IDisposable KeepWidgetsShown() => keepWidgetsShown();
@@ -610,6 +613,30 @@ public partial class App : Application
             Move = (id, index) => characters.Move(id, index),
             Detect = DetectCharacter,
         };
+    }
+
+    /// <summary>Opens the window that makes fight graphs from a video, or brings it to the front.</summary>
+    private void ShowReadVideo()
+    {
+        if (_readVideo is { } open)
+        {
+            open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var graph = _modules!.Modules.OfType<Features.DamageGraph.DamageGraphModule>().Single();
+        _readVideo = new FightVideos.ReadVideoWindow(
+            _characters!.Characters.Select(c => (c.Id, c.Name)).ToList(), _characters.Active.Id,
+            path => new FightVideos.FightVideoJob(
+                path, file => new Capture.Video.VideoFile(file), _profiles!, Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>(),
+                Settings.Global(QuickslotBarSettings.SectionKey).Get<QuickslotBarSettings>().Setup(),
+                Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter, TimeSpan.FromSeconds(graph.ShortestSeconds)),
+            id => FightVideos.CharacterVideoSetup.Of(
+                Settings!, _characters, _characters.Characters.FirstOrDefault(c => c.Id == id) ?? _characters.Active, module => _overlay!.IsEnabled(module)),
+            graph.AddFromVideoAsync);
+        _readVideo.Closed += (_, _) => _readVideo = null;
+        _readVideo.Show();
+        _readVideo.Activate();
     }
 
     private async Task<TemplateImageData?> PictureOfGame() =>

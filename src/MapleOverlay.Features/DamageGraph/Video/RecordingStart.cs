@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace MapleOverlay.Features.DamageGraph.Video;
 
 /// <summary>Where a fight starts in a video of it, from when each of them began.</summary>
-internal static partial class RecordingStart
+public static partial class RecordingStart
 {
     private const double BeforeVideo = 30, LongestVideo = 12 * 3600;
 
@@ -25,6 +25,16 @@ internal static partial class RecordingStart
             video is { } began && (fight - began).TotalSeconds is var start && start >= -BeforeVideo && start <= (videoSeconds ?? LongestVideo)
                 ? start
                 : null;
+    }
+
+    /// <summary>
+    /// When a video began, in the PC's own time: by its name, or else by the file's times. A copied file is created
+    /// late, but still says when the video was last written, which is its end.
+    /// </summary>
+    public static DateTime Began(string path, DateTime createdLocal, DateTime writtenLocal, TimeSpan? length)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return Named(path) ?? (writtenLocal - (length ?? TimeSpan.Zero) is var began && began < createdLocal ? began : createdLocal);
     }
 
     // The first date and time in the file's name, as recorders write them.

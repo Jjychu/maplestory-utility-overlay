@@ -33,6 +33,11 @@ public interface IAppActions
     /// <summary>One picture of the game as it is now; null when it can't be seen (not running, minimised) or without an App.</summary>
     Task<TemplateImageData?> PictureOfGameAsync() => Task.FromResult<TemplateImageData?>(null);
 
+    /// <summary>Opens the window that makes fight graphs from a video of the game. Does nothing without an App.</summary>
+    void ReadFightVideo()
+    {
+    }
+
     /// <summary>Opens the App's settings window on the page with this title (see <see cref="AppPages"/>). Does nothing without an App.</summary>
     void OpenSettingsPage(string title)
     {

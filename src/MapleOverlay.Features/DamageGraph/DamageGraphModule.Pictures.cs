@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using MapleOverlay.Core.Events;
 using MapleOverlay.Features.DamageGraph.Graph;
 
 namespace MapleOverlay.Features.DamageGraph;
@@ -72,10 +71,8 @@ public sealed partial class DamageGraphModule
         _context?.Alerts?.FightBanner.Show(saved ? $"{what} saved: {GraphText.Time(fight.Seconds)}{damage}" : $"{what} couldn't be saved", icon: null, ModuleId);
     }
 
-    private void OnFightStarted(FightRecorder recorder, BossFightStarted evt)
+    private void OnFightStarted(bool already)
     {
-        var already = recorder.IsInBossFight;
-        recorder.On(evt);
         if (!already)
         {
             _picture = null; // of a fight that wasn't saved

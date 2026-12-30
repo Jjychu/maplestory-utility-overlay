@@ -54,4 +54,11 @@ public class RecordingStartTests
         Assert.Equal(40, RecordingStart.Guess("2026-03-09 14-35-10.mp4", FightAt(75), Video.AddSeconds(35), 600));
         Assert.Null(RecordingStart.Guess("2026-03-09 14-35-10.mp4", FightAt(75), Video.AddSeconds(200), 600));
     }
+
+    [Theory]
+    [InlineData("2026-03-10 14-35-10.mp4", 900, 5000, 0)] // its name
+    [InlineData("boss.mp4", 0, 600, 0)] // created as it began
+    [InlineData("boss.mp4", 90000, 600, 0)] // a copy: written last at its end, 600 s after it began
+    public void A_videos_beginning_is_its_names_or_else_the_earlier_of_its_files(string name, double created, double written, double expected) =>
+        Assert.Equal(Video.AddSeconds(expected), RecordingStart.Began(name, Video.AddSeconds(created), Video.AddSeconds(written), TimeSpan.FromSeconds(600)));
 }

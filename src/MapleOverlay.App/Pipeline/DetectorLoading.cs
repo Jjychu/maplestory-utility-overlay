@@ -335,13 +335,14 @@ internal static class DetectorFactory
 /// detected, raises the bar's hidden / shown events and holds the quickslot detectors while the bar is gone. Null adds
 /// none (the bar always counts as showing).
 /// </param>
+/// <param name="usesIcons">False leaves the saved calibration out: no buffs and no bind are looked for.</param>
 internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
     BossFightTracker? bossFight = null, Action<string>? weakMatch = null, QuickslotBarTracker? quickslotBar = null,
     DetectionRates? rates = null, Func<IReadOnlyList<ChargeWatch>>? charges = null,
-    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null) : IDetectorLoader
+    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null, bool usesIcons = true) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -349,7 +350,7 @@ internal sealed class ProfileDetectorLoader(
         {
             var requested = new ProfileKey(clientSize, uiScaleFor?.Invoke(clientSize) ?? uiScale());
             // Icons calibrated at another size count here, scaled to this one.
-            var completed = ProfileResolver.FindCompleted(store, requested);
+            var completed = usesIcons ? ProfileResolver.FindCompleted(store, requested) : null;
             var profile = completed?.Profile;
             var regions = (profile?.Regions ?? new Dictionary<string, CalibrationRect>())
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))

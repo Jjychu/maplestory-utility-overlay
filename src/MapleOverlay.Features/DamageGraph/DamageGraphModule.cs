@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
-using MapleOverlay.Core.Events;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Features.DamageGraph.Graph;
 
 namespace MapleOverlay.Features.DamageGraph;
@@ -17,6 +17,9 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
 {
     public const string ModuleId = "damage-graph";
 
+    /// <summary>The ids that a burst's and a mini burst's use are recorded under.</summary>
+    public const string BurstSkillId = BurstCooldowns.BurstId, MiniBurstSkillId = BurstCooldowns.MiniBurstId;
+
     /// <summary>How often it is checked whether a fight is over because nothing is read any more.</summary>
     public static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(1);
 
@@ -31,7 +34,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     private readonly List<IDisposable> _running = [];
     private readonly object _lastGate = new();
     private IModuleContext? _context;
-    private FightRecorder? _recorder;
+    private FightRecording? _recording;
     private Task _saving = Task.CompletedTask;
     private SavedFight? _last;
     private bool _lastKnown;
@@ -111,37 +114,11 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         {
             return;
         }
-        var recorder = _recorder = new FightRecorder(context.Clock, fight => Save(fight with { Character = _characterId }), _uses.Counts, _uses.NameOf, _uses.CountsBuff,
-            () => TimeSpan.FromSeconds(ShortestSeconds), Announce);
-        // DetectionPaused doesn't end a fight: a pause is a gap in the readings.
-        _running.Add(context.Events.Subscribe<BossFightStarted>(evt => OnFightStarted(recorder, evt)));
-        _running.Add(context.Events.Subscribe<BossFightEnded>(evt =>
-        {
-            recorder.On(evt);
-            _picture = null; // of a fight that wasn't worth saving
-        }));
-        _running.Add(context.Events.Subscribe<BossHpRead>(recorder.On));
-        _running.Add(context.Events.Subscribe<BattleAnalysisRead>(recorder.On));
-        _running.Add(context.Events.Subscribe<SkillUsed>(recorder.On));
-        _running.Add(context.Events.Subscribe<CooldownRead>(recorder.On));
-        _running.Add(context.Events.Subscribe<CooldownRestarted>(recorder.On));
-        _running.Add(context.Events.Subscribe<SkillReady>(recorder.On));
-        _running.Add(context.Events.Subscribe<SkillSeenReady>(recorder.On));
-        _running.Add(context.Events.Subscribe<ChargeUsed>(recorder.On));
-        var counted = new CountedUses(id => _uses.Counts(id) ? _uses.OnElsewhere(id) : null, recorder.On);
-        _running.Add(context.Events.Subscribe<ChargeCountRead>(counted.On));
-        _running.Add(context.Events.Subscribe<QuickslotBarHidden>(_ => Unseen()));
-        _running.Add(context.Events.Subscribe<DetectionPaused>(_ => Unseen()));
-        void Unseen()
-        {
-            recorder.QuickslotsUnseen();
-            counted.QuickslotsUnseen();
-        }
-        _running.Add(context.Events.Subscribe<BuffAppeared>(recorder.On));
-        _running.Add(context.Events.Subscribe<BuffDisappeared>(recorder.On));
-        _running.Add(context.Events.Subscribe<BossBindAppeared>(recorder.On));
-        _running.Add(context.Events.Subscribe<BossBindEnded>(recorder.On));
-        _running.Add(_tickerFactory().Start(() => recorder.Advance(context.Clock.Now)));
+        var recording = _recording = new FightRecording(
+            context.Events, context.Clock, new FightSources(() => Skills, () => Buffs, () => OtherFeatures),
+            fight => Save(fight with { Character = _characterId }), () => TimeSpan.FromSeconds(ShortestSeconds), Announce, OnFightStarted,
+            ended: () => _picture = null); // of a fight that wasn't worth saving
+        _running.Add(_tickerFactory().Start(() => recording.Advance(context.Clock.Now)));
     }
 
     public void Stop()
@@ -151,8 +128,8 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
             item.Dispose();
         }
         _running.Clear();
-        _recorder?.Stop();
-        _recorder = null;
+        _recording?.Stop();
+        _recording = null;
         _picture = null;
         // The app may be closing: a write left behind on a background thread would be cut off.
         if (!_saving.Wait(StopWait))
@@ -172,6 +149,36 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
             var settings = section.Get<DamageGraphSettings>();
             settings.Graph = options;
             section.Set(settings);
+        }
+    }
+
+    /// <summary>
+    /// Saves fights read from a video and shows them: the longest one's graph, and the list of all if there are more. May throw.
+    /// </summary>
+    public async Task AddFromVideoAsync(IReadOnlyList<SavedFight> fights)
+    {
+        ArgumentNullException.ThrowIfNull(fights);
+        var names = await Task.Run(() =>
+        {
+            var before = _store.List().ToHashSet(StringComparer.Ordinal);
+            foreach (var fight in fights)
+            {
+                _store.Save(fight);
+            }
+            return _store.List().Where(n => !before.Contains(n)).ToList();
+        });
+        lock (_lastGate)
+        {
+            _lastKnown = false;
+        }
+        FightSaved?.Invoke(this, EventArgs.Empty);
+        if (names.Count > 1)
+        {
+            OpenSavedFights();
+        }
+        if (names.MaxBy(n => _store.Load(n)?.Seconds ?? 0) is { } longest)
+        {
+            OpenGraphs([longest], GraphPlace.OwnWindows);
         }
     }
 

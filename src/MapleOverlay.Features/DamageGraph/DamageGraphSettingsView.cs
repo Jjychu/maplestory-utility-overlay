@@ -60,9 +60,12 @@ public sealed class DamageGraphSettingsView : UserControl
 
         var open = new Button { Content = "Saved fights", VerticalAlignment = VerticalAlignment.Center, ToolTip = "All fights with their pictures: name them, open them, delete them" };
         open.Click += (_, _) => _module.OpenSavedFights();
+        var video = new Button { Content = "Read a video", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Make the graph of a fight from a video of it" };
+        video.Click += (_, _) => context?.Actions.ReadFightVideo();
         _graph.SetResourceReference(StyleProperty, "Primary");
         _graph.Click += (_, _) => _module.OpenGraph();
         DockPanel.SetDock(open, Dock.Right);
+        DockPanel.SetDock(video, Dock.Right);
         DockPanel.SetDock(_graph, Dock.Right);
         var heading = new TextBlock { Text = "Last fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _last.SetResourceReference(StyleProperty, "Muted");
@@ -77,7 +80,7 @@ public sealed class DamageGraphSettingsView : UserControl
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
         };
         about.SetResourceReference(StyleProperty, "Muted");
-        page.Children.Add(Card(new DockPanel { Children = { open, _graph, heading } }, _last, _failed));
+        page.Children.Add(Card(new DockPanel { Children = { open, video, _graph, heading } }, _last, _failed));
 
         var shortest = new NumberBox
         {
