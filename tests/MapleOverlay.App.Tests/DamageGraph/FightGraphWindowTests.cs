@@ -676,6 +676,8 @@ public class FightGraphWindowTests
         window.Pane.PickFight();
         Arrange(window);
         Render(window, "84-list-of-fights");
+        double Top(Visual part) => part.TransformToAncestor(window.Pane).Transform(default).Y;
+        Assert.True(Top(Button(window, "Open Saved Fights")) < Top(All<FightList>(window).Single())); // a long list doesn't push it down
         Button(window, "Open Saved Fights").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(1, asked);
         Assert.Empty(All<FightList>(window));

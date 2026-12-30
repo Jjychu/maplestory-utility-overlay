@@ -399,13 +399,13 @@ internal sealed partial class FightGraphPane : UserControl
     /// <summary>Opens the list of saved fights.</summary>
     internal void PickFight()
     {
-        var all = new Button { Content = "Open Saved Fights", ToolTip = "The window with all fights: name, group, compare or delete them", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 10, 0, 0) };
+        var all = new Button { Content = "Open Saved Fights", ToolTip = "The window with all fights: name, group, compare or delete them", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 2, 0, 10) };
         all.Click += (_, _) =>
         {
             CloseCard();
             SavedFightsAsked?.Invoke();
         };
-        DockPanel.SetDock(all, Dock.Bottom);
+        DockPanel.SetDock(all, Dock.Top); // in one place, however long the list is
         var list = new FightList(_browser, _lines, name =>
         {
             CloseCard();
