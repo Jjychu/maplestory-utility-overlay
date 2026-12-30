@@ -59,6 +59,26 @@ public class RecordedSkillsTests
     }
 
     [Fact]
+    public void An_ascent_picked_in_its_row_can_be_counted_by_its_charges_and_keeps_them_in_another_slot()
+    {
+        _module.SetBurstSlot(RecordedSkill.AscentId, A, null);
+        var ascent = Assert.Single(_module.Bursts);
+        Assert.Equal([RecordedSkill.AscentId], _module.QuickslotWatches.Select(w => w.SkillId)); // not every class's has charges
+        _module.SetHasCharges(ascent, true);
+        _module.SetMostCharges(ascent, 2);
+        Assert.Empty(_module.QuickslotWatches);
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, A, 2)], _module.ChargeWatches);
+
+        _module.SetBurstSlot(RecordedSkill.AscentId, B, null);
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, B, 2)], _module.ChargeWatches);
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, B, 2)], NewModule().ChargeWatches); // it is saved
+
+        // Its count tells its uses, its slot going dark doesn't.
+        var fight = Fight(Charge(RecordedSkill.AscentId), Used(RecordedSkill.AscentId), Charge(RecordedSkill.AscentId));
+        Assert.Equal([RecordedSkill.AscentId, RecordedSkill.AscentId], Uses(fight).Select(u => u.Item2));
+    }
+
+    [Fact]
     public void What_another_feature_has_on_can_be_left_out_of_fights()
     {
         var janus = new WatchedItem("summon-janus", "Janus", A, IsBuff: true);

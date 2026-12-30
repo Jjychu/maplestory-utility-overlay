@@ -239,6 +239,14 @@ public class ChargeDetectorTests
     }
 
     [Fact]
+    public void Back_from_being_hidden_with_no_number_and_a_cooldown_is_not_all_charges_used_at_once()
+    {
+        Assert.Empty(UsesOf((0, 1, "3"), (1, 3, "gone"), (3, 6, "cooldown")));
+        Assert.Empty(UsesOf((0, 1, "3"), (1, 3, "gone"), (3, 6, "cooldown"), (6, 8, "3")));
+        Assert.Equal([0.9], UsesOf((0, 1, "1"), (1, 3, "gone"), (3, 6, "cooldown"))); // the last one can go unseen
+    }
+
+    [Fact]
     public void All_three_charges_of_a_skill_with_a_box_for_its_count_are_told_though_the_box_has_a_letter_at_zero()
     {
         var detector = new ChargeSlotDetector(Width, Height, [(Skill, new QuickslotBox(40, 20, 32, 32), 3)]);

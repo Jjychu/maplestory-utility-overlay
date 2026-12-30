@@ -53,9 +53,9 @@ internal sealed class ChargeUseCounter(string id, int most)
         {
             return;
         }
-        if (read is null && !onCooldown && _count > 1 && !_firstSeen.ContainsKey(1))
+        if (read is null && (!onCooldown || _wasUnseen) && _count > 1 && !_firstSeen.ContainsKey(1))
         {
-            return; // the last charge wasn't seen: more likely the icon shows no count just now
+            return; // the last charge wasn't seen: more likely the icon shows no count just now, as at the end of a fight
         }
         if (_count is { } before)
         {

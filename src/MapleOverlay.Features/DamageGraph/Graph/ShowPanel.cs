@@ -94,13 +94,12 @@ internal sealed class ShowPanel : Border
             Item(GraphKeys.BossHp, "Boss HP");
         }
         Section("Shaded times", atLeast: 2);
-        // Origin is its bursts and its marks in one; if the player doesn't use the marks, they are under "Unused".
+        // Origin is its bursts and its marks in one: here, or all of it under "Unused".
         var origin = graph.OriginSkill is { } id && graph.SkillIds.Contains(id) ? GraphKeys.Skill(id) : null;
-        var marks = origin is not null && !_options.IsUnused(origin) ? origin : null;
         var kinds = graph.Bursts.Select(b => (b.Kind, Key: graph.KeyOf(b.Kind, b.Time))).Distinct().ToList();
-        if (marks is not null || kinds.Exists(k => k.Key == GraphKeys.Origin))
+        if (origin is not null ? !_options.IsUnused(origin) : kinds.Exists(k => k.Key == GraphKeys.Origin))
         {
-            Item(GraphKeys.Origin, GraphText.Origin, marks);
+            Item(GraphKeys.Origin, GraphText.Origin);
         }
         List<(string Key, string Name)> shades = [.. kinds.Where(k => k.Key != GraphKeys.Origin).OrderBy(k => k.Kind).Select(k => (k.Key, GraphText.Name(k.Kind))), (GraphKeys.NoDamage, "No damage")];
         shades.ForEach(s => Item(s.Key, s.Name));
@@ -136,7 +135,7 @@ internal sealed class ShowPanel : Border
         _rows.Children.Add(_into);
     }
 
-    private void Item(string key, string name, string? with = null) => _into.Children.Add(Line(key, name, with));
+    private void Item(string key, string name) => _into.Children.Add(Line(key, name));
 
     /// <summary>A list that opens and closes, with how many are in it; it stays as the player left it. An empty one isn't there.</summary>
     private void DropDown(string name, IReadOnlyList<(string Key, string Name)> items)
@@ -161,7 +160,14 @@ internal sealed class ShowPanel : Border
             AutomationProperties.SetName(use, $"{(unused ? "Use" : "Don't use")} {called}");
             use.Click += (_, _) =>
             {
-                _ = unused ? _options.Unused.Remove(key) : _options.Unused.Add(key);
+                if (unused)
+                {
+                    _graph!.TakeUp(_options, key);
+                }
+                else
+                {
+                    _options.Unused.Add(key);
+                }
                 _changed();
                 Show(_graph!);
             };
@@ -200,8 +206,7 @@ internal sealed class ShowPanel : Border
         return line;
     }
 
-    /// <param name="with">Shown and hidden together with it.</param>
-    private DockPanel Line(string key, string name, string? with = null)
+    private DockPanel Line(string key, string name)
     {
         var chip = new FrameworkElementFactory(typeof(Border));
         chip.SetValue(CornerRadiusProperty, new CornerRadius(4));
@@ -224,15 +229,9 @@ internal sealed class ShowPanel : Border
         }
         else
         {
-            var box = Box(name, () => _options.IsShown(key), v =>
-            {
-                _options.Shown[key] = v;
-                if (with is not null)
-                {
-                    _options.Shown[with] = v;
-                }
-            });
-            box.ToolTip = with is null ? name : "The bursts with Origin, and its marks under the graph";
+            var graph = _graph!;
+            var box = Box(name, () => graph.Shows(_options, key), v => graph.Switch(_options, key, v));
+            box.ToolTip = key != GraphKeys.Origin ? name : "The bursts with Origin, and its marks under the graph";
             line.Children.Add(box);
         }
         return line;

@@ -23,12 +23,14 @@ public sealed partial class DamageGraphModule
     public IReadOnlyList<RecordedSkill> AllSkills =>
         [.. Skills, .. Bursts.Where(b => b.Slot is not null && !(RecordedSkill.IdInFight(b.Id) is var id && id != b.Id && _uses.OnElsewhere(id) is not null))];
 
-    /// <summary>Picks the slot of the burst, the mini burst, Origin or Ascent.</summary>
+    /// <summary>Picks the slot of the burst, the mini burst, Origin or Ascent. In another slot it is the same skill: it keeps its charges.</summary>
     public void SetBurstSlot(string id, QuickslotSlot slot, TemplateImageData? picture)
     {
-        _own.Bursts.RemoveAll(b => b.Id == id);
-        _own.Bursts.Add(new RecordedSkill { Id = id, Name = NameOfBurst(id), Slot = slot, Picture = RecordedPicture.From(picture) });
-        Changed();
+        if (_own.Bursts.Find(b => b.Id == id) is not { } burst)
+        {
+            _own.Bursts.Add(burst = new RecordedSkill { Id = id, Name = NameOfBurst(id) });
+        }
+        SetSkillSlot(burst, slot, picture);
     }
 
     public void ClearBurstSlot(string id)
@@ -75,7 +77,7 @@ public sealed partial class DamageGraphModule
 
     /// <summary>The skills whose count goes down when used.</summary>
     public IReadOnlyList<ChargeWatch> ChargeWatches =>
-        [.. Skills.Where(s => s is { HasCharges: true, Slot: not null }).Select(s => new ChargeWatch(s.Id, s.Slot, s.MostCharges))];
+        [.. AllSkills.Where(s => s is { HasCharges: true, Slot: not null }).Select(s => new ChargeWatch(s.Id, s.Slot, s.MostCharges))];
 
     /// <summary>None: only quickslots are read.</summary>
     public bool OwnsChargeIcon(string iconId) => false;

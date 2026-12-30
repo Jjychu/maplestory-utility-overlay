@@ -547,7 +547,7 @@ internal sealed partial class FightGraphView : FrameworkElement
                 Shade(time, colors.Drawn(GraphKeys.Buff(bar.Id)));
             }
         }
-        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => _options.IsShown(graph.KeyOf(b.First.Kind, b.First.Time)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
+        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => graph.Shows(_options, graph.KeyOf(b.First.Kind, b.First.Time)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
         for (var i = 0; i < bursts.Count; i++)
         {
             var (burst, row) = bursts[i];
@@ -885,7 +885,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             lines.Add(("On: " + string.Join(", ", on), null));
         }
-        lines.AddRange(moment.Uses.Where(u => _options.IsShown(GraphKeys.Skill(u.Id))).GroupBy(u => u.Id)
+        lines.AddRange(moment.Uses.Where(u => graph.Shows(_options, GraphKeys.Skill(u.Id))).GroupBy(u => u.Id)
             .Select(g => (_looks.Name(g.Key, graph.Fight) + (g.Count() > 1 ? $"  ×{g.Count()}" : ""), (string?)g.Key)));
 
         const double Height = 19;

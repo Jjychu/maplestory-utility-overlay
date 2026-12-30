@@ -169,6 +169,46 @@ public class RecordedSkillsPageTests
     });
 
     [Fact]
+    public void An_ascents_row_says_whether_it_has_charges_also_for_one_from_the_skills() => StaThread.Run(() =>
+    {
+        CheckBox Charges() => All<CheckBox>().Single(c => AutomationProperties.GetName(c) == "Ascent has charges");
+        MapleOverlay.Features.Common.NumberBox Most() => All<MapleOverlay.Features.Common.NumberBox>().Single(b => b.Unit == " max");
+        void Tick()
+        {
+            Charges().IsChecked = true;
+            Charges().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
+        Show();
+        Assert.DoesNotContain(All<CheckBox>(), c => Equals(c.Content, "Has charges"));
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 7), Picture(200, 90, 40))];
+        Click("Pick the slot of Ascent");
+        Assert.Equal((false, Visibility.Collapsed), (Charges().IsChecked == true, Most().Visibility));
+        Tick();
+        Assert.Equal(Visibility.Visible, Most().Visibility);
+        Most().Value = 2;
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 8), Picture(200, 90, 40))];
+        Click("Change the slot of Ascent");
+        Assert.Equal((true, 2), (Charges().IsChecked == true, (int)Most().Value));
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, new QuickslotSlot(1, 8), 2)], _module.ChargeWatches);
+        Show(name: "damage-graph-page-ascent-charges");
+        Show(450, "damage-graph-page-ascent-charges-narrow");
+        Assert.All(All<FrameworkElement>().Where(e => e is Button or CheckBox && e.IsVisibleInTree(_host!)), e =>
+            Assert.InRange(e.TransformToAncestor(_host!).TransformBounds(new Rect(e.RenderSize)).Right, 0, 450.5));
+
+        // One in the list of skills, with charges, as it could be set up before.
+        Click("Clear the slot of Ascent");
+        var skill = _module.AddSkill(new QuickslotSlot(1, 9), Picture(200, 90, 40), "Ascent")!;
+        _module.SetHasCharges(skill, true);
+        _view = null;
+        Show();
+        Assert.Contains("No skills yet.", Texts());
+        Assert.True(Charges().IsChecked);
+        Click("Change the slot of Ascent");
+        Assert.Equal([new ChargeWatch(skill.Id, new QuickslotSlot(1, 8), 3)], _module.ChargeWatches);
+        Assert.Empty(_module.Bursts);
+    });
+
+    [Fact]
     public void The_lists_fold_and_stay_so_and_what_is_off_elsewhere_has_its_own() => StaThread.Run(() =>
     {
         Show();

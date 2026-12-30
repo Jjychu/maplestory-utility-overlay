@@ -66,7 +66,7 @@ internal sealed partial class FightGraphPane
                 }
             }
         }
-        var hidden = _graph.SkillIds.Select(GraphKeys.Skill).Concat(_graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => !_options.IsUnused(k) && !_options.IsShown(GraphKeys.InRow(k))).ToList();
+        var hidden = _graph.SkillIds.Select(GraphKeys.Skill).Concat(_graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => !_options.IsUnused(k) && !_graph.Shows(_options, GraphKeys.InRow(k))).ToList();
         if (hidden.Count > 0)
         {
             var again = new MenuItem { Header = "Show again" };
@@ -74,7 +74,7 @@ internal sealed partial class FightGraphPane
             {
                 again.Items.Add(Item(_looks.Name(GraphKeys.IdOf(gone), _graph.Fight), () =>
                 {
-                    _options.Shown[GraphKeys.InRow(gone)] = true;
+                    _graph.Switch(_options, GraphKeys.InRow(gone), true);
                     Changed();
                 }));
             }
@@ -187,10 +187,10 @@ internal sealed partial class FightGraphPane
 
     private MenuItem ShowOrHide(string key, string? name = null)
     {
-        var shown = _options.IsShown(key);
+        var shown = _graph!.Shows(_options, key);
         return Item((shown ? "Hide" : "Show") + (name is null ? "" : $" \"{name}\""), () =>
         {
-            _options.Shown[key] = !shown;
+            _graph.Switch(_options, key, !shown);
             Changed();
         });
     }
