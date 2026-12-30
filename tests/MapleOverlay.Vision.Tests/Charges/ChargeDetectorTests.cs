@@ -180,6 +180,31 @@ public class ChargeDetectorTests
         Assert.Equal([5, 5, 5], events.Counts.Select(c => c.Count));
     }
 
+    [Fact]
+    public void The_count_stays_while_the_frame_of_a_charge_with_casts_left_covers_it()
+    {
+        var detector = new ChargeSlotDetector(Width, Height, [("charge-1", new QuickslotBox(40, 20, 32, 32), null)]);
+        var events = new Recorder();
+        var look = 0;
+        void Looks(string file, int times)
+        {
+            for (var i = 0; i < times; i++, look++)
+            {
+                detector.Process(Frame(file, 40, 20, look / 10.0), events);
+            }
+        }
+
+        Looks("quickslot-3-casts", 5);
+        foreach (var file in new[] { "none-casts-after-1", "none-casts-after-1-drained", "none-casts-after-2", "none-casts-after-2-drained" })
+        {
+            Looks(file, 20);
+        }
+        Assert.Equal([3], events.Counts.Select(c => c.Count));
+
+        Looks("quickslot-2-casts", 5);
+        Assert.Equal([3, 2], events.Counts.Select(c => c.Count));
+    }
+
     // Uses
 
     private const string Skill = "damage-graph-1";
