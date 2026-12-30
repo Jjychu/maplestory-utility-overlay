@@ -399,20 +399,17 @@ internal sealed partial class FightGraphPane : UserControl
     /// <summary>Opens the list of saved fights.</summary>
     internal void PickFight()
     {
-        var all = new Button { Content = "Open Saved Fights", ToolTip = "The window with all fights: name, group, compare or delete them", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 2, 0, 10) };
+        var all = new Button { Content = "Open Saved Fights", ToolTip = "The window with all fights: name, group, compare or delete them" };
         all.Click += (_, _) =>
         {
             CloseCard();
             SavedFightsAsked?.Invoke();
         };
-        DockPanel.SetDock(all, Dock.Top); // in one place, however long the list is
-        var list = new FightList(_browser, _lines, name =>
+        OpenCard("fights", "Saved fights", 550, _pick, new FightList(_browser, _lines, name =>
         {
             CloseCard();
             Step(() => _browser.Go(name));
-        }, _characterName);
-        list.Whole = new DockPanel { Children = { all, list } };
-        OpenCard("fights", "Saved fights", 550, _pick, list.Whole);
+        }, _characterName), all);
     }
 
     /// <summary>Opens the list of saved fights to open one more of.</summary>
@@ -478,12 +475,12 @@ internal sealed partial class FightGraphPane : UserControl
         }));
     }
 
-    private void OpenCard(string about, string title, double width, FrameworkElement? from, UIElement content)
+    private void OpenCard(string about, string title, double width, FrameworkElement? from, UIElement content, UIElement? beside = null)
     {
         // In the window of what was clicked.
         var card = _showWindow is { } other && from is not null && ((Visual)other.Content).IsAncestorOf(from) ? other.Card : _card;
         var on = (FrameworkElement)card.Parent;
-        card.Open(about, title, width, content, from is null ? Mouse.GetPosition(on) : from.TranslatePoint(new Point(0, from.ActualHeight + 4), on), from);
+        card.Open(about, title, width, content, from is null ? Mouse.GetPosition(on) : from.TranslatePoint(new Point(0, from.ActualHeight + 4), on), from, beside);
     }
 
     private void CloseCard() => _card.Close();

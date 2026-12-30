@@ -16,6 +16,7 @@ internal sealed class FloatingCard : Border
 
     private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border _content = new() { Margin = new Thickness(0, 6, 0, 0) };
+    private readonly Border _beside = new() { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
     private Point _at;
     private (string About, DependencyObject? On)? _pressedAway; // what the last press closed, and what was pressed
 
@@ -25,8 +26,9 @@ internal sealed class FloatingCard : Border
         close.SetResourceReference(StyleProperty, "Plain");
         AutomationProperties.SetName(close, "Close");
         close.Click += (_, _) => Close();
-        var head = new DockPanel { Children = { close, _title } };
+        var head = new DockPanel { Children = { close, _title, _beside } };
         DockPanel.SetDock(close, Dock.Right);
+        DockPanel.SetDock(_title, Dock.Left);
         DockPanel.SetDock(head, Dock.Top);
         Child = new DockPanel { Children = { head, _content } };
         Visibility = Visibility.Collapsed;
@@ -43,7 +45,8 @@ internal sealed class FloatingCard : Border
 
     /// <summary>Opens it with its corner at a point of what it lies on, or as near as it fits.</summary>
     /// <param name="button">The button that was clicked, if it was one: its second click closes the card. Not for a menu's item, which always opens it.</param>
-    public void Open(string about, string title, double width, UIElement content, Point at, FrameworkElement? button = null)
+    /// <param name="beside">Something on the title's line, after it.</param>
+    public void Open(string about, string title, double width, UIElement content, Point at, FrameworkElement? button = null, UIElement? beside = null)
     {
         // The press closed it before this click; with a key there is no press, and one before it doesn't count.
         var closedByPress = button is not null && _pressedAway is var (closed, on) && closed == about && IsIn(on, button)
@@ -58,14 +61,14 @@ internal sealed class FloatingCard : Border
             Close();
             return;
         }
-        (About, _title.Text, Width, _content.Child, _at) = (about, title, width, content, at);
+        (About, _title.Text, Width, _content.Child, _beside.Child, _at) = (about, title, width, content, beside, at);
         Visibility = Visibility.Visible;
         Place();
     }
 
     public void Close()
     {
-        (About, _content.Child) = (null, null);
+        (About, _content.Child, _beside.Child) = (null, null, null);
         Visibility = Visibility.Collapsed;
     }
 
