@@ -93,27 +93,68 @@ public sealed class DamageGraphSettingsView : UserControl
         banner.SetResourceReference(StyleProperty, "Switch");
         AutomationProperties.SetName(banner, "Banner when recording starts");
         banner.Click += (_, _) => _module.BannerAtStart = banner.IsChecked == true;
+        var label = new CheckBox { IsChecked = _module.ShowsLabel };
+        label.SetResourceReference(StyleProperty, "Switch");
+        AutomationProperties.SetName(label, "REC label while recording");
+        label.Click += (_, _) => _module.ShowsLabel = label.IsChecked == true;
         var savedBanner = new CheckBox { IsChecked = _module.BannerWhenSaved };
         savedBanner.SetResourceReference(StyleProperty, "Switch");
         AutomationProperties.SetName(savedBanner, "Banner when a fight is saved");
         savedBanner.Click += (_, _) => _module.BannerWhenSaved = savedBanner.IsChecked == true;
+        var bosses = new CheckBox { IsChecked = _module.RecordBossFights };
+        bosses.SetResourceReference(StyleProperty, "Switch");
+        AutomationProperties.SetName(bosses, "Record boss fights automatically");
+        bosses.Click += (_, _) => _module.RecordBossFights = bosses.IsChecked == true;
+        var analysis = new CheckBox { IsChecked = _module.RecordAnalysis };
+        analysis.SetResourceReference(StyleProperty, "Switch");
+        AutomationProperties.SetName(analysis, "Record when Battle Analysis runs");
+        analysis.Click += (_, _) => _module.RecordAnalysis = analysis.IsChecked == true;
+        var keep = new NumberBox
+        {
+            Minimum = 1, Maximum = DamageGraphSettings.MaxTemporaryToKeep, SmallChange = 1, Label = "Temporary boss fights to keep", Value = _module.TemporaryToKeep,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        AutomationProperties.SetName(keep, "Temporary boss fights to keep");
+        keep.ValueChanged += (_, _) => _module.TemporaryToKeep = (int)Math.Round(keep.Value);
+        var temporary = new TextBlock
+        {
+            Text = "Boss fights recorded with the first switch on are temporary: a new one replaces the oldest, which goes to the Recycle Bin. "
+                + "Press \"Keep fight\" in its graph or in Saved fights, or name it or add anything to it, and it stays.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 6),
+        };
+        temporary.SetResourceReference(StyleProperty, "Muted");
+        var remind = new NumberBox
+        {
+            Maximum = DamageGraphSettings.MaxRemindAfterSeconds, SmallChange = 5, Unit = " s", Label = "Remind me it is still recording after", Value = _module.RemindAfterSeconds,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        AutomationProperties.SetName(remind, "Remind me it is still recording after");
+        remind.ValueChanged += (_, _) => _module.RemindAfterSeconds = (int)Math.Round(remind.Value);
         var look = new Button { Content = "Banner settings", ToolTip = "Open the Banners page (under App): where it shows and how long", Margin = new Thickness(0, 0, 10, 0) };
         look.Click += (_, _) => context?.Actions.OpenSettingsPage(AppPages.Banners);
         var key = new HotkeyBox("Key to start and stop recording", _module.RecordKey) { HorizontalAlignment = HorizontalAlignment.Right };
         key.Chosen += chosen => _module.RecordKey = chosen;
         var byHand = new TextBlock
         {
-            Text = "Boss fights and Battle Analysis runs are recorded by themselves. For anything else, start and stop a recording with this key while the game is in front, "
-                + "or in the quick menu. Battle Analysis has to be running. Most keys without Ctrl need MapleOverlay to run as administrator.",
+            Text = "Start and stop a recording of anything yourself, with this key while the game is in front, "
+                + "or in the quick menu. Battle Analysis has to be running. It also stops a recording that started automatically. Most keys without Ctrl need MapleOverlay to run as administrator.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 6),
         };
         byHand.SetResourceReference(StyleProperty, "Muted");
         page.Children.Add(Card(
             new TextBlock { Text = "Recording", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
+            new SettingRow("Record boss fights automatically", bosses) { BorderThickness = new Thickness(0), ToolTip = "As soon as the boss's HP bar shows" },
+            new SettingRow("Record when Battle Analysis runs", analysis) { BorderThickness = new Thickness(0), ToolTip = "Starts as its timer moves, in a boss fight or anywhere else, also with the switch above off" },
+            new SettingRow("Temporary boss fights to keep", keep) { BorderThickness = new Thickness(0), ToolTip = "Counts from the next fight on" }, temporary,
             new SettingRow("Start and stop by hand", key) { BorderThickness = new Thickness(0) }, byHand,
             new SettingRow("Shortest fight to save", shortest) { BorderThickness = new Thickness(0), ToolTip = "Shorter boss fights and training runs aren't kept" },
+            new SettingRow("REC label while recording", label) { BorderThickness = new Thickness(0), ToolTip = "Over the game, under the boss's HP bar at first. Move or resize it in Edit layout" },
             new SettingRow("Banner when recording starts", new StackPanel { Orientation = Orientation.Horizontal, Children = { look, banner } }) { BorderThickness = new Thickness(0) },
             new SettingRow("Banner when a fight is saved", savedBanner) { BorderThickness = new Thickness(0) },
+            new SettingRow("Remind me it is still recording after", remind)
+            {
+                BorderThickness = new Thickness(0), ToolTip = "A banner, when Battle Analysis stands still and no boss HP is seen for this long, and again every minute. 0 is never.",
+            },
             new SettingRow("Picture at the start", picture) { BorderThickness = new Thickness(0) }, about));
 
         page.Children.Add(new RecordedListCard(_module, context));

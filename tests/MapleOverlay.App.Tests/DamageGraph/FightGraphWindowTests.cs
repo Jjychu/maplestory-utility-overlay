@@ -48,7 +48,7 @@ public class FightGraphWindowTests
         ["29-folded-transitions"] = (InventedFights.ThreePhases, new() { FoldTransitions = true }, w =>
         {
             w.Pane.PickPhases(null);
-            (w.Pane.View.Marked, w.Pane.View.Playing) = (new Span(126, 156), 170);
+            (w.Pane.View.Sections, w.Pane.View.Playing) = ([new Span(126, 156)], 170);
         }),
         ["26-phases-start-over"] = (InventedFights.ThreePhases, new() { JoinPhases = false }, w => w.Pane.PickPhases(null)),
         ["27-phases-1-and-3"] = (InventedFights.ThreePhases, new(), w =>
@@ -95,6 +95,28 @@ public class FightGraphWindowTests
             w.Pane.View.PointerMoved(new Point(420, w.Pane.View.ChartArea.Top + 330), pressed: true);
         }),
     };
+
+    [Fact]
+    public void Bursts_go_by_their_icons_by_default_only_where_there_are_any_and_a_temporary_fight_can_be_kept() => StaThread.Run(() =>
+    {
+        var fight = InventedFights.ThreePhases();
+        FightMark[] icon = [new(20, FightMarkTypes.BuffAppeared, "skill-notifier-burst-character-1"), new(50, FightMarkTypes.BuffDisappeared, "skill-notifier-burst-character-1")];
+        var store = new Store { ["a"] = fight with { Marks = [.. fight.Marks, .. icon], Temporary = true } };
+        var window = Open(store, new GraphOptions(), _ => { });
+        window.Pane.PickBursts(null);
+        Arrange(window);
+        string Chosen(string name) => All<ComboBox>(window).Single(b => Name(b) == name).SelectedItem.ToString()!;
+        Assert.Equal(("Burst buff", "Burst buff disappears"), (Chosen("Burst starts with"), Chosen("Burst ends")));
+        Assert.Equal(("The mini burst button", "After a set time"), (Chosen("Mini burst starts with"), Chosen("Mini burst ends")));
+        Render(window, "62-bursts-by-default");
+
+        var keep = All<Button>(window).Single(b => Equals(b.Content, "Keep fight"));
+        Assert.Equal(Visibility.Visible, keep.Visibility);
+        keep.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.False(store["a"]!.Temporary);
+        Assert.Equal(Visibility.Collapsed, keep.Visibility);
+        window.Close();
+    });
 
     [Fact]
     public void What_counts_as_a_burst_is_chosen_for_the_character_and_saved() => StaThread.Run(() =>
@@ -1113,20 +1135,22 @@ public class FightGraphWindowTests
         Assert.Contains(stats.Page!.SkillIds, id => id == "skill-notifier-1");
         Assert.NotNull(stats.Page!.Stats.ActiveDps);
 
-        // A part picked in the list is marked on the graph.
+        // A burst picked in the list is highlighted on the graph.
         var burst = stats.Page!.Whole.Bursts[0].Time;
-        var line = All<Button>(stats).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal));
-        Press(line);
-        Assert.Equal((burst, burst), (pane.Part!.Value, pane.View.Marked!.Value));
+        void PressLine() => Press(All<Button>(stats).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal))); // drawn anew each time
+        PressLine();
+        Assert.Equal([burst], pane.Sections);
+        Assert.Equal([burst], pane.View.Sections);
         Assert.Null(pane.Recording.Shown); // it doesn't open a recording
         Render(window, "76-stats-beside-the-graph");
-        Press(line);
-        Assert.Equal((null, null), (pane.Part, pane.View.Marked));
+        PressLine();
+        Assert.Empty(pane.View.Sections);
 
-        Press(line);
+        PressLine();
         Press(All<Button>(window).Single(b => Name(b) == "Older fight"));
         Assert.Same(store["1"], stats.Page!.Fight);
-        Assert.Equal((null, null), (pane.Part, pane.View.Marked));
+        Assert.Empty(pane.Sections);
+        Assert.Empty(pane.View.Sections);
 
         Press(button);
         Arrange(window);
@@ -1153,17 +1177,17 @@ public class FightGraphWindowTests
         var parts = pane.StatsShown!.Page!.Whole.Parts;
         var burst = parts.First(p => p.Kind == BurstKind.Burst).Time;
         ClickAt((burst.From + burst.To) / 2);
-        Assert.Equal((burst, burst), (pane.Part!.Value, pane.StatsShown.Page!.Picked!.Value));
+        Assert.Equal((burst, burst), (pane.Section!.Value, pane.StatsShown.Page!.Stats.Section!.Value));
         var normal = parts.First(p => p.Kind is null && p.Time.Seconds > 4).Time;
         ClickAt((normal.From + normal.To) / 2); // no burst: nothing changes
-        Assert.Equal(burst, pane.Part);
+        Assert.Equal(burst, pane.Section);
         Assert.True(pane.Escape());
-        Assert.Null(pane.Part);
+        Assert.Null(pane.Section);
 
         pane.ShowStats(false);
         Arrange(window);
         ClickAt((burst.From + burst.To) / 2);
-        Assert.Null(pane.Part);
+        Assert.Null(pane.Section);
         window.Close();
     });
 
@@ -1203,16 +1227,19 @@ public class FightGraphWindowTests
         pane.ShowStats(true);
         var panel = pane.StatsShown!;
         var part = panel.Page!.Whole.Parts[1].Time;
-        pane.PickPart(part);
+        pane.PickSection(part);
+        Press(All<Button>(panel).Single(b => Name(b) == "Normal"));
+        var kinds = panel.Page!.Kinds;
 
         Press(All<Button>(window).Single(b => Name(b) == "Open in a window of its own"));
         Assert.True(options.StatsInWindow && saved > 0);
         Assert.Same(panel, pane.StatsWindow!.Content);
         Assert.StartsWith("Stats: Boss fight, ", pane.StatsWindow.Title);
-        Assert.Equal((part, part), (pane.Part!.Value, pane.View.Marked!.Value));
+        Assert.Equal((part, kinds), (pane.Section!.Value, panel.Page!.Kinds)); // as it was beside the graph
+        Assert.NotEqual(PartKinds.All, kinds);
 
         pane.StatsWindow.Close();
-        Assert.Equal((null, null, null), (pane.StatsShown, pane.StatsWindow, pane.Part));
+        Assert.Equal((null, null, null), (pane.StatsShown, pane.StatsWindow, pane.Section));
         pane.ShowStats(true); // remembered
         Assert.NotNull(pane.StatsWindow);
         Press(All<Button>(pane.StatsWindow!).Single(b => Name(b) == "Put back beside the graph"));
@@ -1226,33 +1253,51 @@ public class FightGraphWindowTests
     });
 
     [Fact]
-    public void Parts_switched_on_in_the_stats_window_are_counted_together() => StaThread.Run(() =>
+    public void Kinds_of_parts_are_counted_together_in_the_stats_window_also_in_a_section() => StaThread.Run(() =>
     {
-        var options = new GraphOptions { StatsInWindow = true };
-        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, options, _ => { });
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, new GraphOptions { StatsInWindow = true }, _ => { });
         Arrange(window);
         var pane = window.Pane;
         pane.ShowStats(true);
-        var (own, page) = (pane.StatsWindow!, pane.StatsShown!.Page!);
-        var bursts = page.Whole.Bursts.Take(2).ToList();
-        void PressPart(Span time) => Press(All<Button>(own).Single(b => Name(b).EndsWith($", {StatsText.Between(time)}", StringComparison.Ordinal)));
+        var own = pane.StatsWindow!;
+        StatsPage Page() => pane.StatsShown!.Page!;
+        void PressIt(string name) => Press(All<Button>(own).Single(b => Name(b) == name));
+        var whole = Page().Whole;
+        Assert.Null(pane.View.Counted);
 
-        PressPart(bursts[1].Time);
-        PressPart(bursts[0].Time);
-
-        Assert.Equal(bursts.Select(b => b.Time), pane.Sections);
-        Assert.Equal(pane.Sections, pane.View.Sections);
-        Assert.Null(pane.Part);
-        page = pane.StatsShown.Page!;
-        Assert.Equal(bursts.Sum(b => b.Time.Seconds), page.Stats.Length, 6);
-        Assert.Equal(bursts.Sum(b => b.Damage!.Value.Value), page.Stats.Damage!.Value.Value, 0);
+        PressIt("Overall"); // everything was on
+        Assert.True(Page().IsNothing);
+        Assert.Empty(pane.View.Counted!);
+        PressIt("Bursts");
+        PressIt("Minis");
+        var bursts = whole.Bursts.Where(b => b.Kind != BurstKind.Unknown).ToList();
+        Assert.Equal(bursts.Select(b => b.Time), pane.View.Counted!);
+        Assert.Equal(bursts.Sum(b => b.Damage!.Value.Value), Page().Stats.Damage!.Value.Value, 0);
+        Assert.Equal(bursts[0].Share, Page().Stats.Bursts[0].Share); // still of the whole fight
         Arrange(window);
-        Render(window, "81-two-parts-on");
-        PressPart(bursts[1].Time);
-        Assert.Equal((bursts[0].Time, bursts[0].Time), (pane.Section!.Value, pane.Part!.Value));
-        Assert.True(pane.Escape());
+        Render(window, "81-two-kinds-on");
+
+        // A section on the graph: the same kinds, only in it.
+        var burst = bursts[0].Time;
+        pane.PickSection(new Span(0, burst.To - 5));
+        Assert.Equal([burst with { To = burst.To - 5 }], pane.View.Counted!);
+        Assert.True(Page().IsSection);
+        Arrange(window);
+        Render(window, "83-two-kinds-of-a-section");
+        PressIt("Whole section");
+        Assert.Null(pane.View.Counted);
+        Assert.Equal(burst.To - 5, Page().Stats.Length, 6);
+
+        // A burst's row highlights it, and lets it go again.
+        var row = $"Burst 1, {StatsText.Between(burst)}";
+        PressIt(row);
+        Assert.Equal((burst, burst), (pane.Section!.Value, pane.View.Sections[0]));
+        PressIt(row);
         Assert.Empty(pane.Sections);
-        Assert.False(pane.StatsShown.Page!.IsSection);
+
+        PressIt("Overall");
+        own.Close(); // nothing would say what is left out
+        Assert.Null(pane.View.Counted);
         window.Close();
         pane.Leave();
     });
@@ -1270,7 +1315,7 @@ public class FightGraphWindowTests
         Arrange(window);
         Assert.DoesNotContain(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal));
         Press(All<Button>(pane.StatsShown!).Single(b => Name(b) == "Stats settings"));
-        var origin = All<ComboBox>(pane.StatsShown!).Single(b => Name(b) == "Origin skill");
+        var origin = All<ComboBox>(window).Single(b => Name(b) == "Origin skill");
 
         origin.SelectedItem = origin.Items.Cast<StatsPick>().Single(p => p.Id == "big-one");
         Arrange(window);
@@ -1290,7 +1335,6 @@ public class FightGraphWindowTests
         pane.ShowStats(true);
         var graph = new FightGraph(InventedFights.ThreePhases());
         var burst = graph.Bursts.First(b => b.Kind == BurstKind.Burst).Time;
-        pane.PickPart(burst);
         pane.PickSection(burst);
         pane.PickBursts(null);
         Arrange(window);
@@ -1299,7 +1343,7 @@ public class FightGraphWindowTests
         seconds.Value = 12;
 
         var shorter = burst with { To = burst.From + 12 };
-        Assert.Equal((shorter, shorter), (pane.Section, pane.Part));
+        Assert.Equal(shorter, pane.Section);
         Assert.Equal([shorter], pane.View.Sections);
 
         var dragged = new Span(3, 50); // no burst: it stays where it is
@@ -1321,7 +1365,7 @@ public class FightGraphWindowTests
         window.Pane.ShowStats(true);
         var panel = window.Pane.StatsShown!;
         Press(All<Button>(panel).Single(b => Name(b) == "Stats settings"));
-        var ends = All<ComboBox>(panel).Single(b => Name(b) == "Burst ends");
+        var ends = All<ComboBox>(window).Single(b => Name(b) == "Burst ends");
 
         ends.SelectedItem = ends.Items.Cast<StatsPick>().Single(p => p.Name == "Burst buff disappears");
 
@@ -1355,7 +1399,7 @@ public class FightGraphWindowTests
         var own = window.Pane.StatsWindow!;
         Arrange(window, new Size(700, 600));
         Assert.True(window.Pane.View.ActualWidth > 600);
-        Assert.Equal((part, part), (window.Pane.Section!.Value, window.Pane.Part!.Value));
+        Assert.Equal(part, window.Pane.Section!.Value);
         Assert.False(options.StatsInWindow);
         var back = All<Button>(own).Single(b => Name(b) == "Put back beside the graph");
         Assert.False(back.IsEnabled);
@@ -1377,19 +1421,35 @@ public class FightGraphWindowTests
         var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, options, _ => { });
         Arrange(window);
         window.Pane.ShowStats(true);
+        Arrange(window);
         var panel = window.Pane.StatsShown!;
-        Assert.DoesNotContain(All<ComboBox>(panel), b => Name(b) == "Burst starts with");
+        Assert.DoesNotContain(All<ComboBox>(window), b => Name(b) == "Burst starts with");
         Press(All<Button>(panel).Single(b => Name(b) == "Stats settings"));
-        var lasts = All<MapleOverlay.Features.Common.NumberBox>(panel).Single(b => Name(b) == "Burst lasts");
+        Assert.Equal("stats settings", panel.Card.About); // over the graph, as its other cards
+        Assert.DoesNotContain(All<FloatingCard>(panel), c => c.About is not null);
+        var lasts = All<MapleOverlay.Features.Common.NumberBox>(window).Single(b => Name(b) == "Burst lasts");
 
         lasts.Value = 45;
 
         Assert.Equal(45, Assert.Single(options.Bursts).Value.Burst.Seconds);
         Assert.Equal(45, panel.Page!.Whole.Bursts.First(b => b.Kind == BurstKind.Burst).Time.Seconds);
         Render(window, "78-stats-settings");
-        Press(All<Button>(panel).Single(b => Equals(b.Content, "Back to the usual")));
+        var button = All<Button>(panel).Single(b => Name(b) == "Stats settings");
+        var under = button.TranslatePoint(new Point(0, button.ActualHeight), panel.Card);
+        Assert.InRange(under.X, 0, panel.Card.ActualWidth); // the card is under its button
+        Assert.InRange(under.Y, -10, 0);
+        Press(All<Button>(window).Single(b => Equals(b.Content, "Back to the usual")));
         Assert.Equal(30, lasts.Value);
         Assert.Empty(options.Bursts);
+        Assert.True(window.Pane.Escape()); // only the settings
+        Assert.Null(panel.Card.About);
+        Assert.NotNull(window.Pane.StatsShown);
+
+        Press(All<Button>(panel).Single(b => Name(b) == "Stats settings"));
+        Press(All<Button>(panel).Single(b => Name(b) == "Open in a window of its own"));
+        Assert.Null(panel.Card.About);
+        Press(All<Button>(panel).Single(b => Name(b) == "Stats settings"));
+        Assert.Contains(lasts, All<MapleOverlay.Features.Common.NumberBox>(window.Pane.StatsWindow!)); // over that window now
         window.Close();
         window.Pane.Leave();
     });
@@ -1446,15 +1506,15 @@ public class FightGraphWindowTests
             player.Opened(6000);
             pane.ShowStats(true);
             var burst = pane.StatsShown!.Page!.Whole.Bursts[0].Time;
-            var time = All<Button>(pane.StatsShown).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal));
+            void PressBurst() => Press(All<Button>(pane.StatsShown!).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal)));
 
-            Press(time);
+            PressBurst();
             Assert.Equal(100 + burst.From, player.VideoSeconds, 6);
             Assert.Equal(burst.From, pane.View.Playing!.Value, 6);
 
             player.GoTo(burst.To);
-            Press(time); // let go: the recording stays where it is
-            Assert.Null(pane.View.Marked);
+            PressBurst(); // let go: the recording stays where it is
+            Assert.Empty(pane.View.Sections);
             Assert.Equal(100 + burst.To, player.VideoSeconds, 6);
             pane.Leave();
             window.Close();
@@ -1504,10 +1564,6 @@ public class FightGraphWindowTests
         Assert.Null(pane.Section);
         Choose(pane.MenuAt(from), pane.MenuAt(from).Select(Text).Single(t => t.StartsWith("Stats of this", StringComparison.Ordinal)));
         Assert.Contains(pane.Section!.Value, pane.StatsShown.Page.Whole.Parts.Select(p => p.Time));
-        Assert.Equal(pane.Section, pane.Part); // open in the list too
-        pane.PickPart(pane.StatsShown.Page.Whole.Parts.First(p => p.Time != pane.Section).Time);
-        Assert.Null(pane.Section); // another part: no longer that one alone
-
         Press(All<Button>(window).Single(b => Name(b) == "Older fight"));
         Assert.Null(pane.Section);
         window.Close();
@@ -1608,6 +1664,8 @@ public class FightGraphWindowTests
         public SavedFight? LoadLast() => List().Select(Load).FirstOrDefault(f => f is not null);
 
         public void Save(SavedFight fight) => throw new NotSupportedException();
+
+        public void Keep(string name) => this[name] = this[name]! with { Temporary = false };
 
         public void SetBoss(string name, string? boss) => this[name] = this[name]! with { Boss = boss };
 

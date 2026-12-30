@@ -33,7 +33,7 @@ internal sealed record FightVideoSetup
     public static FightVideoSetup DamageOnly { get; } = new();
 
     // It is in saved fights: never change it.
-    internal const string OriginId = RecordedSkill.IdPrefix + "origin";
+    internal const string OriginId = RecordedSkill.OriginId;
 
     /// <summary>The slots of the burst, the mini burst and the origin skill; any of them can be left out.</summary>
     public static FightVideoSetup Slots(QuickslotSlot? burst, QuickslotSlot? mini, QuickslotSlot? origin)

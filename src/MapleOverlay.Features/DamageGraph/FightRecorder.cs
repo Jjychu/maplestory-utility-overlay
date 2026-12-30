@@ -21,10 +21,17 @@ namespace MapleOverlay.Features.DamageGraph;
 /// </param>
 /// <param name="nameOf">What the player calls the skill or buff with this id now; null where it isn't known.</param>
 /// <param name="shortest">A fight or run shorter than this isn't saved. Null: every boss fight, and runs of <see cref="MinRun"/>.</param>
-/// <param name="started">Called when a fight or run begins to be recorded.</param>
+/// <param name="started">Called when a fight or run begins to be recorded; not when a run turns into the boss fight it was the beginning of.</param>
+/// <param name="tooShort">Called when a fight or run ended that isn't saved because it is shorter than <paramref name="shortest"/>.</param>
+/// <param name="recordsBosses">False where a boss's bar alone doesn't begin a recording. Null: it does.</param>
+/// <param name="recordsAnalysis">
+/// False where Battle Analysis moving on doesn't begin a recording: no runs, and no boss fight that
+/// <paramref name="recordsBosses"/> leaves out. Null: it does.
+/// </param>
 public sealed class FightRecorder(
     IClock clock, Action<SavedFight> finished, Func<string, bool>? countsUse = null, Func<string, string?>? nameOf = null,
-    Func<string, bool>? countsBuff = null, Func<TimeSpan>? shortest = null, Action<FightKind>? started = null)
+    Func<string, bool>? countsBuff = null, Func<TimeSpan>? shortest = null, Action<FightKind>? started = null, Func<bool>? recordsBosses = null, Func<bool>? recordsAnalysis = null,
+    Action? tooShort = null)
 {
     /// <summary>A boss fight with no reading of either kind for this long is over: the game was closed.</summary>
     public static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(5);
@@ -64,10 +71,13 @@ public sealed class FightRecorder(
     // that starts this much later is not the same uninterrupted analysis.
     private static readonly TimeSpan StartMoved = TimeSpan.FromSeconds(3);
 
+    // The panel's timer shows one number for a second; a little more, as it isn't read all the time.
+    private static readonly TimeSpan SameSecond = TimeSpan.FromSeconds(1.5);
+
     private readonly IClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly Action<SavedFight> _finished = finished ?? throw new ArgumentNullException(nameof(finished));
 
-    // Marks of the last few seconds: a run is only recognised at its second reading, and starts at the one before.
+    // Marks of the last seconds: a run is only recognised at its second reading, and can have begun up to LeadIn before.
     private readonly List<(TimeSpan At, string Type, string? Id)> _recent = [];
 
     // The numbers read on the burst's slot, which tell a burst from a mini burst. Kept while a fight is recorded.
@@ -87,6 +97,9 @@ public sealed class FightRecorder(
     // As they were at each mark: a skill can be renamed, removed or belong to another preset when the fight ends.
     private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
     private BattleAnalysisRead? _last;
+
+    // The first reading of the analysis now in the panel. It can be seconds old by then: the panel has to be found first.
+    private BattleAnalysisRead? _firstRead;
     private Recording? _fight;
 
     // The run a boss fight started in, recorded on beside the fight until the boss's first HP reading tells which to keep.
@@ -102,8 +115,30 @@ public sealed class FightRecorder(
     // Recorded because the player said so, until they say stop: neither a boss nor a run begins or ends it.
     private bool _byHand;
 
+    // A boss is there whose bar alone didn't begin a recording: it begins once Battle Analysis moves on.
+    private bool _awaitsAnalysis;
+
+    // The boss fight now recorded began with its bar alone, so only the newest of its kind are kept.
+    private bool _byBar;
+
+    // The player stopped recording while this boss was there: until it is gone, only they begin again.
+    private TimeSpan? _stoppedAt;
+
+    // When a boss's HP was last read, or Battle Analysis seen to move on.
+    private TimeSpan _busy;
+
     /// <summary>True while the player records by hand.</summary>
     public bool IsByHand => _byHand;
+
+    /// <summary>
+    /// How long neither a boss's HP was read nor Battle Analysis moved on in what is being recorded; null if nothing is, or
+    /// only a run, which ends by itself soon.
+    /// </summary>
+    public TimeSpan? QuietFor(TimeSpan now) => _fight is { } fight && (_byHand || fight.Kind == FightKind.Boss)
+        ? now - (_busy > fight.Start ? _busy : fight.Start) : null;
+
+    /// <summary>True while a boss's bar is up, recorded or not.</summary>
+    public bool IsBossOn => _bossOn;
 
     /// <summary>
     /// Records from now on whatever is fought, until <see cref="StopByHand"/>. A run that was being recorded by itself ends
@@ -122,16 +157,34 @@ public sealed class FightRecorder(
             FinishRun();
             // An older total says nothing of when the damage since was done.
             _fight = new Recording(FightKind.Run, now, _last is { } last && now - last.Timestamp <= JustBefore ? last.TotalDamage : null);
-            _byHand = true;
+            (_byHand, _awaitsAnalysis) = (true, false);
         }
         return true;
     }
 
-    /// <summary>Ends what the player records by hand. False if nothing was read in it, so that there is nothing to save.</summary>
-    public bool StopByHand(TimeSpan now)
+    /// <summary>
+    /// The player says stop: ends what is being recorded, however it began. What is left of that boss fight or Battle Analysis
+    /// run isn't recorded by itself again.
+    /// </summary>
+    public StopResult StopByHand(TimeSpan now)
     {
         Advance(now);
-        return _byHand && FinishByHand(now);
+        if (_fight is not { } fight)
+        {
+            return StopResult.NothingRead;
+        }
+        _stoppedAt = _bossOn ? now : null;
+        if (_byHand)
+        {
+            return FinishByHand(now) ? StopResult.Saved : StopResult.NothingRead;
+        }
+        if (fight.Kind == FightKind.Run)
+        {
+            _spent = true;
+            return FinishRun();
+        }
+        // With the bar gone the boss may be dead: the fight then ends as it would have by itself.
+        return Finish(fight.LastReading is null ? null : fight.LastHp is { } hp && now - hp > JustBefore ? EndOf(fight) : now);
     }
 
     private bool FinishByHand(TimeSpan end)
@@ -158,14 +211,28 @@ public sealed class FightRecorder(
     {
         ArgumentNullException.ThrowIfNull(evt);
         Advance(evt.Timestamp);
+        // The same boss, unless nothing went on for so long that its end was missed.
+        var stopped = _bossOn && _stoppedAt is { } at && evt.Timestamp - (_busy > at ? _busy : at) < CloseAfter;
         _bossOn = true;
         _bossUntil = evt.Timestamp;
-        if (_byHand || _fight?.Kind == FightKind.Boss)
+        if (_byHand || stopped || _fight?.Kind == FightKind.Boss)
         {
+            return;
+        }
+        _stoppedAt = null;
+        _byBar = recordsBosses?.Invoke() != false;
+        if (_fight is { } waiting && LeadsInto(waiting, evt.Timestamp))
+        {
+            waiting.Kind = FightKind.Boss;
             return;
         }
         var run = _fight;
         DropRun();
+        if (!_byBar && run is null)
+        {
+            _awaitsAnalysis = true;
+            return;
+        }
         _leadIn = run;
         _fight = new Recording(FightKind.Boss, evt.Timestamp, _last?.TotalDamage);
         AddRecentMarks(_fight);
@@ -176,20 +243,24 @@ public sealed class FightRecorder(
     {
         ArgumentNullException.ThrowIfNull(evt);
         Advance(evt.Timestamp);
-        _bossOn = false;
+        (_bossOn, _awaitsAnalysis, _stoppedAt) = (false, false, null);
         _bossUntil = evt.Timestamp;
         if (_fight is { Kind: FightKind.Boss } fight)
         {
-            // The event comes some time after the bar went (15 s by default). Where the HP can't be read, the last
-            // damage is the nearest thing to the boss's end.
-            Finish(fight.LastHp is { } lastHp ? fight.LastDamageDoneBy(lastHp + LastHits) is { } hit && hit > lastHp ? hit : lastHp : fight.LastDamageDone);
+            Finish(EndOf(fight));
         }
     }
+
+    // The bar is known to be gone only some time after (15 s by default). Where the HP can't be read, the last damage is the
+    // nearest thing to the boss's end.
+    private static TimeSpan? EndOf(Recording fight) =>
+        fight.LastHp is { } lastHp ? fight.LastDamageDoneBy(lastHp + LastHits) is { } hit && hit > lastHp ? hit : lastHp : fight.LastDamageDone;
 
     public void On(BossHpRead evt)
     {
         ArgumentNullException.ThrowIfNull(evt);
         Advance(evt.Timestamp);
+        _busy = evt.Timestamp;
         if (_byHand)
         {
             _bossUntil = evt.Timestamp;
@@ -212,8 +283,16 @@ public sealed class FightRecorder(
         }
         // A boss is there, but its fight's start wasn't seen (switched on in the middle of it) or is about to come.
         _bossUntil = evt.Timestamp;
+        if (_fight is { } run && LeadsInto(run, evt.Timestamp))
+        {
+            run.Add(evt);
+            return;
+        }
         DropRun();
     }
+
+    // The analysis was started for this boss: nothing was hit until just before its bar came. Otherwise it was a warm-up.
+    private static bool LeadsInto(Recording run, TimeSpan boss) => run.FirstDamageDone is not { } hit || hit >= boss - LeadIn;
 
     public void On(BattleAnalysisRead evt)
     {
@@ -226,7 +305,15 @@ public sealed class FightRecorder(
             return; // a total only falls when the analysis is started again: this one is wrong
         }
         _last = evt;
+        if (last is null || reset)
+        {
+            _firstRead = evt;
+        }
         var moved = last is not null && evt.Duration > last.Duration;
+        if (moved || reset)
+        {
+            _busy = evt.Timestamp;
+        }
 
         if (_byHand)
         {
@@ -236,6 +323,18 @@ public sealed class FightRecorder(
         if (_bossOn)
         {
             _spent = evt.Duration > TimeSpan.Zero && (_spent || moved || reset || last is null);
+            if (_awaitsAnalysis && (moved || reset) && recordsAnalysis?.Invoke() != false)
+            {
+                _awaitsAnalysis = false;
+                var first = moved && !reset && evt.Timestamp - last!.Timestamp <= JustBefore ? last : evt;
+                _fight = new Recording(FightKind.Boss, StartFor(first) ?? first.Timestamp, null);
+                AddRecentMarks(_fight);
+                if (!ReferenceEquals(first, evt))
+                {
+                    _fight.Add(first, reset: false);
+                }
+                started?.Invoke(FightKind.Boss);
+            }
             _fight?.Add(evt, reset);
             _leadIn?.Add(evt, reset);
             return;
@@ -252,14 +351,15 @@ public sealed class FightRecorder(
         {
             _spent = true; // it went on some time between a reading during the fight and now
         }
-        if (_spent || (_fight is null && !moved))
+        if (_spent || (_fight is null && (!moved || recordsAnalysis?.Invoke() == false)))
         {
             return;
         }
         if (_fight is null)
         {
             var from = evt.Timestamp - last.Timestamp <= JustBefore ? last : evt;
-            _fight = new Recording(FightKind.Run, from.Timestamp, from.TotalDamage);
+            var began = StartFor(from);
+            _fight = new Recording(FightKind.Run, began ?? from.Timestamp, began is null ? from.TotalDamage : 0);
             _fight.Add(from, reset: false);
             AddRecentMarks(_fight);
             started?.Invoke(FightKind.Run);
@@ -280,6 +380,12 @@ public sealed class FightRecorder(
     private static bool IsRestarted(BattleAnalysisRead last, BattleAnalysisRead now) =>
         now.Duration < last.Duration
         || (now.Duration > last.Duration && now.TotalDamage < last.TotalDamage && StartOf(now) - StartOf(last) >= StartMoved);
+
+    // When the analysis was started, by its own timer, if it was already going when it was first read a moment ago.
+    private TimeSpan? StartFor(BattleAnalysisRead from) =>
+        _firstRead is { } first && from.Duration == first.Duration && from.Timestamp - first.Timestamp <= SameSecond
+        && from.Duration > TimeSpan.Zero && from.Duration <= LeadIn
+            ? StartOf(from) : null;
 
     private static TimeSpan StartOf(BattleAnalysisRead read) => read.Timestamp - read.Duration;
 
@@ -358,7 +464,7 @@ public sealed class FightRecorder(
         }
         if (_fight is null)
         {
-            _burstNumbers.RemoveAll(n => evt.Timestamp - n.At > JustBefore + BurstCooldowns.NumberWait);
+            _burstNumbers.RemoveAll(n => evt.Timestamp - n.At > LeadIn + JustBefore + BurstCooldowns.NumberWait);
         }
         _burstNumbers.Add((evt.Timestamp, evt.Remaining));
     }
@@ -407,6 +513,18 @@ public sealed class FightRecorder(
         }
     }
 
+    /// <summary>What is being recorded; null between fights.</summary>
+    public FightProgress? Progress(TimeSpan now)
+    {
+        if (_fight is not { } fight)
+        {
+            return null;
+        }
+        var readAt = _last is { } last && last.Timestamp > fight.Start ? last.Timestamp : fight.Start;
+        var hp = fight.LastHp is { } at && now - at <= JustBefore ? fight.LastHpPercent : null;
+        return new(fight.Kind, now - fight.Start, hp, now - readAt);
+    }
+
     /// <summary>Recording stops: what is being recorded ends at its last reading.</summary>
     public void Stop()
     {
@@ -441,7 +559,7 @@ public sealed class FightRecorder(
         {
             _names[id] = name;
         }
-        _recent.RemoveAll(m => at - m.At > JustBefore);
+        _recent.RemoveAll(m => at - m.At > LeadIn + JustBefore);
         _recent.Add((at, type, id));
         _fight?.Mark(at, type, id);
         _leadIn?.Mark(at, type, id);
@@ -464,35 +582,47 @@ public sealed class FightRecorder(
         }
     }
 
-    private void FinishRun()
+    private StopResult FinishRun()
     {
         if (_fight is not { Kind: FightKind.Run } run)
         {
-            return;
+            return StopResult.NothingRead;
         }
-        if (run.LastMove - run.Start >= (shortest?.Invoke() ?? MinRun) && run.LastDamageDone is not null)
-        {
-            Finish(run.LastMove);
-        }
+        var result = run.LastDamageDone is null ? StopResult.NothingRead
+            : run.LastMove - run.Start < (shortest?.Invoke() ?? MinRun) ? TooShort()
+            : Finish(run.LastMove);
         _fight = null;
+        return result;
+    }
+
+    private StopResult TooShort()
+    {
+        tooShort?.Invoke();
+        return StopResult.TooShort;
     }
 
     /// <param name="end">Null when nothing was read: there is nothing to save.</param>
-    private void Finish(TimeSpan? end)
+    private StopResult Finish(TimeSpan? end)
     {
         var fight = _fight!;
         _fight = null;
         _leadIn = null;
-        if (end is { } at && at > fight.Start && at - fight.Start >= (shortest?.Invoke() ?? TimeSpan.Zero))
+        if (end is not { } at || at <= fight.Start)
         {
-            Save(fight, at);
+            return StopResult.NothingRead;
         }
+        if (at - fight.Start < (shortest?.Invoke() ?? TimeSpan.Zero))
+        {
+            return TooShort();
+        }
+        Save(fight, at, temporary: fight.Kind == FightKind.Boss && _byBar);
+        return StopResult.Saved;
     }
 
-    private void Save(Recording fight, TimeSpan end)
+    private void Save(Recording fight, TimeSpan end, bool temporary = false)
     {
         var saved = fight.Save(end, _clock.UtcNow - (_clock.Now - fight.Start), _burstNumbers);
-        _finished(saved with { Names = NamesIn(saved) });
+        _finished(saved with { Names = NamesIn(saved), Temporary = temporary });
     }
 
     // A burst's mark can have been given the other burst's id, which may not have been marked itself.
@@ -521,6 +651,11 @@ public sealed class FightRecorder(
         public TimeSpan LastMove { get; set; } = start;
 
         public TimeSpan? LastHp => _hp.Count > 0 ? _hp[^1].At : null;
+
+        public double? LastHpPercent => _hp.Count > 0 ? _hp[^1].Percent : null;
+
+        /// <summary>The first reading that showed new damage.</summary>
+        public TimeSpan? FirstDamageDone => _hits.Count > 0 ? _hits[0] : null;
 
         /// <summary>The last reading that showed new damage.</summary>
         public TimeSpan? LastDamageDone => _hits.Count > 0 ? _hits[^1] : null;
@@ -606,10 +741,53 @@ public sealed class FightRecorder(
                     i = other; // one use, kind not known: both marks stay
                 }
             }
+            AddRestarted(marks, burstNumbers);
             return marks;
         }
+
+        /// <summary>
+        /// A burst pressed a moment too early uses the mini burst, and pressed again the burst. Both slots are dark by then,
+        /// so only the number on the burst's tells: it goes up to the burst's own cooldown.
+        /// </summary>
+        private static void AddRestarted(
+            List<(TimeSpan At, string Type, string? Id)> marks, IReadOnlyList<(TimeSpan At, TimeSpan Remaining)> burstNumbers)
+        {
+            for (var i = 1; i < burstNumbers.Count - 1; i++)
+            {
+                var (before, now, next) = (burstNumbers[i - 1], burstNumbers[i], burstNumbers[i + 1]);
+                // Counting down from there, so it wasn't misread; and seen just before, so the moment is known.
+                if (now.Remaining < BurstCooldowns.Burst.From || now.Remaining <= before.Remaining || now.At - before.At > RestartSeenWithin
+                    || next.At - now.At > RestartSeenWithin || next.Remaining >= now.Remaining || now.Remaining - next.Remaining > RestartSeenWithin
+                    || marks.Exists(m => IsBurst(m) && m.At >= before.At && m.At <= now.At))
+                {
+                    continue;
+                }
+                var burst = (now.At, FightMarkTypes.SkillUsed, (string?)BurstCooldowns.BurstId);
+                if (marks.FindLastIndex(m => IsBurst(m) && m.At <= now.At && now.At - m.At <= BurstCooldowns.PairWithin) is >= 0 and var pressed)
+                {
+                    marks[pressed] = burst;
+                }
+                else
+                {
+                    var after = marks.FindIndex(m => m.At > now.At);
+                    marks.Insert(after < 0 ? marks.Count : after, burst);
+                }
+            }
+        }
+
+        private static readonly TimeSpan RestartSeenWithin = TimeSpan.FromSeconds(4);
 
         private static bool IsBurst((TimeSpan At, string Type, string? Id) mark) =>
             mark is { Type: FightMarkTypes.SkillUsed, Id: BurstCooldowns.BurstId or BurstCooldowns.MiniBurstId };
     }
+}
+
+/// <summary>What became of a recording that the player stopped.</summary>
+public enum StopResult
+{
+    Saved,
+    NothingRead,
+
+    /// <summary>It began by itself, and is shorter than the player wants saved.</summary>
+    TooShort,
 }

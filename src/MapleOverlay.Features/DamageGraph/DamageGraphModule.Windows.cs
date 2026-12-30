@@ -54,7 +54,7 @@ public sealed partial class DamageGraphModule
         }
         var options = Options;
         var window = new FightGraphWindow(
-            browser, options, SaveOptions, new SkillLooks(_context?.TemplateImages, _uses.Find),
+            browser, options, SaveOptions, new SkillLooks(_context?.TemplateImages, _uses.Find, HasBurstIcon),
             _characterId, (choice, recent) => _context?.Alerts.CreateColorOptions(choice, recent, PresetColors), CharacterName, name =>
             {
                 OnFightEdited(name);

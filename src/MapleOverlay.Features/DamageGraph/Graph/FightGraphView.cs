@@ -140,7 +140,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         (_graph, _options, _rows, _parts) = (graph, options, rows, graph.Shown);
         if (other)
         {
-            (_pointed, _pointedInOther, _marked, _playing) = (null, null, null, null);
+            (_pointed, _pointedInOther, _playing) = (null, null, null);
             (_from, _shown) = (0, Length);
         }
         var colors = GraphColors.For(options, Ink);
@@ -514,6 +514,10 @@ internal sealed partial class FightGraphView : FrameworkElement
             if (Visible(burst.Time) is { } x)
             {
                 dc.DrawRectangle(colors.Brush(GraphKeys.Of(burst.Kind)), null, new Rect(x.From, Top - 3, x.Seconds, 3));
+                if (graph.UnseenEnds.Contains(burst.Time))
+                {
+                    UnseenEnd(dc, x, burst.Time.To, colors.Brush(GraphKeys.Of(burst.Kind)));
+                }
                 var end = i + 1 < bursts.Count ? Math.Min(Left + PlotWidth, XOf(bursts[i + 1].First.Time.From) - 6) : Left + PlotWidth;
                 BurstLabel(dc, burst, row, x, end);
             }
@@ -525,6 +529,21 @@ internal sealed partial class FightGraphView : FrameworkElement
             {
                 Shade(time, stripes);
             }
+        }
+    }
+
+    /// <summary>A dashed edge with a "?" where a burst is only thought to end.</summary>
+    private void UnseenEnd(DrawingContext dc, Span x, double ends, Brush brush)
+    {
+        if (XOf(ends) > Left + PlotWidth + 1)
+        {
+            return; // out of view
+        }
+        dc.DrawLine(new Pen(brush, 2) { DashStyle = new DashStyle([3, 3], 0) }, new Point(x.To - 1, Top), new Point(x.To - 1, _frame.TimeTop));
+        var mark = Text("?", 13, brush, FontWeights.Bold);
+        if (x.Seconds > mark.Width + 8)
+        {
+            dc.DrawText(mark, new Point(x.To - mark.Width - 5, _frame.TimeTop - mark.Height - 2));
         }
     }
 
@@ -542,6 +561,10 @@ internal sealed partial class FightGraphView : FrameworkElement
         var origin = _graph!.Origins.Contains(burst.Time);
         var name = GraphText.WithOrigin(GraphText.Name(burst.Kind), origin);
         var labels = GraphText.BurstLabels(burst.Kind, row.Damage, row.Share, origin);
+        if (_graph.UnseenEnds.Contains(burst.Time))
+        {
+            labels = [$"{labels[0]}, {GraphText.EndNotSeen}", .. labels];
+        }
         var texts = labels.Select((label, i) =>
         {
             var made = Text(label, 12, Ink);
@@ -797,7 +820,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         [
             (GraphText.Time(graph.Clock(seconds), tenths: true), null),
             .. graph.Hp.Transitions.Where(t => t.Contains(seconds)).Select(t => ($"Transition to phase {graph.PhaseAt(t.To) + 1}", (string?)null)),
-            .. graph.Bursts.Where(b => b.Time.Contains(seconds)).SelectMany(b => new[] { (GraphText.Into(b, seconds, graph.Origins.Contains(b.Time)), (string?)null), (GraphText.Since(b, seconds, graph.Total), null) }),
+            .. graph.Bursts.Where(b => b.Time.Contains(seconds)).SelectMany(b => new[] { (GraphText.Into(b, seconds, graph.Origins.Contains(b.Time)) + (graph.UnseenEnds.Contains(b.Time) ? $" ({GraphText.EndNotSeen})" : ""), (string?)null), (GraphText.Since(b, seconds, graph.Total), null) }),
             ($"DPS, {GraphText.Dps(graph.Dps, graph.StartsOver)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
             ((graph.StartsOver ? $"Total in phase {graph.PhaseAt(seconds) + 1}: " : "Total so far: ")
                 + (moment.Total is { } total ? (moment.AtLeast ? "at least " : "") + GraphText.Damage(total) : "not read"), null),
@@ -807,7 +830,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             lines.Add(("Boss HP: " + (moment.BossHp is { } read
                 ? GraphText.Percent(read.Percent) + (graph.Hp.Phases.Count > 1 ? $" (phase {read.Phase + 1})" : "") : "not read"), null));
         }
-        var on = graph.Bars.Where(b => (_options.IsShown(GraphKeys.Bar(GraphKeys.Buff(b.Id))) || _options.IsShown(GraphKeys.Buff(b.Id))) && b.Bars.Any(t => t.Contains(seconds))).Select(b => _looks.Name(b.Id, graph.Fight)).ToList();
+        var on = graph.Bars.Where(b => (_options.IsShown(GraphKeys.Bar(GraphKeys.Buff(b.Id))) || _options.IsShown(GraphKeys.Buff(b.Id))) && b.Bars.Any(t => t.Contains(seconds))).Select(b => _looks.Name(b.Id, graph.Fight) + (b.Bars.Any(t => t.Contains(seconds) && t.To >= graph.Fight.Seconds) ? $" ({GraphText.EndNotSeen})" : "")).ToList();
         if (on.Count > 0)
         {
             lines.Add(("On: " + string.Join(", ", on), null));

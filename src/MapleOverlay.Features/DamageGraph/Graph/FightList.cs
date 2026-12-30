@@ -71,20 +71,20 @@ internal sealed class FightList : ScrollViewer
         {
             return; // can't be read
         }
-        if (line.Started.Date != _day)
+        if (line.Made.Date != _day)
         {
-            _day = line.Started.Date;
-            var day = new TextBlock { Text = Day(line.Started.Date, DateTime.Today), FontSize = 12, Margin = new Thickness(6, _rows.Children.Count == 0 ? 0 : 10, 0, 2) };
+            _day = line.Made.Date;
+            var day = new TextBlock { Text = Day(line.Made.Date, DateTime.Today), FontSize = 12, Margin = new Thickness(6, _rows.Children.Count == 0 ? 0 : 10, 0, 2) };
             day.SetResourceReference(ForegroundProperty, "Theme.Muted");
             _rows.Children.Add(day);
         }
         var cells = new Grid();
-        List<(string Text, int Width)> texts = [(line.Started.ToString("HH:mm", CultureInfo.InvariantCulture), 52), (line.Kind, 84), (line.Length, 52), (line.Damage, 84)];
+        List<(string Text, int Width)> texts = [(line.Made.ToString("HH:mm", CultureInfo.InvariantCulture), 52), (line.Kind, 84), (line.Length, 52), (line.Damage, 84)];
         if (_characterName is not null)
         {
             texts.Add((line.Character ?? "", 90));
         }
-        texts.Add((line.BossHp, 0));
+        texts.Add((string.Join(", ", new[] { line.Temporary ? "temporary" : null, line.VideoDate, line.BossHp }.Where(t => !string.IsNullOrEmpty(t))), 0));
         for (var i = 0; i < texts.Count; i++)
         {
             var (text, width) = texts[i];
@@ -106,11 +106,15 @@ internal sealed class FightList : ScrollViewer
 }
 
 /// <summary>A saved fight as one line of the list.</summary>
-internal sealed record FightLine(DateTime Started, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null, string? Notes = null, string? Character = null, string? Boss = null)
+internal sealed record FightLine(DateTime Made, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null, string? Notes = null, string? Character = null, string? Boss = null, DateTime? Video = null, bool Temporary = false)
 {
     /// <param name="character">The name of the character it was recorded on; null where that isn't known.</param>
     public static FightLine Of(SavedFight fight, string? character = null) => new(
-        fight.StartedUtc.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss fight" : "Dummy"), GraphText.Time(fight.Seconds),
+        fight.Made.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss fight" : "Dummy"), GraphText.Time(fight.Seconds),
         fight.Damage.Count > 0 ? GraphText.Damage(fight.Damage[^1].Damage) : "not read",
-        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group, fight.Notes, character, fight.Boss);
+        fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group, fight.Notes, character, fight.Boss,
+        fight.MadeUtc is null ? null : fight.StartedUtc.ToLocalTime().DateTime, fight.Temporary);
+
+    /// <summary>The date of the video it was read from; null if it wasn't.</summary>
+    public string? VideoDate => Video is { } day ? $"video of {day.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : null;
 }

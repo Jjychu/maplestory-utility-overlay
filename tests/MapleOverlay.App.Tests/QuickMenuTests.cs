@@ -4,6 +4,7 @@ using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Tray;
+using MapleOverlay.Core;
 using MapleOverlay.TestSupport;
 using ScreenRect = MapleOverlay.App.Overlay.PixelRect;
 
@@ -52,7 +53,8 @@ public sealed class QuickMenuTests
     private QuickMenuHotkey Hotkey() => new(_api, _foreground, _game, () => _settings, startTimer: false);
 
     private static IReadOnlyList<QuickMenuEntry> Contents(
-        List<string> picked, Action? detect = null, Action<string>? openSettings = null, Action? saveScreenshot = null, ModuleOrder? order = null)
+        List<string> picked, Action? detect = null, Action<string>? openSettings = null, Action? saveScreenshot = null, ModuleOrder? order = null,
+        Action? calibrate = null)
     {
         var registry = new ModuleRegistry();
         ModuleRegistrations.RegisterAll(registry);
@@ -64,14 +66,14 @@ public sealed class QuickMenuTests
             [("a", "Main"), ("b", "A rather long alternate character name")], "b", picked.Add, () => { }, () => { }, () => { }) { Detect = detect };
         return QuickMenuContents.Build(
             characters, overlay, new PipelineMenu("Running", true, () => { }, false, () => { }),
-            () => { }, () => { }, () => { }, saveScreenshot: saveScreenshot, openSettings: openSettings, order: order);
+            () => { }, () => { }, () => { }, saveScreenshot: saveScreenshot, openSettings: openSettings, order: order, calibrate: calibrate);
     }
 
     [Fact]
-    public void Boss_bind_is_a_toggle_after_summons_and_its_gear_opens_its_page()
+    public void Boss_bind_is_a_feature_after_summons_and_its_gear_opens_its_page()
     {
         var opened = new List<string>();
-        var toggles = Contents([], openSettings: opened.Add).Where(e => e.Group == QuickMenuContents.Toggles).ToList();
+        var toggles = Contents([], openSettings: opened.Add).Where(e => e.Group == QuickMenuContents.Features).ToList();
 
         var names = toggles.Select(e => e.Text).ToList();
         Assert.Equal(names.IndexOf("Summon Notifier") + 1, names.IndexOf("Boss Bind"));
@@ -83,42 +85,54 @@ public sealed class QuickMenuTests
     }
 
     [Fact]
-    public void The_toggles_follow_the_players_order_after_Detection()
+    public void The_features_follow_the_players_order_and_Detection_is_apart()
     {
         var order = new ModuleOrder(new InMemorySettingsSection());
         order.Save(["boss-bind", "summon-timers"]);
 
-        var names = Contents([], order: order).Where(e => e.Group == QuickMenuContents.Toggles).Select(e => e.Text).ToList();
+        var entries = Contents([], order: order);
+        var names = entries.Where(e => e.Group == QuickMenuContents.Features).Select(e => e.Text).ToList();
 
-        Assert.Equal(QuickMenuContents.DetectionText, names[0]);
-        Assert.Equal(["Boss Bind", "Summon Notifier"], names.Skip(1).Take(2));
-        Assert.Equal(7, names.Count);
+        Assert.Equal(["Boss Bind", "Summon Notifier"], names.Take(2));
+        Assert.Equal(6, names.Distinct().Count());
+        var detection = Assert.Single(entries, e => e.Text == QuickMenuContents.DetectionText);
+        Assert.Equal(QuickMenuContents.Watching, detection.Group);
+        Assert.True(detection.IsSwitch);
+        Assert.True(detection.KeepsOpen);
     }
 
     [Fact]
-    public void Every_toggle_row_has_a_gear()
+    public void Every_switch_has_a_settings_page()
     {
-        var toggles = Contents([], openSettings: _ => { }).Where(e => e.Group == QuickMenuContents.Toggles);
+        var toggles = Contents([], openSettings: _ => { }).Where(e => e.IsSwitch);
 
         Assert.All(toggles, e => Assert.NotNull(e.OpenSettings));
     }
 
     [Fact]
-    public void The_open_group_has_two_side_by_side_buttons_first_and_detect_last()
+    public void The_buttons_keep_their_places_when_calibration_is_needed()
     {
-        var open = Contents([], detect: () => { }, saveScreenshot: () => { }).Where(e => e.Group == QuickMenuContents.Open).ToList();
+        var picked = new List<string>();
+        var plain = Buttons(Contents([], detect: () => { }, saveScreenshot: () => { }));
+        var needed = Buttons(Contents([], detect: () => { }, saveScreenshot: () => { }, calibrate: () => picked.Add("needed")));
 
-        Assert.Equal(["Edit layout", "Open MapleOverlay"], open.Where(e => e.IsButton).Select(e => e.Text));
-        Assert.Equal(["Edit layout", "Open MapleOverlay"], open.Take(2).Select(e => e.Text));
-        Assert.Equal(QuickMenuContents.DetectText, open[^1].Text);
-        Assert.Equal('D', open[^1].Shortcut);
+        Assert.Equal(["Edit layout", "Open MapleOverlay", "Detect character", "Calibrate", "Save debug screenshot"], plain.Select(e => e.Text));
+        Assert.Equal(["Edit layout", "Open MapleOverlay", "Detect character", "Calibrate (needed)", "Save debug screenshot"], needed.Select(e => e.Text));
+        Assert.DoesNotContain(plain, e => e.IsWarning);
+        var calibrate = Assert.Single(needed, e => e.IsWarning);
+        Assert.False(calibrate.ReturnsToGame);
+        calibrate.Run();
+        Assert.Equal(["needed"], picked);
+
+        static List<QuickMenuEntry> Buttons(IReadOnlyList<QuickMenuEntry> entries) =>
+            entries.Where(e => e.Group == QuickMenuContents.Open).ToList();
     }
 
     private static CharacterMenu Menu(string active) =>
         new([("a", "Main"), ("b", "Alt")], active, _ => { }, () => { }, () => { }, () => { });
 
     [Fact]
-    public void The_status_line_names_the_character_its_presets_and_the_detection_state()
+    public void The_header_names_the_character_its_presets_and_the_detection_state()
     {
         IReadOnlyList<PresetGroup> presets =
         [
@@ -127,12 +141,38 @@ public sealed class QuickMenuTests
         ];
 
         Assert.Equal(
-            "Alt  ·  Skills: Bossing  ·  Summons: One  ·  Watching",
-            QuickMenuContents.Status(Menu("b"), new PipelineMenu("Running", true, () => { }, false, () => { }), _ => presets));
+            new QuickMenuHeader("Alt", "Skills: Bossing  ·  Summons: One", "Watching"),
+            QuickMenuContents.Header(Menu("b"), new PipelineMenu("Running", true, () => { }, false, () => { }), _ => presets));
         Assert.Equal(
-            "Main  ·  Not watching",
-            QuickMenuContents.Status(Menu("a"), new PipelineMenu("Off", false, () => { }, false, () => { })));
+            new QuickMenuHeader("Main", "", "Not watching"),
+            QuickMenuContents.Header(Menu("a"), new PipelineMenu("Off", false, () => { }, false, () => { })));
     }
+
+    [Fact]
+    public void The_feature_line_changes_in_place_while_the_menu_is_open() => StaThread.Run(() =>
+    {
+        FeatureStatus? status = new("Recording", "3:42", FeatureStatusKind.Active);
+        var window = new QuickMenuWindow(
+            () => Contents([]), _settings, new ScreenRect(0, 0, 1280, 720),
+            () => new QuickMenuHeader("Bishop", "Skills: Bossing", "Watching"), () => status);
+        var content = window.Content;
+        Assert.Superset(new HashSet<string> { "Bishop", "Skills: Bossing", "Watching", "Recording", "3:42" }, Texts(window).ToHashSet());
+
+        status = new FeatureStatus("Recording", "3:43", FeatureStatusKind.Active);
+        window.UpdateStatusLine();
+
+        Assert.Same(content, window.Content);
+        Assert.Contains("3:43", Texts(window));
+        Assert.DoesNotContain("3:42", Texts(window));
+
+        var without = new QuickMenuWindow(() => Contents([]), _settings, new ScreenRect(0, 0, 1280, 720), featureStatus: () => null);
+        without.UpdateStatusLine();
+        Assert.DoesNotContain("Recording", Texts(without));
+
+        static List<string> Texts(System.Windows.DependencyObject at) =>
+            [.. at is System.Windows.Controls.TextBlock text ? [text.Text] : Array.Empty<string>(),
+                .. System.Windows.LogicalTreeHelper.GetChildren(at).OfType<System.Windows.DependencyObject>().SelectMany(Texts)];
+    });
 
     [Fact]
     public void Detect_character_is_on_the_d_key_and_follows_the_close_after_choosing_setting()

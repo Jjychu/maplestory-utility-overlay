@@ -13,7 +13,7 @@ namespace MapleOverlay.Features.DamageGraph;
 /// binds come from what the other features watch and from a list of the module's own (<see cref="Skills"/>), which
 /// nothing alerts for.
 /// </summary>
-public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWatcher, IQuickslotWatcher, IChargeWatcher, IBuffRecorder
+public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWatcher, IQuickslotWatcher, IChargeWatcher, IBuffRecorder, IFeatureStatusSource, ILayoutPreview
 {
     public const string ModuleId = "damage-graph";
 
@@ -51,7 +51,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         ArgumentNullException.ThrowIfNull(tickerFactory);
         _store = store;
         _tickerFactory = tickerFactory;
-        _uses = new UseSources(() => Skills, () => OtherFeatures, () => Buffs);
+        _uses = new UseSources(() => AllSkills, () => FeaturesInFights, () => Buffs);
     }
 
     public string Id => ModuleId;
@@ -115,10 +115,17 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
             return;
         }
         var recording = _recording = new FightRecording(
-            context.Events, context.Clock, new FightSources(() => Skills, () => Buffs, () => OtherFeatures),
+            context.Events, context.Clock, new FightSources(() => AllSkills, () => Buffs, () => FeaturesInFights),
             fight => Save(fight with { Character = _characterId }), () => TimeSpan.FromSeconds(ShortestSeconds), Announce, OnFightStarted,
-            ended: () => _picture = null); // of a fight that wasn't worth saving
-        _running.Add(_tickerFactory().Start(() => recording.Advance(context.Clock.Now)));
+            OnFightEnded, () => RecordBossFights, () => RecordAnalysis,
+            () => { if (BannerWhenSaved) { TellTooShort(); } });
+        _remindedAt = null;
+        _running.Add(_tickerFactory().Start(() =>
+        {
+            recording.Advance(context.Clock.Now);
+            Remind(recording, context.Clock.Now);
+            RefreshLabel(); // a run that ended
+        }));
     }
 
     public void Stop()
@@ -131,14 +138,13 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         _recording?.Stop();
         _recording = null;
         _picture = null;
+        RefreshLabel();
         // The app may be closing: a write left behind on a background thread would be cut off.
         if (!_saving.Wait(StopWait))
         {
             Trace.TraceWarning("A fight is still being saved; not waiting for it any longer.");
         }
     }
-
-    public object? CreateWidget() => null;
 
     public object? CreateSettingsView() => new DamageGraphSettingsView(this, _context);
 
@@ -158,12 +164,13 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     public async Task AddFromVideoAsync(IReadOnlyList<SavedFight> fights)
     {
         ArgumentNullException.ThrowIfNull(fights);
+        var made = _context?.Clock.UtcNow ?? DateTimeOffset.UtcNow;
         var names = await Task.Run(() =>
         {
             var before = _store.List().ToHashSet(StringComparer.Ordinal);
             foreach (var fight in fights)
             {
-                _store.Save(fight);
+                _store.Save(fight with { MadeUtc = made, Temporary = false }); // asked for by the player
             }
             return _store.List().Where(n => !before.Contains(n)).ToList();
         });
@@ -181,6 +188,9 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
             OpenGraphs([longest], GraphPlace.OwnWindows);
         }
     }
+
+    public FeatureStatus GetStatus(bool detectionOn) => RecordingStatus.Describe(
+        detectionOn, _context is { } context ? _recording?.Progress(context.Clock.Now) : null, LastFight(), SaveFailed);
 
     /// <summary>The newest saved fight, or null. Reads the folder the first time only.</summary>
     public SavedFight? LastFight()
@@ -207,17 +217,21 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     private void Save(SavedFight fight)
     {
         var picture = TakenFor(fight);
-        var tell = BannerWhenSaved;
-        _saving = _saving.ContinueWith(_ => Write(fight, picture, tell), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        var (tell, keep) = (BannerWhenSaved, TemporaryToKeep);
+        _saving = _saving.ContinueWith(_ => Write(fight, picture, tell, keep), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
-    private void Write(SavedFight fight, byte[]? picture, bool tell)
+    private void Write(SavedFight fight, byte[]? picture, bool tell, int keep)
     {
         var saved = false;
         try
         {
             _store.Save(fight, picture);
             saved = true;
+            if (fight.Temporary)
+            {
+                _store.TrimTemporary(keep);
+            }
         }
         catch (Exception ex)
         {

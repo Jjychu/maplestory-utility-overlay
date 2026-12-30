@@ -56,6 +56,16 @@ public interface IFightStore
     {
     }
 
+    /// <summary>Keeps a temporary fight for good, as any other change to it does. May throw.</summary>
+    void Keep(string name)
+    {
+    }
+
+    /// <summary>Deletes the oldest temporary fights but the newest <paramref name="most"/>.</summary>
+    void TrimTemporary(int most)
+    {
+    }
+
     /// <summary>Deletes a fight and its picture. May throw.</summary>
     void Delete(string name)
     {
@@ -68,9 +78,9 @@ public interface IFightStore
 }
 
 /// <summary>
-/// One JSON file for each fight, named by the local date and time it started. A file is written under another name and
+/// One JSON file for each fight, named by the local date and time it started, or was made from a video. A file is written under another name and
 /// moved into place, so a half-written one is never taken for a fight. The picture is beside it under the same name.
-/// Only what the player deletes is deleted, and it goes to the Recycle Bin.
+/// Only what the player deletes and temporary fights are deleted, and they go to the Recycle Bin.
 /// </summary>
 /// <param name="recycle">Moves a file to the Recycle Bin.</param>
 public sealed class FightFileStore(string folder, Action<string>? recycle = null) : IFightStore
@@ -90,7 +100,7 @@ public sealed class FightFileStore(string folder, Action<string>? recycle = null
     {
         ArgumentNullException.ThrowIfNull(fight);
         Directory.CreateDirectory(Folder);
-        var name = fight.StartedUtc.ToLocalTime().ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+        var name = fight.Made.ToLocalTime().ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
         var path = Path.Combine(Folder, name + ".json");
         for (var i = 2; File.Exists(path); i++) // the clock was set back, or two in one second
         {
@@ -142,14 +152,36 @@ public sealed class FightFileStore(string folder, Action<string>? recycle = null
         Set(name, ("recording", video), ("recordingStart", video is not null && start is { } at ? JsonValue.Create(at) : null));
     }
 
+    public void Keep(string name) => Set(name);
+
+    public void TrimTemporary(int most)
+    {
+        foreach (var name in List().Where(n => Load(n) is { Temporary: true }).Skip(Math.Max(most, 1)).ToList())
+        {
+            try
+            {
+                if (Load(name) is { Temporary: true }) // not kept meanwhile
+                {
+                    Delete(name);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                Trace.TraceWarning($"Couldn't delete the temporary fight {name}: {ex.Message}");
+            }
+        }
+    }
+
     private static JsonNode? Word(string? text) => string.IsNullOrWhiteSpace(text) ? null : JsonValue.Create(text.Trim());
 
-    // Only these fields are touched, a null one taken out: whatever else the file holds stays as it was written.
+    // Only these fields are touched, a null one taken out: whatever else the file holds stays as it was written. A fight the
+    // player has done something with is no longer temporary.
     private void Set(string name, params (string Field, JsonNode? Value)[] fields)
     {
         ArgumentNullException.ThrowIfNull(name);
         var path = PathOf(name, ".json");
         var file = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
+        file.Remove("temporary");
         foreach (var (field, value) in fields)
         {
             file.Remove(field);

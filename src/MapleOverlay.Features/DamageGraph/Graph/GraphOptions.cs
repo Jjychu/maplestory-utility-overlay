@@ -103,7 +103,7 @@ public sealed class StatChoices
     /// <summary>The skill or buff that is Ring of Restraint; null if not chosen.</summary>
     public string? Ror { get; set; }
 
-    /// <summary>How long it lasts, where only its uses are recorded and not its buff.</summary>
+    /// <summary>How long it lasts, where its buff wasn't seen to disappear.</summary>
     public double RorSeconds { get; set; } = DefaultRorSeconds;
 }
 

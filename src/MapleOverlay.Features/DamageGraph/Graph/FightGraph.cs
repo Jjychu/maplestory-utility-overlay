@@ -14,7 +14,7 @@ internal sealed class FightGraph
     private BurstRules _rules;
     private (DpsWay Way, bool Joined, bool Fold, string Hidden) _counted;
 
-    /// <param name="rules">What counts as a burst; null for the usual.</param>
+    /// <param name="rules">What counts as a burst; null for the usual, by the bursts' own icons where the fight has them.</param>
     public FightGraph(SavedFight fight, BurstRules? rules = null)
     {
         ArgumentNullException.ThrowIfNull(fight);
@@ -29,7 +29,8 @@ internal sealed class FightGraph
         Uses = SkillUse.Find(fight);
         SkillIds = [.. Uses.Select(u => u.Id).Distinct().OrderBy(id => id.TrimEnd([.. "0123456789"]), StringComparer.Ordinal).ThenBy(id => id.Length).ThenBy(id => id, StringComparer.Ordinal)];
         NoDamage = StillTimes.Find(Total, Hp.Transitions);
-        _rules = rules ?? BurstRules.Usual;
+        bool Has(string buff) => _bars.Any(b => BurstCooldowns.IsBuff(b.Id, buff));
+        _rules = rules ?? BurstRules.UsualWith(Has(BurstCooldowns.BurstBuff), Has(BurstCooldowns.MiniBurstBuff));
         (Bursts, Rows) = FindBursts();
     }
 
@@ -48,6 +49,7 @@ internal sealed class FightGraph
     private (IReadOnlyList<BurstWindow>, IReadOnlyList<TableRow>) FindBursts()
     {
         var bursts = BurstWindows.Find(Fight, _bars, _rules);
+        UnseenEnds = bursts.Where(b => !BurstWindows.IsEndSeen(b, _bars, _rules, Fight.Seconds)).Select(b => b.Time).ToHashSet();
         return (bursts, TableRow.Build(Fight.Seconds, Total, Hp, bursts, Bars.FirstOrDefault(b => b.Id is null)?.Bars ?? []));
     }
 
@@ -55,7 +57,7 @@ internal sealed class FightGraph
     public bool IsWhole(BurstKind kind, Span time)
     {
         const double Tolerance = 0.05; // shorter by no more than this isn't cut short
-        return kind != BurstKind.Unknown && time.Seconds >= BurstWindows.FullLength(time.From, kind, _bars, _rules) - Tolerance
+        return kind != BurstKind.Unknown && time.Seconds >= BurstWindows.FullLength(time.From, kind, _bars, _rules, Fight.Seconds) - Tolerance
             && (_rules.Of(kind).End is null || (time.From > 0 && time.To < Fight.Seconds)); // an icon says nothing of what was before or after
     }
 
@@ -88,6 +90,9 @@ internal sealed class FightGraph
     public BossPhases Hp { get; }
 
     public IReadOnlyList<BurstWindow> Bursts { get; private set; }
+
+    /// <summary>The times of the bursts whose end wasn't seen: how long they lasted is an estimate.</summary>
+    public IReadOnlySet<Span> UnseenEnds { get; private set; } = new HashSet<Span>();
 
     /// <summary>The times of the bursts that Origin was used for, as far as it is known which skill that is.</summary>
     public IReadOnlySet<Span> Origins { get; set; } = new HashSet<Span>();

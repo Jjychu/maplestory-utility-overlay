@@ -65,6 +65,39 @@ public sealed class FightFileStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_fight_from_a_video_is_listed_by_when_it_was_made()
+    {
+        _store.Save(Fight(seconds: 10, minute: 5));
+        var made = new DateTimeOffset(new DateTime(2026, 3, 9, 8, 0, 0, DateTimeKind.Local));
+        _store.Save(Fight(seconds: 20, minute: 1) with { MadeUtc = made });
+
+        Assert.Equal(["2026-03-09_08-00-00", "2026-03-04_21-05-06"], _store.List());
+        Assert.Contains("2026-03-09 08:00", _store.LoadLast()!.Describe());
+        Assert.EndsWith("from a video of 2026-03-04 21:01", _store.LoadLast()!.Describe());
+    }
+
+    [Fact]
+    public void Only_the_newest_temporary_fights_are_kept_and_one_the_player_did_something_with_stays()
+    {
+        var store = new FightFileStore(_folder, File.Delete);
+        store.Save(Fight(minute: 0)); // not temporary
+        for (var minute = 1; minute <= 5; minute++)
+        {
+            store.Save(Fight(minute: minute) with { Temporary = true }, [1]);
+        }
+        store.Keep("2026-03-04_21-01-06");
+        store.Rename("2026-03-04_21-02-06", "Clear");
+        Assert.False(store.Load("2026-03-04_21-01-06")!.Temporary);
+
+        store.TrimTemporary(2);
+
+        Assert.Equal([5, 4, 2, 1, 0], store.List().Select(n => int.Parse(n[14..16], System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.Equal(4, Directory.GetFiles(_folder, "*.jpg").Length);
+        store.TrimTemporary(0); // the newest stays in any case
+        Assert.Equal(4, store.List().Count);
+    }
+
+    [Fact]
     public void The_picture_is_beside_its_fight_and_can_be_deleted_apart_from_it()
     {
         var recycled = new List<string>();

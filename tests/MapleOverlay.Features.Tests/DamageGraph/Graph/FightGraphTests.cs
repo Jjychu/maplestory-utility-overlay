@@ -331,7 +331,50 @@ public class FightGraphTests
     {
         var graph = Graph(200, null, null, [.. Buff(BurstCooldowns.BurstBuff, 10, 39), .. Buff(BurstCooldowns.MiniBurstBuff, 9, 26), .. Buff(BurstCooldowns.MiniBurstBuff, 70, 88)]);
 
-        Assert.Equal([new(BurstKind.Burst, new Span(10, 39)), new BurstWindow(BurstKind.MiniBurst, new Span(70, 88))], graph.Bursts);
+        Assert.Equal([new(BurstKind.Burst, new Span(9, 39)), new BurstWindow(BurstKind.MiniBurst, new Span(70, 88))], graph.Bursts);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_burst_whose_icon_is_read_late_is_no_mini_burst(bool byIcons)
+    {
+        // As read in a real fight. The first burst's icon came 21 s late and was seen too long; the last one's came 20 s late.
+        var graph = Graph(172, null, null, [Use(10.385, Burst), .. Buff(BurstCooldowns.MiniBurstBuff, 11.485, 28.703), .. Buff(BurstCooldowns.BurstBuff, 31.142, 65.489),
+            Use(64.145, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 64.309, 80.228),
+            Use(121.093, Burst), .. Buff(BurstCooldowns.MiniBurstBuff, 123.094, 140.191), .. Buff(BurstCooldowns.BurstBuff, 141.541, 158.019)]);
+
+        if (byIcons)
+        {
+            BurstRule Icon(string buff, double seconds) => new() { Start = $"buff:{buff}-character-1", EndsWith = $"buff:{buff}-character-1", Seconds = seconds };
+            graph.Define(new BurstRules { Burst = Icon(BurstCooldowns.BurstBuff, 35), MiniBurst = Icon(BurstCooldowns.MiniBurstBuff, 0) });
+        }
+
+        Assert.Equal([BurstKind.Burst, BurstKind.MiniBurst, BurstKind.Burst], graph.Bursts.Select(b => b.Kind));
+        Assert.Equal([10.385, 64.145, 121.093], graph.Bursts.Select(b => b.Time.From));
+        // The first icon was still up at the mini burst, so it was misread and the default counts.
+        Assert.Equal([byIcons ? 45.385 : 50.385, 80.228, 158.019], graph.Bursts.Select(b => Math.Round(b.Time.To, 3)));
+    }
+
+    [Theory]
+    [InlineData(13, 14)]
+    [InlineData(13, 33)]
+    [InlineData(35, 36)]
+    public void A_mini_burst_pressed_too_early_does_not_take_the_bursts_icon(double burst, double icon)
+    {
+        var graph = Graph(130, null, null, [Use(10, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 10.5, 28), Use(burst, Burst), .. Buff(BurstCooldowns.BurstBuff, icon, burst + 32)]);
+
+        // One that runs into the burst isn't told apart: the burst counts from its own use.
+        var expected = new BurstWindow(BurstKind.Burst, new Span(burst, burst + 32));
+        Assert.Equal(burst < 30 ? [expected] : [new BurstWindow(BurstKind.MiniBurst, new Span(10, 28)), expected], graph.Bursts);
+    }
+
+    [Fact]
+    public void A_burst_read_as_a_mini_burst_is_told_by_its_late_icon()
+    {
+        var graph = Graph(130, null, null, [Use(109.8, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 110.7, 125.2), .. Buff(BurstCooldowns.BurstBuff, 115, 129)]);
+
+        Assert.Equal(new BurstWindow(BurstKind.Burst, new Span(109.8, 129)), Assert.Single(graph.Bursts));
     }
 
     [Fact]
@@ -395,10 +438,28 @@ public class FightGraphTests
         // Up from before the first burst's start; coming up during the second; not seen in the third; still up at the end.
         var graph = Graph(400, null, null, [Use(10, Burst), .. Icon("b", 8, 33), Use(100, Burst), .. Icon("b", 104, 145), Use(200, Burst), Use(300, Mini), new(390, FightMarkTypes.BuffAppeared, "b"), Use(388, Burst)]);
 
-        graph.Define(new BurstRules { Burst = new() { EndsWith = "buff:b", Seconds = 25 } });
+        graph.Define(new BurstRules { Burst = new() { EndsWith = "buff:b", Seconds = 50 } });
 
-        Assert.Equal([new Span(10, 33), new Span(100, 145), new Span(200, 225), new Span(300, 320), new Span(388, 400)], graph.Bursts.Select(b => b.Time));
+        Assert.Equal([new Span(10, 33), new Span(100, 145), new Span(200, 250), new Span(300, 330), new Span(388, 400)], graph.Bursts.Select(b => b.Time));
         Assert.Equal([true, true, true, true, false], graph.Bursts.Select(b => graph.IsWhole(b.Kind, b.Time)));
+    }
+
+    [Fact]
+    public void By_default_a_burst_ends_as_its_own_icon_goes_or_after_40_or_30_s_where_that_was_not_seen()
+    {
+        var graph = Graph(500, null, null, [Use(10, Burst), .. Buff(BurstCooldowns.BurstBuff, 11, 44), Use(100, Burst), .. Buff(BurstCooldowns.BurstBuff, 101, 170),
+            Use(200, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 200, 216), Use(300, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 300, 360), Use(400, Burst), Use(450, Mini), new(451, FightMarkTypes.BuffAppeared, BurstCooldowns.MiniBurstBuff + "-character-1")]);
+
+        Assert.Equal([new Span(10, 44), new Span(100, 170), new Span(200, 216), new Span(300, 360), new Span(400, 440), new Span(450, 500)], graph.Bursts.Select(b => b.Time));
+        // Guessed, and still up as the fight ended.
+        Assert.Equal([new Span(400, 440), new Span(450, 500)], graph.UnseenEnds.OrderBy(t => t.From));
+        Assert.False(graph.Define(BurstRules.Usual));
+        // With no icon of theirs, the button for a set time comes to the same.
+        var plain = Graph(200, null, null, Use(10, Burst), Use(100, Mini));
+        var before = plain.Bursts.ToList();
+        plain.Define(BurstRules.UsualWith(burstIcon: false, miniIcon: false));
+        Assert.Equal(before, plain.Bursts);
+        Assert.Equal(2, plain.UnseenEnds.Count);
     }
 
     [Fact]
@@ -406,11 +467,25 @@ public class FightGraphTests
     {
         var graph = Graph(200, null, null, [Use(10, "a"), .. Icon("b", 2, 10.4), .. Icon("b", 11, 60), Use(100, "a"), .. Icon("b", 101, 150), Use(130, Burst)]);
 
-        graph.Define(new BurstRules { MiniBurst = new() { Start = "skill:a", EndsWith = "buff:b" } });
-        Assert.Equal([new BurstWindow(BurstKind.MiniBurst, new Span(10, 60)), new BurstWindow(BurstKind.Burst, new Span(130, 160))], graph.Bursts); // the second overlaps a burst
+        graph.Define(new BurstRules { MiniBurst = new() { Start = "skill:a", EndsWith = "buff:b", Seconds = 60 } });
+        Assert.Equal([new BurstWindow(BurstKind.MiniBurst, new Span(10, 60)), new BurstWindow(BurstKind.Burst, new Span(130, 170))], graph.Bursts); // the second overlaps a burst
 
         graph.Define(new BurstRules { Burst = new() { Start = "skill:a", EndsWith = "bind" } }); // no bind in this fight
-        Assert.Equal([new Span(10, 40), new Span(100, 130)], graph.Bursts.Select(b => b.Time));
+        Assert.Equal([new Span(10, 50), new Span(100, 140)], graph.Bursts.Select(b => b.Time));
+    }
+
+    [Fact]
+    public void A_buff_that_was_covered_for_a_while_was_up_all_the_time()
+    {
+        var graph = Graph(400, null, null, [
+            Use(10, Burst), .. Buff(BurstCooldowns.BurstBuff, 11, 18), .. Buff(BurstCooldowns.BurstBuff, 32, 43), // a boss's text over the buff bar
+            Use(100, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 101, 104), .. Buff(BurstCooldowns.MiniBurstBuff, 109, 118),
+            .. Icon("b", 20, 25), .. Icon("b", 30, 45), .. Icon("b", 60, 70), // back soon; back too late
+            Use(200, "s"), .. Icon("s", 200, 210), Use(214, "s"), .. Icon("s", 213.5, 224)]); // used again
+
+        Assert.Equal([new Span(10, 43), new Span(100, 118)], graph.Bursts.Select(b => b.Time));
+        Assert.Equal([new Span(20, 45), new Span(60, 70)], graph.Bars.Single(b => b.Id == "b").Bars);
+        Assert.Equal([new Span(200, 210), new Span(213.5, 224)], graph.Bars.Single(b => b.Id == "s").Bars);
     }
 
     [Fact]

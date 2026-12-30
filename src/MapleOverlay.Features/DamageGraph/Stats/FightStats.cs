@@ -13,11 +13,17 @@ internal sealed record BurstStats(
     /// <summary>It lasted as long as its kind does and none of it is cut off, and its damage is known exactly: it can be compared with others.</summary>
     public bool IsWhole { get; init; }
 
-    /// <summary>The seconds in which most of it is done: 24 with Origin, 14 without; null for a mini burst or if Origin isn't known.</summary>
-    public double? MainSeconds => Kind != BurstKind.Burst ? null : WithOrigin switch { true => FightStats.OriginSeconds, false => FightStats.NormalSeconds, null => null };
+    /// <summary>Why its end isn't certain; null if it was seen.</summary>
+    public string? Unseen { get; init; }
 
-    /// <summary>The share of the whole fight's damage done in the first <see cref="MainSeconds"/>, or in all of it if it was shorter.</summary>
-    public Amount? MainShare { get; init; }
+    /// <summary>
+    /// The share of all damage done in its first <see cref="FightStats.NormalSeconds"/>, or in all of it if it was shorter; null for a
+    /// mini burst and where a section cuts those seconds off.
+    /// </summary>
+    public Amount? NormalShare { get; init; }
+
+    /// <summary>The same for the first <see cref="FightStats.OriginSeconds"/>, only of a burst with Origin.</summary>
+    public Amount? OriginShare { get; init; }
 }
 
 /// <summary>Which bursts a <see cref="BurstSum"/> is of. Mini bursts are in none.</summary>
@@ -34,8 +40,11 @@ internal enum BurstSet
 /// <param name="Average">Of those whose damage is known exactly and that weren't cut short; null without any.</param>
 internal sealed record BurstSum(BurstSet Set, int Count, double Seconds, Amount? Damage, Amount? Share, double? Average)
 {
-    /// <summary>The share of the whole fight's damage done in the first seconds of each (<see cref="BurstStats.MainSeconds"/>), together.</summary>
-    public Amount? MainShare { get; init; }
+    /// <summary><see cref="BurstStats.NormalShare"/> of each, together.</summary>
+    public Amount? NormalShare { get; init; }
+
+    /// <summary><see cref="BurstStats.OriginShare"/> of each, together; null unless all are with Origin.</summary>
+    public Amount? OriginShare { get; init; }
 
     public Amount? Dps => Damage is { } d && Seconds > 0 ? d with { Value = d.Value / Seconds } : null;
 }
@@ -63,7 +72,7 @@ internal sealed record SkillStats(string Id, int Uses, int InBurst)
 {
     /// <summary>
     /// Uses after the cooldown had run out, the first of the fight among them, and uses after it was skipped or reset. Both null
-    /// if the skill was never seen coming ready; together fewer than <see cref="Uses"/> where that wasn't seen for some.
+    /// in a fight saved without ready times; together fewer than <see cref="Uses"/> where that wasn't seen for some.
     /// </summary>
     public int? OffCooldown { get; init; }
 
@@ -93,6 +102,12 @@ internal sealed record BuffStats(string? Id, double Seconds, double Share)
 internal sealed record BuffTime(Span Time, double Seconds, Amount? Damage, Amount? Share, double InBurst, (BurstKind Kind, int Number)? Burst)
 {
     public Amount? Dps => Damage is { } d && Seconds > 0 ? d with { Value = d.Value / Seconds } : null;
+
+    /// <summary>Why its end isn't certain; null if it was seen.</summary>
+    public string? Unseen { get; init; }
+
+    /// <summary>Each skill used in that time, in the order of first use.</summary>
+    public IReadOnlyList<PartUse> Used { get; init; } = [];
 }
 
 /// <summary>A buff or the bind (<see cref="BuffStats.Id"/> null), all of it together and each time it was up.</summary>
@@ -112,6 +127,9 @@ internal sealed partial record FightStats
     public const double OriginSeconds = 24, NormalSeconds = 14;
 
     public static readonly double[] Openings = [14, 20, 24];
+
+    /// <summary>Of no part of the fight.</summary>
+    public static FightStats Nothing { get; } = new() { Length = 0 };
 
     public required double Length { get; init; }
 

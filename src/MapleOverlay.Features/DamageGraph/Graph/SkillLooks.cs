@@ -15,15 +15,20 @@ internal interface ISkillLooks
 
     /// <summary>Null if there is none.</summary>
     ImageSource? Picture(string? id);
+
+    /// <summary>Whether the icon of this burst's own buff is set up.</summary>
+    bool HasBurstIcon(BurstKind kind) => false;
 }
 
 /// <summary>
 /// Names from the fight, else what is set up now, else made from the id. Pictures from what is set up now, else the calibrated icons.
 /// </summary>
 /// <param name="find">What is set up now under an id, in any feature.</param>
-internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedItem?>? find = null) : ISkillLooks
+internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedItem?>? find = null, Func<BurstKind, bool>? burstIcons = null) : ISkillLooks
 {
     private readonly Dictionary<string, ImageSource?> _pictures = new(StringComparer.Ordinal);
+
+    public bool HasBurstIcon(BurstKind kind) => burstIcons?.Invoke(kind) == true;
 
     public string Name(string? id, SavedFight fight) =>
         id is not null && (fight.Names.GetValueOrDefault(id) ?? find?.Invoke(id)?.Name) is { Length: > 0 } name ? name : NameFromId(id);

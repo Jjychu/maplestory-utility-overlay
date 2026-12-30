@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 
 namespace MapleOverlay.Features.DamageGraph.Stats;
 
@@ -11,5 +12,14 @@ internal sealed class StatsWindow : Window
         (Width, Height, MinWidth, MinHeight) = (960, 820, 420, 320);
         ShowInTaskbar = false;
         Content = panel;
+        PreviewMouseDown += (_, e) => panel.Card.Pressed(e);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && panel.Card.About is not null)
+            {
+                panel.CloseSettings();
+                e.Handled = true;
+            }
+        };
     }
 }

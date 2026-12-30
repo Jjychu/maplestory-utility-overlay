@@ -45,6 +45,7 @@ internal sealed partial class SavedFightsWindow : Window
     private readonly Grid _root = new() { Focusable = true, FocusVisualStyle = null };
     private readonly ContentControl _side = new() { Focusable = false };
     private readonly TextBlock _count = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private FrameworkElement? _temporary; // says that the picked fight is
     private DateTime? _day;
     private int _round;
 
@@ -189,10 +190,10 @@ internal sealed partial class SavedFightsWindow : Window
         {
             return;
         }
-        if (line.Started.Date != _day)
+        if (line.Made.Date != _day)
         {
-            _day = line.Started.Date;
-            var day = Muted(FightList.Day(line.Started.Date, DateTime.Today));
+            _day = line.Made.Date;
+            var day = Muted(FightList.Day(line.Made.Date, DateTime.Today));
             day.Margin = new Thickness(6, _rows.Children.Count == 0 ? 0 : 12, 0, 4);
             _rows.Children.Add(day);
         }
@@ -221,16 +222,25 @@ internal sealed partial class SavedFightsWindow : Window
     {
         var (line, small) = _read[name];
         var row = _shown[name];
-        var time = line!.Started.ToString("HH:mm", CultureInfo.InvariantCulture);
+        var time = line!.Made.ToString("HH:mm", CultureInfo.InvariantCulture);
         var details = $"{line.Length}, {(line.Damage == "not read" ? "damage not read" : line.Damage)}";
-        var last = Muted(string.Join("  •  ", new[] { line.BossHp, _place is null ? line.Group : null, line.Character, line.Boss }.Where(t => !string.IsNullOrEmpty(t))));
+        var last = Muted(string.Join("  •  ", new[] { line.VideoDate, line.BossHp, _place is null ? line.Group : null, line.Character, line.Boss }.Where(t => !string.IsNullOrEmpty(t))));
+        var second = Muted(details);
+        if (line.Temporary)
+        {
+            var temporary = new System.Windows.Documents.Run("Temporary");
+            temporary.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Warn");
+            second.Text = "";
+            second.Inlines.AddRange(new System.Windows.Documents.Inline[] { temporary, new System.Windows.Documents.Run("  •  " + details) });
+            details = "temporary, " + details;
+        }
         var words = new StackPanel
         {
             Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 new TextBlock { Text = $"{time}  {line.Kind}", FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = line.Title },
-                Muted(details), last,
+                second, last,
             },
         };
         var picture = Frame(small, SmallWidth, SmallHeight, "No picture");
@@ -305,7 +315,19 @@ internal sealed partial class SavedFightsWindow : Window
 
         var picture = new Border { Margin = new Thickness(0, 0, 0, 12), Child = Frame(large, 0, 0, fight.Kind == FightKind.Boss ? "No picture was kept of this fight" : "Pictures are taken of boss fights only") };
         var side = new Grid { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, RowDefinitions = { new(), new() { Height = GridLength.Auto } } };
-        var words = new StackPanel { Children = { naming, noting, about, buttons } };
+        var words = new StackPanel { Children = { naming, noting, about } };
+        _temporary = null;
+        if (fight.Temporary)
+        {
+            var why = Muted("Temporary: a newer boss fight will replace it. Keep it, name it or add anything to it, and it stays.");
+            (why.TextWrapping, why.Margin) = (TextWrapping.Wrap, new Thickness(0, 0, 0, 6));
+            why.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
+            var keep = Primary("Keep fight", () => KeepFights([name]));
+            keep.HorizontalAlignment = HorizontalAlignment.Left;
+            _temporary = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Children = { why, keep } };
+            words.Children.Add(_temporary);
+        }
+        words.Children.Add(buttons);
         if (fight.Kind == FightKind.Boss)
         {
             var bossLabel = new TextBlock { Text = "Boss", VerticalAlignment = VerticalAlignment.Center, Width = notesLabel.Width };
@@ -413,6 +435,10 @@ internal sealed partial class SavedFightsWindow : Window
     private void Reread(string name)
     {
         Read(name);
+        if (_picked.Count == 1 && Picked == name && _temporary is not null && _read[name].Line is { Temporary: false })
+        {
+            _temporary.Visibility = Visibility.Collapsed; // a name or a note was enough
+        }
         if (_shown.ContainsKey(name) && _read[name].Line is not null)
         {
             Fill(name);

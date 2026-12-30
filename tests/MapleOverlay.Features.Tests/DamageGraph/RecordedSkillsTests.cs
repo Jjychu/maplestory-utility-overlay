@@ -36,6 +36,52 @@ public class RecordedSkillsTests
     }
 
     [Fact]
+    public void The_bursts_and_origin_are_picked_here_and_left_to_the_skill_notifier_where_it_has_them()
+    {
+        _module.SetBurstSlot(RecordedSkill.BurstId, A, null);
+        _module.SetBurstSlot(RecordedSkill.MiniBurstId, B, null);
+        _module.SetBurstSlot(RecordedSkill.OriginId, C, null);
+        Assert.Equal([("damage-graph-burst", A, true), ("damage-graph-mini-burst", B, true), ("damage-graph-origin", C, false)],
+            _module.QuickslotWatches.Select(w => (w.SkillId, w.Slot!.Value, w.NoFlash)));
+        Assert.All(_module.QuickslotWatches, w => Assert.True(w.RecordOnly));
+
+        // Under the ids the graph knows them by, and told apart by the number on the burst's slot.
+        var fight = Fight(at => new SkillUsed("damage-graph-origin", at), at => new SkillUsed("damage-graph-burst", at), at => new CooldownRead("damage-graph-burst", TimeSpan.FromSeconds(109), at));
+        Assert.Equal(["damage-graph-origin", "skill-notifier-burst"], fight.Marks.Select(m => m.Id));
+
+        _context.Others = [new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-burst", "Burst", C)])];
+        Assert.Equal(["damage-graph-mini-burst", "damage-graph-origin"], _module.QuickslotWatches.Select(w => w.SkillId));
+        _context.Others = [new WatchedFeature("Skill Notifier", false, [new WatchedItem("skill-notifier-burst", "Burst", C)])];
+        Assert.Equal(3, NewModule().QuickslotWatches.Count); // it is saved
+        _module.ClearBurstSlot(RecordedSkill.BurstId);
+        Assert.Equal(2, NewModule().QuickslotWatches.Count);
+    }
+
+    [Fact]
+    public void What_another_feature_has_on_can_be_left_out_of_fights()
+    {
+        var janus = new WatchedItem("summon-janus", "Janus", A, IsBuff: true);
+        var orbit = new WatchedItem("skill-notifier-1", "Orbit", B);
+        _context.Others = [new WatchedFeature("Summon Notifier", true, [janus]), new WatchedFeature("Skill Notifier", true, [orbit])];
+        SavedFight Played() => Fight(at => new SkillUsed(janus.Id, at), at => new BuffAppeared(janus.Id, at), at => new SkillUsed(orbit.Id, at));
+        Assert.Equal([janus.Id, janus.Id, orbit.Id], Played().Marks.Select(m => m.Id));
+
+        _module.LeaveOut(janus.Id);
+        Assert.Equal([orbit.Id], Played().Marks.Select(m => m.Id));
+        Assert.Equal(["summon-janus"], NewModule().LeftOut); // it is saved
+        var row = OtherRecording.Find(_module.OtherFeatures, [], [], _module.LeftOut)[0];
+        Assert.Equal((OtherRecording.Off.LeftOut, true), (row.Why!.Value, row.CanRecord));
+
+        _module.LeaveOut(orbit.Id);
+        _module.AddSkill(B, null); // its slot is free for one of the graph's own
+        Assert.Equal([_module.Skills[0].Id], Fight(at => new SkillUsed(orbit.Id, at), at => new SkillUsed(_module.Skills[0].Id, at)).Marks.Select(m => m.Id));
+
+        Assert.True(_module.Record(janus));
+        Assert.Empty(_module.Buffs); // recorded as before, not a second time
+        Assert.Equal([janus.Id, janus.Id], Played().Marks.Select(m => m.Id));
+    }
+
+    [Fact]
     public void A_fight_says_whose_it_is_by_the_apps_own_id()
     {
         Assert.Null(Fight().Character);
@@ -326,7 +372,7 @@ public class RecordedSkillsTests
 
         Assert.Equal(
             [("On", null, false), ("Its other look", OtherRecording.Off.SlotRecorded, false), ("Off", OtherRecording.Off.SwitchedOff, true),
-                ("No slot", OtherRecording.Off.SwitchedOff, false), ("Burst", OtherRecording.Off.Bursts, false), ("Fountain", (OtherRecording.Off?)OtherRecording.Off.SwitchedOff, true)],
+                ("No slot", OtherRecording.Off.SwitchedOff, false), ("Fountain", (OtherRecording.Off?)OtherRecording.Off.SwitchedOff, true)],
             list.Select(o => (o.Item.Name, o.Why, o.CanRecord)));
     }
 

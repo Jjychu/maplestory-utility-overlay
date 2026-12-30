@@ -27,6 +27,14 @@ public sealed class RecordedSkill
     /// <summary>Every id starts with this. Ids are in saved fights: never change it.</summary>
     public const string IdPrefix = "damage-graph-";
 
+    /// <summary>
+    /// The slots picked here for the bursts, Origin and Ascent. The bursts have ids of their own, so that no other feature takes
+    /// their events for those of a button it watches; a fight has them under the usual ids (<see cref="IdInFight"/>).
+    /// </summary>
+    public const string BurstId = IdPrefix + "burst", MiniBurstId = IdPrefix + "mini-burst", OriginId = IdPrefix + "origin", AscentId = IdPrefix + "ascent";
+
+    public static string IdInFight(string id) => id switch { BurstId => BurstCooldowns.BurstId, MiniBurstId => BurstCooldowns.MiniBurstId, _ => id };
+
     public string Id { get; set; } = "";
 
     public string Name { get; set; } = "";
@@ -67,6 +75,12 @@ public sealed class RecordedSkillsSettings
 
     public List<RecordedBuff> Buffs { get; set; } = [];
 
+    /// <summary>The slots of the burst, the mini burst, Origin and Ascent, as far as they were picked.</summary>
+    public List<RecordedSkill> Bursts { get; set; } = [];
+
+    /// <summary>The ids of what other features have on and the player doesn't want in fights.</summary>
+    public HashSet<string> LeftOut { get; set; } = [];
+
     /// <summary>Whatever else is in the section, kept as it is when this is saved.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Others { get; set; }
@@ -100,6 +114,11 @@ internal sealed class UseSources(
     {
         var ownSkill = own().FirstOrDefault(s => s.Id == skillId);
         var on = others().Where(f => f.IsOn).ToList();
+        // Watched all the same if it is only left out of fights. A burst that is off there can have its slot picked here.
+        if (ownSkill is null && !IsBurstButton(skillId) && on.SelectMany(f => f.Items).FirstOrDefault(i => i.Id == skillId) is { IsOn: false })
+        {
+            return false;
+        }
         var slot = ownSkill is not null ? ownSkill.Slot : on.SelectMany(f => f.Items).FirstOrDefault(i => i.Id == skillId)?.Slot;
         if (slot is null)
         {
@@ -116,6 +135,8 @@ internal sealed class UseSources(
         var first = on.FirstOrDefault(f => f.Items.Any(i => i.Slot == slot));
         return first is null || first.Items.Any(i => i.Id == skillId);
     }
+
+    private static bool IsBurstButton(string id) => id is BurstCooldowns.BurstId or BurstCooldowns.MiniBurstId;
 
     /// <summary>
     /// Whether a buff is recorded: one that is switched on where it is set up, or in the module's own list. Any other icon may

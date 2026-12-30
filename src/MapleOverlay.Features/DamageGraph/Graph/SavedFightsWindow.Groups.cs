@@ -209,11 +209,24 @@ internal sealed partial class SavedFightsWindow
                 ? [Menus.Item("Open graph", () => _openGraphs(names, GraphPlace.OwnWindows))]
                 : new Control[] { Menus.Item("Open in one window", () => _openGraphs(names, GraphPlace.OneWindow)), Menus.Item("Open in own windows", () => _openGraphs(names, GraphPlace.OwnWindows)) },
             Menus.Item("Add to open graph", () => _openGraphs(names, GraphPlace.OpenWindow)),
+            .. names.Exists(n => _read.GetValueOrDefault(n).Line is { Temporary: true }) ? [Menus.Item(names.Count == 1 ? "Keep fight" : "Keep fights", () => KeepFights(names))] : Array.Empty<Control>(),
             .. names.Count == 1 && _store.Load(name) is { } fight ? Recording.Menu(name, fight) : [],
             new Separator(), group, new Separator(),
             Menus.Item(names.Count == 1 ? "Delete picture" : "Delete pictures", () => DeletePictures(names)),
             Menus.Item(names.Count == 1 ? "Delete fight" : "Delete fights", () => DeleteFights(names)),
         ];
+    }
+
+    /// <summary>Keeps temporary fights for good.</summary>
+    internal void KeepFights(IReadOnlyList<string> names)
+    {
+        foreach (var name in names.Where(n => _read.GetValueOrDefault(n).Line is { Temporary: true }).ToList())
+        {
+            if (!Edit(name, "keep the fight", () => _store.Keep(name)))
+            {
+                return;
+            }
+        }
     }
 
     internal IReadOnlyList<Control> GroupMenu(IReadOnlyList<string> names)

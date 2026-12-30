@@ -151,6 +151,50 @@ public class FightRecorderTests
         Assert.Equal([(10, 4000), (11, 4700)], Damage(fight));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_analysis_started_before_the_first_hit_begins_the_boss_fight(bool bosses)
+    {
+        var started = new List<FightKind>();
+        var recorder = new FightRecorder(_clock, _saved.Add, started: started.Add, recordsBosses: () => bosses);
+        void Read(double at, long total, double duration) => recorder.On(new BattleAnalysisRead(total, S(duration), S(at)));
+        Read(9, 0, 0);
+        for (var t = 10; t <= 30; t++)
+        {
+            Read(t, 0, t - 9);
+        }
+        Assert.Equal([FightKind.Run], started); // at 10, long before the first hit
+        Read(31, 500, 22);
+        recorder.On(new BossHpRead(100, S(31.2))); // read before the bar counts as there
+        recorder.On(new BossFightStarted(S(31.5)));
+        Read(50, 9000, 41);
+        recorder.On(new BossHpRead(5, S(51)));
+        recorder.On(new BossFightEnded(S(66)));
+
+        Assert.Equal([FightKind.Run], started); // and not told twice
+        var fight = Assert.Single(_saved);
+        Assert.Equal((FightKind.Boss, 42d, bosses), (fight.Kind, fight.Seconds, fight.Temporary));
+        Assert.Equal((0, 0), Damage(fight).First());
+        Assert.Equal((41, 9000), Damage(fight).Last());
+        Assert.Equal(2, fight.BossHp.Count);
+    }
+
+    [Fact]
+    public void An_analysis_found_seconds_after_it_was_started_is_recorded_from_its_start()
+    {
+        _recorder.On(new SkillUsed("a", S(7)));
+        Ba(10, 700, 5);
+        Ba(10.7, 700, 5);
+        Runs(11, 40, 800, 6);
+        _recorder.Stop();
+
+        var run = Assert.Single(_saved);
+        Assert.Equal((5, 700), Damage(run).First(), (a, b) => Math.Abs(a.Item1 - b.Item1) <= 1 && a.Item2 == b.Item2);
+        Assert.Equal(3700, run.Damage[^1].Damage);
+        Assert.Single(run.Marks);
+    }
+
     [Fact]
     public void A_boss_noticed_late_keeps_the_damage_done_before_its_bar_was_seen()
     {
@@ -543,6 +587,45 @@ public class FightRecorderTests
             Number(73.4, Burst, 52);
         }));
 
+    [Theory]
+    [InlineData(18, 8)]
+    [InlineData(40, 30)]
+    public void A_burst_pressed_again_after_a_mini_burst_is_told_by_its_number_going_up(double again, double expected) =>
+        Assert.Equal([(5, Mini), (expected, Burst)], MarksOf(() =>
+        {
+            Number(14, Burst, 3); // pressed 2 s too early
+            Used(15, Mini);
+            for (var at = 15.5; at < again; at++)
+            {
+                Number(at, Burst, 54 - Math.Floor(at - 15));
+            }
+            Number(again, Burst, 109);
+            Number(again + 1, Burst, 108);
+        }));
+
+    [Fact]
+    public void Pressed_again_at_once_it_is_one_burst() =>
+        Assert.Equal([(6.2, Burst)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Used(15, Mini);
+            Number(15.3, Burst, 54);
+            Number(16.2, Burst, 109);
+            Number(17.2, Burst, 108);
+        }));
+
+    [Fact]
+    public void A_number_misread_once_or_seen_again_after_a_while_is_no_burst() =>
+        Assert.Equal([(5, Mini)], MarksOf(() =>
+        {
+            Used(15, Mini);
+            Number(15.3, Burst, 54);
+            Number(16.3, Burst, 109);
+            Number(17.3, Burst, 52);
+            Number(40, Burst, 100);
+            Number(41, Burst, 99);
+        }));
+
     [Fact]
     public void A_burst_just_before_a_run_is_seen_starts_is_judged_too()
     {
@@ -764,7 +847,7 @@ public class FightRecorderTests
         Assert.True(_recorder.IsByHand);
         Runs(6, 40, 600, 6);
         Ba(100, 4000, 40); // standing still ends a run, but not this
-        Assert.True(_recorder.StopByHand(S(110)));
+        Assert.Equal(StopResult.Saved, _recorder.StopByHand(S(110)));
         Runs(111, 140, 4000, 41);
         _recorder.Stop();
 
@@ -785,7 +868,7 @@ public class FightRecorderTests
         Hp(20, 1);
         BossEnds(35);
         Assert.Empty(_saved);
-        Assert.True(_recorder.StopByHand(S(50)));
+        Assert.Equal(StopResult.Saved, _recorder.StopByHand(S(50)));
 
         var fight = Assert.Single(_saved);
         Assert.Equal((FightKind.Boss, 50d, 2), (fight.Kind, fight.Seconds, fight.BossHp.Count));
@@ -801,14 +884,62 @@ public class FightRecorderTests
         BossEnds(45);
 
         Assert.Equal(20, Assert.Single(_saved).Seconds);
-        Assert.False(_recorder.StopByHand(S(50)));
+        Assert.Equal(StopResult.NothingRead, _recorder.StopByHand(S(50)));
+    }
+
+    [Fact]
+    public void A_boss_fight_the_player_stops_does_not_begin_again_until_the_next_boss()
+    {
+        BossStarts(10);
+        Hp(11, 99);
+        Hp(30, 50);
+        Assert.Equal(StopResult.Saved, _recorder.StopByHand(S(31)));
+        Hp(32, 49);
+        BossStarts(40); // another phase of the same boss
+        Runs(41, 60);
+        Hp(61, 10);
+        BossEnds(76);
+        Runs(77, 100, 4000, 40); // the same analysis goes on
+        Assert.Equal(21, Assert.Single(_saved).Seconds);
+
+        BossStarts(200);
+        Hp(201, 99);
+        Hp(230, 1);
+        BossEnds(245);
+        Assert.Equal(2, _saved.Count);
+    }
+
+    [Fact]
+    public void Stopped_after_the_boss_died_the_fight_ends_with_the_boss()
+    {
+        BossStarts(10);
+        Hp(11, 99);
+        Hp(30, 1);
+        Assert.Equal(StopResult.Saved, _recorder.StopByHand(S(40)));
+        BossEnds(45);
+
+        Assert.Equal(20, Assert.Single(_saved).Seconds);
+    }
+
+    [Fact]
+    public void A_run_the_player_stops_does_not_begin_again_until_the_analysis_is_reset()
+    {
+        Runs(1, 21);
+        Assert.Equal(StopResult.Saved, _recorder.StopByHand(S(21.5)));
+        Runs(22, 50, 2200, 22);
+        Assert.Single(_saved);
+
+        Ba(60, 0, 0);
+        Runs(61, 65, 100, 1);
+        Assert.Equal(StopResult.TooShort, _recorder.StopByHand(S(65)));
+        Assert.Single(_saved);
     }
 
     [Fact]
     public void By_hand_with_nothing_read_saves_nothing_and_an_old_total_is_not_counted()
     {
         _recorder.StartByHand(S(0));
-        Assert.False(_recorder.StopByHand(S(30)));
+        Assert.Equal(StopResult.NothingRead, _recorder.StopByHand(S(30)));
         Assert.Empty(_saved);
 
         Ba(40, 1000, 5);

@@ -280,19 +280,18 @@ public class RedesignedQuickMenuTests
         Assert.Equal(
             ["Main", "Detection", "Fatal Tracker", "Skill Notifier", "Summon Notifier", "Boss Bind", "Charge Tracker", "Damage Graph", "Edit layout", "Open MapleOverlay", "Calibrate"],
             entries.Select(e => e.Text));
-        Assert.Equal([true, true, true, true, true, true, true], entries.Where(e => e.Group == QuickMenuContents.Toggles).Select(e => e.IsSwitch));
+        Assert.Equal(7, entries.Count(e => e.IsSwitch));
         Assert.False(entries.Single(e => e.Text == "Edit layout").IsSwitch);
         Assert.All(entries.Where(e => e.IsSwitch), e => Assert.True(e.KeepsOpen)); // toggling leaves the menu up
         Assert.False(entries[0].KeepsOpen);
     }
 
     [Fact]
-    public void Calibrate_comes_first_and_in_amber_only_when_needed_and_the_screenshot_only_with_the_debug_view()
+    public void Calibrate_is_in_amber_only_when_needed_and_the_screenshot_only_with_the_debug_view()
     {
         var entries = Build(calibrate: () => { }, screenshot: () => { }, close: false);
 
-        Assert.True(entries[0].IsWarning);
-        Assert.Equal("Calibrate (needed)", entries[0].Text);
+        Assert.Equal("Calibrate (needed)", Assert.Single(entries, e => e.IsWarning).Text);
         Assert.Equal("Save debug screenshot", entries[^1].Text);
         Assert.True(entries.Single(e => e.Text == "Main").KeepsOpen);
         Assert.DoesNotContain(entries, e => e.Text == "Calibrate");

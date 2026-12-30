@@ -43,6 +43,7 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Button _setups = new() { Content = "Setups", ToolTip = "Save how the graph looks now, or use a look you saved", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _statsButton = new() { Content = "Stats", ToolTip = "The fight in numbers: bursts, skills, buffs and binds", Margin = new Thickness(6, 0, 0, 0) };
     private readonly CheckBox _selectButton = new() { Content = "Select section", ToolTip = "Then drag over the chart to see the stats of that section alone. Dragging with the right mouse button does the same. Esc shows the whole fight again", Margin = new Thickness(0, 0, 6, 4) };
+    private readonly Button _keep = new() { Content = "Keep fight", Margin = new Thickness(6, 0, 0, 0), ToolTip = "This fight is temporary: newer ones replace it. Keep it for good" };
     private readonly Button _recordingButton = new() { Content = "Recording", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Func<string, string?> _characterName;
     private readonly Action<string> _edited;
@@ -111,6 +112,14 @@ internal sealed partial class FightGraphPane : UserControl
         _setups.Click += (_, _) => Menus.Open(_setups, SetupMenu());
         _statsButton.Click += (_, _) => ShowStats(!IsStatsOpen);
         _statsPanel = MakeStats();
+        _keep.SetResourceReference(StyleProperty, "Primary");
+        _keep.Click += (_, _) =>
+        {
+            if (FightName is { } name && Keep(name, "keep the fight", () => _browser.Store.Keep(name)))
+            {
+                Reread(name);
+            }
+        };
         _recordingButton.Click += (_, _) => RecordingClicked();
         Recording = new LinkedRecording(this, _browser.Store, Keep);
         Recording.At += at => View.Playing = at;
@@ -135,7 +144,7 @@ internal sealed partial class FightGraphPane : UserControl
     public string? FightName => _browser.Name;
 
     /// <summary>The fight in a few words, for the window's title.</summary>
-    public string Caption => _browser.Current is { } fight ? $"{FightLine.Of(fight).Kind}, {fight.StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)}" : "";
+    public string Caption => _browser.Current is { } fight ? $"{FightLine.Of(fight).Kind}, {fight.Made.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)}" : "";
 
     /// <summary>Another fight was picked to be open too: its name, and whether in this window.</summary>
     public event Action<string, bool>? Another;
@@ -200,11 +209,6 @@ internal sealed partial class FightGraphPane : UserControl
             PickSection(null);
             return true;
         }
-        if (_part is not null)
-        {
-            PickPart(null);
-            return true;
-        }
         return false;
     }
 
@@ -252,9 +256,10 @@ internal sealed partial class FightGraphPane : UserControl
             return;
         }
         (_graph, _shownName) = (new FightGraph(fight, _options.Bursts.GetValueOrDefault(fight.Character ?? _character)), _browser.Name);
+        _graph.Define(Rules); // the bursts' icons may be set up without being in this fight
         ShowTitle(fight);
         Recording.Close(); // of the fight before
-        (View.Sections, _sections, _part) = ([], [], null);
+        (View.Sections, _sections) = ([], []);
         if (_options.GiveColors(_graph.SkillIds))
         {
             _save(_options);
@@ -277,6 +282,7 @@ internal sealed partial class FightGraphPane : UserControl
         var who = CharacterOf(fight) is { } name ? $", on {name}" : "";
         _title.Text = fight.Describe() + who + "  ▾";
         _title.ToolTip = fight.Describe() + who + (fight.Notes is { Length: > 0 } notes ? "\n\n" + notes : ""); // whole also where there is no room for it
+        _keep.Visibility = fight.Temporary ? Visibility.Visible : Visibility.Collapsed;
         _recordingButton.ToolTip = fight.Recording is null ? "Link a video of this fight, to watch any moment of the graph" : "Watch this fight. Double-click the chart to go to a moment";
     }
 
@@ -498,7 +504,7 @@ internal sealed partial class FightGraphPane : UserControl
 
     private void Redraw()
     {
-        var before = _part is null && _sections.Count == 0 ? [] : FightStats.PartsOf(_graph!);
+        var before = _sections.Count == 0 ? [] : FightStats.PartsOf(_graph!);
         if (_graph!.Define(Rules))
         {
             _stats = null;
@@ -553,13 +559,13 @@ internal sealed partial class FightGraphPane : UserControl
     private UIElement Build()
     {
         var head = new DockPanel();
-        foreach (var button in new[] { _close, _own, _add, _showButton, _setups, _recordingButton, _statsButton })
+        foreach (var button in new[] { _close, _own, _add, _showButton, _setups, _recordingButton, _statsButton, _keep })
         {
             DockPanel.SetDock(button, Dock.Right);
         }
         _pick.Content = _title;
         _pick.SetResourceReference(StyleProperty, "Plain");
-        foreach (var part in new UIElement[] { _older, _newer, _close, _own, _add, _showButton, _setups, _recordingButton, _statsButton, _pick })
+        foreach (var part in new UIElement[] { _older, _newer, _close, _own, _add, _showButton, _setups, _recordingButton, _statsButton, _keep, _pick })
         {
             head.Children.Add(part);
         }

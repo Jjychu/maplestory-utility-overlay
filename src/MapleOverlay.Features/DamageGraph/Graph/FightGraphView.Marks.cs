@@ -3,14 +3,14 @@ using System.Windows.Media;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
-/// <summary>What the stats and the recording show on the graph: the part of the fight that is picked, and the moment the recording is at.</summary>
+/// <summary>What the stats and the recording show on the graph: the section of the fight that is looked at, and the moment the recording is at.</summary>
 internal sealed partial class FightGraphView
 {
     private readonly DrawingVisual _marks = new();
-    private Span? _marked;
     private double? _playing;
     private Span? _selecting;
     private IReadOnlyList<Span> _sections = [];
+    private IReadOnlyList<Span>? _counted;
 
     /// <summary>A section was dragged over, or a drag for one went nowhere (null).</summary>
     public event Action<Span?>? SectionPicked;
@@ -24,8 +24,19 @@ internal sealed partial class FightGraphView
         get => _sections;
         set
         {
-            _sections = value;
+            (_sections, _counted) = (value, null);
             BringIntoView(value.Count > 0 ? new Span(value[0].From, value[^1].To) : null);
+            DrawMarks();
+        }
+    }
+
+    /// <summary>What the stats count, if that is less than all of <see cref="Sections"/>, or none of it: the rest is dimmed too. Null for all.</summary>
+    public IReadOnlyList<Span>? Counted
+    {
+        get => _counted;
+        set
+        {
+            _counted = value;
             DrawMarks();
         }
     }
@@ -54,18 +65,6 @@ internal sealed partial class FightGraphView
 
     /// <summary>A moment of the chart was double-clicked.</summary>
     public event Action<double>? Picked;
-
-    /// <summary>The stretch that is marked, or null: the chart beside it is dimmed. It is brought into view.</summary>
-    public Span? Marked
-    {
-        get => _marked;
-        set
-        {
-            _marked = value;
-            BringIntoView(value);
-            DrawMarks();
-        }
-    }
 
     private void BringIntoView(Span? stretch)
     {
@@ -108,8 +107,8 @@ internal sealed partial class FightGraphView
             return;
         }
         var accent = Resource("Theme.Accent", Brushes.Orange);
-        IReadOnlyList<Span> alone = _selecting is { } dragged ? [dragged] : _sections.Count > 0 ? _sections : _marked is { } marked ? [marked] : [];
-        if (alone.Count > 0)
+        IReadOnlyList<Span> alone = _selecting is { } dragged ? [dragged] : _counted ?? _sections;
+        if (alone.Count > 0 || (_selecting is null && _counted is not null))
         {
             var dim = Resource("Theme.Bg", Brushes.Black).Clone();
             dim.Opacity = 0.6;
@@ -120,18 +119,18 @@ internal sealed partial class FightGraphView
                 var (from, to) = (Math.Clamp(XOf(section.From), Left, Left + PlotWidth), Math.Clamp(XOf(section.To), Left, Left + PlotWidth));
                 dc.DrawRectangle(dim, null, new Rect(dimmed, Top, Math.Max(0, from - dimmed), height));
                 dimmed = Math.Max(dimmed, to);
-                foreach (var edge in _selecting is null && _sections.Count == 0 ? [] : new[] { from, to })
-                {
-                    dc.DrawLine(new Pen(accent, 1.5), new Point(edge, Top), new Point(edge, _frame.TimeTop));
-                }
             }
             dc.DrawRectangle(dim, null, new Rect(dimmed, Top, Left + PlotWidth - dimmed, height));
+            foreach (var section in _selecting is { } now ? [now] : _sections)
+            {
+                foreach (var end in new[] { section.From, section.To })
+                {
+                    var edge = Math.Clamp(XOf(end), Left, Left + PlotWidth);
+                    dc.DrawLine(new Pen(GraphColors.For(_options, Ink).Section, 2), new Point(edge, Top), new Point(edge, _frame.TimeTop));
+                }
+            }
         }
-        if (_marked is { } time && Visible(time) is { } x)
-        {
-            dc.DrawRectangle(null, new Pen(accent, 1.5), new Rect(x.From, Top, x.Seconds, _frame.TimeTop - Top));
-        }
-        if (_playing is { } now && graph.IsShown(now) && XOf(now) is var at && at >= Left && at <= Left + PlotWidth)
+        if (_playing is { } playing && graph.IsShown(playing) && XOf(playing) is var at && at >= Left && at <= Left + PlotWidth)
         {
             dc.DrawLine(new Pen(accent, 2), new Point(at, Top), new Point(at, _frame.Bottom));
             dc.DrawGeometry(accent, null, Geometry.Parse(FormattableString.Invariant($"M{at - 5},{Top - 6} H{at + 5} L{at},{Top + 2} Z")));

@@ -16,6 +16,36 @@ public sealed partial class DamageGraphModule
 
     public IReadOnlyList<RecordedBuff> Buffs => _own.Buffs;
 
+    /// <summary>The slots picked for the burst, the mini burst, Origin and Ascent.</summary>
+    internal IReadOnlyList<RecordedSkill> Bursts => _own.Bursts;
+
+    /// <summary>Everything of the module's own that is recorded. A burst the Skill Notifier watches is left to it.</summary>
+    public IReadOnlyList<RecordedSkill> AllSkills =>
+        [.. Skills, .. Bursts.Where(b => b.Slot is not null && !(RecordedSkill.IdInFight(b.Id) is var id && id != b.Id && _uses.OnElsewhere(id) is not null))];
+
+    /// <summary>Picks the slot of the burst, the mini burst, Origin or Ascent.</summary>
+    public void SetBurstSlot(string id, QuickslotSlot slot, TemplateImageData? picture)
+    {
+        _own.Bursts.RemoveAll(b => b.Id == id);
+        _own.Bursts.Add(new RecordedSkill { Id = id, Name = NameOfBurst(id), Slot = slot, Picture = RecordedPicture.From(picture) });
+        Changed();
+    }
+
+    public void ClearBurstSlot(string id)
+    {
+        if (_own.Bursts.RemoveAll(b => b.Id == id) > 0)
+        {
+            Changed();
+        }
+    }
+
+    internal static string NameOfBurst(string id) => id switch { RecordedSkill.BurstId => "Burst", RecordedSkill.MiniBurstId => "Mini burst", RecordedSkill.OriginId => "Origin", _ => "Ascent" };
+
+    // Whether the player has given the app the icon of this burst's buff.
+    private bool HasBurstIcon(Graph.BurstKind kind) => OtherFeatures.SelectMany(f => f.Items).Any(i => i.IsBuff
+        && Common.BurstCooldowns.IsBuff(i.Id, kind == Graph.BurstKind.Burst ? Common.BurstCooldowns.BurstBuff : Common.BurstCooldowns.MiniBurstBuff)
+        && (i.Picture ?? _context?.TemplateImages.Get(i.Id)) is not null);
+
     public IReadOnlyList<string> RecordedBuffIds => [.. Buffs.Select(b => b.Id)];
 
     public bool OwnsBuffIcon(string iconId) => iconId.StartsWith(RecordedBuff.IdPrefix, StringComparison.Ordinal);
@@ -23,10 +53,25 @@ public sealed partial class DamageGraphModule
     /// <summary>What the other features have set up, which is recorded too.</summary>
     internal IReadOnlyList<WatchedFeature> OtherFeatures => _context?.OtherFeatures ?? [];
 
+    /// <summary>The same as far as fights go: what the player leaves out of them counts as off.</summary>
+    public IReadOnlyList<WatchedFeature> FeaturesInFights => LeftOut.Count == 0 ? OtherFeatures
+        : [.. OtherFeatures.Select(f => f with { Items = [.. f.Items.Select(i => LeftOut.Contains(i.Id) ? i with { IsOn = false, Slot = null, OffSlot = i.Slot ?? i.OffSlot } : i)] })];
+
+    internal IReadOnlySet<string> LeftOut => _own.LeftOut;
+
+    /// <summary>Records something another feature has on no longer; that feature goes on as before.</summary>
+    public void LeaveOut(string id)
+    {
+        if (_own.LeftOut.Add(id))
+        {
+            Changed();
+        }
+    }
+
     /// <summary>The skills whose slot goes dark when used.</summary>
     public IReadOnlyList<QuickslotWatch> QuickslotWatches =>
-        [.. Skills.Where(s => s is { HasCharges: false, Slot: not null })
-            .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Picture?.ToImage(), RecordOnly: true))];
+        [.. AllSkills.Where(s => s is { HasCharges: false, Slot: not null })
+            .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Picture?.ToImage(), NoFlash: s.Id is RecordedSkill.BurstId or RecordedSkill.MiniBurstId, RecordOnly: true))];
 
     /// <summary>The skills whose count goes down when used.</summary>
     public IReadOnlyList<ChargeWatch> ChargeWatches =>
@@ -73,12 +118,20 @@ public sealed partial class DamageGraphModule
     }
 
     /// <summary>
-    /// Records what is switched off in another feature: a skill by its slot, a buff by the icon it has there. False if it
+    /// Records what was left out, or is switched off in another feature: a skill by its slot, a buff by the icon it has there. False if it
     /// can't be or the list is full.
     /// </summary>
     public bool Record(WatchedItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
+        if (_own.LeftOut.Remove(item.Id))
+        {
+            Changed();
+            if (OtherFeatures.Any(f => f.IsOn && f.Items.Any(i => i.Id == item.Id && i.IsOn)))
+            {
+                return true;
+            }
+        }
         if (!item.IsBuff)
         {
             return (item.Slot ?? item.OffSlot) is { } slot && AddSkill(slot, item.Picture, item.Name) is not null;
@@ -182,6 +235,8 @@ public sealed partial class DamageGraphModule
         _characterId = _context!.Character?.Id;
         _own = OwnSection!.Get<RecordedSkillsSettings>();
         _own.Skills = [.. (_own.Skills ?? []).Where(s => s is { Id.Length: > 0 }).DistinctBy(s => s.Id)];
+        _own.Bursts = [.. (_own.Bursts ?? []).Where(b => b is { Id: RecordedSkill.BurstId or RecordedSkill.MiniBurstId or RecordedSkill.OriginId or RecordedSkill.AscentId }).DistinctBy(b => b.Id)];
+        _own.LeftOut ??= [];
         _own.Buffs = [.. (_own.Buffs ?? []).Where(b => b is { Id.Length: > 0 }).DistinctBy(b => b.Id)];
     }
 

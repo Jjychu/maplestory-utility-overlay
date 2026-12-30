@@ -112,6 +112,29 @@ public class BattleAnalysisDetectorTests
     }
 
     [Fact]
+    public void A_panel_that_comes_back_to_its_place_is_read_at_once()
+    {
+        var run = new Run().Frames(Panel(duration: "00:00:00", total: "0"), 1).Frames(Blank(), 20.3).Frames(Panel("0", "00:00:01"), 1);
+
+        Assert.InRange(run.Reads.First(r => r.Timestamp.TotalSeconds > 2).Timestamp.TotalSeconds, 21.3, 21.6);
+        // Between searches only its place is read.
+        Assert.All(run.Changes.Where(c => c.Regions is not null), c => Assert.Equal([new ClientRect(100, 62, 167, 31)], c.Regions!));
+    }
+
+    [Fact]
+    public void One_that_comes_back_elsewhere_is_searched_for_more_often_for_a_minute()
+    {
+        var run = new Run().Frames(Panel(), 1).Frames(Blank(), 90, 10);
+        var searches = run.Changes.Where(c => c.Regions is null).Select(c => c.At).ToList();
+        var gaps = searches.Zip(searches.Skip(1), (a, b) => (At: a, Gap: b - a)).ToList();
+        Assert.All(gaps.Where(g => g.At < 58), g => Assert.InRange(g.Gap, 1.9, 2.4));
+        Assert.All(gaps.Where(g => g.At > 62), g => Assert.InRange(g.Gap, 4.9, 5.4));
+
+        run = new Run().Frames(Panel(), 1).Frames(Blank(), 30).Frames(Panel(x: 20, y: 150), 3);
+        Assert.InRange(run.Reads.First(r => r.Timestamp.TotalSeconds > 2).Timestamp.TotalSeconds, 31, 33.2);
+    }
+
+    [Fact]
     public void A_label_gone_for_less_is_read_on_without_a_search()
     {
         var run = new Run().Frames(Panel(), 1).Frames(Blank(), 2.5).Frames(Panel(), 1).Frames(Blank(), 2.5).Frames(Panel(), 1);

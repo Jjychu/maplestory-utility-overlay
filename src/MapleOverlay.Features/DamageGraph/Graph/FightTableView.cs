@@ -26,7 +26,7 @@ internal sealed class FightTableView : Grid
         {
             AddRow(
                 [
-                    row.Kind switch { RowKind.Burst => GraphText.WithOrigin(GraphText.Name(row.Burst), graph.Origins.Contains(row.Time!.Value)), RowKind.Rest => "The rest", _ => "Whole fight" },
+                    row.Kind switch { RowKind.Burst => GraphText.WithOrigin(GraphText.Name(row.Burst), graph.Origins.Contains(row.Time!.Value)) + (graph.UnseenEnds.Contains(row.Time.Value) ? $" ({GraphText.EndNotSeen})" : ""), RowKind.Rest => "The rest", _ => "Whole fight" },
                     row.Time is { } time ? $"{GraphText.Time(graph.Clock(time.From))} – {GraphText.Time(graph.Clock(time.To))}" : "",
                     GraphText.Of(row.Damage, GraphText.Damage),
                     GraphText.Of(row.Share, s => GraphText.Percent(s * 100)),

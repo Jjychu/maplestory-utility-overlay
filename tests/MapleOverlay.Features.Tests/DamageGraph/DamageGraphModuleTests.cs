@@ -55,7 +55,7 @@ public class DamageGraphModuleTests
         Publish(new BossHpRead(50, _clock.Now), new BossFightStarted(_clock.Now), new BossHpRead(40, _clock.Now));
         Assert.Single(banner.Banners);
         _module.Stop();
-        Assert.Equal(["Recording this fight", "Fight saved: 0:20"], banner.Banners);
+        Assert.Equal(["Recording this fight", "Temporary fight saved: 0:20"], banner.Banners);
 
         (_module.BannerAtStart, _module.BannerWhenSaved) = (false, false);
         _module.Start();
@@ -87,14 +87,13 @@ public class DamageGraphModuleTests
     }
 
     [Fact]
-    public void Asks_for_the_readings_and_needs_no_calibration_and_has_no_widget()
+    public void Asks_for_the_readings_and_needs_no_calibration()
     {
         Assert.Equal("damage-graph", _module.Id);
         Assert.Equal("Damage Graph", _module.DisplayName);
         Assert.IsAssignableFrom<IFightReadingsWatcher>(_module);
         Assert.Empty(_module.CalibrationRequirements.Regions);
         Assert.Empty(_module.CalibrationRequirements.Icons);
-        Assert.Null(_module.CreateWidget());
     }
 
     [Fact]
@@ -316,6 +315,10 @@ public class DamageGraphModuleTests
 
         public List<int> Threads { get; } = [];
 
+        public List<int> Trimmed { get; } = [];
+
+        public void TrimTemporary(int most) => Trimmed.Add(most);
+
         public bool Fails { get; set; }
 
         public bool LoadFails { get; set; }
@@ -380,6 +383,243 @@ public class DamageGraphModuleTests
         public IAlertServices Alerts { get; } = new FakeAlertServices();
 
         public ITemplateImages TemplateImages { get; } = new FakeTemplateImages();
+    }
+
+    [Fact]
+    public void Boss_fights_are_temporary_when_recorded_by_themselves_and_not_by_hand_and_can_be_off()
+    {
+        _module.TemporaryToKeep = 3;
+        _module.Start();
+        BossFight();
+        _module.Stop();
+        Assert.True(Assert.Single(_store.Saved).Temporary);
+        Assert.Equal([3], _store.Trimmed);
+
+        _module.RecordBossFights = false;
+        _module.Start();
+        BossFight();
+        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        _module.ToggleRecording(); // in the middle of it
+        Assert.True(_module.IsRecordingByHand);
+        Assert.True(_module.PictureOfFight!.Wait(TimeSpan.FromSeconds(10)));
+        _clock.AdvanceSeconds(20);
+        Publish(new BossHpRead(50, _clock.Now), new BossFightEnded(_clock.Now));
+        _clock.AdvanceSeconds(5);
+        _module.ToggleRecording();
+        _module.Stop();
+
+        Assert.Equal(2, _store.Saved.Count);
+        Assert.Equal((FightKind.Boss, false), (_store.Saved[1].Kind, _store.Saved[1].Temporary));
+        Assert.NotNull(_store.Pictures[1]);
+        Assert.Equal([3], _store.Trimmed);
+        Assert.Equal(2, _camera.Taken); // none for the fight that wasn't recorded
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Battle_analysis_begins_a_recording_with_a_boss_or_without_unless_it_is_off(bool on)
+    {
+        (_module.RecordBossFights, _module.RecordAnalysis) = (false, on);
+        _module.Start();
+        var (total, duration) = (0, 0);
+        void Analysis(int seconds)
+        {
+            for (var i = 0; i < seconds; i++)
+            {
+                _clock.AdvanceSeconds(1);
+                Publish(new BattleAnalysisRead(total += 100, TimeSpan.FromSeconds(++duration), _clock.Now), new BossHpRead(80 - (duration * 0.1), _clock.Now));
+            }
+        }
+        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        _clock.AdvanceSeconds(30); // nothing is recorded until the analysis is started
+        Publish(new BattleAnalysisRead(0, TimeSpan.Zero, _clock.Now));
+        Analysis(20);
+        _module.PictureOfFight?.Wait(TimeSpan.FromSeconds(10));
+        Publish(new BossFightEnded(_clock.Now));
+        // The next boss, with the analysis still going.
+        _clock.AdvanceSeconds(60);
+        Publish(new BossFightStarted(_clock.Now));
+        Analysis(15);
+        Assert.Equal(on, _module.IsRecording);
+        if (!on)
+        {
+            _module.ToggleRecording();
+            Assert.True(_module.IsRecordingByHand);
+        }
+        Analysis(5);
+        if (!on)
+        {
+            _module.ToggleRecording();
+            Analysis(5); // stopped by the player: it doesn't begin again
+        }
+        Publish(new BossFightEnded(_clock.Now));
+
+        // A run without a boss.
+        _clock.AdvanceSeconds(60);
+        (total, duration) = (0, 0);
+        Publish(new BattleAnalysisRead(0, TimeSpan.Zero, _clock.Now));
+        for (var i = 1; i <= 20; i++)
+        {
+            _clock.AdvanceSeconds(1);
+            Publish(new BattleAnalysisRead(i * 100, TimeSpan.FromSeconds(i), _clock.Now));
+        }
+        _module.Stop();
+
+        Assert.All(_store.Saved, f => Assert.False(f.Temporary)); // only what a boss's bar begins is
+        Assert.Equal(on ? [FightKind.Boss, FightKind.Boss, FightKind.Run] : [FightKind.Boss], _store.Saved.Select(f => f.Kind));
+        if (on)
+        {
+            Assert.Equal((20, 2000), (_store.Saved[0].Seconds, _store.Saved[0].Damage[^1].Damage));
+            Assert.NotNull(_store.Pictures[0]);
+        }
+    }
+
+    [Fact]
+    public void A_red_label_shows_while_something_is_recorded_unless_it_is_off()
+    {
+        Exception? failed = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                _module.PictureAtStart = false;
+                var label = Assert.IsType<RecordingLabel>(_module.CreateWidget());
+                bool Shown() => label.Visibility == System.Windows.Visibility.Visible;
+                _module.Start();
+                Assert.Equal((false, false), (Shown(), _module.IsRecording));
+                Publish(new BossFightStarted(_clock.Now));
+                Assert.Equal((true, true), (Shown(), _module.IsRecording));
+                _module.ShowsLabel = false;
+                Assert.False(Shown());
+                _module.SetLayoutPreview(true); // it can be placed all the same
+                Assert.True(Shown());
+                _module.SetLayoutPreview(false);
+                _module.ShowsLabel = true;
+                Assert.True(Shown());
+                Publish(new BossFightEnded(_clock.Now));
+                Assert.False(Shown());
+                _module.ToggleRecording();
+                Assert.True(Shown());
+                _module.ToggleRecording();
+                Assert.False(Shown());
+                _module.ToggleRecording();
+                _module.Stop();
+                Assert.False(Shown());
+            }
+            catch (Exception ex)
+            {
+                failed = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failed);
+    }
+
+    [Fact]
+    public void A_recording_in_which_nothing_goes_on_is_told_again_and_again()
+    {
+        var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
+        const string Still = "Still recording. Stop it in the quick menu";
+        int Told() => banner.Banners.Count(b => b == Still);
+        void Wait(int seconds, Action? each = null)
+        {
+            for (var i = 0; i < seconds; i++)
+            {
+                _clock.AdvanceSeconds(1);
+                each?.Invoke();
+                _ticker.Tick();
+            }
+        }
+        var analysis = 5;
+        void Moves() => Publish(new BattleAnalysisRead(1000, TimeSpan.FromSeconds(++analysis), _clock.Now));
+        void Stands() => Publish(new BattleAnalysisRead(1000, TimeSpan.FromSeconds(analysis), _clock.Now));
+
+        _module.Start();
+        _module.ToggleRecording();
+        Wait(60, Moves);
+        Wait(60, () => { Stands(); Publish(new BossHpRead(40, _clock.Now)); });
+        Assert.Equal(0, Told());
+        Wait(29, Stands);
+        Assert.Equal(0, Told());
+        Wait(1, Stands);
+        Assert.Equal(1, Told());
+        Wait(59, Stands);
+        Assert.Equal(1, Told());
+        Wait(1, Stands);
+        Assert.Equal(2, Told());
+
+        Wait(5, Moves);
+        Wait(30, Stands);
+        Assert.Equal(3, Told());
+        _module.RemindAfterSeconds = 0;
+        Wait(200, Stands);
+        Assert.Equal(3, Told());
+        _module.Stop();
+    }
+
+    [Fact]
+    public void A_fight_that_began_by_itself_is_stopped_and_told_and_the_rest_can_be_recorded_by_hand()
+    {
+        var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
+        _module.ShortestSeconds = 15;
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        _clock.AdvanceSeconds(20);
+        Publish(new BossHpRead(90, _clock.Now));
+        _module.ToggleRecording();
+        Assert.False(_module.IsRecording);
+
+        _module.ToggleRecording();
+        Assert.True(_module.IsRecordingByHand);
+        _clock.AdvanceSeconds(5);
+        Publish(new BossHpRead(80, _clock.Now));
+        _module.ToggleRecording();
+        Publish(new BossFightEnded(_clock.Now), new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        Assert.True(_module.IsRecording); // the next one
+        _clock.AdvanceSeconds(10);
+        Publish(new BossHpRead(90, _clock.Now));
+        _module.ToggleRecording();
+        Assert.Equal("Recording not saved: shorter than 15 s", banner.Banners[^1]);
+        _module.Stop();
+
+        Assert.Equal([(20d, true), (5d, false)], _store.Saved.Select(f => (f.Seconds, f.Temporary)));
+    }
+
+    [Fact]
+    public void A_recording_too_short_to_save_is_told_when_it_ends_by_itself_unless_the_banner_is_off()
+    {
+        var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
+        int Told() => banner.Banners.Count(b => b == "Recording not saved: shorter than 60 s");
+        void Short()
+        {
+            Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+            _clock.AdvanceSeconds(20);
+            Publish(new BossHpRead(90, _clock.Now), new BossFightEnded(_clock.Now));
+        }
+        _module.ShortestSeconds = 60;
+        _module.Start();
+        Short();
+        Assert.Equal(1, Told());
+
+        // A run of Battle Analysis with no boss.
+        _clock.AdvanceSeconds(60);
+        for (var i = 0; i <= 5; i++)
+        {
+            _clock.AdvanceSeconds(1);
+            Publish(new BattleAnalysisRead(i * 100, TimeSpan.FromSeconds(i), _clock.Now));
+        }
+        _clock.AdvanceSeconds(20);
+        _ticker.Tick();
+        Assert.Equal(2, Told());
+
+        _module.BannerWhenSaved = false;
+        Short();
+        Assert.Equal(2, Told());
+        _module.Stop();
+        Assert.Empty(_store.Saved);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Tray;
+using MapleOverlay.Core;
 using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.Features.Summons;
 
@@ -24,7 +25,7 @@ internal sealed record QuickMenuEntry(
     /// <summary>A character's presets, one group per feature with two or more, shown to the left of its row.</summary>
     public IReadOnlyList<PresetGroup> Presets { get; init; } = [];
 
-    /// <summary>Drawn as a bordered button; consecutive ones sit side by side on one line.</summary>
+    /// <summary>Drawn as a bordered button, two to a line.</summary>
     public bool IsButton { get; init; }
 
     /// <summary>What the S key opens on this row (a feature's settings page); null for rows without one.</summary>
@@ -92,29 +93,36 @@ internal sealed record PresetGroup(string Title, IReadOnlyList<string> Names, in
         names.Count < 2 ? null : new(title, names, active, select);
 }
 
+/// <summary>The quick menu's top line: who is active, with which presets (only features with two or more), and whether the game is watched.</summary>
+internal sealed record QuickMenuHeader(string Name, string Presets, string State);
+
 /// <summary>The quick menu's contents, built fresh each time it opens. Kept free of WPF so it can be unit-tested.</summary>
 internal static class QuickMenuContents
 {
-    public const string Attention = "";
     public const string Characters = "Character";
-    public const string Toggles = "Toggle";
+
+    /// <summary>Detection's switch, in the header: it controls all the features.</summary>
+    public const string Watching = "Detection";
+    public const string Features = "Features";
     public const string Open = "Open";
     public const string DetectText = "Detect character";
     public const string RecordText = "Record damage";
     public const string StopRecordText = "Stop recording damage";
     public const string DetectionText = "Detection";
+    public const string CalibrateText = "Calibrate";
+    public const string CalibrateNeededText = "Calibrate (needed)";
 
     /// <summary>The key that detects the character from the game (1-9 pick a character, S opens settings).</summary>
     public const char DetectShortcut = 'D';
 
-    /// <summary>The key that starts and stops recording a fight by hand.</summary>
+    /// <summary>The key that starts a recording by hand, or stops the one going on.</summary>
     public const char RecordShortcut = 'R';
 
-    /// <param name="calibrate">Null unless calibration is needed (then shown in amber at the top instead of the plain "Calibrate").</param>
+    /// <param name="calibrate">Null unless calibration is needed (then the Calibrate button says so, in the warning colour).</param>
     /// <param name="saveScreenshot">Null unless the debug view is on.</param>
     /// <param name="presetsFor">A character's presets by id: one group per feature that has two or more.</param>
     /// <param name="order">The player's order of the features; null lists them as registered.</param>
-    /// <param name="record">Whether a fight is being recorded by hand, and what starts or stops it; null while the Damage Graph is off.</param>
+    /// <param name="record">Whether anything is being recorded, and what starts or stops it; null while the Damage Graph is off.</param>
     public static IReadOnlyList<QuickMenuEntry> Build(
         CharacterMenu characters, OverlayController overlay, PipelineMenu pipeline,
         Action editLayout, Action openCalibration, Action openApp,
@@ -123,10 +131,6 @@ internal static class QuickMenuContents
         ModuleOrder? order = null, (bool IsOn, Action Toggle)? record = null)
     {
         var entries = new List<QuickMenuEntry>();
-        if (calibrate is not null)
-        {
-            entries.Add(new QuickMenuEntry(Attention, "Calibrate (needed)", null, calibrate, ReturnsToGame: false) { IsWarning = true });
-        }
         entries.AddRange(characters.Characters.Select((c, i) => new QuickMenuEntry(
             Characters, c.Name, i < 9 ? (char)('1' + i) : null, () => characters.Select(c.Id), c.Id == characters.ActiveId)
         {
@@ -134,7 +138,7 @@ internal static class QuickMenuContents
             Presets = presetsFor?.Invoke(c.Id) ?? [],
         }));
 
-        entries.Add(new QuickMenuEntry(Toggles, DetectionText, null, pipeline.ToggleDetection, pipeline.DetectionOn)
+        entries.Add(new QuickMenuEntry(Watching, DetectionText, null, pipeline.ToggleDetection, pipeline.DetectionOn)
         {
             IsSwitch = true,
             KeepsOpen = true,
@@ -144,7 +148,7 @@ internal static class QuickMenuContents
         {
             var enabled = overlay.IsEnabled(module.Id);
             entries.Add(new QuickMenuEntry(
-                Toggles, module.DisplayName, null,
+                Features, module.DisplayName, null,
                 () => overlay.SetModuleEnabled(module.Id, !enabled), enabled)
             {
                 IsSwitch = true,
@@ -157,43 +161,89 @@ internal static class QuickMenuContents
         entries.Add(new QuickMenuEntry(Open, "Open MapleOverlay", null, openApp, ReturnsToGame: false) { IsButton = true });
         if (record is var (isOn, toggle))
         {
-            entries.Add(new QuickMenuEntry(Open, isOn ? StopRecordText : RecordText, RecordShortcut, toggle));
-        }
-        if (calibrate is null)
-        {
-            // When calibration is needed, the amber row at the top is the way in.
-            entries.Add(new QuickMenuEntry(Open, "Calibrate", null, openCalibration, ReturnsToGame: false));
-        }
-        if (saveScreenshot is not null)
-        {
-            entries.Add(new QuickMenuEntry(Open, "Save debug screenshot", null, saveScreenshot));
+            entries.Add(new QuickMenuEntry(Open, isOn ? StopRecordText : RecordText, RecordShortcut, toggle) { IsButton = true });
         }
         if (characters.Detect is { } detect)
         {
-            // Last, so the characters stand alone on the left and the list is not cut short by it.
-            entries.Add(new QuickMenuEntry(Open, DetectText, DetectShortcut, detect) { KeepsOpen = !closeAfterCharacter });
+            entries.Add(new QuickMenuEntry(Open, DetectText, DetectShortcut, detect) { IsButton = true, KeepsOpen = !closeAfterCharacter });
+        }
+        entries.Add(new QuickMenuEntry(
+            Open, calibrate is null ? CalibrateText : CalibrateNeededText, null, calibrate ?? openCalibration, ReturnsToGame: false)
+        {
+            IsButton = true,
+            IsWarning = calibrate is not null,
+        });
+        if (saveScreenshot is not null)
+        {
+            entries.Add(new QuickMenuEntry(Open, "Save debug screenshot", null, saveScreenshot) { IsButton = true });
         }
         return entries;
     }
 
-    /// <summary>
-    /// The line at the top: the active character, its skill and summon presets (only for features with two or more) and
-    /// whether detection is on.
-    /// </summary>
-    public static string Status(
+    public static QuickMenuHeader Header(
         CharacterMenu characters, PipelineMenu pipeline, Func<string, IReadOnlyList<PresetGroup>>? presetsFor = null)
     {
         var name = characters.Characters.FirstOrDefault(c => c.Id == characters.ActiveId).Name;
-        var parts = new List<string> { string.IsNullOrEmpty(name) ? "No character" : name };
+        var presets = new List<string>();
         foreach (var group in presetsFor?.Invoke(characters.ActiveId) ?? [])
         {
             if (group.Active >= 0 && group.Active < group.Names.Count)
             {
                 var kind = group.Title == PresetGroup.SkillTitle ? "Skills" : group.Title == PresetGroup.SummonTitle ? "Summons" : group.Title;
-                parts.Add($"{kind}: {group.Names[group.Active]}");
+                presets.Add($"{kind}: {group.Names[group.Active]}");
             }
         }
-        parts.Add(pipeline.DetectionOn ? "Watching" : "Not watching");
-        return string.Join("  ·  ", parts);
+        return new(
+            string.IsNullOrEmpty(name) ? "No character" : name, string.Join("  ·  ", presets),
+            pipeline.DetectionOn ? "Watching" : "Not watching");
+    }
+
+    /// <summary>The line under the features: what the first feature that is on and has something to say is doing. Null for no line.</summary>
+    public static FeatureStatus? FeatureStatus(OverlayController overlay, PipelineMenu pipeline) =>
+        overlay.Modules.Where(m => overlay.IsEnabled(m.Id)).OfType<IFeatureStatusSource>().FirstOrDefault()?.GetStatus(pipeline.DetectionOn);
+}
+
+/// <summary>
+/// Where the arrow keys go on the menu's right side: the Detection switch, the features and the buttons, the last two in
+/// lines of two. Kept free of WPF so it can be unit-tested.
+/// </summary>
+internal static class QuickMenuLines
+{
+    public const int PerLine = 2;
+
+    /// <summary>The lines, as indexes into <paramref name="groups"/> (each entry's group, in order). A group starts on a new line.</summary>
+    public static IReadOnlyList<int[]> Of(IReadOnlyList<string> groups) =>
+        Enumerable.Range(0, groups.Count).GroupBy(i => groups[i]).SelectMany(g => g.Chunk(PerLine)).ToList();
+
+    /// <summary>Up or down a line, wrapping round the ends. A line without the column gives its last one.</summary>
+    public static int Vertical(IReadOnlyList<int[]> lines, int from, int step, int column)
+    {
+        var at = LineOf(lines, from);
+        var line = lines[QuickMenuWindow.Move(at, step, lines.Count)];
+        return line[Math.Min(column, line.Length - 1)];
+    }
+
+    /// <summary>Along the line; null past its end (on the left, that is where the characters are).</summary>
+    public static int? Horizontal(IReadOnlyList<int[]> lines, int from, int step)
+    {
+        var line = lines[LineOf(lines, from)];
+        var to = Array.IndexOf(line, from) + step;
+        return to >= 0 && to < line.Length ? line[to] : null;
+    }
+
+    /// <summary>The column of an entry; null on a line of one, which says nothing about where the player was.</summary>
+    public static int? ColumnOf(IReadOnlyList<int[]> lines, int index) =>
+        lines[LineOf(lines, index)] is { Length: > 1 } line ? Array.IndexOf(line, index) : null;
+
+    private static int LineOf(IReadOnlyList<int[]> lines, int index)
+    {
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].Contains(index))
+            {
+                return i;
+            }
+        }
+        return 0;
     }
 }

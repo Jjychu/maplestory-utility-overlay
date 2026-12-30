@@ -8,7 +8,8 @@ namespace MapleOverlay.Vision.BattleAnalysis;
 /// <summary>
 /// Finds the game's Battle Analysis panel (<see cref="BattleAnalysisPanelFinder"/>) and publishes its total damage and
 /// duration as <see cref="BattleAnalysisRead"/> (<see cref="BattleAnalysisTextReader"/>). Needs no calibration. It asks for
-/// the whole frame only for the one it searches; then for the panel alone, or for nothing until the next search. Every
+/// the whole frame only for the one it searches; then for the panel alone, also for where one was last seen, or for nothing
+/// until the next search. Every
 /// frame is read on its own: a total that fell is published as read.
 /// </summary>
 public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
@@ -17,6 +18,12 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
 
     /// <summary>The time between two searches of the whole frame while no panel is found.</summary>
     public static readonly TimeSpan SearchEvery = TimeSpan.FromSeconds(5);
+
+    /// <summary>The same for <see cref="SeenLately"/> after a panel was last seen, in case it comes back elsewhere.</summary>
+    public static readonly TimeSpan SearchSoon = TimeSpan.FromSeconds(2);
+
+    /// <summary>Long enough to open the panel in one map and go on to the boss's.</summary>
+    public static readonly TimeSpan SeenLately = TimeSpan.FromMinutes(1);
 
     /// <summary>A label gone this long (a cutscene, a window over it, the panel moved or closed) is searched for again.</summary>
     public static readonly TimeSpan LostAfter = TimeSpan.FromSeconds(3);
@@ -42,6 +49,8 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
     private readonly EnlargedUi? _enlarged;
     private volatile IReadOnlyList<ClientRect>? _regions; // null: the whole frame, to search it
     private PanelOrigin? _panel;
+    private PanelOrigin? _lastPlace; // of a panel that went: it mostly comes back there, as after a loading screen
+    private TimeSpan _lastSeen;
     private TimeSpan _nextSearch;
     private TimeSpan _lastLook;
     private TimeSpan? _goneSince;
@@ -98,6 +107,10 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
         {
             ChangeRegions(null);
         }
+        else if (_lastPlace is { } place)
+        {
+            LookAgain(frame, place, events);
+        }
     }
 
     // On the picture that is read.
@@ -114,28 +127,58 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
         _panel = frame.IsVideo ? VideoPanelReader.Find(frame, _scale) : BattleAnalysisPanelFinder.Find(frame, _scale);
         if (_panel is not { } panel)
         {
-            _nextSearch = frame.Timestamp + SearchEvery;
-            ChangeRegions(Nothing);
+            var lately = _lastPlace is not null && frame.Timestamp - _lastSeen < SeenLately;
+            _nextSearch = frame.Timestamp + (lately ? SearchSoon : SearchEvery);
+            ChangeRegions(_lastPlace is { } place ? RegionsOf(place) : Nothing);
             return;
         }
-        _goneSince = null;
+        Seen(frame, panel, events);
+        ChangeRegions(RegionsOf(panel));
+    }
+
+    private ClientRect[] RegionsOf(PanelOrigin panel) => [_enlarged?.Needed(Area(panel)) ?? Area(panel)];
+
+    private void Seen(CapturedFrame frame, PanelOrigin panel, IEventPublisher events)
+    {
+        (_panel, _lastPlace, _lastSeen, _goneSince) = (panel, panel, frame.Timestamp, null);
         Read(frame, panel, events);
-        ChangeRegions([_enlarged?.Needed(Area(panel)) ?? Area(panel)]);
+    }
+
+    // Too soon after the last look, or read before this part of the frame was asked for.
+    private bool IsNoLook(CapturedFrame frame)
+    {
+        var sinceLast = frame.Timestamp - _lastLook;
+        return (sinceLast >= TimeSpan.Zero && sinceLast < (frame.IsVideo ? ReadEveryInVideo : ReadEvery))
+            || (frame.ReadRegions is { } read && !ReadRegions.Covers(read, _regions![0]));
+    }
+
+    private bool IsLabelAt(CapturedFrame frame, PanelOrigin panel) =>
+        frame.IsVideo ? VideoPanelReader.IsLabelAt(frame, panel, _scale) : BattleAnalysisPanelFinder.IsLabelAt(frame, panel, _scale);
+
+    private void LookAgain(CapturedFrame frame, PanelOrigin place, IEventPublisher events)
+    {
+        if (IsNoLook(frame))
+        {
+            return;
+        }
+        _lastLook = frame.Timestamp;
+        frame = _enlarged?.Restore(frame, Area(place)) ?? frame;
+        if (IsLabelAt(frame, place))
+        {
+            Seen(frame, place, events);
+        }
     }
 
     private void Look(CapturedFrame frame, PanelOrigin panel, IEventPublisher events)
     {
-        var sinceLast = frame.Timestamp - _lastLook;
-        if ((sinceLast >= TimeSpan.Zero && sinceLast < (frame.IsVideo ? ReadEveryInVideo : ReadEvery))
-            || (frame.ReadRegions is { } read && !ReadRegions.Covers(read, _regions![0])))
+        if (IsNoLook(frame))
         {
             return;
         }
         frame = _enlarged?.Restore(frame, Area(panel)) ?? frame;
-        if (frame.IsVideo ? VideoPanelReader.IsLabelAt(frame, panel, _scale) : BattleAnalysisPanelFinder.IsLabelAt(frame, panel, _scale))
+        if (IsLabelAt(frame, panel))
         {
-            _goneSince = null;
-            Read(frame, panel, events);
+            Seen(frame, panel, events);
             return;
         }
         _lastLook = frame.Timestamp;

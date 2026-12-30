@@ -75,6 +75,18 @@ public sealed record SavedFight
 
     public required DateTimeOffset StartedUtc { get; init; }
 
+    /// <summary>When this was made, for a fight read from a video, which started then as far as the video tells; null for one recorded in play.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? MadeUtc { get; init; }
+
+    /// <summary>What the fights are listed by.</summary>
+    [JsonIgnore]
+    internal DateTimeOffset Made => MadeUtc ?? StartedUtc;
+
+    /// <summary>A boss fight recorded by itself: only the newest of these are kept, until the player keeps it or adds something to it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Temporary { get; init; }
+
     /// <summary>What the player named the fight; null for one without a name.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Title { get; init; }
@@ -130,13 +142,21 @@ public sealed record SavedFight
         var parts = new List<string>
         {
             Title ?? (Kind == FightKind.Boss ? "Boss fight" : "Run without a boss"),
-            StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv),
+            Made.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv),
             string.Create(inv, $"{(int)length.TotalMinutes}:{length.Seconds:00} long"),
             Damage.Count > 0 ? $"{Short(Damage[^1].Damage)} damage" : "no damage read",
         };
         if (BossHp.Count > 0)
         {
             parts.Add(string.Create(inv, $"boss HP {BossHp[0].Percent:0.0}% to {BossHp[^1].Percent:0.0}%"));
+        }
+        if (MadeUtc is not null)
+        {
+            parts.Add("from a video of " + StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv));
+        }
+        if (Temporary)
+        {
+            parts.Insert(1, "temporary");
         }
         return string.Join(", ", parts);
     }

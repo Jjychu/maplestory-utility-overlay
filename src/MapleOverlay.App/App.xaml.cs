@@ -557,9 +557,10 @@ public partial class App : Application
                 openSettings: title => ShowSettings(title),
                 presetsFor: CharacterPresets,
                 order: FeatureOrder(),
-                record: graph.IsRunning ? (graph.IsRecordingByHand, graph.ToggleRecording) : null),
+                record: graph.IsRunning ? (graph.IsRecording, graph.ToggleRecording) : null),
             hotkey, _gameWindow.State.ClientBounds,
-            status: () => QuickMenuContents.Status(CharacterMenu(), PipelineMenu(), CharacterPresets));
+            header: () => QuickMenuContents.Header(CharacterMenu(), PipelineMenu(), CharacterPresets),
+            featureStatus: () => QuickMenuContents.FeatureStatus(_overlay!, PipelineMenu()));
         _quickMenu.Closed += (_, _) => _quickMenu = null;
         _quickMenu.Open();
     }

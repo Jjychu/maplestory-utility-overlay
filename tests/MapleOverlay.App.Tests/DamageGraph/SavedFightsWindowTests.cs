@@ -63,6 +63,25 @@ public class SavedFightsWindowTests
     });
 
     [Fact]
+    public void A_temporary_fight_says_so_until_it_is_kept_and_a_videos_date_is_told_apart() => StaThread.Run(() =>
+    {
+        _store.Fights["5"] = _store.Fights["5"]! with { Title = null, Temporary = true };
+        _store.Fights["4"] = _store.Fights["4"]! with { Temporary = true, MadeUtc = DateTime.Today.AddHours(0.3), StartedUtc = new DateTime(2026, 3, 4, 21, 5, 0, DateTimeKind.Local) };
+        var window = Open();
+        Assert.Contains("temporary", Name(Rows(window)[0]));
+        Assert.Contains("video of 4 Mar 2026", Name(Rows(window)[1]));
+        Assert.StartsWith("00:18", Name(Rows(window)[1]));
+        Render(window, "42-temporary-fight");
+
+        Press(Button(window, "Keep fight"));
+        Assert.False(_store.Fights["5"]!.Temporary);
+        Assert.DoesNotContain("temporary", Name(Rows(window)[0]));
+        Assert.Contains(window.MenuOf("4").OfType<MenuItem>(), i => i.ToString().Contains("Keep fight", StringComparison.Ordinal));
+        Assert.DoesNotContain(window.MenuOf("5").OfType<MenuItem>(), i => i.ToString().Contains("Keep fight", StringComparison.Ordinal));
+        window.Close();
+    });
+
+    [Fact]
     public void A_name_shows_in_the_list_at_once() => StaThread.Run(() =>
     {
         var window = Open();
@@ -372,6 +391,8 @@ public class SavedFightsWindowTests
         public byte[]? Picture(string name) => Pictures.GetValueOrDefault(name);
 
         public void Rename(string name, string? title) => Fights[name] = Fights[name]! with { Title = title };
+
+        public void Keep(string name) => Fights[name] = Fights[name]! with { Temporary = false };
 
         public void SetNotes(string name, string? notes) => Fights[name] = Fights[name]! with { Notes = notes };
 

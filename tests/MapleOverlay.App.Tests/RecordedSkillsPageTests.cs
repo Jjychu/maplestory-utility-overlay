@@ -86,10 +86,10 @@ public class RecordedSkillsPageTests
 
         var name = All<TextBox>().First(b => !b.IsReadOnly);
         Click("Rename");
-        name.Text = "Ascent";
+        name.Text = "Rally";
         name.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, name, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
-        Assert.Equal("Ascent", _module.Skills[0].Name);
-        Assert.Contains("Ascent", Texts());
+        Assert.Equal("Rally", _module.Skills[0].Name);
+        Assert.Contains("Rally", Texts());
 
         var charges = All<CheckBox>().First(c => Equals(c.Content, "Has charges"));
         charges.IsChecked = true;
@@ -106,7 +106,66 @@ public class RecordedSkillsPageTests
         _context.App.Answer = true;
         Click("Delete");
         Assert.Equal("Skill 2", Assert.Single(_module.Skills).Name);
-        Assert.DoesNotContain("Ascent", Texts());
+        Assert.DoesNotContain("Rally", Texts());
+    });
+
+    [Fact]
+    public void The_bursts_and_origin_have_rows_of_their_own_to_pick_their_slots() => StaThread.Run(() =>
+    {
+        Show();
+        Assert.Contains("Not picked: the button that runs the whole sequence", Texts());
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(0, 4), Picture(220, 80, 60))];
+        Click("Pick the slot of Burst");
+        Assert.False(_context.Bar.Asked!.Multiple);
+        Assert.Contains("Row 1 • Slot 5", Texts());
+        Assert.Empty(_module.Skills);
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(0, 6), Picture(80, 80, 220))];
+        Click("Pick the slot of Origin");
+        Assert.Contains(new QuickslotSlot(0, 4), _context.Bar.Asked!.Taken);
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 4), null)];
+        Click("Change the slot of Burst");
+        Assert.DoesNotContain(new QuickslotSlot(0, 4), _context.Bar.Asked!.Taken);
+        Show(name: "damage-graph-page-bursts");
+        Assert.Equal(2, _module.QuickslotWatches.Count);
+        Click("Clear the slot of Burst");
+        Assert.Equal("Origin", Assert.Single(_module.AllSkills).Name);
+
+        _context.OtherFeatures = [new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-burst", "Burst", new QuickslotSlot(0, 0))])];
+        _view = null;
+        Show();
+        Assert.Contains("From Skill Notifier", Texts());
+        Assert.DoesNotContain(All<Button>(), b => AutomationProperties.GetName(b) == "Pick the slot of Burst");
+    });
+
+    [Fact]
+    public void Ascent_is_with_the_bursts_and_what_other_features_watch_can_be_left_out() => StaThread.Run(() =>
+    {
+        _module.AddSkill(new QuickslotSlot(1, 12), Picture(200, 90, 40), "Ascent");
+        _module.AddSkill(new QuickslotSlot(1, 5), Picture(60, 160, 90), "Orbit");
+        _context.OtherFeatures = [new WatchedFeature("Summon Notifier", true,
+            [new WatchedItem("summon-janus", "Janus", IsBuff: true, Picture: Picture(120, 200, 230)), new WatchedItem("summon-erda-shower", "Erda Shower", IsBuff: true)])];
+        Show();
+        Assert.Contains("Bursts/Ascent", Texts());
+        Assert.Single(Texts(), t => t == "Ascent");
+        Assert.Contains("Row 2 • Slot 13", Texts());
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 0), Picture(200, 90, 40))];
+        Click("Change the slot of Ascent");
+        Assert.Equal((2, new QuickslotSlot(1, 0)), (_module.Skills.Count, _module.Skills[0].Slot!.Value)); // the same entry, so graphs keep its colour
+
+        Click("Leave out Janus");
+        Assert.Equal(["summon-janus"], _module.LeftOut);
+        Assert.Contains("Left out of fights, on in Summon Notifier", Texts());
+        All<Expander>().Single(e => AutomationProperties.GetName(e) == "Unused").IsExpanded = true;
+        Show(name: "damage-graph-page-left-out");
+        Click("Record Janus");
+        Assert.Empty(_module.LeftOut);
+        Assert.Empty(_module.Buffs);
+
+        Click("Clear the slot of Ascent");
+        Assert.Equal("Orbit", Assert.Single(_module.Skills).Name);
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 12), null)];
+        Click("Pick the slot of Ascent");
+        Assert.Equal(RecordedSkill.AscentId, Assert.Single(_module.QuickslotWatches, w => w.Slot == new QuickslotSlot(1, 12)).SkillId);
     });
 
     [Fact]

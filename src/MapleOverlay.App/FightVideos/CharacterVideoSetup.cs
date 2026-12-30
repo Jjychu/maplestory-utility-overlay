@@ -40,7 +40,7 @@ internal static class CharacterVideoSetup
         return new FightVideoSetup
         {
             Quickslots = watches.Quickslots(), Charges = watches.Charges(), Countdowns = countdowns, OwnsCharge = watches.OwnsCharge,
-            Features = watches.Features(DamageGraphModule.ModuleId), Skills = graph.Skills, Buffs = graph.Buffs, Character = character.Id, UsesIcons = true,
+            Features = graph.FeaturesInFights, Skills = graph.AllSkills, Buffs = graph.Buffs, Character = character.Id, UsesIcons = true,
         };
     }
 

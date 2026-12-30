@@ -18,6 +18,34 @@ public sealed partial class DamageGraphModule
         set => Choose(s => s.PictureAtStart = value);
     }
 
+    /// <summary>Whether a boss fight is recorded by itself, as its bar shows. Off: only once Battle Analysis runs (<see cref="RecordAnalysis"/>), or by hand.</summary>
+    public bool RecordBossFights
+    {
+        get => Choices.RecordBossFights;
+        set => Choose(s => s.RecordBossFights = value);
+    }
+
+    /// <summary>Whether a recording begins as Battle Analysis moves on, with a boss or without.</summary>
+    public bool RecordAnalysis
+    {
+        get => Choices.RecordAnalysis;
+        set => Choose(s => s.RecordAnalysis = value);
+    }
+
+    /// <summary>How many boss fights recorded by themselves are kept; a new one takes the place of the oldest.</summary>
+    public int TemporaryToKeep
+    {
+        get => Math.Clamp(Choices.TemporaryToKeep, 1, DamageGraphSettings.MaxTemporaryToKeep);
+        set => Choose(s => s.TemporaryToKeep = Math.Clamp(value, 1, DamageGraphSettings.MaxTemporaryToKeep));
+    }
+
+    /// <summary>After how many seconds with nothing going on a banner says that it is still recording; 0 for never.</summary>
+    public int RemindAfterSeconds
+    {
+        get => Math.Clamp(Choices.RemindAfterSeconds, 0, DamageGraphSettings.MaxRemindAfterSeconds);
+        set => Choose(s => s.RemindAfterSeconds = Math.Clamp(value, 0, DamageGraphSettings.MaxRemindAfterSeconds));
+    }
+
     /// <summary>Whether a banner says that a fight is being recorded, as it starts.</summary>
     public bool BannerAtStart
     {
@@ -58,28 +86,51 @@ public sealed partial class DamageGraphModule
     // Whether it will be long enough to be saved isn't known yet.
     private void Announce(FightKind kind)
     {
+        RefreshLabel();
+        if (kind == FightKind.Boss && !RecordBossFights)
+        {
+            // Begun by Battle Analysis, maybe long after the bar showed.
+            _picture = PictureAtStart ? TakePictureAsync() : null;
+        }
         if (BannerAtStart)
         {
             _context?.Alerts?.FightBanner.Show(kind == FightKind.Boss ? "Recording this fight" : "Recording this run", icon: null, ModuleId);
         }
     }
 
+    private void TellTooShort() =>
+        _context?.Alerts?.FightBanner.Show($"Recording not saved: shorter than {ShortestSeconds} s", icon: null, ModuleId);
+
     private void AnnounceSaved(SavedFight fight, bool saved)
     {
-        var what = fight.Kind == FightKind.Boss ? "Fight" : "Run";
+        var what = fight.Temporary ? "Temporary fight" : fight.Kind == FightKind.Boss ? "Fight" : "Run";
         var damage = fight.Damage.Count > 0 ? $", {GraphText.Damage(fight.Damage[^1].Damage)}" : "";
         _context?.Alerts?.FightBanner.Show(saved ? $"{what} saved: {GraphText.Time(fight.Seconds)}{damage}" : $"{what} couldn't be saved", icon: null, ModuleId);
     }
 
     private void OnFightStarted(bool already)
     {
-        if (!already)
+        // Begun by Battle Analysis before the bar showed: that fight wants its picture too.
+        if (!RecordBossFights && !IsRecordingByHand && !(IsRecording && _picture is null))
+        {
+            return;
+        }
+        if (!already && !IsRecordingByHand) // the first boss of a recording by hand gives its picture
         {
             _picture = null; // of a fight that wasn't saved
         }
         if (_picture is null && PictureAtStart)
         {
             _picture = TakePictureAsync();
+        }
+    }
+
+    private void OnFightEnded()
+    {
+        RefreshLabel();
+        if (!IsRecordingByHand) // that one goes on, and is saved later
+        {
+            _picture = null; // of a fight that wasn't worth saving
         }
     }
 

@@ -21,17 +21,21 @@ public sealed class FightRecording
 
     /// <param name="finished">Called with each fight worth saving.</param>
     /// <param name="shortest">A fight or run shorter than this isn't saved.</param>
-    /// <param name="recording">Called when a fight or run begins to be recorded.</param>
+    /// <param name="recording">Called when a fight or run begins to be recorded; not where a run turns into the boss fight it was the beginning of.</param>
     /// <param name="started">Called for each start of a boss fight, with whether one was already being recorded.</param>
     /// <param name="ended">Called after each end of a boss fight, whether or not it was worth saving.</param>
+    /// <param name="tooShort">Called when one ended that isn't saved because it is shorter than <paramref name="shortest"/>.</param>
+    /// <param name="recordsAnalysis">False where Battle Analysis moving on begins no recording.</param>
+    /// <param name="recordsBosses">False where a boss's bar alone begins no recording; <paramref name="started"/> and <paramref name="ended"/> are called all the same.</param>
     public FightRecording(
         IEventSubscriber events, IClock clock, FightSources sources, Action<SavedFight> finished, Func<TimeSpan> shortest,
-        Action<FightKind>? recording = null, Action<bool>? started = null, Action? ended = null)
+        Action<FightKind>? recording = null, Action<bool>? started = null, Action? ended = null, Func<bool>? recordsBosses = null, Func<bool>? recordsAnalysis = null,
+        Action? tooShort = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(sources);
         var uses = new UseSources(sources.Skills, sources.Others, sources.Buffs);
-        var recorder = _recorder = new FightRecorder(clock, finished, uses.Counts, uses.NameOf, uses.CountsBuff, shortest, recording);
+        var recorder = _recorder = new FightRecorder(clock, finished, uses.Counts, uses.NameOf, uses.CountsBuff, shortest, recording, recordsBosses, recordsAnalysis, tooShort);
         On<BossFightStarted>(evt =>
         {
             var already = recorder.IsInBossFight;
@@ -45,11 +49,11 @@ public sealed class FightRecording
         });
         On<BossHpRead>(recorder.On);
         On<BattleAnalysisRead>(recorder.On);
-        On<SkillUsed>(recorder.On);
-        On<CooldownRead>(recorder.On);
+        On<SkillUsed>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
+        On<CooldownRead>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
         On<CooldownRestarted>(recorder.On);
-        On<SkillReady>(recorder.On);
-        On<SkillSeenReady>(recorder.On);
+        On<SkillReady>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
+        On<SkillSeenReady>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
         On<ChargeUsed>(recorder.On);
         var counted = new CountedUses(id => uses.Counts(id) ? uses.OnElsewhere(id) : null, recorder.On);
         On<ChargeCountRead>(counted.On);
@@ -76,11 +80,20 @@ public sealed class FightRecording
     /// <inheritdoc cref="FightRecorder.IsByHand"/>
     public bool IsByHand => _recorder.IsByHand;
 
+    /// <inheritdoc cref="FightRecorder.QuietFor"/>
+    public TimeSpan? QuietFor(TimeSpan now) => _recorder.QuietFor(now);
+
+    /// <inheritdoc cref="FightRecorder.Progress"/>
+    public FightProgress? Progress(TimeSpan now) => _recorder.Progress(now);
+
+    /// <inheritdoc cref="FightRecorder.IsBossOn"/>
+    public bool IsBossOn => _recorder.IsBossOn;
+
     /// <inheritdoc cref="FightRecorder.StartByHand"/>
     public bool StartByHand(TimeSpan now) => _recorder.StartByHand(now);
 
     /// <inheritdoc cref="FightRecorder.StopByHand"/>
-    public bool StopByHand(TimeSpan now) => _recorder.StopByHand(now);
+    public StopResult StopByHand(TimeSpan now) => _recorder.StopByHand(now);
 
     /// <summary>Records no more; a fight still going on ends here.</summary>
     public void Stop()

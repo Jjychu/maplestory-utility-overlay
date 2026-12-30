@@ -9,7 +9,13 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 /// <summary>The choice of what counts as a burst and a mini burst, for the character of the fight.</summary>
 internal sealed partial class FightGraphPane
 {
-    private BurstRules Rules => _options.Bursts.GetValueOrDefault(RowsOf) ?? BurstRules.Usual;
+    private BurstRules Rules => _options.Bursts.GetValueOrDefault(RowsOf) ?? UsualRules;
+
+    // By the bursts' own icons only where there are any. Without, its own time is the shorter one.
+    private BurstRules UsualRules => BurstRules.UsualWith(HasIcon(BurstKind.Burst), HasIcon(BurstKind.MiniBurst));
+
+    private bool HasIcon(BurstKind kind) => _looks.HasBurstIcon(kind)
+        || _graph?.Icons.Any(b => BurstRules.AnyCharacters(GraphKeys.Buff(b.Id)) == (kind == BurstKind.Burst ? BurstRules.BurstIcon : BurstRules.MiniBurstIcon)) == true;
 
     /// <summary>Opens the choice of what bursts start with and how long they last.</summary>
     internal void PickBursts(FrameworkElement? from) => OpenCard("bursts", "What counts as a burst", 340, from, MakeBurstChoice().View);
@@ -24,7 +30,7 @@ internal sealed partial class FightGraphPane
         AddKind(BurstKind.Burst);
         AddKind(BurstKind.MiniBurst);
         choice.Children.Add(Small("A mini burst during a burst isn't shown. These count for all fights of this character, also in Stats."));
-        usual.Click += (_, _) => Set(BurstRules.Usual);
+        usual.Click += (_, _) => Set(UsualRules);
         choice.Children.Add(usual);
         Fill();
         return (choice, Fill);
@@ -39,7 +45,7 @@ internal sealed partial class FightGraphPane
             var found = Small("");
             var lasts = Line("Lasts", seconds);
             choice.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, choice.Children.Count == 0 ? 0 : 12, 0, 4) });
-            var unseen = Small("The icon decides. These seconds count only for one whose icon wasn't seen.");
+            var unseen = Small("");
             foreach (var part in new UIElement[] { Line("Starts with", start), Line("Ends", end), lasts, unseen, found })
             {
                 choice.Children.Add(part);
@@ -52,8 +58,9 @@ internal sealed partial class FightGraphPane
             {
                 var (rule, graph) = (Rules.Of(kind), _graph!);
                 // Another fight may not have it: the choice stays.
-                // The bursts' own icons first, as the Skill Notifier goes by them too.
-                var icons = graph.Icons.OrderBy(b => !BurstCooldowns.IsBurstBuff(b.Id)).Select(b => GraphKeys.Buff(b.Id)).ToList();
+                // The bursts' own icons first, also where this fight has none: they are the usual choice.
+                List<string> icons = [kind == BurstKind.Burst ? BurstRules.BurstIcon : BurstRules.MiniBurstIcon, kind == BurstKind.Burst ? BurstRules.MiniBurstIcon : BurstRules.BurstIcon,
+                    .. graph.Icons.Where(b => !BurstCooldowns.IsBurstBuff(b.Id)).Select(b => GraphKeys.Buff(b.Id))];
                 var keys = graph.SkillIds.Select(GraphKeys.Skill).Concat(icons).ToList();
                 if (rule.Start is { } chosen && !keys.Contains(chosen))
                 {
@@ -65,9 +72,9 @@ internal sealed partial class FightGraphPane
                 }
                 Offer(start, new(null, $"The {name.ToLowerInvariant()} button", null), keys, n => n, rule.Start);
                 Offer(end, new(null, "After a set time", null), icons, n => $"{n} disappears", rule.End);
-                ((TextBlock)lasts.Children[0]).Text = rule.End is null ? "Lasts" : "If unseen";
+                ((TextBlock)lasts.Children[0]).Text = rule.End is null ? "Lasts" : "Default";
                 unseen.Visibility = rule.End is null ? Visibility.Collapsed : Visibility.Visible;
-                lasts.ToolTip = rule.End is null ? null : "How long it lasts where that icon wasn't seen";
+                unseen.Text = "Only counts where the icon wasn't seen disappearing.";
                 seconds.Value = Rules.Length(kind);
                 found.Text = graph.Bursts.Count(b => b.Kind == kind) switch
                 {
@@ -79,13 +86,19 @@ internal sealed partial class FightGraphPane
 
         void Offer(ComboBox box, StatsPick none, IEnumerable<string> keys, Func<string, string> called, string? chosen)
         {
-            List<StatsPick> picks = [none, .. keys.Select(k => new StatsPick(k, called(_looks.Name(GraphKeys.IdOf(k), _graph!.Fight)), GraphKeys.IdOf(k) is { } id ? _looks.Picture(id) : null))];
+            List<StatsPick> picks = [none, .. keys.Select(k => new StatsPick(k, called(NameOf(k)), IconIn(k) is { } id ? _looks.Picture(id) : null))];
             if (box.ItemsSource is not List<StatsPick> now || !now.SequenceEqual(picks))
             {
                 box.ItemsSource = picks;
             }
             box.SelectedIndex = picks.FindIndex(p => p.Id == chosen);
         }
+
+        string NameOf(string key) => key == BurstRules.BurstIcon ? "Burst buff" : key == BurstRules.MiniBurstIcon ? "Mini burst buff" : _looks.Name(GraphKeys.IdOf(key), _graph!.Fight);
+
+        // A burst's own icon has its picture under the character's id.
+        string? IconIn(string key) => key == BurstRules.BurstIcon || key == BurstRules.MiniBurstIcon
+            ? _graph!.Icons.FirstOrDefault(b => BurstRules.AnyCharacters(GraphKeys.Buff(b.Id)) == key)?.Id : GraphKeys.IdOf(key);
 
         void Change(BurstKind kind, Func<BurstRule, BurstRule> change)
         {
@@ -97,7 +110,7 @@ internal sealed partial class FightGraphPane
 
         void Set(BurstRules rules)
         {
-            if (rules == BurstRules.Usual)
+            if (rules == UsualRules)
             {
                 _options.Bursts.Remove(RowsOf);
             }
@@ -113,7 +126,7 @@ internal sealed partial class FightGraphPane
         {
             filling = true;
             refresh.ForEach(r => r());
-            usual.IsEnabled = Rules != BurstRules.Usual;
+            usual.IsEnabled = Rules != UsualRules;
             filling = false;
         }
 

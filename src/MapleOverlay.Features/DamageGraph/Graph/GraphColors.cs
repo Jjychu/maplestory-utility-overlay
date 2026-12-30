@@ -19,6 +19,15 @@ internal sealed class GraphColors(GraphOptions options, bool dark)
 
     public static int SkillCount => Skills.Length;
 
+    /// <summary>What says that only a section of the fight is looked at: around it on the graph, and over its stats.</summary>
+    public Brush Section => Solid(dark ? "#57C0E8" : "#1789B5");
+
+    /// <summary>In the stats: bursts with Origin, and the time outside of bursts.</summary>
+    public Brush Origin => Solid(dark ? "#F08C3A" : "#D96F14");
+
+    /// <inheritdoc cref="Origin"/>
+    public Brush Normal => Solid(dark ? "#8D9AB3" : "#64718C");
+
     /// <param name="ink">The theme's text colour: light text means a dark theme.</param>
     public static GraphColors For(GraphOptions options, Brush ink) =>
         new(options, ink is not SolidColorBrush { Color: var c } || (0.3 * c.R) + (0.59 * c.G) + (0.11 * c.B) >= 128);
@@ -43,6 +52,14 @@ internal sealed class GraphColors(GraphOptions options, bool dark)
     /// <summary>A key's colour as solid as the player wants it.</summary>
     /// <param name="opacityOf">The key its opacity is under, where that is another one.</param>
     public Brush Drawn(string key, string? opacityOf = null) => Brush(key, options.Opacity(opacityOf ?? key));
+
+    private static SolidColorBrush Solid(string hex)
+    {
+        AlertColor.TryParse(hex, out var color);
+        var brush = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
+        brush.Freeze();
+        return brush;
+    }
 
     public Brush Brush(string key, double opacity = 1)
     {

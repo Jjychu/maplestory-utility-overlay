@@ -52,6 +52,13 @@ internal static class GraphText
     /// <summary>"Burst (Origin)" for one that Origin was used for.</summary>
     public static string WithOrigin(string name, bool origin) => origin ? name + " (Origin)" : name;
 
+    /// <summary>Said of a burst or buff that wasn't seen to end.</summary>
+    public const string EndNotSeen = "end not seen";
+
+    /// <summary>What that means for one that ends at a moment of a fight of some length.</summary>
+    public static string WhyNotSeen(double ends, double fightEnds) =>
+        ends >= fightEnds ? "The recording ended before it was seen disappearing." : "It wasn't seen disappearing, so how long it lasted is an estimate.";
+
     /// <summary>How far into a burst a moment is: "Burst: 0:12 of 0:30".</summary>
     public static string Into(BurstWindow burst, double seconds, bool origin = false) =>
         $"{WithOrigin(Name(burst.Kind), origin)}: {Time(Math.Floor(seconds - burst.Time.From))} of {Time(burst.Time.Seconds)}";

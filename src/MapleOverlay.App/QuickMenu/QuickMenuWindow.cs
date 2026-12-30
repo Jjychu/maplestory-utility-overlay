@@ -7,20 +7,29 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MapleOverlay.App.Overlay;
+using MapleOverlay.Core;
 
 namespace MapleOverlay.App.QuickMenu;
 
 /// <summary>
-/// The menu the hotkey opens, centred over the game: characters on the left (scrolling when there are many), everything
-/// else on the right. It takes keyboard focus so arrows, Enter and numbers work, and hands focus back to the game when
+/// The menu the hotkey opens, centred over the game: the active character and the Detection switch along the top,
+/// characters on the left (scrolling when there are many), the features and the buttons on the right. It takes keyboard focus so arrows, Enter and numbers work, and hands focus back to the game when
 /// done. Esc, the hotkey again or clicking elsewhere closes it.
 /// </summary>
 internal sealed class QuickMenuWindow : Window
 {
     private readonly Func<IReadOnlyList<QuickMenuEntry>> _build;
     private readonly QuickMenuSettings _hotkey;
-    private readonly Func<string>? _status;
-    private TextBlock? _statusText;
+    private readonly Func<QuickMenuHeader>? _header;
+    private readonly Func<FeatureStatus?>? _featureStatus;
+    private TextBlock? _headerName;
+    private TextBlock? _headerPresets;
+    private StatusLine? _statusLine;
+    // While the menu is open: the line's time and boss HP move on.
+    private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    // The arrows' lines on the right side, by index into Column(1), and the column ↑ ↓ keep to.
+    private IReadOnlyList<int[]> _lines = [];
+    private int _lineColumn;
     private readonly PixelRect _gameBounds;
     private readonly List<(QuickMenuEntry Entry, Button Button)> _rows = [];
     // The button last selected in each column, so ← → goes back to it.
@@ -60,7 +69,10 @@ internal sealed class QuickMenuWindow : Window
     private static Brush Accent => Light ? Frozen(Mix(Theme.AccentColor.Color, Colors.Black, 0.45)) : Theme.AccentColor.Brush;
     private static Brush Soft => Frozen(Mix(((SolidColorBrush)Back).Color, Theme.AccentColor.Color, Light ? 0.4 : 0.14));
     private static Brush SelectedLine => Light ? Frozen(Mix(Theme.AccentColor.Color, Colors.Black, 0.3)) : Theme.AccentColor.Brush;
-    private static Brush Warn => Light ? Frozen(0x5C, 0x3A, 0x00) : Frozen(Palette("Theme.Warn"));
+    // Yellow and the plain highlight colour can't be read on Light's grey: both are nearly black there.
+    private static Brush Warn => Light ? Frozen(0x26, 0x16, 0x00) : Frozen(Palette("Theme.Warn"));
+    private static Brush ActiveText => Light ? Frozen(Mix(Theme.AccentColor.Color, Colors.Black, 0.85)) : Theme.AccentColor.Brush;
+    private static Brush Recording => Light ? Frozen(0x56, 0x0C, 0x08) : Frozen(Palette("Theme.DangerText"));
     private static Brush Off => Light ? Frozen(0x5A, 0x5A, 0x63) : Frozen(Palette("Theme.Control"));
 
     private static Color Mix(Color from, Color to, double share) => Color.FromRgb(
@@ -83,12 +95,15 @@ internal sealed class QuickMenuWindow : Window
     }
 
     /// <param name="build">The entries, built again after one that leaves the menu open.</param>
-    /// <param name="status">The status line's text, read again when the menu is redrawn or a preset changes.</param>
+    /// <param name="header">The top line, read again when the menu is redrawn or a preset changes.</param>
+    /// <param name="featureStatus">The line under the features, read again twice a second; null for no line.</param>
     public QuickMenuWindow(
-        Func<IReadOnlyList<QuickMenuEntry>> build, QuickMenuSettings hotkey, PixelRect gameBounds, Func<string>? status = null)
+        Func<IReadOnlyList<QuickMenuEntry>> build, QuickMenuSettings hotkey, PixelRect gameBounds,
+        Func<QuickMenuHeader>? header = null, Func<FeatureStatus?>? featureStatus = null)
     {
         _build = build;
-        _status = status;
+        _header = header;
+        _featureStatus = featureStatus;
         _hotkey = hotkey;
         _gameBounds = gameBounds;
         Title = "MapleOverlay menu";
@@ -96,7 +111,7 @@ internal sealed class QuickMenuWindow : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         Topmost = true;
-        Width = 500;
+        Width = 620;
         SizeToContent = SizeToContent.Height;
         Background = Back;
         Foreground = Fore;
@@ -111,9 +126,11 @@ internal sealed class QuickMenuWindow : Window
             }
         };
         _holdTimer.Tick += (_, _) => MoveHeld();
+        _statusTimer.Tick += (_, _) => UpdateStatusLine();
         Closed += (_, _) =>
         {
             _holdTimer.Stop();
+            _statusTimer.Stop();
             _flyout.IsOpen = false;
         };
         LocationChanged += (_, _) => PlaceFlyout();
@@ -137,6 +154,7 @@ internal sealed class QuickMenuWindow : Window
         _pointer.Rest(PointerNow()); // wherever the pointer is when the menu appears is ignored until it moves
         Show();
         Activate();
+        _statusTimer.Start();
     }
 
     public void CloseOnce()
@@ -197,48 +215,33 @@ internal sealed class QuickMenuWindow : Window
             return;
         }
         var column = focused.Entry is null ? 0 : ColumnOf(focused.Entry);
-        if (key is Key.Left or Key.Right && focused.Entry is { IsButton: true })
-        {
-            // Two buttons side by side: → and ← move between them; ← on the first goes to the characters as usual.
-            var line = Column(column);
-            var at = line.FindIndex(r => r.Button == focused.Button);
-            var next = at + (key == Key.Right ? 1 : -1);
-            if (next >= 0 && next < line.Count && line[next].Entry.IsButton)
-            {
-                Select(line[next].Button);
-                return;
-            }
-            if (key == Key.Right)
-            {
-                return;
-            }
-        }
-        if (key is Key.Left or Key.Right)
-        {
-            var to = key == Key.Left ? 0 : 1;
-            if (to == column)
-            {
-                return;
-            }
-            var other = Column(to);
-            var active = Math.Max(0, other.FindIndex(r => r.Entry.IsChecked && to == 0));
-            Select(other[Math.Clamp(_last[to] ?? active, 0, other.Count - 1)].Button);
-            return;
-        }
         var rows = Column(column);
         var from = rows.FindIndex(r => r.Button == focused.Button);
-        // A line of buttons counts as one stop: ← → move along it.
-        while (from >= 0 && rows[from].Entry.IsButton
-            && from + (key == Key.Down ? 1 : -1) is var beside and >= 0 && beside < rows.Count && rows[beside].Entry.IsButton)
+        if (key is Key.Up or Key.Down)
         {
-            from = beside;
+            var step = key == Key.Down ? 1 : -1;
+            Select(rows[column == 0 || from < 0
+                ? Move(from, step, rows.Count)
+                : QuickMenuLines.Vertical(_lines, from, step, _lineColumn)].Button);
         }
-        var target = Move(from, key == Key.Down ? 1 : -1, rows.Count);
-        while (key == Key.Up && target > 0 && rows[target].Entry.IsButton && rows[target - 1].Entry.IsButton)
+        else if (column == 0)
         {
-            target--;
+            if (key == Key.Right)
+            {
+                var right = Column(1);
+                var feature = Math.Max(0, right.FindIndex(r => r.Entry.Group == QuickMenuContents.Features));
+                Select(right[Math.Clamp(_last[1] ?? feature, 0, right.Count - 1)].Button);
+            }
         }
-        Select(rows[target].Button);
+        else if (QuickMenuLines.Horizontal(_lines, from, key == Key.Right ? 1 : -1) is { } beside)
+        {
+            Select(rows[beside].Button);
+        }
+        else if (key == Key.Left && Column(0) is { Count: > 0 } characters)
+        {
+            var active = Math.Max(0, characters.FindIndex(r => r.Entry.IsChecked));
+            Select(characters[Math.Clamp(_last[0] ?? active, 0, characters.Count - 1)].Button);
+        }
     }
 
     /// <summary>The row <paramref name="step"/> away from <paramref name="index"/>, wrapping round the ends.</summary>
@@ -337,10 +340,7 @@ internal sealed class QuickMenuWindow : Window
             groups = owner.Entry?.Presets ?? [];
         }
         UpdateFlyout(groups);
-        if (_statusText is not null && _status is not null)
-        {
-            _statusText.Text = _status();
-        }
+        UpdateHeader();
         if (keyboard)
         {
             HighlightPreset(Math.Min(row, _flyoutRows.Count - 1));
@@ -597,77 +597,181 @@ internal sealed class QuickMenuWindow : Window
         }
     }
 
+    private void UpdateHeader()
+    {
+        if (_header?.Invoke() is { } header && _headerName is not null && _headerPresets is not null)
+        {
+            _headerName.Text = header.Name;
+            _headerPresets.Text = header.Presets;
+        }
+    }
+
+    // In place: a redraw would move the selection and flicker. The line comes and goes only with its feature's switch,
+    // which redraws the menu itself.
+    internal void UpdateStatusLine()
+    {
+        if (_statusLine is { } line && _featureStatus?.Invoke() is { } status)
+        {
+            line.Show(status);
+        }
+    }
+
     private UIElement BuildContent()
     {
         _rows.Clear();
         var entries = _build();
 
+        var top = HeaderLine(entries.Where(x => x.Group == QuickMenuContents.Watching));
         var characters = new StackPanel();
         foreach (var entry in entries.Where(x => ColumnOf(x) == 0))
         {
             characters.Children.Add(AddRow(entry));
         }
-        var others = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
-        foreach (var group in entries.Where(x => ColumnOf(x) == 1).GroupBy(x => x.Group))
+
+        var others = new StackPanel { Margin = new Thickness(ColumnGap, 0, -ColumnGap, 0) };
+        others.Children.Add(Header(QuickMenuContents.Features));
+        others.Children.Add(InTwos(entries.Where(x => x.Group == QuickMenuContents.Features)));
+        _statusLine = null;
+        if (_featureStatus?.Invoke() is { } status)
         {
-            if (group.Key == QuickMenuContents.Open && others.Children.Count > 0)
-            {
-                // Toggles act on the spot, these open something: a stronger line between them than the headings give.
-                others.Children.Add(new Border { Height = 1, Background = Muted, Opacity = 0.55, Margin = new Thickness(4, 10, 4, 0) });
-            }
-            if (group.Key.Length > 0)
-            {
-                others.Children.Add(Header(group.Key));
-            }
-            var line = group.ToList();
-            for (var i = 0; i < line.Count; i++)
-            {
-                if (!line[i].IsButton)
-                {
-                    others.Children.Add(AddRow(line[i]));
-                    continue;
-                }
-                // Consecutive buttons share one line.
-                var pair = new UniformGrid { Rows = 1 };
-                for (; i < line.Count && line[i].IsButton; i++)
-                {
-                    pair.Children.Add(AddRow(line[i]));
-                }
-                i--;
-                others.Children.Add(pair);
-            }
+            _statusLine = new StatusLine();
+            _statusLine.Show(status);
+            others.Children.Add(_statusLine);
         }
+        // Switches act on the spot, these open something: a stronger line between them than the headings give.
+        others.Children.Add(new Border { Height = 1, Background = Muted, Opacity = 0.55, Margin = new Thickness(0, 12, ColumnGap, 6) });
+        others.Children.Add(InTwos(entries.Where(x => x.Group == QuickMenuContents.Open)));
+        _lines = QuickMenuLines.Of(Column(1).Select(r => r.Entry.Group).ToList());
 
         var columns = new Grid();
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        columns.ColumnDefinitions.Add(new ColumnDefinition());
         var right = new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 0, 0, 0), Child = others };
         Grid.SetColumn(right, 1);
         columns.Children.Add(CharacterColumn(characters, others));
         columns.Children.Add(right);
 
         var panel = new StackPanel { Margin = new Thickness(10) };
-        _statusText = null;
-        if (_status is not null)
-        {
-            _statusText = new TextBlock
-            {
-                Text = _status(), Foreground = Fore, FontSize = 13, FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(4, 0, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-            panel.Children.Add(_statusText);
-            panel.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 0, 0, 2) });
-        }
+        panel.Children.Add(top);
+        panel.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 6, 0, 2) });
         panel.Children.Add(columns);
-        panel.Children.Add(new TextBlock
-        {
-            Text = $"← → column (← on a character opens its presets), ↑ ↓ move, Enter picks, D detects the character from the game, S or the gear opens a feature's settings. Esc or {_hotkey.Describe()} closes.",
-            Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 10, 0, 0), TextWrapping = TextWrapping.Wrap,
-        });
+        panel.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 10, 0, 6) });
+        panel.Children.Add(KeyHints());
         return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), Child = panel };
     }
 
-    // As tall as the other column at most, so more characters never make the menu grow; then it scrolls.
+    // The active character and its presets, and Detection's switch at the right.
+    private DockPanel HeaderLine(IEnumerable<QuickMenuEntry> switches)
+    {
+        var header = _header?.Invoke();
+        var line = new DockPanel();
+        foreach (var entry in switches)
+        {
+            // No gear, to keep the line quiet: S opens its page.
+            var text = entry with { Text = header?.State ?? entry.Text, OpenSettings = null };
+            var button = AddRow(entry, text);
+            button.ToolTip = "Detection";
+            System.Windows.Automation.AutomationProperties.SetName(button, entry.Text);
+            DockPanel.SetDock(button, Dock.Right);
+            line.Children.Add(button);
+        }
+        _headerName = new TextBlock
+        {
+            Foreground = Fore, FontSize = 15, FontWeight = FontWeights.SemiBold, MaxWidth = 220,
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 12, 0),
+        };
+        _headerPresets = new TextBlock
+        {
+            Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        };
+        line.Children.Add(_headerName);
+        line.Children.Add(_headerPresets);
+        UpdateHeader();
+        return line;
+    }
+
+    private UniformGrid InTwos(IEnumerable<QuickMenuEntry> entries)
+    {
+        var grid = new UniformGrid { Columns = QuickMenuLines.PerLine };
+        foreach (var entry in entries)
+        {
+            grid.Children.Add(AddRow(entry));
+        }
+        return grid;
+    }
+
+    private static WrapPanel KeyHints()
+    {
+        var hints = new WrapPanel { Margin = new Thickness(4, 0, 0, 0) };
+        foreach (var (keys, what) in new (string[], string)[]
+        {
+            (["↑", "↓", "←", "→"], "move"),
+            (["Enter"], "pick"),
+            (["1-9"], "character"),
+            (["S"], "settings"),
+            (["Esc"], "close"),
+        })
+        {
+            var hint = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 14, 1) };
+            foreach (var key in keys)
+            {
+                hint.Children.Add(KeyCap(key));
+            }
+            hint.Children.Add(new TextBlock { Text = what, Foreground = Muted, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
+            hints.Children.Add(hint);
+        }
+        return hints;
+    }
+
+    private static Border KeyCap(string key) => new()
+    {
+        BorderBrush = Light ? Muted : Line,
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(3),
+        Padding = new Thickness(4, 0, 4, 0),
+        Margin = new Thickness(0, 0, 4, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock { Text = key, Foreground = Fore, FontSize = 11 },
+    };
+
+    /// <summary>The line that says what a feature is doing. Its texts change in place while the menu is open.</summary>
+    private sealed class StatusLine : Border
+    {
+        private readonly System.Windows.Shapes.Ellipse _dot = new()
+        {
+            Width = 9, Height = 9, Fill = Recording, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+        };
+        private readonly TextBlock _text = new() { Margin = new Thickness(0, 0, 8, 0) };
+        private readonly TextBlock _detail = new() { Foreground = Muted, TextTrimming = TextTrimming.CharacterEllipsis };
+
+        public StatusLine()
+        {
+            BorderBrush = Line;
+            BorderThickness = new Thickness(1);
+            CornerRadius = new CornerRadius(6);
+            Padding = new Thickness(9, 6, 9, 6);
+            Margin = new Thickness(0, 8, ColumnGap, 0);
+            Child = new DockPanel { Children = { _dot, _text, _detail } };
+        }
+
+        public void Show(FeatureStatus status)
+        {
+            var active = status.Kind == FeatureStatusKind.Active;
+            _dot.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            _text.Text = status.Text;
+            _text.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            _text.Foreground = status.Kind == FeatureStatusKind.Warning ? Warn : Fore;
+            _detail.Text = status.Detail;
+        }
+    }
+
+    // Beside each cell of the right side; everything there ends at it.
+    private const double ColumnGap = 8;
+
+    /// <summary>The characters with a number key always fit without scrolling.</summary>
+    private const int CharactersInView = 9;
+
+    // As tall as the other column, or as the characters with a number key; with more it scrolls.
     private static FrameworkElement CharacterColumn(StackPanel characters, FrameworkElement others)
     {
         var unlimited = new Size(double.PositiveInfinity, double.PositiveInfinity);
@@ -694,12 +798,12 @@ internal sealed class QuickMenuWindow : Window
         };
         column.Children.Add(list);
 
-        if (characters.DesiredSize.Height > room + 0.5)
+        if (characters.DesiredSize.Height > Math.Max(room, CharactersInView * rowHeight) + 0.5)
         {
             var below = MoreText();
             below.Measure(unlimited);
             // Whole rows only, leaving a line for the count of the ones below.
-            list.MaxHeight = Math.Max(1, Math.Floor((room - below.DesiredSize.Height) / rowHeight)) * rowHeight;
+            list.MaxHeight = Math.Max(CharactersInView, Math.Floor((room - below.DesiredSize.Height) / rowHeight)) * rowHeight;
             column.Children.Add(below);
             list.ScrollChanged += (_, e) =>
             {
@@ -724,10 +828,11 @@ internal sealed class QuickMenuWindow : Window
     private static TextBlock Header(string text) =>
         new() { Text = text, Foreground = Muted, FontSize = 11, Margin = new Thickness(4, 8, 0, 3) };
 
-    private Button AddRow(QuickMenuEntry entry)
+    /// <param name="shown">The entry as it is drawn, where that differs.</param>
+    private Button AddRow(QuickMenuEntry entry, QuickMenuEntry? shown = null)
     {
-        var button = Row(entry, () => OpenSettings(entry));
-        var idle = entry.IsButton ? Line : Brushes.Transparent;
+        var button = Row(shown ?? entry, () => OpenSettings(entry), gutter: ColumnOf(entry) == 0);
+        var idle = !entry.IsButton ? Brushes.Transparent : entry.IsWarning ? Warn : Line;
         button.BorderBrush = idle;
         var column = ColumnOf(entry);
         var index = _rows.Count(r => ColumnOf(r.Entry) == column);
@@ -746,6 +851,10 @@ internal sealed class QuickMenuWindow : Window
         button.GotKeyboardFocus += (_, _) =>
         {
             _last[column] = index;
+            if (column == 1)
+            {
+                _lineColumn = QuickMenuLines.ColumnOf(_lines, index) ?? _lineColumn;
+            }
             if (column == 0)
             {
                 ShowFlyout(Current(), button);
@@ -771,17 +880,25 @@ internal sealed class QuickMenuWindow : Window
     {
         if (entry.IsButton)
         {
+            var label = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            label.Children.Add(new TextBlock
+            {
+                Text = entry.Text, Foreground = entry.IsWarning ? Warn : Fore,
+                FontWeight = entry.IsWarning ? FontWeights.SemiBold : FontWeights.Normal,
+            });
+            if (entry.Shortcut is { } key)
+            {
+                var cap = KeyCap(key.ToString());
+                cap.Margin = new Thickness(8, 0, 0, 0);
+                label.Children.Add(cap);
+            }
             return new Button
             {
                 Tag = new RowText(new TextBlock(), null),
-                Content = new TextBlock
-                {
-                    Text = entry.Text, Foreground = Fore, TextAlignment = TextAlignment.Center,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                },
+                Content = label,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(6, 5, 6, 5),
-                Margin = new Thickness(0, 6, 4, 1),
+                Margin = new Thickness(0, 6, ColumnGap, 1),
                 Background = Brushes.Transparent,
                 BorderBrush = Line,
                 Foreground = Fore,
@@ -795,13 +912,14 @@ internal sealed class QuickMenuWindow : Window
             DockPanel.SetDock(shortcut, Dock.Left);
             row.Children.Add(shortcut);
         }
-        var state = entry.IsSwitch ? Switch(entry.IsChecked) : new TextBlock
+        var state = entry.IsSwitch ? Switch(entry.IsChecked, entry.OpenSettings is null ? 8 : 0) : new TextBlock
         {
             Text = entry.IsChecked ? "Active" : "",
             Margin = new Thickness(8, 0, 0, 0),
             MinWidth = 26,
             TextAlignment = TextAlignment.Right,
-            Foreground = Accent,
+            Foreground = ActiveText,
+            FontWeight = FontWeights.SemiBold,
         };
         DockPanel.SetDock(state, Dock.Right);
         row.Children.Add(state);
@@ -824,7 +942,7 @@ internal sealed class QuickMenuWindow : Window
             Content = row,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(6, 4, 6, 4),
-            Margin = new Thickness(0, 1, 0, 1),
+            Margin = new Thickness(0, 1, entry.Group == QuickMenuContents.Features ? ColumnGap : 0, 1),
             Background = Brushes.Transparent,
             BorderBrush = Brushes.Transparent,
             Foreground = Fore,
@@ -895,9 +1013,9 @@ internal sealed class QuickMenuWindow : Window
         return new ControlTemplate(typeof(Button)) { VisualTree = box };
     }
 
-    private static FrameworkElement Switch(bool on)
+    private static FrameworkElement Switch(bool on, double gap)
     {
-        var grid = new Grid { Width = 26, Height = 14, VerticalAlignment = VerticalAlignment.Center };
+        var grid = new Grid { Width = 26, Height = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(gap, 0, 0, 0) };
         grid.Children.Add(new Border { CornerRadius = new CornerRadius(7), Background = on ? Accent : Off });
         grid.Children.Add(new System.Windows.Shapes.Ellipse
         {
