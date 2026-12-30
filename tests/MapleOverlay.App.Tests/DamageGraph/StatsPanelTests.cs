@@ -186,7 +186,7 @@ public class StatsPanelTests
 
         Assert.Equal(5, told.Distinct().Count());
         Assert.Equal((5, "skill-notifier-2"), (told[2].OriginBefore, told[2].Ror));
-        Assert.Equal((null, "fatal", 15), (told[4].Origin, told[4].Ror, told[4].RorSeconds));
+        Assert.Equal((null, "fatal", 20), (told[4].Origin, told[4].Ror, told[4].RorSeconds));
         Assert.Null(page.Choices.Ror);
 
         panel.Show(InventedStats.Full());
