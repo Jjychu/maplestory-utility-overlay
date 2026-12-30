@@ -373,7 +373,7 @@ public class FightGraphWindowTests
     [Fact]
     public void The_lines_of_the_rows_the_grid_and_the_fill_can_be_left_out() => StaThread.Run(() =>
     {
-        var options = new GraphOptions();
+        var options = new GraphOptions { RowLines = true };
         var window = Open(new Store { ["a"] = InventedFights.OnePhase() }, options, _ => { });
         var all = Render(window, null);
         Click(Box(window, "Row lines"));
@@ -940,8 +940,8 @@ public class FightGraphWindowTests
         // A change in one shows in the other.
         (saves, told) = (0, 0);
         Click(Box(window.Panes[0], "Row lines"));
-        Assert.False(options.RowLines);
-        Assert.Equal(false, Box(window.Panes[1], "Row lines").IsChecked);
+        Assert.True(options.RowLines);
+        Assert.Equal(true, Box(window.Panes[1], "Row lines").IsChecked);
         Assert.Equal((1, 1), (saves, told));
 
         Click(All<RadioButton>(window).Single(b => Equals(b.Content, "Side by side")));
@@ -1099,8 +1099,8 @@ public class FightGraphWindowTests
         Choose(pane.SetupMenu(), "Boss");
         Arrange(window);
         Assert.True(saved > 0);
-        Assert.Equal((false, "#FF0000", true), (options.RowLines, options.Colors["damage"], pane.View.Rows.All[0].Dots));
-        Assert.Equal(false, Box(pane, "Row lines").IsChecked);
+        Assert.Equal((true, "#FF0000", true), (options.RowLines, options.Colors["damage"], pane.View.Rows.All[0].Dots));
+        Assert.Equal(true, Box(pane, "Row lines").IsChecked);
 
         // What is changed afterwards leaves the setup as it was, and another character's rows stay.
         options.Colors["damage"] = "#00FF00";
@@ -1138,7 +1138,7 @@ public class FightGraphWindowTests
 
         // All of them share the options.
         Click(Box(module.GraphWindows[0].Pane, "Row lines"));
-        Assert.All(module.GraphWindows.SelectMany(w => w.Panes), p => Assert.Equal(false, Box(p, "Row lines").IsChecked));
+        Assert.All(module.GraphWindows.SelectMany(w => w.Panes), p => Assert.Equal(true, Box(p, "Row lines").IsChecked));
         module.GraphWindows.ToList().ForEach(w => w.Close());
         Assert.Empty(module.GraphWindows);
     });

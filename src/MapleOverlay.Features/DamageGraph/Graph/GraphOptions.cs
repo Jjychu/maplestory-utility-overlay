@@ -109,13 +109,13 @@ public sealed class GraphSetup
 /// <summary>What the player said about a character's skills for the statistics. The ids are those of the fight's marks.</summary>
 public sealed class StatChoices
 {
-    public const double MostBefore = 30, MostRorSeconds = 60, DefaultRorSeconds = 15;
+    public const double MostBefore = 30, MostRorSeconds = 60, DefaultRorSeconds = 20, DefaultOriginBefore = 10;
 
     /// <summary>The skill whose use makes a burst an Origin burst; null if not chosen.</summary>
     public string? Origin { get; set; }
 
     /// <summary>A use up to this many seconds before a burst counts for it too: some classes use Origin first.</summary>
-    public double OriginBefore { get; set; }
+    public double OriginBefore { get; set; } = DefaultOriginBefore;
 
     /// <summary>The skill or buff that is Ring of Restraint; null if not chosen.</summary>
     public string? Ror { get; set; }
@@ -164,7 +164,7 @@ public sealed class GraphOptions
     public bool FillDamage { get; set; } = true;
 
     /// <summary>Each row has a thin line from one end to the other.</summary>
-    public bool RowLines { get; set; } = true;
+    public bool RowLines { get; set; }
 
     /// <summary>How wide the names right of the chart are: the chart has the rest.</summary>
     public double NamesWidth { get; set; } = FightGraphView.RightAtFirst;

@@ -32,6 +32,7 @@ public class RecordedSkillsTests
         var module = new DamageGraphModule(_store, () => new NoTicker());
         module.Initialize(_context);
         module.ShortestSeconds = 0; // the fights here last a moment
+        module.RecordBossFights = true;
         return module;
     }
 
