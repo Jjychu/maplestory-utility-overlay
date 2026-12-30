@@ -85,6 +85,16 @@ public enum GridLines
     None = 3,
 }
 
+/// <summary>Where the graph window shows the fight's video. The numbers are in the settings file.</summary>
+public enum VideoPlace
+{
+    /// <summary>Inside the chart, behind its lines.</summary>
+    Behind = 0,
+
+    /// <summary>Over the graph, which has the room under it.</summary>
+    Above = 1,
+}
+
 /// <summary>A way to show fights that the player saved under a name.</summary>
 public sealed class GraphSetup
 {
@@ -170,6 +180,22 @@ public sealed class GraphOptions
 
     /// <summary>"Show and colours" opens in a window of its own instead of over the chart.</summary>
     public bool ShowInWindow { get; set; }
+
+    /// <summary>The fight's linked video shows with the graph.</summary>
+    public bool ShowVideo { get; set; }
+
+    public VideoPlace VideoPlace { get; set; }
+
+    /// <summary>How see-through the chart is over the video behind it, from 0 (as without a video) to 1 (gone).</summary>
+    public double VideoTransparency { get; set; } = 0.5;
+
+    /// <summary>The part of the height a video above the graph has.</summary>
+    public double VideoShare { get; set; } = 0.55;
+
+    // The settings file can be written by hand.
+    internal double Transparency => double.IsNaN(VideoTransparency) ? 0.5 : Math.Clamp(VideoTransparency, 0, 1);
+
+    internal double ShareOfVideo => double.IsNaN(VideoShare) ? 0.55 : Math.Clamp(VideoShare, 0.1, 0.9);
 
     /// <summary>The stats open in a window of their own instead of beside the graph.</summary>
     public bool StatsInWindow { get; set; }
