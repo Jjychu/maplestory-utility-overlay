@@ -210,9 +210,11 @@ internal sealed partial class StatsPanel
         }
         if (whole.Unseen is not null)
         {
-            var unseen = Text($"({GraphText.EndNotSeen})", "Theme.Warn");
-            (unseen.Margin, unseen.ToolTip) = (new Thickness(5, 0, 0, 0), whole.Unseen);
-            line.Children.Add(unseen);
+            // In the name, so that it goes under it where there is no room; its own spaces don't break, to keep it in one piece.
+            title.Inlines.Add(new System.Windows.Documents.Run(" "));
+            var unseen = new System.Windows.Documents.Run($"({GraphText.EndNotSeen})".Replace(' ', '\u00A0')) { ToolTip = whole.Unseen };
+            unseen.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Warn");
+            title.Inlines.Add(unseen);
         }
         var alone = page.Scope.Section == whole.Time;
         var against = whole.Kind == BurstKind.Unknown || whole.BelowBest is null ? "" : StatsText.AgainstBest(whole.BelowBest, page.Whole.Bursts.Count(b => b.Kind == whole.Kind) == 1);

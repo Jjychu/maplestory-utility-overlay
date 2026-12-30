@@ -1438,6 +1438,15 @@ public class FightGraphWindowTests
         var under = button.TranslatePoint(new Point(0, button.ActualHeight), panel.Card);
         Assert.InRange(under.X, 0, panel.Card.ActualWidth); // the card is under its button
         Assert.InRange(under.Y, -10, 0);
+        // "(end not seen)" goes under a long name, in one piece.
+        var unsure = All<Button>(panel).Single(b => Name(b).StartsWith("Burst or mini 1,", StringComparison.Ordinal));
+        var said = All<TextBlock>(unsure).Single();
+        var unseen = said.Inlines.OfType<System.Windows.Documents.Run>().Single(r => r.Text.Contains("not", StringComparison.Ordinal));
+        var (from, to) = (unseen.ContentStart.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward), unseen.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward));
+        Assert.True(from.Y > 5, "it isn't under the name");
+        Assert.Equal(from.Y, to.Y);
+        Assert.InRange(to.Right, 0, said.ActualWidth + 1);
+        Assert.InRange(to.Bottom, 0, said.ActualHeight + 1);
         Press(All<Button>(window).Single(b => Equals(b.Content, "Back to the usual")));
         Assert.Equal(30, lasts.Value);
         Assert.Empty(options.Bursts);
