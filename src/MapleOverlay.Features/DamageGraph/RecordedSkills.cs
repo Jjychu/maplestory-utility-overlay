@@ -49,6 +49,9 @@ public sealed class RecordedSkill
 
     public const int ChargesLimit = 20;
 
+    /// <summary>How many every Ascent has.</summary>
+    public const int AscentCharges = 3;
+
     /// <summary>The most charges it can have: a higher number read on its slot is wrong.</summary>
     public int MostCharges { get; set; } = 3;
 

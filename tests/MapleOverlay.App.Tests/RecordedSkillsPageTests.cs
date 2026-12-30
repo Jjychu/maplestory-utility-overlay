@@ -165,44 +165,25 @@ public class RecordedSkillsPageTests
         Assert.Equal("Orbit", Assert.Single(_module.Skills).Name);
         _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 12), null)];
         Click("Pick the slot of Ascent");
-        Assert.Equal(RecordedSkill.AscentId, Assert.Single(_module.QuickslotWatches, w => w.Slot == new QuickslotSlot(1, 12)).SkillId);
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, new QuickslotSlot(1, 12), 3)], _module.ChargeWatches);
     });
 
     [Fact]
-    public void An_ascents_row_says_whether_it_has_charges_also_for_one_from_the_skills() => StaThread.Run(() =>
+    public void An_ascent_has_three_charges_without_being_told_so_also_one_from_the_skills() => StaThread.Run(() =>
     {
-        CheckBox Charges() => All<CheckBox>().Single(c => AutomationProperties.GetName(c) == "Ascent has charges");
-        MapleOverlay.Features.Common.NumberBox Most() => All<MapleOverlay.Features.Common.NumberBox>().Single(b => b.Unit == " max");
-        void Tick()
-        {
-            Charges().IsChecked = true;
-            Charges().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        }
         Show();
-        Assert.DoesNotContain(All<CheckBox>(), c => Equals(c.Content, "Has charges"));
         _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 7), Picture(200, 90, 40))];
         Click("Pick the slot of Ascent");
-        Assert.Equal((false, Visibility.Collapsed), (Charges().IsChecked == true, Most().Visibility));
-        Tick();
-        Assert.Equal(Visibility.Visible, Most().Visibility);
-        Most().Value = 2;
-        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 8), Picture(200, 90, 40))];
-        Click("Change the slot of Ascent");
-        Assert.Equal((true, 2), (Charges().IsChecked == true, (int)Most().Value));
-        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, new QuickslotSlot(1, 8), 2)], _module.ChargeWatches);
-        Show(name: "damage-graph-page-ascent-charges");
-        Show(450, "damage-graph-page-ascent-charges-narrow");
-        Assert.All(All<FrameworkElement>().Where(e => e is Button or CheckBox && e.IsVisibleInTree(_host!)), e =>
-            Assert.InRange(e.TransformToAncestor(_host!).TransformBounds(new Rect(e.RenderSize)).Right, 0, 450.5));
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, new QuickslotSlot(1, 7), 3)], _module.ChargeWatches);
+        Assert.DoesNotContain(All<CheckBox>(), c => Equals(c.Content, "Has charges"));
 
-        // One in the list of skills, with charges, as it could be set up before.
+        // One in the list of skills, with charges or without: its row is Ascent's and its id stays.
         Click("Clear the slot of Ascent");
         var skill = _module.AddSkill(new QuickslotSlot(1, 9), Picture(200, 90, 40), "Ascent")!;
-        _module.SetHasCharges(skill, true);
         _view = null;
         Show();
         Assert.Contains("No skills yet.", Texts());
-        Assert.True(Charges().IsChecked);
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 8), null)];
         Click("Change the slot of Ascent");
         Assert.Equal([new ChargeWatch(skill.Id, new QuickslotSlot(1, 8), 3)], _module.ChargeWatches);
         Assert.Empty(_module.Bursts);

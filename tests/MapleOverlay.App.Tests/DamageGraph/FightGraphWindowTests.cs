@@ -317,6 +317,30 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void Origin_used_outside_a_burst_shows_its_use() => StaThread.Run(() =>
+    {
+        const string Skill = "skill:damage-graph-origin";
+        var fight = InventedFights.ThreePhases();
+        foreach (var bursts in new[] { true, false })
+        {
+            var marks = fight.Marks.Where(m => bursts || m.Id?.Contains("burst", StringComparison.Ordinal) != true).ToList();
+            var graph = new FightGraph(fight with { Marks = marks });
+            var at = Enumerable.Range(1, (int)fight.Seconds).First(s => graph.IsShown(s) && !graph.Bursts.Any(b => s > b.Time.From - 20 && s < b.Time.To + 1));
+            // Hidden as a skill, as saved before.
+            var options = new GraphOptions { Shown = { [Skill] = false } };
+            var window = Open(new Store { ["1"] = fight with { Marks = [.. marks.Append(new(at, FightMarkTypes.SkillUsed, "damage-graph-origin")).OrderBy(m => m.Seconds)] } }, options, _ => { });
+            Arrange(window);
+            var view = window.Pane.View;
+            Assert.Contains(view.LaidRows, r => r.Items.Contains(Skill));
+            Assert.Equal(Skill, view.Find(Use(view, Skill)).Key); // it is drawn there
+            window.Pane.ShowOptions(true);
+            Arrange(window);
+            Assert.True(Box(window, "Origin").IsChecked);
+            window.Close();
+        }
+    });
+
+    [Fact]
     public void The_drop_downs_stay_as_they_were_left() => StaThread.Run(() =>
     {
         var options = new GraphOptions();

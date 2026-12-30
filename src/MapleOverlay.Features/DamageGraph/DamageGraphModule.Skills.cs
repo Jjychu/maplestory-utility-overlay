@@ -23,14 +23,12 @@ public sealed partial class DamageGraphModule
     public IReadOnlyList<RecordedSkill> AllSkills =>
         [.. Skills, .. Bursts.Where(b => b.Slot is not null && !(RecordedSkill.IdInFight(b.Id) is var id && id != b.Id && _uses.OnElsewhere(id) is not null))];
 
-    /// <summary>Picks the slot of the burst, the mini burst, Origin or Ascent. In another slot it is the same skill: it keeps its charges.</summary>
+    /// <summary>Picks the slot of the burst, the mini burst, Origin or Ascent.</summary>
     public void SetBurstSlot(string id, QuickslotSlot slot, TemplateImageData? picture)
     {
-        if (_own.Bursts.Find(b => b.Id == id) is not { } burst)
-        {
-            _own.Bursts.Add(burst = new RecordedSkill { Id = id, Name = NameOfBurst(id) });
-        }
-        SetSkillSlot(burst, slot, picture);
+        _own.Bursts.RemoveAll(b => b.Id == id);
+        _own.Bursts.Add(new RecordedSkill { Id = id, Name = NameOfBurst(id), Slot = slot, Picture = RecordedPicture.From(picture) });
+        Changed();
     }
 
     public void ClearBurstSlot(string id)
@@ -38,6 +36,20 @@ public sealed partial class DamageGraphModule
         if (_own.Bursts.RemoveAll(b => b.Id == id) > 0)
         {
             Changed();
+        }
+    }
+
+    /// <summary>The slot picked for one of them, or for Origin and Ascent the skill of that name in the list; null if there is none.</summary>
+    internal RecordedSkill? InRowOf(string id) => _own.Bursts.Find(b => b.Id == id)
+        ?? (id is RecordedSkill.BurstId or RecordedSkill.MiniBurstId ? null : _own.Skills.Find(s =>
+            s.Slot is not null && (!s.HasCharges || id == RecordedSkill.AscentId) && s.Name.Contains(NameOfBurst(id), StringComparison.OrdinalIgnoreCase)));
+
+    // Every Ascent has three charges, whatever was saved for it.
+    private void KnowAscent()
+    {
+        if (InRowOf(RecordedSkill.AscentId) is { } ascent)
+        {
+            (ascent.HasCharges, ascent.MostCharges) = (true, RecordedSkill.AscentCharges);
         }
     }
 
@@ -240,10 +252,12 @@ public sealed partial class DamageGraphModule
         _own.Bursts = [.. (_own.Bursts ?? []).Where(b => b is { Id: RecordedSkill.BurstId or RecordedSkill.MiniBurstId or RecordedSkill.OriginId or RecordedSkill.AscentId }).DistinctBy(b => b.Id)];
         _own.LeftOut ??= [];
         _own.Buffs = [.. (_own.Buffs ?? []).Where(b => b is { Id.Length: > 0 }).DistinctBy(b => b.Id)];
+        KnowAscent();
     }
 
     private void Changed()
     {
+        KnowAscent();
         if (_context?.Character is null && _context is not null)
         {
             // One section for both: the number was just saved into it.

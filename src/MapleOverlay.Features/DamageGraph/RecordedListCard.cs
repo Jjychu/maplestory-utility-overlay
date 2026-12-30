@@ -181,8 +181,7 @@ internal sealed class RecordedListCard : Border
         bool Is(WatchedItem item) => item is { IsOn: true, IsBuff: false }
             && (isBurst ? item.Id == RecordedSkill.IdInFight(id) : item.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
         // One already among the skills is shown here as it is: its id is in saved fights and in how the graph is arranged.
-        var own = _module.Bursts.FirstOrDefault(b => b.Id == id)
-            ?? (isBurst ? null : _module.Skills.FirstOrDefault(s => s.Slot is not null && (!s.HasCharges || id == RecordedSkill.AscentId) && s.Name.Contains(name, StringComparison.OrdinalIgnoreCase)));
+        var own = _module.InRowOf(id);
         var isSkill = own is not null && own.Id != id;
         if (isSkill)
         {
@@ -221,14 +220,7 @@ internal sealed class RecordedListCard : Border
             }
             Refresh();
         };
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, where } };
-        if (id != RecordedSkill.AscentId)
-        {
-            return Line(Picture(own.Picture?.ToImage()), text, change, clear);
-        }
-        var (charges, most) = Charges(own, name);
-        change.Margin = new Thickness(8, 0, 0, 0);
-        return Line(Picture(own.Picture?.ToImage()), text, most, charges, change, clear);
+        return Line(Picture(own.Picture?.ToImage()), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, where } }, change, clear);
     }
 
     private async Task PickBurst(string id, QuickslotSlot? now, RecordedSkill? skill = null)
@@ -368,8 +360,7 @@ internal sealed class RecordedListCard : Border
         return delete;
     }
 
-    /// <summary>The switch for a skill whose number tells its uses, and the most it can have, which shows while that is on.</summary>
-    private (CheckBox Has, NumberBox Most) Charges(RecordedSkill skill, string name)
+    private Border Row(RecordedSkill skill)
     {
         var charges = new CheckBox
         {
@@ -377,7 +368,6 @@ internal sealed class RecordedListCard : Border
             ToolTip = "Record a use each time the number in the icon's bottom-right corner goes down",
         };
         charges.SetResourceReference(StyleProperty, "Switch");
-        AutomationProperties.SetName(charges, $"{name} has charges");
         var most = new NumberBox
         {
             Minimum = 1, Maximum = RecordedSkill.ChargesLimit, SmallChange = 1, Unit = " max", Label = "Most charges", Value = skill.MostCharges,
@@ -391,12 +381,7 @@ internal sealed class RecordedListCard : Border
             Change(() => _module.SetHasCharges(skill, charges.IsChecked == true));
             most.Visibility = skill.HasCharges ? Visibility.Visible : Visibility.Collapsed;
         };
-        return (charges, most);
-    }
 
-    private Border Row(RecordedSkill skill)
-    {
-        var (charges, most) = Charges(skill, skill.Name);
         return Line(
             Picture(skill.Picture?.ToImage()),
             new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { NameLine(() => skill.Name, text => _module.RenameSkill(skill, text)), SlotLine(skill) } },

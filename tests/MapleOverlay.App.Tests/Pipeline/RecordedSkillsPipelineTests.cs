@@ -192,7 +192,7 @@ public sealed class RecordedSkillsPipelineTests : IDisposable
         var inputs = new DetectorInputs(() => "bar", _watches.Quickslots, () => [], _watches.Charges);
         var skill = _graph.AddSkill(SlotR, null)!;
         Assert.True(inputs.Changed());
-        _graph.RenameSkill(skill, "Ascent");
+        _graph.RenameSkill(skill, "Rally");
         Assert.False(inputs.Changed());
         _graph.SetHasCharges(skill, true);
         Assert.True(inputs.Changed());
