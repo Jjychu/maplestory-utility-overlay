@@ -74,6 +74,11 @@ public sealed class ChargeSlotDetector : IDetector
             {
                 count.Forget();
             }
+            if (CastFrame.Read(frame, box).IsThere)
+            {
+                count.Hold(); // the frame covers part of the number: the last one stays until it can be read again
+                continue;
+            }
             var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width, out var sure);
             if (read is null && ChargeCountReader.IsWashedOut(frame, box.X, box.Y, box.Width))
             {
