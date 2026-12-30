@@ -103,13 +103,6 @@ public class FightVideoReaderTests
         Assert.Equal(4, told.Times.Count);
     }
 
-    [Theory]
-    [InlineData(1280, 720, UiLayout.DefaultUi, true)]
-    [InlineData(2560, 1440, UiLayout.IdealUi, true)]
-    [InlineData(1920, 1080, UiLayout.DefaultUi, false)]
-    public void Only_whole_scales_can_be_read(int width, int height, string uiScale, bool expected) =>
-        Assert.Equal(expected, FightVideoReader.CanRead(new PixelSize(width, height), uiScale));
-
     private sealed class Told : IProgress<TimeSpan>
     {
         public List<TimeSpan> Times { get; } = [];

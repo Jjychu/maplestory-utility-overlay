@@ -110,3 +110,18 @@ The buff bars in 01-28 carry countdowns from `9` to `9:19` at every size above; 
 | 41 | `41_720p_boss-bind_3.png` | bind `3`; `28`, `89`, `18` |
 | 42-43 | `42_..._none-flash-a.png`, `43_..._none-flash-b.png` | the bind icon with no number (it goes at 2, then the icon flashes); `26`/`24`, `87`/`86`, `17`/`15` |
 | 44-45 | `44_..._gone.png`, `45_..._gone-later.png` | the bind gone; the row moved left: `22`, `83`, `13` and `19`, `80`, `9` |
+
+## Default UI size above 768 lines
+
+Lossless captures of 2026-12-30, for `EnlargedUiTests` and the quickslot rules. Only the boss bar strip, the two number lines of Battle Analysis and the quickslots (left, 15 columns) are kept, at their places; the rest is black.
+
+| # | File | Boss HP | Total | Duration |
+|---|------|---------|-------|----------|
+| 46 | `46_1080p-default_boss-bar_battle-analysis.png` | 79.0 % | 22,698,521,577k | 00:00:29 |
+| 47 | `47_1920x1200-default_boss-bar_battle-analysis.png` | 93.2 % | 689,246,474,151k | 00:00:53 |
+| 48 | `48_1440p-default_boss-bar_battle-analysis.png` | 92.2 % | 785,536,421,561k | 00:01:01 |
+| 49 | `49_1080p-default-filtered_boss-bar_battle-analysis.png` | 69.7 % | 776,423,317,530k | 00:01:01 |
+| 50 | `50_1920x1200-default-filtered_boss-bar_battle-analysis.png` | 60.4 % | 1,010,588,674,785k | 00:01:49 |
+| 51 | `51_1440p-default-filtered_boss-bar_battle-analysis.png` | 62.3 % | 963,223,400,236k | 00:01:45 |
+
+49-51 have the game's filter applied ("Default ratio (with filter applied)"; type Vivid, Sharp and Smooth in turn) and no quickslots.

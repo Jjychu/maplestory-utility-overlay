@@ -38,7 +38,8 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
 
     private readonly int _width;
     private readonly int _height;
-    private readonly int _scale;
+    private readonly int _scale; // of the picture that is read: 1 if the game's blending is undone first
+    private readonly EnlargedUi? _enlarged;
     private volatile IReadOnlyList<ClientRect>? _regions; // null: the whole frame, to search it
     private PanelOrigin? _panel;
     private TimeSpan _nextSearch;
@@ -48,22 +49,26 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
     private TimeSpan _publishedAt;
     private BattleAnalysisReading? _seenInVideo;
 
-    /// <param name="scale">The game's UI scale; only whole numbers are read (see <see cref="IsSupported"/>).</param>
+    /// <param name="scale">The game's UI scale; 1 to 8.</param>
     public BattleAnalysisDetector(int clientWidth, int clientHeight, double scale)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientWidth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientHeight);
         if (!IsSupported(scale))
         {
-            throw new ArgumentOutOfRangeException(nameof(scale), scale, "Only whole UI scales can be read.");
+            throw new ArgumentOutOfRangeException(nameof(scale), scale, "The UI scale must be between 1 and 8.");
         }
         _width = clientWidth;
         _height = clientHeight;
-        _scale = (int)scale;
+        _enlarged = EnlargedUi.IsNeeded(scale) ? new EnlargedUi(clientWidth, clientHeight, scale) : null;
+        _scale = _enlarged is null ? (int)scale : 1;
     }
 
-    /// <summary>The text is matched pixel by pixel, which a scale like 1.5 blurs.</summary>
-    public static bool IsSupported(double scale) => scale is >= 1 and <= 8 && scale == Math.Floor(scale);
+    /// <summary>
+    /// Any scale the game uses. The text is matched pixel by pixel, so at one like 1.5 the game's blending is undone first
+    /// (<see cref="EnlargedUi"/>).
+    /// </summary>
+    public static bool IsSupported(double scale) => scale is >= 1 and <= 8;
 
     public string Id => DetectorId;
 
@@ -95,12 +100,17 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
         }
     }
 
+    // On the picture that is read.
+    private ClientRect Area(PanelOrigin panel) =>
+        BattleAnalysisTextReader.Area(panel, _scale, _enlarged?.Width ?? _width, _enlarged?.Height ?? _height);
+
     private void Search(CapturedFrame frame, IEventPublisher events)
     {
         if (frame.ReadRegions is not null)
         {
             return; // read before the whole frame was asked for
         }
+        frame = _enlarged?.Restore(frame, new ClientRect(0, 0, _enlarged.Width, _enlarged.Height)) ?? frame;
         _panel = frame.IsVideo ? VideoPanelReader.Find(frame, _scale) : BattleAnalysisPanelFinder.Find(frame, _scale);
         if (_panel is not { } panel)
         {
@@ -110,7 +120,7 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
         }
         _goneSince = null;
         Read(frame, panel, events);
-        ChangeRegions([BattleAnalysisTextReader.Area(panel, _scale, _width, _height)]);
+        ChangeRegions([_enlarged?.Needed(Area(panel)) ?? Area(panel)]);
     }
 
     private void Look(CapturedFrame frame, PanelOrigin panel, IEventPublisher events)
@@ -121,6 +131,7 @@ public sealed class BattleAnalysisDetector : IDetector, IMovingRegions
         {
             return;
         }
+        frame = _enlarged?.Restore(frame, Area(panel)) ?? frame;
         if (frame.IsVideo ? VideoPanelReader.IsLabelAt(frame, panel, _scale) : BattleAnalysisPanelFinder.IsLabelAt(frame, panel, _scale))
         {
             _goneSince = null;

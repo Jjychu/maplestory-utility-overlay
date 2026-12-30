@@ -36,10 +36,6 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
     // Where to look for the quickslot bar, as shares of the video. It may be hidden in some: a loading screen, a cutscene.
     private static readonly double[] Places = [0.5, 0.3, 0.7, 0.15, 0.85, 0.05, 0.95];
 
-    /// <summary>Whether the numbers can be read at a UI size.</summary>
-    public static bool CanRead(PixelSize size, string uiScale) =>
-        UiLayout.Scale(size, uiScale) is { } scale && Vision.BattleAnalysis.BattleAnalysisDetector.IsSupported(scale);
-
     /// <summary>
     /// Works out the UI size and the quickslot bar from a few pictures of the video; null if the bar isn't seen in any.
     /// <paramref name="picture"/> is the one it was seen in.

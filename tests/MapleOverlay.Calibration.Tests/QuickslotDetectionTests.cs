@@ -20,6 +20,9 @@ public class QuickslotDetectionTests
     [InlineData("26_1440p-default_layout_quickslots-right_15col.png", "default", QuickslotAlignment.Right, 15)]
     [InlineData("27_1440p-default-filtered_layout_quickslots-right_15col.png", "default-filtered", QuickslotAlignment.Right, 15)]
     [InlineData("28_1440p-default_layout_quickslots-left_8col.png", "default", QuickslotAlignment.Left, 8)]
+    [InlineData("46_1080p-default_boss-bar_battle-analysis.png", "default", QuickslotAlignment.Left, 15)]
+    [InlineData("47_1920x1200-default_boss-bar_battle-analysis.png", "default", QuickslotAlignment.Left, 15)]
+    [InlineData("48_1440p-default_boss-bar_battle-analysis.png", "default", QuickslotAlignment.Left, 15)]
     public void FindsTheBarOnTheScreenshot(string file, string uiScale, QuickslotAlignment alignment, int columns)
     {
         var image = TemplateImage.LoadPng(RepoFiles.Screenshot(file));

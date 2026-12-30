@@ -108,14 +108,15 @@ public sealed class FightReadingsLoadingTests : IDisposable
         Assert.Contains("no calibration", load.Message);
     }
 
-    [Fact]
-    public void A_scale_the_readers_cannot_read_is_as_if_the_module_were_off()
+    [Theory]
+    [InlineData("default")] // drawn at 1.4 there
+    [InlineData("ideal")]
+    public void Both_UI_sizes_are_read(string uiScale)
     {
-        var store = new CalibrationProfileStore(_root);
-        var fullHd = new PixelSize(1920, 1080);
+        var ids = Ids(Load(new CalibrationProfileStore(_root), on: true, new PixelSize(1920, 1080), uiScale));
 
-        Assert.Empty(Load(store, on: true, fullHd).Detectors); // Default draws the UI at 1.4 there
-        Assert.Contains(BossHpDetector.DetectorId, Ids(Load(store, on: true, fullHd, "ideal")));
+        Assert.Contains(BossHpDetector.DetectorId, ids);
+        Assert.Contains(BattleAnalysisDetector.DetectorId, ids);
     }
 
     [Fact]

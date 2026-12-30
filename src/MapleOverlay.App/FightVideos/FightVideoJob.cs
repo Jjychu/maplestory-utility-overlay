@@ -53,7 +53,7 @@ internal sealed class FightVideoJob(
     /// <summary>Reads the whole video.</summary>
     /// <param name="layout">How the UI is drawn, if it is known already.</param>
     /// <param name="progress">Told how much of the video is done, from 0 to 1; null while that isn't known.</param>
-    /// <exception cref="VideoException">The file can't be read, or the game's numbers in it can't.</exception>
+    /// <exception cref="VideoException">The file can't be read.</exception>
     public Task<FightVideoResult> ReadAsync(FightVideoSetup setup, FightVideoLayout? layout, IProgress<double?> progress, CancellationToken cancel) => Task.Run(() =>
     {
         var video = open(path);
@@ -61,15 +61,9 @@ internal sealed class FightVideoJob(
         var size = new PixelSize(video.Width, video.Height);
         var reader = new FightVideoReader(profiles, endAfter, shortest);
         layout ??= FightVideoReader.Detect(video, calibration.UiScaleFor(size, profiles), out _, cancel)
-            // The numbers are only read at whole scales, so where nothing tells the size it is one of those or none.
-            ?? new FightVideoLayout(calibration.KnownUiScaleFor(size, profiles) is { } known && FightVideoReader.CanRead(size, known) ? known : UiLayout.IdealUi, null);
+            // Where nothing tells the UI size, it is the game's own default.
+            ?? new FightVideoLayout(calibration.KnownUiScaleFor(size, profiles) ?? UiLayout.DefaultUi, null);
         layout = layout with { Bar = layout.Bar ?? savedBar };
-        if (!FightVideoReader.CanRead(size, layout.UiScale))
-        {
-            throw new VideoException(
-                $"The numbers in this video ({size}) can't be read. The game has to be drawn at a whole scale, which is 1280x720 or the Ideal UI size at higher "
-                + "resolutions, and the video has to be recorded at the game's own size, with nothing around it.");
-        }
         var info = new FileInfo(path);
         var began = RecordingStart.Began(path, info.CreationTime, info.LastWriteTime, video.Duration);
         var length = video.Duration;

@@ -117,7 +117,6 @@ public sealed class DamageGraphSettingsView : UserControl
                 {
                     Paragraph("Open Battle Analysis and start it before the fight, and keep its small panel in sight. MapleOverlay only reads "
                         + "it, it can't start it for you. If it stops when the boss changes phase, start it again: the damage is added up. While the panel is hidden or covered, the damage has a gap."),
-                    Paragraph("The numbers are read only where the game draws its UI at a whole scale: 1280x720, or the Ideal UI size at higher resolutions."),
                     Paragraph("Boss fights and training dummy runs are saved if they last as long as you set above. The graph never opens by itself."),
                 },
             },

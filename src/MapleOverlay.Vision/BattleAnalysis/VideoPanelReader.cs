@@ -22,7 +22,7 @@ internal static class VideoPanelReader
     // The numbers. Of their brightness, their solid pixels have all and the soft edges at most 0.81.
     private const double SolidFrom = 0.90;
     private const float SoftUpTo = 0.83f;
-    private const float LabelNoise = 0.04f;
+    private const float LabelNoise = 0.09f; // undoing the blending at a scale like 1.88 adds some
     private const float PanelUpTo = 0.65f;    // behind the numbers: at most about 0.55
     private const int DigitReach = 8;         // columns a digit and the gap before the next can take
     private const double MostError = 0.9;     // of one character: 0.05 to 0.2 at ordinary bitrates
