@@ -2,6 +2,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BuffBar;
 
 namespace MapleOverlay.Vision.Quickslot;
 
@@ -62,11 +63,11 @@ public sealed class CooldownReadyDetector : IDetector
 
     /// <summary>
     /// The watched cells and, for the cover guard, the cells of the whole bar. Read from the current config. The
-    /// cooldown number is read up to <see cref="BuffBar.CountdownReader.SideReach"/> pixels either side of its cell
+    /// cooldown number is read up to <see cref="CountdownReader.SideReach"/> pixels either side of its cell
     /// (more than the capture margin at larger UI sizes), so the watched cells grow sideways by that much.
     /// </summary>
     public IReadOnlyList<ClientRect>? RegionsOfInterest =>
-        QuickslotRegions.Of(_source.Current, cell => BuffBar.CountdownReader.SideReach(cell.Width));
+        QuickslotRegions.Of(_source.Current, cell => CountdownReader.SideReach(cell.Width));
 
     public void Process(CapturedFrame frame, IEventPublisher events)
     {
@@ -116,22 +117,23 @@ public sealed class CooldownReadyDetector : IDetector
                 state.Returning = true; // the bar is back: the cell alerts once if it is up
             }
             var seen = CooldownSlotReader.Read(frame, cell.Box);
+            var number = seen.HasLine ? default : state.Countdown.Read(frame, cell.Box.X, cell.Box.Y, cell.Box.Width);
+            if (number.InCorner)
+            {
+                seen = seen with { HasNumber = true }; // white, or too little yellow to be counted as a number
+            }
             Track(cell.SkillId, seen, state, frame.Timestamp, events);
-            ReadNumber(cell, seen, state, frame, events);
+            ReadNumber(cell, seen, number, state, frame, events);
         }
     }
 
     /// <summary>
     /// Publishes <see cref="CooldownRead"/> when the cooldown number is read, once the same time has been read on
-    /// <see cref="ReadFrames"/> frames in a row (so one misread frame raises nothing) and again whenever it changes.
+    /// <see cref="ReadFrames"/> frames in a row (so one misread frame raises nothing) and again whenever it changes. Whole minutes aren't published: they are no time.
     /// </summary>
-    private static void ReadNumber(WatchedQuickslotCell cell, CooldownSlotReading seen, CellState state, CapturedFrame frame, IEventPublisher events)
+    private static void ReadNumber(WatchedQuickslotCell cell, CooldownSlotReading seen, IconNumber number, CellState state, CapturedFrame frame, IEventPublisher events)
     {
-        TimeSpan? read = null;
-        if (seen.HasNumber && !seen.HasLine)
-        {
-            read = state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, cell.Box.X, cell.Box.Y, cell.Box.Width, luma: frame.Luma.Span);
-        }
+        var read = seen.HasNumber && !seen.HasLine ? number.Time : null;
         if (read is null)
         {
             state.Candidate = null;
@@ -262,7 +264,7 @@ public sealed class CooldownReadyDetector : IDetector
 
         public Phase Phase { get; set; }
 
-        public BuffBar.CountdownReader Countdown { get; } = new();
+        public IconNumberReader Countdown { get; } = new(onSkill: true);
 
         /// <summary>The bar came back while the cell was cooling: its ready, if seen before it is seen cooling again, came meanwhile.</summary>
         public bool Returning { get; set; }

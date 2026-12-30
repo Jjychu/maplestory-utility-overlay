@@ -44,7 +44,22 @@ public sealed class BuffBarDetector : IDetector
     private readonly Tracked[] _tracked;
     private readonly TemplateMatcher _matcher = new();
     private long _frameNumber;
+    private TimeSpan? _cornerSeenAt;
     private IReadOnlyList<BuffMatch> _lastMatches = [];
+
+    /// <summary>
+    /// The score an icon with its number in the corner is recognised at, and kept at, by its top alone
+    /// (<see cref="PreparedTemplate.CornerNumber"/>); the number has to be read too. Measured at 1440p: the right icon 0.93 and up.
+    /// </summary>
+    private const float CornerAppear = 0.85f;
+    private const float CornerStay = 0.75f;
+
+    /// <summary>
+    /// Such an icon is looked for at every turn this long after a number was seen in a corner, else only at one turn in
+    /// <see cref="CornerEvery"/>: most players have the number in the middle, and the search costs as much as the usual one.
+    /// </summary>
+    private static readonly TimeSpan CornerFor = TimeSpan.FromSeconds(60);
+    private const int CornerEvery = 10;
 
     /// <param name="clientWidth">Client-area width the regions were calibrated at.</param>
     /// <param name="clientHeight">Client-area height the regions were calibrated at.</param>
@@ -93,7 +108,8 @@ public sealed class BuffBarDetector : IDetector
             {
                 tracked.Add(new Tracked(template.Id, new PreparedTemplate(template), searchIn)
                 {
-                    Countdown = template.HasCountdown ? new CountdownReader() : null,
+                    Countdown = template.HasCountdown && template.CountdownLayout == CountdownLayout.Centered ? new IconNumberReader(onSkill: false) : null,
+                    OwnCountdown = template.HasCountdown && template.CountdownLayout != CountdownLayout.Centered ? new CountdownReader() : null,
                     Count = template.HasCount ? new ChargeConfirmer(template.Id) : null,
                 });
             }
@@ -118,7 +134,7 @@ public sealed class BuffBarDetector : IDetector
             var side = 0;
             foreach (var tracked in _tracked)
             {
-                if (tracked.Countdown is not null)
+                if (tracked.ReadsCountdown)
                 {
                     side = Math.Max(side, CountdownReader.SideReach(tracked.Template.Width));
                 }
@@ -167,6 +183,11 @@ public sealed class BuffBarDetector : IDetector
                     }
                 }
             }
+            if (!found && tracked.CornerAt is { } corner)
+            {
+                found = ConsiderCorner(tracked, corner.Region, new MatchResult(corner.X, corner.Y, TemplateMatcher.ScoreInFrame(
+                    pixels, frame.Stride, corner.Region.Rect.X + corner.X, corner.Region.Rect.Y + corner.Y, tracked.Template.CornerNumber!)), frame, ref best);
+            }
             if (!found && (!tracked.Present || tracked.Held) && tracked.LastPosition.Count == 0
                 && (_frameNumber - 1 + i) % _options.AbsentSearchEveryFramesFor(tracked.Id) != 0)
             {
@@ -192,6 +213,20 @@ public sealed class BuffBarDetector : IDetector
                     if (found)
                     {
                         break;
+                    }
+                }
+                if (!found && tracked.Template.CornerNumber is { } byTop
+                    && (tracked.CornerSearches++ % CornerEvery == 0 || (_cornerSeenAt is { } seen && (frame.Timestamp - seen).Duration() <= CornerFor)))
+                {
+                    foreach (var region in tracked.SearchIn)
+                    {
+                        var result = _matcher.Find(
+                            byTop, region.Full, region.Coarse(byTop.Factor), CornerAppear, byTop.Half is null ? null : region.Coarse(2));
+                        found = ConsiderCorner(tracked, region, result, frame, ref best);
+                        if (found)
+                        {
+                            break;
+                        }
                     }
                 }
             }
@@ -282,6 +317,23 @@ public sealed class BuffBarDetector : IDetector
         return false;
     }
 
+    /// <summary>Whether the icon is there by its top alone, with a number in its corner (<see cref="PreparedTemplate.CornerNumber"/>).</summary>
+    private bool ConsiderCorner(Tracked tracked, Region region, MatchResult result, CapturedFrame frame, ref BuffMatch? best)
+    {
+        tracked.CornerAt = null;
+        if (result.X < 0 || result.Score < (tracked.Present ? CornerStay : CornerAppear)
+            || !tracked.Countdown!.Read(frame, region.Rect.X + result.X, region.Rect.Y + result.Y, tracked.Template.Width).InCorner)
+        {
+            return false;
+        }
+        tracked.CornerAt = (region, result.X, result.Y);
+        _cornerSeenAt = frame.Timestamp;
+        best = new BuffMatch(
+            tracked.Id, region.Id, region.Rect.X + result.X, region.Rect.Y + result.Y,
+            tracked.Template.Width, tracked.Template.Height, result.Score, false);
+        return true;
+    }
+
     private void Update(Tracked tracked, bool found, TimeSpan timestamp, IEventPublisher events)
     {
         if (found)
@@ -330,7 +382,7 @@ public sealed class BuffBarDetector : IDetector
     private void ReadCountdown(
         Tracked tracked, BuffMatch? match, ReadOnlySpan<byte> pixels, CapturedFrame frame, IEventPublisher events)
     {
-        if (tracked.Countdown is null)
+        if (!tracked.ReadsCountdown)
         {
             return;
         }
@@ -341,7 +393,8 @@ public sealed class BuffBarDetector : IDetector
 
         var read = match is null || !tracked.Present
             ? null
-            : tracked.Countdown.Read(
+            : tracked.Countdown is { } any ? ReadAny(any, match, frame)
+            : tracked.OwnCountdown!.Read(
                 pixels, frame.Stride, frame.Width, frame.Height, match.X, match.Y, match.Width, tracked.Template.CountdownLayout, frame.Luma.Span);
         if (read is null)
         {
@@ -360,6 +413,17 @@ public sealed class BuffBarDetector : IDetector
             tracked.Published = read;
             events.Publish(new BuffTimerRead(tracked.Id, read.Value, tracked.CandidateSince));
         }
+    }
+
+    /// <summary>The time on a buff, however it shows. White minutes, as on a long consumable's buff, are no time: null.</summary>
+    private TimeSpan? ReadAny(IconNumberReader reader, BuffMatch match, CapturedFrame frame)
+    {
+        var number = reader.Read(frame, match.X, match.Y, match.Width);
+        if (number is { InCorner: true, Time: not null })
+        {
+            _cornerSeenAt = frame.Timestamp;
+        }
+        return number.Time;
     }
 
     private Region CreateRegion(string id, BuffSearchRegion rect)
@@ -434,6 +498,12 @@ public sealed class BuffBarDetector : IDetector
         /// <summary>Showing, but its area was covered when it was last looked for, so it is kept rather than counted gone.</summary>
         public bool Held { get; set; }
 
+        /// <summary>Where the icon was found by its top alone on the last frame; tried again there first.</summary>
+        public (Region Region, int X, int Y)? CornerAt { get; set; }
+
+        /// <summary>How often the icon was searched for without being found the usual way.</summary>
+        public int CornerSearches { get; set; }
+
         public int Hits { get; set; }
 
         public int Misses { get; set; }
@@ -442,8 +512,13 @@ public sealed class BuffBarDetector : IDetector
 
         public TimeSpan FirstMiss { get; set; }
 
-        /// <summary>Set only for a template with a countdown.</summary>
-        public CountdownReader? Countdown { get; init; }
+        /// <summary>Set only for a buff with a countdown.</summary>
+        public IconNumberReader? Countdown { get; init; }
+
+        /// <summary>Set only for an icon whose number has a look of its own (a bind).</summary>
+        public CountdownReader? OwnCountdown { get; init; }
+
+        public bool ReadsCountdown => Countdown is not null || OwnCountdown is not null;
 
         /// <summary>Set only for a template with a count in its corner.</summary>
         public ChargeConfirmer? Count { get; init; }
