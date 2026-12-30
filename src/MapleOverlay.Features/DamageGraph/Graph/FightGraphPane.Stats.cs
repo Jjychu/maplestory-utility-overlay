@@ -14,7 +14,7 @@ internal sealed partial class FightGraphPane
     private readonly DockPanel _under = new();
     private StatsWindow? _statsWindow;
     private Rect? _statsAt;
-    private (FightGraph Of, StatChoices Choices, FightStats Whole, FightStats Scope, FightStats Stats, PartKinds Kinds)? _stats;
+    private (FightGraph Of, StatChoices Choices, FightStats Whole, FightStats Scope, FightStats Stats, PartKinds Kinds, Counting Counting)? _stats;
     private PartKinds _kinds = PartKinds.All;
     private IReadOnlyList<Span> _sections = [];
 
@@ -39,6 +39,12 @@ internal sealed partial class FightGraphPane
         panel.KindsWanted += kinds =>
         {
             _kinds = kinds;
+            FillStats();
+        };
+        panel.LeaveOutWanted += leave =>
+        {
+            _options.StatsLeaveOut = leave;
+            _save(_options);
             FillStats();
         };
         panel.WatchWanted += Watch;
@@ -225,16 +231,16 @@ internal sealed partial class FightGraphPane
         {
             return;
         }
-        var choices = ChoicesOf(fight);
-        if (_stats is not { } known || known.Of != _graph || known.Choices != choices)
+        var (choices, counting) = (ChoicesOf(fight), _options.Counting);
+        if (_stats is not { } known || known.Of != _graph || known.Choices != choices || known.Counting != counting)
         {
-            var whole = FightStats.Of(_graph, choices);
-            known = (_graph, choices, whole, whole, whole, PartKinds.All);
+            var whole = FightStats.Of(_graph, choices, counting: counting);
+            known = (_graph, choices, whole, whole, whole, PartKinds.All, counting);
         }
         var isNew = !known.Scope.Sections.SequenceEqual(_sections);
         if (isNew)
         {
-            known.Scope = _sections.Count == 0 ? known.Whole : FightStats.Of(_graph, choices, _sections);
+            known.Scope = _sections.Count == 0 ? known.Whole : FightStats.Of(_graph, choices, _sections, counting: counting);
         }
         if (isNew || known.Kinds != _kinds)
         {
@@ -242,11 +248,11 @@ internal sealed partial class FightGraphPane
             var there = PartKind.In(known.Scope);
             known.Stats = (there & ~_kinds) == 0 ? known.Scope
                 : (there & _kinds) == 0 ? FightStats.Nothing
-                : FightStats.Of(_graph, choices, PartKind.Times(known.Scope, _kinds), known.Scope.Damage);
+                : FightStats.Of(_graph, choices, PartKind.Times(known.Scope, _kinds), known.Scope.Damage, counting);
         }
         _stats = known;
         View.Counted = ReferenceEquals(known.Stats, known.Scope) ? null : known.Stats.Sections;
-        _statsPanel.Show(new StatsPage(fight, known.Whole, known.Stats, choices, _graph.SkillIds, [.. _graph.Icons.Select(b => b.Id).OfType<string>()], Colors, _options.StatsBuffs.GetValueOrDefault(RowsOf)) { Within = known.Scope, Kinds = _kinds });
+        _statsPanel.Show(new StatsPage(fight, known.Whole, known.Stats, choices, _graph.SkillIds, [.. _graph.Icons.Select(b => b.Id).OfType<string>()], Colors, _options.StatsBuffs.GetValueOrDefault(RowsOf)) { Within = known.Scope, Kinds = _kinds, Counting = counting });
         if (_statsWindow is { } window)
         {
             window.Title = $"Stats: {StatsText.Kind(fight)}, {StatsText.Date(fight)}";

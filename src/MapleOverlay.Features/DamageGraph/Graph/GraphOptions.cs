@@ -1,3 +1,5 @@
+using Counting = MapleOverlay.Features.DamageGraph.Stats.Counting;
+
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>What can be shown, hidden and coloured in the graph, by key. The keys are in the settings file: never change one.</summary>
@@ -166,6 +168,23 @@ public sealed class GraphOptions
 
     /// <summary>The stats open in a window of their own instead of beside the graph.</summary>
     public bool StatsInWindow { get; set; }
+
+    /// <summary>The stats leave out the time without damage.</summary>
+    public bool StatsLeaveOut { get; set; } = true;
+
+    /// <summary>The stats tell of the first seconds of each burst instead of all of it.</summary>
+    public bool StatsFirst { get; set; }
+
+    /// <summary>How many those are for bursts with Origin, and for all others.</summary>
+    public double StatsOriginSeconds { get; set; } = Counting.OriginAtFirst;
+
+    /// <inheritdoc cref="StatsOriginSeconds"/>
+    public double StatsSeconds { get; set; } = Counting.AtFirst;
+
+    internal Counting Counting => new(StatsLeaveOut, Seconds(StatsOriginSeconds, Counting.OriginAtFirst), Seconds(StatsSeconds, Counting.AtFirst));
+
+    // The settings file can be written by hand.
+    private static double Seconds(double chosen, double usual) => double.IsNaN(chosen) ? usual : Math.Clamp(chosen, Counting.Fewest, Counting.Most);
 
     /// <summary>Skills, buffs and the bind the player doesn't want in any graph, by key. They are recorded all the same.</summary>
     public HashSet<string> Unused { get => _unused; set => _unused = value ?? []; }

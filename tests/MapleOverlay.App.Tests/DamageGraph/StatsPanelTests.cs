@@ -70,16 +70,16 @@ public class StatsPanelTests
 
         Assert.Superset(new HashSet<string>
         {
-            "Active DPS", "5.4T/s", "Damage", "1,286.4T", "Time", "4:46", "Share of the fight", "100%",
+            "DPS", "4.5T/s", "Damage", "1,286.4T", "Time", "4:46", "Share of the fight", "100%",
             "Origin bursts", "31%", "Normal bursts", "21%", "Minis", "8%", "Burst or mini", "≥ 6%", "Normal", "27%",
-            "Burst 1 (Origin)", "231.8T", "Mini 1", "Burst or mini 1", "≥ 78.2T", "First 14 s", "First 24 s", "15%",
+            "Burst 1 (Origin)", "231.8T", "Mini 1", "Burst or mini 1", "≥ 78.2T", "30 s", "7.7T/s", "1:30",
             "Off cooldown", "From skips", "Not seen directly", "17 / 7 / 0", "Duration", "Damage during it", "0:30",
         }, Texts(panel).ToHashSet());
         Assert.DoesNotContain(Texts(panel), t => t.StartsWith("Damage read for", StringComparison.Ordinal)); // nearly all of it was
         Assert.Equal("0:05 to 0:35, 15% below best. Click to highlight it on the graph and see it alone.", Button(panel, "Burst 1 (Origin), 0:05 to 0:35").ToolTip);
 
         panel.Alone = false; // the same beside the graph, with shorter heads
-        Assert.Superset(new HashSet<string> { "Origin bursts", "31%", "Burst 1 (Origin)", "14 s", "24 s", "15%", "17 / 7 / 0", "Duration", "0:30" }, Texts(panel).ToHashSet());
+        Assert.Superset(new HashSet<string> { "Origin bursts", "31%", "Burst 1 (Origin)", "30 s, 7.7T/s", "17 / 7 / 0", "Duration", "0:30" }, Texts(panel).ToHashSet());
     });
 
     [Fact]
@@ -218,6 +218,35 @@ public class StatsPanelTests
         Assert.All(All<StatsTable>(panel).Where(IsThere), t => Assert.True(t.DesiredSize.Width <= 420 - 28, $"{t.DesiredSize.Width}"));
     });
 
+    [Fact]
+    public void Time_without_damage_is_switched_and_its_length_is_said() => StaThread.Run(() =>
+    {
+        var full = InventedStats.Full();
+        var panel = Open(full);
+        var wanted = new List<bool>();
+        panel.LeaveOutWanted += wanted.Add;
+        var box = All<CheckBox>(panel).Single(b => Name(b) == "Leave out time without damage");
+        Assert.Equal((true, true), (box.IsChecked, box.IsEnabled));
+        var says = All<TextBlock>(panel).Single(t => Said(t).StartsWith("Leave out", StringComparison.Ordinal));
+        Assert.EndsWith("(1:14)", Said(says));
+
+        box.IsChecked = false;
+        box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal([false], wanted);
+        panel.Show(full with { Counting = new(LeaveOut: false) });
+        Assert.False(box.IsChecked);
+        Assert.EndsWith("(1:14)", Said(says));
+
+        panel.Show(full with { Stats = full.Stats with { WithoutDamage = 0 } });
+        Assert.Equal((true, false), (box.IsChecked, box.IsEnabled));
+        Assert.EndsWith("(none in this fight)", Said(says));
+        panel.Show(full with { Whole = full.Whole with { Damage = null } });
+        Assert.False(IsThere(box)); // nobody can tell
+        Assert.Equal([false], wanted);
+
+        static string Said(TextBlock text) => string.Concat(text.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text)).Replace('\u00A0', ' ');
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -351,6 +380,15 @@ public class StatsPanelTests
         return free.DesiredSize.Width;
     }
 
+    internal static StatsPanel Open(StatsPage page, ISkillLooks looks)
+    {
+        var panel = new StatsPanel(looks);
+        panel.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
+        panel.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
+        panel.Show(page);
+        return panel;
+    }
+
     private static StatsPanel Open(StatsPage page)
     {
         var images = new FakeTemplateImages();
@@ -358,11 +396,7 @@ public class StatsPanelTests
         {
             images.Set(id, picture);
         }
-        var panel = new StatsPanel(new SkillLooks(images));
-        panel.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
-        panel.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
-        panel.Show(page);
-        return panel;
+        return Open(page, new SkillLooks(images));
     }
 
     private static void Arrange(FrameworkElement root, Size size)
@@ -374,7 +408,7 @@ public class StatsPanelTests
     }
 
     // As tall as the whole page.
-    private static int[] Render(StatsPanel panel, string name, double width)
+    internal static int[] Render(StatsPanel panel, string name, double width)
     {
         const double Head = 60;
         Arrange(panel, new Size(width, 9000)); // no scroll bar takes room

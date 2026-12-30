@@ -61,6 +61,21 @@ internal sealed partial class StatsPanel
         }
     }
 
+    // Says how much it is also while it is counted; without any there is nothing to switch.
+    private void FillLeaveOut(StatsPage page)
+    {
+        var there = Math.Round(page.Scope.WithoutDamage); // a moment at the edge of a section is none
+        _leaveOutLine.Visibility = page.Whole.Damage is null ? Visibility.Collapsed : Visibility.Visible; // it can't be told
+        (_leaveOut.IsChecked, _leaveOut.IsEnabled) = (page.Counting.LeaveOut, there > 0);
+        _leaveOutLine.ToolTip = there > 0 ? "The stretches with diagonal lines on the graph: they count neither in times nor in DPS, nor in how long skills waited." : null;
+        _leaveOutSays.Inlines.Clear();
+        _leaveOutSays.SetResourceReference(TextBlock.ForegroundProperty, there > 0 ? "Theme.Text" : "Theme.Muted");
+        _leaveOutSays.Inlines.Add("Leave out time without damage ");
+        var much = new System.Windows.Documents.Run((there > 0 ? $"({GraphText.Time(there)})" : $"(none in this {page.Of})").Replace(' ', '\u00A0'));
+        much.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Muted");
+        _leaveOutSays.Inlines.Add(much);
+    }
+
     private static Brush ColorOf(StatsPage page, PartKinds kind) => kind switch
     {
         PartKinds.Origin => page.Colors.Origin,
@@ -83,7 +98,7 @@ internal sealed partial class StatsPanel
         var tiles = new UniformGrid { Columns = _wide ? 4 : 2, Margin = new Thickness(0, 0, -6, 0) };
         foreach (var (what, value, tip) in new[]
         {
-            ("Active DPS", StatsText.Rate(stats.ActiveDps), $"Over the {GraphText.Time(stats.ActiveSeconds)} in which you did damage: phase changes, times without damage and what wasn't read are left out."),
+            ("DPS", StatsText.Short(stats.Dps, GraphText.Rate), StatsText.WhyInexact(stats.Dps) ?? "The damage divided by the time"),
             ("Damage", StatsText.Short(stats.Damage, GraphText.Damage), StatsText.WhyInexact(stats.Damage)),
             ("Time", page.IsNothing ? StatsText.Unknown : GraphText.Time(stats.Length), null),
             (_alone ? $"Share of the {of}" : $"Share of {of}", StatsText.Short(share, StatsText.Share), StatsText.WhyInexact(share)),
@@ -135,64 +150,46 @@ internal sealed partial class StatsPanel
             return;
         }
         var bursts = page.Stats.Bursts;
-        var (hasBurst, hasOrigin) = (bursts.Any(b => b.Kind == BurstKind.Burst), bursts.Any(b => b.WithOrigin == true && b.Kind == BurstKind.Burst));
-        var table = new StatsTable(2, 3) { HorizontalAlignment = HorizontalAlignment.Left };
-        table.Add(Heads(["Burst", "Damage", "Share", "DPS", .. hasBurst ? [First(FightStats.NormalSeconds)] : Array.Empty<string>(), .. hasOrigin ? [First(FightStats.OriginSeconds)] : Array.Empty<string>()]));
+        var table = new StatsTable(1, 3) { HorizontalAlignment = HorizontalAlignment.Left };
+        table.Add(Heads("Burst", "Duration", "Damage", "DPS", "Share"));
         var originKnown = page.Choices.Origin is not null;
         foreach (var kind in bursts.GroupBy(PartKind.Of).OrderBy(g => g.Key))
         {
             foreach (var burst in kind)
             {
-                Row(BurstButton(page, burst, ColorOf(page, kind.Key)), FightStats.SumOf(BurstSet.All, [burst], page.Scope.Damage), strong: false);
+                Row(BurstButton(page, burst, ColorOf(page, kind.Key)), FightStats.SumOf([burst], page.Scope.Damage), strong: false);
             }
             if (kind.Count() > 1)
             {
                 Total(kind.Key switch { PartKinds.Origin => "All Origin bursts", PartKinds.Burst => originKnown ? "All normal bursts" : "All bursts", PartKinds.Mini => "All minis", _ => "All of these" }, [.. kind]);
             }
-            if (kind.Key == PartKinds.Burst && page.Stats.Split.Count > 1)
+            if (kind.Key == PartKinds.Burst && bursts.Any(b => PartKind.Of(b) == PartKinds.Origin))
             {
                 Total("All bursts", [.. bursts.Where(b => b.Kind == BurstKind.Burst)]); // right under its two kinds
             }
         }
-        var content = Fresh(_bursts, "Bursts");
-        content.Children.Add(table);
-        if (hasBurst)
-        {
-            content.Children.Add(Note($"First {FightStats.NormalSeconds:0} s{(hasOrigin ? $" and first {FightStats.OriginSeconds:0} s" : "")}: the share of the {page.Of}'s damage done in that time from the start of the burst.{(hasOrigin ? $" The {FightStats.OriginSeconds:0} s are only for Origin bursts." : "")}"));
-        }
-
-        string First(double seconds) => _alone ? $"First {seconds:0} s" : $"{seconds:0} s"; // no room for more beside the graph
+        Fresh(_bursts, "Bursts").Children.Add(table);
 
         void Total(string name, IReadOnlyList<BurstStats> some)
         {
             var title = Strong(name, 12);
             title.Margin = new Thickness(0, 2, 0, 2);
-            Row(title, FightStats.SumOf(BurstSet.All, some, page.Scope.Damage), strong: true);
+            Row(title, FightStats.SumOf(some, page.Scope.Damage), strong: true);
         }
 
         void Row(FrameworkElement name, BurstSum sum, bool strong)
         {
             var rate = StatsText.Short(sum.Dps, GraphText.Rate);
-            List<TextBlock> cells = [Of(sum.Damage), Of(sum.Share, share: true), Cell(rate, StatsText.WhyInexact(sum.Dps))];
-            if (hasBurst)
-            {
-                cells.Add(OfFirst(sum.NormalShare, bursts: name is Button { Tag: BurstStats { Kind: not BurstKind.Burst } } ? 0 : sum.NormalShare is null && strong ? 0 : 1));
-            }
-            if (hasOrigin)
-            {
-                cells.Add(OfFirst(sum.OriginShare, bursts: name is Button { Tag: BurstStats { Kind: BurstKind.Burst, WithOrigin: true } } || sum.OriginShare is not null ? 1 : 0));
-            }
+            var lasted = StatsText.Lasted(sum.Seconds);
+            List<TextBlock> cells = [Cell(lasted), Of(sum.Damage), Cell(rate, StatsText.WhyInexact(sum.Dps)), Of(sum.Share, share: true)];
             if (strong)
             {
                 cells.ForEach(c => c.FontWeight = FontWeights.SemiBold);
             }
-            var under = Note($"{StatsText.Short(sum.Share, StatsText.Share)} of the {page.Of}, {rate}");
+            var under = Note($"{lasted}, {rate}");
             under.Margin = new Thickness(16, 0, 0, 2);
             table.Add([name, .. cells], under);
         }
-
-        static TextBlock OfFirst(Amount? share, int bursts) => bursts == 0 ? Text("")
-            : Cell(StatsText.Short(share, StatsText.Share), share is null ? "This wasn't read, or the section cuts it off." : StatsText.WhyInexact(share));
     }
 
     private Button BurstButton(StatsPage page, BurstStats burst, Brush color)

@@ -24,6 +24,8 @@ internal sealed record StatsPage(SavedFight Fight, FightStats Whole, FightStats 
     /// <summary>The kinds of parts that are counted.</summary>
     public PartKinds Kinds { get; init; } = PartKinds.All;
 
+    public Counting Counting { get; init; } = new();
+
     public bool IsSection => Scope.Sections.Count > 0;
 
     /// <summary>No kind that there is is counted.</summary>
@@ -60,6 +62,9 @@ internal sealed partial class StatsPanel : Border
     private readonly TextBlock _onlyWhat = Text("");
     private readonly Button _onlyWatch = new() { Content = "Watch in recording", FontSize = 12, Margin = new Thickness(0, 0, 6, 0) };
     private readonly StackPanel _tiles = new() { Margin = new Thickness(Side, 0, Side, 12) }, _strip = new(), _bursts = new(), _focus = new(), _skills = new();
+    private readonly CheckBox _leaveOut = Switch("Leave out time without damage");
+    private readonly TextBlock _leaveOutSays = Text("");
+    private readonly DockPanel _leaveOutLine;
     private readonly StackPanel _onlyButtons = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox _buffBox = Choice("Buff to show");
     private readonly StackPanel _buffTimes = new();
@@ -99,6 +104,11 @@ internal sealed partial class StatsPanel : Border
         _buffBox.SelectionChanged += (_, _) => PickBuff();
         _focus.Children.Add(FocusSection());
 
+        _leaveOut.Click += (_, _) => LeaveOutWanted?.Invoke(_leaveOut.IsChecked == true);
+        _leaveOutSays.TextWrapping = TextWrapping.Wrap;
+        _leaveOutLine = Switched(_leaveOut, _leaveOutSays);
+        _leaveOutLine.Margin = new Thickness(Side, 0, Side, 10);
+
         var whole = new Button { Content = "Whole fight", ToolTip = "Show the stats of the whole fight again", FontSize = 12 };
         whole.Click += (_, _) => SectionWanted?.Invoke(null);
         _onlyWatch.Click += (_, _) => WatchWanted?.Invoke(_page!.Scope.Sections[0].From);
@@ -114,7 +124,7 @@ internal sealed partial class StatsPanel : Border
             RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto } },
             Children = { _skills, _focus },
         };
-        _content = new StackPanel { MaxWidth = MostContent, VerticalAlignment = VerticalAlignment.Top, Children = { _only, _strip, _tiles, _bursts, lists } };
+        _content = new StackPanel { MaxWidth = MostContent, VerticalAlignment = VerticalAlignment.Top, Children = { _only, _strip, _leaveOutLine, _tiles, _bursts, lists } };
         var scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = _content };
         GentleScroll.Attach(scroller);
         var head = Head();
@@ -133,6 +143,9 @@ internal sealed partial class StatsPanel : Border
 
     /// <summary>Other kinds of parts are to be counted.</summary>
     public event Action<PartKinds>? KindsWanted;
+
+    /// <summary>The time without damage is to be left out, or counted.</summary>
+    public event Action<bool>? LeaveOutWanted;
 
     /// <summary>The recording is to be shown from a moment of the fight.</summary>
     public event Action<double>? WatchWanted;
@@ -245,6 +258,7 @@ internal sealed partial class StatsPanel : Border
     {
         ShowOnly(page);
         FillStrip(page);
+        FillLeaveOut(page);
         _tiles.Children.Clear();
         FillSelection(page);
         FillBursts(page);

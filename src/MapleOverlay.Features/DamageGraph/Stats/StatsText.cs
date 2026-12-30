@@ -34,7 +34,8 @@ internal static class StatsText
         _ => null,
     };
 
-    public static string Rate(double? perSecond) => perSecond is { } r ? GraphText.Rate(r) : Unknown;
+    /// <summary>"32 s", from a minute on "1:42".</summary>
+    public static string Lasted(double seconds) => Math.Round(seconds) >= 60 ? GraphText.Time(seconds) : GraphText.Seconds(seconds);
 
     /// <summary>What the numbers are of if a good part of the damage wasn't read; else null.</summary>
     /// <param name="of">"fight", "section" or "selection".</param>

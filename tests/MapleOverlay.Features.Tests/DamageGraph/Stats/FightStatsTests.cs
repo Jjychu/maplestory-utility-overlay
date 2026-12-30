@@ -50,7 +50,9 @@ public class FightStatsTests
             Damage = [.. damage ?? []], BossHp = [.. hp ?? []], Marks = marks,
         });
 
-    private static FightStats Stats(FightGraph graph, StatChoices? choices = null) => FightStats.Of(graph, choices ?? new StatChoices());
+    private static FightStats Stats(FightGraph graph, StatChoices? choices = null, Counting? counting = null) => FightStats.Of(graph, choices ?? new StatChoices(), counting: counting);
+
+    private static readonly Counting Everything = new(LeaveOut: false);
 
     private static Amount Exact(double value) => new(value, Certainty.Exact);
 
@@ -70,9 +72,9 @@ public class FightStatsTests
     {
         var stats = Stats(Graph(60, Damage((60, 10))));
 
-        Assert.Equal((60d, 1d, 60d), (stats.Length, stats.ReadShare, stats.ActiveSeconds));
+        Assert.Equal((60d, 1d, 0d), (stats.Length, stats.ReadShare, stats.WithoutDamage));
         Assert.Equal(Exact(600), stats.Damage);
-        Assert.Equal((10d, Exact(0)), (stats.ActiveDps, stats.InBursts));
+        Assert.Equal((Exact(10), Exact(0)), (stats.Dps, stats.InBursts));
         Assert.Empty(stats.Groups);
     }
 
@@ -81,8 +83,8 @@ public class FightStatsTests
     {
         var stats = Stats(Graph(60, null, null, [Use(5, Burst), .. Bind(10, 20)]));
 
-        Assert.Equal((0d, 0d), (stats.ReadShare, stats.ActiveSeconds));
-        Assert.Equal((null, null, null), (stats.Damage, stats.ActiveDps, stats.InBursts));
+        Assert.Equal((0d, 0d, 60d), (stats.ReadShare, stats.WithoutDamage, stats.Length)); // not read is not without damage
+        Assert.Equal((null, null, null), (stats.Damage, stats.Dps, stats.InBursts));
         Assert.Equal(new BuffStats(null, 10, 10 / 60d), Assert.Single(stats.Buffs));
         Assert.All(stats.Parts, p => Assert.Equal((null, null), (p.Damage, p.Share)));
         Assert.Null(Assert.Single(stats.Bursts).BelowBest);
@@ -90,14 +92,14 @@ public class FightStatsTests
     }
 
     [Fact]
-    public void Unread_time_is_neither_active_nor_without_damage()
+    public void Unread_time_counts_as_time_and_is_never_without_damage()
     {
         // 10 a second, but 40 a second from 20 to 30, which wasn't read.
         var stats = Stats(Graph(50, Unread(Damage((20, 10), (30, 40), (50, 10)), 20, 30)));
 
         Assert.Equal(0.8, stats.ReadShare, 9);
         Assert.Equal(Exact(800), stats.Damage);
-        Assert.Equal((40d, 10d), (stats.ActiveSeconds, stats.ActiveDps));
+        Assert.Equal((50d, 0d, Exact(16)), (stats.Length, stats.WithoutDamage, stats.Dps));
     }
 
     [Fact]
@@ -105,25 +107,32 @@ public class FightStatsTests
     {
         var stats = Stats(Graph(50, Damage((40, 10))));
 
-        Assert.Equal((AtLeast(400), 0.8, 10d), (stats.Damage, stats.ReadShare, stats.ActiveDps));
+        Assert.Equal((AtLeast(400), 0.8, AtLeast(8)), (stats.Damage, stats.ReadShare, stats.Dps));
     }
 
     [Fact]
-    public void Active_dps_counts_no_change_of_phase_and_no_stretch_without_damage()
+    public void Time_without_damage_is_left_out_of_time_and_dps_or_counted_and_never_changes_the_damage()
     {
-        // Nothing done from 10 to 20, and in the change of phase one hit of 100.
-        var damage = Damage((10, 10), (20, 0), (40, 10), (41, 100), (50, 0), (70, 10));
-        var stats = Stats(Graph(70, damage, Transition40To50(70)));
+        // Nothing done from 10 to 20, and nothing in the change of phase, which isn't a stretch without damage.
+        var graph = Graph(70, Damage((10, 10), (20, 0), (40, 10), (50, 0), (70, 10)), Transition40To50(70));
+        var (without, with) = (Stats(graph), Stats(graph, counting: Everything));
 
-        Assert.Equal(Exact(600), stats.Damage);
-        Assert.Equal((50d, 10d), (stats.ActiveSeconds, stats.ActiveDps));
+        Assert.Equal([new Span(10, 20)], graph.NoDamage);
+        Assert.Equal((60d, 70d), (without.Length, with.Length));
+        Assert.Equal((10d, 10d), (without.WithoutDamage, with.WithoutDamage)); // said in both
+        Assert.Equal((Exact(500), Exact(500)), (without.Damage, with.Damage));
+        Near(Exact(500 / 60d), without.Dps);
+        Near(Exact(500 / 70d), with.Dps);
     }
 
     [Fact]
-    public void Less_than_a_second_gives_no_active_rate()
+    public void Nothing_but_time_without_damage_has_no_dps()
     {
-        Assert.Null(Stats(Graph(0.9, [new(0, 0), new(0.9, 10)])).ActiveDps);
-        Assert.Equal(10, Stats(Graph(1, [new(0, 0), new(1, 10)])).ActiveDps);
+        var graph = Graph(60, Damage((10, 10), (30, 0), (60, 10)));
+
+        var stats = Section(graph, 12, 28);
+
+        Assert.Equal((0d, 16d, Exact(0), null), (stats.Length, stats.WithoutDamage, stats.Damage, stats.Dps));
     }
 
     [Fact]
@@ -133,7 +142,7 @@ public class FightStatsTests
         var before = Stats(graph);
         graph.Pick(0, false);
 
-        Assert.Equal((before.Damage, before.ActiveDps), (Stats(graph).Damage, Stats(graph).ActiveDps));
+        Assert.Equal((before.Damage, before.Dps), (Stats(graph).Damage, Stats(graph).Dps));
     }
 
     // Bursts
@@ -194,22 +203,58 @@ public class FightStatsTests
         Assert.Equal([new BurstGroup(BurstKind.Burst, 2, 1350, 1500, 1200), new BurstGroup(BurstKind.MiniBurst, 1, 400, 400, 400)], stats.Groups);
     }
 
-    [Fact]
-    public void The_opening_of_a_burst_is_only_told_where_it_lasted_that_long()
-    {
-        var stats = Stats(Graph(120, Damage((24, 50), (120, 10)), null, Use(10, Burst), Use(60, Mini), Use(102, Burst)));
+    // The bursts' starts: how many seconds, and the damage in them.
+    private static IEnumerable<(double, Amount?)> Starts(FightStats stats) => stats.Bursts.Select(b => (Math.Round(b.Start.Seconds, 6), b.Start.Damage));
 
-        Assert.Equal([Exact(700), Exact(14 * 50 + 6 * 10), Exact(14 * 50 + 10 * 10)], stats.Bursts[0].Opening.Select(o => o!.Value));
-        Assert.Equal([Exact(140), Exact(200), null], stats.Bursts[1].Opening);
-        Assert.Equal([Exact(140), null, null], stats.Bursts[2].Opening);
+    [Fact]
+    public void The_first_seconds_of_each_burst_are_those_of_its_kind()
+    {
+        // Bursts at 10 and 102, the last cut short by the fight's end, and a mini burst at 60; Origin in the first.
+        var graph = Graph(110, Damage((24, 50), (110, 10)), null, Use(10, Burst), Use(12, "origin"), Use(60, Mini), Use(61, "origin"), Use(102, Burst));
+        var choices = new StatChoices { Origin = "origin" };
+
+        Assert.Equal([(24, Exact(800)), (14, Exact(140)), (8, Exact(80))], Starts(Stats(graph, choices))); // Origin in a mini burst changes nothing
+        Assert.Equal([(14, Exact(700)), (14, Exact(140)), (8, Exact(80))], Starts(Stats(graph)));
+        Assert.Equal([(5, Exact(250)), (20, Exact(200)), (8, Exact(80))], Starts(Stats(graph, choices, new Counting(OriginFirst: 5, First: 20))));
+        var first = Stats(graph, choices).Bursts[0].Start;
+        Near(Exact(800 / 2060d), first.Share);
+        Near(Exact(800 / 24d), first.Dps);
     }
 
     [Fact]
-    public void An_opening_that_ends_in_a_gap_is_at_least()
+    public void First_seconds_that_end_in_a_gap_have_at_least_their_damage()
     {
         var stats = Stats(Graph(150, Unread(Damage((150, 10)), 20, 32), null, Use(10, Burst), Use(100, Burst)));
 
-        Assert.Equal([AtLeast(100), AtLeast(100), Exact(240)], stats.Bursts[0].Opening.Select(o => o!.Value));
+        Assert.Equal([(14, AtLeast(100)), (14, Exact(140))], Starts(stats));
+        Assert.Equal((28, AtLeast(240)), (stats.AllBursts!.Start.Seconds, stats.AllBursts.Start.Damage));
+    }
+
+    [Fact]
+    public void A_burst_partly_without_damage_is_shorter_and_has_the_higher_dps()
+    {
+        // The burst is from 10 to 40; nothing is done from 15 to 25.
+        var graph = Graph(100, Damage((15, 10), (25, 0), (100, 10)), null, Use(10, Burst));
+        var (without, with) = (Assert.Single(Stats(graph).Bursts), Assert.Single(Stats(graph, counting: Everything).Bursts));
+
+        Assert.Equal((20d, 30d), (without.Seconds, with.Seconds));
+        Assert.Equal((Exact(200), without.Share), (without.Damage, with.Share));
+        Assert.Equal((Exact(10), Exact(200 / 30d)), (Stats(graph).AllBursts!.Dps, Stats(graph, counting: Everything).AllBursts!.Dps));
+        // The first 14 s are 10 to 15 and 25 to 34, or 10 to 24.
+        Assert.Equal((14d, Exact(140)), (without.Start.Seconds, without.Start.Damage));
+        Assert.Equal((14d, Exact(50)), (with.Start.Seconds, with.Start.Damage));
+    }
+
+    [Fact]
+    public void A_section_has_what_it_shows_of_the_first_seconds()
+    {
+        var graph = Graph(100, Damage((100, 10)), null, Use(10, Burst), Use(60, Burst));
+
+        Assert.Equal([(4, Exact(40)), (14, Exact(140))], Starts(Section(graph, 20, 100))); // from 10 to 24, seen from 20 on
+        Assert.Equal([(5, Exact(50))], Starts(Section(graph, 0, 15)));
+        var late = Section(graph, 30, 100);
+        Assert.Equal([(0, Exact(0)), (14, Exact(140))], Starts(late)); // it begins after them
+        Assert.Equal((24d, 14d, Exact(140)), (late.Bursts[0].Seconds + 14, late.AllBursts!.Start.Seconds, late.AllBursts.Start.Damage));
     }
 
     [Fact]
@@ -250,28 +295,17 @@ public class FightStatsTests
     }
 
     [Fact]
-    public void Bursts_with_origin_without_it_and_all_of_them_are_summed_up()
+    public void All_bursts_together_are_the_sum_of_the_bursts_and_no_mini_burst()
     {
         // Bursts from 10 to 40, 60 to 90 and 110 to 140, a mini burst from 150; Origin in the first and in the mini burst.
         var graph = Graph(200, Damage((50, 10), (200, 20)), null, Use(10, Burst), Use(12, "origin"), Use(60, Burst), Use(110, Burst), Use(150, Mini), Use(152, "origin"));
         var choices = new StatChoices { Origin = "origin" };
 
-        Assert.Equal(
-            [
-                new BurstSum(BurstSet.Origin, 1, 30, Exact(300), Exact(300 / 3500d), 300), new BurstSum(BurstSet.Normal, 2, 60, Exact(1200), Exact(1200 / 3500d), 600),
-                new BurstSum(BurstSet.All, 3, 90, Exact(1500), Exact(1500 / 3500d), 500),
-            ], Stats(graph, choices).Split.Select(s => s with { NormalShare = null, OriginShare = null }));
-        // The first 14 s of each burst, and 24 s of the one with Origin; none of the mini burst.
-        Assert.Equal([140 / 3500d, 560 / 3500d, 700 / 3500d], Stats(graph, choices).Split.Select(s => s.NormalShare!.Value.Value), (a, b) => Math.Abs(a - b) < 1e-9);
-        Assert.Equal([240 / 3500d, null, null], Stats(graph, choices).Split.Select(s => s.OriginShare?.Value));
-        Assert.Equal([true, true, true, false], Stats(graph, choices).Bursts.Select(b => b.NormalShare is not null));
-        // Cut off after 20 of its 30 s: the first 14 s are all there, the first 24 aren't.
-        var cut = Section(graph, 5, 30, choices).Bursts.Single();
-        Assert.Equal((true, false), (cut.NormalShare is not null, cut.OriginShare is not null));
-        Assert.Null(Section(graph, 15, 60, choices).Bursts[0].NormalShare); // its start is missing
-        Assert.Equal(20, Stats(graph, choices).Split[1].Dps!.Value.Value);
-        Assert.Equal([BurstSet.Normal], Section(graph, 50, 145, choices).Split.Select(s => s.Set)); // nothing to combine
-        Assert.Empty(Stats(graph).Split); // no skill was chosen
+        // 24 s of the one with Origin and 14 s of each other.
+        Assert.Equal(new BurstSum(3, 90, Exact(1500), Exact(1500 / 3500d), new BurstStart(52, Exact(800), Exact(800 / 3500d))), Stats(graph, choices).AllBursts);
+        Assert.Equal(new BurstStart(42, Exact(700), Exact(700 / 3500d)), Stats(graph).AllBursts!.Start); // no skill was chosen as Origin
+        Assert.Equal((2, 60d, 28d), Section(graph, 50, 145, choices).AllBursts is { } some ? (some.Count, some.Seconds, some.Start.Seconds) : default);
+        Assert.Null(Section(graph, 145, 200, choices).AllBursts);
     }
 
     [Fact]
@@ -366,13 +400,16 @@ public class FightStatsTests
     }
 
     [Fact]
-    public void Uptime_leaves_out_changes_of_phase()
+    public void A_buff_leaves_out_time_without_damage_only()
     {
-        var stats = Stats(Graph(70, null, Transition40To50(70), [.. Buff("one", 0, 10), .. Buff("one", 35, 55)]));
+        // Up from 0 to 10 and from 25 to 55, over the change of phase; nothing is done from 30 to 40.
+        var graph = Graph(70, Damage((30, 10), (40, 0), (70, 10)), Transition40To50(70), [.. Buff("one", 0, 10), .. Buff("one", 25, 55)]);
+        var (without, with) = (Assert.Single(Stats(graph).Details), Assert.Single(Stats(graph, counting: Everything).Details));
 
-        var buff = Assert.Single(stats.Buffs);
-        Assert.Equal(("one", 20d), (buff.Id, buff.Seconds));
-        Assert.Equal(20 / 60d, buff.Share, 9);
+        Assert.Equal((30d, 0.5, Exact(300), Exact(10)), (without.All.Seconds, without.All.Share, without.All.Damage, without.All.Dps));
+        Assert.Equal((40d, 40 / 70d, Exact(300), Exact(7.5)), (with.All.Seconds, with.All.Share, with.All.Damage, with.All.Dps));
+        Assert.Equal([10d, 20d], without.Times.Select(t => t.Seconds));
+        Assert.Equal([10d, 30d], with.Times.Select(t => t.Seconds));
     }
 
     // Skills
@@ -421,6 +458,32 @@ public class FightStatsTests
         Assert.Equal((1, 0), Split(Unseen(1), Use(10, "a"), Use(12, "b"), Ready(20, "b"))); // the quickslots were out of view at the start
         Assert.Equal((1, 0), Split(Use(10, "a"), Use(60, "a"), Use(12, "b"), Ready(20, "b"))); // the second may have been from a reset
         Assert.Equal((0, 1), Split(Unseen(1), Skip(5), Ready(5), Use(10, "a")));
+    }
+
+    [Fact]
+    public void How_long_a_skill_waited_is_from_coming_ready_to_its_use()
+    {
+        SkillWaits? Waits(params FightMark[] marks) => Skill(Graph(100, null, null, marks)).Waits;
+
+        // The first use wasn't seen coming ready. Then held for 4 s, used 0.5 s after a skip, and after 6 s.
+        Assert.Equal(new SkillWaits(3.5, 6, 1, 0, 1, 1), Waits(Use(10, "a"), Ready(30), Use(34, "a"), Skip(35), Ready(35), Use(35.5, "a"), Ready(60), Use(66, "a")));
+        // After exactly 1 s, 2 s, 5 s and 3 s.
+        Assert.Equal(new SkillWaits(2.75, 5, 0, 1, 3, 0), Waits(Use(1, "a"), Ready(10), Use(11, "a"), Ready(20), Use(22, "a"), Ready(30), Use(35, "a"), Ready(40), Use(43, "a")));
+        Assert.Null(Waits(Use(10, "a"), Ready(30), Unseen(31), Use(34, "a"))); // the quickslots were out of view: it may have been used
+        Assert.Null(Waits(Use(10, "a"), Ready(30)));
+        Assert.Null(Waits(Use(10, "a"), Use(30, "a"))); // a fight saved without ready times
+    }
+
+    [Fact]
+    public void A_wait_leaves_out_changes_of_phase_and_time_without_damage()
+    {
+        // Nothing is done from 30 to 40, a change of phase is from 40 to 50; ready at 25, used at 53.
+        var graph = Graph(70, Damage((30, 10), (40, 0), (70, 10)), Transition40To50(70), Use(5, "a"), Ready(25), Use(53, "a"));
+
+        Assert.Equal(8, Skill(graph).Waits!.Value.Average);
+        Assert.Equal(18, Assert.Single(Stats(graph, counting: Everything).Skills).Waits!.Value.Average);
+        Assert.Equal(8, Assert.Single(Section(graph, 51, 60).Skills).Waits!.Value.Average); // all of it, though it began before the section
+        Assert.Null(Assert.Single(Section(graph, 0, 50).Skills).Waits);
     }
 
     // Ready 10 s after each of the uses at 0, 12 and 24, then used at 36.
@@ -498,7 +561,7 @@ public class FightStatsTests
 
         var stats = Section(graph, 100, 180);
 
-        Assert.Equal((80d, 1d, Exact(2400), 30d), (stats.Length, stats.ReadShare, stats.Damage, stats.ActiveDps));
+        Assert.Equal((80d, 1d, Exact(2400), Exact(30)), (stats.Length, stats.ReadShare, stats.Damage, stats.Dps));
         var burst = Assert.Single(stats.Bursts);
         Assert.Equal((2, new Span(120, 150), Exact(900), Exact(0.375), 0d), (burst.Number, burst.Time, burst.Damage, burst.Share, burst.BelowBest));
         Assert.Equal(Exact(0.375), stats.InBursts);
@@ -516,7 +579,6 @@ public class FightStatsTests
         var stats = Section(graph, 20, 100);
 
         Assert.Equal([(new Span(20, 40), Exact(200), null), (new Span(60, 90), Exact(300), 0d)], stats.Bursts.Select(b => (b.Time, b.Damage!.Value, b.BelowBest)));
-        Assert.All(stats.Bursts[0].Opening, Assert.Null); // its first seconds aren't in it
         Assert.Equal(1, Assert.Single(stats.Groups).Count);
         Assert.Empty(Section(graph, 41, 59).Bursts);
     }
@@ -542,7 +604,7 @@ public class FightStatsTests
 
         var both = Of(second, first); // in any order
         Assert.Equal([first, second], both.Sections);
-        Assert.Equal((60d, Exact(1200), 20d, Exact(1)), (both.Length, both.Damage, both.ActiveDps, both.InBursts));
+        Assert.Equal((60d, Exact(1200), Exact(20), Exact(1)), (both.Length, both.Damage, both.Dps, both.InBursts));
         Assert.Equal([(1, Exact(0.25)), (2, Exact(0.75))], both.Bursts.Select(b => (b.Number, b.Share!.Value)));
         Assert.Equal([("a", 1), ("b", 1)], both.Skills.Select(s => (s.Id, s.Uses)));
         Assert.Equal([new Span(30, 40), new Span(70, 80)], both.Details.Single(d => d.All.Id == "up").Times.Select(t => t.Time));
@@ -560,7 +622,7 @@ public class FightStatsTests
         var graph = Graph(100, Damage((40, 10), (50, 0), (100, 20)), Transition40To50(100), [Use(10, Burst), Use(12, "a"), Ready(30), Use(35, "a"), Ready(70), .. Bind(15, 25)]);
         var (all, section) = (Stats(graph), Section(graph, 0, 100));
 
-        Assert.Equal((all.Damage, all.ActiveDps, all.InBursts), (section.Damage, section.ActiveDps, section.InBursts));
+        Assert.Equal((all.Damage, all.Dps, all.InBursts), (section.Damage, section.Dps, section.InBursts));
         Assert.Equal(all.Skills, section.Skills);
         Assert.Equal(all.Buffs, section.Buffs);
         Assert.Equal(all.Parts.Select(p => p.Time), section.Parts.Select(p => p.Time));

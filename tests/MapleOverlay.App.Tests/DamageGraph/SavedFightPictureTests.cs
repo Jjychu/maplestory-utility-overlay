@@ -1,16 +1,18 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MapleOverlay.Core;
 using MapleOverlay.Features.DamageGraph;
 using MapleOverlay.Features.DamageGraph.Graph;
+using MapleOverlay.Features.DamageGraph.Stats;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests.DamageGraph;
 
 /// <summary>
 /// Opt-in: with MAPLEOVERLAY_RENDER_FIGHTS set to a folder of saved fights and MAPLEOVERLAY_RENDER_DIR to a folder for the
-/// pictures, draws the graph window of each fight of a minute or more. A settings.json in the folder above gives names and
-/// pictures. Everything is only read. Real fights stay outside the repository.
+/// pictures, draws the graph window and the stats of each fight of a minute or more. A settings.json in the folder above gives names,
+/// pictures and, for the stats, what the player chose. Everything is only read. Real fights stay outside the repository.
 /// </summary>
 public class SavedFightPictureTests
 {
@@ -22,6 +24,50 @@ public class SavedFightPictureTests
             return;
         }
         var store = new FightFileStore(folder);
+        var looks = LooksBeside(folder);
+        foreach (var name in store.List().Where(n => store.Load(n) is { Seconds: >= 60 }))
+        {
+            FightGraphWindowTests.Draw(store.Load(name)!, new GraphOptions(), looks, "saved-" + name);
+        }
+    });
+
+    [Fact]
+    public void Stats_of_saved_fights_are_drawn() => StaThread.Run(() =>
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_FIGHTS") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+        var (store, looks) = (new FightFileStore(folder), LooksBeside(folder));
+        foreach (var name in store.List().Where(n => store.Load(n) is { Seconds: >= 60 }))
+        {
+            foreach (var what in new[] { "on", "off" })
+            {
+                var options = OptionsBeside(folder);
+                options.StatsLeaveOut = what == "on";
+                var panel = StatsPanelTests.Open(FightGraphWindowTests.StatsOf(store.Load(name)!, options, looks), looks);
+                StatsPanelTests.Render(panel, $"stats-{name}-{what}", StatsPanel.Widest);
+                panel.Alone = true;
+                StatsPanelTests.Render(panel, $"stats-{name}-{what}-wide", 1040);
+            }
+        }
+    });
+
+    // As the player set the graph and the stats, such as what counts as a burst.
+    private static GraphOptions OptionsBeside(string folder)
+    {
+        var settings = Path.Combine(folder, "..", "settings.json");
+        if (!File.Exists(settings))
+        {
+            return new GraphOptions();
+        }
+        using var json = JsonDocument.Parse(File.ReadAllBytes(settings));
+        return json.RootElement.TryGetProperty("modules", out var modules) && modules.TryGetProperty("damage-graph", out var module) && module.TryGetProperty("graph", out var graph)
+            ? graph.Deserialize<GraphOptions>(new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } })! : new GraphOptions();
+    }
+
+    private static SkillLooks LooksBeside(string folder)
+    {
         var items = new Dictionary<string, WatchedItem>(StringComparer.Ordinal);
         var settings = Path.Combine(folder, "..", "settings.json");
         if (File.Exists(settings))
@@ -29,11 +75,8 @@ public class SavedFightPictureTests
             using var json = JsonDocument.Parse(File.ReadAllBytes(settings));
             Collect(json.RootElement, items);
         }
-        foreach (var name in store.List().Where(n => store.Load(n) is { Seconds: >= 60 }))
-        {
-            FightGraphWindowTests.Draw(store.Load(name)!, new GraphOptions(), new SkillLooks(null, items.GetValueOrDefault), "saved-" + name);
-        }
-    });
+        return new SkillLooks(null, items.GetValueOrDefault);
+    }
 
     // Every object with an id and a name, with the picture kept beside it.
     private static void Collect(JsonElement at, Dictionary<string, WatchedItem> into)

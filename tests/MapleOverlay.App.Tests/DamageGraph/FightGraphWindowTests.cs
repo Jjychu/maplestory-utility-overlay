@@ -1108,6 +1108,16 @@ public class FightGraphWindowTests
         Assert.Empty(module.GraphWindows);
     });
 
+    /// <summary>What the stats of a fight show as its graph opens them.</summary>
+    internal static StatsPage StatsOf(SavedFight fight, GraphOptions options, ISkillLooks looks)
+    {
+        var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks);
+        window.Pane.ShowStats(true);
+        var page = window.Pane.StatsShown!.Page!;
+        window.Close();
+        return page;
+    }
+
     internal static void Draw(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
     {
         var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks);
@@ -1133,7 +1143,7 @@ public class FightGraphWindowTests
         Assert.Equal(StatsPanel.Widest, stats.ActualWidth);
         Assert.Equal(alone - StatsPanel.Widest, pane.View.ActualWidth, 3);
         Assert.Contains(stats.Page!.SkillIds, id => id == "skill-notifier-1");
-        Assert.NotNull(stats.Page!.Stats.ActiveDps);
+        Assert.NotNull(stats.Page!.Stats.Dps);
 
         // A burst picked in the list is highlighted on the graph.
         var burst = stats.Page!.Whole.Bursts[0].Time;
@@ -1188,6 +1198,37 @@ public class FightGraphWindowTests
         Arrange(window);
         ClickAt((burst.From + burst.To) / 2);
         Assert.Null(pane.Section);
+        window.Close();
+    });
+
+    [Fact]
+    public void Leaving_out_time_without_damage_is_remembered_and_counts_in_sections_and_kinds() => StaThread.Run(() =>
+    {
+        // Nothing is done from 40 to 60, and the burst is from 30 to 60.
+        var fight = InventedFights.ThreePhases() with
+        {
+            Seconds = 100, BossHp = [], Damage = [.. Enumerable.Range(0, 101).Select(s => new DamageReading(s, 1000L * (Math.Min(s, 40) + Math.Max(0, s - 60))))],
+            Marks = [new(30, FightMarkTypes.SkillUsed, BurstCooldowns.BurstId)],
+        };
+        var (options, saved) = (new GraphOptions(), 0);
+        var window = Open(new Store { ["1"] = fight }, options, _ => saved++);
+        window.Pane.ShowStats(true);
+        var stats = window.Pane.StatsShown!;
+        var box = All<CheckBox>(stats).Single(b => Name(b) == "Leave out time without damage");
+        Assert.Equal((80, 10), (stats.Page!.Stats.Length, stats.Page.Stats.Bursts[0].Seconds));
+        var before = saved;
+
+        box.IsChecked = false;
+        box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        Assert.Equal((false, before + 1), (options.StatsLeaveOut, saved));
+        Assert.Equal((100, 30), (stats.Page.Stats.Length, stats.Page.Stats.Bursts[0].Seconds));
+        window.Pane.PickSection(new Span(30, 60));
+        Assert.Equal(30, stats.Page.Stats.Length);
+        options.StatsLeaveOut = true;
+        window.Pane.PickSection(null);
+        Press(All<Button>(stats).Single(b => Name(b) == "Normal")); // without the time outside of bursts
+        Assert.Equal((10, 20), (stats.Page.Stats.Length, stats.Page.Scope.WithoutDamage));
         window.Close();
     });
 
