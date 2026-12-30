@@ -973,7 +973,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.IsOpen = !MoreMenu.IsOpen;
+    private void OnMoreClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(MoreButton, MoreMenu);
 
     private void OnDefaultsClick(object sender, RoutedEventArgs e)
     {

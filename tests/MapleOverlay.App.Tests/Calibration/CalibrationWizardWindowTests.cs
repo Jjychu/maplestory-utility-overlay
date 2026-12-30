@@ -90,6 +90,22 @@ public sealed class CalibrationWizardWindowTests : IDisposable
     }
 
     [Fact]
+    public void The_menu_tips_fine_tune_and_the_checklists_groups_close_with_the_next_click() => StaThread.Run(() =>
+    {
+        var window = new CalibrationWizardWindow(
+            new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new StreamingSource())
+            { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowInTaskbar = false, ShowActivated = false, AskUnsaved = () => 0 };
+        window.Show();
+        window.UseScreenshot(Screenshot(), "Test");
+        foreach (var (button, popup) in new[] { ("MoreButton", "MoreMenu"), ("TipsBox", "TipsPopup"), ("FineTune", "FineTunePopup") })
+        {
+            Clicks.Toggle(window, () => (Button)window.FindName(button), () => ((Popup)window.FindName(popup)).IsOpen);
+        }
+        Clicks.Toggle(window, () => ((Panel)window.FindName("Checklist")).Children.OfType<Button>().First());
+        window.Close();
+    });
+
+    [Fact]
     public void Adjust_in_game_is_off_when_the_source_cannot_bring_the_game_forward()
     {
         StaThread.Run(() =>

@@ -1643,6 +1643,63 @@ public class FightGraphWindowTests
         return pixels;
     }
 
+    [Fact]
+    public void Every_button_that_opens_something_closes_it_with_the_next_click() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() with { Recording = "C:\\fight.mp4" } }, new GraphOptions(), _ => { });
+        (window.Width, window.Height) = (1200, 760);
+        var pane = window.Pane;
+        FloatingCard Card() => All<FloatingCard>(window).Single(c => c.Parent is Grid g && g.Children.Contains(c) && !All<StatsPanel>(window).Any(p => All<FloatingCard>(p).Contains(c)));
+        foreach (var name in new[] { "How DPS is counted", "Phases", "Bursts", "Flip", "Grid lines" })
+        {
+            Clicks.Toggle(window, () => All<Button>(window).First(b => Name(b) == name), () => Card().About is not null);
+        }
+        foreach (var tip in new[] { "Setups", "Recording" })
+        {
+            Clicks.Toggle(window, () => All<Button>(window).First(b => (b.Content as string)?.StartsWith(tip, StringComparison.Ordinal) == true));
+        }
+        Clicks.Toggle(window, () => All<Button>(window).First(b => (b.Content as string)?.StartsWith("Show and colours", StringComparison.Ordinal) == true), () => All<ShowPanel>(window).Single().Visibility == Visibility.Visible);
+        pane.ShowOptions(true);
+        Clicks.Toggle(window, () => All<Button>(window).First(b => Name(b) == "Colour of Total damage"), () => Card().About is not null);
+        pane.ShowOptions(false);
+        Clicks.Toggle(window, () => All<Button>(window).First(b => (b.Content as string)?.StartsWith("Stats", StringComparison.Ordinal) == true), () => pane.StatsShown is not null);
+        pane.ShowStats(true);
+        Clicks.Toggle(window, () => All<Button>(window).First(b => Name(b) == "Stats settings"), () => pane.StatsShown!.Card.About is not null);
+        window.Close();
+        pane.Leave();
+    });
+
+    [Fact]
+    public void A_card_closed_by_a_press_elsewhere_opens_with_the_next_click_or_from_a_menu() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, new GraphOptions(), _ => { });
+        (window.WindowStartupLocation, window.Left, window.Top, window.ShowInTaskbar, window.ShowActivated) = (WindowStartupLocation.Manual, -4000, 0, false, false);
+        window.Show(); // else a press is nowhere
+        Clicks.Wait();
+        var card = All<FloatingCard>(window).First(c => !All<StatsPanel>(window).Any(p => All<FloatingCard>(p).Contains(c)));
+        Button Grid() => All<Button>(window).First(b => Name(b) == "Grid lines");
+        void PressOn(UIElement on) => on.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseDownEvent });
+
+        Press(Grid());
+        PressOn(window.Pane.View);
+        Assert.Null(card.About);
+        Press(Grid()); // with Enter: no press of its own
+        Assert.Equal("grid", card.About);
+
+        PressOn(Grid()); // let go elsewhere
+        Assert.Null(card.About);
+        Clicks.Key(Grid());
+        Assert.Equal("grid", card.About);
+        Clicks.Key(Grid());
+        Assert.Null(card.About);
+
+        PressOn(Grid());
+        window.Pane.PickGrid(null); // a menu's item
+        Assert.Equal("grid", card.About);
+        window.Close();
+        window.Pane.Leave();
+    });
+
     private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     private static void Click(ToggleButton box)

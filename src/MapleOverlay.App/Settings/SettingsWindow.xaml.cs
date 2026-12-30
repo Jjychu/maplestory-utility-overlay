@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using MapleOverlay.App.Tray;
 using MapleOverlay.App.Theme;
 using MapleOverlay.Core;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.App.Settings;
 
@@ -193,6 +194,6 @@ public partial class SettingsWindow : Window
         Add("New character...", menu.New);
         Add("Rename...", menu.Rename);
         Add("Delete...", menu.Delete, menu.Characters.Count > 1);
-        CharacterMenuPopup.IsOpen = !CharacterMenuPopup.IsOpen;
+        OpenToggle.Toggle(CharacterMore, CharacterMenuPopup);
     }
 }
