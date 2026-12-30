@@ -1,6 +1,7 @@
 using System.IO;
 using MapleOverlay.Calibration;
 using MapleOverlay.Capture.Video;
+using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests.FightVideos;
 
@@ -20,9 +21,12 @@ internal sealed class DrawnVideo : IVideoSource, IDisposable
         _scene = Load(scene);
     }
 
-    public int Width => _scene.Width;
+    public int Width => EnlargedByRecorder ? 2560 : _scene.Width;
 
-    public int Height => _scene.Height;
+    public int Height => EnlargedByRecorder ? 1440 : _scene.Height;
+
+    /// <summary>The same with a game area of 1366x768, which the recorder enlarged to 2560x1440 (<see cref="RecorderPicture"/>).</summary>
+    public bool EnlargedByRecorder { get; init; }
 
     public TimeSpan? Duration { get; }
 
@@ -92,12 +96,24 @@ internal sealed class DrawnVideo : IVideoSource, IDisposable
     private byte[] Draw(double seconds)
     {
         var bgra = _scene.Pixels.ToArray();
+        var width = _scene.Width;
         foreach (var (_, left, top, picture) in _parts.Where(p => p.From <= seconds))
         {
             for (var y = 0; y < picture.Height; y++)
             {
-                picture.Pixels.Slice(y * picture.Width * 4, picture.Width * 4).CopyTo(bgra.AsMemory((((top + y) * Width) + left) * 4));
+                picture.Pixels.Slice(y * picture.Width * 4, picture.Width * 4).CopyTo(bgra.AsMemory((((top + y) * width) + left) * 4));
             }
+        }
+        if (EnlargedByRecorder)
+        {
+            // The boss bar is drawn about the middle, so the scene goes there.
+            const int GameWidth = 1366, GameHeight = 768;
+            var game = new byte[GameWidth * GameHeight * 4];
+            for (var y = 0; y < _scene.Height; y++)
+            {
+                bgra.AsSpan(y * width * 4, width * 4).CopyTo(game.AsSpan(((y * GameWidth) + ((GameWidth - width) / 2)) * 4));
+            }
+            bgra = RecorderPicture.Enlarge(game, GameWidth, GameHeight, Width, Height);
         }
         // To NV12 by BT.709, one colour for each 2 x 2.
         var nv12 = new byte[Width * Height * 3 / 2];

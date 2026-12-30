@@ -46,6 +46,9 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
     // Where to look for the quickslot bar, as shares of the section. It may be hidden in some: a loading screen, a cutscene.
     private static readonly double[] Places = [0.5, 0.3, 0.7, 0.15, 0.85, 0.05, 0.95];
 
+    // Of these, how many are looked at to tell whether the recorder enlarged the game.
+    private const int PicturesCompared = 3;
+
     /// <summary>
     /// Works out the UI size and the quickslot bar from a few pictures of the section; null if the bar isn't seen in any.
     /// <paramref name="picture"/> is the one it was seen in.
@@ -58,7 +61,7 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
         foreach (var place in Places)
         {
             cancel.ThrowIfCancellationRequested();
-            picture = PictureAt(video, section, place, cancel);
+            picture = PictureAt(video, section, place, cancel)?.Image;
             if (picture is not null && QuickslotDetection.Detect(picture, preferredUiScale) is { } found)
             {
                 return new FightVideoLayout(found.UiScale, found.Bar);
@@ -69,13 +72,13 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
     }
 
     // The whole picture at a share of the section's length; null if there is none.
-    private static TemplateImage? PictureAt(IVideoSource video, VideoSection section, double place, CancellationToken cancel)
+    private static (TemplateImage Image, byte[] Luma)? PictureAt(IVideoSource video, VideoSection section, double place, CancellationToken cancel)
     {
         if (!video.GoTo(section.At(place, video.Duration ?? section.From)))
         {
             return null;
         }
-        TemplateImage? found = null;
+        (TemplateImage, byte[])? found = null;
         video.Read(picture =>
         {
             if (picture.Time < section.From)
@@ -87,13 +90,34 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
                 return false;
             }
             var bgra = new byte[picture.Width * picture.Height * CapturedFrame.BytesPerPixel];
+            var luma = new byte[picture.Width * picture.Height];
             new VideoPixels(picture.IsBt601, picture.IsFullRange).Fill(
-                picture.Data, picture.Stride, picture.Rows, picture.Left, picture.Top, picture.Width, bgra, new byte[picture.Width * picture.Height],
+                picture.Data, picture.Stride, picture.Rows, picture.Left, picture.Top, picture.Width, bgra, luma,
                 new ClientRect(0, 0, picture.Width, picture.Height));
-            found = new TemplateImage(picture.Width, picture.Height, bgra);
+            found = (new TemplateImage(picture.Width, picture.Height, bgra), luma);
             return false;
         }, PerSecond, cancel);
         return found;
+    }
+
+    // A game played at 1366x768 and enlarged by the recorder has the same quickslot bar, in the same place, as one that enlarges
+    // itself to the video's size, so the layout found is right for either.
+    private static RecorderEnlargement? FindEnlargement(IVideoSource video, VideoSection section, string uiScale, CancellationToken cancel)
+    {
+        if (uiScale == UiLayout.IdealUi || !RecorderEnlargement.IsPossible(video.Width, video.Height))
+        {
+            return null;
+        }
+        var pictures = new List<byte[]>();
+        foreach (var place in Places.Take(PicturesCompared))
+        {
+            cancel.ThrowIfCancellationRequested();
+            if (PictureAt(video, section, place, cancel) is { } picture && picture.Luma.Length == video.Width * video.Height)
+            {
+                pictures.Add(picture.Luma);
+            }
+        }
+        return RecorderEnlargement.Find(pictures, video.Width, video.Height);
     }
 
     /// <summary>Goes through a section of the video; nothing outside it counts. Throws <see cref="OperationCanceledException"/> when cancelled.</summary>
@@ -109,6 +133,9 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(layout);
         var size = new PixelSize(video.Width, video.Height);
+        var enlarged = FindEnlargement(video, section, layout.UiScale, cancel);
+        // The size the detectors see: the game's own.
+        var game = enlarged is null ? size : new PixelSize(RecorderEnlargement.GameWidth, RecorderEnlargement.GameHeight);
         var clock = new VideoClock(began);
         var events = new EventBus(Inline.Instance);
         var fights = new List<SavedFight>();
@@ -128,12 +155,12 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
         });
         var boss = new BossFightTracker { EndAfter = endAfter };
         var pipeline = new DetectionPipeline(events);
-        var load = Loader(setup, layout, boss).Load(size);
+        var load = Loader(setup, layout, boss).Load(game);
         if (load.Detectors.Count == 0)
         {
             throw new InvalidOperationException(load.Message);
         }
-        pipeline.SetDetectors(load.Detectors, size);
+        pipeline.SetDetectors(load.Detectors, game);
         var recording = new FightRecording(
             events, clock, new FightSources(() => setup.Skills, () => setup.Buffs, () => setup.Features),
             fight => fights.Add(fight with { Character = setup.Character }), () => shortest,
@@ -170,12 +197,13 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
             }
             // Only what the detectors look at is made into pixels, as capture does.
             var regions = pipeline.Regions;
-            foreach (var part in regions ?? whole)
+            foreach (var part in enlarged is null || regions is null ? regions ?? whole : [.. regions.Select(enlarged.Needed)])
             {
                 pixels.Fill(picture.Data, picture.Stride, picture.Rows, picture.Left, picture.Top, size.Width, bgra, luma, part);
             }
             clock.Now = picture.Time;
-            pipeline.OnFrame(new CapturedFrame(size.Width, size.Height, size.Width * CapturedFrame.BytesPerPixel, bgra, picture.Time, regions, luma));
+            var frame = new CapturedFrame(size.Width, size.Height, size.Width * CapturedFrame.BytesPerPixel, bgra, picture.Time, regions, luma);
+            pipeline.OnFrame(enlarged?.Restore(frame, regions) ?? frame);
             if (picture.Time >= nextTick)
             {
                 nextTick = picture.Time + Tick;
