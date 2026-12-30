@@ -20,7 +20,7 @@ public sealed class ChargeSlotDetector : IDetector
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(0.5);
 
     private readonly (QuickslotBox Box, ChargeConfirmer Count)[] _cells;
-    private readonly (QuickslotBox Box, ChargeUseCounter Uses, IconLook Look, IconNumberReader Number)[] _used;
+    private readonly (QuickslotBox Box, ChargeUseCounter Uses, IconLook Look, IconNumberReader Number, CastCounter Casts)[] _used;
     private readonly int _width;
     private readonly int _height;
     private readonly QuickslotBarDetector? _bar;
@@ -34,7 +34,7 @@ public sealed class ChargeSlotDetector : IDetector
         _height = clientHeight;
         _bar = bar;
         _cells = [.. cells.Where(c => c.CountUses is null).Select(c => (c.Box, new ChargeConfirmer(c.Id, onBar: true)))];
-        _used = [.. cells.Where(c => c.CountUses is not null).Select(c => (c.Box, new ChargeUseCounter(c.Id, c.CountUses!.Value), new IconLook(), new IconNumberReader(onSkill: true)))];
+        _used = [.. cells.Where(c => c.CountUses is not null).Select(c => (c.Box, new ChargeUseCounter(c.Id, c.CountUses!.Value), new IconLook(), new IconNumberReader(onSkill: true), new CastCounter()))];
         RegionsOfInterest = [.. cells.Select(c =>
         {
             var side = c.CountUses is null ? 0 : CountdownReader.SideReach(c.Box.Width);
@@ -59,9 +59,10 @@ public sealed class ChargeSlotDetector : IDetector
                 count.Hold();
                 count.Forget();
             }
-            foreach (var (_, uses, _, _) in _used)
+            foreach (var (_, uses, _, _, casts) in _used)
             {
                 uses.Unseen(frame.Timestamp);
+                casts.Unseen();
             }
             return;
         }
@@ -81,11 +82,18 @@ public sealed class ChargeSlotDetector : IDetector
             }
             count.Look(read, sure, frame.Timestamp, events);
         }
-        foreach (var (box, uses, look, number) in _used)
+        foreach (var (box, uses, look, number, casts) in _used)
         {
+            var castFrame = CastFrame.Read(frame, box);
+            if (castFrame.IsThere)
+            {
+                Tell(uses.Id, casts.Look(castFrame, frame.Timestamp), uses, events);
+                continue; // the frame covers the number
+            }
             var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width, out var sure);
             if (read is not null || IsInSight(frame, box, look))
             {
+                Tell(uses.Id, casts.LookWithout(frame.Timestamp), uses, events);
                 uses.Look(read, CooldownSlotReader.Read(frame, box).HasNumber || number.Read(frame, box.X, box.Y, box.Width).InCorner, frame.Timestamp, events);
             }
             if (read is not null && sure && read == uses.Count)
@@ -93,6 +101,19 @@ public sealed class ChargeSlotDetector : IDetector
                 look.Learn(frame, box);
             }
         }
+    }
+
+    private static void Tell(string id, CastSeen seen, ChargeUseCounter uses, IEventPublisher events)
+    {
+        if (seen.Cast is not { } at)
+        {
+            return;
+        }
+        if (seen.IsFirst)
+        {
+            uses.ToldAlready();
+        }
+        events.Publish(new ChargeUsed(id, at));
     }
 
     // Neither covered nor behind the white flash after a use.

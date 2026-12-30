@@ -288,6 +288,98 @@ public class ChargeDetectorTests
         Assert.Equal([1.1, 1.9, 2.7], events.Uses.Select(u => Math.Round(u.Timestamp.TotalSeconds, 1)));
     }
 
+    // Casts: a charge with several, told by the frame over the slot
+
+    /// <summary>The uses told of a slot that shows these pictures, a look every tenth of a second; "" is a hidden bar.</summary>
+    private static List<double> CastsOf(int size, params (string File, int Looks)[] shown)
+    {
+        var detector = new ChargeSlotDetector(Width, Height, [(Skill, new QuickslotBox(40, 10, size, size), 3)]);
+        var events = new Recorder();
+        var look = 0;
+        foreach (var (file, looks) in shown)
+        {
+            for (var i = 0; i < looks; i++, look++)
+            {
+                var at = look / 10.0;
+                detector.Process(file.Length == 0 ? new CapturedFrame(1, 1, 4, new byte[4], TimeSpan.FromSeconds(at)) : Scaled(file, size, at), events);
+            }
+        }
+        Assert.Empty(events.Counts);
+        return [.. events.Uses.Select(u => Math.Round(u.Timestamp.TotalSeconds, 1))];
+    }
+
+    private static CapturedFrame Scaled(string file, int size, double seconds)
+    {
+        var icon = Icon(file);
+        var pixels = new byte[Width * Height * 4];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                icon.AsSpan(((y * 32 / size * 32) + (x * 32 / size)) * 4, 4).CopyTo(pixels.AsSpan((((10 + y) * Width) + 40 + x) * 4));
+            }
+        }
+        return new CapturedFrame(Width, Height, Width * 4, pixels, TimeSpan.FromSeconds(seconds));
+    }
+
+    [Theory]
+    [InlineData(32)]
+    [InlineData(43)]
+    [InlineData(48)]
+    [InlineData(64)]
+    public void Each_cast_of_a_charge_is_a_use_at_the_time_of_the_cast(int size) =>
+        Assert.Equal([1, 2.5, 4, 6, 6.3, 6.6], CastsOf(size,
+            ("quickslot-3-casts", 10), ("none-casts-after-1", 10), ("none-casts-after-1-drained", 5), ("none-casts-after-2", 10), ("none-casts-after-2-drained", 5),
+            ("quickslot-2-casts", 20), ("none-casts-after-1", 3), ("none-casts-after-2", 3), ("quickslot-1-casts", 20)));
+
+    [Fact]
+    public void A_cast_is_told_too_if_it_leaves_the_picture_as_it_was() =>
+        Assert.Equal([1, 2.5, 3.5], CastsOf(32, ("quickslot-3-casts", 10), ("none-casts-after-1", 10), ("none-casts-after-1-drained", 5), ("none-casts-after-1", 10), ("quickslot-2-casts", 10)));
+
+    [Fact]
+    public void Charges_right_after_each_other_are_told_once_for_each_cast() =>
+        Assert.Equal([1, 1.3, 1.6, 1.8, 2.1, 2.4], CastsOf(32,
+            ("quickslot-3-casts", 10), ("none-casts-after-1", 3), ("none-casts-after-2", 3), ("quickslot-2-casts", 2), ("none-casts-after-1", 3), ("none-casts-after-2", 3), ("quickslot-1-casts", 20)));
+
+    [Fact]
+    public void A_window_over_the_slot_or_a_short_time_without_the_bar_is_no_cast()
+    {
+        Assert.Equal([1, 3.2], CastsOf(32, ("quickslot-3-casts", 10), ("none-casts-after-1", 5), ("none-buff-141029", 12), ("none-casts-after-1", 5), ("quickslot-2-casts", 10)));
+        Assert.Equal([1, 3], CastsOf(32, ("quickslot-3-casts", 10), ("none-casts-after-1", 5), ("", 10), ("none-casts-after-1-drained", 5), ("quickslot-2-casts", 10)));
+    }
+
+    [Fact]
+    public void A_first_cast_while_the_bar_was_hidden_is_told_once_by_the_number() =>
+        Assert.Equal([0.9, 2.5], CastsOf(32, ("quickslot-3-casts", 10), ("", 10), ("none-casts-after-1-drained", 5), ("quickslot-2-casts", 10)).Order());
+
+    [Fact]
+    public void A_frame_that_ran_out_is_no_cast()
+    {
+        var icon = new byte[] { 1, 2, 3 };
+        CastSeen EndOf(double left, double unseen)
+        {
+            var casts = new CastCounter();
+            casts.Look(new CastFrame(1, icon), TimeSpan.FromSeconds(1));
+            Assert.Equal(new CastSeen(TimeSpan.FromSeconds(1), true), casts.Look(new CastFrame(1, icon), TimeSpan.FromSeconds(1.1)));
+            Assert.Null(casts.Look(new CastFrame(left, icon), TimeSpan.FromSeconds(8)).Cast);
+            Assert.Null(casts.LookWithout(TimeSpan.FromSeconds(8 + unseen)).Cast);
+            return casts.LookWithout(TimeSpan.FromSeconds(8.1 + unseen));
+        }
+
+        Assert.Equal(new CastSeen(TimeSpan.FromSeconds(8.1), false), EndOf(0.5, 0.1));
+        Assert.Null(EndOf(0.1, 0.1).Cast);
+        Assert.Null(EndOf(0.5, 5).Cast); // it may have run out while it wasn't seen
+    }
+
+    [Fact]
+    public void An_icon_without_the_frame_is_not_taken_for_one_with_it()
+    {
+        foreach (var file in new[] { "quickslot-3-casts", "quickslot-2-casts", "quickslot-1-casts", "quickslot-5-140927", "quickslot-4-dimmed", "none-flash", "none-cooldown-flash", "quickslot-3-boxed", "buff-12-141123" })
+        {
+            Assert.InRange(CastFrame.Read(Frame(file, 40, 20), new QuickslotBox(40, 20, 32, 32)).Left, 0, CastFrame.Least / 2);
+        }
+    }
+
     [Fact]
     public void A_buff_that_is_gone_counts_as_zero()
     {
