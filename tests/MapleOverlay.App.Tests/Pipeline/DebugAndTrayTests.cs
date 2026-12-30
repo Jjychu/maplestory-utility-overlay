@@ -100,7 +100,7 @@ public class DebugAndTrayTests
             () => edited++, () => quit++);
 
         Assert.Equal(
-            new[] { "Open MapleOverlay", "Calibration needed", "-", "Characters", "Detection", "Edit layout", "-", "Quit" },
+            new[] { "Open MapleOverlay", "Calibration needed", "-", "Characters", "Detection", "Edit Layout", "-", "Quit" },
             menu.Select(i => i.Text));
         Assert.True(menu[0].IsDefault);
         Assert.Equal(new[] { ("Main", false), ("Alt", true) }, menu[3].Children!.Select(c => (c.Text, c.IsChecked)));

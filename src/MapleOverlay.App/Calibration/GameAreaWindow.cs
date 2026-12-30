@@ -37,7 +37,7 @@ internal sealed class GameAreaWindow : Window
     {
         ArgumentNullException.ThrowIfNull(screenshot);
         _editor = new GameAreaEditor(screenshot.Width, screenshot.Height, saved);
-        Title = "MapleOverlay: game area";
+        Title = "MapleOverlay: Game Area";
         Width = 1240;
         Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -71,14 +71,14 @@ internal sealed class GameAreaWindow : Window
         var intro = new TextBlock
         {
             Text = "The game window is bigger than the game. Draw a box over the game scene so MapleOverlay knows where it is. "
-                + "If the whole window is the game, choose \"Use the whole window\".",
+                + "If the whole window is the game, choose \"Use the Whole Window\".",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4),
         };
         var keys = new TextBlock { Text = GameAreaEditor.KeyHint, TextWrapping = TextWrapping.Wrap, Opacity = 0.8, Margin = new Thickness(0, 0, 0, 8) };
 
-        var save = AppDialog.Button("Save game area", "Primary");
+        var save = AppDialog.Button("Save Game Area", "Primary");
         save.Click += (_, _) => Finish(_editor.Area);
-        var whole = AppDialog.Button("Use the whole window", null);
+        var whole = AppDialog.Button("Use the Whole Window", null);
         whole.Click += (_, _) => Finish(null);
         var cancel = AppDialog.Button("Cancel", null);
         cancel.IsCancel = true;
@@ -103,9 +103,9 @@ internal sealed class GameAreaWindow : Window
                         + "dark border inside it and none of the game outside it.",
                     TextWrapping = TextWrapping.Wrap, Opacity = 0.8, Margin = new Thickness(0, 0, 0, 8),
                 },
-                Caption("Bottom-left corner"),
+                Caption("Bottom-Left Corner"),
                 Framed(_bottomLeft),
-                Caption("Bottom-right corner"),
+                Caption("Bottom-Right Corner"),
                 Framed(_bottomRight),
             },
         };

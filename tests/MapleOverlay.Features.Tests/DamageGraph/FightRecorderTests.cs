@@ -867,7 +867,7 @@ public class FightRecorderTests
     [Fact]
     public void Names_are_those_at_the_mark_and_only_of_ids_in_the_fight()
     {
-        var names = new Dictionary<string, string> { ["a"] = "Orbit", ["b"] = "Shield", [Burst] = "Burst", [Mini] = "Mini burst", ["unused"] = "Other" };
+        var names = new Dictionary<string, string> { ["a"] = "Orbit", ["b"] = "Shield", [Burst] = "Burst", [Mini] = "Mini Burst", ["unused"] = "Other" };
         var recorder = new FightRecorder(_clock, _saved.Add, nameOf: names.GetValueOrDefault);
         recorder.On(new BossFightStarted(S(10)));
         recorder.On(new SkillUsed("a", S(11)));
@@ -882,7 +882,7 @@ public class FightRecorderTests
         recorder.On(new BossFightEnded(S(55)));
 
         Assert.Equal(
-            new Dictionary<string, string> { ["a"] = "Orbit", ["b"] = "Shield", [Mini] = "Mini burst" }, Assert.Single(_saved).Names);
+            new Dictionary<string, string> { ["a"] = "Orbit", ["b"] = "Shield", [Mini] = "Mini Burst" }, Assert.Single(_saved).Names);
     }
 
     [Fact]

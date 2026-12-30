@@ -65,9 +65,9 @@ public sealed class FatalSettings : IRecentColors, ISoundChoice
     public static IReadOnlyList<FatalDisplayModeOption> DisplayModeOptions { get; } =
     [
         new(FatalDisplayMode.AlwaysOn, "Always"),
-        new(FatalDisplayMode.HideWhenStopped, "While active"),
+        new(FatalDisplayMode.HideWhenStopped, "While Active"),
         new(FatalDisplayMode.BossFightsOnly, "Boss Fights",
-            "Only while a boss HP bar is on screen. How long after the bar goes the fight ends: App > Boss fights."),
+            "Only while a boss HP bar is on screen. How long after the bar goes the fight ends: App > Boss Fights."),
     ];
 
     public event PropertyChangedEventHandler? PropertyChanged;

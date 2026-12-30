@@ -18,7 +18,7 @@ internal sealed class NameChoiceDialog : Window
 
     internal NameChoiceDialog(string readName, IReadOnlyList<(string Id, string Name)> characters, string activeId)
     {
-        Title = "New character name detected";
+        Title = "New Character Name Detected";
         Width = 400;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -26,14 +26,14 @@ internal sealed class NameChoiceDialog : Window
         Topmost = true;
         DarkTheme.Apply(this);
 
-        _existing = new RadioButton { Content = "This is", IsChecked = true, GroupName = "which", VerticalAlignment = VerticalAlignment.Center };
+        _existing = new RadioButton { Content = "This Is", IsChecked = true, GroupName = "which", VerticalAlignment = VerticalAlignment.Center };
         _characters = new ComboBox { Width = 200, Margin = new Thickness(10, 0, 0, 0) };
         foreach (var (id, name) in characters)
         {
             _characters.Items.Add(new ComboBoxItem { Content = name, Tag = id, IsSelected = id == activeId });
         }
         _characters.SelectionChanged += (_, _) => _existing.IsChecked = true;
-        _create = new RadioButton { Content = "Create new character with this name", GroupName = "which", Margin = new Thickness(0, 10, 0, 0) };
+        _create = new RadioButton { Content = "Create New Character with This Name", GroupName = "which", Margin = new Thickness(0, 10, 0, 0) };
         _name = new TextBox { MaxLength = CharacterStore.MaxNameLength, Text = readName, Margin = new Thickness(0, 4, 0, 12) };
 
         var ok = AppDialog.Button("OK", "Primary");
@@ -48,7 +48,7 @@ internal sealed class NameChoiceDialog : Window
         };
         var cancel = AppDialog.Button("Cancel", null);
         cancel.IsCancel = true;
-        var never = AppDialog.Button("Don't ask again", null);
+        var never = AppDialog.Button("Don't Ask Again", null);
         never.ToolTip = "Remember this name and change nothing for it";
         never.Click += (_, _) =>
         {

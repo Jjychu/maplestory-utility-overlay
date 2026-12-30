@@ -46,7 +46,7 @@ public sealed class BossBindModule : IFeatureModule
         [],
         [
             new IconRequirement(
-                IconId, "Bind icon", [],
+                IconId, "Bind Icon", [],
                 "Box the bind icon under the boss HP bar while you have the boss bound",
                 Anywhere: true),
         ]);

@@ -121,7 +121,7 @@ internal sealed class BurstOptionsView : StackPanel
         Margin = new Thickness(0, 2, 0, 2);
         var box = new CheckBox
         {
-            Content = title == "Mini burst" ? "Mini" : title,
+            Content = title == "Mini Burst" ? "Mini" : title,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 4, 0),
             ToolTip = $"Glow only while {title.ToLowerInvariant()} is on. Where the icon comes from is shared by every skill.",
@@ -217,7 +217,7 @@ internal sealed class BurstOptionsView : StackPanel
         _timeRow.Visibility = fromSlot || _burst.Lasts == BurstLength.Timer ? Visibility.Visible : Visibility.Collapsed;
         if (!_compact)
         {
-            _calibrateText.Text = HasIcon ? "Recalibrate icon" : "Calibrate icon";
+            _calibrateText.Text = HasIcon ? "Recalibrate Icon" : "Calibrate Icon";
         }
         _state.Text = HasIcon ? "" : "Not set";
     }

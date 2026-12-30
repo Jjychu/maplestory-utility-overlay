@@ -176,7 +176,7 @@ public sealed record SavedFight
         var length = TimeSpan.FromSeconds(Math.Round(Seconds));
         var parts = new List<string>
         {
-            Title ?? (Kind == FightKind.Boss ? "Boss fight" : "Run without a boss"),
+            Title ?? (Kind == FightKind.Boss ? "Boss Fight" : "Run Without a Boss"),
             Made.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv),
             string.Create(inv, $"{(int)length.TotalMinutes}:{length.Seconds:00} long"),
             Damage.Count > 0 ? $"{Short(Damage[^1].Damage)} damage" : "no damage read",

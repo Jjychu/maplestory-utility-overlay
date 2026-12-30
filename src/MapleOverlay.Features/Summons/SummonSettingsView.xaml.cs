@@ -473,8 +473,8 @@ public partial class SummonSettingsView : UserControl
 
     private void OnUndoClick(object sender, RoutedEventArgs e)
     {
-        if (_actions.Confirm("Undo all changes",
-            "Put every summon and preset back as they were when you opened this window?", "Undo all changes"))
+        if (_actions.Confirm("Undo All Changes",
+            "Put every summon and preset back as they were when you opened this window?", "Undo All Changes"))
         {
             UndoChanges();
         }
@@ -518,7 +518,7 @@ public partial class SummonSettingsView : UserControl
     private void OnClearPresetClick(object sender, RoutedEventArgs e)
     {
         MoreMenu.IsOpen = false;
-        if (_actions.Confirm("Clear preset",
+        if (_actions.Confirm("Clear Preset",
             $"Clear the preset \"{Settings.PresetName}\"? Its class summons and summon settings are removed.", "Clear"))
         {
             Settings.ClearPreset();
@@ -528,7 +528,7 @@ public partial class SummonSettingsView : UserControl
     private void OnDeletePresetClick(object sender, RoutedEventArgs e)
     {
         MoreMenu.IsOpen = false;
-        if (_actions.Confirm("Delete preset", $"Delete the preset \"{Settings.PresetName}\" and its summon settings?", "Delete"))
+        if (_actions.Confirm("Delete Preset", $"Delete the preset \"{Settings.PresetName}\" and its summon settings?", "Delete"))
         {
             Settings.RemovePreset();
         }
@@ -628,7 +628,7 @@ public partial class SummonSettingsView : UserControl
         try
         {
             var request = new SlotPickRequest(
-                $"Pick the slot of \"{summon.Name}\"", "Click the summon's skill slot: it glows when the warning fires.",
+                $"Pick the Slot of \"{summon.Name}\"", "Click the summon's skill slot: it glows when the warning fires.",
                 new HashSet<QuickslotSlot>(), summon.Slot, Multiple: false, Room: 1);
             if (await _quickslots.PickSlotsAsync(request) is [var picked, ..])
             {

@@ -6,10 +6,10 @@
          DataContext is FatalSettings. Theme keys are dynamic: the App provides them. -->
     <StackPanel Margin="4">
         <DockPanel x:Name="TitleRow" Margin="0,0,0,10">
-            <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo all" VerticalAlignment="Center"
+            <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo All" VerticalAlignment="Center"
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="This page back to how it was when you opened this window" />
-            <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,8,0" VerticalAlignment="Center"
+            <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit Layout" Margin="0,0,8,0" VerticalAlignment="Center"
                     Click="OnEditClick" ToolTip="Drag the icon on the game" />
             <TextBlock Style="{DynamicResource PageTitle}" Text="Fatal Tracker" Margin="0" />
         </DockPanel>
@@ -34,14 +34,14 @@
                         </WrapPanel>
                         <WrapPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,16,6">
-                                <TextBlock Text="Digit style" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Digit Style" Margin="0,0,6,0" VerticalAlignment="Center" />
                                 <ComboBox x:Name="DigitStyleBox" DisplayMemberPath="Name" SelectedValuePath="Id" Width="130"
                                           SelectedValue="{Binding DigitStyleId, Mode=TwoWay}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <TextBlock Text="Digit size" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Digit Size" Margin="0,0,6,0" VerticalAlignment="Center" />
                                 <common:NumberBox x:Name="DigitSize" Minimum="20" Maximum="70" Unit="%" NumberFormat="0"
-                                                  Label="Digit size" AutomationProperties.Name="Digit size"
+                                                  Label="Digit Size" AutomationProperties.Name="Digit Size"
                                                   Value="{Binding DigitSizePercent, Mode=TwoWay}"
                                                   ToolTip="Height of the digits as a percentage of the icon height" />
                                 <Button x:Name="ResetDigitsButton" Content="Reset" Style="{DynamicResource Plain}" Margin="4,0,0,0"
@@ -66,7 +66,7 @@
                 </StackPanel>
                 <StackPanel x:Name="SoundBody" Margin="0,10,0,0">
                     <WrapPanel Margin="0,0,0,4">
-                        <TextBlock Text="Play at" Margin="0,0,10,0" />
+                        <TextBlock Text="Play At" Margin="0,0,10,0" />
                         <TextBlock Text="Double-click the timeline to add a time" Style="{DynamicResource Muted}" />
                     </WrapPanel>
                     <StackPanel x:Name="TimeHost" />

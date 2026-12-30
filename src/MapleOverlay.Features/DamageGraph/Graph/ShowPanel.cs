@@ -87,13 +87,13 @@ internal sealed class ShowPanel : Border
         _swatches.Clear();
         _rows.Children.Clear();
         Section("Lines");
-        Item(GraphKeys.Damage, "Damage per second");
-        Item(GraphKeys.Total, "Total damage");
+        Item(GraphKeys.Damage, "Damage per Second");
+        Item(GraphKeys.Total, "Total Damage");
         if (!graph.Hp.IsEmpty)
         {
             Item(GraphKeys.BossHp, "Boss HP");
         }
-        Section("Shaded times", atLeast: 2);
+        Section("Shaded Times", atLeast: 2);
         // Origin is its bursts and its marks in one: here, or all of it under "Unused".
         var origin = graph.OriginSkill is { } id && graph.SkillIds.Contains(id) ? GraphKeys.Skill(id) : null;
         var kinds = graph.Bursts.Select(b => (b.Kind, Key: graph.KeyOf(b.Kind, b.Time))).Distinct().ToList();
@@ -101,16 +101,16 @@ internal sealed class ShowPanel : Border
         {
             Item(GraphKeys.Origin, GraphText.Origin);
         }
-        List<(string Key, string Name)> shades = [.. kinds.Where(k => k.Key != GraphKeys.Origin).OrderBy(k => k.Kind).Select(k => (k.Key, GraphText.Name(k.Kind))), (GraphKeys.NoDamage, "No damage")];
+        List<(string Key, string Name)> shades = [.. kinds.Where(k => k.Key != GraphKeys.Origin).OrderBy(k => k.Kind).Select(k => (k.Key, GraphText.Name(k.Kind))), (GraphKeys.NoDamage, "No Damage")];
         shades.ForEach(s => Item(s.Key, s.Name));
         var skills = graph.SkillIds.Select(id => (Key: GraphKeys.Skill(id), Name: NameOf(id))).ToList();
         var bars = graph.Bars.Select(b => (Key: GraphKeys.Buff(b.Id), Name: NameOf(b.Id))).ToList();
         DropDown("Skills", [.. skills.Where(s => s.Key != origin && !_options.IsUnused(s.Key))]);
-        DropDown("Buffs and summons", [.. bars.Where(b => !_options.IsUnused(b.Key))]);
+        DropDown("Buffs and Summons", [.. bars.Where(b => !_options.IsUnused(b.Key))]);
         DropDown("Unused", [.. skills.Concat(bars).Where(t => _options.IsUnused(t.Key))]);
-        var veil = new StackPanel { Margin = new Thickness(0, Apart, 12, 0), MaxWidth = 300, HorizontalAlignment = HorizontalAlignment.Left, Children = { new TextBlock { Text = "Background of rows on the chart" } } };
-        veil.Children.Add(ColorCard.OpacityBox(_options, GraphKeys.RowVeil, "Background of rows on the chart", _changed));
-        var reset = new Button { Content = "Reset colours", ToolTip = "Puts all colours and opacities back as they were at first", Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var veil = new StackPanel { Margin = new Thickness(0, Apart, 12, 0), MaxWidth = 300, HorizontalAlignment = HorizontalAlignment.Left, Children = { new TextBlock { Text = "Background of Rows on the Chart" } } };
+        veil.Children.Add(ColorCard.OpacityBox(_options, GraphKeys.RowVeil, "Background of Rows on the Chart", _changed));
+        var reset = new Button { Content = "Reset Colours", ToolTip = "Puts all colours and opacities back as they were at first", Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         reset.Click += (_, _) =>
         {
             _options.Colors.Clear();
@@ -118,7 +118,7 @@ internal sealed class ShowPanel : Border
             _changed();
             Show(graph);
         };
-        var rows = new Button { Content = "Reset rows", ToolTip = "Puts this character's rows back as they were at first", Margin = new Thickness(8, 12, 0, 0) };
+        var rows = new Button { Content = "Reset Rows", ToolTip = "Puts this character's rows back as they were at first", Margin = new Thickness(8, 12, 0, 0) };
         rows.Click += (_, _) => _resetRows();
         veil.Children.Add(new WrapPanel { Children = { reset, rows } });
         _rows.Children.Add(veil);
@@ -138,16 +138,18 @@ internal sealed class ShowPanel : Border
     private void Item(string key, string name) => _into.Children.Add(Line(key, name));
 
     /// <summary>A list that opens and closes, with how many are in it; it stays as the player left it. An empty one isn't there.</summary>
-    private void DropDown(string name, IReadOnlyList<(string Key, string Name)> items)
+    /// <param name="name">Saved in the settings as open or not: never change it.</param>
+    /// <param name="label">What it says, if not the name.</param>
+    private void DropDown(string name, IReadOnlyList<(string Key, string Name)> items, string? label = null)
     {
         if (items.Count == 0)
         {
             return;
         }
         var list = new Columns { Margin = new Thickness(0, 0, 12, 0) };
-        var drop = new Expander { Header = $"{name} ({items.Count})", Content = list, IsExpanded = _options.OpenLists.Contains(name), Margin = new Thickness(0, Apart, 0, 0) };
+        var drop = new Expander { Header = $"{label ?? name} ({items.Count})", Content = list, IsExpanded = _options.OpenLists.Contains(name), Margin = new Thickness(0, Apart, 0, 0) };
         drop.SetResourceReference(StyleProperty, "SubExpander");
-        AutomationProperties.SetName(drop, name);
+        AutomationProperties.SetName(drop, label ?? name);
         drop.Expanded += (_, _) => Keep(true);
         drop.Collapsed += (_, _) => Keep(false);
         drop.Expanded += (_, _) => _rows.InvalidateMeasure(); // the columns follow what is open

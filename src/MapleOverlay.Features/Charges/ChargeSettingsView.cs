@@ -31,7 +31,7 @@ public sealed class ChargeSettingsView : UserControl
     private readonly TextBlock _character = Muted("");
     private readonly TextBlock _empty = Muted(
         "Nothing tracked yet. Add a skill or a buff to show the number in its icon's bottom-right corner, large, anywhere on your screen.");
-    private readonly Button _addSkill = new() { Content = "+ Quickslot skill", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _addSkill = new() { Content = "+ Quickslot Skill", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _addBuff = new() { Content = "+ Buff" };
     private readonly StackPanel _add = new() { Orientation = Orientation.Horizontal };
     private readonly StackPanel _skills = new();
@@ -39,7 +39,7 @@ public sealed class ChargeSettingsView : UserControl
     private readonly ChargeWidgetModel _preview = new();
     private readonly Button _undo = new()
     {
-        Content = "Undo all", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+        Content = "Undo All", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
         ToolTip = "Every count and its look back to how it was when you opened this window",
     };
 
@@ -88,8 +88,8 @@ public sealed class ChargeSettingsView : UserControl
 
     private void Undo()
     {
-        if (_context?.Actions.Confirm("Undo all changes",
-            "Put every count and its look back as they were when you opened this window?", "Undo all changes") != true)
+        if (_context?.Actions.Confirm("Undo All Changes",
+            "Put every count and its look back as they were when you opened this window?", "Undo All Changes") != true)
         {
             return;
         }
@@ -108,7 +108,7 @@ public sealed class ChargeSettingsView : UserControl
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var editLayout = new Button
         {
-            Content = "Edit layout", VerticalAlignment = VerticalAlignment.Center,
+            Content = "Edit Layout", VerticalAlignment = VerticalAlignment.Center,
             ToolTip = "Move and resize the counts on the game",
         };
         editLayout.Click += (_, _) => _context?.Actions.EditLayout();
@@ -129,7 +129,7 @@ public sealed class ChargeSettingsView : UserControl
 
         var look = new Button
         {
-            Content = "Icon and number",
+            Content = "Icon and Number",
             ToolTip = "Digit size, style and colour, and when the counts show. Used by every count.",
         };
         look.Click += (_, _) => ShowLook(_look.Visibility != Visibility.Visible); // a second click goes back
@@ -184,13 +184,13 @@ public sealed class ChargeSettingsView : UserControl
     private void BuildLook()
     {
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var back = new Button { Content = "Back to skills" };
+        var back = new Button { Content = "Back to Skills" };
         back.Click += (_, _) => ShowLook(false);
         DockPanel.SetDock(back, Dock.Right);
         header.Children.Add(back);
         header.Children.Add(new TextBlock
         {
-            Text = "Icon and number", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            Text = "Icon and Number", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
         });
         _look.Children.Add(header);
 
@@ -208,9 +208,9 @@ public sealed class ChargeSettingsView : UserControl
         var size = new NumberBox
         {
             Minimum = ChargeSharedSettings.MinDigitSizePercent, Maximum = ChargeSharedSettings.MaxDigitSizePercent,
-            SmallChange = 1, Unit = "%", Label = "Digit size", Value = _module.DigitSizePercent,
+            SmallChange = 1, Unit = "%", Label = "Digit Size", Value = _module.DigitSizePercent,
         };
-        System.Windows.Automation.AutomationProperties.SetName(size, "Digit size");
+        System.Windows.Automation.AutomationProperties.SetName(size, "Digit Size");
         size.ValueChanged += (_, _) =>
         {
             if ((int)size.Value != _module.DigitSizePercent)
@@ -225,7 +225,7 @@ public sealed class ChargeSettingsView : UserControl
         var sizeLine = new DockPanel();
         sizeLine.Children.Add(reset); // left of the slider, so the number ends where the other controls do
         sizeLine.Children.Add(new SliderBox(size));
-        body.Children.Add(new SettingRow("Digit size", sizeLine));
+        body.Children.Add(new SettingRow("Digit Size", sizeLine));
         sizeLine.HorizontalAlignment = HorizontalAlignment.Stretch;
         if (_context?.Alerts?.CreateColorOptions(_module, _module, [.. DigitColor.Presets.Select(c => c.Hex)]) is UIElement colors)
         {
@@ -251,7 +251,7 @@ public sealed class ChargeSettingsView : UserControl
                 _module.DigitStyleId = _preview.DigitStyleId = id;
             }
         };
-        return new SettingRow("Digit style", box);
+        return new SettingRow("Digit Style", box);
     }
 
     /// <summary>The icons in a card across the top and the picked one's settings in a card below, as the Skill Notifier's page.</summary>
@@ -368,7 +368,7 @@ public sealed class ChargeSettingsView : UserControl
         text.Children.Add(sourceLine);
         header.Children.Add(text);
 
-        var clean = Action("Box a cleaner icon");
+        var clean = Action("Box a Cleaner Icon");
         clean.ToolTip = "An icon without the key label or number, e.g. from the skill menu";
         clean.Click += (_, _) => _context?.Actions.Calibrate(
             skill.CleanIconId, redraw: _context.TemplateImages.Get(skill.CleanIconId) is not null);
@@ -384,7 +384,7 @@ public sealed class ChargeSettingsView : UserControl
         var others = new WrapPanel();
         if (skill.IsBuff)
         {
-            var box = Action("Box its icon");
+            var box = Action("Box Its Icon");
             box.Click += (_, _) => _context?.Actions.Calibrate(skill.Id, redraw: !Missing(skill));
             others.Children.Add(box);
         }
@@ -428,7 +428,7 @@ public sealed class ChargeSettingsView : UserControl
             VerticalContentAlignment = VerticalAlignment.Center,
         };
         swap.SetResourceReference(StyleProperty, "Plain");
-        System.Windows.Automation.AutomationProperties.SetName(swap, "Change slot");
+        System.Windows.Automation.AutomationProperties.SetName(swap, "Change Slot");
         swap.Click += async (_, _) => await PickSlot(skill);
         return swap;
     }
@@ -479,17 +479,17 @@ public sealed class ChargeSettingsView : UserControl
 
         var boss = new CheckBox { IsChecked = skill.BossFightsOnly };
         boss.SetResourceReference(StyleProperty, "Switch");
-        System.Windows.Automation.AutomationProperties.SetName(boss, "Only in boss fights");
+        System.Windows.Automation.AutomationProperties.SetName(boss, "Only in Boss Fights");
         boss.Click += (_, _) => _module.SetBossFightsOnly(skill, boss.IsChecked == true);
 
         var on = new CheckBox { IsChecked = alert.BuildUp, ToolTip = "The glow starts faint and grows stronger as the count gets closer" };
         on.SetResourceReference(StyleProperty, "Switch");
-        System.Windows.Automation.AutomationProperties.SetName(on, "Build up");
-        var from = new SettingRow("From count", Number(alert.From, n => alert.From = n)) { IsEnabled = alert.BuildUp };
-        var peak = new SettingRow("Full strength at", Number(alert.Peak ?? alert.At, n => alert.Peak = n == alert.At ? null : n)) { IsEnabled = alert.BuildUp };
-        var first = Opacity("Opacity at first", alert.FromPercent, n => alert.FromPercent = n);
+        System.Windows.Automation.AutomationProperties.SetName(on, "Build Up");
+        var from = new SettingRow("From Count", Number(alert.From, n => alert.From = n)) { IsEnabled = alert.BuildUp };
+        var peak = new SettingRow("Full Strength At", Number(alert.Peak ?? alert.At, n => alert.Peak = n == alert.At ? null : n)) { IsEnabled = alert.BuildUp };
+        var first = Opacity("Opacity at First", alert.FromPercent, n => alert.FromPercent = n);
         first.IsEnabled = alert.BuildUp;
-        var last = Opacity("Opacity at full", alert.ToPercent, n => alert.ToPercent = n);
+        var last = Opacity("Opacity at Full", alert.ToPercent, n => alert.ToPercent = n);
         on.Click += (_, _) => from.IsEnabled = peak.IsEnabled = first.IsEnabled = alert.BuildUp = on.IsChecked == true;
 
         var alertsBox = TabBox("Banner and sound, both on or both off");
@@ -524,29 +524,29 @@ public sealed class ChargeSettingsView : UserControl
 
         var defaults = new Button
         {
-            Name = "BannerDefaultsButton", Content = "Banner defaults", HorizontalAlignment = HorizontalAlignment.Left,
+            Name = "BannerDefaultsButton", Content = "Banner Defaults", HorizontalAlignment = HorizontalAlignment.Left,
             ToolTip = "Open the Banners page (under App): how banners look and behave",
         };
         defaults.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
         var ticksDown = new CheckBox { IsChecked = skill.TicksDown };
         ticksDown.SetResourceReference(StyleProperty, "Switch");
-        System.Windows.Automation.AutomationProperties.SetName(ticksDown, "Each use takes 1 off");
+        System.Windows.Automation.AutomationProperties.SetName(ticksDown, "Each Use Takes 1 Off");
         ticksDown.Click += (_, _) => _module.SetTicksDown(skill, ticksDown.IsChecked == true);
         var alerts = new StackPanel
         {
             Children =
             {
-                new SettingRow("Alert when the count reaches", Number(alert.At, n => alert.At = n)) { BorderThickness = new Thickness(0) },
-                new SettingRow("Only in boss fights", boss) { BorderThickness = new Thickness(0) },
+                new SettingRow("Alert When the Count Reaches", Number(alert.At, n => alert.At = n)) { BorderThickness = new Thickness(0) },
+                new SettingRow("Only in Boss Fights", boss) { BorderThickness = new Thickness(0) },
                 Head(banner, "Banner", defaults), Head(sound, "Sound", null), soundOptions,
-                new SettingHeading("Damage graph"),
-                new SettingRow("Each use takes 1 off", ticksDown) { BorderThickness = new Thickness(0), ToolTip = "Each time the count goes down by 1 is logged as a use. Without this, the skill is not in the Damage Graph." },
+                new SettingHeading("Damage Graph"),
+                new SettingRow("Each Use Takes 1 Off", ticksDown) { BorderThickness = new Thickness(0), ToolTip = "Each time the count goes down by 1 is logged as a use. Without this, the skill is not in the Damage Graph." },
             },
         };
 
         var glow = new StackPanel();
         var where = Choice(
-            [("Tracker icon", (true, false)), (skill.IsBuff ? "Buff icon" : "Quickslot icon", (false, true)), ("Both", (true, true))],
+            [("Tracker Icon", (true, false)), (skill.IsBuff ? "Buff Icon" : "Quickslot Icon", (false, true)), ("Both", (true, true))],
             (alert.GlowTracker, alert.GlowGame), v => (alert.GlowTracker, alert.GlowGame) = v);
         var styles = GlowStyles.All.Where(s => !HiddenEffects.IsHidden(s.Style) || s.Style == alert.GlowStyle)
             .Select(s => (s.Label, (GlowStyle?)s.Style));
@@ -570,8 +570,8 @@ public sealed class ChargeSettingsView : UserControl
         {
             look.Children.Add(new SettingRow { Control = Host(colors, true) });
         }
-        var timing = new StackPanel { Children = { new SettingHeading("Timing and trigger") } };
-        timing.Children.Add(new SettingRow("Build up", on));
+        var timing = new StackPanel { Children = { new SettingHeading("Timing and Trigger") } };
+        timing.Children.Add(new SettingRow("Build Up", on));
         foreach (var row in new[] { from, peak, first, last })
         {
             timing.Children.Add(row);
@@ -729,7 +729,7 @@ public sealed class ChargeSettingsView : UserControl
             return;
         }
         var picked = await Quickslots.PickSlotsAsync(new SlotPickRequest(
-            "Pick the skills to track", "Click each skill that shows a number in its bottom-right corner.",
+            "Pick the Skills to Track", "Click each skill that shows a number in its bottom-right corner.",
             Taken(), Current: null, Multiple: true, Room: ChargeTrackerModule.MaxSkills - _module.Skills.Count));
         foreach (var slot in picked)
         {
@@ -751,7 +751,7 @@ public sealed class ChargeSettingsView : UserControl
             taken.Remove(own);
         }
         if (await Quickslots.PickSlotsAsync(new SlotPickRequest(
-            $"Pick the slot of \"{skill.Name}\"", "Click the skill's slot.", taken, skill.Slot, Multiple: false, Room: 1))
+            $"Pick the Slot of \"{skill.Name}\"", "Click the skill's slot.", taken, skill.Slot, Multiple: false, Room: 1))
             is [var picked, ..])
         {
             _module.SetSlot(skill, picked.Slot, picked.Picture);

@@ -119,11 +119,11 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
                 ? CalibrationRequirements.None
                 : new CalibrationRequirements(
                     [
-                        new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
-                        new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+                        new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
+                        new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
                     ],
                     summons.Select(s => new IconRequirement(
-                        s.Id, $"{s.Name} icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites], FreshHint, BoxTips)));
+                        s.Id, $"{s.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites], FreshHint, BoxTips)));
         }
     }
 

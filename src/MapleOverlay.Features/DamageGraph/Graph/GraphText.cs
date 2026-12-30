@@ -37,6 +37,10 @@ internal static class GraphText
     public static string Dps(DpsWay way, bool perPhase = false) =>
         way.Last is { } last ? string.Create(Inv, $"last {last:0.#} s") : perPhase ? "whole phase" : "whole fight";
 
+    /// <summary>The same on a button: "Last 5 s", "Whole Fight".</summary>
+    public static string DpsChoice(DpsWay way, bool perPhase = false) =>
+        way.Last is { } last ? string.Create(Inv, $"Last {last:0.#} s") : perPhase ? "Whole Phase" : "Whole Fight";
+
     /// <summary>"15 s".</summary>
     public static string Seconds(double seconds) => string.Create(Inv, $"{seconds:0} s");
 
@@ -45,8 +49,8 @@ internal static class GraphText
     public static string Name(BurstKind? kind) => kind switch
     {
         BurstKind.Burst => "Burst",
-        BurstKind.MiniBurst => "Mini burst",
-        _ => "Burst or mini burst",
+        BurstKind.MiniBurst => "Mini Burst",
+        _ => "Burst or Mini Burst",
     };
 
     /// <summary>The bursts with Origin and its marks, as one thing to show or hide.</summary>

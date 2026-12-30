@@ -105,13 +105,13 @@ internal static class QuickMenuContents
     public const string Watching = "Detection";
     public const string Features = "Features";
     public const string Open = "Open";
-    public const string DetectText = "Detect character";
-    public const string RecordText = "Log damage";
-    public const string StopRecordText = "Stop logging damage";
-    public const string LastGraphText = "Open last graph";
+    public const string DetectText = "Detect Character";
+    public const string RecordText = "Log Damage";
+    public const string StopRecordText = "Stop Logging Damage";
+    public const string LastGraphText = "Open Last Graph";
     public const string DetectionText = "Detection";
     public const string CalibrateText = "Calibrate";
-    public const string CalibrateNeededText = "Calibrate (needed)";
+    public const string CalibrateNeededText = "Calibrate (Needed)";
 
     /// <summary>The key that detects the character from the game (1-9 pick a character, S opens settings).</summary>
     public const char DetectShortcut = 'D';
@@ -162,7 +162,7 @@ internal static class QuickMenuContents
             });
         }
 
-        entries.Add(new QuickMenuEntry(Open, "Edit layout", null, editLayout) { IsButton = true });
+        entries.Add(new QuickMenuEntry(Open, "Edit Layout", null, editLayout) { IsButton = true });
         entries.Add(new QuickMenuEntry(Open, "Open MapleOverlay", null, openApp, ReturnsToGame: false) { IsButton = true });
         if (record is var (isOn, toggle))
         {
@@ -184,7 +184,7 @@ internal static class QuickMenuContents
         });
         if (saveScreenshot is not null)
         {
-            entries.Add(new QuickMenuEntry(Open, "Save debug screenshot", null, saveScreenshot) { IsButton = true });
+            entries.Add(new QuickMenuEntry(Open, "Save Debug Screenshot", null, saveScreenshot) { IsButton = true });
         }
         return entries;
     }

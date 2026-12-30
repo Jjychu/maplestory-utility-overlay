@@ -26,7 +26,7 @@ public sealed class BossBindSettingsView : UserControl
         Fixed = 0,
     };
     private readonly Border _missing = new();
-    private readonly Button _undo = new() { Content = "Undo all", VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _undo = new() { Content = "Undo All", VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<string, CheckBox> _switches = [];
     private readonly ContentControl _soundHost = new();
     private readonly ContentControl _glowHost = new();
@@ -100,7 +100,7 @@ public sealed class BossBindSettingsView : UserControl
         DockPanel.SetDock(_undo, Dock.Right);
         var editLayout = new Button
         {
-            Content = "Edit layout", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
+            Content = "Edit Layout", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
             ToolTip = "Move the banner on the game",
         };
         editLayout.Click += (_, _) => _context?.Actions.EditLayout();
@@ -150,7 +150,7 @@ public sealed class BossBindSettingsView : UserControl
         var timesPage = new StackPanel();
         var hint = new TextBlock { Text = "Double-click the timeline to add a time" };
         hint.SetResourceReference(StyleProperty, "Muted");
-        var heading = new TextBlock { Text = "Alert times", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 10, 0) };
+        var heading = new TextBlock { Text = "Alert Times", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 10, 0) };
         timesPage.Children.Add(new WrapPanel { Margin = new Thickness(0, 0, 0, 4), Children = { heading, hint } });
         timesPage.Children.Add(_timeline);
         _timeline.AddRequested += seconds =>
@@ -212,7 +212,7 @@ public sealed class BossBindSettingsView : UserControl
         // Top to bottom: the times, the countdown, the banner, the sounds. The tick has its own box, so the sound's doesn't grey it.
         var banner = new Button
         {
-            Content = "Banner defaults", HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Open the Banners page (under App): how banners look and behave",
+            Content = "Banner Defaults", HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Open the Banners page (under App): how banners look and behave",
         };
         banner.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
         var alertsPage = new StackPanel { Children = { timesPage } };
@@ -249,7 +249,7 @@ public sealed class BossBindSettingsView : UserControl
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
         var pages = new Grid { Margin = new Thickness(0, 10, 0, 0) };
         AddTab(tabs, pages, "alerts", "Alerts", _alertsBox, alertsPage);
-        AddTab(tabs, pages, "glow", "Screen effect", glowBox, screenPage);
+        AddTab(tabs, pages, "glow", "Screen Effect", glowBox, screenPage);
         var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1) };
         rail.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         var tabbed = new DockPanel();
@@ -260,7 +260,7 @@ public sealed class BossBindSettingsView : UserControl
 
         var recalibrate = new Button
         {
-            Content = "Recalibrate icon", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0),
+            Content = "Recalibrate Icon", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0),
             ToolTip = "Box the bind icon again, while you have the boss bound",
         };
         recalibrate.Click += (_, _) => _context?.Actions.Calibrate(BossBindModule.IconId, redraw: true);
@@ -289,7 +289,7 @@ public sealed class BossBindSettingsView : UserControl
         var delay = new DockPanel();
         delay.Children.Add(endReset); // left of the slider, so the number ends where the other controls do
         delay.Children.Add(new SliderBox(_endDelay));
-        endBody.Children.Add(new SettingHeading("End alert timing"));
+        endBody.Children.Add(new SettingHeading("End Alert Timing"));
         endBody.Children.Add(new SettingRow("Delay", delay)
         {
             BorderThickness = new Thickness(0),

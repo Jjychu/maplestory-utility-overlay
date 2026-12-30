@@ -195,11 +195,11 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             new SoundService(new SystemSoundBackend()))
         {
             BannerEditItem = new BannerEditItem(bannerPosition),
-            SummonBannerEditItem = new BannerEditItem(summonPosition, "Summon banner", "Summon ending"),
-            BurstBannerEditItem = new BannerEditItem(burstPosition, "Burst banner", "Burst ready"),
-            CharacterBannerEditItem = new BannerEditItem(characterPosition, "Character detection banner", "Switched to your character"),
-            BossBindBannerEditItem = new BannerEditItem(bossBindPosition, "Boss bind banner", "Boss bind ending in 3s"),
-            FightBannerEditItem = new BannerEditItem(fightPosition, "Damage Graph banner", "Logging this fight"),
+            SummonBannerEditItem = new BannerEditItem(summonPosition, "Summon Banner", "Summon ending"),
+            BurstBannerEditItem = new BannerEditItem(burstPosition, "Burst Banner", "Burst ready"),
+            CharacterBannerEditItem = new BannerEditItem(characterPosition, "Character Detection Banner", "Switched to your character"),
+            BossBindBannerEditItem = new BannerEditItem(bossBindPosition, "Boss Bind Banner", "Boss bind ending in 3s"),
+            FightBannerEditItem = new BannerEditItem(fightPosition, "Damage Graph Banner", "Logging this fight"),
         };
         services._screenEffectPresets = screenEffectPresets is null ? null : new ScreenEffectPresets(screenEffectPresets);
         services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus, BannerKind.Burst);

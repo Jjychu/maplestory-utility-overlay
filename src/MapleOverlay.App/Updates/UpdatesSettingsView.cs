@@ -18,7 +18,7 @@ internal sealed class UpdatesSettingsView : StackPanel
         ArgumentNullException.ThrowIfNull(current);
 
         CheckOnLaunch = SettingsUi.Switch(
-            "Check for a new version when MapleOverlay starts", settings.Get<UpdateSettings>().CheckOnLaunch,
+            "Check for a New Version When MapleOverlay Starts", settings.Get<UpdateSettings>().CheckOnLaunch,
             on => Save(settings, on));
         CheckOnLaunch.ToolTip = "Only asks GitHub whether a newer release exists. It never downloads or installs anything by itself.";
         Children.Add(CheckOnLaunch);
@@ -34,7 +34,7 @@ internal sealed class UpdatesSettingsView : StackPanel
         var download = SettingsUi.Button("Download", () => UpdateCheck.OpenPage(found!), "Opens the download page in your browser.");
         download.Visibility = Visibility.Collapsed;
         Button? now = null;
-        now = SettingsUi.Button("Check now", async () =>
+        now = SettingsUi.Button("Check Now", async () =>
         {
             now!.IsEnabled = false;
             result.Text = "Checking...";

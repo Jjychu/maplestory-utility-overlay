@@ -18,7 +18,7 @@
             <StackPanel Orientation="Horizontal">
                 <TextBlock Foreground="#E8E9EC" VerticalAlignment="Center" Margin="0,0,6,0"
                            Text="Drag to move, drag the corner to resize." />
-                <Button Content="Reset positions" Margin="8,0,0,0" Focusable="False" Click="OnResetClick" />
+                <Button Content="Reset Positions" Margin="8,0,0,0" Focusable="False" Click="OnResetClick" />
                 <Button Content="Cancel" Margin="8,0,0,0" Focusable="False" Click="OnCancelClick" />
                 <Button x:Name="DoneButton" Content="Done" Margin="8,0,0,0" Focusable="False" Click="OnDoneClick"
                         Style="{DynamicResource Primary}" />

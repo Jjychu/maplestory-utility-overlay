@@ -107,8 +107,8 @@ public partial class App : Application
                 "MapleOverlay",
                 "Start MapleOverlay as administrator?\n\nMapleStory blocks most keys from apps without administrator "
                 + "rights, so your quick menu hotkey may not work in game without it. Ctrl + / and everything else "
-                + "work either way.\n\nYou can turn this question off under General > Quick menu.",
-                "As administrator", "Start normally"));
+                + "work either way.\n\nYou can turn this question off under General > Quick Menu.",
+                "As Administrator", "Start Normally"));
         if (elevationAtStart == ElevationAtStart.Restarted)
         {
             Shutdown();
@@ -510,7 +510,7 @@ public partial class App : Application
         {
             var (frame, boxes) = await (grabbed ?? GrabAsync());
             var folder = DebugScreenshot.Save(frame, boxes, DebugScreenshot.DefaultFolder, DateTime.Now);
-            if (AppDialog.Ask("MapleOverlay", $"Screenshot saved to {folder}", "Open folder", "Close"))
+            if (AppDialog.Ask("MapleOverlay", $"Screenshot saved to {folder}", "Open Folder", "Close"))
             {
                 Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
             }
@@ -606,7 +606,7 @@ public partial class App : Application
             () =>
             {
                 var active = characters.Active;
-                if (NameDialog.Ask("Rename character", active.Name) is { } name)
+                if (NameDialog.Ask("Rename Character", active.Name) is { } name)
                 {
                     characters.Rename(active.Id, name);
                 }

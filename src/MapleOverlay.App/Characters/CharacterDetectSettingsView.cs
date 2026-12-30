@@ -55,7 +55,7 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         Children.Add(SettingsUi.Row(
             new TextBlock { Text = "Keybind", VerticalAlignment = VerticalAlignment.Center },
             new StackPanel { Orientation = Orientation.Horizontal, Children = { KeyBox, clear } }));
-        Children.Add(SettingsUi.Note("Works while the game is in front. Most keys without Ctrl need admin rights in game (see Quick menu)."));
+        Children.Add(SettingsUi.Note("Works while the game is in front. Most keys without Ctrl need admin rights in game (see Quick Menu)."));
 
         Feedback = new ComboBox
         {
@@ -67,10 +67,10 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         Children.Add(SettingsUi.Row(new TextBlock { Text = "After a Detection", VerticalAlignment = VerticalAlignment.Center }, Feedback));
 
         AutomaticMessage = SettingsUi.Switch(
-            "Show a banner after an automatic switch", Settings().AutomaticMessage,
+            "Show a Banner After an Automatic Switch", Settings().AutomaticMessage,
             on => Change(s => s.AutomaticMessage = on));
         AutomaticMessage.IsEnabled = Settings().Automatic;
-        Automatic = SettingsUi.Switch("Detect automatically", Settings().Automatic, on =>
+        Automatic = SettingsUi.Switch("Detect Automatically", Settings().Automatic, on =>
         {
             Change(s => s.Automatic = on);
             AutomaticMessage.IsEnabled = on;

@@ -568,7 +568,7 @@ public class SkillNotifierModuleTests
             var glowTab = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Glow"));
             glowTab.IsChecked = true;
             var reset = Descendants(view).OfType<Button>().Single(b => b.Name == "ResetTabButton");
-            Assert.Equal("Reset glow", reset.Content);
+            Assert.Equal("Reset Glow", reset.Content);
             var options = Descendants(view).OfType<StackPanel>().Single(p => p.Name == "GlowOptions");
 
             skill.Glow = false;
@@ -679,7 +679,7 @@ public class SkillNotifierModuleTests
             var card = (DependencyObject)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
             static IEnumerable<DependencyObject> Logical(DependencyObject root) =>
                 LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(c => Logical(c).Prepend(c));
-            string[] labels = ["Give every skill", "When", "Only during"];
+            string[] labels = ["Give Every Skill", "When", "Only During"];
             var shown = Logical(card).OfType<System.Windows.Controls.TextBlock>()
                 .Where(t => labels.Contains(t.Text)).Select(t => t.Text).ToList();
             Assert.Equal(labels, shown);

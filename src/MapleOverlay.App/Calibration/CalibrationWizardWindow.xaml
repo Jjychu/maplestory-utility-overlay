@@ -5,7 +5,7 @@
         Title="Calibrate MapleOverlay" Width="900" Height="600" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen">
     <!-- Top: a chip per group of the checklist, the screenshot's UI size, Retake and more. Middle: the screenshot (the review opens over it).
-         Bottom: one bar with the instruction for the step, Tips and Fine-tune as popovers, and Back, Next and Review and save. -->
+         Bottom: one bar with the instruction for the step, Tips and Fine-Tune as popovers, and Back, Next and Review and save. -->
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -15,7 +15,7 @@
 
         <DockPanel Grid.Row="0" Margin="0,0,0,4">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,0,0,0">
-                <TextBlock x:Name="UiScaleLabel" Text="In-game UI size" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock x:Name="UiScaleLabel" Text="In-Game UI Size" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <StackPanel x:Name="UiScaleBox" Orientation="Horizontal" Margin="0,0,8,0" Background="Transparent" VerticalAlignment="Center" />
                 <Button x:Name="CaptureButton" Content="Retake" VerticalAlignment="Center" Click="OnCapture"
                         ToolTip="Takes a new screenshot of the game. It only reads the screen; nothing is sent to the game." />
@@ -28,7 +28,7 @@
                         <StackPanel MinWidth="170">
                             <Button x:Name="LoadButton" Content="Load PNG..." Style="{DynamicResource Plain}" Padding="8,4"
                                     HorizontalContentAlignment="Left" Click="OnLoadPng" />
-                            <Button x:Name="UndoAllButton" Content="Undo all changes" Style="{DynamicResource Plain}" Padding="8,4"
+                            <Button x:Name="UndoAllButton" Content="Undo All Changes" Style="{DynamicResource Plain}" Padding="8,4"
                                     HorizontalContentAlignment="Left" Click="OnUndoAll" IsEnabled="False"
                                     ToolTip="Every box back to the saved calibration" />
                         </StackPanel>
@@ -103,7 +103,7 @@
                         <WrapPanel>
                             <Button x:Name="RecordButton" Content="Record" Margin="0,0,6,0" Click="OnRecord" />
                             <Button x:Name="StopButton" Content="Stop" Margin="0,0,6,0" Click="OnStopRecording" IsEnabled="False" />
-                            <Button x:Name="UseScreenshotButton" Content="Use the screenshot instead" Click="OnUseScreenshot" Visibility="Collapsed" />
+                            <Button x:Name="UseScreenshotButton" Content="Use the Screenshot Instead" Click="OnUseScreenshot" Visibility="Collapsed" />
                         </WrapPanel>
                         <TextBlock x:Name="RecordStatus" TextWrapping="Wrap" Margin="0,4,0,0" />
                         <StackPanel x:Name="ScrubPanel" Visibility="Collapsed" Margin="0,6,0,0">
@@ -127,19 +127,19 @@
 
                 <DockPanel x:Name="NavPanel" Margin="0,8,0,0" Visibility="Collapsed">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button x:Name="AdjustButton" Content="Adjust in game" Margin="0,0,14,0" Click="OnAdjustInGame"
+                        <Button x:Name="AdjustButton" Content="Adjust in Game" Margin="0,0,14,0" Click="OnAdjustInGame"
                                 ToolTipService.ShowOnDisabled="True"
-                                ToolTip="Shrinks this window to a small bar and brings the game to the front, so you can change something there (the UI size, an icon that must be fresh). Press Back to wizard to take a new screenshot and carry on from this step." />
+                                ToolTip="Shrinks this window to a small bar and brings the game to the front, so you can change something there (the UI size, an icon that must be fresh). Press Back to Wizard to take a new screenshot and carry on from this step." />
                         <Button x:Name="BackButton" Content="Back" Margin="0,0,6,0" Click="OnBack" />
                         <ContentControl x:Name="ReviewHost" IsTabStop="False" Margin="0,0,6,0" />
                         <Button x:Name="NextButton" Content="Next" Style="{DynamicResource Primary}" MinWidth="90" Click="OnNext" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="TipsBox" Content="Tips" Margin="0,0,6,0" Click="OnTipsClick" />
-                        <Button x:Name="FineTune" Content="Fine-tune" Margin="0,0,6,0" Click="OnFineTuneClick" />
-                        <Button x:Name="UndoStepButton" Content="Undo this box" Margin="0,0,6,0" Click="OnUndoStep"
+                        <Button x:Name="FineTune" Content="Fine-Tune" Margin="0,0,6,0" Click="OnFineTuneClick" />
+                        <Button x:Name="UndoStepButton" Content="Undo This Box" Margin="0,0,6,0" Click="OnUndoStep"
                                 ToolTipService.ShowOnDisabled="True" ToolTip="Back to the saved box for this item" />
-                        <Button x:Name="ClearButton" Content="Clear box" Click="OnClear" />
+                        <Button x:Name="ClearButton" Content="Clear Box" Click="OnClear" />
                     </StackPanel>
                 </DockPanel>
 
@@ -153,13 +153,13 @@
                     <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
                             CornerRadius="8" Padding="12" TextElement.Foreground="{DynamicResource Theme.Text}">
                         <StackPanel>
-                            <TextBlock Text="Arrow keys move" Margin="0,0,0,2" />
+                            <TextBlock Text="Arrow Keys Move" Margin="0,0,0,2" />
                             <ComboBox x:Name="EdgeBox" Width="150" HorizontalAlignment="Left" SelectedIndex="0" Margin="0,0,0,8">
-                                <ComboBoxItem Content="Whole box" />
-                                <ComboBoxItem Content="Left edge" />
-                                <ComboBoxItem Content="Top edge" />
-                                <ComboBoxItem Content="Right edge" />
-                                <ComboBoxItem Content="Bottom edge" />
+                                <ComboBoxItem Content="Whole Box" />
+                                <ComboBoxItem Content="Left Edge" />
+                                <ComboBoxItem Content="Top Edge" />
+                                <ComboBoxItem Content="Right Edge" />
+                                <ComboBoxItem Content="Bottom Edge" />
                             </ComboBox>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Size" VerticalAlignment="Center" Margin="0,0,6,0" />
@@ -167,7 +167,7 @@
                                 <TextBlock Text=" × " VerticalAlignment="Center" />
                                 <TextBox x:Name="HeightBox" Width="52" KeyDown="OnSizeBoxKeyDown" LostFocus="OnSizeBoxCommit" />
                             </StackPanel>
-                            <CheckBox x:Name="KeepSquareBox" Content="Keep square" Style="{DynamicResource Switch}" IsChecked="True"
+                            <CheckBox x:Name="KeepSquareBox" Content="Keep Square" Style="{DynamicResource Switch}" IsChecked="True"
                                       HorizontalAlignment="Left" Margin="0,8,0,0"
                                       Checked="OnKeepSquareChanged" Unchecked="OnKeepSquareChanged" />
                         </StackPanel>

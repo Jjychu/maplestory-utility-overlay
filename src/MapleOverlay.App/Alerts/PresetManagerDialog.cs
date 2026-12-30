@@ -20,7 +20,7 @@ internal sealed class PresetManagerDialog : Window
     {
         _presets = presets;
         _saveOver = saveOver;
-        Title = "Your screen effect presets";
+        Title = "Your Screen Effect Presets";
         Width = 520;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -55,7 +55,7 @@ internal sealed class PresetManagerDialog : Window
         }
         if (Rows.Children.Count == 0)
         {
-            Rows.Children.Add(new TextBlock { Text = "No presets of your own yet. Use \u201cSave as\u2026\u201d to make one.", TextWrapping = TextWrapping.Wrap });
+            Rows.Children.Add(new TextBlock { Text = "No presets of your own yet. Use \u201cSave As\u2026\u201d to make one.", TextWrapping = TextWrapping.Wrap });
         }
     }
 
@@ -67,23 +67,23 @@ internal sealed class PresetManagerDialog : Window
             Orientation = Orientation.Horizontal,
             Children =
             {
-                Entry("Save over", $"Save the current settings over \"{name}\"", null, () =>
+                Entry("Save Over", $"Save the current settings over \"{name}\"", null, () =>
                 {
-                    if (AppDialog.Ask("Update preset", $"Replace the preset \"{name}\" with these settings?", "Replace", "Cancel", owner: this))
+                    if (AppDialog.Ask("Update Preset", $"Replace the preset \"{name}\" with these settings?", "Replace", "Cancel", owner: this))
                     {
                         _saveOver(name);
                     }
                 }),
                 Entry("Rename\u2026", $"Rename \"{name}\"", null, () =>
                 {
-                    if (NameDialog.Ask("Rename preset", name, ScreenEffectPreset.MaxNameLength) is { } renamed && !_presets.Rename(name, renamed))
+                    if (NameDialog.Ask("Rename Preset", name, ScreenEffectPreset.MaxNameLength) is { } renamed && !_presets.Rename(name, renamed))
                     {
-                        AppDialog.Tell("Rename preset", "Another preset has that name.", this);
+                        AppDialog.Tell("Rename Preset", "Another preset has that name.", this);
                     }
                 }),
                 Entry("Delete", $"Delete \"{name}\"", "DangerButton", () =>
                 {
-                    if (AppDialog.Ask("Delete preset", $"Delete the preset \"{name}\"? Effects already set from it stay as they are.", "Delete", "Cancel", danger: true, owner: this))
+                    if (AppDialog.Ask("Delete Preset", $"Delete the preset \"{name}\"? Effects already set from it stay as they are.", "Delete", "Cancel", danger: true, owner: this))
                     {
                         _presets.Delete(name);
                     }

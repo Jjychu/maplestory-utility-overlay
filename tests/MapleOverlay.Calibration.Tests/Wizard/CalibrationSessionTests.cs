@@ -7,8 +7,8 @@ public class CalibrationSessionTests
 {
     internal static readonly CalibrationRequirements Fatal = new(
         [
-            new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
-            new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+            new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
+            new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
         ],
         [new IconRequirement("fatal", "Fatal icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites])]);
 
@@ -94,7 +94,7 @@ public class CalibrationSessionTests
     }
 
     private static readonly CalibrationRequirements OptionalPicture = new(
-        [], [new IconRequirement("burst-picture", "Burst banner icon", [], Anywhere: true, IsOptional: true)]);
+        [], [new IconRequirement("burst-picture", "Burst Banner Icon", [], Anywhere: true, IsOptional: true)]);
 
     [Fact]
     public void An_optional_picture_can_be_skipped_and_is_not_missing()
@@ -133,7 +133,7 @@ public class CalibrationSessionTests
         var step = CalibrationSteps.Build(Fatal).Single(s => s.Kind == CalibrationStepKind.Icon);
 
         Assert.Contains("undarkened", step.Tips);
-        Assert.Contains("Buff bar or Buff favorites", step.Instructions);
+        Assert.Contains("Buff Bar or Buff Favorites", step.Instructions);
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public class CalibrationSessionTests
     public void An_icon_can_be_boxed_before_its_region_is()
     {
         var s = NewSession(new CalibrationRequirements(
-            [new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true)],
+            [new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true)],
             [new IconRequirement("x", "X", [KnownRegions.BuffFavorites])]));
         s.Next(); // skip favorites
 

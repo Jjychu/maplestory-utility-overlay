@@ -24,7 +24,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
     }
 
     private static readonly CalibrationRequirements Needs = new(
-        [new RegionRequirement(KnownRegions.BuffBar, "Buff bar")],
+        [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar")],
         [new IconRequirement("fatal", "Fatal", [KnownRegions.BuffBar])]);
 
     private sealed class FailingSource : IScreenshotSource
@@ -81,7 +81,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             Assert.False(window.IsVisible); // shrunk to the small bar over the game
             Assert.False(adjust.IsEnabled);
 
-            window.EndAdjust(); // "Back to wizard"
+            window.EndAdjust(); // "Back to Wizard"
 
             Assert.False(window.IsAdjusting);
             Assert.True(window.IsVisible);
@@ -277,7 +277,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             session.SetBox(new PixelRect(10, 10, 200, 60));
             session.Next();
             window.Refresh();
-            Assert.Equal(["Buff bar: Ready", "Fatal: Missing"], Rows(checklist));
+            Assert.Equal(["Buff Bar: Ready", "Fatal: Missing"], Rows(checklist));
 
             Items(checklist).First().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
@@ -330,7 +330,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
 
             var review = Assert.IsType<Button>(((ContentControl)window.FindName("ReviewHost")).Content);
 
-            Assert.Equal("Review and save", review.Content);
+            Assert.Equal("Review and Save", review.Content);
             Assert.DoesNotContain(review, checklist.Children.OfType<Button>()); // not scrolled away with the items
             Assert.False(session.IsReview);
             review.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -358,7 +358,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             session.Next(); // passes over the scaled icon to the review
             window.Refresh();
 
-            Assert.Equal(["Buff bar: Ready", "Fatal: Scaled"], Rows(checklist));
+            Assert.Equal(["Buff Bar: Ready", "Fatal: Scaled"], Rows(checklist));
             var item = Items(checklist).ElementAt(1);
             Assert.Contains("scaled from your 640x360", (string)item.ToolTip);
 
@@ -508,7 +508,7 @@ public sealed class CalibrationWizardWindowTests : IDisposable
         {
             var (window, store, _, _) = UnsavedSetup(new CalibrationProfileStore(_root), () => 0);
             var review = (Button)((ContentControl)window.FindName("ReviewHost")).Content;
-            Assert.Equal("Review and save", review.Content);
+            Assert.Equal("Review and Save", review.Content);
 
             review.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 

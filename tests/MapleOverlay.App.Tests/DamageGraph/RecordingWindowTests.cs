@@ -60,8 +60,8 @@ public class RecordingWindowTests
 
         Assert.Equal((path, "Recording: Invented boss", (double?)null), (window.Player.Path, window.Title, shown));
         Assert.Contains(All<TextBlock>(window), t => t.Text.StartsWith("The video file wasn't found", StringComparison.Ordinal));
-        Assert.Equal(Visibility.Collapsed, Button(window, "Open in your video player").Visibility);
-        Assert.False(Button(window, "The fight starts here").IsEnabled);
+        Assert.Equal(Visibility.Collapsed, Button(window, "Open in Your Video Player").Visibility);
+        Assert.False(Button(window, "The Fight Starts Here").IsEnabled);
         Assert.False(window.Player.Pressed(Key.Space));
         window.Close();
     });
@@ -79,7 +79,7 @@ public class RecordingWindowTests
             Arrange(window);
 
             Assert.Contains(All<TextBlock>(window), t => t.Text.StartsWith("Windows can't play", StringComparison.Ordinal));
-            Assert.Equal(offered ? Visibility.Visible : Visibility.Collapsed, Button(window, "Open in your video player").Visibility);
+            Assert.Equal(offered ? Visibility.Visible : Visibility.Collapsed, Button(window, "Open in Your Video Player").Visibility);
             window.Close();
         }
     });
@@ -105,7 +105,7 @@ public class RecordingWindowTests
         Assert.Equal((45, 15), (window.Player.VideoSeconds, shown[^1]));
         Click(Button(window, "−5 s"));
         Assert.Equal((40, 10), (window.Player.VideoSeconds, shown[^1]));
-        All<Slider>(window).Single(s => Name(s) == "Position in the video").Value = 5;
+        All<Slider>(window).Single(s => Name(s) == "Position in the Video").Value = 5;
         Assert.Equal((5, (double?)null), (window.Player.VideoSeconds, shown[^1]));
 
         window.Player.Open(folder.File("other.mp4"), 30, 100, "Another");
@@ -130,9 +130,9 @@ public class RecordingWindowTests
         Assert.Equal((0, (double?)null, Visibility.Visible), (window.Player.VideoSeconds, shown[^1], hint.Visibility));
         window.Player.GoTo(50); // nowhere to go to yet
         Assert.Equal(0, window.Player.VideoSeconds);
-        All<Slider>(window).Single(s => Name(s) == "Position in the video").Value = 155;
+        All<Slider>(window).Single(s => Name(s) == "Position in the Video").Value = 155;
 
-        Click(Button(window, "The fight starts here"));
+        Click(Button(window, "The Fight Starts Here"));
 
         Assert.Equal([155], starts);
         Assert.Equal((0, Visibility.Collapsed), (shown[^1], hint.Visibility));

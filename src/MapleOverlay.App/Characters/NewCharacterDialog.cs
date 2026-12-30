@@ -17,7 +17,7 @@ internal sealed class NewCharacterDialog : Window
 
     internal NewCharacterDialog(IReadOnlyList<(string Id, string Name)> characters, string activeId)
     {
-        Title = "New character";
+        Title = "New Character";
         Width = 380;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -26,8 +26,8 @@ internal sealed class NewCharacterDialog : Window
         DarkTheme.Apply(this);
 
         _name = new TextBox { MaxLength = CharacterStore.MaxNameLength };
-        var empty = new RadioButton { Content = "Start empty", IsChecked = true, Margin = new Thickness(0, 12, 0, 6), GroupName = "start" };
-        _copy = new RadioButton { Content = "Copy skills from", GroupName = "start", VerticalAlignment = VerticalAlignment.Center };
+        var empty = new RadioButton { Content = "Start Empty", IsChecked = true, Margin = new Thickness(0, 12, 0, 6), GroupName = "start" };
+        _copy = new RadioButton { Content = "Copy Skills From", GroupName = "start", VerticalAlignment = VerticalAlignment.Center };
         _source = new ComboBox { Width = 190, Margin = new Thickness(10, 0, 0, 0) };
         foreach (var (id, name) in characters)
         {

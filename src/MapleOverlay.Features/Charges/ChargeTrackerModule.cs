@@ -125,16 +125,16 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
                 ? []
                 :
                 [
-                    new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
-                    new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+                    new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
+                    new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
                 ];
             return new CalibrationRequirements(
                 regions,
                 [
                     .. buffs.Select(s => new IconRequirement(
-                        s.Id, $"{s.Name} icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites])),
+                        s.Id, $"{s.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites])),
                     .. shown.Select(s => new IconRequirement(
-                        s.CleanIconId, $"{s.Name} clean icon", [],
+                        s.CleanIconId, $"{s.Name} Clean Icon", [],
                         "Box it where no key or number covers it, such as in the skill menu. It is only used for show.",
                         Anywhere: true, IsOptional: true)),
                 ]);

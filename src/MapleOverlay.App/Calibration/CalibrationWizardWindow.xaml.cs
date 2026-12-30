@@ -135,7 +135,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
         var choice = AskUnsaved?.Invoke() ?? AppDialog.Choose(
             "Calibrate", "You have changes that aren't saved. Close without saving them?",
-            "Save", "Discard", "Keep working", owner: this);
+            "Save", "Discard", "Keep Working", owner: this);
         if (choice == 0)
         {
             _discarding = true;
@@ -531,9 +531,9 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             return;
         }
-        _adjustBar = new RecordingBar(EndAdjust, "Adjust in game", "Back to wizard")
+        _adjustBar = new RecordingBar(EndAdjust, "Adjust in Game", "Back to Wizard")
         {
-            Status = "Change what you need in the game, then press Back to wizard. A new screenshot is taken when you come back.",
+            Status = "Change what you need in the game, then press Back to Wizard. A new screenshot is taken when you come back.",
         };
         if (IsVisible)
         {
@@ -560,7 +560,7 @@ internal sealed partial class CalibrationWizardWindow : Window
     private void OnLoadPng(object sender, RoutedEventArgs e)
     {
         MoreMenu.IsOpen = false;
-        var dialog = new OpenFileDialog { Filter = "PNG screenshot (*.png)|*.png", Title = "Load a screenshot of the game" };
+        var dialog = new OpenFileDialog { Filter = "PNG screenshot (*.png)|*.png", Title = "Load a Screenshot of the Game" };
         if (dialog.ShowDialog(this) != true)
         {
             return;
@@ -890,7 +890,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         _canvas.OtherBoxes = others;
         _canvas.CurrentBox = session.CurrentBox;
         UiScaleBox.IsEnabled = !HasProgress;
-        UiScaleBox.ToolTip = HasProgress ? "Undo all changes (under ⋯) to switch" : null;
+        UiScaleBox.ToolTip = HasProgress ? "Undo All Changes (under ⋯) to switch" : null;
         System.Windows.Controls.ToolTipService.SetShowOnDisabled(UiScaleBox, true);
         UndoAllButton.IsEnabled = session.HasChanges && !IsRecording;
         UndoStepButton.IsEnabled = session.CanRevert && !IsRecording;
@@ -934,7 +934,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         _canvas.FixedMode = false;
         var problems = session.FindProblems();
         var missing = session.FindMissing();
-        StepTitle.Text = $"Review: {session.Key.ClientSize}, UI size \"{session.Key.UiScale}\"";
+        StepTitle.Text = $"Review: {session.Key.ClientSize}, UI Size \"{session.Key.UiScale}\"";
         StepText.Text = problems.Count > 0 ? "Fix these before saving: click an item in the list to redo it."
             : missing.Count > 0
                 ? $"Still to do: {Names(missing)}. You can save now and add the rest later; features that need them stay off "
@@ -983,7 +983,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
         // Not among the chips: with many items it would be pushed out of view.
         // One click opens the review; on the review the same button saves.
-        var review = ChecklistButton(session, session.Steps.Count, session.IsReview ? "Save" : "Review and save", session.IsReview ? "Primary" : null);
+        var review = ChecklistButton(session, session.Steps.Count, session.IsReview ? "Save" : "Review and Save", session.IsReview ? "Primary" : null);
         if (session.IsReview)
         {
             review.IsEnabled = session.CanSave && !IsRecording;

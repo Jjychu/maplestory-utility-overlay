@@ -5,8 +5,8 @@ namespace MapleOverlay.Calibration.Tests;
 
 public class CalibrationRequirementsCollectorTests
 {
-    private static readonly RegionRequirement BuffBar = new(KnownRegions.BuffBar, "Buff bar");
-    private static readonly RegionRequirement Favorites = new(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true);
+    private static readonly RegionRequirement BuffBar = new(KnownRegions.BuffBar, "Buff Bar");
+    private static readonly RegionRequirement Favorites = new(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true);
     private static readonly RegionRequirement Quickslots = new(KnownRegions.Quickslots, "Quickslots");
 
     [Fact]
@@ -45,7 +45,7 @@ public class CalibrationRequirementsCollectorTests
 
         var region = Assert.Single(merged.Regions);
         Assert.False(region.IsOptional);
-        Assert.Equal("Buff favorites", region.DisplayName);
+        Assert.Equal("Buff Favorites", region.DisplayName);
     }
 
     [Fact]

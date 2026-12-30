@@ -36,7 +36,12 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
     public bool HasBurstIcon(BurstKind kind) => burstIcons?.Invoke(kind) == true;
 
     public string Name(string? id, SavedFight fight) =>
-        id is not null && (fight.Names.GetValueOrDefault(id) ?? find?.Invoke(id)?.Name) is { Length: > 0 } name ? name : NameFromId(id);
+        FixedName(id) ?? (id is not null && (fight.Names.GetValueOrDefault(id) ?? find?.Invoke(id)?.Name) is { Length: > 0 } name ? name : NameFromId(id));
+
+    // The mini burst and the bursts' buffs can't be renamed: fights saved before their names changed show today's too.
+    private static string? FixedName(string? id) => id is null ? null
+        : BurstCooldowns.IsBurstBuff(id) ? NameFromId(id)
+        : id is BurstCooldowns.MiniBurstId or RecordedSkill.MiniBurstId ? GraphText.Name(BurstKind.MiniBurst) : null;
 
     public ImageSource? Picture(string? id)
     {
@@ -68,7 +73,7 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
         }
         if (BurstCooldowns.IsBurstBuff(id))
         {
-            return BurstCooldowns.IsBuff(id, BurstCooldowns.BurstBuff) ? "Burst buff" : "Mini burst buff";
+            return BurstCooldowns.IsBuff(id, BurstCooldowns.BurstBuff) ? "Burst Buff" : "Mini Burst Buff";
         }
         var words = id.StartsWith("skill-notifier-", StringComparison.Ordinal) ? "skill-" + id["skill-notifier-".Length..] : id;
         if (words.StartsWith("summon-", StringComparison.Ordinal) && words.Length > 7 && !char.IsAsciiDigit(words[7]))

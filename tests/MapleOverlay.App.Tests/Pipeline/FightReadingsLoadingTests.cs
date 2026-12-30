@@ -124,7 +124,7 @@ public sealed class FightReadingsLoadingTests : IDisposable
     {
         var store = new CalibrationProfileStore(_root);
         var asked = 0;
-        var needs = new CalibrationRequirements([new RegionRequirement(KnownRegions.BuffBar, "Buff bar")], []);
+        var needs = new CalibrationRequirements([new RegionRequirement(KnownRegions.BuffBar, "Buff Bar")], []);
         var prompt = new RecalibrationPrompt(
             store, new InMemorySettingsSection(), new InMemorySettingsSection(), () => needs,
             _ => { asked++; return new CalibrationPromptAnswer(false, false); }, () => { });

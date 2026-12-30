@@ -12,6 +12,13 @@ public class SkillLooksTests
         Kind = FightKind.Boss, StartedUtc = DateTimeOffset.UnixEpoch, Seconds = 10, Names = new Dictionary<string, string> { ["skill-notifier-1"] = "Orbit" },
     };
 
+    [Theory]
+    [InlineData("skill-notifier-mini-burst", "Mini burst", "Mini Burst")]
+    [InlineData("damage-graph-mini-burst", "Mini burst", "Mini Burst")]
+    [InlineData("skill-notifier-1", "My old name", "My old name")]
+    public void Fixed_names_saved_in_older_fights_read_as_they_do_today(string id, string saved, string shown) =>
+        Assert.Equal(shown, new SkillLooks(null).Name(id, Fight with { Names = new Dictionary<string, string> { [id] = saved } }));
+
     [Fact]
     public void The_fights_own_name_comes_first_then_the_name_now_then_the_id()
     {

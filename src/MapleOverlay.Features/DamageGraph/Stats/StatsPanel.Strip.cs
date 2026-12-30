@@ -21,7 +21,7 @@ internal sealed partial class StatsPanel
         var (there, originKnown) = (PartKind.In(page.Scope), page.Choices.Origin is not null);
         var all = (there & ~page.Kinds) == 0;
         var buttons = new WrapPanel();
-        Add(page.IsSection ? "Whole section" : "Overall", "Count everything, or nothing if everything is counted", all, null, () => KindsWanted?.Invoke(all ? PartKinds.None : PartKinds.All));
+        Add(page.IsSection ? "Whole Section" : "Overall", "Count everything, or nothing if everything is counted", all, null, () => KindsWanted?.Invoke(all ? PartKinds.None : PartKinds.All));
         foreach (var kind in PartKind.Each)
         {
             var isThere = there.HasFlag(kind);
@@ -89,6 +89,8 @@ internal sealed partial class StatsPanel
     private static Brush InkOn(Brush color) =>
         color is SolidColorBrush { Color: var c } && (0.3 * c.R) + (0.59 * c.G) + (0.11 * c.B) < 115 ? Brushes.White : Brushes.Black;
 
+    private static string Called(string of) => char.ToUpperInvariant(of[0]) + of[1..];
+
     // What is counted, all together, and under it how much of the fight each kind did, also those that aren't counted.
     private void FillSelection(StatsPage page)
     {
@@ -101,7 +103,7 @@ internal sealed partial class StatsPanel
             ("DPS", StatsText.Short(stats.Dps, GraphText.Rate), StatsText.WhyInexact(stats.Dps) ?? "The damage divided by the time"),
             ("Damage", StatsText.Short(stats.Damage, GraphText.Damage), StatsText.WhyInexact(stats.Damage)),
             ("Time", page.IsNothing ? StatsText.Unknown : GraphText.Time(stats.Length), null),
-            (_alone ? $"Share of the {of}" : $"Share of {of}", StatsText.Short(share, StatsText.Share), StatsText.WhyInexact(share)),
+            (_alone ? $"Share of the {Called(of)}" : $"Share of {Called(of)}", StatsText.Short(share, StatsText.Share), StatsText.WhyInexact(share)),
         })
         {
             var tile = Tile(Fact(what, value, size: _alone ? 18 : 17), page.IsNothing ? null : tip);
@@ -218,7 +220,7 @@ internal sealed partial class StatsPanel
             }
             if (kind.Count() > 1)
             {
-                var title = Strong(kind.Key switch { PartKinds.Origin => "All Origin bursts", PartKinds.Burst => originKnown ? "All normal bursts" : "All bursts", PartKinds.Mini => "All minis", _ => "All of these" }, 12);
+                var title = Strong(kind.Key switch { PartKinds.Origin => "All Origin Bursts", PartKinds.Burst => originKnown ? "All Normal Bursts" : "All Bursts", PartKinds.Mini => "All Minis", _ => "All of These" }, 12);
                 title.Margin = new Thickness(0, 2, 0, 2);
                 Row(title, FightStats.SumOf([.. kind], page.Scope.Damage), strong: true);
             }
@@ -313,8 +315,8 @@ internal sealed partial class StatsPanel
             foreach (var (what, value, tip) in new[]
             {
                 ("Duration", GraphText.Time(all.Seconds), $"{StatsText.Share(all.Share)} of the time that is counted"),
-                ("Damage during it", StatsText.Short(all.Damage, GraphText.Damage), StatsText.WhyInexact(all.Damage)),
-                ("DPS during it", StatsText.Short(all.Dps, GraphText.Rate), StatsText.WhyInexact(all.Dps)),
+                ("Damage During It", StatsText.Short(all.Damage, GraphText.Damage), StatsText.WhyInexact(all.Damage)),
+                ("DPS During It", StatsText.Short(all.Dps, GraphText.Rate), StatsText.WhyInexact(all.Dps)),
                 (_alone ? $"Share of the {page.Of}" : $"Share of {page.Of}", StatsText.Short(all.DamageShare, StatsText.Share), StatsText.WhyInexact(all.DamageShare)),
             })
             {
@@ -328,7 +330,7 @@ internal sealed partial class StatsPanel
         table.AddHeads("Up at", "Duration", "Damage", "DPS", "Share");
         if (detail.Times.Count > 1)
         {
-            Add(null, "All times together", all.Seconds, all.Damage, all.Dps, all.DamageShare,
+            Add(null, "All Times Together", all.Seconds, all.Damage, all.Dps, all.DamageShare,
                 [.. detail.Times.SelectMany(t => t.Used).GroupBy(u => u.Id).Select(g => new PartUse(g.Key, g.Sum(u => u.Uses), g.Sum(u => u.FromSkips)))]);
         }
         foreach (var time in detail.Times)

@@ -18,7 +18,7 @@ internal sealed partial class FightGraphPane
         || _graph?.Icons.Any(b => BurstRules.AnyCharacters(GraphKeys.Buff(b.Id)) == (kind == BurstKind.Burst ? BurstRules.BurstIcon : BurstRules.MiniBurstIcon)) == true;
 
     /// <summary>Opens the choice of what bursts start with and how long they last.</summary>
-    internal void PickBursts(FrameworkElement? from) => OpenCard("bursts", "What counts as a burst", 340, from, MakeBurstChoice().View);
+    internal void PickBursts(FrameworkElement? from) => OpenCard("bursts", "What Counts as a Burst", 340, from, MakeBurstChoice().View);
 
     // The controls of the choice, and what brings them up to date with the fight and the rules.
     private (StackPanel View, Action Fill) MakeBurstChoice()
@@ -26,7 +26,7 @@ internal sealed partial class FightGraphPane
         var choice = new StackPanel();
         var refresh = new List<Action>();
         var filling = false;
-        var usual = new Button { Content = "Back to the usual", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+        var usual = new Button { Content = "Back to the Usual", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
         AddKind(BurstKind.Burst);
         AddKind(BurstKind.MiniBurst);
         choice.Children.Add(Small("A mini burst during a burst isn't shown. These count for all fights of this character, also in Stats."));
@@ -38,15 +38,15 @@ internal sealed partial class FightGraphPane
         void AddKind(BurstKind kind)
         {
             var name = GraphText.Name(kind);
-            var start = StatsParts.Choice($"{name} starts with");
-            var seconds = new NumberBox { Label = $"{name} lasts", Minimum = BurstRule.Shortest, Maximum = BurstRule.Longest, SmallChange = 1, Unit = " s" };
-            AutomationProperties.SetName(seconds, $"{name} lasts");
-            var end = StatsParts.Choice($"{name} ends");
+            var start = StatsParts.Choice($"{name} Starts With");
+            var seconds = new NumberBox { Label = $"{name} Lasts", Minimum = BurstRule.Shortest, Maximum = BurstRule.Longest, SmallChange = 1, Unit = " s" };
+            AutomationProperties.SetName(seconds, $"{name} Lasts");
+            var end = StatsParts.Choice($"{name} Ends");
             var found = Small("");
             var lasts = Line("Lasts", seconds);
             choice.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, choice.Children.Count == 0 ? 0 : 12, 0, 4) });
             var unseen = Small("");
-            foreach (var part in new UIElement[] { Line("Starts with", start), Line("Ends", end), lasts, unseen, found })
+            foreach (var part in new UIElement[] { Line("Starts With", start), Line("Ends", end), lasts, unseen, found })
             {
                 choice.Children.Add(part);
             }
@@ -94,7 +94,7 @@ internal sealed partial class FightGraphPane
             box.SelectedIndex = picks.FindIndex(p => p.Id == chosen);
         }
 
-        string NameOf(string key) => key == BurstRules.BurstIcon ? "Burst buff" : key == BurstRules.MiniBurstIcon ? "Mini burst buff" : _looks.Name(GraphKeys.IdOf(key), _graph!.Fight);
+        string NameOf(string key) => key == BurstRules.BurstIcon ? "Burst Buff" : key == BurstRules.MiniBurstIcon ? "Mini Burst Buff" : _looks.Name(GraphKeys.IdOf(key), _graph!.Fight);
 
         // A burst's own icon has its picture under the character's id.
         string? IconIn(string key) => key == BurstRules.BurstIcon || key == BurstRules.MiniBurstIcon

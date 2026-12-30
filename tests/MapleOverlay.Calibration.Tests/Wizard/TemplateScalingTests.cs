@@ -94,7 +94,7 @@ public class TemplateScalingTests
     {
         var target = Profile(P1440, "ideal", 64);
         var source = Profile(P720, "default", 32, new IconTemplate(
-            KnownIcons.BossBind, "Bind icon", [], new PixelRect(279, 20, 32, 32), Solid(32, 80)));
+            KnownIcons.BossBind, "Bind Icon", [], new PixelRect(279, 20, 32, 32), Solid(32, 80)));
 
         var completed = TemplateScaling.Complete(target, [source]);
 
@@ -111,7 +111,7 @@ public class TemplateScalingTests
     {
         var target = new CalibrationProfile(new ProfileKey(P1440, "ideal"), new PixelSize(64, 64), new Dictionary<string, PixelRect>(), []);
         var source = Profile(P720, "default", 32, new IconTemplate(
-            KnownIcons.BossBind, "Bind icon", [], new PixelRect(279, 20, 32, 32), Solid(32, 80)));
+            KnownIcons.BossBind, "Bind Icon", [], new PixelRect(279, 20, 32, 32), Solid(32, 80)));
 
         Assert.NotNull(TemplateScaling.Complete(target, [source]).Profile.FindTemplate(KnownIcons.BossBind));
     }

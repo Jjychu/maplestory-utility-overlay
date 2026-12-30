@@ -27,7 +27,7 @@ internal sealed class DebugWindow : AlertWindow
     {
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
-        Title = "MapleOverlay debug view";
+        Title = "MapleOverlay Debug View";
         Width = 1;
         Height = 1;
         Content = _canvas;

@@ -507,16 +507,16 @@ public static class ScreenGlowNames
     public static string Group(ScreenGlowPattern pattern) => pattern switch
     {
         ScreenGlowPattern.Edges or ScreenGlowPattern.Vignette or ScreenGlowPattern.WholeScreen or ScreenGlowPattern.SolidFrame
-            or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks => "Plain borders and washes",
+            or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks => "Plain Borders and Washes",
         ScreenGlowPattern.CinemaBars or ScreenGlowPattern.Mist or ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.Scanline
             or ScreenGlowPattern.SpeedLines or ScreenGlowPattern.CornerBlooms or ScreenGlowPattern.Bloom or ScreenGlowPattern.ThornBriar
             or ScreenGlowPattern.BambooGrove or ScreenGlowPattern.GildedDeco or ScreenGlowPattern.BladeCuts or ScreenGlowPattern.BladeFlurry
-            or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.ChaosClaws => "Drawn borders",
+            or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.ChaosClaws => "Drawn Borders",
         ScreenGlowPattern.DiamondDust or ScreenGlowPattern.PetalFall or ScreenGlowPattern.PetalGust or ScreenGlowPattern.Rain
             or ScreenGlowPattern.RavenFlock or ScreenGlowPattern.Embers or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.SparkleEdge
             or ScreenGlowPattern.Fireworks or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Aurora => "Particles",
         ScreenGlowPattern.CollapsingStar or ScreenGlowPattern.SpellCircle or ScreenGlowPattern.LastSecond or ScreenGlowPattern.TalismanBurst
-            or ScreenGlowPattern.TalismanBurn or ScreenGlowPattern.ChaosBurst => "Build and burst",
+            or ScreenGlowPattern.TalismanBurn or ScreenGlowPattern.ChaosBurst => "Build and Burst",
         _ => "Other",
     };
 

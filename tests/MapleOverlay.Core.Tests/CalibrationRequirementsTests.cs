@@ -4,8 +4,8 @@ namespace MapleOverlay.Core.Tests;
 
 public class CalibrationRequirementsTests
 {
-    private static readonly RegionRequirement BuffBar = new(KnownRegions.BuffBar, "Buff bar");
-    private static readonly RegionRequirement Favorites = new(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true);
+    private static readonly RegionRequirement BuffBar = new(KnownRegions.BuffBar, "Buff Bar");
+    private static readonly RegionRequirement Favorites = new(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true);
 
     [Fact]
     public void None_requires_nothing()

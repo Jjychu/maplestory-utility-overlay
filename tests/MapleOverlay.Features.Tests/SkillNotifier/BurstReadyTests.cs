@@ -44,13 +44,24 @@ public class BurstReadyTests
     {
         Assert.False(Burst.Enabled);
         Assert.False(Mini.Enabled);
-        Assert.Equal(["Burst", "Mini burst"], _module.Settings.ReadyChecks.Select(s => s.Name));
+        Assert.Equal(["Burst", "Mini Burst"], _module.Settings.ReadyChecks.Select(s => s.Name));
         Assert.Empty(_module.QuickslotWatches);
 
         Ready(Burst);
 
         Assert.Empty(_alerts.BurstBanner.Banners);
         Assert.Empty(_alerts.Banners);
+    }
+
+    [Fact]
+    public void An_entry_saved_under_an_older_name_gets_todays_name_and_keeps_its_settings()
+    {
+        var saved = SkillNotifierSettings.NewReadyCheck(SkillNotifierSettings.MiniBurstReadyId, "Mini burst");
+        saved.Enabled = true;
+
+        _module.Settings.MiniBurstReady = saved;
+
+        Assert.Equal(("Mini Burst", true), (Mini.Name, Mini.Enabled));
     }
 
     [Fact]
@@ -109,7 +120,7 @@ public class BurstReadyTests
 
         Ready(Mini);
 
-        Assert.Equal(["Mini burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Mini Burst ready"], _alerts.BurstBanner.Banners);
     }
 
     [Fact]
@@ -143,7 +154,7 @@ public class BurstReadyTests
 
         Ready(Mini, seconds: 30);
 
-        Assert.Equal(["Burst ready", "Mini burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Burst ready", "Mini Burst ready"], _alerts.BurstBanner.Banners);
     }
 
     [Fact]
@@ -154,7 +165,7 @@ public class BurstReadyTests
         Ready(Mini);
         Ready(Burst, seconds: 40);
 
-        Assert.Equal(["Mini burst ready", "Burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Mini Burst ready", "Burst ready"], _alerts.BurstBanner.Banners);
     }
 
     [Fact]
@@ -182,7 +193,7 @@ public class BurstReadyTests
 
         Ready(Mini, seconds: 60);
 
-        Assert.Equal(["Burst ready", "Mini burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Burst ready", "Mini Burst ready"], _alerts.BurstBanner.Banners);
     }
 
     private void Watch()
@@ -218,7 +229,7 @@ public class BurstReadyTests
         Ready(Mini);
         Ready(Burst, seconds: 25);
 
-        Assert.Equal(["Mini burst ready", "Burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Mini Burst ready", "Burst ready"], _alerts.BurstBanner.Banners);
     }
 
     [Fact]
@@ -242,7 +253,7 @@ public class BurstReadyTests
         Reads(Burst, secondsLeft: 4);
         Ready(Mini, seconds: 5);
 
-        Assert.Equal(["Mini burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Mini Burst ready"], _alerts.BurstBanner.Banners);
     }
 
     [Fact]
@@ -254,7 +265,7 @@ public class BurstReadyTests
         Reads(Burst, secondsLeft: 1);
         Ready(Mini);
 
-        Assert.Equal(["Mini burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Mini Burst ready"], _alerts.BurstBanner.Banners);
     }
 
     [Fact]
@@ -264,7 +275,7 @@ public class BurstReadyTests
 
         Ready(Mini);
 
-        Assert.Equal(["Mini burst ready"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Mini Burst ready"], _alerts.BurstBanner.Banners);
     }
 
     [Fact]
@@ -552,7 +563,7 @@ public class BurstReadyTests
 
         Mini.CountdownSeconds = 5;
         Cooldown(Mini, 2);
-        Assert.Equal(["Mini burst ready in 2s"], _alerts.BurstBanner.Banners);
+        Assert.Equal(["Mini Burst ready in 2s"], _alerts.BurstBanner.Banners);
         Assert.Empty(_alerts.PlayedSounds);
     }
 

@@ -148,41 +148,41 @@ internal sealed class ReadRateSettingsView : StackPanel
             return slider;
         }
 
-        Rate = Add("Reads per second", ReadRate.Min, ReadRate.Max, 1, now.Rate, v => Fps(v, "reads/s"),
+        Rate = Add("Reads per Second", ReadRate.Min, ReadRate.Max, 1, now.Rate, v => Fps(v, "reads/s"),
             (s, v) => s.FramesPerSecond = (int)Math.Round(v), ToolTipText, ReadRate.Default);
 
         var tip = SettingsUi.Note("");
         Children.Add(tip);
-        var note = SettingsUi.Note("How often each part checks a read picture. Set below Reads per second, a part skips some reads; set at or above it, a part checks every read, since it can never check more often than the screen is read.");
+        var note = SettingsUi.Note("How often each part checks a read picture. Set below Reads per Second, a part skips some reads; set at or above it, a part checks every read, since it can never check more often than the screen is read.");
         Children.Add(note);
         Quickslots = Add("Quickslots", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.QuickslotChecks, Checks,
             (s, v) => s.QuickslotChecksPerSecond = (int)Math.Round(v),
             "Skill ready flashes, uses and the burst cooldowns. Fewer checks save CPU but can miss a short flash.", ReadRateSettings.DefaultChecks);
-        BuffBar = Add("Buff bar", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BuffBarChecks, Checks,
+        BuffBar = Add("Buff Bar", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BuffBarChecks, Checks,
             (s, v) => s.BuffBarChecksPerSecond = (int)Math.Round(v),
             "Buff icons and countdowns, for Fatal and the summon timers. Fewer checks save CPU and read countdowns later.", ReadRateSettings.DefaultChecks);
-        BossBar = Add("Boss bar and bind", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BossBarChecks, Checks,
+        BossBar = Add("Boss Bar and Bind", ReadRate.MinEffective, ReadRateSettings.EveryFrame, 1, now.BossBarChecks, Checks,
             (s, v) => s.BossBarChecksPerSecond = (int)Math.Round(v),
             "The boss HP bar (boss fights) and the bind icon. Fewer checks save CPU and tell the end of a bind later.", ReadRateSettings.DefaultChecks);
         ChargeSpeed = SettingsUi.Note("");
         Children.Add(ChargeSpeed);
 
         Children.Add(SettingsUi.Note("Timing of a few searches. They can't go above the checks the buff bar gets, so a value at or over that means every check."));
-        MissingBuff = Add("Missing buff search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, Searches,
+        MissingBuff = Add("Missing Buff Search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.MissingBuffSearches, Searches,
             (s, v) => s.MissingBuffSearchesPerSecond = v,
             "How often a buff that isn't showing is looked for (default 2.5 a second). Higher shows a new buff sooner but is most of the CPU use.", ReadRateSettings.DefaultMissingBuffSearches,
             warning: MissingBuffWarningText);
-        Fatal = Add("Fatal search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, Searches,
+        Fatal = Add("Fatal Search", ReadRateSettings.MinSearches, ReadRateSettings.MaxSearches, 0.5, now.FatalSearches, Searches,
             (s, v) => s.FatalSearchesPerSecond = v,
             "How often the Fatal icon is looked for (default every read), since seeing it starts its 30 s timer.", ReadRateSettings.DefaultFatalSearches);
-        BindWait = Add("Bind end wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
+        BindWait = Add("Bind End Wait", ReadRateSettings.MinBindEndWait, ReadRateSettings.MaxBindEndWait, 0.05, now.BindEndWait,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.00} s"),
             (s, v) => s.BindEndWaitSeconds = Math.Round(v, 2),
             "How long the bind icon may be missing before the bind counts as ended (default 0.4 s). The icon blinks in its last second, so too short may end the bind early. Right is the shortest wait, left the longest.", ReadRateSettings.DefaultBindEndWait,
             shortestOnRight: true);
 
         Children.Add(SettingsUi.Note("Automatic character detection (General > Character Detection), when it is on."));
-        NameCheck = Add("Name check every", ReadRateSettings.MinNameCheck, ReadRateSettings.MaxNameCheck, 0.5, now.NameCheck,
+        NameCheck = Add("Name Check Every", ReadRateSettings.MinNameCheck, ReadRateSettings.MaxNameCheck, 0.5, now.NameCheck,
             v => string.Create(CultureInfo.InvariantCulture, $"{v:0.#} s"),
             (s, v) => s.NameCheckSeconds = v,
             "How often the character's name is looked at for a change (default 2 s). A switch happens on the third look after the change, "
@@ -192,7 +192,7 @@ internal sealed class ReadRateSettingsView : StackPanel
         // The charge counts have no rate of their own: they are read when their part checks.
         refreshers.Add(() => ChargeSpeed.Text =
             $"Charge Tracker counts: quickslot skills are checked at the Quickslots speed ({Checks(Quickslots.Value)}), "
-            + $"buffs at the Buff bar speed ({Checks(BuffBar.Value)}). A clear new number shows at the next check; zero shows after two checks without one.");
+            + $"buffs at the Buff Bar speed ({Checks(BuffBar.Value)}). A clear new number shows at the next check; zero shows after two checks without one.");
         // Reads that no part uses cost CPU for the screen grab: say so when the reads are above what every part checks.
         refreshers.Add(() =>
         {
@@ -200,13 +200,13 @@ internal sealed class ReadRateSettingsView : StackPanel
             var lowest = Math.Max((int)ReadRate.Min, most);
             tip.Visibility = Rate.Value > lowest ? Visibility.Visible : Visibility.Collapsed;
             tip.Text = string.Create(CultureInfo.InvariantCulture,
-                $"Tip: nothing checks more than {most} times a second, so reads above {lowest} a second only cost CPU. Lowering Reads per second to {lowest} saves it.");
+                $"Tip: nothing checks more than {most} times a second, so reads above {lowest} a second only cost CPU. Lowering Reads per Second to {lowest} saves it.");
         });
         Quickslots.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         BossBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
         refreshers.ForEach(r => r());
         BuffBar.ValueChanged += (_, _) => refreshers.ForEach(r => r());
-        Children.Add(SettingsUi.Button("Reset all", () => { foreach (var reset in resets) { reset(); } },
+        Children.Add(SettingsUi.Button("Reset All", () => { foreach (var reset in resets) { reset(); } },
             "Puts every Screen Reading setting back to its default"));
     }
 

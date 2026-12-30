@@ -66,9 +66,9 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     public CalibrationRequirements CalibrationRequirements => Buffs.Count == 0
         ? CalibrationRequirements.None
         : new CalibrationRequirements(
-            [new RegionRequirement(KnownRegions.BuffBar, "Buff bar"), new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true)],
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"), new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true)],
             Buffs.Select(b => new IconRequirement(
-                b.Id, $"{b.Name} icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites],
+                b.Id, $"{b.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites],
                 "Box its icon in the buff bar while it is fresh, before a number shows on it. Too quick to screenshot? Use \"Record\".",
                 "Don't take the icon once a countdown number has appeared on it or it has darkened.",
                 IsOptional: true))); // the page says when one is missing; it is no reason to ask for calibration

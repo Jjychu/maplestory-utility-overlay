@@ -79,7 +79,7 @@ public class RecordedSkillsPageTests
         Assert.True(_context.Bar.Asked!.Multiple);
 
         _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 0), null)];
-        Click("Change slot");
+        Click("Change Slot");
         Assert.Equal(new QuickslotSlot(1, 0), _module.Skills[0].Slot);
         Assert.Equal([new QuickslotSlot(1, 5)], _context.Bar.Asked!.Taken); // the other skill's
         Assert.Contains("Row 2 • Slot 1", Texts());
@@ -91,7 +91,7 @@ public class RecordedSkillsPageTests
         Assert.Equal("Rally", _module.Skills[0].Name);
         Assert.Contains("Rally", Texts());
 
-        var charges = All<CheckBox>().First(c => Equals(c.Content, "Has charges"));
+        var charges = All<CheckBox>().First(c => Equals(c.Content, "Has Charges"));
         charges.IsChecked = true;
         charges.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.True(_module.Skills[0].HasCharges);
@@ -194,7 +194,7 @@ public class RecordedSkillsPageTests
     {
         Show();
         Expander ListOf(string name) => All<Expander>().Single(e => AutomationProperties.GetName(e) == name);
-        Assert.Equal((true, true, false), (ListOf("Skills").IsExpanded, ListOf("Buffs and summons").IsExpanded, ListOf("Unused").IsExpanded));
+        Assert.Equal((true, true, false), (ListOf("Skills").IsExpanded, ListOf("Buffs and Summons").IsExpanded, ListOf("Unused").IsExpanded));
         Assert.Equal(Visibility.Collapsed, ((Grid)ListOf("Unused").Parent).Visibility); // nothing in it
         ListOf("Skills").IsExpanded = false;
 
@@ -280,7 +280,7 @@ public class RecordedSkillsPageTests
         Assert.Equal(("Orbit", new QuickslotSlot(0, 7)), (_module.Skills[0].Name, _module.Skills[0].Slot!.Value));
         Assert.Equal("summon-janus", Assert.Single(_module.Buffs).Id);
 
-        Click("+ Buff or summon");
+        Click("+ Buff or Summon");
         Assert.Equal((_module.Buffs[1].Id, false), _context.App.Boxed);
     });
 

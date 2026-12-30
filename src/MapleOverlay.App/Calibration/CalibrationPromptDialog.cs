@@ -19,7 +19,7 @@ internal sealed class CalibrationPromptDialog : Window
     public CalibrationPromptDialog(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        Title = "MapleOverlay calibration";
+        Title = "MapleOverlay Calibration";
         Width = 440;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -27,7 +27,7 @@ internal sealed class CalibrationPromptDialog : Window
         Topmost = true;
         Theme.DarkTheme.Apply(this);
 
-        DontAskAgain = new CheckBox { Content = "Don't ask again for this resolution", Margin = new Thickness(0, 14, 0, 0) };
+        DontAskAgain = new CheckBox { Content = "Don't Ask Again for This Resolution", Margin = new Thickness(0, 14, 0, 0) };
         DontAskAgain.SetResourceReference(StyleProperty, "Switch");
         DontAskAgain.HorizontalAlignment = HorizontalAlignment.Left;
         Yes = Theme.AppDialog.Button("Calibrate", "Primary");
@@ -36,7 +36,7 @@ internal sealed class CalibrationPromptDialog : Window
             _calibrate = true;
             Close();
         };
-        No = Theme.AppDialog.Button("Not now", null);
+        No = Theme.AppDialog.Button("Not Now", null);
         No.IsCancel = true;
         No.Click += (_, _) => Close();
 

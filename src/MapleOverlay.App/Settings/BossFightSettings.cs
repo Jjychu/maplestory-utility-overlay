@@ -34,7 +34,7 @@ internal sealed class BossFightsPageView : StackPanel
         var note = SettingsUi.Note(
             "A boss fight starts when the boss HP bar has been on screen for about half a second. It ends once the bar has been gone for the time below. "
             + "Cutscenes between phases don't count as a gap, because the game's UI is hidden then. "
-            + "The \"Only in boss fights\" switches on the Skill notifier, Fatal and Summons pages use this.");
+            + "The \"Only in Boss Fights\" switches on the Skill Notifier, Fatal and Summons pages use this.");
         note.Margin = new Thickness(note.Margin.Left, note.Margin.Top, note.Margin.Right, note.Margin.Bottom + 8);
         Children.Add(note);
         Children.Add(SettingsUi.Card("Fight Ends", settings));
@@ -55,9 +55,9 @@ internal sealed class BossFightSettingsView : StackPanel
             SmallChange = 1,
             Value = seconds,
             Unit = " s",
-            Label = "Fight ends after",
+            Label = "Fight Ends After",
         };
-        System.Windows.Automation.AutomationProperties.SetName(EndAfter, "Fight ends after");
+        System.Windows.Automation.AutomationProperties.SetName(EndAfter, "Fight Ends After");
         EndAfter.ValueChanged += (_, e) =>
         {
             var saved = settings.Get<BossFightSettings>();
@@ -65,7 +65,7 @@ internal sealed class BossFightSettingsView : StackPanel
             settings.Set(saved);
             changed?.Invoke(saved.EndAfter);
         };
-        Children.Add(new SettingRow("Fight ends after", new SliderBox(EndAfter))
+        Children.Add(new SettingRow("Fight Ends After", new SliderBox(EndAfter))
         {
             BorderThickness = new Thickness(0), ToolTip = ToolTipText,
         });

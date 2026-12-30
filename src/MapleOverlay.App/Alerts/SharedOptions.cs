@@ -25,7 +25,7 @@ namespace MapleOverlay.App.Alerts;
 internal sealed class SoundOptionsView : DockPanel
 {
     private const string BuiltInLabel = "Built-in";
-    private const string ChooseLabel = "Choose file…";
+    private const string ChooseLabel = "Choose File…";
 
     /// <summary>The narrowest the name, file, volume and play fit side by side.</summary>
     internal const double OneLineFrom = 270;
@@ -220,7 +220,7 @@ internal sealed class SoundOptionsView : DockPanel
 
     private static string? PickFile()
     {
-        var dialog = new OpenFileDialog { Filter = "Sound files (*.wav;*.mp3)|*.wav;*.mp3|All files|*.*", Title = "Choose an alert sound" };
+        var dialog = new OpenFileDialog { Filter = "Sound files (*.wav;*.mp3)|*.wav;*.mp3|All files|*.*", Title = "Choose an Alert Sound" };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
@@ -415,7 +415,7 @@ internal sealed class ColorOptionsView : DockPanel
                 {
                     new System.Windows.Controls.Image { Source = picture, Width = 20, Height = 20 },
                     sample,
-                    new TextBlock { Text = "Use the icon's colour", VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = "Use the Icon's Colour", VerticalAlignment = VerticalAlignment.Center },
                 },
             },
             ToolTip = IconTip(color.ToHex()),

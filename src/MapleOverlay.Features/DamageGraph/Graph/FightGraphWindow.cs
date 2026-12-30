@@ -20,7 +20,7 @@ internal sealed class FightGraphWindow : Window
     private readonly Grid _grid = new();
     private readonly BothBar _both = new();
     private readonly DockPanel _bar = new() { Margin = new Thickness(12, 8, 12, 0), Visibility = Visibility.Collapsed };
-    private readonly RadioButton _under = new() { Content = "Under each other" }, _beside = new() { Content = "Side by side" };
+    private readonly RadioButton _under = new() { Content = "Under Each Other" }, _beside = new() { Content = "Side by Side" };
     private FightGraphPane _pane;
     private bool _linking, _placedBeside;
     private bool _sameScale; // set by the bar for both, also out of sync
@@ -305,7 +305,7 @@ internal sealed class FightGraphWindow : Window
         Link(_panes[0]);
     }
 
-    private void ShowCaption() => Title = _panes.Count > 1 ? $"Damage Graph: {_panes.Count} fights" : $"Damage Graph: {_panes.FirstOrDefault()?.Caption}";
+    private void ShowCaption() => Title = _panes.Count > 1 ? $"Damage Graph: {_panes.Count} Fights" : $"Damage Graph: {_panes.FirstOrDefault()?.Caption}";
 
     // Makes room for one more graph, as far as the main screen has it; a window on another screen stays as it is.
     private void Grow()

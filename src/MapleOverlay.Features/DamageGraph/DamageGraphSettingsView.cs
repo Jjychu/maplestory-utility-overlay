@@ -14,7 +14,7 @@ public sealed class DamageGraphSettingsView : UserControl
 {
     private readonly DamageGraphModule _module;
     private readonly TextBlock _last = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
-    private readonly Button _graph = new() { Content = "Open graph", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "The newest fight; go to older ones from there" };
+    private readonly Button _graph = new() { Content = "Open Graph", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "The newest fight; go to older ones from there" };
     private readonly TextBlock _failed = new()
     {
         Text = "The newest fight couldn't be saved. The reason is in log.txt in the settings folder.",
@@ -58,20 +58,20 @@ public sealed class DamageGraphSettingsView : UserControl
         title.FontSize = 16;
         page.Children.Add(title);
 
-        var open = new Button { Content = "Saved fights", VerticalAlignment = VerticalAlignment.Center, ToolTip = "All fights with their pictures: name them, open them, delete them" };
+        var open = new Button { Content = "Saved Fights", VerticalAlignment = VerticalAlignment.Center, ToolTip = "All fights with their pictures: name them, open them, delete them" };
         open.Click += (_, _) => _module.OpenSavedFights();
-        var video = new Button { Content = "Read a video", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Make the graph of a fight from a video of it" };
+        var video = new Button { Content = "Read a Video", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Make the graph of a fight from a video of it" };
         video.Click += (_, _) => context?.Actions.ReadFightVideo();
         _graph.SetResourceReference(StyleProperty, "Primary");
         _graph.Click += (_, _) => _module.OpenGraph();
         DockPanel.SetDock(open, Dock.Right);
         DockPanel.SetDock(video, Dock.Right);
         DockPanel.SetDock(_graph, Dock.Right);
-        var heading = new TextBlock { Text = "Last fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var heading = new TextBlock { Text = "Last Fight", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _last.SetResourceReference(StyleProperty, "Muted");
         _failed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
         var picture = new CheckBox { IsChecked = _module.PictureAtStart };
-        AutomationProperties.SetName(picture, "Picture at the start");
+        AutomationProperties.SetName(picture, "Picture at the Start");
         picture.SetResourceReference(StyleProperty, "Switch");
         picture.Click += (_, _) => _module.PictureAtStart = picture.IsChecked == true;
         var about = new TextBlock
@@ -84,70 +84,70 @@ public sealed class DamageGraphSettingsView : UserControl
 
         var shortest = new NumberBox
         {
-            Maximum = DamageGraphSettings.MaxShortestSeconds, SmallChange = 1, Unit = " s", Label = "Shortest fight to save", Value = _module.ShortestSeconds,
+            Maximum = DamageGraphSettings.MaxShortestSeconds, SmallChange = 1, Unit = " s", Label = "Shortest Fight to Save", Value = _module.ShortestSeconds,
         };
-        AutomationProperties.SetName(shortest, "Shortest fight to save");
+        AutomationProperties.SetName(shortest, "Shortest Fight to Save");
         shortest.ValueChanged += (_, _) => _module.ShortestSeconds = (int)Math.Round(shortest.Value);
         var banner = new CheckBox { IsChecked = _module.BannerAtStart, VerticalAlignment = VerticalAlignment.Center };
         banner.SetResourceReference(StyleProperty, "Switch");
-        AutomationProperties.SetName(banner, "Banner when logging starts");
+        AutomationProperties.SetName(banner, "Banner When Logging Starts");
         banner.Click += (_, _) => _module.BannerAtStart = banner.IsChecked == true;
         var label = new CheckBox { IsChecked = _module.ShowsLabel };
         label.SetResourceReference(StyleProperty, "Switch");
-        AutomationProperties.SetName(label, "LOG label while logging");
+        AutomationProperties.SetName(label, "LOG Label While Logging");
         label.Click += (_, _) => _module.ShowsLabel = label.IsChecked == true;
         var savedBanner = new CheckBox { IsChecked = _module.BannerWhenSaved };
         savedBanner.SetResourceReference(StyleProperty, "Switch");
-        AutomationProperties.SetName(savedBanner, "Banner when a fight is saved");
+        AutomationProperties.SetName(savedBanner, "Banner When a Fight Is Saved");
         savedBanner.Click += (_, _) => _module.BannerWhenSaved = savedBanner.IsChecked == true;
         var bosses = new CheckBox { IsChecked = _module.RecordBossFights };
         bosses.SetResourceReference(StyleProperty, "Switch");
-        AutomationProperties.SetName(bosses, "Log boss fights automatically");
+        AutomationProperties.SetName(bosses, "Log Boss Fights Automatically");
         bosses.Click += (_, _) => _module.RecordBossFights = bosses.IsChecked == true;
         var analysis = new CheckBox { IsChecked = _module.RecordAnalysis };
         analysis.SetResourceReference(StyleProperty, "Switch");
-        AutomationProperties.SetName(analysis, "Log when Battle Analysis runs");
+        AutomationProperties.SetName(analysis, "Log When Battle Analysis Runs");
         analysis.Click += (_, _) => _module.RecordAnalysis = analysis.IsChecked == true;
         var keep = new NumberBox
         {
-            Minimum = 1, Maximum = DamageGraphSettings.MaxTemporaryToKeep, SmallChange = 1, Label = "Temporary boss fights to keep", Value = _module.TemporaryToKeep,
+            Minimum = 1, Maximum = DamageGraphSettings.MaxTemporaryToKeep, SmallChange = 1, Label = "Temporary Boss Fights to Keep", Value = _module.TemporaryToKeep,
         };
-        AutomationProperties.SetName(keep, "Temporary boss fights to keep");
+        AutomationProperties.SetName(keep, "Temporary Boss Fights to Keep");
         keep.ValueChanged += (_, _) => _module.TemporaryToKeep = (int)Math.Round(keep.Value);
         var temporary = new TextBlock
         {
             Text = "Boss fights logged with the first switch on are temporary: a new one replaces the oldest, which goes to the Recycle Bin. "
-                + "Press \"Keep fight\" in its graph or in Saved fights, or name it or add anything to it, and it stays.",
+                + "Press \"Keep Fight\" in its graph or in Saved Fights, or name it or add anything to it, and it stays.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 6),
         };
         temporary.SetResourceReference(StyleProperty, "Muted");
         var remind = new NumberBox
         {
-            Maximum = DamageGraphSettings.MaxRemindAfterSeconds, SmallChange = 5, Unit = " s", Label = "Remind me it is still logging after", Value = _module.RemindAfterSeconds,
+            Maximum = DamageGraphSettings.MaxRemindAfterSeconds, SmallChange = 5, Unit = " s", Label = "Remind Me It Is Still Logging After", Value = _module.RemindAfterSeconds,
         };
-        AutomationProperties.SetName(remind, "Remind me it is still logging after");
+        AutomationProperties.SetName(remind, "Remind Me It Is Still Logging After");
         remind.ValueChanged += (_, _) => _module.RemindAfterSeconds = (int)Math.Round(remind.Value);
         var repop = new CheckBox { IsChecked = _module.RemindAfterTransition, VerticalAlignment = VerticalAlignment.Center };
         repop.SetResourceReference(StyleProperty, "Switch");
-        AutomationProperties.SetName(repop, "Banner to restart Battle Analysis after a transition");
+        AutomationProperties.SetName(repop, "Banner to Restart Battle Analysis After a Transition");
         repop.Click += (_, _) => _module.RemindAfterTransition = repop.IsChecked == true;
         var gone = new NumberBox
         {
             Minimum = DamageGraphSettings.MinTransitionSeconds, Maximum = DamageGraphSettings.MaxTransitionSeconds, SmallChange = 1, Unit = " s",
-            Label = "Quickslot bar gone for at least", Value = _module.TransitionSeconds,
+            Label = "Quickslot Bar Gone for at Least", Value = _module.TransitionSeconds,
         };
-        AutomationProperties.SetName(gone, "Quickslot bar gone for at least");
+        AutomationProperties.SetName(gone, "Quickslot Bar Gone for at Least");
         gone.ValueChanged += (_, _) => _module.TransitionSeconds = (int)Math.Round(gone.Value);
         var logEnd = new NumberBox
         {
             Minimum = DamageGraphSettings.MinLogEndSeconds, Maximum = DamageGraphSettings.MaxLogEndSeconds, SmallChange = 5, Unit = " s",
-            Label = "Logging ends after no boss HP or damage for", Value = _module.LogEndSeconds,
+            Label = "Logging Ends After No Boss HP or Damage For", Value = _module.LogEndSeconds,
         };
-        AutomationProperties.SetName(logEnd, "Logging ends after no boss HP or damage for");
+        AutomationProperties.SetName(logEnd, "Logging Ends After No Boss HP or Damage For");
         logEnd.ValueChanged += (_, _) => _module.LogEndSeconds = (int)Math.Round(logEnd.Value);
-        var look = new Button { Content = "Banner settings", ToolTip = "Open the Banners page (under App): where it shows and how long", Margin = new Thickness(0, 0, 10, 0) };
+        var look = new Button { Content = "Banner Settings", ToolTip = "Open the Banners page (under App): where it shows and how long", Margin = new Thickness(0, 0, 10, 0) };
         look.Click += (_, _) => context?.Actions.OpenSettingsPage(AppPages.Banners);
-        var key = new HotkeyBox("Key to start and stop logging", _module.RecordKey) { HorizontalAlignment = HorizontalAlignment.Right };
+        var key = new HotkeyBox("Key to Start and Stop Logging", _module.RecordKey) { HorizontalAlignment = HorizontalAlignment.Right };
         key.Chosen += chosen => _module.RecordKey = chosen;
         var byHand = new TextBlock
         {
@@ -158,34 +158,34 @@ public sealed class DamageGraphSettingsView : UserControl
         byHand.SetResourceReference(StyleProperty, "Muted");
         page.Children.Add(Card(
             new TextBlock { Text = "Logging", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
-            new SettingRow("Log boss fights automatically", bosses) { BorderThickness = new Thickness(0), ToolTip = "As soon as the boss's HP bar shows" },
-            new SettingRow("Log when Battle Analysis runs", analysis) { BorderThickness = new Thickness(0), ToolTip = "Starts as its timer moves, in a boss fight or anywhere else, also with the switch above off" },
-            new SettingRow("Logging ends after no boss HP or damage for", Slide(logEnd))
+            new SettingRow("Log Boss Fights Automatically", bosses) { BorderThickness = new Thickness(0), ToolTip = "As soon as the boss's HP bar shows" },
+            new SettingRow("Log When Battle Analysis Runs", analysis) { BorderThickness = new Thickness(0), ToolTip = "Starts as its timer moves, in a boss fight or anywhere else, also with the switch above off" },
+            new SettingRow("Logging Ends After No Boss HP or Damage For", Slide(logEnd))
             {
                 BorderThickness = new Thickness(0), ToolTip = "Counts while the boss's HP is off the screen and Battle Analysis is missing or standing still, so a transition doesn't cut a fight in two. Time with your quickslot bar out of view doesn't count. The overlays go by \"Fight ends after\" on the App pages.",
             },
-            new SettingRow("Temporary boss fights to keep", Slide(keep)) { BorderThickness = new Thickness(0), ToolTip = "Counts from the next fight on" }, temporary,
-            new SettingRow("Start and stop by hand", key) { BorderThickness = new Thickness(0) }, byHand,
-            new SettingRow("Shortest fight to save", Slide(shortest)) { BorderThickness = new Thickness(0), ToolTip = "Shorter boss fights and training runs aren't kept" },
-            new SettingRow("LOG label while logging", label) { BorderThickness = new Thickness(0), ToolTip = "Over the game, under the boss's HP bar at first. Move or resize it in Edit layout" },
-            new SettingRow("Banner when logging starts", new StackPanel { Orientation = Orientation.Horizontal, Children = { look, banner } }) { BorderThickness = new Thickness(0) },
-            new SettingRow("Banner when a fight is saved", savedBanner) { BorderThickness = new Thickness(0) },
-            new SettingRow("Remind me it is still logging after", Slide(remind))
+            new SettingRow("Temporary Boss Fights to Keep", Slide(keep)) { BorderThickness = new Thickness(0), ToolTip = "Counts from the next fight on" }, temporary,
+            new SettingRow("Start and Stop by Hand", key) { BorderThickness = new Thickness(0) }, byHand,
+            new SettingRow("Shortest Fight to Save", Slide(shortest)) { BorderThickness = new Thickness(0), ToolTip = "Shorter boss fights and training runs aren't kept" },
+            new SettingRow("LOG Label While Logging", label) { BorderThickness = new Thickness(0), ToolTip = "Over the game, under the boss's HP bar at first. Move or resize it in Edit Layout" },
+            new SettingRow("Banner When Logging Starts", new StackPanel { Orientation = Orientation.Horizontal, Children = { look, banner } }) { BorderThickness = new Thickness(0) },
+            new SettingRow("Banner When a Fight Is Saved", savedBanner) { BorderThickness = new Thickness(0) },
+            new SettingRow("Remind Me It Is Still Logging After", Slide(remind))
             {
                 BorderThickness = new Thickness(0), ToolTip = "A banner, when Battle Analysis stands still and no boss HP is seen for this long, and again every minute. 0 is never.",
             },
-            new SettingRow("Banner to restart Battle Analysis after a transition", repop) { BorderThickness = new Thickness(0) },
-            new SettingRow("Quickslot bar gone for at least", Slide(gone))
+            new SettingRow("Banner to Restart Battle Analysis After a Transition", repop) { BorderThickness = new Thickness(0) },
+            new SettingRow("Quickslot Bar Gone for at Least", Slide(gone))
             {
                 BorderThickness = new Thickness(0), ToolTip = "The bar gone this long and back again counts as a transition. The banner shows once the boss's HP is back and Battle Analysis isn't moving. Needs a skill watched on the quickslot bar.",
             },
-            new SettingRow("Picture at the start", picture) { BorderThickness = new Thickness(0) }, about));
+            new SettingRow("Picture at the Start", picture) { BorderThickness = new Thickness(0) }, about));
 
         page.Children.Add(new RecordedListCard(_module, context));
 
         var setup = new Expander
         {
-            Header = "Setting up the game",
+            Header = "Setting Up the Game",
             Content = new StackPanel
             {
                 Children =

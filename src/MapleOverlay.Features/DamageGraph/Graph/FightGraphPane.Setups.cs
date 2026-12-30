@@ -13,13 +13,13 @@ internal sealed partial class FightGraphPane
         var menu = new List<Control>(_options.Setups.Select(s => Item(s.Name, () => UseSetup(s))));
         if (menu.Count == 0)
         {
-            menu.Add(new MenuItem { Header = "No setup saved yet", IsEnabled = false });
+            menu.Add(new MenuItem { Header = "No Setup Saved Yet", IsEnabled = false });
         }
         menu.Add(new Separator());
-        menu.Add(Item("Save this look as a setup", AskSetupName));
+        menu.Add(Item("Save This Look as a Setup", AskSetupName));
         if (_options.Setups.Count > 0)
         {
-            menu.Add(Of("Replace with this look", s => _options.SaveSetup(s.Name, RowsOf)));
+            menu.Add(Of("Replace with This Look", s => _options.SaveSetup(s.Name, RowsOf)));
             menu.Add(Of("Delete", s => _options.DeleteSetup(s.Name)));
         }
         return menu;
@@ -50,7 +50,7 @@ internal sealed partial class FightGraphPane
     private void AskSetupName()
     {
         var box = new TextBox { MaxLength = 40 };
-        AutomationProperties.SetName(box, "Name of the setup");
+        AutomationProperties.SetName(box, "Name of the Setup");
         var go = new Button { Content = "Save", Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         go.SetResourceReference(StyleProperty, "Primary");
         go.Click += (_, _) => Save();
@@ -64,7 +64,7 @@ internal sealed partial class FightGraphPane
         };
         var says = new TextBlock { Text = "A name you used before is replaced.", Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
         says.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-        _card.Open("setup", "Save this look as a setup", 280, new StackPanel { Margin = new Thickness(0, 0, 4, 0), Children = { box, says, go } }, new Point(Math.Max(0, ActualWidth - 300), 40));
+        _card.Open("setup", "Save This Look as a Setup", 280, new StackPanel { Margin = new Thickness(0, 0, 4, 0), Children = { box, says, go } }, new Point(Math.Max(0, ActualWidth - 300), 40));
         Dispatcher.BeginInvoke(box.Focus);
 
         void Save()

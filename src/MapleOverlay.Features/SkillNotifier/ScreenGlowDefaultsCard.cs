@@ -27,12 +27,12 @@ internal sealed class ScreenGlowDefaultsCard : Expander
 
     private readonly SkillNotifierSettings _settings;
     private readonly TextBlock _summary = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) };
-    private readonly RadioButton _everyTime = Segment("Every time");
-    private readonly RadioButton _skipsOnly = Segment("Skips only");
+    private readonly RadioButton _everyTime = Segment("Every Time");
+    private readonly RadioButton _skipsOnly = Segment("Skips Only");
     private readonly CheckBox _inBurst = Chip("Burst");
-    private readonly CheckBox _inMiniBurst = Chip("Mini burst");
-    private readonly Button _undo = new() { Content = "Undo screen effect", Margin = new Thickness(0, 0, 6, 0) };
-    private readonly Button _reset = new() { Content = "Reset screen effect" };
+    private readonly CheckBox _inMiniBurst = Chip("Mini Burst");
+    private readonly Button _undo = new() { Content = "Undo Screen Effect", Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _reset = new() { Content = "Reset Screen Effect" };
     private Values? _opened;
     private ScreenGlowOptions? _openedSecond;
 
@@ -72,8 +72,8 @@ internal sealed class ScreenGlowDefaultsCard : Expander
             rows.Children.Add(panel);
         }
         var give = new WrapPanel { Margin = new Thickness(0, 2, 0, 6) };
-        give.Children.Add(new TextBlock { Text = "Give every skill", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-        AddApply(give, "Pattern and movement", ScreenGlowSetting.Look, applyToAll);
+        give.Children.Add(new TextBlock { Text = "Give Every Skill", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        AddApply(give, "Pattern and Movement", ScreenGlowSetting.Look, applyToAll);
         AddApply(give, "Colour", ScreenGlowSetting.Color, applyToAll);
         AddApply(give, "Strength", ScreenGlowSetting.Strength, applyToAll);
         AddApply(give, "Stays", ScreenGlowSetting.Length, applyToAll);
@@ -89,7 +89,7 @@ internal sealed class ScreenGlowDefaultsCard : Expander
         _inBurst.Click += (_, _) => _settings.ScreenGlowInBurst = _inBurst.IsChecked == true;
         _inMiniBurst.Click += (_, _) => _settings.ScreenGlowInMiniBurst = _inMiniBurst.IsChecked == true;
         _inBurst.ToolTip = _inMiniBurst.ToolTip = "A new skill's screen effect goes off only while the burst or the mini burst is on (either, if both are ticked). Neither: always.";
-        rows.Children.Add(Row("Only during", new WrapPanel { Children = { _inBurst, _inMiniBurst } }, null, ScreenGlowSetting.During, applyToAll));
+        rows.Children.Add(Row("Only During", new WrapPanel { Children = { _inBurst, _inMiniBurst } }, null, ScreenGlowSetting.During, applyToAll));
 
         _undo.ToolTip = "Back to how these were when you opened them. Skills you already have keep their own.";
         _undo.Click += (_, _) => Undo();

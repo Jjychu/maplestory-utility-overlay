@@ -73,7 +73,7 @@ internal sealed class HomeView : StackPanel
         {
             Children.Add(Wrap(Line(
                 "Quickslot Bar", state.BarSummary ?? "Not set up", state.BarSummary is null,
-                SettingsUi.Button(state.BarSummary is null ? "Set up" : "Redo", _actions.SetUpBar))));
+                SettingsUi.Button(state.BarSummary is null ? "Set Up" : "Redo", _actions.SetUpBar))));
         }
         Children.Add(Wrap(Line(
             "Auto Detect",
@@ -81,15 +81,15 @@ internal sealed class HomeView : StackPanel
                 ? "On. Switches character by the name in game."
                 : "Off. Can switch character by the name in game.",
             false,
-            SettingsUi.Button(state.AutoDetect ? "Turn off" : "Turn on", () =>
+            SettingsUi.Button(state.AutoDetect ? "Turn Off" : "Turn On", () =>
             {
                 _actions.ToggleAutoDetect();
                 Refresh();
             }))));
         Children.Add(Wrap(Line(
-            "Edit layout", "Move and resize overlays", false, SettingsUi.Button("Edit", _actions.EditLayout))));
+            "Edit Layout", "Move and resize overlays", false, SettingsUi.Button("Edit", _actions.EditLayout))));
         Children.Add(Wrap(Line(
-            "Quick Menu", state.Hotkey, false, SettingsUi.Button("Change key", _actions.ChangeHotkey))));
+            "Quick Menu", state.Hotkey, false, SettingsUi.Button("Change Key", _actions.ChangeHotkey))));
     }
 
     private Border Calibration(HomeState state)

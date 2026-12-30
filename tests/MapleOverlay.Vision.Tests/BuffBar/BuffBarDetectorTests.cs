@@ -94,7 +94,7 @@ public class BuffBarDetectorTests
         var requirements = Detector().CalibrationRequirements;
 
         Assert.Equal(
-            [new RegionRequirement(KnownRegions.BuffBar, "Buff bar"), new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", true)],
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"), new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", true)],
             requirements.Regions);
         Assert.Empty(requirements.Icons);
         Assert.Equal("buff-bar", Detector().Id);

@@ -37,7 +37,7 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
         _profilesChanged = profilesChanged ?? (() => { });
 
         AskToCalibrate = SettingsUi.Switch(
-            "Ask me to calibrate when the game needs it", settings.Get<RecalibrationPromptSettings>().Enabled,
+            "Ask Me to Calibrate When the Game Needs It", settings.Get<RecalibrationPromptSettings>().Enabled,
             on => Save(s => s.Enabled = on));
         AskToCalibrate.ToolTip =
             "The question shown when the game's size has no calibration, or a feature that is on needs more boxes. "
@@ -56,7 +56,7 @@ internal sealed class CalibrationPromptSettingsView : StackPanel
         AddSize.Margin = new Thickness(8, 0, 0, 0);
         NewSize.SelectionChanged += (_, _) => AddSize.IsEnabled = NewSize.SelectedItem is PixelSize;
         Children.Add(SettingsUi.Row(
-            new TextBlock { Text = "Don't ask at", VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = "Don't Ask At", VerticalAlignment = VerticalAlignment.Center },
             new StackPanel { Orientation = Orientation.Horizontal, Children = { NewSize, AddSize } }));
         SilencedList.HorizontalAlignment = HorizontalAlignment.Right;
         Children.Add(SilencedList);

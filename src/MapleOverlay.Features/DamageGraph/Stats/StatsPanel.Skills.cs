@@ -38,7 +38,7 @@ internal sealed partial class StatsPanel
     ];
 
     private static readonly (string Name, Brush Color)[]
-        Ways = [("Natural CD", Solid("#4B9BF0")), ("From skips", Solid("#E05A8A")), ("Not seen", Solid("#8A90A0"))],
+        Ways = [("Natural CD", Solid("#4B9BF0")), ("From Skips", Solid("#E05A8A")), ("Not Seen", Solid("#8A90A0"))],
         Speeds = [("<1 s", Solid("#B9D6FB")), ("1–2 s", Solid("#7FB4F5")), ("2–5 s", Solid("#3F7FD0")), (">5 s", Solid("#24528F"))];
 
     private static readonly Brush Charged = Solid("#2BB39A");
@@ -169,7 +169,7 @@ internal sealed partial class StatsPanel
         var known = page.Stats.HasReadyTimes;
         var table = new StatsTable { Between = _roomy ? 14 : 9, NarrowestName = 20 };
         string[] tips = ["", "Uses", "Uses after the cooldown had run out", "Uses after the cooldown was skipped or reset", "How long it stood ready before a use, on average", "The longest it stood ready before a use"];
-        var heads = Heads(_roomy ? ["Skill", "Uses", "Natural CD", "From skips", "Average wait", "Longest wait"] : ["", "Uses", "Nat.", "Skips", "Wait", "Max"]);
+        var heads = Heads(_roomy ? ["Skill", "Uses", "Natural CD", "From Skips", "Average Wait", "Longest Wait"] : ["", "Uses", "Nat.", "Skips", "Wait", "Max"]);
         for (var i = 1; i < heads.Length; i++)
         {
             heads[i].ToolTip = tips[i];

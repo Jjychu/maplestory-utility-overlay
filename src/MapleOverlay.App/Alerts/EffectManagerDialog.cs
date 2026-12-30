@@ -18,7 +18,7 @@ internal sealed class EffectManagerDialog : Window
 
     public EffectManagerDialog()
     {
-        Title = "Manage effects";
+        Title = "Manage Effects";
         Width = 580;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -27,25 +27,25 @@ internal sealed class EffectManagerDialog : Window
         DarkTheme.Apply(this);
 
         var columns = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() } };
-        var screen = Column("Screen effects", Screen, ScreenGlowNames.Patterns, ScreenGlowNames.Pattern, ScreenGlowNames.Group, HiddenEffects.IsHidden, HiddenEffects.Set);
-        var glows = Column("Quickslot glows", Glows, GlowStyles.All.Select(s => s.Style), GlowStyles.Label, GlowStyles.Group, HiddenEffects.IsHidden, HiddenEffects.Set);
+        var screen = Column("Screen Effects", Screen, ScreenGlowNames.Patterns, ScreenGlowNames.Pattern, ScreenGlowNames.Group, HiddenEffects.IsHidden, HiddenEffects.Set);
+        var glows = Column("Quickslot Glows", Glows, GlowStyles.All.Select(s => s.Style), GlowStyles.Label, GlowStyles.Group, HiddenEffects.IsHidden, HiddenEffects.Set);
         Grid.SetColumn(glows, 1);
         columns.Children.Add(screen);
         columns.Children.Add(glows);
 
-        Grouped = new CheckBox { Content = "Group under headings", IsChecked = HiddenEffects.Grouped, Margin = new Thickness(0, 12, 0, 0) };
+        Grouped = new CheckBox { Content = "Group Under Headings", IsChecked = HiddenEffects.Grouped, Margin = new Thickness(0, 12, 0, 0) };
         Grouped.Click += (_, _) =>
         {
             HiddenEffects.Grouped = Grouped.IsChecked == true;
             _lays.ForEach(lay => lay());
         };
-        var all = AppDialog.Button("Show all", null);
+        var all = AppDialog.Button("Show All", null);
         all.Click += (_, _) =>
         {
             HiddenEffects.ShowAll();
             _shows.ForEach(show => show());
         };
-        var none = AppDialog.Button("Disable all", null);
+        var none = AppDialog.Button("Disable All", null);
         none.Click += (_, _) =>
         {
             HiddenEffects.HideAll();

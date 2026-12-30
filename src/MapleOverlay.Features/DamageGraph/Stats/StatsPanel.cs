@@ -59,17 +59,17 @@ internal sealed partial class StatsPanel : Border
     private const double Side = 14, MostContent = 760, MostWide = 1280;
 
     private readonly ISkillLooks _looks;
-    private readonly Button _settingsButton = IconButton(Sliders, "Stats settings", "What counts as a burst and a mini burst, and which skills are Origin and Ring of Restraint");
+    private readonly Button _settingsButton = IconButton(Sliders, "Stats Settings", "What counts as a burst and a mini burst, and which skills are Origin and Ring of Restraint");
     private readonly Button _move = IconButton(PopOut, "", null), _close = IconButton(Cross, "Close stats", null);
     private readonly StackPanel _settings = new() { Margin = new Thickness(0, 0, 8, 0) };
     private readonly ScrollViewer _settingsPage;
     private readonly FloatingCard _card = new(); // over a window of its own; beside the graph that has one
-    private readonly ComboBox _originBox = Choice("Origin skill"), _rorBox = Choice("Ring of Restraint");
+    private readonly ComboBox _originBox = Choice("Origin Skill"), _rorBox = Choice("Ring of Restraint");
     private readonly NumberBox _before = Seconds("Seconds before the burst", 0, StatChoices.MostBefore), _lasts = Seconds("Seconds Ring of Restraint lasts", 1, StatChoices.MostRorSeconds);
     private readonly DockPanel _beforeLine, _lastsLine;
     private readonly Border _only = new() { Margin = new Thickness(Side, 0, Side, 10), Padding = new Thickness(12, 5, 5, 5), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
     private readonly TextBlock _onlyWhat = Text("");
-    private readonly Button _onlyWatch = new() { Content = "Watch in recording", FontSize = 12, Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _onlyWatch = new() { Content = "Watch in Recording", FontSize = 12, Margin = new Thickness(0, 0, 6, 0) };
     private readonly StackPanel _tiles = new() { Margin = new Thickness(Side, 0, Side, 12) }, _strip = new(), _bursts = new(), _focus = new(), _skills = new();
     private readonly CheckBox _leaveOut = Switch("Leave out time without damage");
     private readonly TextBlock _leaveOutSays = Text("");
@@ -98,12 +98,12 @@ internal sealed partial class StatsPanel : Border
         SetResourceReference(BorderBrushProperty, "Theme.Line");
 
         ToolTipService.SetShowOnDisabled(_move, true);
-        _beforeLine = Line("Also count it up to this long before the burst", _before);
+        _beforeLine = Line("Also Count It Up to This Long Before the Burst", _before);
         _beforeLine.ToolTip = "For classes that use Origin first and then start their burst.";
-        _lastsLine = Line("Ring of Restraint default", _lasts);
+        _lastsLine = Line("Ring of Restraint Default", _lasts);
         _lastsLine.ToolTip = "How long it counts where its buff wasn't seen disappearing";
         var remembered = Note("Remembered for this character.");
-        foreach (var line in new UIElement[] { _burstChoice, Line("Origin skill", _originBox), _beforeLine, Line("Ring of Restraint", _rorBox), _lastsLine, remembered })
+        foreach (var line in new UIElement[] { _burstChoice, Line("Origin Skill", _originBox), _beforeLine, Line("Ring of Restraint", _rorBox), _lastsLine, remembered })
         {
             _settings.Children.Add(line);
         }
@@ -127,7 +127,7 @@ internal sealed partial class StatsPanel : Border
         _leaveOutLine = Switched(_leaveOut, _leaveOutSays);
         _leaveOutLine.Margin = new Thickness(Side, 0, Side, 10);
 
-        var whole = new Button { Content = "Whole fight", ToolTip = "Show the stats of the whole fight again", FontSize = 12 };
+        var whole = new Button { Content = "Whole Fight", ToolTip = "Show the stats of the whole fight again", FontSize = 12 };
         whole.Click += (_, _) => SectionWanted?.Invoke(null);
         _onlyWatch.Click += (_, _) => WatchWanted?.Invoke(_page!.Scope.Sections[0].From);
         _onlyButtons.Children.Add(_onlyWatch);
@@ -338,13 +338,13 @@ internal sealed partial class StatsPanel : Border
         {
             if (_fillBurstChoice is null && BurstChoice?.Invoke() is var (view, fill))
             {
-                var title = Strong("What counts as a burst", 13);
+                var title = Strong("What Counts as a Burst", 13);
                 title.Margin = new Thickness(0, 2, 0, 6);
                 _burstChoice.Children.Add(title);
                 _burstChoice.Children.Add(view);
                 (_burstChoice.Visibility, _fillBurstChoice) = (Visibility.Visible, fill);
             }
-            Card.Open(SettingsCard, "Stats settings", 340, _settingsPage, _settingsButton.TranslatePoint(new Point(0, _settingsButton.ActualHeight + 4), (UIElement)Card.Parent), _settingsButton);
+            Card.Open(SettingsCard, "Stats Settings", 340, _settingsPage, _settingsButton.TranslatePoint(new Point(0, _settingsButton.ActualHeight + 4), (UIElement)Card.Parent), _settingsButton);
         };
         _move.Click += (_, _) => MoveWanted?.Invoke();
         _close.Click += (_, _) => CloseWanted?.Invoke();

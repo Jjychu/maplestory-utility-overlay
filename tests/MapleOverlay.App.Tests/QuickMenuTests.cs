@@ -116,8 +116,8 @@ public sealed class QuickMenuTests
         var plain = Buttons(Contents([], detect: () => { }, saveScreenshot: () => { }));
         var needed = Buttons(Contents([], detect: () => { }, saveScreenshot: () => { }, calibrate: () => picked.Add("needed")));
 
-        Assert.Equal(["Edit layout", "Open MapleOverlay", "Detect character", "Calibrate", "Save debug screenshot"], plain.Select(e => e.Text));
-        Assert.Equal(["Edit layout", "Open MapleOverlay", "Detect character", "Calibrate (needed)", "Save debug screenshot"], needed.Select(e => e.Text));
+        Assert.Equal(["Edit Layout", "Open MapleOverlay", "Detect Character", "Calibrate", "Save Debug Screenshot"], plain.Select(e => e.Text));
+        Assert.Equal(["Edit Layout", "Open MapleOverlay", "Detect Character", "Calibrate (Needed)", "Save Debug Screenshot"], needed.Select(e => e.Text));
         Assert.DoesNotContain(plain, e => e.IsWarning);
         var calibrate = Assert.Single(needed, e => e.IsWarning);
         Assert.False(calibrate.ReturnsToGame);

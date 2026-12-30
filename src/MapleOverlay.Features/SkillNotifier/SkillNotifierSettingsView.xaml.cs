@@ -320,8 +320,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnUndoClick(object sender, RoutedEventArgs e)
     {
-        if (_actions.Confirm("Undo all changes",
-            "Put every skill, preset and default back as they were when you opened the Skill notifier window?", "Undo all changes"))
+        if (_actions.Confirm("Undo All Changes",
+            "Put every skill, preset and default back as they were when you opened the Skill Notifier window?", "Undo All Changes"))
         {
             UndoChanges();
         }
@@ -563,10 +563,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             _tabBaselines[_tab] = open.Clone();
         }
-        var tabName = _tab switch { "Alerts" => "alerts", "Glow" => "glow", _ => "screen effect" };
+        var (tabName, label) = _tab switch { "Alerts" => ("alerts", "Alerts"), "Glow" => ("glow", "Glow"), _ => ("screen effect", "Screen Effect") };
         if (LogicalTreeHelper.FindLogicalNode(detail, "ResetTabButton") is Button reset)
         {
-            reset.Content = $"Reset {tabName}";
+            reset.Content = $"Reset {label}";
             reset.ToolTip = _tab switch
             {
                 "Alerts" => "This skill's early warning times, countdown and sounds back to their starting values (the on/off boxes stay)",
@@ -576,7 +576,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "UndoTabButton") is Button undo)
         {
-            undo.Content = $"Undo {tabName}";
+            undo.Content = $"Undo {label}";
             undo.ToolTip = $"Puts this skill's {tabName} settings back as they were when you first opened the {tabName} tab for it";
         }
         ShowUndo();
@@ -799,7 +799,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             var on = picked && check.Enabled;
             var text = new TextBlock
             {
-                Text = picked ? check.Name : $"{check.Name} · pick slot",
+                Text = picked ? check.Name : $"{check.Name} · Pick Slot",
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(6, 0, 0, 0),
             };
@@ -956,7 +956,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private void OnClearPresetClick(object sender, RoutedEventArgs e)
     {
         MoreMenu.IsOpen = false;
-        if (_actions.Confirm("Clear preset", $"Remove every skill from the preset \"{Settings.PresetName}\"?", "Clear"))
+        if (_actions.Confirm("Clear Preset", $"Remove every skill from the preset \"{Settings.PresetName}\"?", "Clear"))
         {
             Settings.ClearPreset();
             Refresh();
@@ -966,7 +966,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private void OnDeletePresetClick(object sender, RoutedEventArgs e)
     {
         MoreMenu.IsOpen = false;
-        if (_actions.Confirm("Delete preset", $"Delete the preset \"{Settings.PresetName}\" and its skill settings?", "Delete"))
+        if (_actions.Confirm("Delete Preset", $"Delete the preset \"{Settings.PresetName}\" and its skill settings?", "Delete"))
         {
             Settings.RemovePreset();
             Refresh();
@@ -997,7 +997,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         foreach (var mini in new[] { false, true })
         {
             BurstSetupList.Children.Add(new BurstOptionsView(
-                mini ? "Mini burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
+                mini ? "Mini Burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
                 BurstSettings.IconId(_character, mini), _icons, _actions));
         }
         (_showingDefaults, _showingBurst) = (false, true);
@@ -1143,7 +1143,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             var room = SkillNotifierSettings.MaxSkills - Settings.Skills.Count;
             var before = Settings.Skills.Count;
-            foreach (var picked in await PickAsync("Add alternative looks", null, adding: true, room, alternative: true))
+            foreach (var picked in await PickAsync("Add Alternative Looks", null, adding: true, room, alternative: true))
             {
                 Add(picked);
             }
@@ -1171,7 +1171,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             var room = SkillNotifierSettings.MaxSkills - Settings.Skills.Count;
             var before = Settings.Skills.Count;
-            foreach (var picked in await PickAsync("Add skills", null, adding: true, room))
+            foreach (var picked in await PickAsync("Add Skills", null, adding: true, room))
             {
                 Add(picked);
             }
@@ -1251,7 +1251,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             .Where(slot => !looks.ContainsKey(slot)).ToHashSet() : occupied;
         var hint = alternative
             ? "Click the skills whose icon changes (marked \"alt\"): each gets an alternative look, with its own alerts. "
-                + "Pick while that look shows, since the picture is how the app tells the looks apart. A skill has one alternative look at most; Burst and Mini burst take none."
+                + "Pick while that look shows, since the picture is how the app tells the looks apart. A skill has one alternative look at most; Burst and Mini Burst take none."
             : (adding ? "Click every skill you want to watch." : "Click the skill's slot.")
                 + " The picture becomes the banner icon, so pick while the skill is ready.";
         return _quickslots.PickSlotsAsync(new SlotPickRequest(
@@ -1294,7 +1294,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         try
         {
             if (await PickAsync(
-                skill.IsAlternative ? $"Pick the skill \"{skill.Name}\" is an alternative look of" : $"Pick the slot of \"{skill.Name}\"",
+                skill.IsAlternative ? $"Pick the Skill \"{skill.Name}\" Is an Alternative Look Of" : $"Pick the Slot of \"{skill.Name}\"",
                 skill.Slot, adding: false, 1, except: skill, alternative: skill.IsAlternative) is [var picked, ..])
             {
                 skill.Icon = picked.Picture is { } picture ? SkillIcon.From(picture) : null;
@@ -1465,7 +1465,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateSoundOptions(skill.WarnSoundOptions, "Early warning");
+            host.Content = _alerts?.CreateSoundOptions(skill.WarnSoundOptions, "Early Warning");
         }
     }
 

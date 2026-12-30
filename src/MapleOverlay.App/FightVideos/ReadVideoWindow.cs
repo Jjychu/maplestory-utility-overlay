@@ -28,15 +28,15 @@ internal sealed class ReadVideoWindow : Window
     private readonly TextBlock _file = new() { Text = "No video picked", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly SectionPicker _section = new() { Width = 560 };
     private readonly StackPanel _choices = new();
-    private readonly RadioButton _damage = Choice("Damage and boss HP only", isOn: true);
-    private readonly RadioButton _slots = Choice("Also the burst, mini burst and origin");
-    private readonly RadioButton _character = Choice("Everything set up for a character");
+    private readonly RadioButton _damage = Choice("Damage and Boss HP Only", isOn: true);
+    private readonly RadioButton _slots = Choice("Also the Burst, Mini Burst and Origin");
+    private readonly RadioButton _character = Choice("Everything Set Up for a Character");
     private readonly ComboBox _characters = new() { Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Slot[] _picks = [new("Burst"), new("Mini burst"), new("Origin")];
+    private readonly Slot[] _picks = [new("Burst"), new("Mini Burst"), new("Origin")];
     private readonly StackPanel _slotRow = new() { Orientation = Orientation.Horizontal };
     private readonly ProgressBar _progress = new() { Height = 6, Maximum = 1, Margin = new Thickness(0, 14, 0, 0), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0) };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
-    private readonly Button _browse = AppDialog.Button("Pick a video", null);
+    private readonly Button _browse = AppDialog.Button("Pick a Video", null);
     private FightVideoJob? _job;
     private VideoSlots? _seen;
     private CancellationTokenSource? _working;
@@ -51,7 +51,7 @@ internal sealed class ReadVideoWindow : Window
         Func<string, FightVideoSetup> setupOf, Func<IReadOnlyList<SavedFight>, Task> keep)
     {
         (_jobFor, _setupOf, _keep) = (jobFor, setupOf, keep);
-        Title = "Read a video";
+        Title = "Read a Video";
         Width = 950;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.CanMinimize;
@@ -148,7 +148,7 @@ internal sealed class ReadVideoWindow : Window
     /// <summary>Asks for a video file; null for none.</summary>
     internal Func<string?> PickVideo { get; set; } = () =>
     {
-        var dialog = new OpenFileDialog { Title = "Pick a video of a fight", Filter = VideoTypes.Filter };
+        var dialog = new OpenFileDialog { Title = "Pick a Video of a Fight", Filter = VideoTypes.Filter };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     };
 
@@ -220,7 +220,7 @@ internal sealed class ReadVideoWindow : Window
         }
         var taken = _picks.Where(p => p != pick).Select(p => p.Picked?.Slot).OfType<QuickslotSlot>().ToHashSet();
         var request = new SlotPickRequest(
-            $"{pick.Name}: pick its slot", $"Click the {pick.Name.ToLowerInvariant()}'s slot.", taken, pick.Picked?.Slot, Multiple: false, Room: 1, TakenNote: "already picked");
+            $"{pick.Name}: Pick Its Slot", $"Click the {pick.Name.ToLowerInvariant()}'s slot.", taken, pick.Picked?.Slot, Multiple: false, Room: 1, TakenNote: "already picked");
         if (PickSlot(request, slots) is { } picked)
         {
             pick.Set(picked);

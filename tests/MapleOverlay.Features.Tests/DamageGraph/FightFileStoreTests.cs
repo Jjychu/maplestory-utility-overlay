@@ -251,9 +251,9 @@ public sealed class FightFileStoreTests : IDisposable
     [Fact]
     public void The_line_on_the_page_says_what_when_how_long_and_how_much()
     {
-        Assert.Equal("Boss fight, 2026-03-04 21:05, 1:05 long, 2,205.5T damage, boss HP 100.0% to 0.1%", Fight().Describe());
+        Assert.Equal("Boss Fight, 2026-03-04 21:05, 1:05 long, 2,205.5T damage, boss HP 100.0% to 0.1%", Fight().Describe());
         var run = Fight(seconds: 600) with { Kind = FightKind.Run, Damage = [], BossHp = [] };
-        Assert.Equal("Run without a boss, 2026-03-04 21:05, 10:00 long, no damage read", run.Describe());
+        Assert.Equal("Run Without a Boss, 2026-03-04 21:05, 10:00 long, no damage read", run.Describe());
         Assert.Equal(["950", "12.5M", "3B", "1T"], new[] { 950, 12_500_000, 3_000_000_000, 1_000_000_000_000 }.Select(SavedFight.Short));
     }
 }

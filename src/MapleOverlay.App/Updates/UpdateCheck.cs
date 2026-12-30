@@ -88,7 +88,7 @@ internal static class UpdateCheck
 
     private static void Prompt(AvailableUpdate update)
     {
-        if (Theme.AppDialog.Ask("MapleOverlay update", PromptText(update), "Download", "Later"))
+        if (Theme.AppDialog.Ask("MapleOverlay Update", PromptText(update), "Download", "Later"))
         {
             OpenPage(update);
         }

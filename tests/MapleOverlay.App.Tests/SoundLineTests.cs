@@ -58,7 +58,7 @@ public class SoundLineTests
 
             Assert.Equal(1, asked);
             Assert.Equal(expected, skill.SoundPath);
-            Assert.Same(file.Items[1], file.SelectedItem); // never left on "Choose file…"
+            Assert.Same(file.Items[1], file.SelectedItem); // never left on "Choose File…"
         });
     }
 

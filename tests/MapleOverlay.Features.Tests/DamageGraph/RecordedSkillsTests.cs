@@ -362,7 +362,7 @@ public class RecordedSkillsTests
         Assert.Equal(("damage-graph-1", "damage-graph-buff-2"), (skill.Id, buff.Id));
         Assert.Equal(3, told);
         var icon = Assert.Single(_module.CalibrationRequirements.Icons);
-        Assert.Equal((buff.Id, "Holy icon"), (icon.IconId, icon.DisplayName));
+        Assert.Equal((buff.Id, "Holy Icon"), (icon.IconId, icon.DisplayName));
         Assert.Equal(["buff-bar", "buff-favorites"], icon.SearchRegionIds);
         Assert.True(_module.OwnsBuffIcon(buff.Id));
         Assert.False(_module.OwnsBuffIcon("summon-1"));
@@ -381,7 +381,7 @@ public class RecordedSkillsTests
     {
         var skill = new WatchedItem("skill-notifier-1", "Orbit", null, IsOn: false, OffSlot: B, Picture: FakeTemplateImages.Solid(2, 2, 1, 2, 3));
         var summon = new WatchedItem("summon-1", "Fountain", IsOn: false, IsBuff: true);
-        var burst = new WatchedItem("skill-notifier-miniburst-one", "Mini burst buff", IsOn: false, IsBuff: true);
+        var burst = new WatchedItem("skill-notifier-miniburst-one", "Mini Burst Buff", IsOn: false, IsBuff: true);
         _context.Others = [new WatchedFeature("Skill Notifier", true, [skill, burst]), new WatchedFeature("Summon Notifier", true, [summon])];
         SavedFight Seen() => Fight(at => new BuffAppeared(summon.Id, at), at => new BuffAppeared(burst.Id, at), at => new BuffAppeared("unknown", at));
         Assert.Equal([burst.Id], Seen().Marks.Select(m => m.Id));
@@ -407,7 +407,7 @@ public class RecordedSkillsTests
                 new WatchedItem("skill-notifier-1", "On", A), new WatchedItem("skill-notifier-2", "Its other look", IsOn: false, OffSlot: A),
                 new WatchedItem("skill-notifier-3", "Off", IsOn: false, OffSlot: B), new WatchedItem("skill-notifier-4", "No slot", IsOn: false),
                 new WatchedItem("skill-notifier-5", "Mine too", C), new WatchedItem("skill-notifier-burst", "Burst", IsOn: false, OffSlot: new QuickslotSlot(1, 1)),
-                new WatchedItem("skill-notifier-burst-one", "Burst buff", IsBuff: true),
+                new WatchedItem("skill-notifier-burst-one", "Burst Buff", IsBuff: true),
             ]),
             new("Summon Notifier", false, [new WatchedItem("summon-1", "Fountain", IsBuff: true), new WatchedItem("summon-2", "Janus", IsBuff: true)]),
         ];

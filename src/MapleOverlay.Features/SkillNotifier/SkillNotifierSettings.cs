@@ -1690,7 +1690,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     }
 
     private readonly WatchedSkill _burstReady = NewReadyCheck(BurstReadyId, "Burst");
-    private readonly WatchedSkill _miniBurstReady = NewReadyCheck(MiniBurstReadyId, "Mini burst");
+    private readonly WatchedSkill _miniBurstReady = NewReadyCheck(MiniBurstReadyId, "Mini Burst");
 
     /// <summary>
     /// The fixed "Burst" entry: alerts when the burst button's cooldown ends. Not one of <see cref="Skills"/> (it is always
@@ -1718,7 +1718,10 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     {
         if (other is not null && !ReferenceEquals(other, mine))
         {
+            // The entries can't be renamed: settings saved before a name changed get today's.
+            var name = mine.Name;
             mine.Restore(other);
+            mine.Name = name;
         }
     }
 
@@ -2352,5 +2355,5 @@ public sealed class SkillNotifierCharacterSettings
     public WatchedSkill BurstReady { get; set; } = SkillNotifierSettings.NewReadyCheck(SkillNotifierSettings.BurstReadyId, "Burst");
 
     public WatchedSkill MiniBurstReady { get; set; } =
-        SkillNotifierSettings.NewReadyCheck(SkillNotifierSettings.MiniBurstReadyId, "Mini burst");
+        SkillNotifierSettings.NewReadyCheck(SkillNotifierSettings.MiniBurstReadyId, "Mini Burst");
 }

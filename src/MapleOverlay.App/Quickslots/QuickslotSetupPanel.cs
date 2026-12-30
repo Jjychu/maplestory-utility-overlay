@@ -43,7 +43,7 @@ internal sealed class QuickslotSetupPanel : StackPanel
         _screenshots = screenshots ?? throw new ArgumentNullException(nameof(screenshots));
         _saved = saved ?? throw new ArgumentNullException(nameof(saved));
 
-        var detect = SettingsUi.Button("Detect again", async () => await DetectAsync());
+        var detect = SettingsUi.Button("Detect Again", async () => await DetectAsync());
         _save = SettingsUi.Button("Save", () =>
         {
             _service.Confirm(Chosen(), UiScale);
@@ -57,7 +57,7 @@ internal sealed class QuickslotSetupPanel : StackPanel
 
         _status.Margin = new Thickness(0, 0, 0, 8);
         Children.Add(_status);
-        _ratioRow = SettingsUi.Row(Text("In-game UI size"), Sized(_ratio));
+        _ratioRow = SettingsUi.Row(Text("In-Game UI Size"), Sized(_ratio));
         Children.Add(_ratioRow);
         Children.Add(SettingsUi.Row(Text("Bar"), Sized(_alignment)));
         Children.Add(SettingsUi.Row(Text("Columns"), Sized(_columns)));

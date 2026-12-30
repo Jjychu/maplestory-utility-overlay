@@ -42,7 +42,7 @@ internal static class RecordingStatus
         }
         return last is null
             ? new("No fight saved yet")
-            : new("Last fight", Length(TimeSpan.FromSeconds(Math.Round(last.Seconds))) + Dot
+            : new("Last Fight", Length(TimeSpan.FromSeconds(Math.Round(last.Seconds))) + Dot
                 + (last.Damage.Count > 0 ? SavedFight.Short(last.Damage[^1].Damage) : "no damage read"));
     }
 

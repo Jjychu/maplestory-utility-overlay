@@ -71,7 +71,7 @@ internal sealed partial class SavedFightsWindow : Window
             return true;
         });
         Closed += (_, _) => Recording.Close();
-        Title = "Saved fights";
+        Title = "Saved Fights";
         Width = 960;
         Height = 680;
         MinWidth = 720;
@@ -79,7 +79,7 @@ internal sealed partial class SavedFightsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ShowInTaskbar = true;
 
-        var folder = new Button { Content = "Open folder", ToolTip = "The saved fights and their pictures, as files", HorizontalAlignment = HorizontalAlignment.Left };
+        var folder = new Button { Content = "Open Folder", ToolTip = "The saved fights and their pictures, as files", HorizontalAlignment = HorizontalAlignment.Left };
         folder.Click += (_, _) => OpenFolder(_store.Folder);
         _count.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
         DockPanel.SetDock(folder, Dock.Right);
@@ -278,15 +278,15 @@ internal sealed partial class SavedFightsWindow : Window
         var file = _store.Picture(name);
         var large = FightPicture.Decode(file);
 
-        var deletePicture = Plain("Delete picture", () => DeletePictures([name]));
+        var deletePicture = Plain("Delete Picture", () => DeletePictures([name]));
         deletePicture.IsEnabled = file is not null;
         var buttons = new WrapPanel
         {
             Margin = new Thickness(0, 12, 0, 0),
             Children =
             {
-                Primary("Open graph", () => _openGraphs([name], GraphPlace.OwnWindows)), AddToOpen([name]), RecordingButton(name, fight), GroupButton([name]),
-                deletePicture, Danger("Delete fight", () => DeleteFights([name])),
+                Primary("Open Graph", () => _openGraphs([name], GraphPlace.OwnWindows)), AddToOpen([name]), RecordingButton(name, fight), GroupButton([name]),
+                deletePicture, Danger("Delete Fight", () => DeleteFights([name])),
             },
         };
 
@@ -297,7 +297,7 @@ internal sealed partial class SavedFightsWindow : Window
             Children =
             {
                 label,
-                TextKept("Name of the fight", fight.Title, "What this fight is called in the lists. Enter saves it, Esc puts the old name back.",
+                TextKept("Name of the Fight", fight.Title, "What this fight is called in the lists. Enter saves it, Esc puts the old name back.",
                     text => Edit(name, "rename the fight", () => _store.Rename(name, text))),
             },
         };
@@ -322,7 +322,7 @@ internal sealed partial class SavedFightsWindow : Window
             var why = Muted("Temporary: a newer boss fight will replace it. Keep it, name it or add anything to it, and it stays.");
             (why.TextWrapping, why.Margin) = (TextWrapping.Wrap, new Thickness(0, 0, 0, 6));
             why.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
-            var keep = Primary("Keep fight", () => KeepFights([name]));
+            var keep = Primary("Keep Fight", () => KeepFights([name]));
             keep.HorizontalAlignment = HorizontalAlignment.Left;
             _temporary = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Children = { why, keep } };
             words.Children.Add(_temporary);
@@ -411,7 +411,7 @@ internal sealed partial class SavedFightsWindow : Window
     {
         if (fight.Recording is not { } path)
         {
-            var link = Plain("Link recording", () => Recording.Link(name, fight));
+            var link = Plain("Link Recording", () => Recording.Link(name, fight));
             link.ToolTip = "Link a video of this fight, to watch it here or beside its graph";
             return link;
         }
