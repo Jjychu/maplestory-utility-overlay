@@ -23,6 +23,8 @@ internal static class RepoFiles
 
     public static string Screenshot(string fileName) => Path.Combine(Root.Value, "tests", "fixtures", "screenshots", fileName);
 
+    public static string Fixture(string folder, string fileName) => Path.Combine(Root.Value, "tests", "fixtures", folder, fileName);
+
     public static string DevProfile(string fileName) => Path.Combine(Root.Value, "dev", "calibration-profiles", fileName);
 }
 
