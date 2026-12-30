@@ -39,6 +39,20 @@ public sealed partial class DamageGraphModule
         }
     }
 
+    /// <summary>The slot picked for one of them, or for Origin and Ascent the skill of that name in the list; null if there is none.</summary>
+    internal RecordedSkill? InRowOf(string id) => _own.Bursts.Find(b => b.Id == id)
+        ?? (id is RecordedSkill.BurstId or RecordedSkill.MiniBurstId ? null : _own.Skills.Find(s =>
+            s.Slot is not null && (!s.HasCharges || id == RecordedSkill.AscentId) && s.Name.Contains(NameOfBurst(id), StringComparison.OrdinalIgnoreCase)));
+
+    // Every Ascent has three charges, whatever was saved for it.
+    private void KnowAscent()
+    {
+        if (InRowOf(RecordedSkill.AscentId) is { } ascent)
+        {
+            (ascent.HasCharges, ascent.MostCharges) = (true, RecordedSkill.AscentCharges);
+        }
+    }
+
     internal static string NameOfBurst(string id) => id switch { RecordedSkill.BurstId => "Burst", RecordedSkill.MiniBurstId => "Mini burst", RecordedSkill.OriginId => "Origin", _ => "Ascent" };
 
     // Whether the player has given the app the icon of this burst's buff.
@@ -75,7 +89,7 @@ public sealed partial class DamageGraphModule
 
     /// <summary>The skills whose count goes down when used.</summary>
     public IReadOnlyList<ChargeWatch> ChargeWatches =>
-        [.. Skills.Where(s => s is { HasCharges: true, Slot: not null }).Select(s => new ChargeWatch(s.Id, s.Slot, s.MostCharges))];
+        [.. AllSkills.Where(s => s is { HasCharges: true, Slot: not null }).Select(s => new ChargeWatch(s.Id, s.Slot, s.MostCharges))];
 
     /// <summary>None: only quickslots are read.</summary>
     public bool OwnsChargeIcon(string iconId) => false;
@@ -238,10 +252,12 @@ public sealed partial class DamageGraphModule
         _own.Bursts = [.. (_own.Bursts ?? []).Where(b => b is { Id: RecordedSkill.BurstId or RecordedSkill.MiniBurstId or RecordedSkill.OriginId or RecordedSkill.AscentId }).DistinctBy(b => b.Id)];
         _own.LeftOut ??= [];
         _own.Buffs = [.. (_own.Buffs ?? []).Where(b => b is { Id.Length: > 0 }).DistinctBy(b => b.Id)];
+        KnowAscent();
     }
 
     private void Changed()
     {
+        KnowAscent();
         if (_context?.Character is null && _context is not null)
         {
             // One section for both: the number was just saved into it.

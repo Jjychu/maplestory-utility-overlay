@@ -593,8 +593,8 @@ public class DamageGraphModuleTests
         _clock.AdvanceSeconds(10);
         Publish(new BossHpRead(90, _clock.Now));
         _module.ToggleRecording();
-        Assert.Equal("Recording not saved: shorter than 15 s", banner.Banners[^1]);
         _module.Stop();
+        Assert.Contains("Recording not saved: shorter than 15 s", banner.Banners); // the save before it may tell of itself later
 
         Assert.Equal([(20d, true), (5d, false)], _store.Saved.Select(f => (f.Seconds, f.Temporary)));
     }

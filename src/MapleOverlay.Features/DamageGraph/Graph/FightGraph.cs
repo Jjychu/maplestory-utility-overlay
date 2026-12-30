@@ -103,6 +103,29 @@ internal sealed class FightGraph
     /// <summary>The key of a burst's colour and shading: one with Origin has its own.</summary>
     internal string KeyOf(BurstKind kind, Span time) => kind == BurstKind.Burst && Origins.Contains(time) ? GraphKeys.Origin : GraphKeys.Of(kind);
 
+    /// <summary>
+    /// Whether the player wants something shown. Origin's marks and the shading of its bursts are one thing with one switch,
+    /// that of <see cref="GraphKeys.Origin"/>, and unused together; what is saved for its marks as a skill's says nothing.
+    /// </summary>
+    internal bool Shows(GraphOptions options, string key) => IsOrigin(key)
+        ? options.IsShown(GraphKeys.Origin) && !(OriginSkill is { } origin && options.IsUnused(GraphKeys.Skill(origin)))
+        : options.IsShown(key);
+
+    /// <summary>Shows or hides it.</summary>
+    internal void Switch(GraphOptions options, string key, bool on) => options.Shown[IsOrigin(key) ? GraphKeys.Origin : key] = on;
+
+    /// <summary>Takes a skill, buff or the bind out of what is unused, and shows it if it was hidden before.</summary>
+    internal void TakeUp(GraphOptions options, string key)
+    {
+        options.Unused.Remove(key);
+        if (!Shows(options, key) && !Shows(options, GraphKeys.InRow(key)))
+        {
+            Switch(options, GraphKeys.InRow(key), true);
+        }
+    }
+
+    private bool IsOrigin(string key) => key == GraphKeys.Origin || (OriginSkill is { } origin && key == GraphKeys.Skill(origin));
+
     /// <summary>What has bars in the graph: the bursts' own buffs have none, their windows show them.</summary>
     public IReadOnlyList<BarRow> Bars { get; }
 

@@ -181,8 +181,7 @@ internal sealed class RecordedListCard : Border
         bool Is(WatchedItem item) => item is { IsOn: true, IsBuff: false }
             && (isBurst ? item.Id == RecordedSkill.IdInFight(id) : item.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
         // One already among the skills is shown here as it is: its id is in saved fights and in how the graph is arranged.
-        var own = _module.Bursts.FirstOrDefault(b => b.Id == id)
-            ?? (isBurst ? null : _module.Skills.FirstOrDefault(s => s is { HasCharges: false, Slot: not null } && s.Name.Contains(name, StringComparison.OrdinalIgnoreCase)));
+        var own = _module.InRowOf(id);
         var isSkill = own is not null && own.Id != id;
         if (isSkill)
         {

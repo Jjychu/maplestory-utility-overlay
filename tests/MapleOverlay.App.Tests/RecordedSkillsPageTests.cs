@@ -165,7 +165,28 @@ public class RecordedSkillsPageTests
         Assert.Equal("Orbit", Assert.Single(_module.Skills).Name);
         _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 12), null)];
         Click("Pick the slot of Ascent");
-        Assert.Equal(RecordedSkill.AscentId, Assert.Single(_module.QuickslotWatches, w => w.Slot == new QuickslotSlot(1, 12)).SkillId);
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, new QuickslotSlot(1, 12), 3)], _module.ChargeWatches);
+    });
+
+    [Fact]
+    public void An_ascent_has_three_charges_without_being_told_so_also_one_from_the_skills() => StaThread.Run(() =>
+    {
+        Show();
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 7), Picture(200, 90, 40))];
+        Click("Pick the slot of Ascent");
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, new QuickslotSlot(1, 7), 3)], _module.ChargeWatches);
+        Assert.DoesNotContain(All<CheckBox>(), c => Equals(c.Content, "Has charges"));
+
+        // One in the list of skills, with charges or without: its row is Ascent's and its id stays.
+        Click("Clear the slot of Ascent");
+        var skill = _module.AddSkill(new QuickslotSlot(1, 9), Picture(200, 90, 40), "Ascent")!;
+        _view = null;
+        Show();
+        Assert.Contains("No skills yet.", Texts());
+        _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 8), null)];
+        Click("Change the slot of Ascent");
+        Assert.Equal([new ChargeWatch(skill.Id, new QuickslotSlot(1, 8), 3)], _module.ChargeWatches);
+        Assert.Empty(_module.Bursts);
     });
 
     [Fact]

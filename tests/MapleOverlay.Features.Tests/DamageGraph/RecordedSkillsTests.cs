@@ -59,6 +59,31 @@ public class RecordedSkillsTests
     }
 
     [Fact]
+    public void An_ascent_is_told_by_its_three_charges_also_one_saved_without_them()
+    {
+        _module.SetBurstSlot(RecordedSkill.AscentId, A, null);
+        Assert.Empty(_module.QuickslotWatches);
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, A, 3)], _module.ChargeWatches);
+
+        // As it was saved before this was known.
+        var saved = _context.Settings.Get<RecordedSkillsSettings>();
+        Assert.Single(saved.Bursts).HasCharges = false;
+        _context.Settings.Set(saved);
+        Assert.Equal([new ChargeWatch(RecordedSkill.AscentId, A, 3)], NewModule().ChargeWatches);
+        Assert.Empty(NewModule().QuickslotWatches);
+
+        // Its count tells its uses, its slot going dark doesn't.
+        var fight = Fight(Charge(RecordedSkill.AscentId), Used(RecordedSkill.AscentId), Charge(RecordedSkill.AscentId));
+        Assert.Equal([RecordedSkill.AscentId, RecordedSkill.AscentId], Uses(fight).Select(u => u.Item2));
+
+        // Several at one moment, as after the bar was hidden, are all kept.
+        var now = TimeSpan.Zero;
+        var together = Fight(at => new ChargeUsed(RecordedSkill.AscentId, now = at), _ => new ChargeUsed(RecordedSkill.AscentId, now), _ => new ChargeUsed(RecordedSkill.AscentId, now));
+        Assert.Equal(3, Uses(together).Count(u => u.Item2 == RecordedSkill.AscentId));
+        Assert.Single(Uses(together).Select(u => u.Item1).Distinct());
+    }
+
+    [Fact]
     public void What_another_feature_has_on_can_be_left_out_of_fights()
     {
         var janus = new WatchedItem("summon-janus", "Janus", A, IsBuff: true);
@@ -161,14 +186,14 @@ public class RecordedSkillsTests
         _module.ChargeWatchesChanged += (_, _) => told++;
         var skill = _module.AddSkill(A, null)!;
         _module.AddSkill(B, null);
-        _module.RenameSkill(skill, "  Ascent ");
+        _module.RenameSkill(skill, "  Rally ");
         _module.RenameSkill(skill, "   "); // not a name
         _module.SetSkillSlot(skill, C, FakeTemplateImages.Solid(2, 2, 1, 2, 3));
         _module.SetHasCharges(skill, true);
         Assert.Equal(10, told);
 
         var again = NewModule();
-        Assert.Equal([("damage-graph-1", "Ascent", C, true), ("damage-graph-2", "Skill 2", B, false)], again.Skills.Select(s => (s.Id, s.Name, s.Slot!.Value, s.HasCharges)));
+        Assert.Equal([("damage-graph-1", "Rally", C, true), ("damage-graph-2", "Skill 2", B, false)], again.Skills.Select(s => (s.Id, s.Name, s.Slot!.Value, s.HasCharges)));
         Assert.Equal(2, again.Skills[0].Picture!.ToImage()!.Width);
 
         _module.RemoveSkill(skill);

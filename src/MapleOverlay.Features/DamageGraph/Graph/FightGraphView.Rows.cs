@@ -331,7 +331,7 @@ internal sealed partial class FightGraphView
         {
             return _frame;
         }
-        var there = graph.SkillIds.Select(GraphKeys.Skill).Concat(graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => _options.IsShown(GraphKeys.InRow(k))).ToHashSet(StringComparer.Ordinal);
+        var there = graph.SkillIds.Select(GraphKeys.Skill).Concat(graph.Bars.Select(b => GraphKeys.Buff(b.Id))).Where(k => graph.Shows(_options, GraphKeys.InRow(k))).ToHashSet(StringComparer.Ordinal);
         var rows = _rows.All.Select(r => (Row: r, Items: r.Items.Where(there.Contains).ToList())).Where(r => r.Items.Count > 0).ToList();
         var above = rows.Where(r => r.Row.Place == RowPlace.Above).ToList();
         var below = rows.Where(r => r.Row.Place == RowPlace.Below).ToList();
@@ -628,7 +628,7 @@ internal sealed partial class FightGraphView
     }
 
     private string NameOf(LaidRow row, FightGraph graph) =>
-        row.Row.IsSkills && row.Items.Count > 1 && row.Items.Count == graph.SkillIds.Count(id => _options.IsShown(GraphKeys.Skill(id)))
+        row.Row.IsSkills && row.Items.Count > 1 && row.Items.Count == graph.SkillIds.Count(id => graph.Shows(_options, GraphKeys.Skill(id)))
             ? "Skills" : string.Join(", ", row.Items.Select(i => _looks.Name(GraphKeys.IdOf(i), graph.Fight)));
 
     /// <summary>What can be done with the row pointed at, or where what is dragged would go. True while dragging: nothing is read then.</summary>

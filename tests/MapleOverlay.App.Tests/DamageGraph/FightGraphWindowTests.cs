@@ -255,6 +255,92 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void Use_shows_what_was_hidden_before_it_went_to_unused() => StaThread.Run(() =>
+    {
+        const string Skill = "skill:skill-notifier-33", Buff = "buff:fatal";
+        var options = new GraphOptions { Unused = { Skill, Buff }, Shown = { [Skill] = false, [Buff] = false, [GraphKeys.Bar(Buff)] = false }, OpenLists = { "Unused" } };
+        var fight = InventedFights.ThreePhases();
+        fight = fight with { Marks = [.. fight.Marks, new(12, FightMarkTypes.BuffAppeared, "fatal"), new(14, FightMarkTypes.BuffDisappeared, "fatal")] };
+        var window = Open(new Store { ["a"] = fight }, options, _ => { });
+        Arrange(window);
+        window.Pane.ShowOptions(true);
+        Arrange(window);
+        for (var i = 0; i < 2; i++)
+        {
+            Press(All<Button>(window).First(b => Name(b).StartsWith("Use ", StringComparison.Ordinal)));
+            Arrange(window);
+        }
+        Assert.Empty(options.Unused);
+        Assert.Superset(new HashSet<string> { Skill, Buff }, window.Pane.View.LaidRows.SelectMany(r => r.Items).ToHashSet());
+        Assert.False(options.IsShown(Buff)); // its bar is enough
+        window.Close();
+    });
+
+    [Fact]
+    public void Origin_is_in_one_place_and_its_box_is_right_about_its_marks_also_for_settings_that_hid_them() => StaThread.Run(() =>
+    {
+        const string Skill = "skill:big-one";
+        var fight = InventedFights.ThreePhases();
+        fight = fight with { Marks = [.. fight.Marks, new(10, FightMarkTypes.SkillUsed, "big-one")] };
+        // As saved by the version in which "Use" left the marks hidden.
+        var options = new GraphOptions { Shown = { [Skill] = false }, Stats = { [""] = new StatChoices { Origin = "big-one" } }, OpenLists = { "Skills", "Unused" } };
+        var window = Open(new Store { ["1"] = fight }, options, _ => { });
+        Arrange(window);
+        var pane = window.Pane;
+        pane.ShowOptions(true);
+        Arrange(window);
+        bool Marks() => pane.View.LaidRows.Any(r => r.Items.Contains(Skill));
+        bool Shaded() => Enumerable.Range(0, (int)pane.View.ActualWidth).Any(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))?.Contains("(Origin)", StringComparison.Ordinal) == true);
+        List<string> Places() => [.. All<Button>(All<ShowPanel>(window).Single()).Select(Name).Where(n => n is "Colour of Origin" or "Use Big one" or "Don't use Big one")];
+        void Is(bool shown, string place)
+        {
+            Arrange(window);
+            Assert.Equal((shown, shown, place), (Marks(), Shaded(), string.Join(",", Places())));
+            if (place == "Colour of Origin")
+            {
+                Assert.Equal(shown, Box(window, "Origin").IsChecked);
+            }
+        }
+        Is(true, "Colour of Origin");
+
+        Choose(pane.MenuAt(Use(pane.View, Skill)), "Hide \"Big one\"");
+        Is(false, "Colour of Origin");
+        Click(Box(window, "Origin"));
+        Is(true, "Colour of Origin");
+
+        Choose(pane.MenuAt(Use(pane.View, Skill)), "Move \"Big one\" to Unused");
+        Is(false, "Use Big one");
+        Press(All<Button>(window).Single(b => Name(b) == "Use Big one"));
+        Is(true, "Colour of Origin");
+        window.Close();
+        pane.Leave();
+    });
+
+    [Fact]
+    public void Origin_used_outside_a_burst_shows_its_use() => StaThread.Run(() =>
+    {
+        const string Skill = "skill:damage-graph-origin";
+        var fight = InventedFights.ThreePhases();
+        foreach (var bursts in new[] { true, false })
+        {
+            var marks = fight.Marks.Where(m => bursts || m.Id?.Contains("burst", StringComparison.Ordinal) != true).ToList();
+            var graph = new FightGraph(fight with { Marks = marks });
+            var at = Enumerable.Range(1, (int)fight.Seconds).First(s => graph.IsShown(s) && !graph.Bursts.Any(b => s > b.Time.From - 20 && s < b.Time.To + 1));
+            // Hidden as a skill, as saved before.
+            var options = new GraphOptions { Shown = { [Skill] = false } };
+            var window = Open(new Store { ["1"] = fight with { Marks = [.. marks.Append(new(at, FightMarkTypes.SkillUsed, "damage-graph-origin")).OrderBy(m => m.Seconds)] } }, options, _ => { });
+            Arrange(window);
+            var view = window.Pane.View;
+            Assert.Contains(view.LaidRows, r => r.Items.Contains(Skill));
+            Assert.Equal(Skill, view.Find(Use(view, Skill)).Key); // it is drawn there
+            window.Pane.ShowOptions(true);
+            Arrange(window);
+            Assert.True(Box(window, "Origin").IsChecked);
+            window.Close();
+        }
+    });
+
+    [Fact]
     public void The_drop_downs_stay_as_they_were_left() => StaThread.Run(() =>
     {
         var options = new GraphOptions();
@@ -1431,14 +1517,15 @@ public class FightGraphWindowTests
         pane.ShowOptions(true);
         Arrange(window);
         var panel = All<ShowPanel>(window).Single();
-        Assert.DoesNotContain(All<Button>(panel), b => Name(b) == "Don't use big-one");
+        Assert.DoesNotContain(All<Button>(panel), b => Name(b) == "Don't use Big one");
         Render(window, "82-origin-in-the-graph");
         Click(Box(window, "Origin"));
         Arrange(window);
-        Assert.False(options.IsShown(GraphKeys.Origin) || options.IsShown(skill));
+        Assert.False(options.IsShown(GraphKeys.Origin) || pane.View.LaidRows.Any(r => r.Items.Contains(skill)));
         Assert.DoesNotContain(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal));
         Click(Box(window, "Origin"));
-        Assert.True(options.IsShown(GraphKeys.Origin) && options.IsShown(skill) && options.IsShown(GraphKeys.Burst));
+        Arrange(window);
+        Assert.True(options.IsShown(GraphKeys.Origin) && pane.View.LaidRows.Any(r => r.Items.Contains(skill)) && options.IsShown(GraphKeys.Burst));
         options.Colors[GraphKeys.Origin] = "#112233";
         Assert.Equal("#112233", colors.Hex(skill));
         options.Colors[skill] = "#445566"; // picked at a mark

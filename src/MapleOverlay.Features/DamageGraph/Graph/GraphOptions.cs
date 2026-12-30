@@ -355,7 +355,7 @@ public sealed class GraphOptions
     internal double Opacity(string key) =>
         Opacities.TryGetValue(key, out var own) && !double.IsNaN(own) ? Math.Clamp(own, 0, 1) : GraphKeys.OpacityAtFirst(key);
 
-    /// <summary>Gives each skill that has no colour yet its icon's, or another shade of it. True if one was given.</summary>
+    /// <summary>Gives each skill that has no colour yet its icon's, or another one away from the bursts' and the other skills'. True if one was given.</summary>
     /// <param name="iconColor">The colour of a skill's icon; null without an icon.</param>
     internal bool GiveColors(IReadOnlyList<string> skillIds, string character, Func<string, AlertColor?> iconColor)
     {
@@ -363,6 +363,8 @@ public sealed class GraphOptions
         {
             SkillShades[character] = own = [];
         }
-        return Graph.SkillShades.Give(own, skillIds, iconColor);
+        // Those of both themes, so that a skill has one colour in both.
+        string[] bursts = [.. new[] { GraphKeys.Burst, GraphKeys.Origin, GraphKeys.MiniBurst }.SelectMany(k => new[] { true, false }.Select(dark => new GraphColors(this, dark).Hex(k))).Distinct()];
+        return Graph.SkillShades.Give(own, skillIds, iconColor, bursts);
     }
 }
