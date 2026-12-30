@@ -32,9 +32,8 @@ internal sealed class EnlargedUi
 
     private readonly int _width;
     private readonly int _height;
-    private readonly double _scale;
     private readonly (Axis Columns, Axis Rows) _plain;
-    private readonly (Axis Columns, Axis Rows) _filtered;
+    private readonly (Axis Columns, Axis Rows)? _filtered; // null: not enlarged by the game
     private Axis _columns; // the ones in use
     private Axis _rows;
     private readonly byte[] _pixels;
@@ -52,14 +51,25 @@ internal sealed class EnlargedUi
         }
         _width = clientWidth;
         _height = clientHeight;
-        _scale = scale;
         Width = Math.Max(2, 2 * (int)Math.Round(clientWidth / scale / 2));
         Height = Math.Max(1, (int)Math.Round(clientHeight / scale));
-        _plain = (new Axis(clientWidth, Width, scale, filtered: false), new Axis(clientHeight, Height, scale, filtered: false));
-        _filtered = (new Axis(clientWidth, Width, scale, filtered: true), new Axis(clientHeight, Height, scale, filtered: true));
+        _plain = (Axis.OfGame(clientWidth, Width, scale, filtered: false), Axis.OfGame(clientHeight, Height, scale, filtered: false));
+        _filtered = (Axis.OfGame(clientWidth, Width, scale, filtered: true), Axis.OfGame(clientHeight, Height, scale, filtered: true));
         (_columns, _rows) = _plain;
         _pixels = new byte[Width * Height * CapturedFrame.BytesPerPixel];
         _line = new float[clientWidth * CapturedFrame.BytesPerPixel];
+    }
+
+    /// <summary>For a picture that a recorder enlarged, not the game (<see cref="RecorderEnlargement"/>).</summary>
+    /// <param name="columns">Where the drawn picture's columns are on the frame.</param>
+    /// <param name="rows">The same for its rows.</param>
+    public EnlargedUi(int frameWidth, int frameHeight, int drawnWidth, int drawnHeight, Placement columns, Placement rows)
+    {
+        (_width, _height, Width, Height) = (frameWidth, frameHeight, drawnWidth, drawnHeight);
+        _plain = (new Axis(frameWidth, drawnWidth, columns, filtered: false), new Axis(frameHeight, drawnHeight, rows, filtered: false));
+        (_columns, _rows) = _plain;
+        _pixels = new byte[Width * Height * CapturedFrame.BytesPerPixel];
+        _line = new float[frameWidth * CapturedFrame.BytesPerPixel];
     }
 
     /// <summary>Whether the game blends its pixels at this UI scale: it doesn't at whole ones.</summary>
@@ -72,7 +82,7 @@ internal sealed class EnlargedUi
     public int Height { get; }
 
     /// <summary>Whether the last frame was enlarged with the filter applied.</summary>
-    public bool IsFiltered => _columns == _filtered.Columns;
+    public bool IsFiltered => _columns == _filtered?.Columns;
 
     /// <summary>The part of the frame that is read to give back <paramref name="drawn"/>, a part of the drawn picture.</summary>
     public ClientRect Needed(ClientRect drawn)
@@ -99,8 +109,13 @@ internal sealed class EnlargedUi
     public CapturedFrame Restore(CapturedFrame frame, ClientRect drawn)
     {
         const int Bytes = CapturedFrame.BytesPerPixel;
-        TellFilter(frame, drawn);
         var source = frame.Pixels.Span;
+        if (_filtered is null)
+        {
+            RestoreLight(source, frame.Stride, drawn, frame.IsVideo);
+            return new CapturedFrame(Width, Height, Width * Bytes, _pixels, frame.Timestamp, luma: frame.IsVideo ? _luma : default);
+        }
+        TellFilter(frame, drawn, _filtered.Value);
         var (left, right) = _columns.Needed(drawn.X, drawn.X + drawn.Width);
         for (var y = drawn.Y; y < drawn.Y + drawn.Height; y++)
         {
@@ -130,7 +145,7 @@ internal sealed class EnlargedUi
     }
 
     // Each row of the frame is enlarged sideways in the same way, so the right blend gives its pixels back.
-    private void TellFilter(CapturedFrame frame, ClientRect drawn)
+    private void TellFilter(CapturedFrame frame, ClientRect drawn, (Axis Columns, Axis Rows) withFilter)
     {
         var (from, to) = _rows.Needed(drawn.Y, drawn.Y + drawn.Height);
         var (plain, filtered) = (0.0, 0.0);
@@ -140,11 +155,59 @@ internal sealed class EnlargedUi
             var row = frame.IsVideo ? frame.Luma.Span[(y * _width)..] : frame.Pixels.Span[((y * frame.Stride) + 1)..]; // green
             var step = frame.IsVideo ? 1 : CapturedFrame.BytesPerPixel;
             plain += _plain.Columns.Misfit(row, step, drawn.X, drawn.X + drawn.Width);
-            filtered += _filtered.Columns.Misfit(row, step, drawn.X, drawn.X + drawn.Width);
+            filtered += withFilter.Columns.Misfit(row, step, drawn.X, drawn.X + drawn.Width);
         }
         if (IsFiltered ? plain + OneLevel < filtered * ClearlyBetter : filtered + OneLevel < plain * ClearlyBetter)
         {
-            (_columns, _rows) = IsFiltered ? _plain : _filtered;
+            (_columns, _rows) = IsFiltered ? _plain : withFilter;
+        }
+    }
+
+    // A recorder blends light, not the levels that stand for it, and each colour by itself: so the brightness is worked out from
+    // the colours given back. Blending it as if it were a colour makes the red between white strokes too bright to tell.
+    private void RestoreLight(ReadOnlySpan<byte> source, int stride, ClientRect drawn, bool withLuma)
+    {
+        const int Bytes = CapturedFrame.BytesPerPixel;
+        if (withLuma)
+        {
+            _luma ??= new byte[Width * Height];
+        }
+        var (left, right) = _columns.Needed(drawn.X, drawn.X + drawn.Width);
+        var line = _line.AsSpan(0, (right - left) * Bytes);
+        for (var y = drawn.Y; y < drawn.Y + drawn.Height; y++)
+        {
+            line.Clear();
+            var row = _rows.First[y];
+            foreach (var weight in _rows.WeightsOf(y))
+            {
+                var levels = source.Slice((row++ * stride) + (left * Bytes), line.Length);
+                for (var i = 0; i < line.Length; i++)
+                {
+                    line[i] += Light.Of(levels[i]) * weight;
+                }
+            }
+            for (var x = drawn.X; x < drawn.X + drawn.Width; x++)
+            {
+                var (blue, green, red) = (0f, 0f, 0f);
+                var from = (_columns.First[x] - left) * Bytes;
+                foreach (var weight in _columns.WeightsOf(x))
+                {
+                    blue += line[from] * weight;
+                    green += line[from + 1] * weight;
+                    red += line[from + 2] * weight;
+                    from += Bytes;
+                }
+                (blue, green, red) = (Light.Level(blue), Light.Level(green), Light.Level(red));
+                var at = ((y * Width) + x) * Bytes;
+                _pixels[at] = (byte)(blue + 0.5f);
+                _pixels[at + 1] = (byte)(green + 0.5f);
+                _pixels[at + 2] = (byte)(red + 0.5f);
+                _pixels[at + 3] = 255;
+                if (withLuma)
+                {
+                    _luma![(y * Width) + x] = (byte)((0.0722f * blue) + (0.7152f * green) + (0.2126f * red) + 0.5f);
+                }
+            }
         }
     }
 
@@ -202,11 +265,30 @@ internal sealed class EnlargedUi
         (new Vector<float>(part) + (Vector.ConvertToSingle(Vector.AsVectorInt32(levels)) * weights)).CopyTo(part);
     }
 
+    /// <summary>Where the drawn picture is on the frame, along one side.</summary>
+    /// <param name="Scale">How many frame pixels one drawn pixel covers.</param>
+    /// <param name="Start">Where the first drawn pixel begins, in frame pixels; can be a part of one.</param>
+    public readonly record struct Placement(double Scale, double Start);
+
+    /// <summary>Between a pixel's level, 0 to 255, and how much light it stands for (sRGB), 0 to 1.</summary>
+    private static class Light
+    {
+        private const int Steps = 1 << 14;
+        private static readonly float[] Lights = [.. Enumerable.Range(0, 256).Select(level =>
+            level / 255.0 is var v && v <= 0.04045 ? (float)(v / 12.92) : (float)Math.Pow((v + 0.055) / 1.055, 2.4))];
+        private static readonly float[] Levels = [.. Enumerable.Range(0, Steps + 1).Select(step =>
+            step / (double)Steps is var v && v <= 0.0031308 ? (float)(255 * v * 12.92) : (float)(255 * ((1.055 * Math.Pow(v, 1 / 2.4)) - 0.055)))];
+
+        public static float Of(byte level) => Lights[level];
+
+        public static float Level(float light) => Levels[(int)((Math.Clamp(light, 0f, 1f) * Steps) + 0.5f)];
+    }
+
     /// <summary>
     /// The rows or the columns: which of the frame's pixels give back each drawn one, and with what weights. A frame pixel is
     /// a blend of the two drawn ones it lies between.
     /// </summary>
-    private sealed class Axis
+    internal sealed class Axis
     {
         private readonly float[][] _weights;
         private readonly double _scale;
@@ -214,12 +296,16 @@ internal sealed class EnlargedUi
         private readonly bool _filtered;
         private readonly float[] _restored;
 
-        public Axis(int frame, int drawn, double scale, bool filtered)
+        /// <summary>As the game enlarges: the drawn picture shares its centre with the frame.</summary>
+        public static Axis OfGame(int frame, int drawn, double scale, bool filtered) =>
+            new(frame, drawn, new Placement(scale, (frame - (drawn * scale)) / 2), filtered);
+
+        public Axis(int frame, int drawn, Placement placed, bool filtered)
         {
             _filtered = filtered;
             _restored = new float[drawn];
-            _scale = scale;
-            _shift = (drawn - (frame / scale)) / 2;
+            _scale = placed.Scale;
+            _shift = -placed.Start / placed.Scale;
             First = new int[drawn];
             _weights = new float[drawn][];
             for (var i = 0; i < drawn; i++)
@@ -246,14 +332,15 @@ internal sealed class EnlargedUi
         public double OnFrame(double drawn) => (drawn - _shift) * _scale;
 
         /// <summary>How far a row of the frame is from its own restored pixels enlarged again, summed over those pixels.</summary>
-        public double Misfit(ReadOnlySpan<byte> row, int step, int from, int to)
+        /// <param name="light">Whether light was blended, as recorders do, and not levels.</param>
+        public double Misfit(ReadOnlySpan<byte> row, int step, int from, int to, bool light = false)
         {
             for (var i = from; i < to; i++)
             {
                 var (sum, x) = (0f, First[i] * step);
                 foreach (var weight in _weights[i])
                 {
-                    sum += row[x] * weight;
+                    sum += (light ? Light.Of(row[x]) : row[x]) * weight;
                     x += step;
                 }
                 _restored[i] = sum;
@@ -269,7 +356,8 @@ internal sealed class EnlargedUi
                 }
                 var left = (int)at;
                 var share = Share(at - left);
-                misfit += Math.Abs((_restored[left] * (1 - share)) + (_restored[left + 1] * share) - row[pixel * step]);
+                var again = (_restored[left] * (1 - share)) + (_restored[left + 1] * share);
+                misfit += Math.Abs((light ? Light.Level((float)again) : again) - row[pixel * step]);
             }
             return misfit;
         }

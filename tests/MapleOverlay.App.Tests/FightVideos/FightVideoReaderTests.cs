@@ -38,6 +38,19 @@ public class FightVideoReaderTests
     }
 
     [Fact]
+    public void Reads_a_game_that_the_recorder_enlarged()
+    {
+        var video = new DrawnVideo(4) { EnlargedByRecorder = true }.WithDamage();
+
+        var result = Reader().Read(video, VideoSection.Whole, FightVideoSetup.DamageOnly, new(UiLayout.DefaultUi, null), Began);
+
+        var fight = Assert.Single(result.Fights);
+        Assert.Equal([0, 23304721729000, 117380169864000, 267340829291000], fight.Damage.Select(d => d.Damage).Distinct());
+        Assert.NotEmpty(fight.BossHp);
+        Assert.All(fight.BossHp, h => Assert.Equal(99.7, h.Percent, 1));
+    }
+
+    [Fact]
     public void Records_the_uses_of_the_picked_slots()
     {
         var video = new DrawnVideo(9).WithDamage()

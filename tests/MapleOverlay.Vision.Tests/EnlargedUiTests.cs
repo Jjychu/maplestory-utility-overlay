@@ -159,7 +159,7 @@ public class EnlargedUiTests
     }
 
     // As the game does it: bilinear, about the centre; with the filter only in a strip one frame pixel wide.
-    private static CapturedFrame Enlarge(byte[] drawn, int drawnWidth, int drawnHeight, int width, int height, double scale, ClientRect part, bool filtered)
+    internal static CapturedFrame Enlarge(byte[] drawn, int drawnWidth, int drawnHeight, int width, int height, double scale, ClientRect part, bool filtered)
     {
         var pixels = new byte[width * height * 4];
         for (var y = part.Y; y < part.Y + part.Height; y++)
