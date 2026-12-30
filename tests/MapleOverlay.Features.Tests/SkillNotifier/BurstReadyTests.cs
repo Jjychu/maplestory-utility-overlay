@@ -324,6 +324,35 @@ public class BurstReadyTests
         Assert.Empty(_alerts.Borders);
     }
 
+    // The game's "Default" display method shows no seconds from one minute up.
+    [Theory]
+    [InlineData(2, 0.2, true)]
+    [InlineData(1, 1.3, true)]
+    [InlineData(1, 0.5, false)] // a mini burst of a full minute shows a 1 too, for a second
+    public void Whole_minutes_that_stay_tell_the_burst_before_the_wait_is_over(int minutes, double after, bool told)
+    {
+        var skill = SlotBurstSkill();
+        var at = TimeSpan.FromMinutes(5);
+        Publish(new SkillUsed(Burst.Id, at));
+        Publish(new CooldownMinutesRead(Burst.Id, minutes, at + TimeSpan.FromSeconds(after)));
+        Publish(new SkillReady(skill.Id, at + TimeSpan.FromSeconds(1.4)));
+
+        Assert.Equal(told ? 1 : 0, _alerts.Borders.Count);
+    }
+
+    [Fact]
+    public void A_full_minutes_mini_burst_is_no_burst_though_it_shows_a_1_first()
+    {
+        var skill = SlotBurstSkill();
+        var at = TimeSpan.FromMinutes(5);
+        Publish(new SkillUsed(Burst.Id, at));
+        Publish(new CooldownMinutesRead(Burst.Id, 1, at + TimeSpan.FromSeconds(0.8)));
+        Publish(new CooldownRead(Burst.Id, TimeSpan.FromSeconds(59), at + TimeSpan.FromSeconds(1.1)));
+        Publish(new SkillReady(skill.Id, at + TimeSpan.FromSeconds(10)));
+
+        Assert.Empty(_alerts.Borders);
+    }
+
     [Fact]
     public void The_burst_used_itself_shows_its_full_cooldown_and_is_a_burst()
     {

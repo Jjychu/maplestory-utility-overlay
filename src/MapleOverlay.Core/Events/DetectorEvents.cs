@@ -31,6 +31,12 @@ public sealed record ChargeIconSeen(string Id, ClientRect Box, TimeSpan Timestam
 public sealed record CooldownRead(string SkillId, TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>
+/// A watched burst or mini burst button shows only whole minutes (the game's "Default" display method, from one minute up).
+/// Comes again and again while it does. Not a time: 1 is anything from 1:00 to 1:59.
+/// </summary>
+public sealed record CooldownMinutesRead(string SkillId, int Minutes, TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
 /// The cooldown number on a watched quickslot went up: the skill was used, whether or not it was seen ready before. Also
 /// comes for uses that <see cref="SkillUsed"/> tells. Only raised while fights are recorded, for recording: nothing
 /// alerts for it.

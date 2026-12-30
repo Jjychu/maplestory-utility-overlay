@@ -10,7 +10,7 @@ namespace MapleOverlay.App.Tests;
 public class DetectionViewTests
 {
     [Fact]
-    public void The_page_names_the_game_settings_that_read_less_well() => StaThread.Run(() =>
+    public void The_page_names_the_game_setting_that_reads_less_well() => StaThread.Run(() =>
     {
         var view = new DetectionView(() => "Detection is on.", new ReadRateSettingsView(new InMemorySettingsSection(ReadRateSettings.SectionKey)));
         var host = new Grid { Children = { view } };
@@ -20,7 +20,6 @@ public class DetectionViewTests
         host.UpdateLayout();
 
         var texts = All<TextBlock>(view).Select(t => t.Text).ToList();
-        Assert.Contains(texts, t => t.Contains("Quick Slot and Buff Display Method: \"Default\"", StringComparison.Ordinal));
         Assert.Contains(texts, t => t.Contains("\"Default Ratio\"", StringComparison.Ordinal));
 
         if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is { Length: > 0 } folder)

@@ -193,6 +193,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWa
         _running.Add(context.Events.Subscribe<SkillSeenReady>(OnSkillSeenReady));
         _running.Add(context.Events.Subscribe<SkillUsed>(OnSkillUsed));
         _running.Add(context.Events.Subscribe<CooldownRead>(OnCooldownRead));
+        _running.Add(context.Events.Subscribe<CooldownMinutesRead>(OnCooldownMinutesRead));
         _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
         _running.Add(context.Events.Subscribe<BuffAppeared>(e => SetBurstBuff(e.BuffId, showing: true, e.Timestamp)));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(e => SetBurstBuff(e.BuffId, showing: false, e.Timestamp)));
@@ -760,6 +761,17 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWa
         }
         SettleUses(evt.Timestamp);
         WarnBeforeReady(evt);
+    }
+
+    /// <summary>The game shows no seconds yet: minutes that stay on the burst's slot are the burst's own cooldown.</summary>
+    private void OnCooldownMinutesRead(CooldownMinutesRead evt)
+    {
+        if (evt.SkillId == SkillNotifierSettings.BurstReadyId && _usedAt[0] is { } at && _numberOk[0] is null
+            && evt.Timestamp >= at && BurstCooldowns.OnlyBurst(evt.Minutes, evt.Timestamp - at))
+        {
+            _numberOk[0] = true;
+        }
+        SettleUses(evt.Timestamp);
     }
 
     /// <summary>Which early warnings of a burst or mini burst have been given in its cooldown (key: id and alert).</summary>

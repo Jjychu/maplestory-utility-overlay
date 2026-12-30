@@ -30,6 +30,26 @@ internal static class BurstCooldowns
     /// <summary>The numbers that are the mini burst's own use: 1 min, less the same.</summary>
     public static readonly (TimeSpan From, TimeSpan To) MiniBurst = (TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(60));
 
+    /// <summary>How far a cooldown worked out from a later number can be off: the use is seen a moment late and the number is whole.</summary>
+    public static readonly TimeSpan Slack = TimeSpan.FromSeconds(1.2);
+
+    /// <summary>
+    /// Whether whole minutes on the burst's slot (<see cref="Core.Events.CooldownMinutesRead"/>) can only be the burst's own
+    /// cooldown. A mini burst of a full minute shows "1" too, but only for its first second.
+    /// </summary>
+    /// <param name="since">The time since the use.</param>
+    public static bool OnlyBurst(int minutes, TimeSpan since) => since + TimeSpan.FromMinutes(minutes) >= MiniBurst.To + Slack;
+
+    /// <summary>
+    /// Whose cooldown it is, by a number read on the burst's slot at any time in it; null when it fits neither (a use in
+    /// between wasn't seen, say).
+    /// </summary>
+    public static string? IdByLaterNumber(TimeSpan remaining, TimeSpan since)
+    {
+        var whole = since + remaining;
+        return whole >= Burst.From - Slack && whole <= Burst.To + Slack ? BurstId : whole <= MiniBurst.To + Slack ? MiniBurstId : null;
+    }
+
     /// <summary>A slot's number is read this soon after it went dark, or not at all.</summary>
     public static readonly TimeSpan NumberWait = TimeSpan.FromSeconds(2);
 

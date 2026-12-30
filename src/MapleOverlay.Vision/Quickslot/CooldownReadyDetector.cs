@@ -30,6 +30,9 @@ public sealed class CooldownReadyDetector : IDetector
     /// <summary>Frames in a row reading the same time needed to publish it.</summary>
     public const int ReadFrames = 2;
 
+    /// <summary>How often <see cref="CooldownMinutesRead"/> comes while a cell shows whole minutes.</summary>
+    public static readonly TimeSpan MinutesInterval = TimeSpan.FromSeconds(0.25);
+
     /// <summary>Frames in a row showing a cooldown needed to call a ready cell used.</summary>
     public const int UsedFrames = 2;
 
@@ -129,10 +132,12 @@ public sealed class CooldownReadyDetector : IDetector
 
     /// <summary>
     /// Publishes <see cref="CooldownRead"/> when the cooldown number is read, once the same time has been read on
-    /// <see cref="ReadFrames"/> frames in a row (so one misread frame raises nothing) and again whenever it changes. Whole minutes aren't published: they are no time.
+    /// <see cref="ReadFrames"/> frames in a row (so one misread frame raises nothing) and again whenever it changes. Whole minutes are no time and are published as <see cref="CooldownMinutesRead"/>, under the same rule
+    /// and then every <see cref="MinutesInterval"/>.
     /// </summary>
     private static void ReadNumber(WatchedQuickslotCell cell, CooldownSlotReading seen, IconNumber number, CellState state, CapturedFrame frame, IEventPublisher events)
     {
+        ReadMinutes(cell, seen.HasLine ? null : number.Minutes, state, frame.Timestamp, events);
         var read = seen.HasNumber && !seen.HasLine ? number.Time : null;
         if (read is null)
         {
@@ -147,6 +152,17 @@ public sealed class CooldownReadyDetector : IDetector
         {
             state.Published = read;
             events.Publish(new CooldownRead(cell.SkillId, read.Value, frame.Timestamp));
+        }
+    }
+
+    private static void ReadMinutes(WatchedQuickslotCell cell, int? minutes, CellState state, TimeSpan at, IEventPublisher events)
+    {
+        state.MinutesFrames = minutes is null ? 0 : state.Minutes == minutes ? state.MinutesFrames + 1 : 1;
+        state.Minutes = minutes;
+        if (minutes is { } shown && (state.MinutesFrames == ReadFrames || (state.MinutesFrames > ReadFrames && at - state.MinutesAt >= MinutesInterval)))
+        {
+            state.MinutesAt = at;
+            events.Publish(new CooldownMinutesRead(cell.SkillId, shown, at));
         }
     }
 
@@ -274,6 +290,13 @@ public sealed class CooldownReadyDetector : IDetector
         public int CandidateFrames { get; set; }
 
         public TimeSpan? Published { get; set; }
+
+        /// <summary>The whole minutes showing, for how many frames in a row, and when they were last published.</summary>
+        public int? Minutes { get; set; }
+
+        public int MinutesFrames { get; set; }
+
+        public TimeSpan MinutesAt { get; set; }
 
         public int CoolingFrames { get; set; }
 

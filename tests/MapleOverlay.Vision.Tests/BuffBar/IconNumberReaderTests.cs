@@ -168,13 +168,15 @@ public class IconNumberReaderTests
 
     // Skills without a white flash (the burst) are told by the number alone.
     [Fact]
-    public void A_burst_that_shows_white_minutes_is_cooling_and_no_time_is_published()
+    public void A_burst_that_shows_white_minutes_is_cooling_and_they_are_no_time()
     {
         var events = new RecordingPublisher();
         var detector = new CooldownReadyDetector(new QuickslotWatchSource(
             new QuickslotWatchConfig([new WatchedQuickslotCell("burst", new QuickslotBox(IconAt, IconAt, Size, Size))])));
         Show(detector, events, Art(1), 0, 5);
         Show(detector, events, Draw("1", CountdownLayout.SkillMinutes, art: 0.6), 5, 5);
+        Assert.Equal(1, events.Events.OfType<CooldownMinutesRead>().First().Minutes);
+        events.Events.RemoveAll(e => e is CooldownMinutesRead);
         Assert.Equal([typeof(SkillSeenReady), typeof(SkillUsed)], events.Events.Select(e => e.GetType()));
 
         Show(detector, events, Draw("59", CountdownLayout.SkillCorner, art: 0.6), 10, 5);
