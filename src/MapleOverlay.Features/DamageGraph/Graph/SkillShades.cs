@@ -5,9 +5,13 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 /// <summary>The colour a skill was given when it was first seen.</summary>
 /// <param name="Icon">The colour of its icon then, <c>#RRGGBB</c>; null without an icon or with a grey one.</param>
 /// <param name="Color">What it was given, <c>#RRGGBB</c>.</param>
-public sealed record SkillShade(string? Icon, string Color);
+/// <param name="Avoided">The colours of the bursts it was kept away from; null for one given before that was done.</param>
+public sealed record SkillShade(string? Icon, string Color, string? Avoided = null);
 
-/// <summary>Gives skills the colours of their icons, and one that is too close to another a lighter or darker shade of its own.</summary>
+/// <summary>
+/// Gives skills the colours of their icons, and one that is too close to another or to a burst's a lighter or darker shade of its
+/// own or, if none of those will do, a fixed colour.
+/// </summary>
 internal static class SkillShades
 {
     /// <summary>For skills without a coloured icon: as many as are told apart at a glance, and none like a line or a bar.</summary>
@@ -20,22 +24,38 @@ internal static class SkillShades
     // dark that it is lost on a light or a dark graph.
     private static readonly double[] Steps = [0, 0.55, -0.35, 0.3, -0.2, -0.45];
 
+    /// <summary>The same for the colours of the bursts, which mean something else: a skill keeps well away from them.</summary>
+    internal const double ApartFromBursts = 0.14;
+
     /// <summary>
-    /// Gives a colour to each of a character's skills that has none, or whose icon has another colour now. The others keep theirs, whatever
-    /// fight is shown.
+    /// Gives a colour to each of a character's skills that has none, whose icon has another colour now, or whose colour is too close to a
+    /// burst's. The others keep theirs, whatever fight is shown.
     /// </summary>
     /// <param name="shades">Those of the character, by skill id.</param>
+    /// <param name="bursts">The colours of the bursts, <c>#RRGGBB</c>.</param>
     /// <returns>True if one was given.</returns>
-    public static bool Give(Dictionary<string, SkillShade> shades, IReadOnlyList<string> skillIds, Func<string, AlertColor?> iconColor)
+    public static bool Give(Dictionary<string, SkillShade> shades, IReadOnlyList<string> skillIds, Func<string, AlertColor?> iconColor, IReadOnlyList<string> bursts)
     {
-        var due = skillIds.Distinct().Select(id => (Id: id, Icon: iconColor(id) is { } c && !IsGrey(c) ? c.ToHex() : null))
-            .Where(s => !shades.TryGetValue(s.Id, out var had) || (s.Icon is not null && s.Icon != had.Icon)).ToList(); // an icon that is missing now changes nothing
+        var (avoided, avoid) = (string.Join(' ', bursts), bursts.Select(Parse).ToList());
+        var due = new List<(string Id, string? Icon)>();
+        foreach (var id in skillIds.Distinct())
+        {
+            var icon = iconColor(id) is { } c && !IsGrey(c) ? c.ToHex() : null;
+            var had = shades.GetValueOrDefault(id);
+            // An icon that is missing now changes nothing. What was given beside these bursts is the best there is.
+            if (had is null || (icon is not null && icon != had.Icon) || (had.Avoided != avoided && avoid.Exists(b => Distance(b, Parse(had.Color)) < ApartFromBursts)))
+            {
+                due.Add((id, icon ?? had?.Icon));
+            }
+        }
+        List<AlertColor> taken = [.. shades.Where(s => !due.Exists(d => d.Id == s.Key)).Select(s => Parse(s.Value.Color))];
         // Those with an icon first: a fixed colour can be any.
         foreach (var (id, icon) in due.OrderBy(s => s.Icon is null))
         {
-            List<AlertColor> taken = [.. shades.Where(s => s.Key != id && !due.Exists(d => d.Id == s.Key && d.Icon != s.Value.Icon)).Select(s => Parse(s.Value.Color))];
-            var own = icon is null ? Fixed.Select(Parse) : Steps.Select(step => Shade(Parse(icon), step));
-            shades[id] = new SkillShade(icon, Pick([.. own], taken).ToHex());
+            var own = icon is null ? [] : Steps.Select(step => Shade(Parse(icon), step));
+            var color = Pick([.. own, .. Fixed.Select(Parse)], taken, avoid);
+            taken.Add(color);
+            shades[id] = new SkillShade(icon, color.ToHex(), avoided);
         }
         return due.Count > 0;
     }
@@ -47,11 +67,12 @@ internal static class SkillShades
         return Math.Sqrt(Math.Pow(a.L - b.L, 2) + Math.Pow(a.A - b.A, 2) + Math.Pow(a.B - b.B, 2));
     }
 
-    // The first that is far enough from all others, else the one that is farthest from its nearest.
-    private static AlertColor Pick(IReadOnlyList<AlertColor> colors, List<AlertColor> taken)
+    // The first that is far enough from all others, else the one that comes closest to it.
+    private static AlertColor Pick(IReadOnlyList<AlertColor> colors, List<AlertColor> taken, List<AlertColor> bursts)
     {
-        double Nearest(AlertColor color) => taken.Count == 0 ? double.MaxValue : taken.Min(t => Distance(color, t));
-        return colors.Where(c => Nearest(c) >= Apart).Select(c => (AlertColor?)c).FirstOrDefault() ?? colors.MaxBy(Nearest);
+        // 1 or more is far enough.
+        double Room(AlertColor color) => taken.Select(t => Distance(color, t) / Apart).Concat(bursts.Select(b => Distance(color, b) / ApartFromBursts)).DefaultIfEmpty(1).Min();
+        return colors.Where(c => Room(c) >= 1).Select(c => (AlertColor?)c).FirstOrDefault() ?? colors.MaxBy(Room);
     }
 
     private static AlertColor Shade(AlertColor color, double step)
