@@ -243,9 +243,12 @@ internal sealed partial class FightGraphPane : UserControl
             {
                 _options.FindSharedLines(_rows.All);
             }
-            return GraphColors.For(_options, TryFindResource("Theme.Text") as Brush ?? Brushes.White);
+            return GraphColors.For(_options, TryFindResource("Theme.Text") as Brush ?? Brushes.White, RowsOf);
         }
     }
+
+    // What is set up now is the active character's: another one's Origin has the same id and another icon.
+    private bool GiveColors() => _options.GiveColors(_graph!.SkillIds, RowsOf, id => RowsOf == _character ? _looks.Color(id) : null);
 
     /// <summary>Shows the fight the browser is at.</summary>
     public void Refresh()
@@ -260,7 +263,8 @@ internal sealed partial class FightGraphPane : UserControl
         ShowTitle(fight);
         Recording.Close(); // of the fight before
         (View.Sections, _sections) = ([], []);
-        if (_options.GiveColors(_graph.SkillIds))
+        View.Character = RowsOf;
+        if (GiveColors())
         {
             _save(_options);
         }

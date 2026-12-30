@@ -25,9 +25,10 @@ public class SavedFightPictureTests
         }
         var store = new FightFileStore(folder);
         var looks = LooksBeside(folder);
+        var options = new GraphOptions(); // the same for all, so that skills keep their colours
         foreach (var name in store.List().Where(n => store.Load(n) is { Seconds: >= 60 }))
         {
-            FightGraphWindowTests.Draw(store.Load(name)!, new GraphOptions(), looks, "saved-" + name);
+            FightGraphWindowTests.Draw(store.Load(name)!, options, looks, "saved-" + name);
         }
     });
 

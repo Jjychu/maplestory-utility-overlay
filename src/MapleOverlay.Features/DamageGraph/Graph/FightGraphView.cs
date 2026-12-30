@@ -79,6 +79,9 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// <summary>The room this graph's own numbers need left of the chart.</summary>
     public double OwnLeft => _ownLeft;
 
+    /// <summary>Whose fight it is, by id; empty for none. Skills have the colours they were given on that character.</summary>
+    public string Character { get; set; } = "";
+
     /// <summary>The seconds of the fight, of the phases that aren't left out.</summary>
     public double OwnLength => Math.Max(1, _graph?.Shown.Sum(s => s.Seconds) ?? 1);
 
@@ -143,7 +146,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             (_pointed, _pointedInOther, _playing) = (null, null, null);
             (_from, _shown) = (0, Length);
         }
-        var colors = GraphColors.For(options, Ink);
+        var colors = GraphColors.For(options, Ink, Character);
         _ownLeft = Math.Ceiling(Math.Max(MinLeft, ScaleGroups(graph).SelectMany(g => ScaleTexts(g, colors)).Max(t => (double?)t.Width + 12) ?? 0));
         InvalidateMeasure();
         LayAgain();
@@ -306,7 +309,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
         _frame = Lay();
         _options.FindSharedLines(_rows.All);
-        var colors = GraphColors.For(_options, Ink);
+        var colors = GraphColors.For(_options, Ink, Character);
         var muted = Resource("Theme.Muted", Brushes.Gray);
         var grid = new Pen(Resource("Theme.Line", Brushes.DimGray), 1);
         var (damage, total, hp) = (DamageScale(graph), TotalScale(graph), HpScale(graph));
@@ -840,7 +843,7 @@ internal sealed partial class FightGraphView : FrameworkElement
 
         const double Height = 19;
         _options.FindSharedLines(_rows.All);
-        var colors = GraphColors.For(_options, Ink);
+        var colors = GraphColors.For(_options, Ink, Character);
         var texts = lines.Select((l, i) => Text(l.Text, 12, Ink, i == 0 ? FontWeights.SemiBold : FontWeights.Normal)).ToList();
         var size = new Size(texts.Select((t, i) => t.Width + (lines[i].Id is null ? 0 : 28)).Max() + 18, (lines.Count * Height) + 12);
         var x = pointed.X + 14 + size.Width > ActualWidth ? pointed.X - 14 - size.Width : pointed.X + 14;

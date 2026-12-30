@@ -126,7 +126,7 @@ internal sealed partial class FightGraphView
                 foreach (var end in new[] { section.From, section.To })
                 {
                     var edge = Math.Clamp(XOf(end), Left, Left + PlotWidth);
-                    dc.DrawLine(new Pen(GraphColors.For(_options, Ink).Section, 2), new Point(edge, Top), new Point(edge, _frame.TimeTop));
+                    dc.DrawLine(new Pen(GraphColors.For(_options, Ink, Character).Section, 2), new Point(edge, Top), new Point(edge, _frame.TimeTop));
                 }
             }
         }

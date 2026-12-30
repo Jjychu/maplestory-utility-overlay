@@ -113,7 +113,7 @@ internal static class InventedStats
     {
         var graph = new FightGraph(fight);
         var options = new GraphOptions();
-        options.GiveColors(graph.SkillIds);
+        options.GiveColors(graph.SkillIds, "", _ => null);
         return new StatsPage(fight, stats, stats, choices, graph.SkillIds, [.. graph.Bars.Where(b => b.Id is not null).Select(b => b.Id!)], new GraphColors(options, dark: true));
     }
 

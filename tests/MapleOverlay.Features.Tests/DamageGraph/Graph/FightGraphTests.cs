@@ -673,10 +673,10 @@ public class FightGraphTests
     {
         var options = new GraphOptions();
 
-        Assert.True(options.GiveColors(["a", "b"]));
-        Assert.True(options.GiveColors(["c", "b"]));
-        Assert.False(options.GiveColors(["a", "c"]));
-        Assert.Equal((0, 1, 0), (options.SkillColors["a"], options.SkillColors["b"], options.SkillColors["c"]));
+        Assert.True(options.GiveColors(["a", "b"], "me", _ => null));
+        Assert.True(options.GiveColors(["c", "b"], "me", _ => null));
+        Assert.False(options.GiveColors(["a", "c"], "me", _ => null));
+        Assert.Equal(SkillShades.Fixed.Take(3), new[] { "a", "b", "c" }.Select(id => new GraphColors(options, dark: true, "me").Hex(GraphKeys.Skill(id))));
     }
 
     [Fact]

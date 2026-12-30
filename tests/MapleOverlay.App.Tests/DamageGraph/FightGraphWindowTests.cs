@@ -188,13 +188,30 @@ public class FightGraphWindowTests
     });
 
     [Fact]
+    public void Skills_have_the_colours_of_their_icons_but_not_those_of_the_active_character_in_a_fight_of_another() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var fight = InventedFights.ThreePhases();
+        string? Icon() => options.SkillShades["me"]["skill-notifier-4"].Icon;
+        Open(new Store { ["a"] = fight with { Character = "me" } }, options, _ => { }, character: "other").Close();
+        Assert.Null(Icon());
+
+        Open(new Store { ["a"] = fight with { Character = "me" } }, options, _ => { }, character: "me").Close();
+
+        Assert.NotNull(Icon());
+        Assert.Equal(options.SkillShades["me"].Count, options.SkillShades["me"].Values.Select(s => s.Color).Distinct().Count());
+    });
+
+    [Fact]
     public void What_is_shown_and_the_options_are_saved_at_each_change() => StaThread.Run(() =>
     {
         var saved = new List<string>();
-        var options = new GraphOptions { SkillColors = InventedFights.ThreePhases().Marks.Where(m => m.Id is not null).Select(m => m.Id!).Distinct().ToDictionary(id => id, _ => 0) };
+        var options = new GraphOptions();
         var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, options,
             o => saved.Add($"{o.SeparateBossHp} {o.JoinPhases} {string.Join(",", o.Shown.Select(s => $"{s.Key}={s.Value}"))}"));
         Arrange(window);
+        Assert.Single(saved); // the colours the skills were given
+        saved.Clear();
         window.Pane.ShowOptions(true);
 
         Click(Box(window, "Separate HP"));
@@ -1120,7 +1137,7 @@ public class FightGraphWindowTests
 
     internal static void Draw(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
     {
-        var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks);
+        var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks, character: fight.Character);
         Render(window, name);
         window.Close();
     }
@@ -1635,7 +1652,7 @@ public class FightGraphWindowTests
     });
 
     private static FightGraphWindow Open(IFightStore store, GraphOptions options, Action<GraphOptions> save, ISkillLooks? looks = null,
-        Action<MapleOverlay.Core.Alerts.IGlowColorChoice>? colorChoice = null, Func<string, string?>? characterName = null)
+        Action<MapleOverlay.Core.Alerts.IGlowColorChoice>? colorChoice = null, Func<string, string?>? characterName = null, string? character = null)
     {
         var images = new FakeTemplateImages();
         foreach (var (id, picture) in InventedFights.Pictures)
@@ -1644,7 +1661,7 @@ public class FightGraphWindowTests
         }
         var browser = new FightBrowser(store);
         Assert.True(browser.Newest());
-        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images), colorChoice: (choice, recent) =>
+        var window = new FightGraphWindow(browser, options, save, looks ?? new SkillLooks(images), character, colorChoice: (choice, recent) =>
         {
             colorChoice?.Invoke(choice);
             return new MapleOverlay.App.Alerts.ColorOptionsView(choice, recent);

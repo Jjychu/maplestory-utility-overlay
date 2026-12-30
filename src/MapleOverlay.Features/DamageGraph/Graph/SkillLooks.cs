@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Features.Common;
 
@@ -16,6 +17,9 @@ internal interface ISkillLooks
     /// <summary>Null if there is none.</summary>
     ImageSource? Picture(string? id);
 
+    /// <summary>The most common strong colour of its picture; white for a grey one, null without one.</summary>
+    AlertColor? Color(string id) => null;
+
     /// <summary>Whether the icon of this burst's own buff is set up.</summary>
     bool HasBurstIcon(BurstKind kind) => false;
 }
@@ -27,6 +31,7 @@ internal interface ISkillLooks
 internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedItem?>? find = null, Func<BurstKind, bool>? burstIcons = null) : ISkillLooks
 {
     private readonly Dictionary<string, ImageSource?> _pictures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AlertColor?> _colors = new(StringComparer.Ordinal);
 
     public bool HasBurstIcon(BurstKind kind) => burstIcons?.Invoke(kind) == true;
 
@@ -38,10 +43,21 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
         id ??= KnownIcons.BossBind;
         if (!_pictures.TryGetValue(id, out var picture))
         {
-            _pictures[id] = picture = (find?.Invoke(id)?.Picture ?? images?.Get(id)) is { Width: > 0, Height: > 0 } image ? ToBitmap(image) : null;
+            _pictures[id] = picture = Image(id) is { } image ? ToBitmap(image) : null;
         }
         return picture;
     }
+
+    public AlertColor? Color(string id)
+    {
+        if (!_colors.TryGetValue(id, out var color))
+        {
+            _colors[id] = color = IconColor.Of(Image(id));
+        }
+        return color;
+    }
+
+    private TemplateImageData? Image(string id) => (find?.Invoke(id)?.Picture ?? images?.Get(id)) is { Width: > 0, Height: > 0 } image ? image : null;
 
     /// <summary><c>skill-notifier-33</c> is "Skill 33", <c>summon-erda-shower</c> "Erda shower", <c>fatal</c> "Fatal".</summary>
     internal static string NameFromId(string? id)

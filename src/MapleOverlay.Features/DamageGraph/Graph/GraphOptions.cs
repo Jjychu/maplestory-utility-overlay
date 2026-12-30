@@ -1,3 +1,4 @@
+using MapleOverlay.Core.Alerts;
 using Counting = MapleOverlay.Features.DamageGraph.Stats.Counting;
 using SkillsView = MapleOverlay.Features.DamageGraph.Stats.SkillsView;
 
@@ -116,7 +117,7 @@ public sealed class GraphOptions
     private Dictionary<string, bool> _shown = [];
     private Dictionary<string, string> _colors = [];
     private Dictionary<string, double> _opacities = [];
-    private Dictionary<string, int> _skillColors = [];
+    private Dictionary<string, Dictionary<string, SkillShade>> _skillShades = [];
     private List<string> _recentColors = [];
     private Dictionary<string, List<GraphRow>> _rows = [];
     private HashSet<string> _unused = [], _openLists = [];
@@ -219,8 +220,8 @@ public sealed class GraphOptions
     /// <summary>How solid the player wants things, from 0 to 1 by key; what isn't in it is as at first.</summary>
     public Dictionary<string, double> Opacities { get => _opacities; set => _opacities = value ?? []; }
 
-    /// <summary>Which ready-made colour each skill was given when it was first seen, so it keeps it from fight to fight.</summary>
-    public Dictionary<string, int> SkillColors { get => _skillColors; set => _skillColors = value ?? []; }
+    /// <summary>The colour each skill was given when it was first seen, by character id (empty for none) and skill id, so it keeps it from fight to fight.</summary>
+    public Dictionary<string, Dictionary<string, SkillShade>> SkillShades { get => _skillShades; set => _skillShades = value ?? []; }
 
     /// <summary>The colours last picked in the colour picker, newest first.</summary>
     public List<string> RecentColors { get => _recentColors; set => _recentColors = value ?? []; }
@@ -297,10 +298,6 @@ public sealed class GraphOptions
         (Grid, FillDamage, RowLines, NamesWidth, ChartHeight) = (from.Grid, from.FillDamage, from.RowLines, from.NamesWidth, from.ChartHeight);
         (DpsOfWholeFight, DpsSeconds) = (from.DpsOfWholeFight, from.DpsSeconds);
         (Unused, Shown, Colors, Opacities) = ([.. from.Unused], new(from.Shown), new(from.Colors), new(from.Opacities));
-        foreach (var (id, color) in from.SkillColors)
-        {
-            SkillColors[id] = color;
-        }
     }
 
     private static List<GraphRow> Copy(IEnumerable<GraphRow> rows) =>
@@ -329,16 +326,14 @@ public sealed class GraphOptions
     internal double Opacity(string key) =>
         Opacities.TryGetValue(key, out var own) && !double.IsNaN(own) ? Math.Clamp(own, 0, 1) : GraphKeys.OpacityAtFirst(key);
 
-    /// <summary>Gives each skill without a colour the one that the fewest others in this fight have. True if one was given.</summary>
-    internal bool GiveColors(IReadOnlyList<string> skillIds)
+    /// <summary>Gives each skill that has no colour yet its icon's, or another shade of it. True if one was given.</summary>
+    /// <param name="iconColor">The colour of a skill's icon; null without an icon.</param>
+    internal bool GiveColors(IReadOnlyList<string> skillIds, string character, Func<string, AlertColor?> iconColor)
     {
-        var given = false;
-        foreach (var id in skillIds.Where(id => !SkillColors.ContainsKey(id)).ToList())
+        if (!SkillShades.TryGetValue(character, out var own) || own is null)
         {
-            SkillColors[id] = Enumerable.Range(0, GraphColors.SkillCount)
-                .MinBy(i => (skillIds.Count(other => SkillColors.TryGetValue(other, out var index) && index == i), i));
-            given = true;
+            SkillShades[character] = own = [];
         }
-        return given;
+        return Graph.SkillShades.Give(own, skillIds, iconColor);
     }
 }
