@@ -1,7 +1,9 @@
 using System.IO;
 using System.Windows.Controls.Primitives;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using MapleOverlay.App.Calibration;
 using MapleOverlay.Calibration;
 using MapleOverlay.Core.Calibration;
@@ -129,6 +131,93 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             session.SetBox(new PixelRect(14, 14, 16, 16));
             session.Next();
             Assert.Equal(30, session.BuildProfile().FindTemplate("fatal")!.Image.Pixels.Span[0]); // newest frame
+        });
+    }
+
+    /// <summary>A shown window (off screen) on the icon step, with three recorded frames to pick from.</summary>
+    private CalibrationWizardWindow WithRecording()
+    {
+        var window = new CalibrationWizardWindow(
+            new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new StreamingSource())
+            { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowInTaskbar = false, ShowActivated = false, AskUnsaved = () => 0 };
+        window.Show();
+        window.UseScreenshot(Screenshot(), "Test");
+        window.Session!.SetBox(new PixelRect(10, 10, 200, 60));
+        window.Session.Next();
+        window.Refresh();
+        ((Button)window.FindName("RecordButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        ((Button)window.FindName("StopButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        window.UpdateLayout();
+        return window;
+    }
+
+    [Fact]
+    public void The_recording_has_a_plain_slider_over_its_frames_that_starts_on_the_newest()
+    {
+        StaThread.Run(() =>
+        {
+            var window = WithRecording();
+            var slider = Assert.IsType<Slider>(window.FindName("ScrubFrame"));
+            var label = (TextBlock)window.FindName("ScrubLabel");
+            var back = (Button)window.FindName("StepLeftButton");
+            var forward = (Button)window.FindName("StepRightButton");
+
+            Assert.Equal((1, 3, 3), (slider.Minimum, slider.Maximum, slider.Value));
+            Assert.Equal("Frame", AutomationProperties.GetName(slider));
+            Assert.Equal("Frame 3 of 3, the last one", label.Text);
+            Assert.False(forward.IsEnabled);
+
+            slider.Value = 1; // dragged to the start
+            Assert.StartsWith("Frame 1 of 3, ", label.Text, StringComparison.Ordinal);
+            Assert.False(back.IsEnabled);
+
+            forward.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Equal(2, slider.Value);
+            Assert.StartsWith("Frame 2 of 3, ", label.Text, StringComparison.Ordinal);
+
+            window.Session!.SetBox(new PixelRect(14, 14, 16, 16));
+            window.Session.Next();
+            Assert.Equal(20, window.Session.BuildProfile().FindTemplate("fatal")!.Image.Pixels.Span[0]); // the second frame
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void Arrow_keys_pick_the_frame_on_the_slider_and_move_the_box_elsewhere()
+    {
+        StaThread.Run(() =>
+        {
+            var window = WithRecording();
+            var slider = (Slider)window.FindName("ScrubFrame");
+            var session = window.Session!;
+            session.SetBox(new PixelRect(40, 30, 16, 16));
+            window.Refresh();
+            void Press(UIElement on, Key key)
+            {
+                foreach (var routed in new[] { Keyboard.PreviewKeyDownEvent, Keyboard.KeyDownEvent })
+                {
+                    var e = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, key) { RoutedEvent = routed };
+                    on.RaiseEvent(e);
+                    if (e.Handled)
+                    {
+                        return;
+                    }
+                }
+            }
+
+            Assert.True(slider.Focus());
+            Press(slider, Key.Left);
+            Assert.Equal(2, slider.Value);
+            Press(slider, Key.Right);
+            Assert.Equal(3, slider.Value);
+            Assert.Equal(new PixelRect(40, 30, 16, 16), session.CurrentBox);
+
+            var next = (Button)window.FindName("NextButton");
+            Assert.True(next.Focus());
+            Press(next, Key.Left);
+            Assert.Equal(3, slider.Value);
+            Assert.Equal(new PixelRect(39, 30, 16, 16), session.CurrentBox);
+            window.Close();
         });
     }
 

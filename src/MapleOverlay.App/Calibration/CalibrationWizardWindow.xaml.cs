@@ -372,7 +372,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         if (_scrubber is { } scrubber)
         {
             scrubber.Step(delta);
-            ScrubFrame.Value = scrubber.Index; // raises ValueChanged
+            ScrubFrame.Value = scrubber.Index + 1; // raises ValueChanged
         }
     }
 
@@ -382,7 +382,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             return;
         }
-        scrubber.Seek((int)ScrubFrame.Value);
+        scrubber.Seek((int)Math.Round(ScrubFrame.Value) - 1);
         ApplyScrub();
     }
 
@@ -627,6 +627,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         };
         if ((dx == 0 && dy == 0) || _session is not { IsReview: false }
             || System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.TextBox
+            || ScrubFrame.IsKeyboardFocusWithin // there the arrows pick the frame
             || EdgeBox.IsDropDownOpen)
         {
             return;
@@ -1170,8 +1171,8 @@ internal sealed partial class CalibrationWizardWindow : Window
         if (scrubbing && _scrubber is { } scrubber)
         {
             _refreshing = true;
-            ScrubFrame.Maximum = Math.Max(0, scrubber.Clip.Count - 1);
-            ScrubFrame.Value = scrubber.Index;
+            ScrubFrame.Maximum = Math.Max(1, scrubber.Clip.Count);
+            ScrubFrame.Value = scrubber.Index + 1;
             _refreshing = false;
             ScrubLabel.Text = scrubber.Label;
             StepLeftButton.IsEnabled = scrubber.CanStepBack;

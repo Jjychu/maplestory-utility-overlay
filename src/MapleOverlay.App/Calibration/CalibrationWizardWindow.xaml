@@ -1,7 +1,6 @@
 <Window x:Class="MapleOverlay.App.Calibration.CalibrationWizardWindow" x:ClassModifier="internal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:common="clr-namespace:MapleOverlay.Features.Common;assembly=MapleOverlay.Features"
         xmlns:local="clr-namespace:MapleOverlay.App.Calibration"
         Title="Calibrate MapleOverlay" Width="900" Height="600" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen">
@@ -109,13 +108,19 @@
                         <TextBlock x:Name="RecordStatus" TextWrapping="Wrap" Margin="0,4,0,0" />
                         <StackPanel x:Name="ScrubPanel" Visibility="Collapsed" Margin="0,6,0,0">
                             <TextBlock TextWrapping="Wrap" Text="Pick the first frame where the icon is fresh and undarkened (it darkens from the bottom up), then place the box on it." />
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                <Button x:Name="StepLeftButton" Content="&lt;" Width="28" Padding="0,3" Margin="0,0,4,0" Click="OnScrubLeft" />
-                                <common:NumberBox x:Name="ScrubFrame" Minimum="0" Maximum="0" DisplayOffset="1" NumberFormat="0" Label="Frame"
-                                                  AutomationProperties.Name="Frame" ValueChanged="OnScrubChanged" />
-                                <Button x:Name="StepRightButton" Content="&gt;" Width="28" Padding="0,3" Margin="4,0,0,0" Click="OnScrubRight" />
-                            </StackPanel>
-                            <TextBlock x:Name="ScrubLabel" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            <DockPanel Margin="0,4,0,0">
+                                <!-- A fixed width: the slider must not change size under the mouse as the text changes. -->
+                                <TextBlock x:Name="ScrubLabel" DockPanel.Dock="Right" Width="240" Margin="12,0,0,0" TextWrapping="Wrap"
+                                           VerticalAlignment="Center" />
+                                <Button x:Name="StepLeftButton" DockPanel.Dock="Left" Content="&lt;" Width="28" Padding="0,3" Margin="0,0,8,0"
+                                        AutomationProperties.Name="Previous frame" Click="OnScrubLeft" />
+                                <Button x:Name="StepRightButton" DockPanel.Dock="Right" Content="&gt;" Width="28" Padding="0,3" Margin="8,0,0,0"
+                                        AutomationProperties.Name="Next frame" Click="OnScrubRight" />
+                                <!-- Counts from 1, as the text beside it does. -->
+                                <Slider x:Name="ScrubFrame" Minimum="1" Maximum="1" SmallChange="1" LargeChange="10" TickFrequency="1"
+                                        IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.Name="Frame"
+                                        ValueChanged="OnScrubChanged" />
+                            </DockPanel>
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
