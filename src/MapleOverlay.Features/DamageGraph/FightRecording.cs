@@ -25,17 +25,18 @@ public sealed class FightRecording
     /// <param name="started">Called for each start of a boss fight, with whether one was already being recorded.</param>
     /// <param name="ended">Called after each end of a boss fight, whether or not it was worth saving.</param>
     /// <param name="tooShort">Called when one ended that isn't saved because it is shorter than <paramref name="shortest"/>.</param>
+    /// <param name="notBefore">Nothing done before this counts: the start of a section of a video. Null: no such limit.</param>
     /// <param name="recordsAnalysis">False where Battle Analysis moving on begins no recording.</param>
     /// <param name="recordsBosses">False where a boss's bar alone begins no recording; <paramref name="started"/> and <paramref name="ended"/> are called all the same.</param>
     public FightRecording(
         IEventSubscriber events, IClock clock, FightSources sources, Action<SavedFight> finished, Func<TimeSpan> shortest,
         Action<FightKind>? recording = null, Action<bool>? started = null, Action? ended = null, Func<bool>? recordsBosses = null, Func<bool>? recordsAnalysis = null,
-        Action? tooShort = null)
+        Action? tooShort = null, TimeSpan? notBefore = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(sources);
         var uses = new UseSources(sources.Skills, sources.Others, sources.Buffs);
-        var recorder = _recorder = new FightRecorder(clock, finished, uses.Counts, uses.NameOf, uses.CountsBuff, shortest, recording, recordsBosses, recordsAnalysis, tooShort);
+        var recorder = _recorder = new FightRecorder(clock, finished, uses.Counts, uses.NameOf, uses.CountsBuff, shortest, recording, recordsBosses, recordsAnalysis, tooShort, notBefore);
         On<BossFightStarted>(evt =>
         {
             var already = recorder.IsInBossFight;
