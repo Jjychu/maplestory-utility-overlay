@@ -17,7 +17,7 @@ internal sealed partial class FightGraphPane
         }
         else
         {
-            Menus.Open(_recordingButton, Recording.Menu(name, fight));
+            Menus.Toggle(_recordingButton, Recording.Menu(name, fight));
         }
     }
 

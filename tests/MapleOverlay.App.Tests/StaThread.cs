@@ -22,6 +22,12 @@ internal static class StaThread
             {
                 failure = ex;
             }
+            finally
+            {
+                // Takes down what windows are left, also those of popups, which go a little after they close. One that
+                // outlives its thread ends the whole test host, and the tests after it are then missing without a word.
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

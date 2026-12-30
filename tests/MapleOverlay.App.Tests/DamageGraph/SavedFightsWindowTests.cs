@@ -281,6 +281,18 @@ public class SavedFightsWindowTests
         window.Close();
     });
 
+    [Fact]
+    public void The_menus_of_a_fight_close_with_the_next_click_on_their_button() => StaThread.Run(() =>
+    {
+        _store.Fights["5"] = InventedFights.ThreePhases() with { Recording = "C:\\fight.mp4" };
+        var window = Open();
+        Press(Rows(window)[0]);
+        Clicks.Toggle(window, () => All<Button>(window).Single(b => Name(b) == "Group"));
+        Clicks.Toggle(window, () => All<Button>(window).Single(b => Name(b) == "Boss names used before"));
+        Clicks.Toggle(window, () => Button(window, "Recording  ▾"));
+        window.Close();
+    });
+
     private static void Choose(IEnumerable<Control> menu, string text) =>
         menu.OfType<MenuItem>().Single(i => (i.Header as TextBlock)?.Text == text).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 

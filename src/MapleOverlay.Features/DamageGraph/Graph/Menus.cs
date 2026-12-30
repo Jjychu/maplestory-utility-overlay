@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
@@ -15,12 +16,13 @@ internal static class Menus
         on.ContextMenuOpening += (_, _) => Fill(menu, items());
     }
 
-    /// <summary>Opens a menu under a button.</summary>
-    public static void Open(FrameworkElement under, IReadOnlyList<Control> items)
+    /// <summary>For a button's click: opens a menu under it, or closes the one it opened.</summary>
+    public static void Toggle(ButtonBase under, IReadOnlyList<Control> items)
     {
         var menu = New();
         Fill(menu, items);
-        (menu.PlacementTarget, menu.Placement, menu.IsOpen) = (under, PlacementMode.Bottom, true);
+        (menu.PlacementTarget, menu.Placement) = (under, PlacementMode.Bottom);
+        OpenToggle.Toggle(under, menu);
     }
 
     // As a text block: a menu takes an underscore in a skill's name for a shortcut key.

@@ -179,7 +179,7 @@ internal sealed partial class SavedFightsWindow
         var button = Plain((GroupOf(names) is { Length: > 0 } group ? "Group: " + group : "Group") + "  ▾", () => { });
         button.ToolTip = "Put it in a group of yours. You can also drag it onto one";
         AutomationProperties.SetName(button, "Group");
-        button.Click += (_, _) => Menus.Open(button, GroupMenu(names));
+        button.Click += (_, _) => Menus.Toggle(button, GroupMenu(names));
         return button;
     }
 
