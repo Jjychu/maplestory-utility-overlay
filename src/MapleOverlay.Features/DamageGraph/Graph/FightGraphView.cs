@@ -39,6 +39,8 @@ internal sealed partial class FightGraphView : FrameworkElement
     /// </summary>
     private readonly DrawingVisual _chart = new() { CacheMode = new BitmapCache(1) { SnapsToDevicePixels = true } };
 
+    private static readonly Brush VideoEdge = Frozen(new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)));
+
     private static readonly TimeSpan PointerEvery = TimeSpan.FromMilliseconds(25);
 
     private DispatcherTimer? _pointerTimer;
@@ -48,6 +50,7 @@ internal sealed partial class FightGraphView : FrameworkElement
     private FightGraph? _graph;
     private GraphOptions _options = new();
     private string? _highlighted;
+    private double? _overVideo;
     private IReadOnlyList<Span>? _parts;
     private double _from;
     private double _shown = MinShown;
@@ -67,6 +70,26 @@ internal sealed partial class FightGraphView : FrameworkElement
         Focusable = false;
     }
 
+    /// <summary>It was drawn, so its places may have changed.</summary>
+    public event Action? Drawn;
+
+    /// <summary>
+    /// How solid the chart is over the video behind it, from 0 to 1; null without one. Lines, fill, shading and grid follow
+    /// it; the numbers, the names of the bursts and the rows don't.
+    /// </summary>
+    public double? OverVideo
+    {
+        get => _overVideo;
+        set
+        {
+            if (_overVideo != value)
+            {
+                _overVideo = value;
+                InvalidateVisual();
+            }
+        }
+    }
+
     /// <summary>The part shown was changed with the mouse.</summary>
     public event Action? Moved;
 
@@ -78,6 +101,9 @@ internal sealed partial class FightGraphView : FrameworkElement
 
     /// <summary>The room this graph's own numbers need left of the chart.</summary>
     public double OwnLeft => _ownLeft;
+
+    /// <summary>Whose fight it is, by id; empty for none. Skills have the colours they were given on that character.</summary>
+    public string Character { get; set; } = "";
 
     /// <summary>The seconds of the fight, of the phases that aren't left out.</summary>
     public double OwnLength => Math.Max(1, _graph?.Shown.Sum(s => s.Seconds) ?? 1);
@@ -143,7 +169,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             (_pointed, _pointedInOther, _playing) = (null, null, null);
             (_from, _shown) = (0, Length);
         }
-        var colors = GraphColors.For(options, Ink);
+        var colors = GraphColors.For(options, Ink, Character, _graph?.OriginSkill);
         _ownLeft = Math.Ceiling(Math.Max(MinLeft, ScaleGroups(graph).SelectMany(g => ScaleTexts(g, colors)).Max(t => (double?)t.Width + 12) ?? 0));
         InvalidateMeasure();
         LayAgain();
@@ -295,6 +321,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
         DrawMarks();
         DrawPointer();
+        Drawn?.Invoke();
     }
 
     private void DrawChart(DrawingContext dc)
@@ -306,7 +333,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
         _frame = Lay();
         _options.FindSharedLines(_rows.All);
-        var colors = GraphColors.For(_options, Ink);
+        var colors = GraphColors.For(_options, Ink, Character, _graph?.OriginSkill);
         var muted = Resource("Theme.Muted", Brushes.Gray);
         var grid = new Pen(Resource("Theme.Line", Brushes.DimGray), 1);
         var (damage, total, hp) = (DamageScale(graph), TotalScale(graph), HpScale(graph));
@@ -316,12 +343,15 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             Grid(dc, group, grid, colors);
         }
-        dc.DrawLine(grid, new Point(DamagePlot.Left, DamagePlot.Bottom + 0.5), new Point(DamagePlot.Right, DamagePlot.Bottom + 0.5));
         TimeScale(dc, muted);
+        dc.PushOpacity(Solid);
+        dc.DrawLine(grid, new Point(DamagePlot.Left, DamagePlot.Bottom + 0.5), new Point(DamagePlot.Right, DamagePlot.Bottom + 0.5));
         Gaps(dc, graph, muted);
         Phases(dc, graph, muted);
+        dc.Pop();
         BacksOfRowsOver(dc);
 
+        dc.PushOpacity(Solid);
         dc.PushClip(new RectangleGeometry(Rect.Inflate(DamagePlot, 0, 2)));
         if (ShowsTotal)
         {
@@ -365,6 +395,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             }
             dc.Pop();
         }
+        dc.Pop();
         if (graph.Total.IsEmpty && (ShowsDamage || ShowsTotal))
         {
             var none = Text("No damage was read in this fight. Was Battle Analysis open and running?", 13, muted);
@@ -377,6 +408,14 @@ internal sealed partial class FightGraphView : FrameworkElement
             Row(dc, graph, row, colors, grid, muted);
         }
     }
+
+    private static SolidColorBrush Frozen(SolidColorBrush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
+
+    private double Solid => _overVideo ?? 1;
 
     /// <summary>A scale over the height of a plot.</summary>
     /// <param name="Parts">How many parts the grid lines divide it into: the same for all scales of a plot.</param>
@@ -496,7 +535,9 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             if (Visible(time) is { } x)
             {
+                dc.PushOpacity(Solid);
                 dc.DrawRectangle(fill, null, new Rect(x.From, Top, x.Seconds, _frame.TimeTop - Top));
+                dc.Pop();
             }
         }
         foreach (var bar in graph.Bars.Where(b => _options.IsShown(GraphKeys.Buff(b.Id))))
@@ -506,17 +547,19 @@ internal sealed partial class FightGraphView : FrameworkElement
                 Shade(time, colors.Drawn(GraphKeys.Buff(bar.Id)));
             }
         }
-        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => _options.IsShown(GraphKeys.Of(b.First.Kind)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
+        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => _options.IsShown(graph.KeyOf(b.First.Kind, b.First.Time)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
         for (var i = 0; i < bursts.Count; i++)
         {
             var (burst, row) = bursts[i];
-            Shade(burst.Time, colors.Drawn(GraphKeys.Of(burst.Kind)));
+            Shade(burst.Time, colors.Drawn(graph.KeyOf(burst.Kind, burst.Time)));
             if (Visible(burst.Time) is { } x)
             {
-                dc.DrawRectangle(colors.Brush(GraphKeys.Of(burst.Kind)), null, new Rect(x.From, Top - 3, x.Seconds, 3));
+                dc.DrawRectangle(colors.Brush(graph.KeyOf(burst.Kind, burst.Time)), null, new Rect(x.From, Top - 3, x.Seconds, 3));
                 if (graph.UnseenEnds.Contains(burst.Time))
                 {
-                    UnseenEnd(dc, x, burst.Time.To, colors.Brush(GraphKeys.Of(burst.Kind)));
+                    dc.PushOpacity(Solid);
+                    UnseenEnd(dc, x, burst.Time.To, colors.Brush(graph.KeyOf(burst.Kind, burst.Time)));
+                    dc.Pop();
                 }
                 var end = i + 1 < bursts.Count ? Math.Min(Left + PlotWidth, XOf(bursts[i + 1].First.Time.From) - 6) : Left + PlotWidth;
                 BurstLabel(dc, burst, row, x, end);
@@ -596,7 +639,9 @@ internal sealed partial class FightGraphView : FrameworkElement
             var y = Math.Round(plot.Bottom - (plot.Height * i / scales[0].Parts)) + 0.5;
             if (i == 0 || _options.Grid != GridLines.None)
             {
+                dc.PushOpacity(Solid);
                 dc.DrawLine(grid, new Point(plot.Left, y), new Point(plot.Right, y));
+                dc.Pop();
             }
             dc.DrawText(texts[i], new Point(Left - 8 - texts[i].Width, y - (texts[i].Height / 2)));
         }
@@ -738,7 +783,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         dc.DrawGeometry(fill, null, area);
     }
 
-    private static void Line(DrawingContext dc, Pen pen, Brush dot, IEnumerable<Point> points)
+    private void Line(DrawingContext dc, Pen pen, Brush dot, IEnumerable<Point> points)
     {
         var list = points.ToList();
         if (list.Count == 1)
@@ -753,6 +798,11 @@ internal sealed partial class FightGraphView : FrameworkElement
             to.PolyLineTo(list.GetRange(1, list.Count - 1), true, true);
         }
         line.Freeze();
+        if (_overVideo is not null)
+        {
+            // A dark edge: a line has to stand out from any picture.
+            dc.DrawGeometry(null, new Pen(VideoEdge, pen.Thickness + 2) { LineJoin = PenLineJoin.Round }, line);
+        }
         dc.DrawGeometry(null, pen, line);
     }
 
@@ -840,7 +890,7 @@ internal sealed partial class FightGraphView : FrameworkElement
 
         const double Height = 19;
         _options.FindSharedLines(_rows.All);
-        var colors = GraphColors.For(_options, Ink);
+        var colors = GraphColors.For(_options, Ink, Character, _graph?.OriginSkill);
         var texts = lines.Select((l, i) => Text(l.Text, 12, Ink, i == 0 ? FontWeights.SemiBold : FontWeights.Normal)).ToList();
         var size = new Size(texts.Select((t, i) => t.Width + (lines[i].Id is null ? 0 : 28)).Max() + 18, (lines.Count * Height) + 12);
         var x = pointed.X + 14 + size.Width > ActualWidth ? pointed.X - 14 - size.Width : pointed.X + 14;

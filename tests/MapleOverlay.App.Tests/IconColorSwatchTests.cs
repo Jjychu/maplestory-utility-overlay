@@ -52,7 +52,7 @@ public class IconColorSwatchTests
     {
         var color = IconColor.Of(FakeTemplateImages.Solid(4, 4, b, g, r))!.Value;
 
-        var (h, saturation, value) = ColorPicker.ToHsv(color.R, color.G, color.B);
+        var (h, saturation, value) = Hsv.ToHsv(color.R, color.G, color.B);
         Assert.Equal(hue, h, 0.5);
         Assert.True(saturation >= 0.69);
         Assert.Equal(1, value);
@@ -64,7 +64,7 @@ public class IconColorSwatchTests
         // Mostly orange, some cyan, and more white and black than either.
         var color = IconColor.Of(Pixels((255, 140, 0, 3), (0, 255, 255, 2), (255, 255, 255, 6), (0, 0, 0, 6)))!.Value;
 
-        Assert.InRange(ColorPicker.ToHsv(color.R, color.G, color.B).Hue, 30, 36);
+        Assert.InRange(Hsv.ToHsv(color.R, color.G, color.B).Hue, 30, 36);
     }
 
     [Fact]

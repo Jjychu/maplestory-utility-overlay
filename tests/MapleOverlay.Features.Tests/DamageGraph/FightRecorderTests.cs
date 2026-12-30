@@ -67,6 +67,33 @@ public class FightRecorderTests
         Assert.Equal([(0.5, 300), (2, 1000)], Damage(Assert.Single(_saved)));
     }
 
+    [Theory]
+    [InlineData(null, 500)] // what an analysis started 5 s before did belongs to the fight
+    [InlineData(100.0, 0)] // unless only what is after this moment counts
+    public void Nothing_from_before_the_limit_counts(double? limit, long before)
+    {
+        foreach (var boss in new[] { true, false })
+        {
+            _saved.Clear();
+            var recorder = new FightRecorder(_clock, _saved.Add, notBefore: limit is { } from ? S(from) : null);
+            if (boss)
+            {
+                recorder.On(new BossFightStarted(S(100.5)));
+            }
+            for (var t = 0; t <= 20; t++)
+            {
+                recorder.On(new BattleAnalysisRead(500 + (100 * t), S(5 + t), S(101 + t)));
+            }
+            recorder.Stop();
+
+            var fight = Assert.Single(_saved);
+            Assert.Equal(boss ? FightKind.Boss : FightKind.Run, fight.Kind);
+            Assert.Equal(before, fight.Damage[0].Damage);
+            Assert.Equal(before + 2000, fight.Damage[^1].Damage);
+            Assert.Equal(boss ? 20.5 : limit is null ? 25 : 20, fight.Seconds);
+        }
+    }
+
     [Fact]
     public void With_no_total_before_the_fight_damage_counts_from_its_first_reading()
     {

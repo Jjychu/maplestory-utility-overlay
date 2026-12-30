@@ -34,7 +34,22 @@ internal static class StatsText
         _ => null,
     };
 
-    public static string Rate(double? perSecond) => perSecond is { } r ? GraphText.Rate(r) : Unknown;
+    /// <param name="of">All of it, of which this is the start: "14 of 33 s", "38 s of 1:01", or "all 11 s" where that is the same.</param>
+    public static string Lasted(double seconds, double of)
+    {
+        var (part, whole) = (Lasted(seconds), Lasted(of));
+        return part == whole ? "all " + whole
+            : part.EndsWith('s') && whole.EndsWith('s') ? $"{part[..^2]} of {whole}" : $"{part} of {whole}";
+    }
+
+    /// <summary>A number of seconds the player set: "14", "14.5".</summary>
+    public static string Number(double seconds) => seconds.ToString("0.#", Inv);
+
+    /// <summary>"32 s", from a minute on "1:42".</summary>
+    public static string Lasted(double seconds) => Math.Round(seconds) >= 60 ? GraphText.Time(seconds) : GraphText.Seconds(seconds);
+
+    /// <summary>How long a skill waited: "2.2 s".</summary>
+    public static string Wait(double? seconds) => seconds is { } s ? string.Create(Inv, $"{s:0.0} s") : Unknown;
 
     /// <summary>What the numbers are of if a good part of the damage wasn't read; else null.</summary>
     /// <param name="of">"fight", "section" or "selection".</param>

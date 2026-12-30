@@ -20,10 +20,13 @@ namespace MapleOverlay.App.FightVideos;
 /// </summary>
 internal sealed class ReadVideoWindow : Window
 {
+    private const string SomethingWrong = "Something went wrong. The reason is in log.txt in the settings folder.";
+
     private readonly Func<string, FightVideoJob> _jobFor;
     private readonly Func<string, FightVideoSetup> _setupOf;
     private readonly Func<IReadOnlyList<SavedFight>, Task> _keep;
     private readonly TextBlock _file = new() { Text = "No video picked", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly SectionPicker _section = new() { Width = 560 };
     private readonly StackPanel _choices = new();
     private readonly RadioButton _damage = Choice("Damage and boss HP only", isOn: true);
     private readonly RadioButton _slots = Choice("Also the burst, mini burst and origin");
@@ -49,7 +52,7 @@ internal sealed class ReadVideoWindow : Window
     {
         (_jobFor, _setupOf, _keep) = (jobFor, setupOf, keep);
         Title = "Read a video";
-        Width = 500;
+        Width = 950;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -65,7 +68,7 @@ internal sealed class ReadVideoWindow : Window
         {
             if (PickVideo() is { } path)
             {
-                Use(path);
+                _ = UseAsync(path);
             }
         };
         foreach (var pick in _picks)
@@ -91,30 +94,37 @@ internal sealed class ReadVideoWindow : Window
                 Close();
             }
         };
-        Closed += (_, _) => _working?.Cancel();
+        Closed += (_, _) =>
+        {
+            _working?.Cancel();
+            _section.Close();
+        };
 
         _status.SetResourceReference(StyleProperty, "Muted");
         _progress.SetResourceReference(ForegroundProperty, "Theme.Accent");
         _progress.SetResourceReference(BackgroundProperty, "Theme.Control");
         DockPanel.SetDock(_browse, Dock.Right);
+        var heading = new TextBlock { Text = "What to Look For", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 2) };
         _slotRow.Margin = new Thickness(24, 2, 0, 8);
         _characters.Margin = new Thickness(24, 2, 0, 0);
         foreach (var child in new UIElement[]
         {
-            _damage, _slots, Note("Click each one and pick its slot from a picture of the video. Leave out what you don't have."), _slotRow,
+            heading, _damage, _slots, Note("Click each one and pick its slot from a picture of the video. Leave out what you don't have."), _slotRow,
             _character, Note("Its watched skills, buffs and binds, with the quickslots where they are in the app now."), _characters,
         })
         {
             _choices.Children.Add(child);
         }
-        _choices.Margin = new Thickness(0, 14, 0, 0);
+        _choices.Margin = new Thickness(22, 0, 0, 0);
+        DockPanel.SetDock(_section, Dock.Left);
         Content = new StackPanel
         {
             Margin = new Thickness(18),
             Children =
             {
                 new DockPanel { Children = { _browse, _file } },
-                _choices, _progress, _status, AppDialog.Buttons(Cancel, Start),
+                new DockPanel { Margin = new Thickness(0, 14, 0, 0), Children = { _section, _choices } },
+                _progress, _status, AppDialog.Buttons(Cancel, Start),
             },
         };
         _status.Text = "The video has to show the whole game at its own size, with the Battle Analysis panel open. The better its quality, the fewer gaps.";
@@ -126,6 +136,8 @@ internal sealed class ReadVideoWindow : Window
     internal Button Cancel { get; }
 
     internal string Status => _status.Text;
+
+    internal SectionPicker Section => _section;
 
     internal RadioButton SlotsChoice => _slots;
 
@@ -148,10 +160,13 @@ internal sealed class ReadVideoWindow : Window
         return picker.Picked.Count > 0 ? picker.Picked[0] : null;
     };
 
-    /// <summary>Takes a file; what was picked in another one no longer holds.</summary>
-    internal void Use(string path)
+    /// <summary>
+    /// Takes a file; what was picked in another one no longer holds. It can be read at once, and whole; a section can be
+    /// chosen when the task is done, which is once the video's length is known.
+    /// </summary>
+    internal async Task UseAsync(string path)
     {
-        _job = _jobFor(path);
+        var job = _job = _jobFor(path);
         _seen = null;
         foreach (var pick in _picks)
         {
@@ -160,7 +175,31 @@ internal sealed class ReadVideoWindow : Window
         _file.Text = Path.GetFileName(path);
         _file.ToolTip = path;
         _status.Text = "";
+        _section.Open(path);
         Refresh();
+        string? wrong = null;
+        try
+        {
+            var length = await job.LengthAsync();
+            if (_job == job)
+            {
+                _section.Length = length;
+            }
+        }
+        catch (VideoException ex)
+        {
+            Trace.TraceWarning($"Couldn't open a video: {ex}");
+            wrong = ex.Message;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Trace.TraceError($"Opening a video failed: {ex}");
+            wrong = SomethingWrong;
+        }
+        if (wrong is not null && _job == job && _working is null)
+        {
+            _status.Text = wrong;
+        }
     }
 
     internal async Task PickSlotAsync(Slot pick)
@@ -170,13 +209,13 @@ internal sealed class ReadVideoWindow : Window
         {
             return;
         }
-        if (_seen is null && !await WorkAsync("Looking for the quickslots...", async cancel => _seen = await job.SlotsAsync(cancel)))
+        if (_seen is null && !await WorkAsync("Looking for the quickslots...", async cancel => _seen = await job.SlotsAsync(_section.Section, cancel)))
         {
             return;
         }
         if (_seen is not { } slots)
         {
-            _status.Text = "The quickslots weren't found in this video. They have to be in sight for most of it, at the game's own size.";
+            _status.Text = "The quickslots weren't found in this video. They have to be in sight for most of the section that is read, at the game's own size.";
             return;
         }
         var taken = _picks.Where(p => p != pick).Select(p => p.Picked?.Slot).OfType<QuickslotSlot>().ToHashSet();
@@ -207,7 +246,7 @@ internal sealed class ReadVideoWindow : Window
                     _status.Text = TimeLeft(share, Stopwatch.GetElapsedTime(began));
                 }
             });
-            result = await job.ReadAsync(Setup(), _seen?.Layout, progress, cancel);
+            result = await job.ReadAsync(_section.Section, Setup(), _seen?.Layout, progress, cancel);
             if (result.Fights.Count > 0)
             {
                 await _keep(result.Fights);
@@ -222,9 +261,25 @@ internal sealed class ReadVideoWindow : Window
             { Fights.Count: 0, SawBossBar: false, SawDamage: false } =>
                 "No fight found: neither a boss's HP bar nor the Battle Analysis panel could be read. The video has to show the whole game at its own size, "
                 + "with nothing around it, and in good quality.",
-            { Fights.Count: 0 } => "No fight long enough to save was found.",
+            { Fights.Count: 0 } => $"No fight long enough to save was found{(_section.Section == VideoSection.Whole ? "" : " in this section")}.",
             { SawDamage: false } => $"{Count(result)} saved, but without damage: the Battle Analysis panel couldn't be read. It has to be open, and the video in good quality.",
             _ => $"{Count(result)} saved.",
+        } + Cut(result);
+    }
+
+    /// <summary>What to say about fights the section cuts; empty if it cuts none.</summary>
+    internal static string Cut(FightVideoResult result)
+    {
+        var only = result.Fights.Count == 1;
+        var (first, last) = only ? ("It", "It") : ("The first", "The last");
+        const string Start = "was already going at the section's start", End = "was still going at its end";
+        return result switch
+        {
+            { CutAtStart: true, CutAtEnd: true } when only => $" It {Start} and {End}: only the part in between is saved.",
+            { CutAtStart: true, CutAtEnd: true } => $" {first} {Start}, and the last {End}: only their parts inside the section are saved.",
+            { CutAtStart: true } => $" {first} {Start}: only the part after that is saved.",
+            { CutAtEnd: true } => $" {last} was still going at the section's end: only the part up to there is saved.",
+            _ => "",
         };
     }
 
@@ -250,6 +305,7 @@ internal sealed class ReadVideoWindow : Window
     private async Task<bool> WorkAsync(string doing, Func<CancellationToken, Task> work)
     {
         using var working = _working = new CancellationTokenSource();
+        _section.Pause();
         _status.Text = doing;
         (_progress.IsIndeterminate, _progress.Value, _progress.Visibility) = (true, 0, Visibility.Visible);
         Refresh();
@@ -270,7 +326,7 @@ internal sealed class ReadVideoWindow : Window
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             Trace.TraceError($"Reading a video failed: {ex}");
-            _status.Text = "Something went wrong. The reason is in log.txt in the settings folder.";
+            _status.Text = SomethingWrong;
         }
         finally
         {
@@ -284,7 +340,7 @@ internal sealed class ReadVideoWindow : Window
     private void Refresh()
     {
         var idle = _working is null;
-        _browse.IsEnabled = _choices.IsEnabled = idle;
+        _browse.IsEnabled = _choices.IsEnabled = _section.IsEnabled = idle;
         foreach (var pick in _picks)
         {
             pick.Button.IsEnabled = _job is not null;

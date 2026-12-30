@@ -145,6 +145,30 @@ internal static class StatsParts
         button.Content = path;
     }
 
+    public static CheckBox Switch(string label)
+    {
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center };
+        box.SetResourceReference(FrameworkElement.StyleProperty, "Switch");
+        AutomationProperties.SetName(box, label);
+        return box;
+    }
+
+    /// <summary>A switch with its words after it, which switch it too.</summary>
+    public static DockPanel Switched(CheckBox box, TextBlock says)
+    {
+        box.Margin = new Thickness(-8, 0, 8, 0); // its picture leaves room for words before it
+        var line = new DockPanel { Background = Brushes.Transparent, Children = { box, says } };
+        says.MouseLeftButtonUp += (_, _) =>
+        {
+            if (box.IsEnabled)
+            {
+                box.IsChecked = box.IsChecked != true;
+                box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }
+        };
+        return line;
+    }
+
     /// <summary>Shows a button that switches something as on or off.</summary>
     public static void Press(Button button, bool on)
     {

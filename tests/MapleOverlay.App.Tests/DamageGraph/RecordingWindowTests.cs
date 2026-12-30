@@ -22,7 +22,7 @@ public class RecordingWindowTests
     [InlineData(500, 200, 600.0, 600)]
     [InlineData(500, 200, null, 700)]
     public void A_moment_of_the_fight_is_found_in_the_video(double fight, double start, double? length, double video) =>
-        Assert.Equal(video, RecordingWindow.ToVideo(fight, start, length));
+        Assert.Equal(video, RecordingPlayer.ToVideo(fight, start, length));
 
     [Theory]
     [InlineData(72, 30.0, 42.0)]
@@ -33,7 +33,7 @@ public class RecordingWindowTests
     [InlineData(5, -10.0, 15.0)]
     [InlineData(50, null, null)]
     public void A_second_of_the_video_is_a_moment_of_the_fight_only_inside_it(double video, double? start, double? fight) =>
-        Assert.Equal(fight, RecordingWindow.ToFight(video, start, 100));
+        Assert.Equal(fight, RecordingPlayer.ToFight(video, start, 100));
 
     [Fact]
     public void The_fights_part_of_the_video_stays_in_it_and_the_time_says_both()
@@ -41,10 +41,10 @@ public class RecordingWindowTests
         Assert.Equal((30, 100, 470), RecordingWindow.Parts(30, 100, 600));
         Assert.Equal((0, 90, 510), RecordingWindow.Parts(-10, 100, 600));
         Assert.Equal((550, 50, 0), RecordingWindow.Parts(550, 100, 600));
-        Assert.Equal("0:42 of the fight, 3:17 in the video", RecordingWindow.Written(197.6, 155, 300));
-        Assert.Equal("Before the fight, 0:10 in the video", RecordingWindow.Written(10, 155, 300));
-        Assert.Equal("After the fight, 9:00 in the video", RecordingWindow.Written(540, 155, 300));
-        Assert.Equal("3:17 in the video", RecordingWindow.Written(197, null, 300));
+        Assert.Equal("0:42 of the fight, 3:17 in the video", RecordingPlayer.Written(197.6, 155, 300));
+        Assert.Equal("Before the fight, 0:10 in the video", RecordingPlayer.Written(10, 155, 300));
+        Assert.Equal("After the fight, 9:00 in the video", RecordingPlayer.Written(540, 155, 300));
+        Assert.Equal("3:17 in the video", RecordingPlayer.Written(197, null, 300));
     }
 
     [Fact]
@@ -52,17 +52,17 @@ public class RecordingWindowTests
     {
         var window = Window();
         double? shown = 1;
-        window.At += at => shown = at;
+        window.Player.At += at => shown = at;
         const string path = @"Q:\Videos\2026-03-10 14-35-10.mp4";
 
-        window.Open(path, 30, 100, "Invented boss");
+        window.Player.Open(path, 30, 100, "Invented boss");
         Render(window, "74-recording-missing");
 
-        Assert.Equal((path, "Recording: Invented boss", (double?)null), (window.Path, window.Title, shown));
+        Assert.Equal((path, "Recording: Invented boss", (double?)null), (window.Player.Path, window.Title, shown));
         Assert.Contains(All<TextBlock>(window), t => t.Text.StartsWith("The video file wasn't found", StringComparison.Ordinal));
         Assert.Equal(Visibility.Collapsed, Button(window, "Open in your video player").Visibility);
         Assert.False(Button(window, "The fight starts here").IsEnabled);
-        Assert.False(window.Pressed(Key.Space));
+        Assert.False(window.Player.Pressed(Key.Space));
         window.Close();
     });
 
@@ -73,9 +73,9 @@ public class RecordingWindowTests
         foreach (var (name, offered) in new[] { ("fight.MKV", true), ("fight.exe", false) })
         {
             var window = Window();
-            window.Open(folder.File(name), null, 100, "Invented boss");
+            window.Player.Open(folder.File(name), null, 100, "Invented boss");
 
-            window.Failed();
+            window.Player.Failed();
             Arrange(window);
 
             Assert.Contains(All<TextBlock>(window), t => t.Text.StartsWith("Windows can't play", StringComparison.Ordinal));
@@ -90,28 +90,28 @@ public class RecordingWindowTests
         using var folder = new TempFolder();
         var window = Window();
         var shown = new List<double?>();
-        window.At += shown.Add;
+        window.Player.At += shown.Add;
 
-        window.GoTo(5);
-        window.Open(folder.File("fight.mp4"), 30, 100, "Invented boss");
-        window.GoTo(42);
+        window.Player.GoTo(5);
+        window.Player.Open(folder.File("fight.mp4"), 30, 100, "Invented boss");
+        window.Player.GoTo(42);
         Assert.Empty(shown);
-        window.Opened(600);
+        window.Player.Opened(600);
 
-        Assert.Equal((72, 42), (window.VideoSeconds, shown[^1]));
-        window.GoTo(10);
-        Assert.Equal((40, 10), (window.VideoSeconds, shown[^1]));
-        Assert.True(window.Pressed(Key.Right));
-        Assert.Equal((45, 15), (window.VideoSeconds, shown[^1]));
+        Assert.Equal((72, 42), (window.Player.VideoSeconds, shown[^1]));
+        window.Player.GoTo(10);
+        Assert.Equal((40, 10), (window.Player.VideoSeconds, shown[^1]));
+        Assert.True(window.Player.Pressed(Key.Right));
+        Assert.Equal((45, 15), (window.Player.VideoSeconds, shown[^1]));
         Click(Button(window, "−5 s"));
-        Assert.Equal((40, 10), (window.VideoSeconds, shown[^1]));
+        Assert.Equal((40, 10), (window.Player.VideoSeconds, shown[^1]));
         All<Slider>(window).Single(s => Name(s) == "Position in the video").Value = 5;
-        Assert.Equal((5, (double?)null), (window.VideoSeconds, shown[^1]));
+        Assert.Equal((5, (double?)null), (window.Player.VideoSeconds, shown[^1]));
 
-        window.Open(folder.File("other.mp4"), 30, 100, "Another");
-        window.Opened(600);
-        Assert.Equal((30, 0), (window.VideoSeconds, shown[^1])); // a video opens at the fight's start
-        window.Close();
+        window.Player.Open(folder.File("other.mp4"), 30, 100, "Another");
+        window.Player.Opened(600);
+        Assert.Equal((30, 0), (window.Player.VideoSeconds, shown[^1])); // a video opens at the fight's start
+        window.Player.Close();
         Assert.Null(shown[^1]);
     });
 
@@ -122,22 +122,22 @@ public class RecordingWindowTests
         var window = Window();
         var shown = new List<double?>();
         var starts = new List<double>();
-        window.At += shown.Add;
-        window.StartSet += starts.Add;
-        window.Open(folder.File("fight.mp4"), null, 100, "Invented boss");
-        window.Opened(600);
+        window.Player.At += shown.Add;
+        window.Player.StartSet += starts.Add;
+        window.Player.Open(folder.File("fight.mp4"), null, 100, "Invented boss");
+        window.Player.Opened(600);
         var hint = All<TextBlock>(window).Single(t => t.Text.StartsWith("Where the fight starts", StringComparison.Ordinal));
-        Assert.Equal((0, (double?)null, Visibility.Visible), (window.VideoSeconds, shown[^1], hint.Visibility));
-        window.GoTo(50); // nowhere to go to yet
-        Assert.Equal(0, window.VideoSeconds);
+        Assert.Equal((0, (double?)null, Visibility.Visible), (window.Player.VideoSeconds, shown[^1], hint.Visibility));
+        window.Player.GoTo(50); // nowhere to go to yet
+        Assert.Equal(0, window.Player.VideoSeconds);
         All<Slider>(window).Single(s => Name(s) == "Position in the video").Value = 155;
 
         Click(Button(window, "The fight starts here"));
 
         Assert.Equal([155], starts);
         Assert.Equal((0, Visibility.Collapsed), (shown[^1], hint.Visibility));
-        window.GoTo(42);
-        Assert.Equal((197, 42), (window.VideoSeconds, shown[^1]));
+        window.Player.GoTo(42);
+        Assert.Equal((197, 42), (window.Player.VideoSeconds, shown[^1]));
         Render(window, "73-recording");
         window.Close();
     });
@@ -147,8 +147,8 @@ public class RecordingWindowTests
     {
         using var folder = new TempFolder();
         var window = Window();
-        window.Open(folder.File("fight.mp4"), null, 3000, "Invented boss");
-        window.Opened(36000);
+        window.Player.Open(folder.File("fight.mp4"), null, 3000, "Invented boss");
+        window.Player.Opened(36000);
         var size = new Size(window.MinWidth - 16, window.MinHeight - 39);
 
         Render(window, "75-recording-smallest", size);
@@ -167,7 +167,7 @@ public class RecordingWindowTests
 
     private static RecordingWindow Window()
     {
-        var window = new RecordingWindow();
+        var window = new RecordingWindow(new RecordingPlayer());
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         return window;

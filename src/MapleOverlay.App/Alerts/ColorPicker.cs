@@ -99,7 +99,7 @@ internal sealed class ColorPicker : StackPanel
         var rainbow = new LinearGradientBrush { EndPoint = new Point(1, 0) };
         for (var i = 0; i <= 6; i++)
         {
-            var (r, g, b) = FromHsv(i * 60 % 360, 1, 1);
+            var (r, g, b) = Hsv.FromHsv(i * 60 % 360, 1, 1);
             rainbow.GradientStops.Add(new GradientStop(Color.FromRgb(r, g, b), i / 6.0));
         }
         _bar.Children.Add(new Border { Width = Square, Height = BarHeight, CornerRadius = new CornerRadius(4), Background = rainbow });
@@ -147,7 +147,7 @@ internal sealed class ColorPicker : StackPanel
     /// <summary>Shows <paramref name="color"/> without raising <see cref="Picked"/>.</summary>
     public void Show(AlertColor color)
     {
-        var (hue, saturation, value) = ToHsv(color.R, color.G, color.B);
+        var (hue, saturation, value) = Hsv.ToHsv(color.R, color.G, color.B);
         // A grey has no hue and black no saturation: keep what the player had.
         if (saturation > 0)
         {
@@ -171,7 +171,7 @@ internal sealed class ColorPicker : StackPanel
     /// <summary>Shows the colour under the mouse in the picker only.</summary>
     private void Preview()
     {
-        var (r, g, b) = FromHsv(_hue, _saturation, _value);
+        var (r, g, b) = Hsv.FromHsv(_hue, _saturation, _value);
         Update($"#{r:X2}{g:X2}{b:X2}");
     }
 
@@ -181,7 +181,7 @@ internal sealed class ColorPicker : StackPanel
         _hex.Text = hex;
         AlertColor.TryParse(hex, out var chosenColor);
         _preview.Background = new SolidColorBrush(Color.FromRgb(chosenColor.R, chosenColor.G, chosenColor.B));
-        var (r, g, b) = FromHsv(_hue, 1, 1);
+        var (r, g, b) = Hsv.FromHsv(_hue, 1, 1);
         _hueLayer.Fill = new SolidColorBrush(Color.FromRgb(r, g, b));
         Canvas.SetLeft(_marker, _saturation * Square - _marker.Width / 2);
         Canvas.SetTop(_marker, Math.Clamp((1 - _value) / (1 - MinValue), 0, 1) * Square - _marker.Height / 2);
@@ -299,26 +299,4 @@ internal sealed class ColorPicker : StackPanel
         IsHitTestVisible = false,
         Child = new Border { CornerRadius = new CornerRadius(radius - 1), BorderThickness = new Thickness(2), BorderBrush = Brushes.White },
     };
-
-    internal static (byte R, byte G, byte B) FromHsv(double hue, double saturation, double value)
-    {
-        double Channel(double n)
-        {
-            var k = (n + hue / 60) % 6;
-            return value - value * saturation * Math.Max(0, Math.Min(k, Math.Min(4 - k, 1)));
-        }
-        return ((byte)Math.Round(Channel(5) * 255), (byte)Math.Round(Channel(3) * 255), (byte)Math.Round(Channel(1) * 255));
-    }
-
-    internal static (double Hue, double Saturation, double Value) ToHsv(byte red, byte green, byte blue)
-    {
-        double r = red / 255.0, g = green / 255.0, b = blue / 255.0;
-        var max = Math.Max(r, Math.Max(g, b));
-        var span = max - Math.Min(r, Math.Min(g, b));
-        var hue = span == 0 ? 0
-            : max == r ? 60 * (((g - b) / span + 6) % 6)
-            : max == g ? 60 * ((b - r) / span + 2)
-            : 60 * ((r - g) / span + 4);
-        return (hue, max == 0 ? 0 : span / max, max);
-    }
 }

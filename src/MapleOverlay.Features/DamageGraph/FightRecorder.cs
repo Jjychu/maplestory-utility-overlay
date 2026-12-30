@@ -28,10 +28,14 @@ namespace MapleOverlay.Features.DamageGraph;
 /// False where Battle Analysis moving on doesn't begin a recording: no runs, and no boss fight that
 /// <paramref name="recordsBosses"/> leaves out. Null: it does.
 /// </param>
+/// <param name="notBefore">
+/// Nothing done before this counts, also not in an analysis that was started shortly before: only a section of a video is
+/// read, and this is its start. Null: no such limit.
+/// </param>
 public sealed class FightRecorder(
     IClock clock, Action<SavedFight> finished, Func<string, bool>? countsUse = null, Func<string, string?>? nameOf = null,
     Func<string, bool>? countsBuff = null, Func<TimeSpan>? shortest = null, Action<FightKind>? started = null, Func<bool>? recordsBosses = null, Func<bool>? recordsAnalysis = null,
-    Action? tooShort = null)
+    Action? tooShort = null, TimeSpan? notBefore = null)
 {
     /// <summary>A boss fight with no reading of either kind for this long is over: the game was closed.</summary>
     public static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(5);
@@ -157,7 +161,7 @@ public sealed class FightRecorder(
         {
             FinishRun();
             // An older total says nothing of when the damage since was done.
-            _fight = new Recording(FightKind.Run, now, _last is { } last && now - last.Timestamp <= JustBefore ? last.TotalDamage : null);
+            _fight = new Recording(FightKind.Run, now, _last is { } last && now - last.Timestamp <= JustBefore ? last.TotalDamage : null, CountsFrom(now));
             (_byHand, _awaitsAnalysis) = (true, false);
         }
         return true;
@@ -235,7 +239,7 @@ public sealed class FightRecorder(
             return;
         }
         _leadIn = run;
-        _fight = new Recording(FightKind.Boss, evt.Timestamp, _last?.TotalDamage);
+        _fight = new Recording(FightKind.Boss, evt.Timestamp, _last?.TotalDamage, CountsFrom(evt.Timestamp));
         AddRecentMarks(_fight);
         started?.Invoke(FightKind.Boss);
     }
@@ -328,7 +332,8 @@ public sealed class FightRecorder(
             {
                 _awaitsAnalysis = false;
                 var first = moved && !reset && evt.Timestamp - last!.Timestamp <= JustBefore ? last : evt;
-                _fight = new Recording(FightKind.Boss, StartFor(first) ?? first.Timestamp, null);
+                var start = StartFor(first) ?? first.Timestamp;
+                _fight = new Recording(FightKind.Boss, start, null, CountsFrom(start));
                 AddRecentMarks(_fight);
                 if (!ReferenceEquals(first, evt))
                 {
@@ -360,7 +365,8 @@ public sealed class FightRecorder(
         {
             var from = evt.Timestamp - last.Timestamp <= JustBefore ? last : evt;
             var began = StartFor(from);
-            _fight = new Recording(FightKind.Run, began ?? from.Timestamp, began is null ? from.TotalDamage : 0);
+            var start = began ?? from.Timestamp;
+            _fight = new Recording(FightKind.Run, start, began is null ? from.TotalDamage : 0, CountsFrom(start));
             _fight.Add(from, reset: false);
             AddRecentMarks(_fight);
             started?.Invoke(FightKind.Run);
@@ -385,8 +391,11 @@ public sealed class FightRecorder(
     // When the analysis was started, by its own timer, if it was already going when it was first read a moment ago.
     private TimeSpan? StartFor(BattleAnalysisRead from) =>
         _firstRead is { } first && from.Duration == first.Duration && from.Timestamp - first.Timestamp <= SameSecond
-        && from.Duration > TimeSpan.Zero && from.Duration <= LeadIn
+        && from.Duration > TimeSpan.Zero && from.Duration <= LeadIn && !(StartOf(from) < notBefore)
             ? StartOf(from) : null;
+
+    // All damage of an analysis started from here on belongs to a fight that starts at this moment.
+    private TimeSpan CountsFrom(TimeSpan start) => notBefore is { } limit && limit > start - LeadIn ? limit : start - LeadIn;
 
     private static TimeSpan StartOf(BattleAnalysisRead read) => read.Timestamp - read.Duration;
 
@@ -648,7 +657,7 @@ public sealed class FightRecorder(
             .ToDictionary(n => n.Id, n => n.Name!, StringComparer.Ordinal);
 
     /// <summary>A fight while it is being recorded.</summary>
-    private sealed class Recording(FightKind kind, TimeSpan start, long? totalBefore)
+    private sealed class Recording(FightKind kind, TimeSpan start, long? totalBefore, TimeSpan countsFrom)
     {
         private readonly List<(TimeSpan At, long Damage)> _damage = [];
         private readonly List<(TimeSpan At, double Percent)> _hp = [];
@@ -694,7 +703,7 @@ public sealed class FightRecorder(
                 _beforeReset = _done;
                 _countFrom = null;
             }
-            _countFrom ??= StartOf(read) >= Start - LeadIn ? 0 : read.TotalDamage;
+            _countFrom ??= StartOf(read) >= countsFrom ? 0 : read.TotalDamage;
             var done = _beforeReset + (read.TotalDamage - _countFrom.Value);
             if (done > _done)
             {

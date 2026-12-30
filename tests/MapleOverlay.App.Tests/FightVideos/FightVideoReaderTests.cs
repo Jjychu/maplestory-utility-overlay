@@ -22,7 +22,7 @@ public class FightVideoReaderTests
     [Fact]
     public void Reads_the_damage_and_the_bosss_hp_with_nothing_set_up()
     {
-        var result = Reader().Read(new DrawnVideo(10).WithDamage(), FightVideoSetup.DamageOnly, Layout, Began);
+        var result = Reader().Read(new DrawnVideo(10).WithDamage(), VideoSection.Whole, FightVideoSetup.DamageOnly, Layout, Began);
 
         Assert.True(result is { SawBossBar: true, SawDamage: true });
         var fight = Assert.Single(result.Fights);
@@ -45,7 +45,7 @@ public class FightVideoReaderTests
             .Put(2, BurstX, UpperY, "burst-slots/r1-burst-0060.png")
             .Put(5, BurstX, UpperY, "burst-slots/r1-burst-0341.png").Put(6, BurstX, UpperY, "burst-slots/r1-burst-0346.png");
 
-        var fight = Assert.Single(Reader().Read(video, FightVideoSetup.Slots(Burst, Mini, null), Layout, Began).Fights);
+        var fight = Assert.Single(Reader().Read(video, VideoSection.Whole, FightVideoSetup.Slots(Burst, Mini, null), Layout, Began).Fights);
 
         var used = Assert.Single(fight.Marks, m => m.Type == FightMarkTypes.SkillUsed);
         Assert.Equal(DamageGraphModule.BurstSkillId, used.Id);
@@ -67,20 +67,20 @@ public class FightVideoReaderTests
     [Fact]
     public void Finds_the_quickslots_past_a_part_without_them()
     {
-        var layout = FightVideoReader.Detect(new DrawnVideo(10), UiLayout.DefaultUi, out var picture);
+        var layout = FightVideoReader.Detect(new DrawnVideo(10), VideoSection.Whole, UiLayout.DefaultUi, out var picture);
 
         Assert.Equal(new QuickslotBarSetup(QuickslotAlignment.Left, 15), layout?.Bar);
         Assert.Equal(1280, picture?.Width);
-        Assert.Null(FightVideoReader.Detect(new DrawnVideo(10, DrawnVideo.NoUi), UiLayout.DefaultUi, out _));
+        Assert.Null(FightVideoReader.Detect(new DrawnVideo(10, DrawnVideo.NoUi), VideoSection.Whole, UiLayout.DefaultUi, out _));
     }
 
     [Fact]
     public void A_video_without_a_fight_gives_none_and_a_short_one_is_left_out()
     {
-        var nothing = Reader().Read(new DrawnVideo(3, DrawnVideo.NoUi), FightVideoSetup.DamageOnly, new(UiLayout.IdealUi, null), Began);
+        var nothing = Reader().Read(new DrawnVideo(3, DrawnVideo.NoUi), VideoSection.Whole, FightVideoSetup.DamageOnly, new(UiLayout.IdealUi, null), Began);
         Assert.Equal((0, false, false), (nothing.Fights.Count, nothing.SawBossBar, nothing.SawDamage));
 
-        var brief = Reader(shortest: 60).Read(new DrawnVideo(3).WithDamage(), FightVideoSetup.DamageOnly, Layout, Began);
+        var brief = Reader(shortest: 60).Read(new DrawnVideo(3).WithDamage(), VideoSection.Whole, FightVideoSetup.DamageOnly, Layout, Began);
         Assert.Equal((0, true, true), (brief.Fights.Count, brief.SawBossBar, brief.SawDamage));
     }
 
@@ -98,9 +98,65 @@ public class FightVideoReaderTests
             }
         };
 
-        Assert.Throws<OperationCanceledException>(() => Reader().Read(video, FightVideoSetup.DamageOnly, Layout, Began, told, stop.Token));
+        Assert.Throws<OperationCanceledException>(() => Reader().Read(video, VideoSection.Whole, FightVideoSetup.DamageOnly, Layout, Began, told, stop.Token));
 
         Assert.Equal(4, told.Times.Count);
+    }
+
+    private static VideoSection Part(double from, double? to) => new(TimeSpan.FromSeconds(from), to is { } end ? TimeSpan.FromSeconds(end) : null);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_the_section_is_read_and_counted(bool canJump)
+    {
+        var shown = new List<double>();
+        var told = new Told();
+        var video = new DrawnVideo(20) { CanJump = canJump, JumpsShort = 1.5, Shown = at => shown.Add(at.TotalSeconds) }.WithDamage();
+
+        var result = Reader().Read(video, Part(3, 6), FightVideoSetup.DamageOnly, Layout, Began, told);
+
+        var fight = Assert.Single(result.Fights);
+        Assert.Equal([0, 1022385145053000 - 267340829291000, 1411009278167000 - 267340829291000], fight.Damage.Select(d => d.Damage).Distinct());
+        var start = (fight.StartedUtc - Began).TotalSeconds;
+        Assert.InRange(start, 3, 4);
+        Assert.InRange(start + fight.Seconds, 5, 6);
+        Assert.Equal(canJump ? 1.5 : 0, shown[0]);
+        Assert.InRange(shown[^1], 6, 6.1); // the rest isn't gone through
+        Assert.All(told.Times, t => Assert.InRange(t.TotalSeconds, 3, 6));
+        Assert.True(result is { CutAtStart: true, CutAtEnd: true });
+    }
+
+    [Fact]
+    public void A_whole_video_never_says_that_a_fight_is_cut()
+    {
+        var result = Reader().Read(new DrawnVideo(5).WithDamage(), VideoSection.Whole, FightVideoSetup.DamageOnly, Layout, Began);
+
+        Assert.Single(result.Fights);
+        Assert.True(result is { CutAtStart: false, CutAtEnd: false });
+    }
+
+    [Fact]
+    public void A_fight_that_begins_inside_the_section_isnt_cut_at_its_start()
+    {
+        var video = new DrawnVideo(12, DrawnVideo.NoBossBar).Put(6, 0, 0, DrawnVideo.BossBar);
+
+        var result = Reader().Read(video, Part(2, 11), FightVideoSetup.DamageOnly, Layout, Began);
+
+        Assert.InRange((Assert.Single(result.Fights).StartedUtc - Began).TotalSeconds, 6, 7);
+        Assert.True(result is { CutAtStart: false, CutAtEnd: true });
+    }
+
+    [Fact]
+    public void The_quickslots_are_looked_for_in_the_section_only()
+    {
+        var video = new DrawnVideo(20).Put(10, 0, 0, DrawnVideo.BossBar);
+        var shown = new List<double>();
+        video.Shown = at => shown.Add(at.TotalSeconds);
+
+        Assert.NotNull(FightVideoReader.Detect(video, Part(12, 16), UiLayout.DefaultUi, out _));
+
+        Assert.Equal([14.0], shown);
     }
 
     private sealed class Told : IProgress<TimeSpan>

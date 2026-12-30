@@ -217,7 +217,7 @@ public class SavedFightsWindowTests
         var window = Open();
         window.Recording.PickVideo = () => Video;
         Press(Button(window, "Link recording"));
-        Assert.Equal((Video, Video), (_store.Fights["5"]!.Recording, window.Recording.Shown!.Path));
+        Assert.Equal((Video, Video), (_store.Fights["5"]!.Recording, window.Recording.Shown!.Player.Path));
         Assert.Equal(["5"], _edited);
         Assert.Equal(Video, Button(window, "Recording  ▾").ToolTip);
         Assert.Contains(window.MenuOf("5").OfType<MenuItem>(), i => i.Header as string == "Watch the recording" || (i.Header as TextBlock)?.Text == "Watch the recording");
@@ -278,6 +278,18 @@ public class SavedFightsWindowTests
         Assert.Equal(["1", "3"], _store.Fights.Keys.Order());
         Assert.Equal("3", window.Picked);
         Assert.Equal(["4", "2", "5"], _edited);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_menus_of_a_fight_close_with_the_next_click_on_their_button() => StaThread.Run(() =>
+    {
+        _store.Fights["5"] = InventedFights.ThreePhases() with { Recording = "C:\\fight.mp4" };
+        var window = Open();
+        Press(Rows(window)[0]);
+        Clicks.Toggle(window, () => All<Button>(window).Single(b => Name(b) == "Group"));
+        Clicks.Toggle(window, () => All<Button>(window).Single(b => Name(b) == "Boss names used before"));
+        Clicks.Toggle(window, () => Button(window, "Recording  ▾"));
         window.Close();
     });
 

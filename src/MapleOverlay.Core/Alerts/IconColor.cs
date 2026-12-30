@@ -1,10 +1,7 @@
-using MapleOverlay.Core;
-using MapleOverlay.Core.Alerts;
+namespace MapleOverlay.Core.Alerts;
 
-namespace MapleOverlay.App.Alerts;
-
-/// <summary>A glow colour that goes with an icon: its most common strong colour.</summary>
-internal static class IconColor
+/// <summary>A colour that goes with an icon: its most common strong colour.</summary>
+public static class IconColor
 {
     /// <summary>The least saturation the colour gets, so it shows as a glow.</summary>
     private const double MinSaturation = 0.7;
@@ -38,7 +35,7 @@ internal static class IconColor
             }
             counted++;
             var i = at * 4;
-            var (hue, saturation, value) = ColorPicker.ToHsv(pixels[i + 2], pixels[i + 1], pixels[i]);
+            var (hue, saturation, value) = Hsv.ToHsv(pixels[i + 2], pixels[i + 1], pixels[i]);
             if (saturation < MinPixelSaturation || value < MinPixelValue)
             {
                 continue;
@@ -73,7 +70,7 @@ internal static class IconColor
             weight += weights[(best + d + 360) % 360];
             strength += saturations[(best + d + 360) % 360];
         }
-        var (r, g, b) = ColorPicker.FromHsv(best, Math.Max(strength / weight, MinSaturation), 1);
+        var (r, g, b) = Hsv.FromHsv(best, Math.Max(strength / weight, MinSaturation), 1);
         return new AlertColor(r, g, b);
     }
 
