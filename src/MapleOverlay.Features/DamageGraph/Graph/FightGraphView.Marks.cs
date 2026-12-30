@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
-/// <summary>What other windows show on the graph: the stretch a statistic is about, and the moment the recording is at.</summary>
+/// <summary>What the stats and the recording show on the graph: the part of the fight that is picked, and the moment the recording is at.</summary>
 internal sealed partial class FightGraphView
 {
     private readonly DrawingVisual _marks = new();
@@ -48,10 +48,13 @@ internal sealed partial class FightGraphView
         SectionPicked?.Invoke(picked);
     }
 
+    /// <summary>A moment of the chart was clicked, without a drag.</summary>
+    public event Action<double>? Clicked;
+
     /// <summary>A moment of the chart was double-clicked.</summary>
     public event Action<double>? Picked;
 
-    /// <summary>The stretch that is marked, or null. It is brought into view.</summary>
+    /// <summary>The stretch that is marked, or null: the chart beside it is dimmed. It is brought into view.</summary>
     public Span? Marked
     {
         get => _marked;
@@ -104,7 +107,7 @@ internal sealed partial class FightGraphView
             return;
         }
         var accent = Resource("Theme.Accent", Brushes.Orange);
-        if ((_selecting ?? _section) is { } section)
+        if ((_selecting ?? _section ?? _marked) is { } section)
         {
             var (from, to) = (Math.Clamp(XOf(section.From), Left, Left + PlotWidth), Math.Clamp(XOf(section.To), Left, Left + PlotWidth));
             var dim = Resource("Theme.Bg", Brushes.Black).Clone();
@@ -112,16 +115,14 @@ internal sealed partial class FightGraphView
             var height = _frame.TimeTop - Top;
             dc.DrawRectangle(dim, null, new Rect(Left, Top, from - Left, height));
             dc.DrawRectangle(dim, null, new Rect(to, Top, Left + PlotWidth - to, height));
-            foreach (var edge in new[] { from, to })
+            foreach (var edge in _selecting is null && _section is null ? [] : new[] { from, to })
             {
                 dc.DrawLine(new Pen(accent, 1.5), new Point(edge, Top), new Point(edge, _frame.TimeTop));
             }
         }
         if (_marked is { } time && Visible(time) is { } x)
         {
-            var veil = accent.Clone();
-            veil.Opacity = 0.14;
-            dc.DrawRectangle(veil, new Pen(accent, 1.5), new Rect(x.From, Top, x.Seconds, _frame.TimeTop - Top));
+            dc.DrawRectangle(null, new Pen(accent, 1.5), new Rect(x.From, Top, x.Seconds, _frame.TimeTop - Top));
         }
         if (_playing is { } now && graph.IsShown(now) && XOf(now) is var at && at >= Left && at <= Left + PlotWidth)
         {

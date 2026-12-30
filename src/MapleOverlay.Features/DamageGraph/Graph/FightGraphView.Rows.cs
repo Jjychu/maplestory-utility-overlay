@@ -244,6 +244,10 @@ internal sealed partial class FightGraphView
         else
         {
             DrawPointer();
+            if (drag is { Kind: DragKind.Undecided, Selects: false, Row: null } && MomentAt(drag.Start) is { } moment)
+            {
+                Clicked?.Invoke(moment);
+            }
         }
     }
 

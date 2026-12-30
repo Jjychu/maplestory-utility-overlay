@@ -29,15 +29,4 @@ internal sealed class ShowWindow : Window
     }
 
     public FloatingCard Card { get; } = new();
-
-    /// <summary>Right of another window, or as near as the screens have room.</summary>
-    public void PlaceBeside(Window other)
-    {
-        const double Gap = 4;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        var area = other.WindowState == WindowState.Normal ? new Rect(other.Left, other.Top, other.ActualWidth, other.ActualHeight) : SystemParameters.WorkArea;
-        var right = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width;
-        Left = other.WindowState == WindowState.Normal ? Math.Min(area.Right + Gap, right) : area.Right - Width;
-        Top = area.Top;
-    }
 }

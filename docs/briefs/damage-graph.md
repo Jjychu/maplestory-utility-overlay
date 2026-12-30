@@ -72,7 +72,7 @@ Settled with the maintainer in two rounds: first from a mockup, then from pictur
 - Not taken from the mockup: big numbers in the header, quieter buttons, a colour of its own for each buff.
 
 **A2c. Stats, recordings, transitions** *(built 2026-12-29; what each does is in the spec)*
-- "Stats" opens a window with the fight in numbers: overview on top, then bursts, binds, Ring of Restraint, and skills and wasted time. A click on a time marks it on the graph and goes to it in an open recording.
+- "Stats" opens a panel beside the graph *(a window until 2026-12-30)*: the main numbers, a list of the bursts, mini bursts and times between them, then skills, and buffs and binds. A part picked in the list or on the graph is marked in both, and an open recording goes to it.
 - "Recording" links a video of the fight, which plays beside the graph with a line on it at that moment.
 - DPS never counts transitions; "Fold transitions" also takes them out of the timeline. Leave it off to have the times match a recording.
 - Graphs and lists name the character a fight was recorded on.

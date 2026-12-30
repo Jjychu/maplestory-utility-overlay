@@ -92,7 +92,7 @@ public sealed partial class DamageGraphModule
     {
         if (_fightsWindow is null)
         {
-            _fightsWindow = new SavedFightsWindow(_store, OpenGraphs, OnFightEdited, (title, question, action) => _context?.Actions.Confirm(title, question, action) == true, CharacterName);
+            _fightsWindow = new SavedFightsWindow(_store, OpenGraphs, OnFightEdited, (title, question, action) => _context?.Actions.Confirm(title, question, action) == true, CharacterName, () => Options.BossNames);
             FightSaved += OnSavedWhileOpen;
             _fightsWindow.Closed += (_, _) =>
             {

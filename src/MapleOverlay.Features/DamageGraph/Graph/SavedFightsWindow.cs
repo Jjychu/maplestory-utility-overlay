@@ -37,6 +37,7 @@ internal sealed partial class SavedFightsWindow : Window
     private readonly Action<string> _edited;
     private readonly Func<string, string, string, bool> _confirm;
     private readonly Func<string, string?>? _characterName;
+    private readonly Func<IReadOnlyList<string>> _bossNames;
     private readonly Dictionary<string, (FightLine? Line, ImageSource? Small)> _read = [];
     private readonly Dictionary<string, Button> _shown = [];
     private readonly StackPanel _places = new(), _rows = new();
@@ -50,10 +51,12 @@ internal sealed partial class SavedFightsWindow : Window
     /// <param name="edited">Called with the name of a fight that was renamed or deleted, or whose picture was.</param>
     /// <param name="confirm">Asks before deleting: title, question, name of the button.</param>
     /// <param name="characterName">The name of a character by its id; null for one that isn't there any more.</param>
+    /// <param name="bossNames">The names given to bosses so far.</param>
     public SavedFightsWindow(IFightStore store, Action<IReadOnlyList<string>, GraphPlace> openGraphs, Action<string> edited, Func<string, string, string, bool> confirm,
-        Func<string, string?>? characterName = null)
+        Func<string, string?>? characterName = null, Func<IReadOnlyList<string>>? bossNames = null)
     {
         (_store, _openGraphs, _edited, _confirm, _characterName) = (store, openGraphs, edited, confirm, characterName);
+        _bossNames = bossNames ?? (() => []);
         Recording = new LinkedRecording(this, store, (name, what, change) =>
         {
             if (!Edit(name, what, change))
@@ -309,13 +312,26 @@ internal sealed partial class SavedFightsWindow : Window
             DockPanel.SetDock(bossLabel, Dock.Left);
             var boss = TextKept("Boss", fight.Boss, "Which boss it was.",
                 text => Edit(name, "name the boss", () => _store.SetBoss(name, text)));
-            words.Children.Insert(1, new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { bossLabel, boss } });
+            var used = new Button { Content = "▾", ToolTip = "Names used before", Margin = new Thickness(4, 0, 0, 0), Visibility = _bossNames().Count > 0 ? Visibility.Visible : Visibility.Collapsed };
+            AutomationProperties.SetName(used, "Boss names used before");
+            used.Click += (_, _) => Menus.Open(used, BossMenu(name));
+            DockPanel.SetDock(used, Dock.Right);
+            words.Children.Insert(1, new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { bossLabel, used, boss } });
         }
         Grid.SetRow(words, 1);
         side.Children.Add(picture);
         side.Children.Add(words);
         _side.Content = side;
     }
+
+    /// <summary>The names used before, to pick a fight's boss from.</summary>
+    internal IReadOnlyList<Control> BossMenu(string name) => [.. _bossNames().Select(boss => Menus.Item(boss, () =>
+    {
+        if (Edit(name, "name the boss", () => _store.SetBoss(name, boss)) && _picked.Count == 1 && Picked == name)
+        {
+            ShowPicked(); // the box says it too
+        }
+    }))];
 
     /// <summary>Takes the focus out of the text box that has it.</summary>
     internal void LetGo() => _root.Focus();

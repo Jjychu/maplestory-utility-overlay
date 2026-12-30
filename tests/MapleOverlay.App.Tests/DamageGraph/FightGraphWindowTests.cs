@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Features.DamageGraph;
 using MapleOverlay.Features.DamageGraph.Graph;
+using MapleOverlay.Features.DamageGraph.Stats;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests.DamageGraph;
@@ -376,7 +377,7 @@ public class FightGraphWindowTests
         Assert.Equal(FightGraphView.MinShown, view.Shown);
         view.From = 1000;
         Assert.Equal(276, view.From, 6);
-        Button(window, "All").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        All<Button>(window).Single(b => b.ToolTip is "Show the whole fight").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal((0, 286), (view.From, view.Shown));
         window.Close();
     });
@@ -1093,31 +1094,130 @@ public class FightGraphWindowTests
     }
 
     [Fact]
-    public void Stats_follow_the_fight_mark_a_stretch_and_name_the_boss() => StaThread.Run(() =>
+    public void Stats_stand_beside_the_graph_and_follow_the_fight() => StaThread.Run(() =>
     {
-        var options = new GraphOptions { BossNames = ["Zakum"] };
         var store = new Store { ["2"] = InventedFights.ThreePhases(), ["1"] = InventedFights.BusyBurst() };
-        var window = Open(store, options, _ => { });
+        var window = Open(store, new(), _ => { });
         Arrange(window);
         var pane = window.Pane;
-        pane.ShowStats(true);
+        var alone = pane.View.ActualWidth;
+        var button = All<Button>(window).Single(b => b.Content as string == "Stats");
+        Assert.Null(pane.StatsShown);
+
+        Press(button);
+        Arrange(window);
         var stats = pane.StatsShown!;
+        Assert.Null(pane.StatsWindow);
+        Assert.Equal(StatsPanel.Widest, stats.ActualWidth);
+        Assert.Equal(alone - StatsPanel.Widest, pane.View.ActualWidth, 3);
         Assert.Contains(stats.Page!.SkillIds, id => id == "skill-notifier-1");
         Assert.NotNull(stats.Page!.Stats.ActiveDps);
 
-        Press(All<Button>(stats).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal)));
-        Assert.Equal(stats.Page!.Stats.Bursts[0].Time, pane.View.Marked);
-        Assert.Null(pane.Recording.Shown); // a time doesn't open a recording
-        Choose(stats.BossMenu(), "Zakum");
-        Assert.Equal("Zakum", store["2"]!.Boss);
-        Assert.Equal("Zakum", stats.Page!.Fight.Boss);
+        // A part picked in the list is marked on the graph.
+        var burst = stats.Page!.Whole.Bursts[0].Time;
+        var line = All<Button>(stats).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal));
+        Press(line);
+        Assert.Equal((burst, burst), (pane.Part!.Value, pane.View.Marked!.Value));
+        Assert.Null(pane.Recording.Shown); // it doesn't open a recording
+        Render(window, "76-stats-beside-the-graph");
+        Press(line);
+        Assert.Equal((null, null), (pane.Part, pane.View.Marked));
 
+        Press(line);
         Press(All<Button>(window).Single(b => Name(b) == "Older fight"));
         Assert.Same(store["1"], stats.Page!.Fight);
-        Assert.Null(pane.View.Marked);
+        Assert.Equal((null, null), (pane.Part, pane.View.Marked));
+
+        Press(button);
+        Arrange(window);
+        Assert.Null(pane.StatsShown);
+        Assert.Equal(alone, pane.View.ActualWidth, 3);
+        window.Close();
+    });
+
+    [Fact]
+    public void A_burst_clicked_on_the_graph_is_picked_in_the_open_stats() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, new(), _ => { });
+        Arrange(window);
+        var (pane, view) = (window.Pane, window.Pane.View);
+        void ClickAt(double seconds)
+        {
+            var x = Enumerable.Range((int)view.ChartArea.Left, (int)view.ChartArea.Width).First(x => view.Find(new Point(x, view.ChartArea.Top + 40)).Seconds >= seconds);
+            view.Press(new Point(x, view.ChartArea.Top + 40));
+            view.Release();
+        }
+
+        pane.ShowStats(true);
+        Arrange(window);
+        var parts = pane.StatsShown!.Page!.Whole.Parts;
+        var burst = parts.First(p => p.Kind == BurstKind.Burst).Time;
+        ClickAt((burst.From + burst.To) / 2);
+        Assert.Equal((burst, burst), (pane.Part!.Value, pane.StatsShown.Page!.Picked!.Value));
+        var normal = parts.First(p => p.Kind is null && p.Time.Seconds > 4).Time;
+        ClickAt((normal.From + normal.To) / 2); // no burst: nothing changes
+        Assert.Equal(burst, pane.Part);
+        Assert.True(pane.Escape());
+        Assert.Null(pane.Part);
+
+        pane.ShowStats(false);
+        Arrange(window);
+        ClickAt((burst.From + burst.To) / 2);
+        Assert.Null(pane.Part);
+        window.Close();
+    });
+
+    [Fact]
+    public void Stats_can_have_their_own_window_and_go_back() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var saved = 0;
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, options, _ => saved++);
+        Arrange(window);
+        var pane = window.Pane;
+        pane.ShowStats(true);
+        var panel = pane.StatsShown!;
+        var part = panel.Page!.Whole.Parts[1].Time;
+        pane.PickPart(part);
+
+        Press(All<Button>(window).Single(b => Name(b) == "Open in a window of its own"));
+        Assert.True(options.StatsInWindow && saved > 0);
+        Assert.Same(panel, pane.StatsWindow!.Content);
+        Assert.StartsWith("Stats: Boss fight, ", pane.StatsWindow.Title);
+        Assert.Equal((part, part), (pane.Part!.Value, pane.View.Marked!.Value));
+
+        pane.StatsWindow.Close();
+        Assert.Equal((null, null, null), (pane.StatsShown, pane.StatsWindow, pane.Part));
+        pane.ShowStats(true); // remembered
+        Assert.NotNull(pane.StatsWindow);
+        Press(All<Button>(pane.StatsWindow!).Single(b => Name(b) == "Put back beside the graph"));
+        Assert.False(options.StatsInWindow);
+        Assert.Null(pane.StatsWindow);
+        Assert.Same(panel, All<StatsPanel>(window).Single());
+        Assert.Equal(Visibility.Visible, panel.Visibility);
         window.Close();
         pane.Leave();
         Assert.Null(pane.StatsShown);
+    });
+
+    [Fact]
+    public void Without_room_beside_the_graph_stats_open_in_their_own_window() => StaThread.Run(() =>
+    {
+        var options = new GraphOptions();
+        var window = Open(new Store { ["1"] = InventedFights.ThreePhases() }, options, _ => { });
+        ArrangeIn(window, new Size(800, 600));
+        window.Pane.ShowStats(true);
+        Assert.NotNull(window.Pane.StatsWindow);
+        Assert.False(options.StatsInWindow); // only here
+        window.Pane.ShowStats(false);
+
+        ArrangeIn(window, new Size(1100, 600));
+        window.Pane.ShowStats(true);
+        Assert.Null(window.Pane.StatsWindow);
+        ArrangeIn(window, new Size(850, 600)); // made smaller since: the panel gives way
+        Assert.Equal(370, window.Pane.StatsShown!.Width);
+        window.Close();
+        window.Pane.Leave();
     });
 
     [Fact]
@@ -1144,7 +1244,7 @@ public class FightGraphWindowTests
     });
 
     [Fact]
-    public void A_time_in_stats_is_gone_to_in_the_open_recording() => StaThread.Run(() =>
+    public void A_part_in_stats_is_gone_to_in_the_open_recording() => StaThread.Run(() =>
     {
         var video = Path.GetTempFileName(); // empty: the test says when it is open
         try
@@ -1157,7 +1257,7 @@ public class FightGraphWindowTests
             var player = pane.Recording.Shown!;
             player.Opened(6000);
             pane.ShowStats(true);
-            var burst = pane.StatsShown!.Page!.Stats.Bursts[0].Time;
+            var burst = pane.StatsShown!.Page!.Whole.Bursts[0].Time;
             var time = All<Button>(pane.StatsShown).First(b => Name(b).StartsWith("Burst 1,", StringComparison.Ordinal));
 
             Press(time);
@@ -1215,7 +1315,10 @@ public class FightGraphWindowTests
         Choose(pane.MenuAt(from), "Stats of the whole fight");
         Assert.Null(pane.Section);
         Choose(pane.MenuAt(from), pane.MenuAt(from).Select(Text).Single(t => t.StartsWith("Stats of this", StringComparison.Ordinal)));
-        Assert.Contains(pane.Section!.Value, pane.StatsShown.Page.Stats.Parts.Select(p => p.Time));
+        Assert.Contains(pane.Section!.Value, pane.StatsShown.Page.Whole.Parts.Select(p => p.Time));
+        Assert.Equal(pane.Section, pane.Part); // open in the list too
+        pane.PickPart(pane.StatsShown.Page.Whole.Parts.First(p => p.Time != pane.Section).Time);
+        Assert.Null(pane.Section); // another part: no longer that one alone
 
         Press(All<Button>(window).Single(b => Name(b) == "Older fight"));
         Assert.Null(pane.Section);

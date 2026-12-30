@@ -226,6 +226,8 @@ public class SavedFightsWindowTests
         Assert.EndsWith("Hero  •  Big Slime", Name(Rows(window)[0]));
         Assert.Equal(["5"], _edited);
         Render(window, "44-character-and-boss");
+        window.BossMenu("5")[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal(("Slime King", "Slime King"), (_store.Fights["5"]!.Boss, Box(window, "Boss").Text));
 
         window.Pick("4");
         Assert.DoesNotContain(All<TextBlock>(window), t => t.Text.Contains("Recorded on", StringComparison.Ordinal));
@@ -282,7 +284,7 @@ public class SavedFightsWindowTests
         {
             _opened.AddRange(names);
             _place = place;
-        }, _edited.Add, (_, _, _) => _yes, id => id == "character-1" ? "Hero" : null);
+        }, _edited.Add, (_, _, _) => _yes, id => id == "character-1" ? "Hero" : null, () => ["Slime King"]);
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         Wait();

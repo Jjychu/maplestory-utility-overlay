@@ -40,12 +40,12 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Button _close = new() { Content = "✕", ToolTip = "Close this graph", Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _setups = new() { Content = "Setups", ToolTip = "Save how the graph looks now, or use a look you saved", Margin = new Thickness(6, 0, 0, 0) };
-    private readonly Button _statsButton = new() { Content = "Stats", ToolTip = "The fight in numbers: bursts, binds, skills, wasted time", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly Button _statsButton = new() { Content = "Stats", ToolTip = "The fight in numbers: bursts, skills, buffs and binds", Margin = new Thickness(6, 0, 0, 0) };
     private readonly CheckBox _selectButton = new() { Content = "Select section", ToolTip = "Then drag over the chart to see the stats of that section alone. Dragging with the right mouse button does the same. Esc shows the whole fight again", Margin = new Thickness(0, 0, 6, 4) };
     private readonly Button _recordingButton = new() { Content = "Recording", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Func<string, string?> _characterName;
     private readonly Action<string> _edited;
-    private readonly WrapPanel _quick = new() { Margin = new Thickness(0, 8, 0, 4) };
+    private readonly WrapPanel _quick = new() { Margin = new Thickness(0, 0, 0, 4) };
     private readonly ScrollBar _scroll = new() { Orientation = Orientation.Horizontal, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
     private readonly StackPanel _zoom = new() { Orientation = Orientation.Horizontal };
     private readonly DockPanel _timeline = new() { Margin = new Thickness(0, 2, 0, 0) };
@@ -108,7 +108,8 @@ internal sealed partial class FightGraphPane : UserControl
         };
         _showButton.Click += (_, _) => ShowOptions(!IsPanelOpen);
         _setups.Click += (_, _) => Menus.Open(_setups, SetupMenu());
-        _statsButton.Click += (_, _) => ShowStats(_statsWindow is null);
+        _statsButton.Click += (_, _) => ShowStats(!IsStatsOpen);
+        _statsPanel = MakeStats();
         _recordingButton.Click += (_, _) => RecordingClicked();
         Recording = new LinkedRecording(this, _browser.Store, Keep);
         Recording.At += at => View.Playing = at;
@@ -198,6 +199,11 @@ internal sealed partial class FightGraphPane : UserControl
             PickSection(null);
             return true;
         }
+        if (_part is not null)
+        {
+            PickPart(null);
+            return true;
+        }
         return false;
     }
 
@@ -205,7 +211,7 @@ internal sealed partial class FightGraphPane : UserControl
     public void Leave()
     {
         _showWindow?.Close();
-        _statsWindow?.Close();
+        ShowStats(false);
         Recording.Close();
     }
 
@@ -247,7 +253,7 @@ internal sealed partial class FightGraphPane : UserControl
         (_graph, _shownName) = (new FightGraph(fight, _options.Bursts.GetValueOrDefault(fight.Character ?? _character)), _browser.Name);
         ShowTitle(fight);
         Recording.Close(); // of the fight before
-        View.Section = _section = null;
+        View.Section = _section = _part = null;
         if (_options.GiveColors(_graph.SkillIds))
         {
             _save(_options);
@@ -585,12 +591,15 @@ internal sealed partial class FightGraphPane : UserControl
         table.Expanded += (_, _) => KeepTable(true);
         table.Collapsed += (_, _) => KeepTable(false);
 
-        var page = new DockPanel { Margin = new Thickness(12, 10, 12, 10) };
-        DockPanel.SetDock(head, Dock.Top);
+        // The stats stand beside all of the graph but the buttons on top.
+        var page = new DockPanel { Margin = new Thickness(12, 0, 12, 10) };
+        head.Margin = new Thickness(12, 10, 12, 8);
+        DockPanel.SetDock(_statsPanel, Dock.Right);
+        _under.Children.Add(_statsPanel);
+        _under.Children.Add(page);
         DockPanel.SetDock(_quick, Dock.Top);
         DockPanel.SetDock(table, Dock.Bottom);
         DockPanel.SetDock(_timeline, Dock.Bottom);
-        page.Children.Add(head);
         page.Children.Add(_quick);
         page.Children.Add(table);
         page.Children.Add(_timeline);
@@ -599,7 +608,8 @@ internal sealed partial class FightGraphPane : UserControl
             _chart.Children.Add(part);
         }
         page.Children.Add(_chart);
-        return new Grid { Children = { page, _card } };
+        DockPanel.SetDock(head, Dock.Top);
+        return new Grid { Children = { new DockPanel { Children = { head, _under } }, _card } };
     }
 
     private void KeepTable(bool open)

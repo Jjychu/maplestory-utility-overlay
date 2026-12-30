@@ -30,58 +30,48 @@ internal sealed partial record FightStats
         var lengthOfPhases = length - transitions.Sum(t => t.Seconds);
 
         var bursts = BurstsOf(graph, choices, within, rows);
-        List<DamageStretch> binds = [.. Inside(bound, [within]).Select(b => Stretch(graph, b, whole.Damage))];
-        List<DamageStretch> ror = [.. Inside(RorTimes(graph, choices), [within]).Select(t => Stretch(graph, t, whole.Damage))];
-        var (bindDamage, rorDamage) = (Sum(binds.Select(b => b.Damage)), Sum(ror.Select(r => r.Damage)));
-
+        var inBursts = rows.Where(r => r.Kind == RowKind.Burst).Select(r => r.Damage).ToList();
         var (skills, skips) = SkillsOf(graph, within);
 
         return new FightStats
         {
             Length = length,
             Section = section,
-            Parts = PartsOf(graph, within, skips),
+            Parts = PartsOf(graph, within, whole.Damage, skips),
             ReadShare = total.IsEmpty || length <= 0 ? 0 : Math.Clamp(1 - (whole.NotRead / length), 0, 1),
             Damage = whole.Damage,
-            Dps = lengthOfPhases > 0 ? whole.Damage?.Value / lengthOfPhases : null,
             ActiveDps = Rate(total, active),
             ActiveSeconds = active.Sum(a => a.Seconds),
-            BurstShare = ShareIn(BurstKind.Burst),
-            MiniBurstShare = ShareIn(BurstKind.MiniBurst),
-            UnknownShare = graph.Bursts.Any(b => b.Kind == BurstKind.Unknown && b.Time.Overlap(within) > 0) ? ShareIn(BurstKind.Unknown) : null,
-            OutsideShare = (rows.FirstOrDefault(r => r.Kind == RowKind.Rest) ?? whole).Share,
-            BurstDps = Rate(total, Inside(active, TimesOf(BurstKind.Burst))),
-            MiniBurstDps = Rate(total, Inside(active, TimesOf(BurstKind.MiniBurst))),
-            NormalDps = Rate(total, Without(active, graph.Bursts.Select(b => b.Time))),
+            InBursts = inBursts.Count > 0 ? TableRow.ShareOf(Sum(inBursts), whole.Damage) : total.IsEmpty ? null : new Amount(0, Certainty.Exact),
             Bursts = bursts,
             Groups = GroupsOf(bursts),
-            Binds = binds,
-            BindSeconds = Merge(binds.Select(b => b.Time)).Sum(b => b.Seconds),
-            BindDamage = bindDamage,
-            BindShare = TableRow.ShareOf(bindDamage, whole.Damage),
-            Ror = ror,
-            RorDamage = rorDamage,
-            RorShare = TableRow.ShareOf(rorDamage, whole.Damage),
-            NoDamage = section is null ? graph.NoDamage : [.. Inside(graph.NoDamage, [within]).Where(s => s.Seconds >= StillTimes.MinSeconds)],
             Skills = skills,
             HasReadyTimes = graph.Fight.Marks.Any(m => m.Type == FightMarkTypes.SkillReady),
-            Buffs = [.. graph.Bars.Where(b => b.Id is not null).Select(b =>
+            Buffs = [.. BuffsOf(graph, choices).Select(b =>
             {
-                var up = Without(Inside(b.Bars, [within]), transitions).Sum(s => s.Seconds);
-                return new BuffStats(b.Id!, up, lengthOfPhases > 0 ? up / lengthOfPhases : 0);
+                var time = Merge(Inside(b.Times, [within]));
+                var up = Without(time, transitions).Sum(s => s.Seconds);
+                var damage = Sum(time.Select(s => TableRow.DamageIn(total, s)));
+                return new BuffStats(b.Id, up, lengthOfPhases > 0 ? up / lengthOfPhases : 0) { Damage = damage, DamageShare = TableRow.ShareOf(damage, whole.Damage) };
             })],
         };
+    }
 
-        IEnumerable<Span> TimesOf(BurstKind kind) => graph.Bursts.Where(b => b.Kind == kind).Select(b => b.Time);
-
-        Amount? ShareIn(BurstKind kind)
+    // The bind, Ring of Restraint and the buffs of the fight, with the times each was up.
+    private static IEnumerable<(string? Id, IEnumerable<Span> Times)> BuffsOf(FightGraph graph, StatChoices choices)
+    {
+        if (graph.Bars.FirstOrDefault(b => b.Id is null) is { } bind)
         {
-            if (total.IsEmpty)
-            {
-                return null;
-            }
-            var ofKind = rows.Where(r => r.Burst == kind).ToList();
-            return ofKind.Count == 0 ? new Amount(0, Certainty.Exact) : TableRow.ShareOf(Sum(ofKind.Select(r => r.Damage)), whole.Damage);
+            yield return (null, bind.Bars);
+        }
+        var ror = RorTimes(graph, choices).ToList();
+        if (ror.Count > 0)
+        {
+            yield return (choices.Ror, ror);
+        }
+        foreach (var buff in graph.Bars.Where(b => b.Id is not null && b.Id != choices.Ror))
+        {
+            yield return (buff.Id, buff.Bars);
         }
     }
 
@@ -113,21 +103,22 @@ internal sealed partial record FightStats
         }
     }
 
-    private static List<FightPart> PartsOf(FightGraph graph, Span within, HashSet<SkillUse> skips)
+    private static List<FightPart> PartsOf(FightGraph graph, Span within, Amount? whole, HashSet<SkillUse> skips)
     {
         var parts = PartsOf(graph);
         var uses = graph.Uses.Where(u => within.Contains(u.Seconds)).ToLookup(u => parts.LastOrDefault(p => p.Time.From <= u.Seconds)); // one at an edge is of the later part
         return [.. parts.Where(p => p.Time.Overlap(within) > 0).Select(p =>
-            new FightPart(p.Kind, p.Number, Clip(p.Time, within), [.. uses[p].GroupBy(u => u.Id).Select(g => new PartUse(g.Key, g.Count(), g.Count(skips.Contains)))]))];
+        {
+            var time = Clip(p.Time, within);
+            var damage = TableRow.DamageIn(graph.Total, time);
+            return new FightPart(p.Kind, p.Number, time, [.. uses[p].GroupBy(u => u.Id).Select(g => new PartUse(g.Key, g.Count(), g.Count(skips.Contains)))])
+            {
+                Damage = damage, Share = TableRow.ShareOf(damage, whole),
+            };
+        })];
     }
 
     private static Span Clip(Span time, Span to) => new(Math.Max(time.From, to.From), Math.Min(time.To, to.To));
-
-    private static DamageStretch Stretch(FightGraph graph, Span time, Amount? whole)
-    {
-        var damage = TableRow.DamageIn(graph.Total, time);
-        return new DamageStretch(time, damage, TableRow.ShareOf(damage, whole)) { InBurst = graph.Bursts.Sum(b => b.Time.Overlap(time)) };
-    }
 
     /// <summary>All parts together: at least that much if one of them isn't known. Null if none is.</summary>
     private static Amount? Sum(IEnumerable<Amount?> parts)
@@ -173,23 +164,9 @@ internal sealed partial record FightStats
         }
     }
 
-    private static List<BurstGroup> GroupsOf(List<BurstStats> bursts)
-    {
-        var big = bursts.Where(b => b.Kind == BurstKind.Burst).ToList();
-        var groups = new List<(string Name, IEnumerable<BurstStats> Bursts)> { ("Bursts", big) };
-        if (big.Exists(b => b.WithOrigin == true) && big.Exists(b => b.WithOrigin == false))
-        {
-            groups.Add(("With Origin", big.Where(b => b.WithOrigin == true)));
-            groups.Add(("Without Origin", big.Where(b => b.WithOrigin == false)));
-        }
-        groups.Add(("Mini bursts", bursts.Where(b => b.Kind == BurstKind.MiniBurst)));
-        return [.. groups.Select(g => (g.Name, Bursts: g.Bursts.Where(b => b.IsWhole).ToList())).Where(g => g.Bursts.Count > 0).Select(g =>
-        {
-            var damage = g.Bursts.Select(b => b.Damage!.Value.Value).ToList();
-            return new BurstGroup(g.Name, damage.Count, damage.Average(), damage.Max(), damage.Min(),
-                [.. Openings.Select((_, i) => g.Bursts.Average(b => b.Opening[i] is { Certainty: Certainty.Exact } o ? o.Value : (double?)null))]);
-        })];
-    }
+    private static List<BurstGroup> GroupsOf(List<BurstStats> bursts) =>
+        [.. bursts.Where(b => b.IsWhole && b.Kind != BurstKind.Unknown).GroupBy(b => b.Kind, b => b.Damage!.Value.Value).OrderBy(g => g.Key)
+            .Select(g => new BurstGroup(g.Key, g.Count(), g.Average(), g.Max(), g.Min()))];
 
     /// <summary>When Ring of Restraint was on: as its buff shows, or for as long as it lasts from each use.</summary>
     private static IEnumerable<Span> RorTimes(FightGraph graph, StatChoices choices)
@@ -215,31 +192,28 @@ internal sealed partial record FightStats
         List<SkillStats> skills = [.. graph.SkillIds.Select(id =>
         {
             var uses = graph.Uses.Where(u => u.Id == id && within.Contains(u.Seconds)).ToList();
-            var (delay, missed, ran, skipped) = WaitsOf(id, marks, graph.Hp.Transitions, graph.Fight.Seconds, within, skips);
-            return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds))), delay, missed) { OffCooldown = ran, FromSkips = skipped };
-        }).Where(s => s.Uses > 0 || s.Missed > 0)]; // in a section also one that only stood ready
+            var (ran, skipped) = WaysOf(id, marks, within, skips);
+            return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds)))) { OffCooldown = ran, FromSkips = skipped };
+        }).Where(s => s.Uses > 0)];
         return (skills, skips);
     }
 
     /// <summary>
-    /// How long a skill stood ready before it was used, how many uses would have fitted in all the time it stood ready, and
-    /// how many uses came after a cooldown that ran out and after one that was skipped; all of this in a section of the
-    /// fight. How long the cooldown is and how the skill came ready is told by the whole fight.
+    /// How many uses in a section of the fight came after a cooldown that ran out and after one that was skipped; both null
+    /// if the skill was never seen coming ready. How it came ready is told by the whole fight.
     /// </summary>
-    private static (double? Delay, int? Missed, int? Ran, int? Skipped) WaitsOf(string id, List<FightMark> marks, IReadOnlyList<Span> transitions, double length, Span within, HashSet<SkillUse> allSkips)
+    private static (int? Ran, int? Skipped) WaysOf(string id, List<FightMark> marks, Span within, HashSet<SkillUse> allSkips)
     {
-        const double Skipped = 1; // ready sooner than this after a use: that use had no cooldown
-        var (delays, cooldowns) = (new List<double>(), new List<double>());
-        double? ready = null, used = null; // the last mark of the skill, if nothing was unseen since
+        const double AtOnce = 1; // ready sooner than this after a use: that use had no cooldown
+        double? used = null; // the last use, if nothing was unseen since
         var (ran, skips, seenReady) = (0, 0, false);
         bool? skipped = false; // how it came ready, null if that wasn't seen; before its first use it just was
         double? skippedAt = null;
-        double? stood = null; // seconds ready in the section, null if it never was as far as was seen
         foreach (var mark in marks)
         {
             if (mark.Type == FightMarkTypes.SkillsUnseen)
             {
-                (ready, used, skipped) = (null, null, null);
+                (used, skipped) = (null, null);
             }
             else if (mark.Id == id && mark.Type == FightMarkTypes.CooldownSkipped)
             {
@@ -247,57 +221,22 @@ internal sealed partial record FightStats
             }
             else if (mark.Id == id && mark.Type == FightMarkTypes.SkillReady)
             {
-                skipped = skippedAt == mark.Seconds || mark.Seconds - used < Skipped;
-                seenReady = true;
-                if (used is { } last && skipped == false)
-                {
-                    cooldowns.Add(mark.Seconds - last);
-                }
-                (ready, used) = (mark.Seconds, null);
+                skipped = skippedAt == mark.Seconds || mark.Seconds - used < AtOnce;
+                (seenReady, used) = (true, null);
             }
             else if (mark.Id == id && mark.Type == FightMarkTypes.SkillUsed)
             {
                 var counts = within.Contains(mark.Seconds);
-                if (ready is { } since)
-                {
-                    Stand(since, mark.Seconds);
-                    if (counts)
-                    {
-                        delays.Add(Standing(since, mark.Seconds));
-                    }
-                }
                 ran += counts && skipped == false ? 1 : 0;
                 skips += counts && skipped == true ? 1 : 0;
                 if (skipped == true)
                 {
                     allSkips.Add(new SkillUse(mark.Seconds, id));
                 }
-                (ready, used, skipped) = (null, mark.Seconds, null);
+                (used, skipped) = (mark.Seconds, null);
             }
         }
-        double? delay = delays.Count > 0 ? delays.Average() : null;
-        if (ready is { } open)
-        {
-            Stand(open, length);
-        }
-        if (cooldowns.Count == 0 || stood is not { } standing)
-        {
-            return (delay, null, seenReady ? ran : null, seenReady ? skips : null);
-        }
-        cooldowns.Sort();
-        var cooldown = (cooldowns[(cooldowns.Count - 1) / 2] + cooldowns[cooldowns.Count / 2]) / 2;
-        return (delay, (int)Math.Floor((standing / cooldown) + 1e-9), ran, skips); // the sums may be a hair below a whole number
-
-        void Stand(double from, double to)
-        {
-            var part = Clip(new Span(from, to), within);
-            if (part.Seconds >= 0)
-            {
-                stood = (stood ?? 0) + Standing(part.From, part.To);
-            }
-        }
-
-        double Standing(double from, double to) => to - from - transitions.Sum(t => t.Overlap(new Span(from, to)));
+        return seenReady ? (ran, skips) : (null, null);
     }
 
     /// <summary>Damage per second in stretches that were read from end to end; null for less than a second.</summary>

@@ -163,6 +163,9 @@ public sealed class GraphOptions
     /// <summary>"Show and colours" opens in a window of its own instead of over the chart.</summary>
     public bool ShowInWindow { get; set; }
 
+    /// <summary>The stats open in a window of their own instead of beside the graph.</summary>
+    public bool StatsInWindow { get; set; }
+
     /// <summary>Skills, buffs and the bind the player doesn't want in any graph, by key. They are recorded all the same.</summary>
     public HashSet<string> Unused { get => _unused; set => _unused = value ?? []; }
 
