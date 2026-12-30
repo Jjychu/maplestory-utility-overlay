@@ -12,7 +12,8 @@ namespace MapleOverlay.Features.DamageGraph;
 /// binds come from what the other features watch and from a list of the module's own (<see cref="Skills"/>), which
 /// nothing alerts for.
 /// </summary>
-public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWatcher, IQuickslotWatcher, IChargeWatcher
+public sealed partial class DamageGraphModule :
+    IFeatureModule, IFightReadingsWatcher, IQuickslotWatcher, IChargeWatcher, IFeatureStatusSource
 {
     public const string ModuleId = "damage-graph";
 
@@ -135,6 +136,9 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
     public object? CreateWidget() => null;
 
     public object? CreateSettingsView() => new DamageGraphSettingsView(this, _context);
+
+    public FeatureStatus GetStatus(bool detectionOn) => RecordingStatus.Describe(
+        detectionOn, _context is { } context ? _recorder?.Progress(context.Clock.Now) : null, LastFight(), SaveFailed);
 
     /// <summary>The newest saved fight, or null. Reads the folder the first time only.</summary>
     public SavedFight? LastFight()

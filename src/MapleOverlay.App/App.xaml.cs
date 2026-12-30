@@ -546,7 +546,8 @@ public partial class App : Application
                 presetsFor: CharacterPresets,
                 order: FeatureOrder()),
             hotkey, _gameWindow.State.ClientBounds,
-            status: () => QuickMenuContents.Status(CharacterMenu(), PipelineMenu(), CharacterPresets));
+            header: () => QuickMenuContents.Header(CharacterMenu(), PipelineMenu(), CharacterPresets),
+            featureStatus: () => QuickMenuContents.FeatureStatus(_overlay!, PipelineMenu()));
         _quickMenu.Closed += (_, _) => _quickMenu = null;
         _quickMenu.Open();
     }

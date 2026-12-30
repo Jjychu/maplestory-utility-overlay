@@ -161,6 +161,13 @@ internal sealed class ColorPicker : StackPanel
         Update(color.ToHex());
     }
 
+    /// <summary>Shows <paramref name="color"/> and picks it.</summary>
+    public void Pick(AlertColor color)
+    {
+        Show(color);
+        Picked?.Invoke(color.ToHex());
+    }
+
     /// <summary>Shows the colour under the mouse in the picker only.</summary>
     private void Preview()
     {
@@ -198,8 +205,7 @@ internal sealed class ColorPicker : StackPanel
     {
         if (AlertColor.TryParse(_hex.Text, out var color) && color.ToHex() != _shown)
         {
-            Show(color);
-            Picked?.Invoke(color.ToHex());
+            Pick(color);
         }
     }
 
@@ -224,8 +230,7 @@ internal sealed class ColorPicker : StackPanel
         };
         button.Click += (_, _) =>
         {
-            Show(parsed);
-            Picked?.Invoke(color);
+            Pick(parsed);
         };
         _swatches.Add(button);
         return button;

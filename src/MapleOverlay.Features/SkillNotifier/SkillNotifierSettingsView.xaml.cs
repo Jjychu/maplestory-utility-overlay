@@ -98,7 +98,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             RememberForUndo();
             Refresh();
         };
-        Unloaded += (_, _) => Subscribe(false);
+        Unloaded += (_, _) =>
+        {
+            Subscribe(false);
+            CloseSkillPopup();
+        };
         Refresh();
     }
 
@@ -401,6 +405,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         if (_selected is null)
         {
             DetailHost.Content = null;
+            DetailHost.MinHeight = 0;
             return;
         }
         // "Undo this skill's changes" goes back to the skill as it is now, as of this click on it.
@@ -413,6 +418,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
         detail.DataContext = _selected;
+        // The new page starts out short: without the old one's height a page scrolled down would jump up, then back.
+        DetailHost.MinHeight = DetailHost.ActualHeight;
         DetailHost.Content = detail;
         if (LogicalTreeHelper.FindLogicalNode(detail, _tab + "Tab") is RadioButton tab)
         {
@@ -510,6 +517,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Show(_tab);
         page.MinHeight = tallest;
         page.InvalidateMeasure();
+        LetGoOfHeight();
         // The measured tallest can't cover what changes with the settings (an extra row for "Until used", a collapsed
         // burst source), so the page also never gets shorter than it has been: it only grows, and only once per height.
         if (page.Tag is not "grow-only")
@@ -523,6 +531,21 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 }
             };
         }
+    }
+
+    /// <summary>
+    /// Gives up the height kept from the skill before, except what the scroll position still needs: a shorter page would
+    /// move what is on screen.
+    /// </summary>
+    private void LetGoOfHeight()
+    {
+        DependencyObject? above = DetailHost;
+        while (above is not (null or ScrollViewer))
+        {
+            above = VisualTreeHelper.GetParent(above);
+        }
+        var spare = above is ScrollViewer scroller ? scroller.ScrollableHeight - scroller.VerticalOffset : double.PositiveInfinity;
+        DetailHost.MinHeight = Math.Max(0, DetailHost.MinHeight - Math.Max(0, spare));
     }
 
     private void ShowTab(DependencyObject detail)
@@ -625,11 +648,78 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private void DrawBar()
+    /// <summary>The selected skill's icon opens and closes the quickslot grid on its own: a click on a skill goes to it.</summary>
+    private void OnSkillIconClick(object sender, RoutedEventArgs e)
+    {
+        if (SkillPopup.IsOpen)
+        {
+            CloseSkillPopup();
+            return;
+        }
+        if (_quickslots.Columns < 1)
+        {
+            return; // no bar yet, so no grid to show
+        }
+        (_showAlt ? SkillPopupAlt : SkillPopupMain).IsChecked = true;
+        FillGrid(SkillPopupGrid, _showAlt);
+        SkillPopup.PlacementTarget = (UIElement)sender;
+        SkillPopup.CustomPopupPlacementCallback = BesideIcon;
+        SkillPopup.IsOpen = true;
+        if (Window.GetWindow(this) is { } window)
+        {
+            _popupWindow = window;
+            window.PreviewMouseDown += OnMouseWithPopup;
+            window.PreviewMouseWheel += OnMouseWithPopup;
+            window.Deactivated += OnWindowWithPopup;
+            window.LocationChanged += OnWindowWithPopup;
+            window.SizeChanged += OnWindowWithPopup;
+        }
+    }
+
+    /// <summary>
+    /// To the right of the icon, level with its top. Placement "Right" won't do: Windows' setting for right-handed menus
+    /// (<see cref="SystemParameters.MenuDropAlignment"/>) turns it into left, which is outside the window.
+    /// </summary>
+    internal static CustomPopupPlacement[] BesideIcon(Size popup, Size icon, Point offset) =>
+        [new CustomPopupPlacement(new Point(icon.Width * 1.1, 0), PopupPrimaryAxis.Horizontal)];
+
+    // The window whose mouse and moves close the popup, while it is open. The popup's own StaysOpen="False" won't do:
+    // it closes on the press on the icon, whose click then opens it again.
+    private Window? _popupWindow;
+
+    private void CloseSkillPopup()
+    {
+        SkillPopup.IsOpen = false;
+        if (_popupWindow is { } window)
+        {
+            _popupWindow = null;
+            window.PreviewMouseDown -= OnMouseWithPopup;
+            window.PreviewMouseWheel -= OnMouseWithPopup;
+            window.Deactivated -= OnWindowWithPopup;
+            window.LocationChanged -= OnWindowWithPopup;
+            window.SizeChanged -= OnWindowWithPopup;
+        }
+    }
+
+    private void OnMouseWithPopup(object sender, MouseEventArgs e)
+    {
+        // The popup's own presses pass here too; the icon's click closes it itself.
+        bool From(UIElement? part) => part is not null && e.OriginalSource is Visual source && (source == part || part.IsAncestorOf(source));
+        if (!From(SkillPopup.Child) && (e is MouseWheelEventArgs || !From(SkillPopup.PlacementTarget)))
+        {
+            CloseSkillPopup();
+        }
+    }
+
+    private void OnWindowWithPopup(object? sender, EventArgs e) => CloseSkillPopup();
+
+    private void OnSkillPopupSetClick(object sender, RoutedEventArgs e) => FillGrid(SkillPopupGrid, SkillPopupAlt.IsChecked == true);
+
+    private void FillGrid(UniformGrid grid, bool alternatives)
     {
         var columns = _quickslots.Columns;
-        SlotGrid.Children.Clear();
-        SlotGrid.Columns = Math.Max(1, columns);
+        grid.Children.Clear();
+        grid.Columns = Math.Max(1, columns);
         for (var row = 0; row < BarRows; row++)
         {
             for (var column = 0; column < columns; column++)
@@ -637,10 +727,20 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 var slot = new QuickslotSlot(row, column);
                 var main = Settings.Skills.Where(s => s.Slot == slot && !s.IsAlternative).FirstOrDefault()
                     ?? Settings.ReadyChecks.FirstOrDefault(s => s.Slot == slot);
-                SlotGrid.Children.Add(_showAlt
+                grid.Children.Add(alternatives
                     ? AltCell(slot, Settings.Skills.FirstOrDefault(s => s.Slot == slot && s.IsAlternative), main)
                     : Cell(slot, main ?? Settings.Skills.FirstOrDefault(s => s.Slot == slot)));
             }
+        }
+    }
+
+    private void DrawBar()
+    {
+        var columns = _quickslots.Columns;
+        FillGrid(SlotGrid, _showAlt);
+        if (SkillPopup.IsOpen)
+        {
+            FillGrid(SkillPopupGrid, SkillPopupAlt.IsChecked == true);
         }
 
         // Watched skills the grid can't show: their column is gone, or they were boxed before slots existed.
@@ -773,7 +873,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
-            if (look is not null && !_showAlt)
+            if (look is not null)
             {
                 // Two skills on the slot: the alternative look's picture sits small in the corner of the main one's.
                 var corner = new Border
@@ -805,7 +905,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 content = new Grid { Children = { content, badge } };
             }
             button.Content = content;
-            button.Click += (_, _) => Select(skill);
+            button.Click += (_, _) =>
+            {
+                CloseSkillPopup(); // the cell may be the popup's
+                Select(skill);
+            };
         }
         else
         {
@@ -1487,7 +1591,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings);
+            host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings, skill);
             // The page's own trigger rows go into the panel's timing column.
             if (host.Content is IExtraRows panel && DetailHost.Content is DependencyObject detail
                 && LogicalTreeHelper.FindLogicalNode(detail, "BorderExtras") is StackPanel extras)
@@ -1505,7 +1609,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
         {
-            host.Content = _alerts?.CreateColorOptions(skill, Settings);
+            host.Content = _alerts?.CreateColorOptions(skill, Settings, icon: skill);
         }
     }
 }

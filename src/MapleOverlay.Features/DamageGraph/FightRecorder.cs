@@ -300,6 +300,18 @@ public sealed class FightRecorder(
         }
     }
 
+    /// <summary>What is being recorded; null between fights.</summary>
+    public FightProgress? Progress(TimeSpan now)
+    {
+        if (_fight is not { } fight)
+        {
+            return null;
+        }
+        var readAt = _last is { } last && last.Timestamp > fight.Start ? last.Timestamp : fight.Start;
+        var hp = fight.LastHp is { } at && now - at <= JustBefore ? fight.LastHpPercent : null;
+        return new(fight.Kind, now - fight.Start, hp, now - readAt);
+    }
+
     /// <summary>Recording stops: what is being recorded ends at its last reading.</summary>
     public void Stop()
     {
@@ -400,6 +412,8 @@ public sealed class FightRecorder(
         public TimeSpan LastMove { get; set; } = start;
 
         public TimeSpan? LastHp => _hp.Count > 0 ? _hp[^1].At : null;
+
+        public double? LastHpPercent => _hp.Count > 0 ? _hp[^1].Percent : null;
 
         /// <summary>The last reading that showed new damage.</summary>
         public TimeSpan? LastDamageDone => _hits.Count > 0 ? _hits[^1] : null;

@@ -552,7 +552,7 @@ public sealed class ChargeSettingsView : UserControl
         };
         System.Windows.Automation.AutomationProperties.SetName(speed, "Speed");
         speed.ValueChanged += (_, _) => alert.GlowSpeed = (int)Math.Round(speed.Value);
-        var colors = _context?.Alerts?.CreateColorOptions(alert, _module) as UIElement;
+        var colors = _context?.Alerts?.CreateColorOptions(alert, _module, icon: _module.Model(skill.Id)) as UIElement;
         // Appearance on the left, when and how strongly on the right.
         var look = new StackPanel
         {
