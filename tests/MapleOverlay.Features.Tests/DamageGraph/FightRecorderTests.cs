@@ -591,15 +591,82 @@ public class FightRecorderTests
             Number(15.5, Burst, left);
         }));
 
+    private void Minutes(double from, double to, int minutes)
+    {
+        for (var at = from; at <= to; at += 0.25)
+        {
+            _recorder.On(new CooldownMinutesRead(Burst, minutes, S(at)));
+        }
+    }
+
+    [Theory]
+    [InlineData(2.5, 110, Burst)]
+    [InlineData(51, 59, Burst)] // 1:50, whose seconds show in its last minute only
+    [InlineData(61, 59, Burst)]
+    [InlineData(20, 34, Mini)]
+    public void A_later_number_tells_too(double after, double left, string expected) =>
+        Assert.Equal([(5, expected)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Used(15.2, Mini);
+            Number(15 + after, Burst, left);
+        }));
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(1)]
+    public void Whole_minutes_that_stay_are_a_burst(int minutes) =>
+        Assert.Equal([(5, Burst)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Used(15.2, Mini);
+            Number(15.3, Mini, 59);
+            Minutes(15.1, 25, minutes); // the fight ends before any seconds show
+        }));
+
     [Fact]
-    public void With_no_number_in_time_both_marks_stay() =>
+    public void A_mini_burst_of_a_full_minute_shows_a_1_for_a_moment() =>
+        Assert.Equal([(5, Mini)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Used(15.2, Mini);
+            Minutes(15.1, 15.9, 1);
+            Number(16.1, Burst, 59);
+        }));
+
+    [Theory]
+    [InlineData(18, 8)]
+    [InlineData(40, 30)]
+    public void A_burst_pressed_again_is_told_by_whole_minutes_as_well(double again, double expected) =>
+        Assert.Equal([(5, Mini), (expected, Burst)], MarksOf(() =>
+        {
+            Number(14, Burst, 3);
+            Used(15, Mini);
+            for (var at = 15.5; at < again; at++)
+            {
+                Number(at, Burst, 54 - Math.Floor(at - 15));
+            }
+            Minutes(again, again + 40, 1);
+        }));
+
+    [Fact]
+    public void Minutes_first_seen_long_after_the_use_dont_tell() =>
+        Assert.Equal([(5, Burst), (5.2, Mini)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Used(15.2, Mini);
+            Minutes(50, 60, 1); // perhaps of a burst pressed after a mini burst
+        }));
+
+    [Fact]
+    public void With_no_number_that_fits_both_marks_stay() =>
         Assert.Equal([(5, Burst), (5.2, Mini)], MarksOf(() =>
         {
             Number(14, Burst, 1); // before the use
             Used(15, Burst);
             Used(15.2, Mini);
             Number(15.3, Mini, 54); // the same after either burst
-            Number(17.5, Burst, 110);
+            Number(65, Burst, 100); // a use in between wasn't seen
         }));
 
     [Fact]

@@ -41,6 +41,10 @@ internal sealed class PreparedTemplate
         : this(template.Gray.ToArray(), template.Width, template.Height, template.HasCountdown ? template.CountdownLayout.Bands : template.HasCount ? AroundCount : null, halve: true)
     {
         CountdownLayout = template.CountdownLayout;
+        if (template.HasCountdown && template.CountdownLayout == CountdownLayout.Centered)
+        {
+            CornerNumber = new PreparedTemplate(template.Gray.ToArray(), Width, Height, CountdownLayout.ClearOfEveryNumber, halve: true);
+        }
     }
 
     private PreparedTemplate(float[] gray, int width, int height, IReadOnlyList<(int Left, int Top, int Right, int Bottom)>? bands, bool halve)
@@ -91,6 +95,12 @@ internal sealed class PreparedTemplate
     /// region shrunk by 2, and only the best are checked at full size. Null for a smaller template.
     /// </summary>
     public PreparedTemplate? Half { get; }
+
+    /// <summary>
+    /// A buff's icon compared only where no number is, whichever way the game shows it, for when the number is in the
+    /// icon's corner. Null for an icon whose number has one place.
+    /// </summary>
+    public PreparedTemplate? CornerNumber { get; }
 
     /// <summary>Where the number is on the icon, for the countdown reader.</summary>
     public CountdownLayout CountdownLayout { get; private init; } = CountdownLayout.Centered;

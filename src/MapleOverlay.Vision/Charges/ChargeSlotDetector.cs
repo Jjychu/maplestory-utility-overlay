@@ -2,6 +2,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BuffBar;
 using MapleOverlay.Vision.Quickslot;
 
 namespace MapleOverlay.Vision.Charges;
@@ -19,7 +20,7 @@ public sealed class ChargeSlotDetector : IDetector
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(0.5);
 
     private readonly (QuickslotBox Box, ChargeConfirmer Count)[] _cells;
-    private readonly (QuickslotBox Box, ChargeUseCounter Uses, IconLook Look)[] _used;
+    private readonly (QuickslotBox Box, ChargeUseCounter Uses, IconLook Look, IconNumberReader Number)[] _used;
     private readonly int _width;
     private readonly int _height;
     private readonly QuickslotBarDetector? _bar;
@@ -33,8 +34,12 @@ public sealed class ChargeSlotDetector : IDetector
         _height = clientHeight;
         _bar = bar;
         _cells = [.. cells.Where(c => c.CountUses is null).Select(c => (c.Box, new ChargeConfirmer(c.Id, onBar: true)))];
-        _used = [.. cells.Where(c => c.CountUses is not null).Select(c => (c.Box, new ChargeUseCounter(c.Id, c.CountUses!.Value), new IconLook()))];
-        RegionsOfInterest = [.. cells.Select(c => new ClientRect(c.Box.X, c.Box.Y, c.Box.Width, c.Box.Height))];
+        _used = [.. cells.Where(c => c.CountUses is not null).Select(c => (c.Box, new ChargeUseCounter(c.Id, c.CountUses!.Value), new IconLook(), new IconNumberReader(onSkill: true)))];
+        RegionsOfInterest = [.. cells.Select(c =>
+        {
+            var side = c.CountUses is null ? 0 : CountdownReader.SideReach(c.Box.Width);
+            return new ClientRect(c.Box.X - side, c.Box.Y, c.Box.Width + 2 * side, c.Box.Height);
+        })];
     }
 
     public string Id => DetectorId;
@@ -54,7 +59,7 @@ public sealed class ChargeSlotDetector : IDetector
                 count.Hold();
                 count.Forget();
             }
-            foreach (var (_, uses, _) in _used)
+            foreach (var (_, uses, _, _) in _used)
             {
                 uses.Unseen(frame.Timestamp);
             }
@@ -76,12 +81,12 @@ public sealed class ChargeSlotDetector : IDetector
             }
             count.Look(read, sure, frame.Timestamp, events);
         }
-        foreach (var (box, uses, look) in _used)
+        foreach (var (box, uses, look, number) in _used)
         {
             var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width, out var sure);
             if (read is not null || IsInSight(frame, box, look))
             {
-                uses.Look(read, CooldownSlotReader.Read(frame, box).HasNumber, frame.Timestamp, events);
+                uses.Look(read, CooldownSlotReader.Read(frame, box).HasNumber || number.Read(frame, box.X, box.Y, box.Width).InCorner, frame.Timestamp, events);
             }
             if (read is not null && sure && read == uses.Count)
             {

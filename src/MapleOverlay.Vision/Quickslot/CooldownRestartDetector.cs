@@ -89,16 +89,17 @@ public sealed class CooldownRestartDetector : IDetector
         }
         cell.NextReadAt = frame.Timestamp + ReadInterval;
         var box = cell.Box;
-        var read = CooldownSlotReader.Read(frame, box).HasNumber
-            ? cell.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width, luma: frame.Luma.Span) : null;
-        if (read is not { } now)
+        var number = cell.Countdown.Read(frame, box.X, box.Y, box.Width);
+        // Whole minutes ("1" is 1:00 to 1:59) count as gone up only when the least they can be is above the most it was.
+        if (number.AtLeast is not { } now || !(number.InCorner || CooldownSlotReader.Read(frame, box).HasNumber))
         {
             cell.Candidate = null;
             return;
         }
-        if (cell.Believed is { } same && same.Remaining == now)
+        var most = number.AtMost!.Value;
+        if (cell.Believed is { } same && same.AtMost == most)
         {
-            (cell.Believed, cell.Candidate) = ((now, frame.Timestamp), null);
+            (cell.Believed, cell.Candidate) = ((most, frame.Timestamp), null);
             return;
         }
         if (cell.Candidate is not { } first || first.Remaining != now)
@@ -106,11 +107,11 @@ public sealed class CooldownRestartDetector : IDetector
             cell.Candidate = (now, frame.Timestamp); // looked at again on the next frame
             return;
         }
-        if (cell.Believed is { } before && now > before.Remaining)
+        if (cell.Believed is { } before && now > before.AtMost)
         {
             events.Publish(new CooldownRestarted(cell.SkillId, before.At, first.At));
         }
-        (cell.Believed, cell.Candidate) = ((now, frame.Timestamp), null);
+        (cell.Believed, cell.Candidate) = ((most, frame.Timestamp), null);
     }
 
     private void Forget()
@@ -128,10 +129,10 @@ public sealed class CooldownRestartDetector : IDetector
 
         public QuickslotBox Box { get; } = box;
 
-        public CountdownReader Countdown { get; } = new();
+        public IconNumberReader Countdown { get; } = new(onSkill: true);
 
-        /// <summary>The number last believed and when it was last seen.</summary>
-        public (TimeSpan Remaining, TimeSpan At)? Believed { get; set; }
+        /// <summary>The number last believed (the most it can stand for) and when it was last seen.</summary>
+        public (TimeSpan AtMost, TimeSpan At)? Believed { get; set; }
 
         /// <summary>Another number, seen once.</summary>
         public (TimeSpan Remaining, TimeSpan At)? Candidate { get; set; }

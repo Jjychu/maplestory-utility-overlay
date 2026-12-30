@@ -52,6 +52,7 @@ public sealed class FightRecording
         On<BattleAnalysisRead>(recorder.On);
         On<SkillUsed>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
         On<CooldownRead>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
+        On<CooldownMinutesRead>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
         On<CooldownRestarted>(recorder.On);
         On<SkillReady>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
         On<SkillSeenReady>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
