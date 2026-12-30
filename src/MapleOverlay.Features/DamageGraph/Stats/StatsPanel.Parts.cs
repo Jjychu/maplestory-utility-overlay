@@ -620,9 +620,10 @@ internal sealed partial class StatsPanel
             content.Children.Add(Text($"No skill was recorded {StatsText.In(page.IsSection)}.", "Theme.Muted"));
             return;
         }
-        var table = stats.HasReadyTimes ? new StatsTable(2, 3) : new StatsTable();
+        var hasUnseen = stats.HasReadyTimes && stats.Skills.Any(s => s.NotSeen > 0);
+        var table = !stats.HasReadyTimes ? new StatsTable() : hasUnseen ? new StatsTable(2, 3, 4) : new StatsTable(2, 3);
         table.HorizontalAlignment = HorizontalAlignment.Left;
-        table.Add(Heads(["Skill", "Uses", .. stats.HasReadyTimes ? ["Off cooldown", "From skips"] : Array.Empty<string>(), "In burst"]));
+        table.Add(Heads(["Skill", "Uses", .. stats.HasReadyTimes ? ["Off cooldown", "From skips"] : Array.Empty<string>(), .. hasUnseen ? ["Not seen"] : Array.Empty<string>(), "In burst"]));
         foreach (var skill in stats.Skills)
         {
             var uses = Cell($"{skill.Uses}");
@@ -633,12 +634,13 @@ internal sealed partial class StatsPanel
                     .. stats.HasReadyTimes
                         ? [Cell(StatsText.Count(skill.OffCooldown), StatsText.Unsplit(skill)), Cell(StatsText.Count(skill.FromSkips), StatsText.Unsplit(skill))]
                         : Array.Empty<FrameworkElement>(),
+                    .. hasUnseen ? [Cell(StatsText.Count(skill.NotSeen), StatsText.Unsplit(skill))] : Array.Empty<FrameworkElement>(),
                     Cell($"{skill.InBurst}"),
                 ], stats.HasReadyTimes && skill.OffCooldown is not null ? Split(skill) : null);
         }
         content.Children.Add(table);
         content.Children.Add(Note(stats.HasReadyTimes
-            ? "Off cooldown: used after the cooldown ran out. From skips: used after it was skipped or reset."
+            ? "Off cooldown: used after the cooldown ran out. From skips: used after it was skipped or reset." + (hasUnseen ? " Not seen: the quickslots were out of view, so it could be either." : "")
             : "Which uses came from skips isn't known: this fight was recorded before the app kept that."));
     }
 
@@ -675,7 +677,7 @@ internal sealed partial class StatsPanel
     // The two kinds of uses in a line under a row whose columns gave way.
     private static TextBlock Split(SkillStats skill)
     {
-        var split = Note($"{skill.OffCooldown} off cooldown, {skill.FromSkips} from skips");
+        var split = Note($"{skill.OffCooldown} off cooldown, {skill.FromSkips} from skips" + (skill.NotSeen > 0 ? $", {skill.NotSeen} not seen" : ""));
         (split.Margin, split.ToolTip) = (new Thickness(28, 0, 0, 2), StatsText.Unsplit(skill)); // under the name
         return split;
     }

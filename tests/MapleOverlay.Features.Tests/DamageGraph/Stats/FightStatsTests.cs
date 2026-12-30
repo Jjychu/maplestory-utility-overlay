@@ -366,6 +366,39 @@ public class FightStatsTests
         Assert.Equal((null, null), Split(Use(10, "a"), Use(30, "a")));
     }
 
+    // Ready 10 s after each of the uses at 0, 12 and 24, then used at 36.
+    private static readonly FightMark[] Steady = [Use(0, "a"), Ready(10), Use(12, "a"), Ready(22.2), Use(24, "a"), Ready(34), Use(36, "a")];
+
+    [Fact]
+    public void A_skill_that_is_never_reset_was_off_cooldown_also_after_the_quickslots_were_gone()
+    {
+        Assert.Equal((5, 0), Split([.. Steady, Ready(46), Unseen(47), Use(50, "a")]));
+        Assert.Equal((5, 0), Split([.. Steady, Unseen(40), Use(50, "a")])); // came ready while they were gone
+        Assert.Equal((4, 0), Split([.. Steady, Unseen(40), Use(43, "a")])); // too soon: something wasn't seen
+        Assert.Equal((4, 0), Split([.. Steady, Skip(40), Ready(40), Unseen(41), Use(60, "a")])); // it can be reset, so it may have been used unseen
+    }
+
+    [Fact]
+    public void Coming_ready_after_the_quickslots_were_gone_is_no_use()
+    {
+        FightMark[] Seen(double at) => [Use(at, "a"), Skip(at), Ready(at)];
+        FightMark[] marks = [.. Steady, Unseen(40), .. Seen(46.1), Use(50, "a")];
+
+        Assert.Equal([0, 12, 24, 36, 50], Graph(100, null, null, marks).Uses.Select(u => u.Seconds));
+        Assert.Equal((5, 0), Split(marks));
+        Assert.Equal(5, Graph(100, null, null, [.. Steady, .. Seen(46.1)]).Uses.Count); // the quickslots were seen all the time
+        Assert.Equal(5, Graph(100, null, null, [.. Steady, Unseen(40), .. Seen(42)]).Uses.Count); // too soon to have come ready by itself
+    }
+
+    [Fact]
+    public void A_skill_whose_cooldown_varies_tells_nothing_of_what_was_not_seen()
+    {
+        FightMark[] marks = [Use(0, "a"), Ready(5), Use(10, "a"), Ready(19), Use(20, "a"), Ready(33), Use(40, "a"), Unseen(41), Use(49, "a"), Skip(49), Ready(49)];
+
+        Assert.Equal(5, Graph(100, null, null, marks).Uses.Count);
+        Assert.Equal(1, Skill(Graph(100, null, null, marks)).NotSeen);
+    }
+
     // Parts and sections
 
     [Fact]

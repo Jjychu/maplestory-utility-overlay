@@ -18,7 +18,7 @@ internal sealed class FightGraph
     public FightGraph(SavedFight fight, BurstRules? rules = null)
     {
         ArgumentNullException.ThrowIfNull(fight);
-        Fight = fight = BurstWindows.WithoutFalseUses(fight);
+        Fight = fight = SkillCooldowns.WithoutFalseUses(BurstWindows.WithoutFalseUses(fight));
         Total = new ReadCurve(fight.Damage.Select(d => new CurvePoint(d.Seconds, d.Damage)), fight.Seconds);
         Hp = new BossPhases(fight.BossHp, fight.Seconds);
         Phases = Hp.Times(fight.Seconds);

@@ -69,6 +69,9 @@ internal sealed record SkillStats(string Id, int Uses, int InBurst)
 
     /// <inheritdoc cref="OffCooldown"/>
     public int? FromSkips { get; init; }
+
+    /// <summary>The other uses: how the skill came ready for them wasn't seen.</summary>
+    public int? NotSeen => Uses - OffCooldown - FromSkips;
 }
 
 /// <summary>The bind, Ring of Restraint or a buff: how long it was up and the damage done in that time.</summary>

@@ -239,11 +239,12 @@ internal sealed partial record FightStats
     private static (List<SkillStats> Skills, HashSet<SkillUse> Skips) SkillsOf(FightGraph graph, IReadOnlyList<Span> within)
     {
         var skips = new HashSet<SkillUse>();
+        var cooldowns = SkillCooldowns.Steady(graph.Fight);
         var marks = graph.Fight.Marks.OrderBy(m => m.Seconds).ToList();
         List<SkillStats> skills = [.. graph.SkillIds.Select(id =>
         {
             var uses = graph.Uses.Where(u => u.Id == id && IsIn(within, u.Seconds)).ToList();
-            var (ran, skipped) = WaysOf(id, marks, within, skips);
+            var (ran, skipped) = WaysOf(id, marks, within, skips, cooldowns.TryGetValue(id, out var cooldown) ? cooldown : null);
             return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds)))) { OffCooldown = ran, FromSkips = skipped };
         }).Where(s => s.Uses > 0)];
         return (skills, skips);
@@ -253,13 +254,18 @@ internal sealed partial record FightStats
     /// How many uses in a section of the fight came after a cooldown that ran out and after one that was skipped; both null
     /// if the skill was never seen coming ready. How it came ready is told by the whole fight.
     /// </summary>
-    private static (int? Ran, int? Skipped) WaysOf(string id, List<FightMark> marks, IReadOnlyList<Span> within, HashSet<SkillUse> allSkips)
+    /// <param name="cooldown">If it is always the same: a skill that is never reset can't have come ready in any other way.</param>
+    private static (int? Ran, int? Skipped) WaysOf(string id, List<FightMark> marks, IReadOnlyList<Span> within, HashSet<SkillUse> allSkips, double? cooldown)
     {
         const double AtOnce = 1; // ready sooner than this after a use: that use had no cooldown
         double? used = null; // the last use, if nothing was unseen since
         var (ran, skips, seenReady) = (0, 0, false);
         bool? skipped = false; // how it came ready, null if that wasn't seen; before its first use it just was
-        double? skippedAt = null;
+        double? skippedAt = null, before = null;
+        if (marks.Exists(m => m.Id == id && m.Type == FightMarkTypes.CooldownSkipped))
+        {
+            cooldown = null;
+        }
         foreach (var mark in marks)
         {
             if (mark.Type == FightMarkTypes.SkillsUnseen)
@@ -278,6 +284,11 @@ internal sealed partial record FightStats
             else if (mark.Id == id && mark.Type == FightMarkTypes.SkillUsed)
             {
                 var counts = IsIn(within, mark.Seconds);
+                if (skipped is null && cooldown is { } full && !(mark.Seconds - before < full - SkillCooldowns.Tolerance))
+                {
+                    skipped = false;
+                }
+                before = mark.Seconds;
                 ran += counts && skipped == false ? 1 : 0;
                 skips += counts && skipped == true ? 1 : 0;
                 if (skipped == true)

@@ -76,7 +76,7 @@ internal static class StatsText
     public static string Count(int? count) => count is { } c ? $"{c}" : Unknown;
 
     /// <summary>Why the uses off cooldown and from skips aren't all uses; null where they are.</summary>
-    public static string? Unsplit(SkillStats skill) => (skill.Uses - skill.OffCooldown - skill.FromSkips) switch
+    public static string? Unsplit(SkillStats skill) => skill.NotSeen switch
     {
         null => "This skill wasn't seen coming ready.",
         1 => "For 1 more use it wasn't seen how the skill came ready.",
