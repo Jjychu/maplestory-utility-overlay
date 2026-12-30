@@ -1,6 +1,6 @@
 # Quick menu: feature grid and damage line
 
-Agreed 2026-12-30 in a design thread with the maintainer, from drawings of two layouts beside today's menu. Not built. It follows [quick-menu-refresh.md](quick-menu-refresh.md), which planned a two-column grid from about seven toggles; Damage Graph makes seven.
+Agreed 2026-12-30 in a design thread with the maintainer, from drawings of two layouts beside the menu of then. Built 2026-12-30 (unit-tested; rendered pictures; not tried in the running app or in game). It follows [quick-menu-refresh.md](quick-menu-refresh.md), which planned a two-column grid from about seven toggles; Damage Graph makes seven.
 
 - **Goal:** keep the quick menu short and easy to scan now that it has seven toggles, and show in it whether a fight's damage is being recorded.
 - **Approach:**
@@ -12,12 +12,15 @@ Agreed 2026-12-30 in a design thread with the maintainer, from drawings of two l
     | When | Text |
     |---|---|
     | A fight or run is being recorded | A red dot, "Recording", the time so far and "boss at 61.4%" (left out if there is no boss or its HP isn't read) |
-    | In a boss fight, Battle Analysis isn't being read | "Open Battle Analysis to record damage", in the warning colour |
+    | In a boss fight, the boss's HP is being read but Battle Analysis hasn't been for 10 s | "Open Battle Analysis to record damage", in the warning colour |
+    | In a boss fight, neither Battle Analysis nor the boss's HP is being read | "Can't read the damage right now" |
+    | Detection is off | "Not recording: detection is off" |
+    | The newest fight couldn't be saved | "The last fight couldn't be saved", in the warning colour |
     | Otherwise | "Last fight", its length and damage; "No fight saved yet" before the first one |
 
   - **Buttons:** under a divider, two by two: "Edit layout", "Open MapleOverlay", "Detect character (D)", "Calibrate". "Save debug screenshot" (only with the debug view on) takes a fifth place.
   - **Calibration needed:** the Calibrate button stays where it is and becomes "Calibrate (needed)", with its text and outline in the warning colour. The row at the top of the column goes away, so nothing moves.
-  - **Footer:** short key hints on one line in place of the paragraph: arrows move, Enter picks, 1-9 character, ← on a character for its presets, S settings, Esc closes.
+  - **Footer:** short key hints on one line in place of the paragraph: arrows move, Enter picks, 1-9 character, S settings, Esc closes. ← on a character still opens its presets, without a hint (the maintainer took it out after seeing it built).
   - **Light theme:** "Active" is nearly black and bold; today's brown on grey is hard to read. "Calibrate (needed)" and the Battle Analysis reminder are dark brown there, as yellow can't be read on that grey. "Active" is bold on every theme and stays the highlight colour on Dark and Warm.
   - **Size:** about 620 px wide (500 today), not counting the flyout.
 - **Scope:**
@@ -34,8 +37,10 @@ Agreed 2026-12-30 in a design thread with the maintainer, from drawings of two l
   - "Calibrate (needed)" appears in the button's own place, and nothing else moves.
   - 1-9, S, D, Esc, the hotkey, held arrows and the flyout work as before.
   - It looks right on Dark, Light and Warm, and with more characters than fit.
-- **Open questions** (settle when building; none changes the layout):
-  - How long must Battle Analysis go unread in a boss fight before the reminder shows? Suggested: 10 s.
-  - The app can't tell a closed panel from a covered one, or from a game size whose numbers it can't read (only whole UI scales are). Should the line say something else at such a size, where opening the panel doesn't help?
-  - What should the line say while Detection is off, when nothing can be recorded? Suggested: "Not recording: detection is off".
+- **Settled while building (2026-12-30):**
+  - The reminder needs the boss's HP to be read at that moment. Both numbers are read at the same game sizes, so with the HP read only the panel is missing and opening it helps; with neither read it is a cutscene or a size whose numbers can't be read, and the line doesn't ask for the panel.
+  - The Detection switch has no gear in the header; S on it still opens its page.
+  - The first nine characters, the ones with a number key, always fit without scrolling, so with nine or more the menu can be a little taller than its right side needs.
+  - A feature gives its line through `IFeatureStatusSource` in Core; the menu asks twice a second while open and shows the first feature that is on and has one.
+- **Open question:**
   - Do the menu and its flyout still fit inside a 1280 px wide game window? By the numbers they do (620 px centred leaves 330 px at each side, and the flyout is at most 220 px); to be checked in game.

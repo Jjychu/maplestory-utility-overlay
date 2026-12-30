@@ -10,7 +10,7 @@ namespace MapleOverlay.Features.DamageGraph;
 /// boss's HP %, and saves each one (<see cref="IFightStore"/>). The graph that shows them is not built yet. Off by default;
 /// the App reads the panel and the HP % only while it is on (<see cref="IFightReadingsWatcher"/>).
 /// </summary>
-public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
+public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher, IFeatureStatusSource
 {
     public const string ModuleId = "damage-graph";
 
@@ -121,6 +121,9 @@ public sealed class DamageGraphModule : IFeatureModule, IFightReadingsWatcher
     public object? CreateWidget() => null;
 
     public object? CreateSettingsView() => new DamageGraphSettingsView(this);
+
+    public FeatureStatus GetStatus(bool detectionOn) => RecordingStatus.Describe(
+        detectionOn, _context is { } context ? _recorder?.Progress(context.Clock.Now) : null, LastFight(), SaveFailed);
 
     /// <summary>The newest saved fight, or null. Reads the folder the first time only.</summary>
     public SavedFight? LastFight()
