@@ -141,55 +141,140 @@ internal sealed partial class StatsPanel
         }
     }
 
+    // Its head stays when other numbers are shown, so that a number in it can be dragged.
+    private Border BurstSection()
+    {
+        var title = Strong("Bursts", 14);
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
+        var first = Text("First");
+        first.Margin = new Thickness(0, 0, 8, 0);
+        var says = new StackPanel { Orientation = Orientation.Horizontal, Children = { Switched(_first, first), _firstNumbers } };
+        foreach (var part in new FrameworkElement[] { _originSwatch, _originSeconds, _firstSwatch, _firstSeconds, Text("s") })
+        {
+            _firstNumbers.Children.Add(part);
+        }
+        (_originSwatch.Margin, _firstSwatch.Margin) = (new Thickness(0, 0, 4, 0), new Thickness(0, 0, 4, 0));
+        (_originSeconds.Margin, _firstSeconds.Margin) = (new Thickness(0, 0, 8, 0), new Thickness(0, 0, 5, 0));
+        DockPanel.SetDock(says, Dock.Right);
+        return Section(new StackPanel { Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { says, title } }, _burstList } }, 12);
+    }
+
+    private void TellFirst()
+    {
+        if (!_filling)
+        {
+            FirstWanted?.Invoke(_first.IsChecked == true, _originSeconds.Value, _firstSeconds.Value);
+        }
+    }
+
+    // One number is enough for bursts of one kind. Both stay in a section, also where only one of them counts.
+    private void FillFirst(StatsPage page)
+    {
+        var kinds = page.Whole.Bursts.Select(PartKind.Of).ToHashSet();
+        var (origin, other) = (kinds.Contains(PartKinds.Origin), kinds.Any(k => k != PartKinds.Origin));
+        _filling = true;
+        (_first.IsChecked, _originSeconds.Value, _firstSeconds.Value) = (page.First, page.Counting.OriginFirst, page.Counting.First);
+        _filling = false;
+        _originSeconds.Visibility = origin ? Visibility.Visible : Visibility.Collapsed;
+        _firstSeconds.Visibility = other ? Visibility.Visible : Visibility.Collapsed;
+        _originSwatch.Visibility = _firstSwatch.Visibility = origin && other ? Visibility.Visible : Visibility.Collapsed;
+        (_originSwatch.Background, _firstSwatch.Background) = (ColorOf(page, PartKinds.Origin), ColorOf(page, PartKinds.Burst));
+        _firstNumbers.Opacity = page.First ? 1 : 0.6; // still to change: the total of the first seconds is always there
+        _originSeconds.ToolTip = "The first seconds of Origin bursts";
+        _firstSeconds.ToolTip = origin ? "The first seconds of all other bursts and of minis" : "The first seconds of bursts and minis";
+        _first.ToolTip = "Show only the first seconds of each burst instead of all of it";
+    }
+
     // The bursts that are counted, by kind, each with a click to look at it alone.
     private void FillBursts(StatsPage page)
     {
-        _bursts.Children.Clear();
-        if (page.IsNothing || page.Stats.Bursts.Count == 0)
+        _burstList.Children.Clear();
+        var bursts = page.Stats.Bursts;
+        _bursts.Visibility = page.IsNothing || bursts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (_bursts.Visibility != Visibility.Visible)
         {
             return;
         }
-        var bursts = page.Stats.Bursts;
-        var table = new StatsTable(1, 3) { HorizontalAlignment = HorizontalAlignment.Left };
-        table.Add(Heads("Burst", "Duration", "Damage", "DPS", "Share"));
+        FillFirst(page);
+        if (page.Stats.AllBursts is { } together)
+        {
+            var kinds = bursts.Where(b => b.Kind == BurstKind.Burst).Select(PartKind.Of).ToHashSet();
+            var (origin, normal) = (StatsText.Number(page.Counting.OriginFirst), StatsText.Number(page.Counting.First));
+            var first = kinds.Count > 1 ? _wide ? $"First {origin} s (Origin) + {normal} s (normal)" : $"First {origin} s + {normal} s" : $"First {(kinds.Contains(PartKinds.Origin) ? origin : normal)} s";
+            var boxes = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -6, 4) };
+            boxes.Children.Add(TotalBox("All bursts, whole", together.Seconds, together.Damage, together.Share, together.Dps, !page.First));
+            boxes.Children.Add(TotalBox(first, together.Start.Seconds, together.Start.Damage, together.Start.Share, together.Start.Dps, page.First));
+            _burstList.Children.Add(boxes);
+        }
+        var table = new StatsTable(1, 3);
+        table.AddHeads("Burst", "Duration", "Damage", "DPS", "Share");
         var originKnown = page.Choices.Origin is not null;
         foreach (var kind in bursts.GroupBy(PartKind.Of).OrderBy(g => g.Key))
         {
             foreach (var burst in kind)
             {
-                Row(BurstButton(page, burst, ColorOf(page, kind.Key)), FightStats.SumOf([burst], page.Scope.Damage), strong: false);
+                Row(BurstButton(page, burst, ColorOf(page, kind.Key)), FightStats.SumOf([burst], page.Scope.Damage), strong: false,
+                    page.Whole.Bursts.FirstOrDefault(b => b.Kind == burst.Kind && b.Number == burst.Number)?.Unseen);
             }
             if (kind.Count() > 1)
             {
-                Total(kind.Key switch { PartKinds.Origin => "All Origin bursts", PartKinds.Burst => originKnown ? "All normal bursts" : "All bursts", PartKinds.Mini => "All minis", _ => "All of these" }, [.. kind]);
+                var title = Strong(kind.Key switch { PartKinds.Origin => "All Origin bursts", PartKinds.Burst => originKnown ? "All normal bursts" : "All bursts", PartKinds.Mini => "All minis", _ => "All of these" }, 12);
+                title.Margin = new Thickness(0, 2, 0, 2);
+                Row(title, FightStats.SumOf([.. kind], page.Scope.Damage), strong: true);
             }
-            if (kind.Key == PartKinds.Burst && bursts.Any(b => PartKind.Of(b) == PartKinds.Origin))
+        }
+        _burstList.Children.Add(table);
+
+        void Row(FrameworkElement name, BurstSum sum, bool strong, string? unseen = null)
+        {
+            var start = sum.Start;
+            var isPast = page.First && start.Seconds <= 0;
+            var (damage, dps, share) = isPast ? (null, null, null) : page.First ? (start.Damage, start.Dps, start.Share) : (sum.Damage, sum.Dps, sum.Share);
+            var lasted = isPast ? StatsText.Unknown : page.First ? StatsText.Lasted(start.Seconds, sum.Seconds) : StatsText.Lasted(sum.Seconds);
+            var rate = StatsText.Short(dps, GraphText.Rate);
+            List<TextBlock> cells = [Cell(lasted), Of(damage), Cell(rate, StatsText.WhyInexact(dps)), Of(share, share: true)];
+            if (isPast)
             {
-                Total("All bursts", [.. bursts.Where(b => b.Kind == BurstKind.Burst)]); // right under its two kinds
+                cells.ForEach(c => c.ToolTip = "The section begins after its first seconds.");
             }
-        }
-        Fresh(_bursts, "Bursts").Children.Add(table);
-
-        void Total(string name, IReadOnlyList<BurstStats> some)
-        {
-            var title = Strong(name, 12);
-            title.Margin = new Thickness(0, 2, 0, 2);
-            Row(title, FightStats.SumOf(some, page.Scope.Damage), strong: true);
-        }
-
-        void Row(FrameworkElement name, BurstSum sum, bool strong)
-        {
-            var rate = StatsText.Short(sum.Dps, GraphText.Rate);
-            var lasted = StatsText.Lasted(sum.Seconds);
-            List<TextBlock> cells = [Cell(lasted), Of(sum.Damage), Cell(rate, StatsText.WhyInexact(sum.Dps)), Of(sum.Share, share: true)];
             if (strong)
             {
                 cells.ForEach(c => c.FontWeight = FontWeights.SemiBold);
             }
-            var under = Note($"{lasted}, {rate}");
+            var under = Note(isPast ? "after its first seconds" : $"{lasted}, {rate}");
             under.Margin = new Thickness(16, 0, 0, 2);
-            table.Add([name, .. cells], under);
+            table.Add([name, .. cells], under, NotSeen(unseen));
         }
+    }
+
+    // What all bursts come to. The one that the lines under it add up to is outlined.
+    private static Border TotalBox(string what, double seconds, Amount? damage, Amount? share, Amount? dps, bool isShown)
+    {
+        var part = Strong(StatsText.Short(share, StatsText.Share), 16);
+        part.ToolTip = StatsText.WhyInexact(share);
+        DockPanel.SetDock(part, Dock.Right);
+        var done = Strong(StatsText.Short(damage, GraphText.Damage), 16);
+        (done.ToolTip, done.TextTrimming) = (StatsText.WhyInexact(damage), TextTrimming.CharacterEllipsis);
+        var title = Text(what, "Theme.Muted");
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        var box = Tile(new StackPanel { Children = { title, new DockPanel { Children = { part, done } }, Text($"{StatsText.Lasted(seconds)}, {StatsText.Short(dps, GraphText.Rate)}", "Theme.Muted") } }, null);
+        (box.Margin, box.Padding, box.BorderThickness) = (new Thickness(0, 0, 6, 6), new Thickness(9, 5, 9, 6), new Thickness(1));
+        box.SetResourceReference(BorderBrushProperty, isShown ? "Theme.Accent" : "Theme.Card");
+        AutomationProperties.SetName(box, what);
+        AutomationProperties.SetItemStatus(box, isShown ? "Shown in the list" : "");
+        return box;
+    }
+
+    // "(end not seen)", and why on pointing; null if it was seen.
+    private static TextBlock? NotSeen(string? why)
+    {
+        if (why is null)
+        {
+            return null;
+        }
+        var note = Text($"({GraphText.EndNotSeen})", "Theme.Warn");
+        note.ToolTip = why;
+        return note;
     }
 
     private Button BurstButton(StatsPage page, BurstStats burst, Brush color)
@@ -204,14 +289,6 @@ internal sealed partial class StatsPanel
         if (whole.Time != burst.Time)
         {
             title.Inlines.Add(new System.Windows.Documents.Run(" (part)") { Foreground = TryFindResource("Theme.Muted") as Brush ?? title.Foreground });
-        }
-        if (whole.Unseen is not null)
-        {
-            // In the name, so that it goes under it where there is no room; its own spaces don't break, to keep it in one piece.
-            title.Inlines.Add(new System.Windows.Documents.Run(" "));
-            var unseen = new System.Windows.Documents.Run($"({GraphText.EndNotSeen})".Replace(' ', '\u00A0')) { ToolTip = whole.Unseen };
-            unseen.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Warn");
-            title.Inlines.Add(unseen);
         }
         var alone = page.Scope.Section == whole.Time;
         var against = whole.Kind == BurstKind.Unknown || whole.BelowBest is null ? "" : StatsText.AgainstBest(whole.BelowBest, page.Whole.Bursts.Count(b => b.Kind == whole.Kind) == 1);
@@ -281,65 +358,85 @@ internal sealed partial class StatsPanel
     }
 
     // How long the picked buff was up and the damage done in that time, and each time it was, to open for the skills used in it.
-    private void FillBuffDetail(BuffDetail detail)
+    private void FillBuffDetail(StatsPage page, BuffDetail detail)
     {
-        var tiles = new UniformGrid { Columns = 2, Margin = new Thickness(0, 2, -6, 2) };
-        foreach (var (what, value, tip) in new[]
+        var all = detail.All;
+        if (!_wide)
         {
-            ("Duration", GraphText.Time(detail.All.Seconds), $"{StatsText.Share(detail.All.Share)} of the time that is counted"),
-            ("Damage during it", StatsText.Short(detail.All.Damage, GraphText.Damage), StatsText.WhyInexact(detail.All.Damage)),
-        })
-        {
-            var tile = Tile(Fact(what, value, size: 18), tip);
-            (tile.Margin, tile.Padding) = (new Thickness(0, 0, 6, 6), _alone ? tile.Padding : new Thickness(10, 5, 6, 5));
-            tiles.Children.Add(tile);
+            var tiles = new UniformGrid { Columns = 2, Margin = new Thickness(0, 2, -6, 2) };
+            foreach (var (what, value, tip) in new[]
+            {
+                ("Duration", GraphText.Time(all.Seconds), $"{StatsText.Share(all.Share)} of the time that is counted"),
+                ("Damage during it", StatsText.Short(all.Damage, GraphText.Damage), StatsText.WhyInexact(all.Damage)),
+                ("DPS during it", StatsText.Short(all.Dps, GraphText.Rate), StatsText.WhyInexact(all.Dps)),
+                (_alone ? $"Share of the {page.Of}" : $"Share of {page.Of}", StatsText.Short(all.DamageShare, StatsText.Share), StatsText.WhyInexact(all.DamageShare)),
+            })
+            {
+                var tile = Tile(Fact(what, value, size: 17), tip);
+                (tile.Margin, tile.Padding) = (new Thickness(0, 0, 6, 6), _alone ? tile.Padding : new Thickness(10, 5, 6, 5));
+                tiles.Children.Add(tile);
+            }
+            _buffTimes.Children.Add(tiles);
         }
-        _buffTimes.Children.Add(tiles);
+        var table = new StatsTable(1, 3, 4) { FoldsHeads = true };
+        table.AddHeads("Up at", "Duration", "Damage", "DPS", "Share");
         if (detail.Times.Count > 1)
         {
-            Add(null, "All times together", detail.All.Seconds, detail.All.Damage,
+            Add(null, "All times together", all.Seconds, all.Damage, all.Dps, all.DamageShare,
                 [.. detail.Times.SelectMany(t => t.Used).GroupBy(u => u.Id).Select(g => new PartUse(g.Key, g.Sum(u => u.Uses), g.Sum(u => u.FromSkips)))]);
         }
         foreach (var time in detail.Times)
         {
-            Add(time.Time.From, GraphText.Time(time.Time.From), time.Seconds, time.Damage, time.Used, time.Unseen);
+            Add(time.Time.From, GraphText.Time(time.Time.From), time.Seconds, time.Damage, time.Dps, time.Share, time.Used, time.Unseen);
         }
+        _buffTimes.Children.Add(table);
 
-        void Add(double? from, string name, double seconds, Amount? damage, IReadOnlyList<PartUse> used, string? unseen = null)
+        void Add(double? from, string name, double seconds, Amount? damage, Amount? dps, Amount? share, IReadOnlyList<PartUse> used, string? unseen = null)
         {
-            var key = (detail.All.Id, from);
-            var (arrow, number, title) = (Text("", "Theme.Muted"), Of(damage), Text(name, size: 13));
+            var key = (all.Id, from);
+            var (arrow, title) = (Text("", "Theme.Muted"), Text(name));
             arrow.Width = 14;
-            number.FontWeight = FontWeights.SemiBold;
-            DockPanel.SetDock(number, Dock.Right);
-            var lasted = Text($"for {GraphText.Seconds(seconds)}" + (unseen is null ? "" : $", {GraphText.EndNotSeen}"), unseen is null ? "Theme.Muted" : "Theme.Warn");
-            lasted.ToolTip = unseen;
-            lasted.Margin = new Thickness(8, 0, 0, 0);
             var head = new Button
             {
-                Content = new DockPanel { Background = Brushes.Transparent, Children = { number, arrow, title, lasted } },
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0, 4, 0, 4), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "The skills used in that time",
+                Content = new DockPanel { Background = Brushes.Transparent, Children = { arrow, title } },
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0, 1, 0, 1), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "The skills used in that time",
             };
             head.SetResourceReference(StyleProperty, "Plain");
             AutomationProperties.SetName(head, $"Skills used: {name}");
+            var (lasted, rate, part) = (StatsText.Lasted(seconds), StatsText.Short(dps, GraphText.Rate), StatsText.Short(share, StatsText.Share));
+            TextBlock[] cells = [Cell(lasted), Of(damage), Cell(rate, StatsText.WhyInexact(dps)), Of(share, share: true)];
+            var under = Note($"{lasted}, {rate}, {part} of the {page.Of}");
+            under.Margin = new Thickness(14, 0, 0, 2);
+            if (from is null)
+            {
+                foreach (var text in cells.Append(title))
+                {
+                    text.FontWeight = FontWeights.SemiBold;
+                }
+            }
             var skills = Facts([.. used.Select(Used)]);
-            skills.Margin = new Thickness(14, 2, 0, 6);
+            skills.Margin = new Thickness(14, 2, 0, 3);
             if (used.Count == 0)
             {
                 skills.Children.Add(Text("No skill used", "Theme.Muted"));
             }
-            head.Click += (_, _) =>
+            head.Click += (_, _) => Switch();
+            foreach (var text in cells.Append(under))
+            {
+                text.Cursor = System.Windows.Input.Cursors.Hand;
+                text.MouseLeftButtonUp += (_, _) => Switch();
+            }
+            Turn();
+            table.Add([head, .. cells], under, NotSeen(unseen), skills);
+
+            void Switch()
             {
                 if (!_openTimes.Remove(key))
                 {
                     _openTimes.Add(key);
                 }
                 Turn();
-            };
-            Turn();
-            var row = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = new StackPanel { Children = { head, skills } } };
-            row.SetResourceReference(BorderBrushProperty, "Theme.Line");
-            _buffTimes.Children.Add(row);
+            }
 
             void Turn()
             {

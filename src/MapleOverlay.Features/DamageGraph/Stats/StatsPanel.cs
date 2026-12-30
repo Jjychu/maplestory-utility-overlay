@@ -26,6 +26,9 @@ internal sealed record StatsPage(SavedFight Fight, FightStats Whole, FightStats 
 
     public Counting Counting { get; init; } = new();
 
+    /// <summary>The bursts are told by their first seconds instead of whole.</summary>
+    public bool First { get; init; }
+
     public bool IsSection => Scope.Sections.Count > 0;
 
     /// <summary>No kind that there is is counted.</summary>
@@ -65,6 +68,10 @@ internal sealed partial class StatsPanel : Border
     private readonly CheckBox _leaveOut = Switch("Leave out time without damage");
     private readonly TextBlock _leaveOutSays = Text("");
     private readonly DockPanel _leaveOutLine;
+    private readonly CheckBox _first = Switch("Only the first seconds of each burst");
+    private readonly NumberBox _originSeconds = FirstSeconds("First seconds of Origin bursts"), _firstSeconds = FirstSeconds("First seconds of bursts");
+    private readonly Border _originSwatch = Swatch(null), _firstSwatch = Swatch(null);
+    private readonly StackPanel _firstNumbers = new() { Orientation = Orientation.Horizontal }, _burstList = new();
     private readonly StackPanel _onlyButtons = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox _buffBox = Choice("Buff to show");
     private readonly StackPanel _buffTimes = new();
@@ -117,14 +124,19 @@ internal sealed partial class StatsPanel : Border
         _onlyWhat.TextWrapping = TextWrapping.Wrap;
         _only.Child = new DockPanel { Children = { _onlyButtons, _onlyWhat } };
 
-        Grid.SetRow(_focus, 1);
+        _first.Click += (_, _) => TellFirst();
+        _originSeconds.ValueChanged += (_, _) => TellFirst();
+        _firstSeconds.ValueChanged += (_, _) => TellFirst();
+        _bursts.Children.Add(BurstSection());
+
         var lists = new Grid
         {
             ColumnDefinitions = { new() { Width = new GridLength(1.15, GridUnitType.Star) }, _rightColumn },
-            RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto } },
-            Children = { _skills, _focus },
+            RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto } },
+            Children = { _bursts, _skills, _focus },
         };
-        _content = new StackPanel { MaxWidth = MostContent, VerticalAlignment = VerticalAlignment.Top, Children = { _only, _strip, _leaveOutLine, _tiles, _bursts, lists } };
+        PlaceLists();
+        _content = new StackPanel { MaxWidth = MostContent, VerticalAlignment = VerticalAlignment.Top, Children = { _only, _strip, _leaveOutLine, _tiles, lists } };
         var scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = _content };
         GentleScroll.Attach(scroller);
         var head = Head();
@@ -146,6 +158,9 @@ internal sealed partial class StatsPanel : Border
 
     /// <summary>The time without damage is to be left out, or counted.</summary>
     public event Action<bool>? LeaveOutWanted;
+
+    /// <summary>Bursts are to be told by their first seconds or whole, and how many those are with Origin and without.</summary>
+    public event Action<bool, double, double>? FirstWanted;
 
     /// <summary>The recording is to be shown from a moment of the fight.</summary>
     public event Action<double>? WatchWanted;
@@ -224,12 +239,23 @@ internal sealed partial class StatsPanel : Border
         _wide = wide;
         _content.MaxWidth = wide ? MostWide : MostContent;
         _rightColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        Grid.SetColumn(_focus, wide ? 1 : 0);
-        Grid.SetRow(_focus, wide ? 0 : 1);
+        PlaceLists();
         if (_page is { } page)
         {
             Fill(page);
         }
+    }
+
+    // One under the other, or the bursts and the buff beside each other over the skills.
+    private void PlaceLists()
+    {
+        var beside = _wide && _bursts.Visibility == Visibility.Visible;
+        (int Row, int Column) buff = beside ? (0, 1) : _wide ? (0, 0) : (2, 0);
+        Grid.SetRow(_focus, buff.Row);
+        Grid.SetColumn(_focus, buff.Column);
+        Grid.SetRow(_skills, 1);
+        Grid.SetColumnSpan(_skills, 2);
+        Grid.SetColumnSpan(_bursts, _wide ? 1 : 2);
     }
 
     /// <summary>What is shown now.</summary>
@@ -262,6 +288,7 @@ internal sealed partial class StatsPanel : Border
         _tiles.Children.Clear();
         FillSelection(page);
         FillBursts(page);
+        PlaceLists();
         FillFocus(page);
         FillSkills(page);
     }
@@ -376,6 +403,13 @@ internal sealed partial class StatsPanel : Border
     {
         var box = new NumberBox { Minimum = least, Maximum = most, SmallChange = 1, Unit = " s", Label = label };
         AutomationProperties.SetName(box, label);
+        return box;
+    }
+
+    private static NumberBox FirstSeconds(string label)
+    {
+        var box = Seconds(label, Counting.Fewest, Counting.Most);
+        (box.Unit, box.MinWidth) = ("", 30);
         return box;
     }
 

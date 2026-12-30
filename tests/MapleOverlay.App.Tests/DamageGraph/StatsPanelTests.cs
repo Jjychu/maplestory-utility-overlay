@@ -33,6 +33,8 @@ public class StatsPanelTests
     [InlineData("80-stats-window-narrow", 500)]
     [InlineData("84-stats-window-section", 960)]
     [InlineData("85-stats-window-nothing", 960)]
+    [InlineData("81-stats-first-seconds", StatsPanel.Widest)]
+    [InlineData("82-stats-window-first-seconds", 1040)]
     public void The_panel_is_drawn(string name, double width) => StaThread.Run(() =>
     {
         var full = InventedStats.Full();
@@ -43,6 +45,7 @@ public class StatsPanelTests
             "79-stats-window-some-kinds" => Only(full, PartKinds.Origin | PartKinds.Burst),
             "84-stats-window-section" => full with { Stats = full.Stats with { Sections = [new Span(60, 180)] } },
             "85-stats-window-nothing" => Only(full, PartKinds.None),
+            "81-stats-first-seconds" or "82-stats-window-first-seconds" => full with { First = true },
             "72-stats-narrowest" => full with { Stats = full.Stats with { Sections = [new Span(60, 180)] } },
             "75-stats-of-one-burst" => full with { Stats = full.Stats with { Sections = [Burst2] } },
             _ => full,
@@ -72,8 +75,8 @@ public class StatsPanelTests
         {
             "DPS", "4.5T/s", "Damage", "1,286.4T", "Time", "4:46", "Share of the fight", "100%",
             "Origin bursts", "31%", "Normal bursts", "21%", "Minis", "8%", "Burst or mini", "≥ 6%", "Normal", "27%",
-            "Burst 1 (Origin)", "231.8T", "Mini 1", "Burst or mini 1", "≥ 78.2T", "30 s", "7.7T/s", "1:30",
-            "Off cooldown", "From skips", "Not seen directly", "17 / 7 / 0", "Duration", "Damage during it", "0:30",
+            "Burst 1 (Origin)", "231.8T", "Mini 1", "Burst or mini 1", "≥ 78.2T", "30 s", "7.7T/s", "All bursts, whole", "First 24 s + 14 s",
+            "Off cooldown", "From skips", "Not seen directly", "17 / 7 / 0", "Duration", "Damage during it", "DPS during it", "9.9T/s", "0:30",
         }, Texts(panel).ToHashSet());
         Assert.DoesNotContain(Texts(panel), t => t.StartsWith("Damage read for", StringComparison.Ordinal)); // nearly all of it was
         Assert.Equal("0:05 to 0:35, 15% below best. Click to highlight it on the graph and see it alone.", Button(panel, "Burst 1 (Origin), 0:05 to 0:35").ToolTip);
@@ -204,13 +207,88 @@ public class StatsPanelTests
     });
 
     [Fact]
-    public void A_wide_window_has_the_skills_and_the_buff_side_by_side() => StaThread.Run(() =>
+    public void The_first_seconds_are_set_and_shown_instead_of_whole_bursts() => StaThread.Run(() =>
+    {
+        var full = InventedStats.Full();
+        var panel = Open(full);
+        var wanted = new List<(bool, double, double)>();
+        panel.FirstWanted += (on, origin, first) => wanted.Add((on, origin, first));
+        var box = All<CheckBox>(panel).Single(b => Name(b) == "Only the first seconds of each burst");
+        var (origin, first) = (Number(panel, "First seconds of Origin bursts"), Number(panel, "First seconds of bursts"));
+        string? Shown() => All<Border>(panel).Where(b => AutomationProperties.GetItemStatus(b) == "Shown in the list").Select(Name).SingleOrDefault();
+        Assert.Equal((false, 24, 14, "All bursts, whole"), (box.IsChecked, origin.Value, first.Value, Shown()));
+        // Both totals are always there.
+        Assert.Superset(new HashSet<string> { "674.1T", "52%", "1:30, 7.5T/s", "First 24 s + 14 s", "481T", "37%", "1:02, 7.8T/s", "231.8T", "30 s, 7.7T/s" }, Texts(panel).ToHashSet());
+
+        box.IsChecked = true;
+        box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        origin.Value = 20;
+        first.Value = 10;
+        Assert.Equal([(true, 24, 14), (true, 20, 14), (true, 20, 10)], wanted);
+
+        panel.Show(full with { First = true });
+        Assert.Equal("First 24 s + 14 s", Shown());
+        Assert.Superset(new HashSet<string> { "190T", "24 of 30 s, 7.9T/s", "78T", "14 of 20 s, 5.6T/s", "All Origin bursts", "333T", "48 s of 1:00, 6.9T/s" }, Texts(panel).ToHashSet());
+        Assert.DoesNotContain("231.8T", Texts(panel));
+
+        // Only mini bursts are counted: they are in no total. Then a fight without Origin has one number.
+        panel.Show(full with { First = true, Stats = full.Stats with { Bursts = [full.Stats.Bursts[1]], AllBursts = null } });
+        Assert.Null(Shown());
+        Assert.DoesNotContain("All bursts, whole", Texts(panel));
+        panel.Show(InventedStats.Little());
+        Assert.Equal((false, true), (IsThere(origin), IsThere(first)));
+        Assert.Equal(3, wanted.Count); // only what the player did
+    });
+
+    [Fact]
+    public void A_section_after_a_bursts_first_seconds_has_none_of_them() => StaThread.Run(() =>
+    {
+        var full = InventedStats.Full();
+        var cut = full.Stats.Bursts[2] with { Start = new BurstStart(0, new Amount(0, Certainty.Exact), null) };
+        var panel = Open(full with { First = true, Stats = full.Stats with { Bursts = [cut], Sections = [new Span(145, 180)] } });
+
+        Assert.Contains("after its first seconds", Texts(panel));
+        Assert.DoesNotContain(Texts(panel), t => t.StartsWith("0 of", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public void Lengths_of_first_seconds_say_what_they_are_of()
+    {
+        Assert.Equal(("14 of 33 s", "all 11 s", "38 s of 1:01", "1:10 of 2:45"),
+            (StatsText.Lasted(14, 33.3), StatsText.Lasted(11.4, 11.4), StatsText.Lasted(38, 61.4), StatsText.Lasted(70, 165.1)));
+        Assert.Equal("all 14 s", StatsText.Lasted(14, 14.3)); // not "14 of 14 s"
+    }
+
+    [Fact]
+    public void An_end_that_was_not_seen_is_said_in_full_beside_the_name_or_under_it() => StaThread.Run(() =>
+    {
+        var full = InventedStats.Full();
+        var stats = full.Stats with { Bursts = [full.Stats.Bursts[0] with { Unseen = "why" }, .. full.Stats.Bursts.Skip(1)] };
+        var panel = Open(full with { Whole = stats, Stats = stats });
+        TextBlock Of(string text) => All<TextBlock>(panel).First(t => t.Text == text);
+        Point At(string text) => Of(text).TranslatePoint(default, panel);
+        Arrange(panel, new Size(StatsPanel.Narrowest, 3000));
+        Assert.True(At("(end not seen)").Y > At("Burst 1 (Origin)").Y + 8);
+        Assert.Equal("why", Of("(end not seen)").ToolTip);
+        Assert.False(Theme.TrimmedText.IsCut(Of("(end not seen)")));
+
+        panel.Alone = true;
+        Arrange(panel, new Size(1040, 900));
+        Assert.Equal(At("Burst 1 (Origin)").Y, At("(end not seen)").Y, 3.0);
+        Assert.True(At("(end not seen)").X > At("Burst 1 (Origin)").X + Of("Burst 1 (Origin)").ActualWidth);
+    });
+
+    [Fact]
+    public void A_wide_window_has_the_bursts_and_the_buff_side_by_side_over_the_skills() => StaThread.Run(() =>
     {
         var panel = Open(InventedStats.Full());
         Point At(string text) => All<TextBlock>(panel).First(t => t.Text == text).TranslatePoint(default, panel);
         panel.Alone = true;
         Arrange(panel, new Size(1040, 900));
-        Assert.True(At("Buff").X > At("Skills").X + 100 && Math.Abs(At("Buff").Y - At("Skills").Y) < 12);
+        Assert.True(At("Buff").X > At("Bursts").X + 100 && Math.Abs(At("Buff").Y - At("Bursts").Y) < 12);
+        Assert.True(At("Skills").Y > At("Buff").Y + 100 && At("Skills").X == At("Bursts").X);
+        Assert.Contains("Up at", Texts(panel));
+        Assert.DoesNotContain("DPS during it", Texts(panel)); // in the table
         Arrange(panel, new Size(500, 1500));
         Assert.True(At("Buff").Y > At("Skills").Y + 100 && At("Skills").X == At("Buff").X);
         Arrange(panel, new Size(420, 1500)); // as small as the window goes
@@ -267,7 +345,7 @@ public class StatsPanelTests
         Assert.Empty(On());
         Assert.Contains("Nothing selected. Choose what to count above.", Texts(panel));
         Assert.DoesNotContain("Skills", Texts(panel));
-        Assert.DoesNotContain("Bursts", Texts(panel));
+        Assert.False(IsShown(panel, "Bursts"));
         Assert.False(IsThere(Choice(panel, "Buff to show")));
         Assert.Contains("31%", Texts(panel)); // what each kind did still shows
         Click(Button(panel, "Overall"));

@@ -41,10 +41,10 @@ public class SavedFightPictureTests
         var (store, looks) = (new FightFileStore(folder), LooksBeside(folder));
         foreach (var name in store.List().Where(n => store.Load(n) is { Seconds: >= 60 }))
         {
-            foreach (var what in new[] { "on", "off" })
+            foreach (var what in new[] { "on", "off", "first" })
             {
                 var options = OptionsBeside(folder);
-                options.StatsLeaveOut = what == "on";
+                (options.StatsLeaveOut, options.StatsFirst) = (what != "off", what == "first");
                 var panel = StatsPanelTests.Open(FightGraphWindowTests.StatsOf(store.Load(name)!, options, looks), looks);
                 StatsPanelTests.Render(panel, $"stats-{name}-{what}", StatsPanel.Widest);
                 panel.Alone = true;

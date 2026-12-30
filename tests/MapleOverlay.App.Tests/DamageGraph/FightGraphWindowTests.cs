@@ -1223,6 +1223,12 @@ public class FightGraphWindowTests
 
         Assert.Equal((false, before + 1), (options.StatsLeaveOut, saved));
         Assert.Equal((100, 30), (stats.Page.Stats.Length, stats.Page.Stats.Bursts[0].Seconds));
+        var first = All<CheckBox>(stats).Single(b => Name(b) == "Only the first seconds of each burst");
+        first.IsChecked = true;
+        first.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        All<NumberBox>(stats).Single(b => Name(b) == "First seconds of bursts").Value = 8;
+        Assert.Equal((true, 24, 8, before + 3), (options.StatsFirst, options.StatsOriginSeconds, options.StatsSeconds, saved));
+        Assert.Equal((true, 8, 8), (stats.Page.First, stats.Page.Stats.Bursts[0].Start.Seconds, stats.Page.Stats.AllBursts!.Start.Seconds));
         window.Pane.PickSection(new Span(30, 60));
         Assert.Equal(30, stats.Page.Stats.Length);
         options.StatsLeaveOut = true;
@@ -1479,15 +1485,11 @@ public class FightGraphWindowTests
         var under = button.TranslatePoint(new Point(0, button.ActualHeight), panel.Card);
         Assert.InRange(under.X, 0, panel.Card.ActualWidth); // the card is under its button
         Assert.InRange(under.Y, -10, 0);
-        // "(end not seen)" goes under a long name, in one piece.
-        var unsure = All<Button>(panel).Single(b => Name(b).StartsWith("Burst or mini 1,", StringComparison.Ordinal));
-        var said = All<TextBlock>(unsure).Single();
-        var unseen = said.Inlines.OfType<System.Windows.Documents.Run>().Single(r => r.Text.Contains("not", StringComparison.Ordinal));
-        var (from, to) = (unseen.ContentStart.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward), unseen.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward));
-        Assert.True(from.Y > 5, "it isn't under the name");
-        Assert.Equal(from.Y, to.Y);
-        Assert.InRange(to.Right, 0, said.ActualWidth + 1);
-        Assert.InRange(to.Bottom, 0, said.ActualHeight + 1);
+        // "(end not seen)" is in full in the line under a name.
+        var unseen = All<TextBlock>(panel).Where(t => t.Text == "(end not seen)").ToList();
+        Assert.NotEmpty(unseen);
+        Assert.All(unseen, t => Assert.False(Theme.TrimmedText.IsCut(t)));
+        Assert.All(unseen, t => Assert.InRange(t.TranslatePoint(new Point(t.ActualWidth, 0), panel).X, 0, panel.ActualWidth - 14));
         Press(All<Button>(window).Single(b => Equals(b.Content, "Back to the usual")));
         Assert.Equal(30, lasts.Value);
         Assert.Empty(options.Bursts);

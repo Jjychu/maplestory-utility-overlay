@@ -75,7 +75,7 @@ internal sealed partial class StatsPanel
         var id = ((StatsPick)_buffBox.SelectedItem).Id;
         if (page.Stats.Details.FirstOrDefault(d => d.All.Id == id) is { } detail)
         {
-            FillBuffDetail(detail);
+            FillBuffDetail(page, detail);
         }
         else
         {
