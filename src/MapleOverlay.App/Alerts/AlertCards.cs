@@ -168,6 +168,7 @@ internal sealed class BannerSettingsCard : AlertCard
         BannerKind.Summon => "Summons",
         BannerKind.Burst => "Burst / Mini burst",
         BannerKind.BossBind => "Boss bind",
+        BannerKind.Fight => "Damage Graph",
         _ => "Skill Notifier",
     };
 
@@ -240,7 +241,7 @@ internal sealed class BannerSettingsCard : AlertCard
                     EditSource(s, source =>
                     {
                         source.Placement = null;
-                        source.Combine = kind is BannerKind.Burst or BannerKind.BossBind ? BannerCombine.OnTop : BannerCombine.Stacked;
+                        source.Combine = kind is BannerKind.Burst or BannerKind.BossBind or BannerKind.Fight ? BannerCombine.OnTop : BannerCombine.Stacked;
                         source.Seconds = defaults.BannerSeconds;
                     });
                 }
@@ -314,6 +315,7 @@ internal sealed class BannerSettingsCard : AlertCard
         BannerKind.Summon => "Summon ending in 5s: this is a test alert",
         BannerKind.Burst => "Burst ready: this is a test alert",
         BannerKind.BossBind => "Boss bind ending in 3s: this is a test alert",
+        BannerKind.Fight => "Recording this fight: this is a test",
         _ => "Skill ready: this is a test alert",
     };
 
@@ -322,10 +324,11 @@ internal sealed class BannerSettingsCard : AlertCard
     {
         BannerKind.Burst => s.BurstBanner,
         BannerKind.BossBind => s.BossBindBanner,
+        BannerKind.Fight => s.FightBanner,
         _ => s.SummonBanner,
     };
 
-    /// <summary>Changes this card's (non-skill) source and keeps the change; the Boss bind banner's defaults are only saved once changed.</summary>
+    /// <summary>Changes this card's (non-skill) source and keeps the change; the Boss bind and Damage Graph banners' defaults are only saved once changed.</summary>
     private void EditSource(AlertSettings s, Action<BannerSourceSettings> change)
     {
         s.SplitBannerSources();
@@ -334,6 +337,10 @@ internal sealed class BannerSettingsCard : AlertCard
         if (_kind == BannerKind.BossBind)
         {
             s.BossBindBanner = source;
+        }
+        else if (_kind == BannerKind.Fight)
+        {
+            s.FightBanner = source;
         }
     }
 
@@ -391,6 +398,7 @@ internal sealed class BannerSettingsCard : AlertCard
         BannerKind.Skill => value.BannerPlacement,
         BannerKind.Burst => value.BurstBanner.Placement ?? BannerPlacement.TopCenter,
         BannerKind.BossBind => value.BossBindBanner.Placement ?? BannerPlacement.TopCenter,
+        BannerKind.Fight => value.FightBanner.Placement ?? BannerPlacement.TopRight,
         _ => value.SummonBanner.Placement ?? BannerPlacement.BelowCenter,
     };
 

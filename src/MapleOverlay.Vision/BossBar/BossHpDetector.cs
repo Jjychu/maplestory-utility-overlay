@@ -27,13 +27,15 @@ public sealed class BossHpDetector : IDetector
 
     private readonly BossHpBarDetector _boss;
     private readonly BossHpReader _reader;
+    private readonly EnlargedUi? _enlarged;
+    private readonly (int Width, int Height) _size;
     private readonly IReadOnlyList<ClientRect> _regions;
     private TimeSpan? _lookedAt;
     private TimeSpan _publishedAt;
     private int? _published; // in tenths of a percent
 
     /// <param name="boss">Its last sighting says whether a boss bar is on the frame.</param>
-    /// <param name="scale">The game's UI scale; only whole numbers are read (see <see cref="IsSupported"/>).</param>
+    /// <param name="scale">The game's UI scale; 1 to 8.</param>
     public BossHpDetector(BossHpBarDetector boss, int clientWidth, int clientHeight, double scale)
     {
         ArgumentNullException.ThrowIfNull(boss);
@@ -41,15 +43,20 @@ public sealed class BossHpDetector : IDetector
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientHeight);
         if (!IsSupported(scale))
         {
-            throw new ArgumentOutOfRangeException(nameof(scale), scale, "Only whole UI scales can be read.");
+            throw new ArgumentOutOfRangeException(nameof(scale), scale, "The UI scale must be between 1 and 8.");
         }
         _boss = boss;
-        _reader = new BossHpReader(clientWidth, clientHeight, (int)scale);
-        _regions = _reader.Area.IsEmpty ? [] : [_reader.Area];
+        _size = (clientWidth, clientHeight);
+        _enlarged = EnlargedUi.IsNeeded(scale) ? new EnlargedUi(clientWidth, clientHeight, scale) : null;
+        _reader = _enlarged is null ? new BossHpReader(clientWidth, clientHeight, (int)scale) : new BossHpReader(_enlarged.Width, _enlarged.Height, 1);
+        _regions = _reader.Area.IsEmpty ? [] : [_enlarged?.Needed(_reader.Area) ?? _reader.Area];
     }
 
-    /// <summary>The text is matched pixel by pixel, which a scale like 1.5 blurs.</summary>
-    public static bool IsSupported(double scale) => scale is >= 1 and <= 8 && scale == Math.Floor(scale);
+    /// <summary>
+    /// Any scale the game uses. The text is matched pixel by pixel, so at one like 1.5 the game's blending is undone first
+    /// (<see cref="EnlargedUi"/>).
+    /// </summary>
+    public static bool IsSupported(double scale) => scale is >= 1 and <= 8;
 
     public string Id => DetectorId;
 
@@ -71,7 +78,15 @@ public sealed class BossHpDetector : IDetector
         }
         _lookedAt = now;
         Looks++;
-        if (_reader.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height) is not { } tenths)
+        if (_enlarged is not null)
+        {
+            if (_reader.Area.IsEmpty || (frame.Width, frame.Height) != _size)
+            {
+                return;
+            }
+            frame = _enlarged.Restore(frame, _reader.Area);
+        }
+        if (_reader.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, frame.Luma.Span) is not { } tenths)
         {
             return;
         }

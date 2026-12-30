@@ -47,6 +47,26 @@ public class BossHpBarDetectorTests
     }
 
     [Fact]
+    public void The_time_until_a_fight_ends_runs_on_while_the_game_is_minimized()
+    {
+        static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
+        var tracker = new BossFightTracker();
+        tracker.Update(S(0), barSeen: true, uiHidden: false);
+        Assert.Equal(BossFightChange.None, tracker.Unseen(S(20))); // no fight yet
+        tracker.Update(S(21), true, false);
+        Assert.Equal(BossFightChange.Started, tracker.Update(S(21.5), true, false));
+
+        tracker.Update(S(25), false, false);
+        Assert.Equal(BossFightChange.None, tracker.Unseen(S(35)));
+        tracker.Update(S(36), true, false); // back in time
+        Assert.Equal(TimeSpan.Zero, tracker.Missing);
+
+        Assert.Equal(BossFightChange.None, tracker.Unseen(S(50)));
+        Assert.Equal(BossFightChange.Ended, tracker.Unseen(S(51)));
+        Assert.False(tracker.InFight);
+    }
+
+    [Fact]
     public void A_bar_covered_on_both_ends_is_not_found()
     {
         var frame = GoldenFrames.Load(PinkCovered);

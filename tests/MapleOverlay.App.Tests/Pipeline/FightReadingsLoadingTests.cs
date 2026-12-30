@@ -77,6 +77,25 @@ public sealed class FightReadingsLoadingTests : IDisposable
             Ids(Load(Calibrated(), on: true)));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Cooldowns_that_go_up_are_looked_for_only_when_on(bool on)
+    {
+        var store = new CalibrationProfileStore(_root);
+        var cell = new PixelRect(900, 600, 32, 32);
+        var icon = new IconTemplate("skill", "skill", [KnownRegions.Quickslots], cell, Icon("skill").Image);
+        store.Save(new CalibrationProfile(
+            new ProfileKey(Client, "default"), new PixelSize(32, 32),
+            new Dictionary<string, PixelRect> { [KnownRegions.Quickslots] = new(890, 590, 300, 80) }, [icon]));
+
+        var load = new ProfileDetectorLoader(
+            store, () => "default", watches: () => [new QuickslotWatch("skill", null, null)], bossFight: new BossFightTracker(), fightReadings: () => on).Load(Client);
+
+        Assert.Contains(Vision.Quickslot.QuickslotReadyFlashDetector.DetectorId, Ids(load));
+        Assert.Equal(on, Ids(load).Contains(Vision.Quickslot.CooldownRestartDetector.DetectorId));
+    }
+
     [Fact]
     public void Without_any_calibration_they_are_there_with_the_boss_bar_and_only_when_on()
     {
@@ -89,14 +108,15 @@ public sealed class FightReadingsLoadingTests : IDisposable
         Assert.Contains("no calibration", load.Message);
     }
 
-    [Fact]
-    public void A_scale_the_readers_cannot_read_is_as_if_the_module_were_off()
+    [Theory]
+    [InlineData("default")] // drawn at 1.4 there
+    [InlineData("ideal")]
+    public void Both_UI_sizes_are_read(string uiScale)
     {
-        var store = new CalibrationProfileStore(_root);
-        var fullHd = new PixelSize(1920, 1080);
+        var ids = Ids(Load(new CalibrationProfileStore(_root), on: true, new PixelSize(1920, 1080), uiScale));
 
-        Assert.Empty(Load(store, on: true, fullHd).Detectors); // Default draws the UI at 1.4 there
-        Assert.Contains(BossHpDetector.DetectorId, Ids(Load(store, on: true, fullHd, "ideal")));
+        Assert.Contains(BossHpDetector.DetectorId, ids);
+        Assert.Contains(BattleAnalysisDetector.DetectorId, ids);
     }
 
     [Fact]

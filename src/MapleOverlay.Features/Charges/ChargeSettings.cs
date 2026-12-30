@@ -43,6 +43,9 @@ public sealed class ChargeSkill
     /// </summary>
     public ChargePicture? CleanPicture { get; set; }
 
+    /// <summary>Each use takes 1 off the count: its uses are recorded in fights. Any other skill isn't recorded at all.</summary>
+    public bool TicksDown { get; set; }
+
     public ChargeAlert Alert { get; set; } = new();
 
     /// <summary>The calibration id the cleaner icon is boxed under.</summary>

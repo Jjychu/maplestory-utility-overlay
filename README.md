@@ -63,6 +63,12 @@ Known issues in 1.0.0-beta.4:
 - Windows (developed and tested on Windows 11).
 - MapleStory (GMS, PC) in **windowed or borderless** mode. Exclusive fullscreen doesn't work, because it isn't treated as a window.
 
+### Game settings that work best
+
+The app reads cooldown and buff times in every way the game can show them, but one choice in the game's UI settings works less well than the others:
+
+- **UI Size: Default Ratio** draws the numbers less sharply, so some small buff times in an icon's corner ("Side, Normal") can go unread for a few seconds. **Ideal Ratio** is better, or show the times in the middle of the icons.
+
 ## Install
 
 The current download is a **beta, a candidate for the first stable release (1.0.0)**: some features may not work perfectly. The new screen effects and quickslot glows, boss fight detection, the boss bind warning (checked at 720p only), scaling buff icons between resolutions, the Charge Tracker and the new settings layout are the least tested in game so far.

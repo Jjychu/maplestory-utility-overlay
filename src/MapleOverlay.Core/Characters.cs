@@ -13,6 +13,9 @@ public interface ICharacterData
     /// <summary>The active character's name, as the player typed it.</summary>
     string Name { get; }
 
+    /// <summary>The name of any character by its id; null for one that isn't there any more.</summary>
+    string? NameOf(string id) => id == Id ? Name : null;
+
     /// <summary>This module's section for the active character. Read it again after <see cref="Changed"/>.</summary>
     ISettingsSection Settings { get; }
 

@@ -27,6 +27,11 @@ public interface IAlertServices
     /// </summary>
     IBannerService BossBindBanner => Banner;
 
+    /// <summary>
+    /// The note that a fight is being recorded: looks like <see cref="Banner"/>, with its own spot, moved in edit-layout mode.
+    /// </summary>
+    IBannerService FightBanner => Banner;
+
     IFlashService Flash { get; }
 
     ISoundService Sound { get; }

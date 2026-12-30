@@ -528,6 +528,10 @@ public sealed class ChargeSettingsView : UserControl
             ToolTip = "Open the Banners page (under App): how banners look and behave",
         };
         defaults.Click += (_, _) => _context?.Actions.OpenSettingsPage(AppPages.Banners);
+        var ticksDown = new CheckBox { IsChecked = skill.TicksDown };
+        ticksDown.SetResourceReference(StyleProperty, "Switch");
+        System.Windows.Automation.AutomationProperties.SetName(ticksDown, "Each use takes 1 off");
+        ticksDown.Click += (_, _) => _module.SetTicksDown(skill, ticksDown.IsChecked == true);
         var alerts = new StackPanel
         {
             Children =
@@ -535,6 +539,8 @@ public sealed class ChargeSettingsView : UserControl
                 new SettingRow("Alert when the count reaches", Number(alert.At, n => alert.At = n)) { BorderThickness = new Thickness(0) },
                 new SettingRow("Only in boss fights", boss) { BorderThickness = new Thickness(0) },
                 Head(banner, "Banner", defaults), Head(sound, "Sound", null), soundOptions,
+                new SettingHeading("Damage graph"),
+                new SettingRow("Each use takes 1 off", ticksDown) { BorderThickness = new Thickness(0), ToolTip = "Each time the count goes down by 1 is recorded as a use. Without this, the skill is not in the Damage Graph." },
             },
         };
 

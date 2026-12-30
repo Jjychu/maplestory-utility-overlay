@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MapleOverlay.Features.DamageGraph;
 
 namespace MapleOverlay.Features.Tests.DamageGraph;
@@ -28,6 +29,7 @@ public sealed class FightFileStoreTests : IDisposable
         Damage = [new DamageReading(0.5, 0), new DamageReading(1.625, 2_205_460_638_112_000)],
         BossHp = [new HpReading(0.25, 100), new HpReading(65.25, 0.1)],
         Marks = [new FightMark(3, FightMarkTypes.SkillUsed, "skill-notifier-1"), new FightMark(4, FightMarkTypes.BindAppeared, null)],
+        Names = new Dictionary<string, string> { ["skill-notifier-1"] = "Orbit" },
     };
 
     [Fact]
@@ -45,6 +47,138 @@ public sealed class FightFileStoreTests : IDisposable
         Assert.Equal(saved.Damage, loaded.Damage);
         Assert.Equal(saved.BossHp, loaded.BossHp);
         Assert.Equal(saved.Marks, loaded.Marks);
+        Assert.Equal(saved.Names, loaded.Names);
+    }
+
+    [Fact]
+    public void Fights_are_listed_newest_first_and_loaded_by_name()
+    {
+        Assert.Empty(_store.List()); // no folder yet
+        _store.Save(Fight(seconds: 10, minute: 5));
+        _store.Save(Fight(seconds: 20, minute: 6));
+        File.WriteAllText(Path.Combine(_folder, "2026-03-04_21-07-06.json"), "{");
+
+        Assert.Equal(["2026-03-04_21-07-06", "2026-03-04_21-06-06", "2026-03-04_21-05-06"], _store.List());
+        Assert.Equal([null, 20, 10], _store.List().Select(n => _store.Load(n)?.Seconds));
+        Assert.Null(_store.Load("gone"));
+        Assert.Equal(20, _store.LoadLast()!.Seconds);
+    }
+
+    [Fact]
+    public void A_fight_from_a_video_is_listed_by_when_it_was_made()
+    {
+        _store.Save(Fight(seconds: 10, minute: 5));
+        var made = new DateTimeOffset(new DateTime(2026, 3, 9, 8, 0, 0, DateTimeKind.Local));
+        _store.Save(Fight(seconds: 20, minute: 1) with { MadeUtc = made });
+
+        Assert.Equal(["2026-03-09_08-00-00", "2026-03-04_21-05-06"], _store.List());
+        Assert.Contains("2026-03-09 08:00", _store.LoadLast()!.Describe());
+        Assert.EndsWith("from a video of 2026-03-04 21:01", _store.LoadLast()!.Describe());
+    }
+
+    [Fact]
+    public void Only_the_newest_temporary_fights_are_kept_and_one_the_player_did_something_with_stays()
+    {
+        var store = new FightFileStore(_folder, File.Delete);
+        store.Save(Fight(minute: 0)); // not temporary
+        for (var minute = 1; minute <= 5; minute++)
+        {
+            store.Save(Fight(minute: minute) with { Temporary = true }, [1]);
+        }
+        store.Keep("2026-03-04_21-01-06");
+        store.Rename("2026-03-04_21-02-06", "Clear");
+        Assert.False(store.Load("2026-03-04_21-01-06")!.Temporary);
+
+        store.TrimTemporary(2);
+
+        Assert.Equal([5, 4, 2, 1, 0], store.List().Select(n => int.Parse(n[14..16], System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.Equal(4, Directory.GetFiles(_folder, "*.jpg").Length);
+        store.TrimTemporary(0); // the newest stays in any case
+        Assert.Equal(4, store.List().Count);
+    }
+
+    [Fact]
+    public void The_picture_is_beside_its_fight_and_can_be_deleted_apart_from_it()
+    {
+        var recycled = new List<string>();
+        var store = new FightFileStore(_folder, path =>
+        {
+            recycled.Add(Path.GetFileName(path));
+            File.Delete(path);
+        });
+        store.Save(Fight(minute: 5), [1, 2, 3]);
+        store.Save(Fight(minute: 6), null);
+        var (with, without) = ("2026-03-04_21-05-06", "2026-03-04_21-06-06");
+        Assert.Equal([without, with], store.List());
+        Assert.Equal([1, 2, 3], store.Picture(with));
+        Assert.Null(store.Picture(without));
+
+        store.DeletePicture(without); // nothing to delete
+        store.DeletePicture(with);
+        Assert.Null(store.Picture(with));
+        Assert.NotNull(store.Load(with));
+
+        store.Save(Fight(minute: 7), [4]);
+        store.Delete("2026-03-04_21-07-06");
+        Assert.Equal([without, with], store.List());
+        Assert.Equal([with + ".jpg", "2026-03-04_21-07-06.jpg", "2026-03-04_21-07-06.json"], recycled);
+    }
+
+    [Fact]
+    public void A_fight_is_saved_also_when_its_picture_cant_be()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "2026-03-04_21-05-06.jpg")); // in the picture's way
+        _store.Save(Fight(), [1]);
+
+        Assert.NotNull(_store.LoadLast());
+        Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
+    }
+
+    [Fact]
+    public void A_name_is_kept_in_the_file_and_nothing_else_in_it_changes()
+    {
+        _store.Save(Fight());
+        var name = _store.List()[0];
+        var path = Path.Combine(_folder, name + ".json");
+        File.WriteAllText(path, "{\"added\":1," + File.ReadAllText(path)[1..]);
+        var before = File.ReadAllText(path);
+
+        _store.Rename(name, "  Second try ");
+        Assert.Equal("Second try", _store.Load(name)!.Title);
+        Assert.StartsWith("Second try, ", _store.Load(name)!.Describe());
+        _store.SetGroup(name, "Weekly");
+        Assert.Equal(("Second try", "Weekly"), (_store.Load(name)!.Title, _store.Load(name)!.Group));
+        _store.SetGroup(name, null);
+        _store.SetNotes(name, "Died twice.\nNo bind in phase 2.");
+        Assert.Equal("Died twice.\nNo bind in phase 2.", _store.Load(name)!.Notes);
+        _store.SetNotes(name, "");
+        _store.Rename(name, " ");
+        Assert.Null(_store.Load(name)!.Title);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(before), JsonNode.Parse(File.ReadAllText(path))));
+    }
+
+    [Fact]
+    public void The_boss_and_a_linked_video_are_kept_in_the_file_and_taken_out_again()
+    {
+        _store.Save(Fight());
+        var name = _store.List()[0];
+        var path = Path.Combine(_folder, name + ".json");
+        var before = File.ReadAllText(path);
+
+        _store.SetBoss(name, " Big Slime ");
+        _store.SetRecording(name, @"C:\Videos\fight.mp4", -2.5);
+        var fight = _store.Load(name)!;
+        Assert.Equal(("Big Slime", @"C:\Videos\fight.mp4", -2.5), (fight.Boss, fight.Recording, fight.RecordingStart));
+
+        _store.SetRecording(name, @"C:\Videos\other.mp4", null); // the start isn't known
+        fight = _store.Load(name)!;
+        Assert.Equal((@"C:\Videos\other.mp4", null), (fight.Recording, fight.RecordingStart));
+
+        _store.SetRecording(name, @"C:\Videos\other.mp4", 0);
+        Assert.Equal(0, _store.Load(name)!.RecordingStart);
+        _store.SetRecording(name, " ", 4); // no video, so no start either
+        _store.SetBoss(name, null);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(before), JsonNode.Parse(File.ReadAllText(path))));
     }
 
     [Fact]
@@ -55,13 +189,29 @@ public sealed class FightFileStoreTests : IDisposable
         using var json = JsonDocument.Parse(File.ReadAllText(Directory.GetFiles(_folder).Single()));
         var root = json.RootElement;
         Assert.Equal(
-            ["version", "kind", "startedUtc", "seconds", "damage", "bossHp", "marks"], // no name of any kind
+            ["version", "kind", "startedUtc", "seconds", "damage", "bossHp", "marks", "names"], // no character's name
             root.EnumerateObject().Select(p => p.Name));
         Assert.Equal(1, root.GetProperty("version").GetInt32());
         Assert.Equal("boss", root.GetProperty("kind").GetString());
         Assert.Equal("[[0.5,0],[1.625,2205460638112000]]", root.GetProperty("damage").GetRawText());
         Assert.Equal("[[0.25,100],[65.25,0.1]]", root.GetProperty("bossHp").GetRawText());
         Assert.Equal("[[3,\"skill-used\",\"skill-notifier-1\"],[4,\"bind-appeared\",null]]", root.GetProperty("marks").GetRawText());
+        Assert.Equal("{\"skill-notifier-1\":\"Orbit\"}", root.GetProperty("names").GetRawText());
+    }
+
+    [Fact]
+    public void A_file_from_before_names_were_saved_still_loads()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(
+            Path.Combine(_folder, "2026-01-01_00-00-00.json"),
+            "{\"version\":1,\"kind\":\"boss\",\"startedUtc\":\"2026-01-01T00:00:00+00:00\",\"seconds\":5,\"damage\":[],\"bossHp\":[],"
+            + "\"marks\":[[3,\"skill-used\",\"skill-notifier-1\"]]}");
+
+        var fight = _store.LoadLast()!;
+
+        Assert.Single(fight.Marks);
+        Assert.Empty(fight.Names);
     }
 
     [Fact]

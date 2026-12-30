@@ -82,6 +82,24 @@ public class ChargeTrackerModuleTests
     }
 
     [Fact]
+    public void Only_a_skill_that_ticks_down_is_named_to_other_features()
+    {
+        var module = new ChargeTrackerModule();
+        module.Initialize(new TestContext(_bus, new FakeClock(), _settings, _images));
+        var skill = module.AddQuickslotSkill(new QuickslotSlot(0, 2), null)!;
+        var buff = module.AddBuff()!;
+        Assert.Empty(module.WatchedItems);
+
+        module.SetTicksDown(skill, true);
+        module.SetTicksDown(buff, true);
+        Assert.Equal([(new QuickslotSlot(0, 2), false, true), ((QuickslotSlot?)null, true, true)], module.WatchedItems.Select(i => (i.Slot, i.IsBuff, i.TicksDown)));
+        module.SetTicksDown(buff, false);
+        module.SetEnabled(skill, false);
+        var off = Assert.Single(module.WatchedItems);
+        Assert.Equal((null, new QuickslotSlot(0, 2), false), (off.Slot, off.OffSlot!.Value, off.IsOn));
+    }
+
+    [Fact]
     public void Reaching_the_number_alerts_once_and_the_glow_follows_the_count()
     {
         var alerts = new FakeAlertServices();

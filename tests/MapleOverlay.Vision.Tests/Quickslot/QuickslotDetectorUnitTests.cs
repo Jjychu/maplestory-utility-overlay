@@ -352,6 +352,60 @@ public class QuickslotDetectorUnitTests
         Assert.Empty(later.Events.OfType<SkillsUpAtFightStart>());
     }
 
+    /// <summary>A skill that is only recorded, flashing as the fight starts, beside one that alerts.</summary>
+    [Fact]
+    public void A_cell_that_is_only_recorded_neither_delays_the_look_nor_is_in_it_and_its_use_is_still_seen()
+    {
+        List<IOverlayEvent> Events(bool recorded)
+        {
+            var fight = new BossFightTracker();
+            var alerting = new WatchedQuickslotCell("b", CellB, ReadyLevel: 140);
+            var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(new QuickslotWatchConfig(
+                recorded ? [new WatchedQuickslotCell("a", CellA, ReadyLevel: 140, RecordOnly: true), alerting] : [alerting])), fight: fight);
+            var events = new RecordingPublisher();
+            Feed(detector, events, 0, 140, 140, 140, 100, 100, 100, 140, 140); // a's use, then no flash (a screen fade, say)
+            StartFight(fight, 8);
+            Feed(detector, events, 10, 240, 200, 140, 140, 140, 100, 100);
+            return events.Events;
+        }
+
+        var with = Events(recorded: true);
+
+        Assert.Equal(Events(recorded: false).Select(e => $"{e}"), with.Where(e => e is not (SkillReady or SkillUsed or SkillSeenReady { SkillId: "a" })).Select(e => $"{e}"));
+        var look = Assert.Single(with.OfType<SkillsUpAtFightStart>());
+        Assert.Equal((12, "b"), (look.Timestamp.TotalSeconds, Assert.Single(look.Up)));
+        Assert.Empty(look.NotUp);
+        Assert.Equal([4, 16], with.OfType<SkillUsed>().Where(e => e.SkillId == "a").Select(e => e.Timestamp.TotalSeconds));
+    }
+
+    [Fact]
+    public void With_only_recorded_cells_there_is_no_look_to_report_and_one_that_is_up_is_known_to_be()
+    {
+        var fight = new BossFightTracker();
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(new QuickslotWatchConfig(
+            [new WatchedQuickslotCell("a", CellA, ReadyLevel: 140, RecordOnly: true)])), fight: fight);
+        var events = new RecordingPublisher();
+        Feed(detector, events, 0, 140, 140, 140, 100, 100, 100, 140, 140); // taken for a use, but it is up
+        StartFight(fight, 8);
+        Feed(detector, events, 10, 140, 140, 140, 100, 100);
+
+        Assert.Empty(events.Events.OfType<SkillsUpAtFightStart>());
+        Assert.Equal([4, 14], events.Events.OfType<SkillUsed>().Select(e => e.Timestamp.TotalSeconds));
+    }
+
+    [Fact]
+    public void Two_skills_on_one_cell_are_each_reported_under_their_own_id()
+    {
+        var detector = new QuickslotReadyFlashDetector(new QuickslotWatchSource(new QuickslotWatchConfig(
+            [new WatchedQuickslotCell("a", CellA), new WatchedQuickslotCell("a2", CellA, RecordOnly: true)])));
+        var events = new RecordingPublisher();
+
+        Feed(detector, events, 0, 120, 240, 150, 140, 100, 100);
+
+        Assert.Equal(["a", "a2"], events.Events.OfType<SkillReady>().Select(e => e.SkillId));
+        Assert.Equal(["a", "a2"], events.Events.OfType<SkillUsed>().Select(e => e.SkillId));
+    }
+
     [Fact]
     public void A_cell_never_judged_is_reported_not_up_after_a_while()
     {

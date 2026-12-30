@@ -10,14 +10,40 @@ public sealed record BuffDisappeared(string BuffId, TimeSpan Timestamp) : IOverl
 /// <summary>The remaining-time countdown on a buff icon was read.</summary>
 public sealed record BuffTimerRead(string BuffId, TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
 
-/// <summary>The count on a watched icon (<see cref="ChargeWatch"/>) changed, or was first read.</summary>
+/// <summary>
+/// The count on a watched icon (<see cref="ChargeWatch"/>) changed, or was first read. A quickslot's count also comes,
+/// changed or not, when it is read again after the bar was hidden or detection was paused. An icon without a
+/// number counts as 0, also when something covers it.
+/// </summary>
 public sealed record ChargeCountRead(string Id, int Count, TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
+/// One use of a skill with charges (<see cref="ChargeWatch.CountUses"/>). Comes a moment after the use, once its count is
+/// certain. Nothing alerts for it.
+/// </summary>
+/// <param name="Timestamp">When it was used, as near as was seen.</param>
+public sealed record ChargeUsed(string Id, TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>Where a watched buff's icon is now on the buff bar (client pixels); sent when it is first seen and when it moves.</summary>
 public sealed record ChargeIconSeen(string Id, ClientRect Box, TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>The cooldown number on a watched burst or mini burst button was read (the time left until it is ready).</summary>
 public sealed record CooldownRead(string SkillId, TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
+/// A watched burst or mini burst button shows only whole minutes (the game's "Default" display method, from one minute up).
+/// Comes again and again while it does. Not a time: 1 is anything from 1:00 to 1:59.
+/// </summary>
+public sealed record CooldownMinutesRead(string SkillId, int Minutes, TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
+/// The cooldown number on a watched quickslot went up: the skill was used, whether or not it was seen ready before. Also
+/// comes for uses that <see cref="SkillUsed"/> tells. Only raised while fights are recorded, for recording: nothing
+/// alerts for it.
+/// </summary>
+/// <param name="LastSeen">When the lower number was last on the slot: the use was after that.</param>
+/// <param name="Timestamp">When the higher number was first seen.</param>
+public sealed record CooldownRestarted(string SkillId, TimeSpan LastSeen, TimeSpan Timestamp) : IOverlayEvent;
 
 /// <summary>A watched quickslot skill showed its bright white "ready" flash.</summary>
 /// <param name="SkillId">Icon template id of the quickslot skill.</param>

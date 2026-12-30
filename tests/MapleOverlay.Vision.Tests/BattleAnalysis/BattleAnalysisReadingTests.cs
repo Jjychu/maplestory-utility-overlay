@@ -208,6 +208,69 @@ public class BattleAnalysisReadingTests
         }
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(5, false)]
+    [InlineData(5, true)]
+    public void Reads_the_real_panels_on_a_video(double noise, bool bt601)
+    {
+        foreach (var file in Directory.GetFiles(Fixtures("battle-analysis"), "*.png"))
+        {
+            var total = Points(Path.GetFileNameWithoutExtension(file).Split("total-")[1]);
+            var crop = GoldenFrames.DecodePng(File.ReadAllBytes(file));
+
+            // At an odd place too, as two pixels each way share one colour.
+            foreach (var (scale, x, y) in new[] { (1, 236, 343), (1, 1075, 0), (2, 471, 687) })
+            {
+                var frame = VideoFrames.Of(Place(crop, 1280 * scale, 720 * scale, x, y, scale), noise, bt601);
+
+                Assert.Equal(new PanelOrigin(x + 20 * scale, y + 68 * scale), VideoPanelReader.Find(frame, scale));
+                Assert.Equal((file, total), (file, ReadVideo(frame, scale)?.TotalDamage));
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Totals))]
+    public void Reads_the_total_on_a_video(string total, int scale, Backdrop backdrop)
+    {
+        var frame = new PanelDrawing(420 * scale, 150 * scale, scale, backdrop).Panel(31 * scale, 60 * scale, total, "12:34:56").Frame();
+
+        var read = ReadVideo(VideoFrames.Of(frame, 3), scale);
+
+        // The game's panel is dark. Over anything else brightness can't tell the numbers, which must not give a wrong one.
+        if (read is not null || backdrop == Backdrop.Dark)
+        {
+            Assert.Equal(new BattleAnalysisRead(Points(total), new TimeSpan(12, 34, 56), read?.Timestamp ?? default), read);
+        }
+    }
+
+    // A single frame may be misread, so one alone never counts.
+    [Fact]
+    public void A_reading_on_a_video_counts_once_two_frames_in_a_row_agree()
+    {
+        var detector = new BattleAnalysisDetector(420, 150, 1);
+        var events = new RecordingPublisher();
+        void Show(string total, double at) => detector.Process(
+            VideoFrames.Of(new PanelDrawing(420, 150, 1).Panel(31, 60, total, "00:01:23").Frame(at)), events);
+
+        Show("1,234k", 0);
+        Show("7,234k", 1 / 15.0);
+        Assert.Empty(events.Events);
+
+        Show("7,234k", 2 / 15.0);
+        Assert.Equal(7_234_000, Assert.IsType<BattleAnalysisRead>(Assert.Single(events.Events)).TotalDamage);
+    }
+
+    private static BattleAnalysisRead? ReadVideo(CapturedFrame frame, int scale)
+    {
+        var events = new RecordingPublisher();
+        var detector = new BattleAnalysisDetector(frame.Width, frame.Height, scale);
+        detector.Process(frame, events);
+        detector.Process(new CapturedFrame(frame.Width, frame.Height, frame.Stride, frame.Pixels, TimeSpan.FromSeconds(1 / 15.0), null, frame.Luma), events);
+        return (BattleAnalysisRead?)events.Events.SingleOrDefault();
+    }
+
     [Fact]
     public void Every_real_panel_image_is_tested()
     {

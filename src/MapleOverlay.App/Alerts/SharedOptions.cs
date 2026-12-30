@@ -425,7 +425,7 @@ internal sealed class ColorOptionsView : DockPanel
         return button;
     }
 
-    /// <summary>Opens the colour picker under the button; the colour it ends on joins the recent ones.</summary>
+    /// <summary>Opens the colour picker under the button, or closes it; the colour it ends on joins the recent ones.</summary>
     private void OpenPicker(Button button)
     {
         var picker = new ColorPicker();
@@ -460,6 +460,6 @@ internal sealed class ColorOptionsView : DockPanel
                 _recent.RememberColor(picked);
             }
         };
-        popup.IsOpen = true;
+        OpenToggle.Toggle(button, popup);
     }
 }

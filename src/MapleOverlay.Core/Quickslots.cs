@@ -21,9 +21,13 @@ public readonly record struct QuickslotSlot(int Row, int Column);
 /// (used when the cell matches neither picture). The detector publishes the id of the one whose picture the cell matches
 /// when it becomes ready. Null or one entry: the slot is this skill's alone.
 /// </param>
+/// <param name="RecordOnly">
+/// Nothing alerts for the skill, its uses are only recorded: <c>SkillsUpAtFightStart</c> neither waits for it nor lists
+/// it, so watching it changes nothing for the skills that do alert.
+/// </param>
 public sealed record QuickslotWatch(
     string SkillId, QuickslotSlot? Slot, TemplateImageData? Icon, bool NoFlash = false, bool ReadsCooldown = false,
-    IReadOnlyList<QuickslotWatchLook>? Looks = null);
+    IReadOnlyList<QuickslotWatchLook>? Looks = null, bool RecordOnly = false);
 
 /// <summary>One skill of a slot that holds two: the id to publish when it is showing, and its saved picture of the slot.</summary>
 public sealed record QuickslotWatchLook(string SkillId, TemplateImageData? Icon);

@@ -382,4 +382,26 @@ public sealed class QuickMenuTests
             Assert.Equal(ModifierKeys.Control, section.Get<QuickMenuSettings>().Modifiers);
         });
     }
+
+    [Fact]
+    public void Recording_a_fight_by_hand_is_on_the_r_key_and_says_what_a_press_does()
+    {
+        var registry = new ModuleRegistry();
+        ModuleRegistrations.RegisterAll(registry);
+        var overlay = new OverlayController(
+            registry, _ => throw new InvalidOperationException(),
+            new ModuleEnablement(new InMemorySettingsSection()), new WidgetLayout(new InMemorySettingsSection()),
+            new StubGameWindowTracker(GameWindowState.NotFound), new NoView());
+        var pressed = 0;
+        QuickMenuEntry? Entry((bool, Action)? record) => QuickMenuContents.Build(
+            Menu("a"), overlay, new PipelineMenu("Running", true, () => { }, false, () => { }), () => { }, () => { }, () => { }, record: record)
+            .SingleOrDefault(e => e.Shortcut == QuickMenuContents.RecordShortcut);
+
+        Assert.Null(Entry(null));
+        Assert.Equal(QuickMenuContents.StopRecordText, Entry((true, () => { }))!.Text);
+        var start = Entry((false, () => pressed++))!;
+        Assert.Equal((QuickMenuContents.RecordText, false), (start.Text, start.KeepsOpen));
+        start.Run();
+        Assert.Equal(1, pressed);
+    }
 }

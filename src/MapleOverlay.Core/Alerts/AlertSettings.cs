@@ -34,7 +34,7 @@ public enum BannerPlacement
 public sealed class LenientBannerPlacementConverter() : LenientEnumConverter<BannerPlacement>(BannerPlacement.AboveCenter);
 
 /// <summary>
-/// One banner source's own settings on the Banners page (Summons, Burst and Mini burst, Boss bind; the Skill notifier's are the
+/// One banner source's own settings on the Banners page (Summons, Burst and Mini burst, Boss bind, Damage Graph; the Skill notifier's are the
 /// flat <see cref="AlertSettings.BannerPlacement"/>, <see cref="AlertSettings.BannerSeconds"/>,
 /// <see cref="AlertSettings.BannerCombine"/> and <see cref="AlertSettings.BannerRepeat"/>). Size and the dragged spot
 /// are kept per banner in the overlay layout.
@@ -200,6 +200,24 @@ public sealed class AlertSettings
     {
         get => _bossBindBanner;
         set => _bossBindBanner = value;
+    }
+
+    private BannerSourceSettings? _fightBanner;
+
+    /// <summary>The settings of the note that a fight is being recorded; like <see cref="BossBindBanner"/>, saved once changed.</summary>
+    [JsonIgnore]
+    public BannerSourceSettings FightBanner
+    {
+        get => _fightBanner ?? new BannerSourceSettings { Combine = BannerCombine.OnTop };
+        set => _fightBanner = value;
+    }
+
+    /// <summary>What is saved for the fight banner (null until the player changes it).</summary>
+    [JsonPropertyName("fightBanner"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BannerSourceSettings? SavedFightBanner
+    {
+        get => _fightBanner;
+        set => _fightBanner = value;
     }
 
     /// <summary>What is saved for the summon banner (null until split), so saving never writes made-up starting values.</summary>

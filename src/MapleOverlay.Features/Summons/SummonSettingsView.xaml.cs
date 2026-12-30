@@ -499,7 +499,7 @@ public partial class SummonSettingsView : UserControl
         }
     }
 
-    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.IsOpen = !MoreMenu.IsOpen;
+    private void OnMoreClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(MoreButton, MoreMenu);
 
     private void OnPresetSelected(object sender, SelectionChangedEventArgs e)
     {

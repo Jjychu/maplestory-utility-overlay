@@ -1,3 +1,7 @@
+using MapleOverlay.TestSupport;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Events;
+using MapleOverlay.Vision.BossBar;
 using MapleOverlay.App.Debug;
 using MapleOverlay.App.Overlay;
 using MapleOverlay.App.Pipeline;
@@ -125,6 +129,62 @@ public class DebugAndTrayTests
 
         public void SetEditMode(bool editing) { }
     }
+
+    [Fact]
+    public void An_unseen_fight_ends_only_while_the_game_is_away()
+    {
+        var clock = new FakeClock();
+        var tracker = new BossFightTracker();
+        tracker.Update(clock.Now, true, false);
+        clock.AdvanceSeconds(1);
+        tracker.Update(clock.Now, true, false);
+        var dispatcher = new ManualUiDispatcher();
+        var bus = new EventBus(dispatcher);
+        var ended = new List<TimeSpan>();
+        using var _ = bus.Subscribe<BossFightEnded>(e => ended.Add(e.Timestamp));
+        var unseen = new UnseenFight(tracker, clock, bus);
+
+        clock.AdvanceSeconds(60);
+        unseen.Check(PipelineStatus.Running); // frames tell it then
+        unseen.Check(PipelineStatus.Stopped);
+        Assert.True(tracker.InFight);
+        unseen.Check(PipelineStatus.Minimized);
+        unseen.Check(PipelineStatus.Minimized);
+        dispatcher.RunPending();
+        Assert.Equal([TimeSpan.FromSeconds(61)], ended);
+    }
+
+    [Theory]
+    [InlineData(1280, 720, 80)]
+    [InlineData(640, 360, 60)]
+    [InlineData(1280, 720, 4)]
+    public void The_debug_lines_are_whole_on_the_screen_however_many(int width, int height, int count) => StaThread.Run(() =>
+    {
+        var lines = Enumerable.Range(1, count).Select(i => $"skill-notifier-{i}: present, score 0.97 in buff-bar").Append("Detectors: " + string.Join(", ", Enumerable.Range(1, 12).Select(i => $"detector-{i} 0.25 ms"))).ToList();
+        var canvas = new System.Windows.Controls.Canvas { Width = width, Height = height };
+        var status = DebugWindow.Status(lines, new System.Windows.Size(width, height));
+        canvas.Children.Add(status);
+        canvas.Measure(new System.Windows.Size(width, height));
+        canvas.Arrange(new System.Windows.Rect(0, 0, width, height));
+        canvas.UpdateLayout();
+        Assert.InRange(status.ActualWidth, 100, width - 16);
+        Assert.InRange(status.ActualHeight, 20, height - 16);
+        // Nothing is cut off inside either.
+        var text = (System.Windows.Controls.WrapPanel)((System.Windows.Controls.Border)((System.Windows.Controls.Viewbox)status).Child).Child;
+        Assert.All(text.Children.Cast<System.Windows.FrameworkElement>(), t =>
+        {
+            var at = t.TransformToAncestor(canvas).TransformBounds(new System.Windows.Rect(t.RenderSize));
+            Assert.True(at.Right <= width && at.Bottom <= height, $"{at}");
+        });
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is { Length: > 0 } folder)
+        {
+            var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            picture.Render(canvas);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(picture) } };
+            using var file = System.IO.File.Create(System.IO.Path.Combine(folder, $"debug-{width}-{count}.png"));
+            png.Save(file);
+        }
+    });
 
     [Fact]
     public void The_debug_window_is_click_through_never_activated_and_only_shows_while_the_game_is_visible()

@@ -40,9 +40,9 @@ public class ColorPickerTests
     [InlineData(18, 52, 86)]
     public void A_colour_keeps_its_value_through_hue_saturation_and_brightness(byte r, byte g, byte b)
     {
-        var (hue, saturation, value) = ColorPicker.ToHsv(r, g, b);
+        var (hue, saturation, value) = Hsv.ToHsv(r, g, b);
 
-        Assert.Equal((r, g, b), ColorPicker.FromHsv(hue, saturation, value));
+        Assert.Equal((r, g, b), Hsv.FromHsv(hue, saturation, value));
     }
 
     private static UniformGrid Grid(ColorPicker picker) => picker.Children.OfType<UniformGrid>().Single();

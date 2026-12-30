@@ -52,6 +52,11 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The boss bind warning's banner: its own card on the Banners page (spot, time, how banners combine).</summary>
     public IBannerService BossBindBanner => _bossBindBanner ?? Banner;
 
+    private IBannerService? _fightBanner;
+
+    /// <summary>The note that a fight is being recorded: its own card on the Banners page.</summary>
+    public IBannerService FightBanner => _fightBanner ?? Banner;
+
     public IFlashService Flash { get; } = flash ?? throw new ArgumentNullException(nameof(flash));
 
     public ISoundService Sound { get; } = sound ?? throw new ArgumentNullException(nameof(sound));
@@ -68,9 +73,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The skill notifier's banner card (the first of <see cref="CreateBannerCards"/>).</summary>
     public object? CreateBannerSettingsView() => _bannerCard?.Invoke(BannerKind.Skill);
 
-    /// <summary>The Banners page's cards, one per source: Skill notifier, Summons, Burst and Mini burst, Boss bind.</summary>
+    /// <summary>The Banners page's cards, one per source: Skill notifier, Summons, Burst and Mini burst, Boss bind, Damage Graph.</summary>
     public IReadOnlyList<System.Windows.Controls.Expander> CreateBannerCards() =>
-        _bannerCard is null ? [] : [.. new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst, BannerKind.BossBind }.Select(k => (System.Windows.Controls.Expander)_bannerCard(k))];
+        _bannerCard is null ? [] : [.. new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst, BannerKind.BossBind, BannerKind.Fight }.Select(k => (System.Windows.Controls.Expander)_bannerCard(k))];
 
     public object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) =>
         _glowCard?.Invoke(skillDefaults, applyToAll);
@@ -118,6 +123,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The boss bind banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
     public IEditLayoutItem? BossBindBannerEditItem { get; private init; }
 
+    /// <summary>The placeholder of the note that a fight is being recorded (set by <see cref="Create"/>).</summary>
+    public IEditLayoutItem? FightBannerEditItem { get; private init; }
+
     /// <summary>The burst and mini burst banner's placeholder for edit-layout mode (set by <see cref="Create"/>).</summary>
     public IEditLayoutItem? BurstBannerEditItem { get; private init; }
 
@@ -151,6 +159,9 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         // Above the middle, clear of the others, until dragged.
         var bossBindPosition = new BannerPosition(
             settings, layout, BannerPosition.BossBindLayoutKey, BannerPlacement.TopCenter, BannerKind.BossBind);
+        // In a corner, away from the alerts, until dragged.
+        var fightPosition = new BannerPosition(
+            settings, layout, BannerPosition.FightLayoutKey, BannerPlacement.TopRight, BannerKind.Fight);
         // First load after banners got settings per source: the summon and burst banners start from the shared values.
         var saved = settings.Get<AlertSettings>();
         var split = saved.SplitBannerSources();
@@ -188,17 +199,19 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             BurstBannerEditItem = new BannerEditItem(burstPosition, "Burst banner", "Burst ready"),
             CharacterBannerEditItem = new BannerEditItem(characterPosition, "Character detection banner", "Switched to your character"),
             BossBindBannerEditItem = new BannerEditItem(bossBindPosition, "Boss bind banner", "Boss bind ending in 3s"),
+            FightBannerEditItem = new BannerEditItem(fightPosition, "Damage Graph banner", "Recording this fight"),
         };
         services._screenEffectPresets = screenEffectPresets is null ? null : new ScreenEffectPresets(screenEffectPresets);
         services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus, BannerKind.Burst);
         services._characterBanner = new BannerService(settings, Area, dispatcher, characterPosition, gameFocus, BannerKind.Character);
         services._bossBindBanner = new BannerService(settings, Area, dispatcher, bossBindPosition, gameFocus, BannerKind.BossBind);
+        services._fightBanner = new BannerService(settings, Area, dispatcher, fightPosition, gameFocus, BannerKind.Fight);
         services._summonBanner = new BannerService(settings, Area, dispatcher, summonPosition, gameFocus, BannerKind.Summon);
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
         services._bannerCard = kind => new BannerSettingsCard(
             settings,
-            kind switch { BannerKind.Summon => services.SummonBanner, BannerKind.Burst => services.BurstBanner, BannerKind.BossBind => services.BossBindBanner, _ => services.Banner },
+            kind switch { BannerKind.Summon => services.SummonBanner, BannerKind.Burst => services.BurstBanner, BannerKind.BossBind => services.BossBindBanner, BannerKind.Fight => services.FightBanner, _ => services.Banner },
             () => services.EditLayoutRequested?.Invoke(),
             kind);
         services._glowCard = (skillDefaults, applyToAll) => new GlowSettingsCard(

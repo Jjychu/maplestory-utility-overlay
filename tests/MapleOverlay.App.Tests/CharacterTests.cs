@@ -107,6 +107,19 @@ public sealed class CharacterTests : IDisposable
         Assert.False(characters.Delete("character-1"));
     }
 
+    [Fact]
+    public void Any_character_can_be_named_by_its_id()
+    {
+        var (_, characters, _) = Start(Store());
+        var data = characters.DataFor(SkillNotifierModule.ModuleId);
+        var second = characters.Create("Second");
+        characters.Select("character-1");
+
+        Assert.Equal(("Character 1", "Second"), (data.NameOf("character-1"), data.NameOf(second.Id)));
+        characters.Delete(second.Id);
+        Assert.Null(data.NameOf(second.Id));
+    }
+
     private static string[] Order(CharacterStore characters) => [.. characters.Characters.Select(c => c.Name)];
 
     [Fact]

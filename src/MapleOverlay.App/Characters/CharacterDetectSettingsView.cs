@@ -4,6 +4,7 @@ using System.Windows.Input;
 using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Settings;
 using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Vision.CharacterName;
 
 namespace MapleOverlay.App.Characters;
@@ -168,7 +169,7 @@ internal sealed class CharacterDetectSettingsView : StackPanel
         {
             AddItem(characterName, id);
         }
-        menu.IsOpen = true;
+        OpenToggle.Toggle(anchor, menu);
     }
 
     private UIElement AddRow()

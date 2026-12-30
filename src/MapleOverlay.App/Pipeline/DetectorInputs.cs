@@ -57,7 +57,7 @@ internal sealed class DetectorInputs
         foreach (var watch in _watches())
         {
             text.Append(';').Append(watch.SkillId).Append(':').Append(watch.Slot)
-                .Append(':').Append(watch.NoFlash).Append(':').Append(watch.ReadsCooldown).Append(':');
+                .Append(':').Append(watch.NoFlash).Append(':').Append(watch.ReadsCooldown).Append(':').Append(watch.RecordOnly).Append(':');
             Append(text, watch.Icon);
             foreach (var look in watch.Looks ?? [])
             {

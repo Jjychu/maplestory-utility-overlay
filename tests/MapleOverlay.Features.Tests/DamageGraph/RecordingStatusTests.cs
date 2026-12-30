@@ -52,10 +52,10 @@ public sealed class RecordingStatusTests
 
         _clock.AdvanceSeconds(1);
         Read(89);
-        Assert.Equal(new FeatureStatus("Open Battle Analysis to record damage", Kind: FeatureStatusKind.Warning), Status());
+        Assert.Equal(new FeatureStatus("Recording", "0:10  ·  open Battle Analysis for the damage", FeatureStatusKind.Active), Status());
 
         Read(null, 1000);
-        Assert.Equal("Recording", Status().Text);
+        Assert.Equal("0:10  ·  boss at 89.0%", Status().Detail);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class RecordingStatusTests
         _recorder.On(new BossFightStarted(_clock.Now));
         _clock.AdvanceSeconds(20);
 
-        Assert.Equal(new FeatureStatus("Can't read the damage right now"), Status());
+        Assert.Equal(new FeatureStatus("Recording", "0:20  ·  can't read the damage right now", FeatureStatusKind.Active), Status());
     }
 
     [Fact]

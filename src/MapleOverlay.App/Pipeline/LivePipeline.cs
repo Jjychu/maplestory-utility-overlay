@@ -174,18 +174,25 @@ internal sealed class LivePipeline : IDisposable
             pipeline,
             // An uncalibrated UI size still has to be watched, or switching to the calibrated one goes unnoticed.
             size => UiLayout.UiScalesDiffer(size) && quickslotBar?.Invoke() is not null);
-        return new LivePipeline(capture, gameWindow, controller, bossFight, quickslotBarState) { _log = log, Rates = rates };
+        return new LivePipeline(capture, gameWindow, controller, bossFight, quickslotBarState) 
+        {
+            _log = log, Rates = rates, _unseen = new UnseenFight(bossFight, clock, events),
+        };
     }
 
     /// <summary>Starts polling for the game window; capture starts once the game is visible and calibrated.</summary>
     public void Start()
     {
+        _unseenTimer = new System.Windows.Threading.DispatcherTimer(
+            UnseenFight.Every, System.Windows.Threading.DispatcherPriority.Background, (_, _) => _unseen?.Check(Controller.Status),
+            System.Windows.Threading.Dispatcher.CurrentDispatcher);
         Controller.Start();
         _capture.Tracker.Start();
     }
 
     public void Dispose()
     {
+        _unseenTimer?.Stop();
         Controller.Dispose();
         GameWindow.Dispose();
         _capture.Dispose();
@@ -193,4 +200,6 @@ internal sealed class LivePipeline : IDisposable
     }
 
     private IDisposable? _log;
+    private UnseenFight? _unseen;
+    private System.Windows.Threading.DispatcherTimer? _unseenTimer;
 }

@@ -128,18 +128,41 @@ internal sealed class DebugWindow : AlertWindow
             }
 
             var label = Label(box.Label, brush);
-            Canvas.SetLeft(label, x);
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Canvas.SetLeft(label, Math.Max(0, Math.Min(x, Width - label.DesiredSize.Width)));
             Canvas.SetTop(label, Math.Max(0, y - 16));
             _canvas.Children.Add(label);
         }
 
-        var status = Label(string.Join(Environment.NewLine, snapshot.Lines), Brushes.White);
-        status.Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x17, 0x19, 0x1E));
-        status.Padding = new Thickness(8, 5, 8, 5);
-        status.CornerRadius = new CornerRadius(6);
-        Canvas.SetLeft(status, 8);
-        Canvas.SetTop(status, 8);
-        _canvas.Children.Add(status);
+        _canvas.Children.Add(Status(snapshot.Lines, new Size(Width, Height)));
+    }
+
+    /// <summary>The status lines at the top left, whole on screen however many there are: long ones wrap, what is too much for
+    /// one column goes in more beside it, and all of it gets smaller if that isn't enough.</summary>
+    internal static FrameworkElement Status(IReadOnlyList<string> lines, Size window)
+    {
+        const double Edge = 8, Column = 420, Inside = 16;
+        var room = new Size(Math.Max(1, window.Width - (2 * Edge)), Math.Max(1, window.Height - (2 * Edge)));
+        var text = new WrapPanel { Orientation = Orientation.Vertical, MaxHeight = Math.Max(1, room.Height - 10) };
+        foreach (var line in lines)
+        {
+            text.Children.Add(new TextBlock
+            {
+                Text = line, Foreground = Brushes.White, FontSize = 11, FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap,
+                MaxWidth = Math.Max(1, Math.Min(Column, room.Width - Inside)), Margin = new Thickness(0, 0, 12, 0),
+            });
+        }
+        var status = new Viewbox
+        {
+            StretchDirection = StretchDirection.DownOnly, MaxWidth = room.Width, MaxHeight = room.Height, IsHitTestVisible = false,
+            Child = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x17, 0x19, 0x1E)), Padding = new Thickness(8, 5, 0, 5), CornerRadius = new CornerRadius(6), Child = text,
+            },
+        };
+        Canvas.SetLeft(status, Edge);
+        Canvas.SetTop(status, Edge);
+        return status;
     }
 
     internal static Brush BrushFor(DebugBoxKind kind) => kind switch

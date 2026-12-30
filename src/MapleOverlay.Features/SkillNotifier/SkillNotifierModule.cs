@@ -4,6 +4,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Events;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
@@ -18,7 +19,7 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// its glow switched off, or the module stops. While the quickslot bar is hidden (a cutscene) glows and screen glows pause
 /// and come back for the time they had left (<see cref="ResumableGlows"/>). No overlay widget.
 /// </summary>
-public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
+public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWatchedItems
 {
     public const string ModuleId = "skill-notifier";
 
@@ -71,6 +72,14 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
             .Concat(Settings.ReadyChecks.Where(s => s.Enabled && s.Slot is not null)
                 .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage(), NoFlash: true)))
             .ToList();
+
+    /// <summary>The skills, the burst buttons and the burst buffs. Either look of a slot can be the one that is used.</summary>
+    public IReadOnlyList<WatchedItem> WatchedItems =>
+        [.. Settings.Skills.Concat(Settings.ReadyChecks)
+                .Select(s => new WatchedItem(s.Id, s.Name, s.Enabled ? s.Slot : null, s.Enabled && (!s.IsReadyCheck || s.Slot is not null), s.Icon?.ToImage(), OffSlot: s.Enabled ? null : s.Slot)),
+            .. Enumerable.Range(0, 2).Select(i => new WatchedItem(
+                BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst buff" : "Mini burst buff",
+                IsOn: IsUsed(i) && BurstOf(i).Source == BurstSource.BuffIcon, IsBuff: true))];
 
     private QuickslotWatch WatchOf(WatchedSkill skill)
     {
@@ -184,6 +193,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         _running.Add(context.Events.Subscribe<SkillSeenReady>(OnSkillSeenReady));
         _running.Add(context.Events.Subscribe<SkillUsed>(OnSkillUsed));
         _running.Add(context.Events.Subscribe<CooldownRead>(OnCooldownRead));
+        _running.Add(context.Events.Subscribe<CooldownMinutesRead>(OnCooldownMinutesRead));
         _running.Add(context.Events.Subscribe<DetectionPaused>(OnDetectionPaused));
         _running.Add(context.Events.Subscribe<BuffAppeared>(e => SetBurstBuff(e.BuffId, showing: true, e.Timestamp)));
         _running.Add(context.Events.Subscribe<BuffDisappeared>(e => SetBurstBuff(e.BuffId, showing: false, e.Timestamp)));
@@ -526,24 +536,20 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
     private readonly TimeSpan?[] _acceptedAt = new TimeSpan?[2];
 
     /// <summary>With no number read this soon after the slot went dark, it counts as used.</summary>
-    private static readonly TimeSpan UseVerdictWait = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan UseVerdictWait = BurstCooldowns.NumberWait;
 
     /// <summary>The mini burst waits this long for the burst's slot to go dark too before it counts as used.</summary>
     private static readonly TimeSpan PairGrace = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Two slots that go dark within this of each other went dark from one use.</summary>
-    private static readonly TimeSpan PairWithin = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan PairWithin = BurstCooldowns.PairWithin;
 
     /// <summary>
-    /// The cooldown numbers that are a button's own use: the burst's is 2 min and the mini burst's 1 min, less what
-    /// cooldown reduction takes off (about 25%), so any number in these is its own. A number outside is the other
-    /// button's cooldown on this slot. Nothing is learned, so the very first use is judged too.
+    /// The cooldown numbers that are a button's own use. A number outside is the other button's cooldown on this slot.
+    /// Nothing is learned, so the very first use is judged too.
     /// </summary>
     private static readonly (TimeSpan From, TimeSpan To)[] OwnCooldowns =
-    [
-        (TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(120)),
-        (TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(60)),
-    ];
+    [BurstCooldowns.Burst, BurstCooldowns.MiniBurst];
 
     private bool IsOn(int burst, TimeSpan now)
     {
@@ -755,6 +761,17 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher
         }
         SettleUses(evt.Timestamp);
         WarnBeforeReady(evt);
+    }
+
+    /// <summary>The game shows no seconds yet: minutes that stay on the burst's slot are the burst's own cooldown.</summary>
+    private void OnCooldownMinutesRead(CooldownMinutesRead evt)
+    {
+        if (evt.SkillId == SkillNotifierSettings.BurstReadyId && _usedAt[0] is { } at && _numberOk[0] is null
+            && evt.Timestamp >= at && BurstCooldowns.OnlyBurst(evt.Minutes, evt.Timestamp - at))
+        {
+            _numberOk[0] = true;
+        }
+        SettleUses(evt.Timestamp);
     }
 
     /// <summary>Which early warnings of a burst or mini burst have been given in its cooldown (key: id and alert).</summary>

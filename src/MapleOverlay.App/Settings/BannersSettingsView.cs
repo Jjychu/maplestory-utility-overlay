@@ -4,7 +4,7 @@ using System.Windows.Controls;
 namespace MapleOverlay.App.Settings;
 
 /// <summary>
-/// The "Banners" page under App: one card per banner source (Skill notifier, Summons, Burst and Mini burst) with its own position, time and how
+/// The "Banners" page under App: one card per banner source (Skill notifier, Summons, Burst and Mini burst, Boss bind, Damage Graph) with its own position, time and how
 /// its banners combine, and their Test and Reset buttons. The sources are listed across the top, with the picked one's card below.
 /// </summary>
 internal sealed class BannersSettingsView : StackPanel
@@ -14,7 +14,7 @@ internal sealed class BannersSettingsView : StackPanel
     private readonly Expander[] _cards;
 
     /// <summary>The sources in the order the page gets their cards (see <c>CreateBannerCards</c>).</summary>
-    private static readonly string[] Sources = ["Skill Notifier", "Summons", "Burst / Mini burst", "Boss bind"];
+    private static readonly string[] Sources = ["Skill Notifier", "Summons", "Burst / Mini burst", "Boss bind", "Damage Graph"];
 
     public BannersSettingsView(params Expander[] cards)
     {

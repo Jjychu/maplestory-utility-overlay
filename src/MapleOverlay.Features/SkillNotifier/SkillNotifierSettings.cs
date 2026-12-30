@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
@@ -1361,10 +1362,10 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public const int MaxSkills = 24;
 
     /// <summary>Id of the fixed "Burst" entry, which alerts when the burst button's cooldown ends.</summary>
-    public const string BurstReadyId = IdPrefix + "burst";
+    public const string BurstReadyId = BurstCooldowns.BurstId;
 
     /// <summary>Id of the fixed "Mini burst" entry.</summary>
-    public const string MiniBurstReadyId = IdPrefix + "mini-burst";
+    public const string MiniBurstReadyId = BurstCooldowns.MiniBurstId;
 
     public static bool IsReadyCheckId(string id) => id is BurstReadyId or MiniBurstReadyId;
 

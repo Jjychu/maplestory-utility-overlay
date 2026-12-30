@@ -29,14 +29,14 @@ internal static class BattleAnalysisTextReader
     public const int Columns = 167;
 
     // The duration's last digit ends near column 163.
-    private const int DurationRightMin = 160;
-    private const int DurationRightMax = 165;
+    internal const int DurationRightMin = 160;
+    internal const int DurationRightMax = 165;
 
     // Empty columns between two characters: 1 to this.
-    private const int MaxGap = 4;
+    internal const int MaxGap = 4;
 
     // As many as fit a long with the k worked in.
-    private const int MaxDigits = 16;
+    internal const int MaxDigits = 16;
 
     /// <summary>The frame's rectangle that is read for a panel at <paramref name="origin"/>.</summary>
     public static ClientRect Area(PanelOrigin origin, int scale, int clientWidth, int clientHeight)

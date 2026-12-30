@@ -3,7 +3,8 @@ using System.Collections.Concurrent;
 namespace MapleOverlay.Vision.BuffBar;
 
 /// <summary>
-/// Reads the large yellow countdown on a buff icon (<c>1:56</c>, <c>35</c>, or all seconds such as
+/// Reads the countdown on an icon in one <see cref="CountdownLayout"/> (<see cref="IconNumberReader"/> reads it in whichever
+/// the player chose); unless told otherwise, the large yellow one (<c>1:56</c>, <c>35</c>, or all seconds such as
 /// <c>116</c>) at a known icon position. Glyph shapes come from <see cref="CountdownGlyphs"/>, scaled to
 /// the icon the way the game scales its interface, and matched against how yellow each pixel is, so the
 /// small white number in an icon's corner (minutes) is invisible to it. Anything that doesn't read as a
@@ -14,6 +15,38 @@ public sealed class CountdownReader
 {
     /// <summary>Lowest match score (normalized cross-correlation) a glyph is accepted at.</summary>
     private const float MinScore = 0.78f;
+
+    /// <summary>
+    /// The same for the white minutes, as icon art is often white: high on a skill, which would count as cooling. On a buff they
+    /// only help to find the icon.
+    /// </summary>
+    private const float MinMinutesScore = 0.88f;
+    private const float MinBuffMinutesScore = 0.78f;
+
+    /// <summary>
+    /// The same for the corner numbers: the skill's art touches them, and their colour, checked row by row, already keeps
+    /// most of it out. At 0.78, 4-9 % of the frames at 1440p "Default Ratio" didn't read.
+    /// </summary>
+    private const float MinCornerScore = 0.70f;
+
+    private static float MinScoreOf(CountdownLayout layout) => layout.Ink switch
+    {
+        CountdownInk.White => layout.RightAligned ? MinMinutesScore : MinBuffMinutesScore,
+        CountdownInk.YellowToRed => MinCornerScore,
+        _ => MinScore,
+    };
+
+    /// <summary>From this score up, a shape next to a number in a corner may be a digit that couldn't be read.</summary>
+    private const float UnreadScore = 0.5f;
+
+    /// <summary>
+    /// The same beside a single coloured digit, which is a time worth a warning: at 0.6 a 4:17 was read as 4 on an orange icon
+    /// (1440p "Default Ratio").
+    /// </summary>
+    private const float UnreadScoreBesideOne = 0.45f;
+
+    /// <summary>The same for the white minutes, where a digit short does no harm and white art is common.</summary>
+    private const float UnreadScoreMinutes = 0.6f;
 
     /// <summary>
     /// Lowest mean yellowness of a glyph's fill, so a faint shape can't pass for a digit. Far below what a
@@ -53,13 +86,25 @@ public sealed class CountdownReader
     private CountdownLayout? _previousLayout;
     private TimeSpan? _result;
 
+    // How much redder than blue the dimmed art behind a corner number still is; the digits' fill is 185 and more.
+    private const float WarmArt = 70;
+
+    // The same for the green and blue behind the white minutes, whose fill has 204 and more of both.
+    private const float PaleArt = 145;
+
+    // In a video: the brightness of the digits' outline and of their fill, and how yellow any pixel of a digit still is at least.
+    private const float VideoOutline = 30;
+    private const float VideoFill = 210;
+    private const float VideoYellow = 70;
+
     /// <summary>How many times the digits were searched for (frames whose digit pixels changed). For tests.</summary>
     internal int Searches { get; private set; }
 
     /// <summary>Reads the countdown of the icon whose top-left corner is at (<paramref name="iconX"/>, <paramref name="iconY"/>).</summary>
+    /// <param name="luma">The brightness of a video's frame (<see cref="Core.Detection.CapturedFrame.Luma"/>), else empty.</param>
     public TimeSpan? Read(
         ReadOnlySpan<byte> bgra, int stride, int frameWidth, int frameHeight, int iconX, int iconY, int iconSize,
-        CountdownLayout? layout = null)
+        CountdownLayout? layout = null, ReadOnlySpan<byte> luma = default)
     {
         layout ??= CountdownLayout.Centered;
         var digitsTop = layout.DigitsTop;
@@ -74,9 +119,11 @@ public sealed class CountdownReader
         var reduced = scale >= MinReducedScale;
         var pad = reduced ? (int)MathF.Ceiling(scale) : 0;
         var left = Math.Max(0, iconX - margin);
-        var top = Math.Max(0, iconY + (int)Math.Floor((digitsTop - 3) * scale) - pad);
+        var top = Math.Max(layout.InsideIcon ? Math.Max(0, iconY) : 0, iconY + (int)Math.Floor((digitsTop - 3) * scale) - pad);
         var right = Math.Min(frameWidth, iconX + iconSize + margin);
-        var bottom = Math.Min(frameHeight, iconY + (int)Math.Ceiling((digitsTop + layout.DigitHeight + 3) * scale) + pad);
+        var bottom = Math.Min(
+            layout.InsideIcon ? Math.Min(frameHeight, iconY + iconSize) : frameHeight,
+            iconY + (int)Math.Ceiling((digitsTop + layout.DigitHeight + 3) * scale) + pad);
         var width = right - left;
         var height = bottom - top;
         if (width <= 0 || height <= 0)
@@ -91,7 +138,7 @@ public sealed class CountdownReader
             _previousDigits = new bool[width * height];
             _previousShape = default;
         }
-        LoadYellowness(bgra, stride, left, top, width, height, _map, _digits);
+        LoadInk(layout.Ink, (top - iconY) / scale - digitsTop, scale, bgra, stride, luma, frameWidth, left, top, width, height, _map, _digits);
 
         // The number changes once a second: on most frames its yellow pixels are the same as on the last one, even
         // while other pixels change (a cooldown's dimming moves on every frame). The search is the expensive part
@@ -110,12 +157,63 @@ public sealed class CountdownReader
             // grid, where it costs about what it does at 32 px. Measured on the golden screenshots (Release), one search fell
             // from 4-7 ms to under 1 ms at 64 px and from 16-24 ms to under 1 ms at 60 px; every countdown there reads the same.
             var small = Reduce(width, height, iconX - left, iconY - top, scale);
-            _result = Parse(Find(Cache.GetOrAdd((CountdownGlyphs.BaseIconSize, font), key => new ScaledGlyphs(key.Size, key.Font)), _small, small.Width, small.Height),
-                small.IconCentre, 1f, layout);
+            _result = Search(
+                Cache.GetOrAdd((CountdownGlyphs.BaseIconSize, font), key => new ScaledGlyphs(key.Size, key.Font)), _small, small.Width, small.Height,
+                small.IconCentre, layout);
             return _result;
         }
-        _result = Parse(Find(glyphs, _map, width, height), iconX - left + iconSize / 2f, scale, layout);
+        _result = Search(glyphs, _map, width, height, iconX - left + iconSize / 2f, layout);
         return _result;
+    }
+
+    /// <summary>How many characters were found last, whether or not they made a number.</summary>
+    internal int Found { get; private set; }
+
+    private TimeSpan? Search(ScaledGlyphs glyphs, float[] map, int width, int height, float iconCentre, CountdownLayout layout)
+    {
+        var (chain, top, phaseY) = Find(glyphs, map, width, height, MinScoreOf(layout));
+        var read = Parse(chain, iconCentre, glyphs.Scale, layout);
+        if (read is not null && GoesOn(glyphs, map, width, height, chain, top, phaseY, layout))
+        {
+            read = null;
+        }
+        Found = chain.Count;
+        return read;
+    }
+
+    /// <summary>
+    /// A number that is centred can't lose a digit unnoticed, but one in a corner can, at its open end: <c>1:35</c> would
+    /// pass for <c>35</c>. True if something much like a digit is where the next one would be.
+    /// </summary>
+    private static bool GoesOn(
+        ScaledGlyphs glyphs, float[] map, int width, int height, List<Hit> chain, int top, int phaseY, CountdownLayout layout)
+    {
+        if (!layout.InsideIcon)
+        {
+            return false;
+        }
+        var unread = layout.IsMinutes ? UnreadScoreMinutes : chain.Count == 1 ? UnreadScoreBesideOne : UnreadScore;
+        foreach (var glyph in glyphs.All)
+        {
+            foreach (var shape in glyph.Shapes)
+            {
+                if (shape.PhaseY != phaseY || top + shape.Height > height)
+                {
+                    continue;
+                }
+                for (var x = 0; x + shape.Width <= width; x++)
+                {
+                    var left = x + shape.InkLeft;
+                    var gap = layout.RightAligned ? chain[0].Left - left - glyph.InkWidth : left - chain[^1].Right;
+                    if (gap >= 0.5f * glyphs.Scale && gap <= layout.MaxGap * glyphs.Scale
+                        && shape.Score(map, width, x, top, MinFill) >= unread)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -198,28 +296,57 @@ public sealed class CountdownReader
         return energy;
     }
 
-    /// <summary>0 for anything that isn't yellow, up to 1 for the digits' fill colour.</summary>
-    private static void LoadYellowness(
-        ReadOnlySpan<byte> bgra, int stride, int x0, int y0, int width, int height, Span<float> map, Span<bool> digits)
+    /// <summary>0 for anything that isn't the ink's colour, up to 1 for the digits' fill colour.</summary>
+    private static void LoadInk(
+        CountdownInk ink, float fromDigitsTop, float scale, ReadOnlySpan<byte> bgra, int stride, ReadOnlySpan<byte> luma, int frameWidth, int x0, int y0, int width, int height, Span<float> map, Span<bool> digits)
     {
         for (var y = 0; y < height; y++)
         {
             var row = bgra.Slice((y0 + y) * stride + x0 * 4, width * 4);
+            var share = ShareIn(ink == CountdownInk.White ? RedByRow : GreenByRow, fromDigitsTop + (y + 0.5f) / scale);
             for (var x = 0; x < width; x++)
             {
                 var i = x * 4;
+                if (ink != CountdownInk.Yellow)
+                {
+                    // From yellow to red, red stays far above blue; in white to light blue, green and blue both stay high.
+                    var colour = ink == CountdownInk.White
+                        ? (Math.Min(row[i], row[i + 1]) - PaleArt) / 60f * OfThisRow(row[i + 2], row[i], share, 0.27f)
+                        : (row[i + 2] - row[i] - WarmArt) / 130f * OfThisRow(row[i + 1], row[i + 2], share, 0.4f);
+                    map[y * width + x] = Math.Clamp(colour, 0f, 1f);
+                    digits[y * width + x] = colour >= DigitLevel;
+                    continue;
+                }
                 var yellow = Math.Min(row[i + 1], row[i + 2]) - row[i];
                 var value = Math.Clamp(yellow / 235f, 0f, 1f);
+                if (!luma.IsEmpty)
+                {
+                    // A video smears the digits' yellow into their dark outline; how bright it is still tells the two apart.
+                    var bright = luma[((y0 + y) * frameWidth) + x0 + x];
+                    value = Math.Clamp((bright - VideoOutline) / (VideoFill - VideoOutline), 0f, 1f) * Math.Clamp(yellow / VideoYellow, 0f, 1f);
+                }
                 map[y * width + x] = value;
                 digits[y * width + x] = value >= DigitLevel;
             }
         }
     }
 
+    // How green a corner number is for its red, from its top row of pixels to its bottom one (ffdd44 down to dd1100).
+    private static readonly float[] GreenByRow = [0.87f, 0.80f, 0.76f, 0.70f, 0.64f, 0.57f, 0.43f, 0.29f, 0.08f];
+
+    // How red the white minutes are for their blue (ffffff down to 99ccff).
+    private static readonly float[] RedByRow = [1f, 1f, 1f, 1f, 0.95f, 0.87f, 0.73f, 0.67f, 0.60f];
+
+    private static float ShareIn(float[] byRow, float digitRow) => byRow[Math.Clamp((int)MathF.Floor(digitRow), 0, byRow.Length - 1)];
+
+    /// <summary>1 for the colour a digit has in this row (a row off still passes), 0 for another, such as red art beside its yellow top.</summary>
+    private static float OfThisRow(byte part, byte whole, float share, float farthest) =>
+        Math.Clamp((farthest - Math.Abs(part / (float)Math.Max((byte)1, whole) - share)) / 0.15f, 0f, 1f);
+
     /// <summary>The best row of glyphs: all on one baseline, not overlapping.</summary>
-    private static List<Hit> Find(ScaledGlyphs glyphs, float[] map, int width, int height)
+    private static (List<Hit> Chain, int Top, int PhaseY) Find(ScaledGlyphs glyphs, float[] map, int width, int height, float minScore)
     {
-        var best = new List<Hit>();
+        var best = (Chain: new List<Hit>(), Top: 0, PhaseY: 0);
         var bestGain = 0f;
         var hits = new List<Hit>();
         for (var top = 0; top + glyphs.MinHeight <= height; top++)
@@ -238,11 +365,11 @@ public sealed class CountdownReader
                         for (var x = 0; x + shape.Width <= width; x++)
                         {
                             var score = shape.Score(map, width, x, top, MinFill);
-                            if (score >= MinScore)
+                            if (score >= minScore)
                             {
                                 var inkLeft = x + shape.InkLeft;
                                 var inkRight = inkLeft + glyph.InkWidth;
-                                hits.Add(new Hit(glyph.Character, inkLeft, inkRight, score, (score - MinScore + 0.02f) * glyph.Columns));
+                                hits.Add(new Hit(glyph.Character, inkLeft, inkRight, score, (score - minScore + 0.02f) * glyph.Columns));
                             }
                         }
                     }
@@ -254,7 +381,7 @@ public sealed class CountdownReader
                 var (chain, gain) = BestChain(hits, glyphs.Scale);
                 if (gain > bestGain)
                 {
-                    best = chain;
+                    best = (chain, top, phaseY);
                     bestGain = gain;
                 }
             }
@@ -307,10 +434,18 @@ public sealed class CountdownReader
         {
             return null;
         }
-        if (layout.LeftAligned)
+        if (layout.RightAligned)
         {
-            // The first digit starts near the icon's left edge (the icon's centre is 16 of its 32 1x pixels from it).
-            var expected = iconCentre - 16 * scale + CountdownLayout.LeftInset * scale;
+            var expected = iconCentre + (16 - CountdownLayout.RightInset) * scale;
+            if (Math.Abs(chain[^1].Right - expected) > CentreTolerance * scale)
+            {
+                return null;
+            }
+        }
+        else if (layout.LeftAligned)
+        {
+            // The first digit starts near the icon's left edge, on a buff right at it (the icon's centre is 16 of its 32 1x pixels from it).
+            var expected = iconCentre - 16 * scale + (layout.InsideIcon ? 0f : CountdownLayout.LeftInset) * scale;
             if (Math.Abs(chain[0].Left - expected) > CountdownLayout.LeftTolerance * scale)
             {
                 return null;
@@ -331,7 +466,16 @@ public sealed class CountdownReader
             text[i] = chain[i].Character;
         }
 
+        if (layout.InsideIcon && text.Length > 1 && text[0] == '0')
+        {
+            return null; // the end of a longer one: 1:08
+        }
+
         var colon = text.IndexOf(':');
+        if (layout.IsMinutes)
+        {
+            return text.Length <= 2 && int.TryParse(text, out var whole) && whole > 0 ? TimeSpan.FromMinutes(whole) : null;
+        }
         if (colon < 0)
         {
             return text.Length <= 3 && int.TryParse(text, out var seconds) ? TimeSpan.FromSeconds(seconds) : null;

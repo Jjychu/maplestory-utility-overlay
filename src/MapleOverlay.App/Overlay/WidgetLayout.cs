@@ -46,6 +46,15 @@ internal sealed class WidgetLayout(ISettingsSection section)
             Math.Max(0, (int)Math.Round(client.Height - 55 * ui) - size - gap));
     }
 
+    /// <summary>The Damage Graph's "REC" label starts centred between the boss's HP bar (ends 19 UI units down) and the
+    /// boss timer (starts at 58). It can't disturb what is read there: only the game's own window is captured.</summary>
+    internal static PixelPoint BelowBossBar(PixelRect client)
+    {
+        const int width = 56, height = 22;
+        var ui = Math.Max(1.0, client.Height / 768.0);
+        return new PixelPoint(Math.Max(0, (client.Width - width) / 2), (int)Math.Round(38 * ui) - height / 2);
+    }
+
     /// <summary>A copy of the saved layout, to put back with <see cref="Restore"/>.</summary>
     public LayoutData Snapshot() => _section.Get<LayoutData>();
 
@@ -98,6 +107,10 @@ internal sealed class WidgetLayout(ISettingsSection section)
         if (moduleId == "fatal" && !_client.IsEmpty)
         {
             return AboveHpBar(_client);
+        }
+        if (moduleId == "damage-graph" && !_client.IsEmpty)
+        {
+            return BelowBossBar(_client);
         }
         var data = _section.Get<LayoutData>();
         var slot = new PixelPoint(DefaultMargin, DefaultMargin + Math.Max(0, index) * DefaultStep);

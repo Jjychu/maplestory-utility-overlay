@@ -20,6 +20,8 @@ public sealed class BossHpBarDetector : IDetector
     public static readonly TimeSpan UiHiddenGiveUpAfter = TimeSpan.FromMinutes(2);
 
     private readonly BossBarFinder _finder;
+    private readonly EnlargedUi? _enlarged;
+    private readonly (int Width, int Height) _size;
     private readonly BossFightTracker _tracker;
     private readonly QuickslotBox[] _barCells;
     // A cutscene can be long; a bar hidden this long is taken as rearranged instead, so a fight can still end.
@@ -30,7 +32,7 @@ public sealed class BossHpBarDetector : IDetector
 
     /// <param name="clientWidth">The game area's width the detector is built for; frames of another size are ignored.</param>
     /// <param name="clientHeight">The game area's height.</param>
-    /// <param name="scale">The game's UI scale (1 at 720p and 1080p Ideal, 2 at 1440p Ideal).</param>
+    /// <param name="scale">The game's UI scale (1 at 720p and 1080p Ideal, 1.41 at 1080p Default, 2 at 1440p Ideal).</param>
     /// <param name="barCells">Every cell of the quickslot bar, to tell a hidden UI; none to always count it as showing.</param>
     /// <param name="tracker">The app's fight state, kept across rebuilt detectors; a new one if null.</param>
     public BossHpBarDetector(
@@ -38,10 +40,13 @@ public sealed class BossHpBarDetector : IDetector
         ReadRate? rate = null)
     {
         _guard = new QuickslotCoverGuard(UiHiddenGiveUpAfter, rate);
-        _finder = new BossBarFinder(clientWidth, clientHeight, scale);
+        _enlarged = EnlargedUi.IsNeeded(scale) ? new EnlargedUi(clientWidth, clientHeight, scale) : null;
+        _finder = _enlarged is null ? new BossBarFinder(clientWidth, clientHeight, scale) : new BossBarFinder(_enlarged.Width, _enlarged.Height, 1);
+        SearchArea = _enlarged?.Needed(_finder.Area) ?? _finder.Area;
+        _size = (clientWidth, clientHeight);
         _tracker = tracker ?? new BossFightTracker();
         _barCells = [.. barCells ?? []];
-        var regions = new List<ClientRect> { _finder.Area };
+        var regions = new List<ClientRect> { SearchArea };
         if (_barCells.Length > 0)
         {
             // The cover guard looks at each cell's frame and a pixel around it.
@@ -70,13 +75,13 @@ public sealed class BossHpBarDetector : IDetector
     public bool UiHidden => _uiHidden;
 
     /// <summary>The strip searched, in client-area pixels; for the debug view.</summary>
-    public ClientRect SearchArea => _finder.Area;
+    public ClientRect SearchArea { get; }
 
     public void Process(CapturedFrame frame, IEventPublisher events)
     {
         ArgumentNullException.ThrowIfNull(frame);
         ArgumentNullException.ThrowIfNull(events);
-        var sighting = _finder.Find(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height);
+        var sighting = Find(frame);
         _last = sighting is { } seen ? new Seen(seen) : null;
         var hidden = _barCells.Length > 0 && _guard.Check(frame, _barCells);
         _uiHidden = hidden;
@@ -89,6 +94,22 @@ public sealed class BossHpBarDetector : IDetector
                 events.Publish(new BossFightEnded(frame.Timestamp));
                 break;
         }
+    }
+
+    private BossBarSighting? Find(CapturedFrame frame)
+    {
+        if (_enlarged is null)
+        {
+            return _finder.Find(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, frame.Luma.Span);
+        }
+        if ((frame.Width, frame.Height) != _size)
+        {
+            return null;
+        }
+        var drawn = _enlarged.Restore(frame, _finder.Area);
+        return _finder.Find(drawn.Pixels.Span, drawn.Stride, drawn.Width, drawn.Height, drawn.Luma.Span) is { } found
+            ? found with { Box = _enlarged.OnFrame(found.Box) }
+            : null;
     }
 
     // A reference, so the debug view on another thread never reads half of one.

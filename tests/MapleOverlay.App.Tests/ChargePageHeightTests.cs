@@ -37,6 +37,18 @@ public class ChargePageHeightTests
                 host.Arrange(new Rect(host.DesiredSize));
                 host.UpdateLayout();
                 heights.Add(view.DesiredSize.Height);
+                if (tab == "Alerts" && picked == skill && Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is { Length: > 0 } folder)
+                {
+                    host.SetResourceReference(Panel.BackgroundProperty, "Theme.Bg");
+                    host.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
+                    host.UpdateLayout();
+                    var picture = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(host.ActualWidth * 2), (int)(host.ActualHeight * 2), 192, 192, System.Windows.Media.PixelFormats.Pbgra32);
+                    picture.Render(host);
+                    var png = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(picture) } };
+                    System.IO.Directory.CreateDirectory(folder);
+                    using var file = System.IO.File.Create(System.IO.Path.Combine(folder, "charge-tracker-page.png"));
+                    png.Save(file);
+                }
             }
         }
 

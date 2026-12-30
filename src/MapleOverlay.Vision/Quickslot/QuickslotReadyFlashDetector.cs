@@ -116,6 +116,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
 
     // The look at a fight start: going on, and how long it has looked (frames the bar showed uncovered).
     private bool _looking;
+    private bool _lookReported;
     private TimeSpan _lookedFor;
     private TimeSpan? _lookLast;
     private volatile bool _barHidden;
@@ -221,6 +222,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             // A boss fight started: what is up now glows, however it got there (a flash missed, a fade taken for a use).
             _fightsSeen = _fight.StartedCount;
             _looking = true;
+            _lookReported = false;
             _lookedFor = TimeSpan.Zero;
             _lookLast = null;
             foreach (var state in _states.Values)
@@ -260,7 +262,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
                 // Is it a cooldown (a number, the strip) or only greyed out? Read until one shows, for a few seconds at most.
                 var box = cell.Box;
                 state.UseShown = CooldownSlotReader.Read(frame, box).StripDark
-                    || state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null;
+                    || state.Countdown.Read(frame, box.X, box.Y, box.Width).Shows;
             }
             if (_matchers.TryGetValue(cell.SkillId, out var matcher) && mean < threshold - config.RearmMargin)
             {
@@ -388,7 +390,11 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         }
     }
 
-    /// <summary>Reports the look once every cell is judged, or after <see cref="LookFor"/> with what was judged.</summary>
+    /// <summary>
+    /// Reports the look once every cell is judged, or after <see cref="LookFor"/> with what was judged. Cells that are only
+    /// recorded (<see cref="WatchedQuickslotCell.RecordOnly"/>) are looked at too, so that their next use is seen, but the
+    /// report neither waits for them nor lists them.
+    /// </summary>
     private void FinishLook(TimeSpan now, QuickslotWatchConfig config, IEventPublisher events)
     {
         if (_lookLast is { } last && now > last)
@@ -396,12 +402,17 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             _lookedFor += now - last < TimeSpan.FromSeconds(0.25) ? now - last : TimeSpan.FromSeconds(0.25);
         }
         _lookLast = now;
-        var cells = config.Cells.Select(c => (Cell: c, State: _states[c.SkillId])).ToList();
-        if (cells.Any(c => c.State.Look == CellLook.Pending) && _lookedFor < LookFor)
+        var timeUp = _lookedFor >= LookFor;
+        if (timeUp || _states.Values.All(s => s.Look != CellLook.Pending))
+        {
+            _looking = false;
+        }
+        var cells = config.Cells.Where(c => !c.RecordOnly).Select(c => (Cell: c, State: _states[c.SkillId])).ToList();
+        if (_lookReported || cells.Count == 0 || (!timeUp && cells.Any(c => c.State.Look == CellLook.Pending)))
         {
             return;
         }
-        _looking = false;
+        _lookReported = true;
         var up = cells.Where(c => c.State.Look == CellLook.Up).Select(c => c.State.LookId ?? c.State.IdOf(c.Cell)).ToList();
         var notUp = cells.Where(c => c.State.Look != CellLook.Up).Select(c => c.State.IdOf(c.Cell)).ToList();
         foreach (var (_, state) in cells)
@@ -486,7 +497,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         }
         state.NextReadAt = frame.Timestamp + ReadInterval;
         var box = cell.Box;
-        var read = state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width);
+        var read = state.Countdown.Read(frame, box.X, box.Y, box.Width).AtLeast; // whole minutes: the least they can be, which is all a skipped cooldown is judged by
         if (read is null)
         {
             state.CandidateFrames = 0;
@@ -570,7 +581,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
             return Seen.Dark;
         }
         var box = cell.Box;
-        return state.Countdown.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, box.X, box.Y, box.Width) is not null
+        return state.Countdown.Read(frame, box.X, box.Y, box.Width).Shows
             ? Seen.Number
             : Seen.Up;
     }
@@ -714,7 +725,7 @@ public sealed class QuickslotReadyFlashDetector : IDetector
         public int CooldownFrames { get; set; }
 
         /// <summary>Reads the cell's cooldown number.</summary>
-        public CountdownReader Countdown { get; } = new();
+        public IconNumberReader Countdown { get; } = new(onSkill: true);
 
         /// <summary>The cooldown number last believed since the flash, and when it was last seen; null if none.</summary>
         public TimeSpan? Cooldown { get; set; }

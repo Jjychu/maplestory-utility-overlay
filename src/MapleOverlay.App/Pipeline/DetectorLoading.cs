@@ -168,11 +168,12 @@ internal static class DetectorFactory
                     ? both.Select(l => new QuickslotLook(l.SkillId, l.Icon, LevelOf(l.Icon))).ToList()
                     : null;
                 cells.Add(new WatchedQuickslotCell(
-                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level, watch.ReadsCooldown, looks));
+                    watch.SkillId, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), threshold, level, watch.ReadsCooldown, looks,
+                    watch.RecordOnly));
             }
             else if (boxed.TryGetValue(watch.SkillId, out var cell))
             {
-                cells.Add(cell with { ReadsCooldown = watch.ReadsCooldown });
+                cells.Add(cell with { ReadsCooldown = watch.ReadsCooldown, RecordOnly = watch.RecordOnly });
             }
         }
         return new QuickslotWatchConfig(
@@ -212,7 +213,7 @@ internal static class DetectorFactory
     }
 
     /// <summary>The grid cells of the watched quickslot counts; a slot the bar doesn't have is left out.</summary>
-    public static IEnumerable<(string Id, QuickslotBox Box)> ChargeCells(
+    public static IEnumerable<(string Id, QuickslotBox Box, int? CountUses)> ChargeCells(
         QuickslotGrid grid, PixelSize client, IReadOnlyList<ChargeWatch> charges)
     {
         foreach (var charge in charges)
@@ -222,7 +223,7 @@ internal static class DetectorFactory
                 var rect = grid.Cell(slot.Row, slot.Column);
                 if (rect.FitsInside(client))
                 {
-                    yield return (charge.Id, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height));
+                    yield return (charge.Id, new QuickslotBox(rect.X, rect.Y, rect.Width, rect.Height), charge.CountUses);
                 }
             }
         }
@@ -334,13 +335,14 @@ internal static class DetectorFactory
 /// detected, raises the bar's hidden / shown events and holds the quickslot detectors while the bar is gone. Null adds
 /// none (the bar always counts as showing).
 /// </param>
+/// <param name="usesIcons">False leaves the saved calibration out: no buffs and no bind are looked for.</param>
 internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
     BossFightTracker? bossFight = null, Action<string>? weakMatch = null, QuickslotBarTracker? quickslotBar = null,
     DetectionRates? rates = null, Func<IReadOnlyList<ChargeWatch>>? charges = null,
-    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null) : IDetectorLoader
+    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null, bool usesIcons = true) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -348,7 +350,7 @@ internal sealed class ProfileDetectorLoader(
         {
             var requested = new ProfileKey(clientSize, uiScaleFor?.Invoke(clientSize) ?? uiScale());
             // Icons calibrated at another size count here, scaled to this one.
-            var completed = ProfileResolver.FindCompleted(store, requested);
+            var completed = usesIcons ? ProfileResolver.FindCompleted(store, requested) : null;
             var profile = completed?.Profile;
             var regions = (profile?.Regions ?? new Dictionary<string, CalibrationRect>())
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))
@@ -396,6 +398,10 @@ internal sealed class ProfileDetectorLoader(
             if (config.Cells.Count > 0)
             {
                 detectors.Add(new QuickslotReadyFlashDetector(new QuickslotWatchSource(config), barDetector, bossFight, rates?.For(DetectorFamily.Quickslots)));
+                if (fightReadings?.Invoke() == true)
+                {
+                    detectors.Add(new CooldownRestartDetector(config, barDetector, rates?.For(DetectorFamily.Quickslots)));
+                }
             }
 
             var chargeCells = barGrid is null ? [] : DetectorFactory.ChargeCells(barGrid, clientSize, charged).ToList();

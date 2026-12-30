@@ -34,6 +34,22 @@ public class ModuleEnablementTests
 
 public class WidgetLayoutTests
 {
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    [InlineData(2560, 1440)]
+    public void The_recording_label_starts_between_the_boss_bar_and_the_timer(int width, int height)
+    {
+        var layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
+        layout.SetClientSize(new PixelRect(0, 0, width, height));
+
+        var at = layout.GetPosition("damage-graph", 5);
+
+        var ui = Math.Max(1, height / 768.0);
+        Assert.Equal(width / 2, at.X + 28);
+        Assert.InRange(at.Y, 20 * ui, 58 * ui - 22);
+    }
+
     [Fact]
     public void Widgets_without_a_saved_position_get_a_column_of_default_slots()
     {

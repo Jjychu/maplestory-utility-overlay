@@ -33,11 +33,29 @@ public readonly record struct FightMark(double Seconds, string Type, string? Id)
 /// <summary>The <see cref="FightMark.Type"/> values. They are in saved files: never change one.</summary>
 public static class FightMarkTypes
 {
+    /// <summary>
+    /// A watched skill was used. Using the burst or the mini burst darkens both buttons: a mark of only one of them is that
+    /// one's use, and marks of both within a moment are one use whose kind isn't known (as in files saved before the two
+    /// were told apart).
+    /// </summary>
     public const string SkillUsed = "skill-used";
+
     public const string BuffAppeared = "buff-appeared";
     public const string BuffDisappeared = "buff-disappeared";
     public const string BindAppeared = "bind-appeared";
     public const string BindEnded = "bind-ended";
+
+    /// <summary>A watched skill came off cooldown. Fights saved before 2026-12-29 have none.</summary>
+    public const string SkillReady = "skill-ready";
+
+    /// <summary>
+    /// The skill-ready mark right after this one, at the same moment, came of a cooldown that was skipped or reset. In
+    /// fights saved before there was this mark, only a ready within a second of the use tells it.
+    /// </summary>
+    public const string CooldownSkipped = "cooldown-skipped";
+
+    /// <summary>The quickslots couldn't be seen from here on for a moment (no id): what was known of ready skills no longer holds.</summary>
+    public const string SkillsUnseen = "skills-unseen";
 }
 
 /// <summary>
@@ -57,6 +75,42 @@ public sealed record SavedFight
 
     public required DateTimeOffset StartedUtc { get; init; }
 
+    /// <summary>When this was made, for a fight read from a video, which started then as far as the video tells; null for one recorded in play.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? MadeUtc { get; init; }
+
+    /// <summary>What the fights are listed by.</summary>
+    [JsonIgnore]
+    internal DateTimeOffset Made => MadeUtc ?? StartedUtc;
+
+    /// <summary>A boss fight recorded by itself: only the newest of these are kept, until the player keeps it or adds something to it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Temporary { get; init; }
+
+    /// <summary>What the player named the fight; null for one without a name.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; init; }
+
+    /// <summary>What the player wrote about the fight; null for nothing.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Notes { get; init; }
+
+    /// <summary>The group the player put the fight in; null for one in no group.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Group { get; init; }
+
+    /// <summary>The boss as the player named it, so that its fights can be compared; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Boss { get; init; }
+
+    /// <summary>The video file of the fight that the player linked; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Recording { get; init; }
+
+    /// <summary>The second of the video at which the fight starts (below 0: it started before the video); null if it isn't known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? RecordingStart { get; init; }
+
     /// <summary>How long the fight lasted.</summary>
     public required double Seconds { get; init; }
 
@@ -70,6 +124,16 @@ public sealed record SavedFight
 
     public IReadOnlyList<FightMark> Marks { get; init; } = [];
 
+    /// <summary>
+    /// What the player called the skills and buffs in <see cref="Marks"/> at the time, by id. An id without a name is
+    /// left out; files from before names were saved have none.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The app's own id of the character that was active when the fight ended, so its graph opens as arranged for that character.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Character { get; init; }
+
     /// <summary>The fight in a line, for the settings page (in the PC's own time).</summary>
     public string Describe()
     {
@@ -77,14 +141,22 @@ public sealed record SavedFight
         var length = TimeSpan.FromSeconds(Math.Round(Seconds));
         var parts = new List<string>
         {
-            Kind == FightKind.Boss ? "Boss fight" : "Run without a boss",
-            StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv),
+            Title ?? (Kind == FightKind.Boss ? "Boss fight" : "Run without a boss"),
+            Made.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv),
             string.Create(inv, $"{(int)length.TotalMinutes}:{length.Seconds:00} long"),
             Damage.Count > 0 ? $"{Short(Damage[^1].Damage)} damage" : "no damage read",
         };
         if (BossHp.Count > 0)
         {
             parts.Add(string.Create(inv, $"boss HP {BossHp[0].Percent:0.0}% to {BossHp[^1].Percent:0.0}%"));
+        }
+        if (MadeUtc is not null)
+        {
+            parts.Add("from a video of " + StartedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", inv));
+        }
+        if (Temporary)
+        {
+            parts.Insert(1, "temporary");
         }
         return string.Join(", ", parts);
     }

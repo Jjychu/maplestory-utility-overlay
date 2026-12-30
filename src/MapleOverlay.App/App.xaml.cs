@@ -51,10 +51,12 @@ public partial class App : Application
     private CharacterStore? _characters;
     private QuickMenuHotkey? _hotkey;
     private QuickMenuHotkey? _detectHotkey;
+    private QuickMenuHotkey? _recordHotkey;
     private CharacterDetection? _detection;
     private readonly CharacterNameWatcher _nameWatcher = new();
     private bool _detectAutomatically; // also read on the capture thread
     private QuickMenuWindow? _quickMenu;
+    private FightVideos.ReadVideoWindow? _readVideo;
     private IScreenshotSource? _screenshots;
     private IElevation? _elevation;
     private SingleInstance? _instance;
@@ -74,6 +76,8 @@ public partial class App : Application
         var crashes = CrashReporter.ForApp(this);
         crashes.Install(this);
         DarkTheme.Register();
+        TrimmedText.Register();
+        WindowDrawing.Register(this);
         Trace.TraceInformation(
             $"MapleOverlay {Updates.UpdateCheck.CurrentVersion} starting on {Environment.OSVersion.VersionString}");
 
@@ -122,22 +126,9 @@ public partial class App : Application
         ModuleRegistrations.RegisterAll(_modules);
         // A feature that is off isn't watched for.
         var watchers = _modules.Modules.OfType<IQuickslotWatcher>().ToArray();
-        IReadOnlyList<QuickslotWatch> Watches() => watchers
-            .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
-            .SelectMany(w => w.QuickslotWatches)
-            .ToList();
+        var watches = new ModuleWatches(_modules.Modules, id => _overlay?.IsEnabled(id) ?? true);
         var countdownWatchers = _modules.Modules.OfType<IBuffCountdownWatcher>().ToArray();
-        CountdownIcons Countdowns() => new(
-            countdownWatchers
-                .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
-                .SelectMany(w => w.CountdownIconIds)
-                .ToHashSet(StringComparer.Ordinal),
-            id => countdownWatchers.Any(w => w.OwnsIcon(id)));
         var chargeWatchers = _modules.Modules.OfType<IChargeWatcher>().ToArray();
-        IReadOnlyList<ChargeWatch> Charges() => chargeWatchers
-            .Where(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? true))
-            .SelectMany(w => w.ChargeWatches)
-            .ToList();
         var fightWatchers = _modules.Modules.OfType<IFightReadingsWatcher>().ToArray();
         bool FightReadings() => fightWatchers.Any(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? false));
         var barSettings = Settings.Global(QuickslotBarSettings.SectionKey);
@@ -149,10 +140,10 @@ public partial class App : Application
         _gameArea = new GameAreaStore(Settings.Global(GameAreaSettings.SectionKey));
         _pipeline = LivePipeline.Create(
             clock, bus, ui, _profiles, Settings.Global(CalibrationSettings.SectionKey),
-            () => barSettings.Get<QuickslotBarSettings>().Setup(), Watches, Countdowns, () => _gameArea!.Current,
+            () => barSettings.Get<QuickslotBarSettings>().Setup(), watches.Quickslots, watches.Countdowns, () => _gameArea!.Current,
             weakMatch: OnScaledIconWeak,
             rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()),
-            charges: Charges, ownsChargeIcon: id => chargeWatchers.Any(w => w.OwnsChargeIcon(id)),
+            charges: watches.Charges, ownsChargeIcon: watches.OwnsCharge,
             fightReadings: FightReadings);
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
@@ -189,7 +180,8 @@ public partial class App : Application
         var quickMenuSettings = Settings.Global(QuickMenuSettings.SectionKey);
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
-        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId, Features.Charges.ChargeTrackerModule.ModuleId]);
+        _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId, Features.Charges.ChargeTrackerModule.ModuleId,
+            Features.DamageGraph.DamageGraphModule.ModuleId]);
         _detection = new CharacterDetection(
             _characters, Settings.Global(CharacterDetectSettings.SectionKey), GrabForDetection,
             new CharacterNameReader(new WindowsTextRecognizer()),
@@ -217,12 +209,17 @@ public partial class App : Application
                     _calibrationWindow.StartAt(stepId, redraw);
                 }
             }
-        }, title => ShowSettings(title), _overlayGate.KeepShown);
+        }, title => ShowSettings(title), _overlayGate.KeepShown, PictureOfGame, ShowReadVideo);
         IEditLayoutItem[] bannerItems =
-            [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem, alerts.BossBindBannerEditItem }.OfType<IEditLayoutItem>()];
+            [.. new[] { alerts.BannerEditItem, alerts.SummonBannerEditItem, alerts.BurstBannerEditItem, alerts.CharacterBannerEditItem, alerts.BossBindBannerEditItem, alerts.FightBannerEditItem }.OfType<IEditLayoutItem>()];
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
-            bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions));
-        var reloadCells = ReloadWhenCellsChange(watchers, Watches, countdownWatchers, Countdowns, barSettings, chargeWatchers, Charges, FightReadings);
+            bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions,
+            () => watches.Features(module.Id)));
+        var reloadCells = ReloadWhenCellsChange(watchers, watches.Quickslots, countdownWatchers, watches.Countdowns, barSettings, chargeWatchers, watches.Charges, FightReadings);
+        foreach (var recorder in _modules.Modules.OfType<IBuffRecorder>())
+        {
+            recorder.RecordedBuffsChanged += (_, _) => reloadCells();
+        }
         _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
         _overlay.ModuleEnabledChanged += (_, _) =>
         {
@@ -248,6 +245,11 @@ public partial class App : Application
             new Win32HotkeyApi(), new Win32ForegroundWindowReader(), _gameWindow,
             () => detectSettings.Get<CharacterDetectSettings>().ToKeys());
         _detectHotkey.Pressed += (_, _) => DetectCharacter();
+        var graph = _modules.Modules.OfType<Features.DamageGraph.DamageGraphModule>().Single();
+        _recordHotkey = new QuickMenuHotkey(
+            new Win32HotkeyApi(), new Win32ForegroundWindowReader(), _gameWindow,
+            () => new QuickMenuSettings { VirtualKey = graph.RecordKey.VirtualKey, Modifiers = graph.RecordKey.Modifiers });
+        _recordHotkey.Pressed += (_, _) => graph.ToggleRecording();
         StartRecalibrationPrompt(Settings, _gameWindow);
         WatchUiScale(Settings);
         WatchCharacterName();
@@ -265,8 +267,12 @@ public partial class App : Application
 
     private sealed class AppActions(
         Action editLayout, Action calibrate, Action<string, bool> calibrateAt, Action<string> openPage,
-        Func<IDisposable> keepWidgetsShown) : IAppActions
+        Func<IDisposable> keepWidgetsShown, Func<Task<TemplateImageData?>> pictureOfGame, Action readFightVideo) : IAppActions
     {
+        public void ReadFightVideo() => readFightVideo();
+
+        public Task<TemplateImageData?> PictureOfGameAsync() => pictureOfGame();
+
         public IDisposable KeepWidgetsShown() => keepWidgetsShown();
 
         public void OpenSettingsPage(string title) => openPage(title);
@@ -538,6 +544,7 @@ public partial class App : Application
         // Taken now, so the saved picture shows the moment the key was pressed and not the menu's aftermath.
         var grabbed = _debugWindow?.IsShown == true ? GrabAsync() : null;
         var needed = CalibrationNeeded();
+        var graph = _modules!.Modules.OfType<Features.DamageGraph.DamageGraphModule>().Single();
         var menuSettings = Settings!.Global(QuickMenuSettings.SectionKey);
         _quickMenu = new QuickMenuWindow(
             () => QuickMenuContents.Build(
@@ -549,7 +556,8 @@ public partial class App : Application
                 closeAfterCharacter: menuSettings.Get<QuickMenuSettings>().CloseAfterCharacter,
                 openSettings: title => ShowSettings(title),
                 presetsFor: CharacterPresets,
-                order: FeatureOrder()),
+                order: FeatureOrder(),
+                record: graph.IsRunning ? (graph.IsRecording, graph.ToggleRecording) : null),
             hotkey, _gameWindow.State.ClientBounds,
             header: () => QuickMenuContents.Header(CharacterMenu(), PipelineMenu(), CharacterPresets),
             featureStatus: () => QuickMenuContents.FeatureStatus(_overlay!, PipelineMenu()));
@@ -617,6 +625,33 @@ public partial class App : Application
             Detect = DetectCharacter,
         };
     }
+
+    /// <summary>Opens the window that makes fight graphs from a video, or brings it to the front.</summary>
+    private void ShowReadVideo()
+    {
+        if (_readVideo is { } open)
+        {
+            open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var graph = _modules!.Modules.OfType<Features.DamageGraph.DamageGraphModule>().Single();
+        _readVideo = new FightVideos.ReadVideoWindow(
+            _characters!.Characters.Select(c => (c.Id, c.Name)).ToList(), _characters.Active.Id,
+            path => new FightVideos.FightVideoJob(
+                path, file => new Capture.Video.VideoFile(file), _profiles!, Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>(),
+                Settings.Global(QuickslotBarSettings.SectionKey).Get<QuickslotBarSettings>().Setup(),
+                Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter, TimeSpan.FromSeconds(graph.ShortestSeconds)),
+            id => FightVideos.CharacterVideoSetup.Of(
+                Settings!, _characters, _characters.Characters.FirstOrDefault(c => c.Id == id) ?? _characters.Active, module => _overlay!.IsEnabled(module)),
+            graph.AddFromVideoAsync);
+        _readVideo.Closed += (_, _) => _readVideo = null;
+        _readVideo.Show();
+        _readVideo.Activate();
+    }
+
+    private async Task<TemplateImageData?> PictureOfGame() =>
+        await GrabForDetection(CancellationToken.None) is var (width, height, bgra) ? new TemplateImageData(width, height, bgra) : null;
 
     /// <summary>One game picture for reading the name; null when the game can't be seen (not running, minimised).</summary>
     private async Task<(int Width, int Height, byte[] Bgra)?> GrabForDetection(CancellationToken cancellationToken)
@@ -1133,6 +1168,7 @@ public partial class App : Application
         _tray?.Dispose();
         _hotkey?.Dispose();
         _detectHotkey?.Dispose();
+        _recordHotkey?.Dispose();
         _quickMenu?.CloseOnce();
         _debugWindow?.Close();
         _quickslots?.Dispose();

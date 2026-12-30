@@ -40,6 +40,9 @@ internal enum BannerKind
 
     /// <summary>The boss bind warning: its own card on the Banners page (spot, time, how banners combine); 1.5 s by default.</summary>
     BossBind,
+
+    /// <summary>The note that a fight is being recorded: its own card, as the boss bind's.</summary>
+    Fight,
 }
 
 internal sealed class BannerService : IBannerService, IDisposable
@@ -66,6 +69,7 @@ internal sealed class BannerService : IBannerService, IDisposable
         BannerKind.Burst => s.BurstBanner.Combine,
         BannerKind.Summon => s.SummonBanner.Combine,
         BannerKind.BossBind => s.BossBindBanner.Combine,
+        BannerKind.Fight => s.FightBanner.Combine,
         BannerKind.Character => BannerCombine.OnTop,
         _ => s.BannerCombine,
     };
@@ -75,6 +79,7 @@ internal sealed class BannerService : IBannerService, IDisposable
         BannerKind.Burst => s.BurstBanner.Seconds,
         BannerKind.Summon => s.SummonBanner.Seconds,
         BannerKind.BossBind => s.BossBindBanner.Seconds,
+        BannerKind.Fight => s.FightBanner.Seconds,
         BannerKind.Character => CharacterSeconds,
         _ => s.BannerSeconds,
     };

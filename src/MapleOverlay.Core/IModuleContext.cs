@@ -38,4 +38,9 @@ public interface IModuleContext
 
     /// <summary>What a settings page can ask the App to do.</summary>
     IAppActions Actions => NoAppActions.Instance;
+
+    /// <summary>
+    /// What the other features have set up now, in the order the features are registered. Asked again each time.
+    /// </summary>
+    IReadOnlyList<WatchedFeature> OtherFeatures => [];
 }

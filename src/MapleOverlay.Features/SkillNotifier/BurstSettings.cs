@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
@@ -79,7 +80,7 @@ public sealed class BurstSettings : INotifyPropertyChanged
     /// <summary>The calibration icon id of the burst buff: each character has its own.</summary>
     public static string IconId(ICharacterData? character, bool mini)
     {
-        var name = mini ? "skill-notifier-miniburst" : "skill-notifier-burst";
+        var name = mini ? BurstCooldowns.MiniBurstBuff : BurstCooldowns.BurstBuff;
         var id = new string((character?.Id ?? "").Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray());
         return id.Length == 0 ? name : $"{name}-{id}";
     }

@@ -49,7 +49,7 @@ internal sealed class DetectionRates
     public static DetectorFamily? FamilyOf(string detectorId) => detectorId switch
     {
         QuickslotReadyFlashDetector.DetectorId or CooldownReadyDetector.DetectorId or QuickslotBarDetector.DetectorId
-            or ChargeSlotDetector.DetectorId => DetectorFamily.Quickslots,
+            or ChargeSlotDetector.DetectorId or CooldownRestartDetector.DetectorId => DetectorFamily.Quickslots,
         BuffBarDetector.DetectorId => DetectorFamily.BuffBar,
         BossHpBarDetector.DetectorId or BossBindDetector.DetectorId or BossHpDetector.DetectorId => DetectorFamily.BossBar,
         BattleAnalysisDetector.DetectorId => null,

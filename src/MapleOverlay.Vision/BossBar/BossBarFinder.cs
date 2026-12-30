@@ -35,6 +35,9 @@ internal sealed class BossBarFinder
     /// <summary>A neighbour this dark or darker (mean of the channels) makes a white pixel part of a line.</summary>
     public const int DarkNeighbourLevel = 200;
 
+    /// <summary>In a video a pixel this bright is white: its colour is mixed with its neighbours', its brightness isn't.</summary>
+    public const int VideoWhiteLevel = 215;
+
     // 1x measurements.
     private const double LineGap = 13;          // top frame line to bottom frame line
     private const double BarLength = 760;       // the frame lines' length
@@ -94,7 +97,8 @@ internal sealed class BossBarFinder
     }
 
     /// <summary>The bar if it is on this frame, else null. The frame must be the size this finder was made for.</summary>
-    public BossBarSighting? Find(ReadOnlySpan<byte> bgra, int stride, int width, int height)
+    /// <param name="luma">The brightness of a video's frame (<see cref="Core.Detection.CapturedFrame.Luma"/>), else empty.</param>
+    public BossBarSighting? Find(ReadOnlySpan<byte> bgra, int stride, int width, int height, ReadOnlySpan<byte> luma = default)
     {
         if (width != _width || height != _height)
         {
@@ -102,7 +106,7 @@ internal sealed class BossBarFinder
         }
         // Both cues start with a white line in the top rows: read those first, and the rest only if one is there.
         var topRows = Math.Min(H, (int)(TopLineLowest * _scale) + 2);
-        Fill(bgra, stride, 0, topRows);
+        Fill(bgra, luma, stride, 0, topRows);
         var widest = 0;
         for (var y = 0; y < topRows - 1; y++)
         {
@@ -114,12 +118,12 @@ internal sealed class BossBarFinder
         }
         // The right end's lines end above the portrait's bottom and the % box: read those rows only if it isn't found.
         var lineRows = Math.Min(H, (int)((TopLineLowest + LineGap) * _scale) + 3);
-        Fill(bgra, stride, topRows - 1, lineRows);
+        Fill(bgra, luma, stride, topRows - 1, lineRows);
         if (FindRightEnd() is { } right)
         {
             return right;
         }
-        Fill(bgra, stride, lineRows - 1, H);
+        Fill(bgra, luma, stride, lineRows - 1, H);
         return FindPortrait();
     }
 
@@ -129,12 +133,22 @@ internal sealed class BossBarFinder
 
     // Reads rows [from, to) and works out the line pixels of rows [from, to - 1) (a row's line pixels need the row under
     // it), plus row to - 1 when it is the strip's last. Call with from = the previous call's to - 1.
-    private void Fill(ReadOnlySpan<byte> bgra, int stride, int from, int to)
+    private void Fill(ReadOnlySpan<byte> bgra, ReadOnlySpan<byte> luma, int stride, int from, int to)
     {
         for (var y = from; y < to; y++)
         {
-            var row = bgra.Slice(y * stride + _area.X * 4, W * 4);
             var o = y * W;
+            if (!luma.IsEmpty)
+            {
+                var bright = luma.Slice(y * _width + _area.X, W);
+                for (var x = 0; x < W; x++)
+                {
+                    _white[o + x] = bright[x] >= VideoWhiteLevel;
+                    _level[o + x] = bright[x];
+                }
+                continue;
+            }
+            var row = bgra.Slice(y * stride + _area.X * 4, W * 4);
             for (var x = 0; x < W; x++)
             {
                 var i = x * 4;

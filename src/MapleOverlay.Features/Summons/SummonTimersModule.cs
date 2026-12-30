@@ -22,7 +22,7 @@ namespace MapleOverlay.Features.Summons;
 /// The warning is latched on the number, not on the icon appearing: the detectors are rebuilt on recalibration and
 /// resize, and the same cast must not warn twice.
 /// </remarks>
-public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, IQuickslotWatcher
+public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, IQuickslotWatcher, IWatchedItems
 {
     /// <summary>Keys the saved settings: never change it.</summary>
     public const string ModuleId = "summon-timers";
@@ -87,9 +87,15 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
 
     /// <summary>The slots of summons whose glow waits for the skill to come off cooldown.</summary>
     public IReadOnlyList<QuickslotWatch> QuickslotWatches => Settings.Summons
-        .Where(s => s is { Enabled: true, Glow: true, GlowWhenReady: true, Slot: not null })
+        .Where(IsSlotWatched)
         .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Picture?.ToImage()))
         .ToList();
+
+    // The boxed icon comes first: the slot's picture may have been taken on cooldown, with the number on it.
+    public IReadOnlyList<WatchedItem> WatchedItems =>
+        [.. Settings.Summons.Select(s => new WatchedItem(s.Id, s.Name, IsSlotWatched(s) ? s.Slot : null, s.Enabled, s.Icon ?? s.Picture?.ToImage(), IsBuff: true))];
+
+    private static bool IsSlotWatched(Summon summon) => summon is { Enabled: true, Glow: true, GlowWhenReady: true, Slot: not null };
 
     public SummonSettings Settings { get; } = new();
 

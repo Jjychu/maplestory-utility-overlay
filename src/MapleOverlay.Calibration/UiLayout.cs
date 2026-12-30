@@ -91,6 +91,9 @@ public static class UiLayout
     // the enlarged one does (709 px at 1280x720, 1420 at 2560x1440 Ideal).
     private const double LeftStartFromCentre720 = 69;
     private const double LeftStartFromCentre720Enlarged = 70;
+    // And on the 1228x768 canvas of 1920x1200 at the Default size. On this one, 1280 and 1366 wide the bar starts 571 before
+    // the canvas's right edge.
+    private const double LeftStartFromCentre1228 = 43;
 
     /// <summary>The UI scale for a client size and UI size label, or null for an unknown label.</summary>
     public static double? Scale(PixelSize client, string uiScale) => uiScale switch
@@ -164,9 +167,13 @@ public static class UiLayout
     }
 
     private static double LeftStart(PixelSize client, double scale) =>
-        !Is720Canvas(client, scale) ? LeftStartFromCentre
+        Is1228Canvas(client, scale) ? LeftStartFromCentre1228
+        : !Is720Canvas(client, scale) ? LeftStartFromCentre
         : scale > 1 ? LeftStartFromCentre720Enlarged
         : LeftStartFromCentre720;
+
+    private static bool Is1228Canvas(PixelSize client, double scale) =>
+        Math.Abs(client.Width / scale - 1228.8) < 1 && Math.Abs(client.Height / scale - 768) < 1;
 
     // 1280x720 at any UI size, and whole-number enlargements of it (2560x1440 Ideal).
     private static bool Is720Canvas(PixelSize client, double scale) =>

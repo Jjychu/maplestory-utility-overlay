@@ -8,6 +8,7 @@ using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Settings;
 using System.Windows.Threading;
 using MapleOverlay.App.Theme;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.App.Calibration;
 
@@ -372,7 +373,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         if (_scrubber is { } scrubber)
         {
             scrubber.Step(delta);
-            ScrubFrame.Value = scrubber.Index; // raises ValueChanged
+            ScrubFrame.Value = scrubber.Index + 1; // raises ValueChanged
         }
     }
 
@@ -382,7 +383,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         {
             return;
         }
-        scrubber.Seek((int)ScrubFrame.Value);
+        scrubber.Seek((int)Math.Round(ScrubFrame.Value) - 1);
         ApplyScrub();
     }
 
@@ -509,11 +510,11 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
     }
 
-    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.IsOpen = true;
+    private void OnMoreClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(MoreButton, MoreMenu);
 
-    private void OnTipsClick(object sender, RoutedEventArgs e) => TipsPopup.IsOpen = true;
+    private void OnTipsClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(TipsBox, TipsPopup);
 
-    private void OnFineTuneClick(object sender, RoutedEventArgs e) => FineTunePopup.IsOpen = true;
+    private void OnFineTuneClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(FineTune, FineTunePopup);
 
     // "Adjust in game": this window shrinks to a small bar over the game (as while recording) and the game comes to the front, so
     // the player can change something there. "Back to wizard" brings this window back at the same step with a new screenshot.
@@ -627,6 +628,7 @@ internal sealed partial class CalibrationWizardWindow : Window
         };
         if ((dx == 0 && dy == 0) || _session is not { IsReview: false }
             || System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.TextBox
+            || ScrubFrame.IsKeyboardFocusWithin // there the arrows pick the frame
             || EdgeBox.IsDropDownOpen)
         {
             return;
@@ -1045,7 +1047,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             item.Click += (_, _) => menu.IsOpen = false;
             items.Children.Add(item);
         }
-        chip.Click += (_, _) => menu.IsOpen = true;
+        chip.Click += (_, _) => OpenToggle.Toggle(chip, menu);
         Checklist.Children.Add(chip);
         Checklist.Children.Add(menu);
     }
@@ -1170,8 +1172,8 @@ internal sealed partial class CalibrationWizardWindow : Window
         if (scrubbing && _scrubber is { } scrubber)
         {
             _refreshing = true;
-            ScrubFrame.Maximum = Math.Max(0, scrubber.Clip.Count - 1);
-            ScrubFrame.Value = scrubber.Index;
+            ScrubFrame.Maximum = Math.Max(1, scrubber.Clip.Count);
+            ScrubFrame.Value = scrubber.Index + 1;
             _refreshing = false;
             ScrubLabel.Text = scrubber.Label;
             StepLeftButton.IsEnabled = scrubber.CanStepBack;

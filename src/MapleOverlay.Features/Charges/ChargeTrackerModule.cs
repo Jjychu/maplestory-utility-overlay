@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.Charges;
 /// Charge tracker: shows the count on any skill icon (quickslot charges or buff stacks) large, with the icon, in a
 /// widget of its own that the player puts anywhere.
 /// </summary>
-public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher, IMultiWidgetModule, ILayoutPreview, IGlowColorChoice, IRecentColors
+public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher, IMultiWidgetModule, ILayoutPreview, IGlowColorChoice, IRecentColors, IWatchedItems
 {
     private const int MaxRecentColors = 3;
     /// <summary>Keys the saved settings: never change it.</summary>
@@ -42,6 +42,15 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
 
     public IReadOnlyList<ChargeWatch> ChargeWatches =>
         [.. Skills.Where(s => s.IsWatched).Select(s => new ChargeWatch(s.Id, s.IsBuff ? null : s.Slot))];
+
+    /// <summary>Only those whose count goes down by 1 with each use: the others' counts tell nothing worth recording.</summary>
+    public IReadOnlyList<WatchedItem> WatchedItems =>
+    [
+        .. Skills.Where(s => s.TicksDown).Select(s => new WatchedItem(
+            s.Id, s.Name, !s.IsBuff && s.IsWatched ? s.Slot : null, IsOn: s.IsWatched, Picture: s.CleanPicture?.ToImage() ?? s.Picture?.ToImage(), IsBuff: s.IsBuff,
+            OffSlot: s.IsBuff || s.IsWatched ? null : s.Slot,
+            TicksDown: true)),
+    ];
 
     public bool OwnsChargeIcon(string iconId) => iconId.StartsWith(IconPrefix, StringComparison.Ordinal);
 
@@ -234,6 +243,15 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
         ApplyAll();
         Saved?.Invoke(this, EventArgs.Empty);
         EvaluateAll();
+    }
+
+    /// <summary>Whether each use takes 1 off the skill's count.</summary>
+    public void SetTicksDown(ChargeSkill skill, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        skill.TicksDown = on;
+        OwnSection?.Set(_own);
+        Saved?.Invoke(this, EventArgs.Empty);
     }
 
     private void Apply(string skillId, ChargeWidgetModel model)

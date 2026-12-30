@@ -83,6 +83,41 @@ public class CountdownReaderTests
         Assert.Equal(expected, actual);
     }
 
+    // A misread is worse than none: a cooldown that seems to go up counts as a use.
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(4, true)]
+    public void Reads_the_countdowns_on_a_video_and_none_wrong(double noise, bool bt601)
+    {
+        var (read, missed, wrong) = (0, new List<string>(), new List<string>());
+        foreach (var row in Rows)
+        {
+            var (screenshot, size, y, icons) = ((string)row[0], (int)row[1], (int)row[2], (int[])row[3]);
+            if (size % CountdownGlyphs.BaseIconSize != 0)
+            {
+                continue; // Battle Analysis isn't read at such a UI size either
+            }
+            var frame = VideoFrames.Of(GoldenFrames.Load(ScreenshotName(screenshot)), noise, bt601);
+            for (var i = 0; i < icons.Length; i += 2)
+            {
+                var seconds = (int)(new CountdownReader().Read(
+                    frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, icons[i], y, size, luma: frame.Luma.Span)?.TotalSeconds ?? None);
+                if (seconds == icons[i + 1])
+                {
+                    read += seconds == None ? 0 : 1;
+                }
+                else
+                {
+                    (seconds == None ? missed : wrong).Add($"{screenshot} x {icons[i]} y {y}: {seconds} for {icons[i + 1]}");
+                }
+            }
+        }
+
+        Assert.Empty(wrong);
+        Assert.InRange(missed.Count, 0, 4); // some of more than four minutes
+        Assert.InRange(read, 85, int.MaxValue);
+    }
+
     [Theory]
     [InlineData(-1, -2)]
     [InlineData(1, -2)]

@@ -21,6 +21,11 @@ internal sealed class BossHpReader
     /// <summary>In a red pixel, green and blue are at most this (34 and 0 in the box).</summary>
     public const int MaxGreenBlue = 60;
 
+    /// <summary>In a video, white text is at least this bright and the red box at most <see cref="VideoRed"/> (255 and 54 to 82 before compression).</summary>
+    public const int VideoWhite = 175;
+
+    public const int VideoRed = 140;
+
     // 1x measurements. Columns count from Left, which is this far left of the game area's middle column.
     internal const int Left = 401;
     internal const int Top = 39;
@@ -95,9 +100,10 @@ internal sealed class BossHpReader
     public ClientRect Area { get; }
 
     /// <summary>The HP in tenths of a percent (0 to 1000), or null if it can't be read for certain.</summary>
-    public int? Read(ReadOnlySpan<byte> bgra, int stride, int width, int height)
+    /// <param name="luma">The brightness of a video's frame (<see cref="Core.Detection.CapturedFrame.Luma"/>), else empty.</param>
+    public int? Read(ReadOnlySpan<byte> bgra, int stride, int width, int height, ReadOnlySpan<byte> luma = default)
     {
-        if (!_fits || width != _width || height != _height || !Scan(bgra, stride))
+        if (!_fits || width != _width || height != _height || !Scan(bgra, stride, luma))
         {
             return null;
         }
@@ -105,7 +111,7 @@ internal sealed class BossHpReader
     }
 
     // Notes the white pixels of the text's rows; false as soon as a pixel of the box is neither text nor red.
-    private bool Scan(ReadOnlySpan<byte> bgra, int stride)
+    private bool Scan(ReadOnlySpan<byte> bgra, int stride, ReadOnlySpan<byte> luma)
     {
         for (var row = 0; row < Rows; row++)
         {
@@ -118,6 +124,19 @@ internal sealed class BossHpReader
                 var x = _left + column * _scale + _scale / 2;
                 if (x < 0)
                 {
+                    continue;
+                }
+                if (!luma.IsEmpty)
+                {
+                    var bright = VideoLuma.Block(luma, _width, _left + column * _scale, (Top + row) * _scale, _scale);
+                    if (bright >= VideoWhite)
+                    {
+                        white |= 1UL << column;
+                    }
+                    else if (column >= BoxLeft && bright > VideoRed)
+                    {
+                        return false;
+                    }
                     continue;
                 }
                 int b = line[x * 4], g = line[x * 4 + 1], r = line[x * 4 + 2];

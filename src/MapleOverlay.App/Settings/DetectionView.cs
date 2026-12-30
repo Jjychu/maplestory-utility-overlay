@@ -28,6 +28,7 @@ internal sealed class DetectionView : StackPanel
         note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
         Children.Add(SettingsUi.Title("Detection"));
         Children.Add(SettingsUi.Box(new StackPanel { Children = { _text, note } }));
+        Children.Add(SettingsUi.Card("Game Settings", GameSettings()));
         if (readRate is not null)
         {
             Children.Add(SettingsUi.Card("Screen Reading", readRate));
@@ -46,6 +47,22 @@ internal sealed class DetectionView : StackPanel
             }
         };
         Refresh();
+    }
+
+    /// <summary>The one of the game's own options (Settings > UI) that the numbers on skills and buffs read less well with.</summary>
+    private static StackPanel GameSettings()
+    {
+        var panel = new StackPanel();
+        void Add(string text, double above)
+        {
+            var line = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, above, 0, 0) };
+            line.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+            panel.Children.Add(line);
+        }
+        Add("Every way the game shows cooldown and buff times can be read, but one choice in the game's UI settings works less well:", 0);
+        Add("• UI Size: with \"Default Ratio\", some small buff times in an icon's corner can go unread for a few seconds. "
+            + "\"Ideal Ratio\" is better, or show the times in the middle of the icons.", 6);
+        return panel;
     }
 
     private void Refresh() => _text.Text = _status();
