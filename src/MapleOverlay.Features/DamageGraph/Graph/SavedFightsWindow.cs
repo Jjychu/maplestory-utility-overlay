@@ -336,7 +336,7 @@ internal sealed partial class SavedFightsWindow : Window
                 text => Edit(name, "name the boss", () => _store.SetBoss(name, text)));
             var used = new Button { Content = "▾", ToolTip = "Names used before", Margin = new Thickness(4, 0, 0, 0), Visibility = _bossNames().Count > 0 ? Visibility.Visible : Visibility.Collapsed };
             AutomationProperties.SetName(used, "Boss names used before");
-            used.Click += (_, _) => Menus.Open(used, BossMenu(name));
+            used.Click += (_, _) => Menus.Toggle(used, BossMenu(name));
             DockPanel.SetDock(used, Dock.Right);
             words.Children.Insert(1, new DockPanel { Margin = new Thickness(0, 8, 0, 0), Children = { bossLabel, used, boss } });
         }
@@ -416,7 +416,7 @@ internal sealed partial class SavedFightsWindow : Window
             return link;
         }
         Button? button = null;
-        button = Plain("Recording  ▾", () => Menus.Open(button!, Recording.Menu(name, fight)));
+        button = Plain("Recording  ▾", () => Menus.Toggle(button!, Recording.Menu(name, fight)));
         button.ToolTip = path;
         return button;
     }

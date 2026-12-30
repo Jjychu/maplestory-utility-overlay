@@ -344,7 +344,7 @@ internal sealed partial class StatsPanel : Border
                 _burstChoice.Children.Add(view);
                 (_burstChoice.Visibility, _fillBurstChoice) = (Visibility.Visible, fill);
             }
-            Card.Open(SettingsCard, "Stats settings", 340, _settingsPage, _settingsButton.TranslatePoint(new Point(0, _settingsButton.ActualHeight + 4), (UIElement)Card.Parent));
+            Card.Open(SettingsCard, "Stats settings", 340, _settingsPage, _settingsButton.TranslatePoint(new Point(0, _settingsButton.ActualHeight + 4), (UIElement)Card.Parent), _settingsButton);
         };
         _move.Click += (_, _) => MoveWanted?.Invoke();
         _close.Click += (_, _) => CloseWanted?.Invoke();

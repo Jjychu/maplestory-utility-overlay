@@ -8,6 +8,7 @@ using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Settings;
 using System.Windows.Threading;
 using MapleOverlay.App.Theme;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.App.Calibration;
 
@@ -509,11 +510,11 @@ internal sealed partial class CalibrationWizardWindow : Window
         }
     }
 
-    private void OnMoreClick(object sender, RoutedEventArgs e) => MoreMenu.IsOpen = true;
+    private void OnMoreClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(MoreButton, MoreMenu);
 
-    private void OnTipsClick(object sender, RoutedEventArgs e) => TipsPopup.IsOpen = true;
+    private void OnTipsClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(TipsBox, TipsPopup);
 
-    private void OnFineTuneClick(object sender, RoutedEventArgs e) => FineTunePopup.IsOpen = true;
+    private void OnFineTuneClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(FineTune, FineTunePopup);
 
     // "Adjust in game": this window shrinks to a small bar over the game (as while recording) and the game comes to the front, so
     // the player can change something there. "Back to wizard" brings this window back at the same step with a new screenshot.
@@ -1045,7 +1046,7 @@ internal sealed partial class CalibrationWizardWindow : Window
             item.Click += (_, _) => menu.IsOpen = false;
             items.Children.Add(item);
         }
-        chip.Click += (_, _) => menu.IsOpen = true;
+        chip.Click += (_, _) => OpenToggle.Toggle(chip, menu);
         Checklist.Children.Add(chip);
         Checklist.Children.Add(menu);
     }

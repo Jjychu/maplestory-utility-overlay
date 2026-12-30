@@ -109,7 +109,7 @@ internal sealed partial class FightGraphPane : UserControl
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
         };
         _showButton.Click += (_, _) => ShowOptions(!IsPanelOpen);
-        _setups.Click += (_, _) => Menus.Open(_setups, SetupMenu());
+        _setups.Click += (_, _) => Menus.Toggle(_setups, SetupMenu());
         _statsButton.Click += (_, _) => ShowStats(!IsStatsOpen);
         _statsPanel = MakeStats();
         _keep.SetResourceReference(StyleProperty, "Primary");
@@ -471,7 +471,7 @@ internal sealed partial class FightGraphPane : UserControl
         // In the window of what was clicked.
         var card = _showWindow is { } other && from is not null && ((Visual)other.Content).IsAncestorOf(from) ? other.Card : _card;
         var on = (FrameworkElement)card.Parent;
-        card.Open(about, title, width, content, from is null ? Mouse.GetPosition(on) : from.TranslatePoint(new Point(0, from.ActualHeight + 4), on));
+        card.Open(about, title, width, content, from is null ? Mouse.GetPosition(on) : from.TranslatePoint(new Point(0, from.ActualHeight + 4), on), from);
     }
 
     private void CloseCard() => _card.Close();
