@@ -34,7 +34,7 @@ internal sealed class FightTableView : Grid
                     GraphText.Of(row.HpLost, GraphText.Percent),
                     row.NotRead > 0 ? GraphText.Time(row.NotRead) : "",
                 ],
-                row.Kind == RowKind.Burst ? colors.Brush(GraphKeys.Of(row.Burst!.Value)) : null, head: false, strong: row.Kind == RowKind.Whole);
+                row.Kind == RowKind.Burst ? colors.Brush(graph.KeyOf(row.Burst!.Value, row.Time!.Value)) : null, head: false, strong: row.Kind == RowKind.Whole);
         }
     }
 

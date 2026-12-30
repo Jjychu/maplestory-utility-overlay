@@ -64,6 +64,7 @@ internal sealed class FightGraphWindow : Window
                 Remove(pane);
                 OpenApart?.Invoke(name!);
             };
+            pane.SavedFightsAsked += () => SavedFightsAsked?.Invoke();
             pane.CloseAsked += () => Remove(pane);
             pane.Captioned += ShowCaption;
             pane.Viewed += () => Link(pane);
@@ -137,6 +138,9 @@ internal sealed class FightGraphWindow : Window
 
     /// <summary>A fight is to be opened in a window of its own.</summary>
     public event Action<string>? OpenApart;
+
+    /// <summary>The window with all saved fights is asked for.</summary>
+    public event Action? SavedFightsAsked;
 
     public GraphOptions Options => _options;
 

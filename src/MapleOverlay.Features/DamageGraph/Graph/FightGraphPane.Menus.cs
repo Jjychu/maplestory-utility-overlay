@@ -21,9 +21,10 @@ internal sealed partial class FightGraphPane
         var menu = new List<Control>();
         if (seconds is { } moment && _graph!.Bursts.Where(b => b.Time.Contains(moment)).Select(b => (BurstWindow?)b).FirstOrDefault() is { } burst)
         {
+            var shade = _graph.KeyOf(burst.Kind, burst.Time);
             var name = GraphText.Name(burst.Kind);
             menu.Add(Item($"Zoom to this {name.ToLowerInvariant()}", () => Look(View.Packed(burst.Time.From) - 2, View.Packed(burst.Time.To) - View.Packed(burst.Time.From) + 4)));
-            menu.Add(Item($"Colour and opacity of \"{name}\"", () => PickColor(GraphKeys.Of(burst.Kind))));
+            menu.Add(Item($"Colour and opacity of \"{(shade == GraphKeys.Origin ? GraphText.Origin : name)}\"", () => PickColor(shade)));
         }
         if (menu.Count > 0)
         {

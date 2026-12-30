@@ -146,7 +146,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             (_pointed, _pointedInOther, _playing) = (null, null, null);
             (_from, _shown) = (0, Length);
         }
-        var colors = GraphColors.For(options, Ink, Character);
+        var colors = GraphColors.For(options, Ink, Character, _graph?.OriginSkill);
         _ownLeft = Math.Ceiling(Math.Max(MinLeft, ScaleGroups(graph).SelectMany(g => ScaleTexts(g, colors)).Max(t => (double?)t.Width + 12) ?? 0));
         InvalidateMeasure();
         LayAgain();
@@ -309,7 +309,7 @@ internal sealed partial class FightGraphView : FrameworkElement
         }
         _frame = Lay();
         _options.FindSharedLines(_rows.All);
-        var colors = GraphColors.For(_options, Ink, Character);
+        var colors = GraphColors.For(_options, Ink, Character, _graph?.OriginSkill);
         var muted = Resource("Theme.Muted", Brushes.Gray);
         var grid = new Pen(Resource("Theme.Line", Brushes.DimGray), 1);
         var (damage, total, hp) = (DamageScale(graph), TotalScale(graph), HpScale(graph));
@@ -509,17 +509,17 @@ internal sealed partial class FightGraphView : FrameworkElement
                 Shade(time, colors.Drawn(GraphKeys.Buff(bar.Id)));
             }
         }
-        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => _options.IsShown(GraphKeys.Of(b.First.Kind)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
+        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => _options.IsShown(graph.KeyOf(b.First.Kind, b.First.Time)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
         for (var i = 0; i < bursts.Count; i++)
         {
             var (burst, row) = bursts[i];
-            Shade(burst.Time, colors.Drawn(GraphKeys.Of(burst.Kind)));
+            Shade(burst.Time, colors.Drawn(graph.KeyOf(burst.Kind, burst.Time)));
             if (Visible(burst.Time) is { } x)
             {
-                dc.DrawRectangle(colors.Brush(GraphKeys.Of(burst.Kind)), null, new Rect(x.From, Top - 3, x.Seconds, 3));
+                dc.DrawRectangle(colors.Brush(graph.KeyOf(burst.Kind, burst.Time)), null, new Rect(x.From, Top - 3, x.Seconds, 3));
                 if (graph.UnseenEnds.Contains(burst.Time))
                 {
-                    UnseenEnd(dc, x, burst.Time.To, colors.Brush(GraphKeys.Of(burst.Kind)));
+                    UnseenEnd(dc, x, burst.Time.To, colors.Brush(graph.KeyOf(burst.Kind, burst.Time)));
                 }
                 var end = i + 1 < bursts.Count ? Math.Min(Left + PlotWidth, XOf(bursts[i + 1].First.Time.From) - 6) : Left + PlotWidth;
                 BurstLabel(dc, burst, row, x, end);
@@ -843,7 +843,7 @@ internal sealed partial class FightGraphView : FrameworkElement
 
         const double Height = 19;
         _options.FindSharedLines(_rows.All);
-        var colors = GraphColors.For(_options, Ink, Character);
+        var colors = GraphColors.For(_options, Ink, Character, _graph?.OriginSkill);
         var texts = lines.Select((l, i) => Text(l.Text, 12, Ink, i == 0 ? FontWeights.SemiBold : FontWeights.Normal)).ToList();
         var size = new Size(texts.Select((t, i) => t.Width + (lines[i].Id is null ? 0 : 28)).Max() + 18, (lines.Count * Height) + 12);
         var x = pointed.X + 14 + size.Width > ActualWidth ? pointed.X - 14 - size.Width : pointed.X + 14;

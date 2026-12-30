@@ -49,6 +49,9 @@ internal static class GraphText
         _ => "Burst or mini burst",
     };
 
+    /// <summary>The bursts with Origin and its marks, as one thing to show or hide.</summary>
+    public const string Origin = "Origin";
+
     /// <summary>"Burst (Origin)" for one that Origin was used for.</summary>
     public static string WithOrigin(string name, bool origin) => origin ? name + " (Origin)" : name;
 

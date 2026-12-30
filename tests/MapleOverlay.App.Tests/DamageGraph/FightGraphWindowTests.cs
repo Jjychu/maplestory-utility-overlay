@@ -281,7 +281,11 @@ public class FightGraphWindowTests
         window.Pane.ShowOptions(true);
         Assert.Null(window.Pane.PanelWindow);
 
-        Button(window, "Open in its own window").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        All<Button>(window).Single(b => Name(b) == "Close Show and Colours").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(Visibility.Collapsed, All<ShowPanel>(window).Single().Visibility);
+        window.Pane.ShowOptions(true);
+        Button Move(Window where, string name) => All<Button>(All<ShowPanel>(where).Single()).Single(b => Name(b) == name);
+        Move(window, "Open in a window of its own").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
         Assert.True(options.ShowInWindow);
         var own = window.Pane.PanelWindow!;
@@ -289,6 +293,8 @@ public class FightGraphWindowTests
         own.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         Assert.Empty(All<ShowPanel>(window));
         ArrangeIn(own, new Size(344, 590));
+        Assert.Equal(Visibility.Collapsed, All<Button>(own).Single(b => Name(b) == "Close Show and Colours").Visibility); // the window has its own
+        Save((Visual)own.Content, new Size(344, 590), "22-panel-in-its-own-window-alone");
         All<Button>(own).Single(b => Name(b) == "Colour of Boss HP").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.NotNull(own.Card.About); // over the panel, not over the chart
         ArrangeIn(own, new Size(344, 590));
@@ -325,7 +331,7 @@ public class FightGraphWindowTests
         Assert.Null(window.Pane.PanelWindow);
         window.Pane.ShowOptions(true);
         Assert.NotNull(window.Pane.PanelWindow);
-        Button(window.Pane.PanelWindow!, "Put back over the chart").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Move(window.Pane.PanelWindow!, "Put back over the graph").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Null(window.Pane.PanelWindow);
         Assert.Equal(Visibility.Visible, All<ShowPanel>(window).Single().Visibility);
         Assert.False(options.ShowInWindow);
@@ -662,6 +668,16 @@ public class FightGraphWindowTests
         fights[1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
         Assert.Contains(All<TextBlock>(window), t => t.Text.Contains("1:52 long"));
+        Assert.Empty(All<FightList>(window));
+
+        // The window with all of them is a click away.
+        var asked = 0;
+        window.SavedFightsAsked += () => asked++;
+        window.Pane.PickFight();
+        Arrange(window);
+        Render(window, "84-list-of-fights");
+        Button(window, "Open Saved Fights").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(1, asked);
         Assert.Empty(All<FightList>(window));
         window.Close();
     });
@@ -1135,6 +1151,23 @@ public class FightGraphWindowTests
         return page;
     }
 
+    /// <summary>"Show and Colours" over the graph, and in its own window.</summary>
+    internal static void DrawPanel(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
+    {
+        var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks, character: fight.Character);
+        options.OpenLists.Add("Skills");
+        window.Pane.ShowOptions(true);
+        Render(window, name);
+        All<Button>(All<ShowPanel>(window).Single()).Single(b => Name(b) == "Open in a window of its own").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        var own = window.Pane.PanelWindow!;
+        own.Resources.MergedDictionaries.Add(window.Resources.MergedDictionaries[0]);
+        own.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
+        ArrangeIn(own, new Size(344, 590));
+        Save((Visual)own.Content, new Size(344, 590), name + "-window");
+        window.Close();
+        options.ShowInWindow = false;
+    }
+
     internal static void Draw(SavedFight fight, GraphOptions options, ISkillLooks looks, string name)
     {
         var window = Open(new Store { ["a"] = fight }, options, _ => { }, looks, character: fight.Character);
@@ -1298,7 +1331,7 @@ public class FightGraphWindowTests
         Press(All<Button>(panel).Single(b => Name(b) == "Normal"));
         var kinds = panel.Page!.Kinds;
 
-        Press(All<Button>(window).Single(b => Name(b) == "Open in a window of its own"));
+        Press(All<Button>(All<StatsPanel>(window).Single()).Single(b => Name(b) == "Open in a window of its own"));
         Assert.True(options.StatsInWindow && saved > 0);
         Assert.Same(panel, pane.StatsWindow!.Content);
         Assert.StartsWith("Stats: Boss fight, ", pane.StatsWindow.Title);
@@ -1374,7 +1407,8 @@ public class FightGraphWindowTests
     {
         var fight = InventedFights.ThreePhases();
         fight = fight with { Marks = [.. fight.Marks, new(10, FightMarkTypes.SkillUsed, "big-one")] };
-        var window = Open(new Store { ["1"] = fight }, new(), _ => { });
+        var options = new GraphOptions();
+        var window = Open(new Store { ["1"] = fight }, options, _ => { });
         Arrange(window);
         var pane = window.Pane;
         List<string> Labels() => [.. Enumerable.Range(0, (int)pane.View.ActualWidth).Select(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))).OfType<string>().Distinct()];
@@ -1388,7 +1422,25 @@ public class FightGraphWindowTests
         Arrange(window);
 
         Assert.StartsWith("Burst (Origin)  ", Assert.Single(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal)));
+        // Its bursts and its marks have one colour, and one box among the shaded times; it isn't with the skills.
+        var skill = GraphKeys.Skill("big-one");
+        var colors = new GraphColors(options, dark: true, "", "big-one");
+        Assert.Equal(("#F08C3A", "#F08C3A"), (colors.Hex(GraphKeys.Origin), colors.Hex(skill)));
+        pane.ShowOptions(true);
+        Arrange(window);
+        var panel = All<ShowPanel>(window).Single();
+        Assert.DoesNotContain(All<Button>(panel), b => Name(b) == "Don't use big-one");
         Render(window, "82-origin-in-the-graph");
+        Click(Box(window, "Origin"));
+        Arrange(window);
+        Assert.False(options.IsShown(GraphKeys.Origin) || options.IsShown(skill));
+        Assert.DoesNotContain(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal));
+        Click(Box(window, "Origin"));
+        Assert.True(options.IsShown(GraphKeys.Origin) && options.IsShown(skill) && options.IsShown(GraphKeys.Burst));
+        options.Colors[GraphKeys.Origin] = "#112233";
+        Assert.Equal("#112233", colors.Hex(skill));
+        options.Colors[skill] = "#445566"; // picked at a mark
+        Assert.Equal(("#112233", "#445566"), (colors.Hex(GraphKeys.Origin), colors.Hex(skill)));
         window.Close();
         pane.Leave();
     });

@@ -13,6 +13,9 @@ internal static class GraphKeys
     public const string Burst = "burst";
     public const string MiniBurst = "mini-burst";
 
+    /// <summary>A burst that Origin was used for. Origin's marks have its colour too.</summary>
+    public const string Origin = "origin-burst";
+
     /// <summary>A burst or mini burst: which one wasn't read.</summary>
     public const string UnknownBurst = "unknown-burst";
 
@@ -60,7 +63,7 @@ internal static class GraphKeys
     /// <summary>How solid it is drawn at first, from 0 to 1: shading lets the lines through.</summary>
     public static double OpacityAtFirst(string key) => key switch
     {
-        Burst or MiniBurst or UnknownBurst => 0.1,
+        Burst or Origin or MiniBurst or UnknownBurst => 0.1,
         NoDamage => 0.22,
         RowVeil => 0.6,
         _ when key == Bind || IsBuff(key) => 0.16,

@@ -3,11 +3,13 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using MapleOverlay.Features.DamageGraph.Stats;
+using static MapleOverlay.Features.DamageGraph.Stats.StatsParts;
 
 namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>
-/// "Show and colours": everything the graph can show, each with a box and its colour. Skills, buffs and what the player
+/// "Show and Colours": everything the graph can show, each with a box and its colour. Skills, buffs and what the player
 /// doesn't use are in drop-downs. In a wide window the options of each part lie side by side. A click on a colour opens its card (<see cref="ColorCard"/>).
 /// </summary>
 internal sealed class ShowPanel : Border
@@ -18,9 +20,9 @@ internal sealed class ShowPanel : Border
     private readonly GraphOptions _options;
     private readonly ISkillLooks _looks;
     private readonly Action<string, FrameworkElement> _pickColor;
-    private readonly Action _changed, _resetRows, _move;
+    private readonly Action _changed, _resetRows;
     private readonly Sections _rows = new();
-    private readonly Button _place = new() { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly Button _move = IconButton(PopOut, "", null), _close = IconButton(Cross, "Close Show and Colours", null);
     private Panel _into;
     private bool _alone;
     private FightGraph? _graph;
@@ -32,17 +34,23 @@ internal sealed class ShowPanel : Border
     /// <param name="changed">Called after each change of the options.</param>
     /// <param name="resetRows">Puts this character's rows back as they were at first.</param>
     /// <param name="move">Moves the panel from over the chart to a window of its own, or back.</param>
-    public ShowPanel(GraphOptions options, ISkillLooks looks, Action<string, FrameworkElement> pickColor, Func<GraphColors> colors, Action changed, Action resetRows, Action move)
+    /// <param name="close">Closes the panel over the chart.</param>
+    public ShowPanel(GraphOptions options, ISkillLooks looks, Action<string, FrameworkElement> pickColor, Func<GraphColors> colors, Action changed, Action resetRows, Action move, Action close)
     {
-        (_options, _looks, _pickColor, _colors, _changed, _resetRows, _move) = (options, looks, pickColor, colors, changed, resetRows, move);
+        (_options, _looks, _pickColor, _colors, _changed, _resetRows) = (options, looks, pickColor, colors, changed, resetRows);
         _into = _rows;
         Padding = new Thickness(14, 10, 6, 10);
         SetResourceReference(BackgroundProperty, "Theme.Panel");
         SetResourceReference(BorderBrushProperty, "Theme.Control");
-        _place.SetResourceReference(StyleProperty, "Plain");
-        _place.Click += (_, _) => _move();
-        DockPanel.SetDock(_place, Dock.Top);
-        Child = new DockPanel { Children = { _place, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _rows, Focusable = false } } };
+        _move.Click += (_, _) => move();
+        _close.Click += (_, _) => close();
+        var title = Strong("Show and Colours", 16);
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { _move, _close } };
+        DockPanel.SetDock(buttons, Dock.Right);
+        var head = new DockPanel { Margin = new Thickness(0, 0, 8, 8), Children = { buttons, title } };
+        DockPanel.SetDock(head, Dock.Top);
+        Child = new DockPanel { Children = { head, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _rows, Focusable = false } } };
         Alone = false;
     }
 
@@ -56,7 +64,11 @@ internal sealed class ShowPanel : Border
             Width = value ? double.NaN : 320;
             BorderThickness = new Thickness(value ? 0 : 1);
             CornerRadius = new CornerRadius(value ? 0 : 8);
-            _place.Content = value ? "Put back over the chart" : "Open in its own window";
+            var what = value ? "Put back over the graph" : "Open in a window of its own";
+            SetIcon(_move, value ? PutBack : PopOut);
+            AutomationProperties.SetName(_move, what);
+            _move.ToolTip = what;
+            _close.Visibility = value ? Visibility.Collapsed : Visibility.Visible; // the window has its own
         }
     }
 
@@ -82,11 +94,19 @@ internal sealed class ShowPanel : Border
             Item(GraphKeys.BossHp, "Boss HP");
         }
         Section("Shaded times", atLeast: 2);
-        List<(string Key, string Name)> shades = [.. graph.Bursts.Select(b => b.Kind).Distinct().Order().Select(k => (GraphKeys.Of(k), GraphText.Name(k))), (GraphKeys.NoDamage, "No damage")];
+        // Origin is its bursts and its marks in one; if the player doesn't use the marks, they are under "Unused".
+        var origin = graph.OriginSkill is { } id && graph.SkillIds.Contains(id) ? GraphKeys.Skill(id) : null;
+        var marks = origin is not null && !_options.IsUnused(origin) ? origin : null;
+        var kinds = graph.Bursts.Select(b => (b.Kind, Key: graph.KeyOf(b.Kind, b.Time))).Distinct().ToList();
+        if (marks is not null || kinds.Exists(k => k.Key == GraphKeys.Origin))
+        {
+            Item(GraphKeys.Origin, GraphText.Origin, marks);
+        }
+        List<(string Key, string Name)> shades = [.. kinds.Where(k => k.Key != GraphKeys.Origin).OrderBy(k => k.Kind).Select(k => (k.Key, GraphText.Name(k.Kind))), (GraphKeys.NoDamage, "No damage")];
         shades.ForEach(s => Item(s.Key, s.Name));
         var skills = graph.SkillIds.Select(id => (Key: GraphKeys.Skill(id), Name: NameOf(id))).ToList();
         var bars = graph.Bars.Select(b => (Key: GraphKeys.Buff(b.Id), Name: NameOf(b.Id))).ToList();
-        DropDown("Skills", [.. skills.Where(s => !_options.IsUnused(s.Key))]);
+        DropDown("Skills", [.. skills.Where(s => s.Key != origin && !_options.IsUnused(s.Key))]);
         DropDown("Buffs and summons", [.. bars.Where(b => !_options.IsUnused(b.Key))]);
         DropDown("Unused", [.. skills.Concat(bars).Where(t => _options.IsUnused(t.Key))]);
         var veil = new StackPanel { Margin = new Thickness(0, Apart, 12, 0), MaxWidth = 300, HorizontalAlignment = HorizontalAlignment.Left, Children = { new TextBlock { Text = "Background of rows on the chart" } } };
@@ -116,7 +136,7 @@ internal sealed class ShowPanel : Border
         _rows.Children.Add(_into);
     }
 
-    private void Item(string key, string name) => _into.Children.Add(Line(key, name));
+    private void Item(string key, string name, string? with = null) => _into.Children.Add(Line(key, name, with));
 
     /// <summary>A list that opens and closes, with how many are in it; it stays as the player left it. An empty one isn't there.</summary>
     private void DropDown(string name, IReadOnlyList<(string Key, string Name)> items)
@@ -180,7 +200,8 @@ internal sealed class ShowPanel : Border
         return line;
     }
 
-    private DockPanel Line(string key, string name)
+    /// <param name="with">Shown and hidden together with it.</param>
+    private DockPanel Line(string key, string name, string? with = null)
     {
         var chip = new FrameworkElementFactory(typeof(Border));
         chip.SetValue(CornerRadiusProperty, new CornerRadius(4));
@@ -203,8 +224,15 @@ internal sealed class ShowPanel : Border
         }
         else
         {
-            var box = Box(name, () => _options.IsShown(key), v => _options.Shown[key] = v);
-            box.ToolTip = name;
+            var box = Box(name, () => _options.IsShown(key), v =>
+            {
+                _options.Shown[key] = v;
+                if (with is not null)
+                {
+                    _options.Shown[with] = v;
+                }
+            });
+            box.ToolTip = with is null ? name : "The bursts with Origin, and its marks under the graph";
             line.Children.Add(box);
         }
         return line;

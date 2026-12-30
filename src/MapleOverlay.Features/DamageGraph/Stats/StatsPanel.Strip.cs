@@ -78,7 +78,7 @@ internal sealed partial class StatsPanel
 
     private static Brush ColorOf(StatsPage page, PartKinds kind) => kind switch
     {
-        PartKinds.Origin => page.Colors.Origin,
+        PartKinds.Origin => page.Colors.Brush(GraphKeys.Origin),
         PartKinds.Burst => page.Colors.Brush(GraphKeys.Burst),
         PartKinds.Mini => page.Colors.Brush(GraphKeys.MiniBurst),
         PartKinds.Unsure => page.Colors.Brush(GraphKeys.UnknownBurst),

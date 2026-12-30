@@ -1,6 +1,6 @@
 # Damage Graph: Stats, skill colours and the "Show and Colours" header
 
-Agreed with the maintainer on 2026-12-30, from mockups drawn with real saved fights. Not built. It changes the Stats part of the [damage graph](damage-graph.md). The mockups aren't in the repo, as they show game icons and real fights.
+Agreed with the maintainer on 2026-12-30, from mockups drawn with real saved fights. Built the same day. It changes the Stats part of the [damage graph](damage-graph.md). The mockups aren't in the repo, as they show game icons and real fights.
 
 ## Goal
 

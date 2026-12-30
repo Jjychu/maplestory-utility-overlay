@@ -104,7 +104,7 @@ internal sealed partial class FightGraphPane : UserControl
         _pick.Click += (_, _) => PickFight();
         _lock.Click += (_, _) => Lock(_lock.IsChecked == true);
         _colorChoice = colorChoice ?? ((_, _) => null);
-        _show = new ShowPanel(options, looks, (key, from) => PickColor(key, from), () => Colors, () => Changed(fromPanel: true), ResetRows, MovePanel)
+        _show = new ShowPanel(options, looks, (key, from) => PickColor(key, from), () => Colors, () => Changed(fromPanel: true), ResetRows, MovePanel, () => ShowOptions(false))
         {
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
         };
@@ -151,6 +151,9 @@ internal sealed partial class FightGraphPane : UserControl
 
     /// <summary>The player wants this graph in a window of its own.</summary>
     public event Action? MoveOut;
+
+    /// <summary>The window with all saved fights is asked for.</summary>
+    public event Action? SavedFightsAsked;
 
     public event Action? CloseAsked;
 
@@ -243,12 +246,12 @@ internal sealed partial class FightGraphPane : UserControl
             {
                 _options.FindSharedLines(_rows.All);
             }
-            return GraphColors.For(_options, TryFindResource("Theme.Text") as Brush ?? Brushes.White, RowsOf);
+            return GraphColors.For(_options, TryFindResource("Theme.Text") as Brush ?? Brushes.White, RowsOf, _graph?.OriginSkill);
         }
     }
 
     // What is set up now is the active character's: another one's Origin has the same id and another icon.
-    private bool GiveColors() => _options.GiveColors(_graph!.SkillIds, RowsOf, id => RowsOf == _character ? _looks.Color(id) : null);
+    private bool GiveColors() => _options.GiveColors([.. _graph!.SkillIds.Where(id => id != _graph.OriginSkill)], RowsOf, id => RowsOf == _character ? _looks.Color(id) : null);
 
     /// <summary>Shows the fight the browser is at.</summary>
     public void Refresh()
@@ -264,10 +267,6 @@ internal sealed partial class FightGraphPane : UserControl
         Recording.Close(); // of the fight before
         (View.Sections, _sections) = ([], []);
         View.Character = RowsOf;
-        if (GiveColors())
-        {
-            _save(_options);
-        }
         ArrangeRows();
         var still = _graph.NoDamage;
         _lost.Text = still.Count == 0
@@ -398,11 +397,23 @@ internal sealed partial class FightGraphPane : UserControl
     }
 
     /// <summary>Opens the list of saved fights.</summary>
-    internal void PickFight() => OpenCard("fights", "Saved fights", 550, _pick, new FightList(_browser, _lines, name =>
+    internal void PickFight()
     {
-        CloseCard();
-        Step(() => _browser.Go(name));
-    }, _characterName));
+        var all = new Button { Content = "Open Saved Fights", ToolTip = "The window with all fights: name, group, compare or delete them", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 10, 0, 0) };
+        all.Click += (_, _) =>
+        {
+            CloseCard();
+            SavedFightsAsked?.Invoke();
+        };
+        DockPanel.SetDock(all, Dock.Bottom);
+        var list = new FightList(_browser, _lines, name =>
+        {
+            CloseCard();
+            Step(() => _browser.Go(name));
+        }, _characterName);
+        list.Whole = new DockPanel { Children = { all, list } };
+        OpenCard("fights", "Saved fights", 550, _pick, list.Whole);
+    }
 
     /// <summary>Opens the list of saved fights to open one more of.</summary>
     internal void PickAnother()
@@ -455,6 +466,7 @@ internal sealed partial class FightGraphPane : UserControl
             GraphKeys.BossHp => "Boss HP",
             GraphKeys.NoDamage => "No damage",
             GraphKeys.Burst => GraphText.Name(BurstKind.Burst),
+            GraphKeys.Origin => GraphText.Origin,
             GraphKeys.MiniBurst => GraphText.Name(BurstKind.MiniBurst),
             GraphKeys.UnknownBurst => GraphText.Name(null),
             _ => _looks.Name(GraphKeys.IdOf(key), _graph!.Fight),
@@ -514,9 +526,20 @@ internal sealed partial class FightGraphPane : UserControl
             _stats = null;
             FollowParts(before);
         }
-        var origins = FightStats.OriginsOf(_graph, ChoicesOf(_graph.Fight));
+        var choices = ChoicesOf(_graph.Fight);
+        var otherOrigin = _graph.OriginSkill != choices.Origin;
+        _graph.OriginSkill = choices.Origin;
+        if (GiveColors())
+        {
+            _save(_options);
+        }
+        var origins = FightStats.OriginsOf(_graph, choices);
         _graph.Origins = _graph.Bursts.Where((_, i) => origins?[i] == true).Select(b => b.Time).ToHashSet();
         _options.FindSharedLines(_rows!.All);
+        if (otherOrigin && IsPanelOpen)
+        {
+            _show.Show(_graph); // it is in another list there
+        }
         View.Show(_graph!, _options, _rows);
         ShowLock();
         PlaceTimeline();

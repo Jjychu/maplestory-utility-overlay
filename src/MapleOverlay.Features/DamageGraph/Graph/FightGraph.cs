@@ -97,6 +97,12 @@ internal sealed class FightGraph
     /// <summary>The times of the bursts that Origin was used for, as far as it is known which skill that is.</summary>
     public IReadOnlySet<Span> Origins { get; set; } = new HashSet<Span>();
 
+    /// <summary>The skill known as Origin; null if there is none.</summary>
+    public string? OriginSkill { get; set; }
+
+    /// <summary>The key of a burst's colour and shading: one with Origin has its own.</summary>
+    internal string KeyOf(BurstKind kind, Span time) => kind == BurstKind.Burst && Origins.Contains(time) ? GraphKeys.Origin : GraphKeys.Of(kind);
+
     /// <summary>What has bars in the graph: the bursts' own buffs have none, their windows show them.</summary>
     public IReadOnlyList<BarRow> Bars { get; }
 

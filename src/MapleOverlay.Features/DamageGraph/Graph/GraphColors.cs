@@ -6,7 +6,8 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 
 /// <summary>The graph's colours: the player's own, else the ready-made ones for a dark or a light theme.</summary>
 /// <param name="character">Whose skills they are, by id; empty for none.</param>
-internal sealed class GraphColors(GraphOptions options, bool dark, string character = "")
+/// <param name="origin">The skill known as Origin: it has the colour of its bursts, not one of its own.</param>
+internal sealed class GraphColors(GraphOptions options, bool dark, string character = "", string? origin = null)
 {
     /// <summary>For buffs that share a line: calmer than the skills. The first is what every buff has in a row of its own.</summary>
     private static readonly string[] Buffs = ["#8795B8", "#C98F6B", "#6DB3A2", "#AE8AC4", "#BDB064", "#C97F8C"],
@@ -17,15 +18,12 @@ internal sealed class GraphColors(GraphOptions options, bool dark, string charac
     /// <summary>What says that only a section of the fight is looked at: around it on the graph, and over its stats.</summary>
     public Brush Section => Solid(dark ? "#57C0E8" : "#1789B5");
 
-    /// <summary>In the stats: bursts with Origin, and the time outside of bursts.</summary>
-    public Brush Origin => Solid(dark ? "#F08C3A" : "#D96F14");
-
-    /// <inheritdoc cref="Origin"/>
+    /// <summary>In the stats: the time outside of bursts.</summary>
     public Brush Normal => Solid(dark ? "#8D9AB3" : "#64718C");
 
     /// <param name="ink">The theme's text colour: light text means a dark theme.</param>
-    public static GraphColors For(GraphOptions options, Brush ink, string character) =>
-        new(options, ink is not SolidColorBrush { Color: var c } || (0.3 * c.R) + (0.59 * c.G) + (0.11 * c.B) >= 128, character);
+    public static GraphColors For(GraphOptions options, Brush ink, string character, string? origin) =>
+        new(options, ink is not SolidColorBrush { Color: var c } || (0.3 * c.R) + (0.59 * c.G) + (0.11 * c.B) >= 128, character, origin);
 
     /// <summary>The colour of a key as <c>#RRGGBB</c>.</summary>
     public string Hex(string key) => options.Colors.TryGetValue(key, out var own) && AlertColor.TryParse(own, out _) ? own : Default(key);
@@ -36,11 +34,13 @@ internal sealed class GraphColors(GraphOptions options, bool dark, string charac
         GraphKeys.Total => dark ? "#19B394" : "#0B8F73",
         GraphKeys.BossHp => dark ? "#D9742B" : "#C85A08",
         GraphKeys.Burst => dark ? "#F2C53C" : "#E0A800",
+        GraphKeys.Origin => dark ? "#F08C3A" : "#D96F14",
         GraphKeys.MiniBurst => dark ? "#9085E9" : "#7A6BE0",
         GraphKeys.Bind => dark ? "#5CB85C" : "#2E8B3D",
         GraphKeys.UnknownBurst or GraphKeys.NoDamage => dark ? "#A2A8B5" : "#62626B",
         _ when GraphKeys.IsBuff(key) => options.SharedLines.TryGetValue(key, out var place)
             ? (dark ? Buffs : BuffsOnLight)[place % Buffs.Length] : dark ? Buffs[0] : "#5F6F96",
+        _ when origin is not null && key == GraphKeys.Skill(origin) => Hex(GraphKeys.Origin),
         _ => options.SkillShades.GetValueOrDefault(character)?.GetValueOrDefault(GraphKeys.IdOf(key) ?? "") is { } given && AlertColor.TryParse(given.Color, out _) ? given.Color : SkillShades.Fixed[0],
     };
 
