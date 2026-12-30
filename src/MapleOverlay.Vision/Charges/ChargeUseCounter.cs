@@ -13,6 +13,8 @@ internal sealed class ChargeUseCounter(string id, int most)
     /// <summary>How long a new count has to stay.</summary>
     public static readonly TimeSpan Settle = TimeSpan.FromSeconds(0.4);
 
+    public string Id => id;
+
     /// <summary>The count last believed; null before the first.</summary>
     public int? Count => _count;
 
@@ -28,6 +30,13 @@ internal sealed class ChargeUseCounter(string id, int most)
     private int? _next;
     private TimeSpan _nextSince;
     private bool _wasUnseen;
+    private int _toldAlready;
+
+    /// <summary>
+    /// The first cast of a charge was told by its frame (<see cref="CastCounter"/>), which covers the number: the count is
+    /// seen going down only afterwards, and isn't another use.
+    /// </summary>
+    public void ToldAlready() => _toldAlready++;
 
     /// <param name="read">The number on the slot; null for none, with the icon in sight.</param>
     /// <param name="onCooldown">A cooldown shows on the slot.</param>
@@ -78,7 +87,7 @@ internal sealed class ChargeUseCounter(string id, int most)
 
     private void Believe(int count, TimeSpan at)
     {
-        (_count, _countSeen, _next, _wasUnseen) = (count, at, null, false);
+        (_count, _countSeen, _next, _wasUnseen, _toldAlready) = (count, at, null, false, 0);
         _firstSeen.Clear();
     }
 
@@ -101,6 +110,11 @@ internal sealed class ChargeUseCounter(string id, int most)
                     var next = _firstSeen.Last(s => s.Key < left).Value;
                     at += next > at ? (next - at) / 2 : TimeSpan.Zero;
                 }
+            }
+            if (_toldAlready > 0)
+            {
+                _toldAlready--;
+                continue;
             }
             events.Publish(new ChargeUsed(id, at));
         }
