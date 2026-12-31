@@ -72,7 +72,11 @@ public sealed class BannerSourceSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Color { get; set; }
 
-    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine, Color = Color };
+    /// <summary>How the banner is drawn; only saved once it isn't the usual one.</summary>
+    [JsonConverter(typeof(LenientBannerStyleConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public BannerStyle Style { get; set; }
+
+    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine, Color = Color, Style = Style };
 }
 
 /// <summary>Reads a nullable <see cref="BannerPlacement"/> leniently: anything that isn't a known placement loads as null.</summary>
@@ -260,11 +264,15 @@ public sealed class AlertSettings
         return changed;
     }
 
-    /// <summary>How long the banner stays, 0.1-5 s.</summary>
     /// <summary>The skill banner's colour, like <see cref="BannerSourceSettings.Color"/>.</summary>
     [JsonPropertyName("bannerColor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? BannerColor { get; set; }
 
+    /// <summary>The skill banner's style, like <see cref="BannerSourceSettings.Style"/>.</summary>
+    [JsonConverter(typeof(LenientBannerStyleConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public BannerStyle BannerStyle { get; set; }
+
+    /// <summary>How long the banner stays, 0.1-5 s.</summary>
     public double BannerSeconds
     {
         get => _bannerSeconds;
