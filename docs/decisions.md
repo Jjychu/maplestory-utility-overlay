@@ -696,6 +696,7 @@
 | 2026-12-30 | **Newer betas prompt for an update too**, with a General switch to turn that off; on by default | Asked by the maintainer; every release so far is a beta, so no one was told of any | Stable releases only; off by default |
 | 2026-12-30 | **Release 1.0.0-beta.5** (tag `v1.0.0-beta.5`), with the damage graph; the README links to it. Local builds take `<Version>` 1.0.0-beta.5 | Asked by the maintainer. A local build left at 0.1.0 would be offered every beta | Waiting for in-game testing |
 | 2026-12-30 | **Stats has a Normal section (the stretches outside bursts, each and together), and every section folds to its head**, remembered in the graph's options | Asked by the maintainer | Folding only the lists, not the summary; forgetting what was folded |
+| 2026-12-30 | **No "Burst or Mini" button above the Stats**; such bursts count with "Overall" and stay in the list and the share bar | Asked by the maintainer | A button shown only when there are such bursts |
 
 ## Known issues
 

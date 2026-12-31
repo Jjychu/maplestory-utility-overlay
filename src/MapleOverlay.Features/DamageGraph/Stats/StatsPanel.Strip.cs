@@ -25,9 +25,10 @@ internal sealed partial class StatsPanel
         foreach (var kind in PartKind.Each)
         {
             var isThere = there.HasFlag(kind);
-            if (!isThere && (kind == PartKinds.Unsure || (kind == PartKinds.Origin && !originKnown)))
+            // Bursts that may be minis have no button of their own: "Overall" counts them or not.
+            if (kind == PartKinds.Unsure || (!isThere && kind == PartKinds.Origin && !originKnown))
             {
-                continue; // rare, or not told apart
+                continue;
             }
             var button = Add(StatsText.Name(kind, originKnown), isThere ? kind == PartKinds.Normal ? "The time outside of bursts" : "Count these, or leave them out" : $"There are none in this {page.Of}",
                 isThere && page.Kinds.HasFlag(kind), ColorOf(page, kind), () => KindsWanted?.Invoke(page.Kinds ^ kind));

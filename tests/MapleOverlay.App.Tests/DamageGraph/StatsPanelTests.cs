@@ -427,7 +427,7 @@ public class StatsPanelTests
         panel.Alone = alone;
         var wanted = new List<PartKinds>();
         panel.KindsWanted += wanted.Add;
-        string[] names = ["Overall", "Origin Bursts", "Normal Bursts", "Minis", "Burst or Mini", "Normal"];
+        string[] names = ["Overall", "Origin Bursts", "Normal Bursts", "Minis", "Normal"];
         List<string> On() => [.. names.Where(n => AutomationProperties.GetItemStatus(Button(panel, n)) == "On")];
         Assert.Equal(names, On()); // overall fills in all of them
 
