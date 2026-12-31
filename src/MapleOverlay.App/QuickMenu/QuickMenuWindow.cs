@@ -566,14 +566,7 @@ internal sealed class QuickMenuWindow : Window
             return;
         }
         var picks = key is Key.Enter or Key.Space;
-        char? typed = key switch
-        {
-            >= Key.D1 and <= Key.D9 => (char)('1' + (key - Key.D1)),
-            >= Key.NumPad1 and <= Key.NumPad9 => (char)('1' + (key - Key.NumPad1)),
-            Key.D when Keyboard.Modifiers == ModifierKeys.None => QuickMenuContents.DetectShortcut,
-            Key.R when Keyboard.Modifiers == ModifierKeys.None => QuickMenuContents.RecordShortcut,
-            _ => null,
-        };
+        var typed = ShortcutOf(key, Keyboard.Modifiers);
         if (!picks && typed is null)
         {
             return;
@@ -596,6 +589,17 @@ internal sealed class QuickMenuWindow : Window
             Pick(entry);
         }
     }
+
+    /// <summary>The <see cref="QuickMenuEntry.Shortcut"/> a key stands for; null for none. A letter counts only on its own.</summary>
+    internal static char? ShortcutOf(Key key, ModifierKeys modifiers) => key switch
+    {
+        >= Key.D1 and <= Key.D9 => (char)('1' + (key - Key.D1)),
+        >= Key.NumPad1 and <= Key.NumPad9 => (char)('1' + (key - Key.NumPad1)),
+        Key.D when modifiers == ModifierKeys.None => QuickMenuContents.DetectShortcut,
+        Key.R when modifiers == ModifierKeys.None => QuickMenuContents.RecordShortcut,
+        Key.G when modifiers == ModifierKeys.None => QuickMenuContents.LastGraphShortcut,
+        _ => null,
+    };
 
     private void UpdateHeader()
     {

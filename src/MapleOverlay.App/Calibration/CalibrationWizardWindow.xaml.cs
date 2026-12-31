@@ -200,13 +200,21 @@ internal sealed partial class CalibrationWizardWindow : Window
     internal void StartAt(string stepId, bool redraw)
     {
         _startAt = (stepId, redraw);
-        if (_session is { } session && session.Steps.Count > 0)
+        if (_session is not { } session)
         {
-            if (!HasProgress && Enumerable.Range(0, session.Steps.Count).All(i => session.Steps[i].Id != stepId))
+            return;
+        }
+        if (session.Steps.All(step => step.Id != stepId))
+        {
+            if (!HasProgress)
             {
                 StartSession(); // what needs calibrating has changed since the wizard opened
                 return;
             }
+            SourceStatus.Text = "This run has no step for that icon. Save, then press its calibrate button again.";
+        }
+        if (session.Steps.Count > 0)
+        {
             GoToStart(session);
             Refresh();
         }

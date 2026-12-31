@@ -292,7 +292,8 @@ public partial class FatalSettingsView : UserControl
 
     private void OnEditClick(object sender, RoutedEventArgs e) => _context?.Actions.EditLayout();
 
-    private void OnCalibrateClick(object sender, RoutedEventArgs e) => _context?.Actions.Calibrate();
+    private void OnCalibrateClick(object sender, RoutedEventArgs e) =>
+        _context?.Actions.Calibrate(FatalModule.FatalIconId, redraw: false);
 
 
 }

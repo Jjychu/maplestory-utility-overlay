@@ -20,6 +20,12 @@ public interface IFeatureModule
     /// <summary>Screen regions and icons the calibration wizard must capture for this module.</summary>
     CalibrationRequirements CalibrationRequirements { get; }
 
+    /// <summary>
+    /// <see cref="CalibrationRequirements"/> plus whatever the module's pages have a calibrate button for while it isn't
+    /// in use (a switched-off item), so the wizard can open at it.
+    /// </summary>
+    CalibrationRequirements RequestableCalibration => CalibrationRequirements;
+
     /// <summary>Called once, before <see cref="Start"/>, on the UI thread.</summary>
     void Initialize(IModuleContext context);
 

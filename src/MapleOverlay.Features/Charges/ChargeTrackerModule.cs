@@ -115,30 +115,32 @@ public sealed partial class ChargeTrackerModule : IFeatureModule, IChargeWatcher
     private sealed record State(
         string? CharacterId, ChargeCharacterSettings Own, int DigitSizePercent, string DigitStyleId, string DigitColorHex);
 
-    public CalibrationRequirements CalibrationRequirements
+    public CalibrationRequirements CalibrationRequirements => RequirementsFor(Skills.Where(s => s.Enabled));
+
+    /// <summary>A switched-off count's icons can still be boxed from its page.</summary>
+    public CalibrationRequirements RequestableCalibration => RequirementsFor(Skills);
+
+    private static CalibrationRequirements RequirementsFor(IEnumerable<ChargeSkill> chosen)
     {
-        get
-        {
-            var shown = Skills.Where(s => s.Enabled).ToList();
-            var buffs = shown.Where(s => s.IsBuff).ToList();
-            RegionRequirement[] regions = buffs.Count == 0
-                ? []
-                :
-                [
-                    new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
-                    new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
-                ];
-            return new CalibrationRequirements(
-                regions,
-                [
-                    .. buffs.Select(s => new IconRequirement(
-                        s.Id, $"{s.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites])),
-                    .. shown.Select(s => new IconRequirement(
-                        s.CleanIconId, $"{s.Name} Clean Icon", [],
-                        "Box it where no key or number covers it, such as in the skill menu. It is only used for show.",
-                        Anywhere: true, IsOptional: true)),
-                ]);
-        }
+        var shown = chosen.ToList();
+        var buffs = shown.Where(s => s.IsBuff).ToList();
+        RegionRequirement[] regions = buffs.Count == 0
+            ? []
+            :
+            [
+                new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
+                new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
+            ];
+        return new CalibrationRequirements(
+            regions,
+            [
+                .. buffs.Select(s => new IconRequirement(
+                    s.Id, $"{s.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites])),
+                .. shown.Select(s => new IconRequirement(
+                    s.CleanIconId, $"{s.Name} Clean Icon", [],
+                    "Box it where no key or number covers it, such as in the skill menu. It is only used for show.",
+                    Anywhere: true, IsOptional: true)),
+            ]);
     }
 
     /// <summary>What a tracked skill's widget shows.</summary>

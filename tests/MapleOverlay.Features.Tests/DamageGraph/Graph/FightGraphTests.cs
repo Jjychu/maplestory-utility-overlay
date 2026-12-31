@@ -501,12 +501,22 @@ public class FightGraphTests
         // Guessed, and still up as the fight ended.
         Assert.Equal([new Span(400, 440), new Span(450, 500)], graph.UnseenEnds.OrderBy(t => t.From));
         Assert.False(graph.Define(BurstRules.Usual));
-        // With no icon of theirs, the button for a set time comes to the same.
+        // With no icon of theirs, the button for a set time comes to the same times, and their ends are not in doubt.
         var plain = Graph(200, null, null, Use(10, Burst), Use(100, Mini));
         var before = plain.Bursts.ToList();
         plain.Define(BurstRules.UsualWith(burstIcon: false, miniIcon: false));
         Assert.Equal(before, plain.Bursts);
-        Assert.Equal(2, plain.UnseenEnds.Count);
+        Assert.Empty(plain.UnseenEnds);
+    }
+
+    [Fact]
+    public void A_burst_that_lasts_a_set_time_has_a_known_end_unless_the_fight_ended_first()
+    {
+        var graph = Graph(200, null, null, Use(10, Burst), Use(100, Mini), Use(190, Burst));
+
+        graph.Define(new BurstRules { Burst = new() { Seconds = 20 }, MiniBurst = new() { Seconds = 15 } });
+
+        Assert.Equal([new Span(190, 200)], graph.UnseenEnds);
     }
 
     [Fact]
@@ -612,6 +622,15 @@ public class FightGraphTests
     }
 
     [Fact]
+    public void A_fight_whose_end_was_not_read_still_shares_out_what_was_read()
+    {
+        var graph = Graph(100, [.. Steady(0, 50, 10)], null, Use(10, Burst));
+
+        Assert.Equal(Certainty.AtLeast, graph.Rows[^1].Damage!.Value.Certainty);
+        Assert.Equal(new Amount(300d / 500, Certainty.Exact), graph.Rows[0].Share);
+    }
+
+    [Fact]
     public void A_burst_wholly_in_a_gap_has_no_damage_and_so_has_the_rest()
     {
         var graph = Graph(100, [.. Steady(0, 10, 10), .. Steady(60, 100, 10, start: 900)], null, Use(20, Mini));
@@ -628,7 +647,7 @@ public class FightGraphTests
         Assert.Equal(new Amount(190, Certainty.Exact), Graph(20, Steady(5, 20, 10, start: 40)).Rows[^1].Damage);
         Assert.Equal(new Amount(150, Certainty.AtLeast), Graph(20, Steady(5, 20, 10)).Rows[^1].Damage);
         Assert.Equal(new Amount(150, Certainty.AtLeast), Graph(20, Steady(0, 15, 10)).Rows[^1].Damage);
-        Assert.Null(Graph(20, Steady(0, 15, 10)).Rows[^1].Share);
+        Assert.Equal(new Amount(1, Certainty.Exact), Graph(20, Steady(0, 15, 10)).Rows[^1].Share);
     }
 
     // Scales
