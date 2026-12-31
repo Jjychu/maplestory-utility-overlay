@@ -28,7 +28,7 @@ public class ScaledBossBindTests
         {
             frame.Pixels.Span.Slice((y + row) * frame.Stride + x * 4, Size * 4).CopyTo(pixels.AsSpan(row * Size * 4));
         }
-        return new IconTemplate(KnownIcons.BossBind, "Bind icon", [], new PixelRect(x, y, Size, Size), new TemplateImage(Size, Size, pixels));
+        return new IconTemplate(KnownIcons.BossBind, "Bind Icon", [], new PixelRect(x, y, Size, Size), new TemplateImage(Size, Size, pixels));
     }
 
     private static float BestScore(string file, int width, int height, string uiScale, double scale)

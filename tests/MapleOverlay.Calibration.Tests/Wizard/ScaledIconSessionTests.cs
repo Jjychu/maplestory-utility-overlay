@@ -71,7 +71,7 @@ public class ScaledIconSessionTests
     public void An_icon_of_a_feature_that_is_off_is_optional_and_is_saved_without_the_label()
     {
         var needs = new CalibrationRequirements(
-            [new RegionRequirement(KnownRegions.BuffBar, "Buff bar")],
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar")],
             [new IconRequirement(
                 "summon-1", "Janus icon" + CalibrationSession.FeatureOffLabel, [KnownRegions.BuffBar], IsOptional: true)]);
         var s = new CalibrationSession(Images.Gradient(200, 100), "default", needs, null);

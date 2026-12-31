@@ -61,10 +61,10 @@ internal sealed class AppearanceSettingsView : StackPanel
             AppTheme.Apply(kind, saved.AccentColor, saved.BorderlessPages);
             themeChanged?.Invoke();
         };
-        Children.Add(SettingsUi.Row(new TextBlock { Text = "UI theme", VerticalAlignment = System.Windows.VerticalAlignment.Center }, ThemeBox));
+        Children.Add(SettingsUi.Row(new TextBlock { Text = "UI Theme", VerticalAlignment = System.Windows.VerticalAlignment.Center }, ThemeBox));
         BorderlessBox = new CheckBox
         {
-            Content = "Borderless pages", IsChecked = settings.Get<AppearanceSettings>().BorderlessPages,
+            Content = "Borderless Pages", IsChecked = settings.Get<AppearanceSettings>().BorderlessPages,
             Margin = new System.Windows.Thickness(0, 4, 0, 0),
             ToolTip = "No boxes around the options on settings pages",
         };

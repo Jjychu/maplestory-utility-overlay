@@ -70,7 +70,7 @@ public class GitHubReleaseSourceTests
         var handler = new StubHandler(_ => Json(HttpStatusCode.OK, ReleaseJson));
         using var http = GitHubReleaseSource.CreateHttpClient(TimeSpan.FromSeconds(5), handler);
 
-        var release = await new GitHubReleaseSource(http).GetLatestAsync(CancellationToken.None);
+        var release = await new GitHubReleaseSource(http).GetLatestAsync(false, CancellationToken.None);
 
         Assert.Equal("v1.2.0", release!.TagName);
         var request = Assert.Single(handler.Requests);
@@ -80,12 +80,25 @@ public class GitHubReleaseSourceTests
     }
 
     [Fact]
+    public async Task With_betas_the_highest_version_in_the_list_is_taken()
+    {
+        const string list = """[{"tag_name":"v1.0.0-beta.9","prerelease":true},{"tag_name":"v1.0.0-beta.10","prerelease":true},{"tag_name":"v2.0.0","draft":true},{"tag_name":"nightly"}]""";
+        var handler = new StubHandler(_ => Json(HttpStatusCode.OK, list));
+        using var http = GitHubReleaseSource.CreateHttpClient(TimeSpan.FromSeconds(5), handler);
+
+        var release = await new GitHubReleaseSource(http).GetLatestAsync(true, CancellationToken.None);
+
+        Assert.Equal("v1.0.0-beta.10", release!.TagName);
+        Assert.EndsWith("/releases?per_page=30", Assert.Single(handler.Requests).RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
     public async Task No_releases_yet_is_not_an_error()
     {
         var handler = new StubHandler(_ => Json(HttpStatusCode.NotFound, """{ "message": "Not Found" }"""));
         using var http = GitHubReleaseSource.CreateHttpClient(TimeSpan.FromSeconds(5), handler);
 
-        Assert.Null(await new GitHubReleaseSource(http).GetLatestAsync(CancellationToken.None));
+        Assert.Null(await new GitHubReleaseSource(http).GetLatestAsync(false, CancellationToken.None));
     }
 
     [Fact]
@@ -94,7 +107,7 @@ public class GitHubReleaseSourceTests
         var handler = new StubHandler(_ => Json(HttpStatusCode.Forbidden, """{ "message": "API rate limit exceeded" }"""));
         using var http = GitHubReleaseSource.CreateHttpClient(TimeSpan.FromSeconds(5), handler);
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => new GitHubReleaseSource(http).GetLatestAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => new GitHubReleaseSource(http).GetLatestAsync(false, CancellationToken.None));
     }
 
     internal static HttpResponseMessage Json(HttpStatusCode status, string body) =>

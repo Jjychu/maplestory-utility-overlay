@@ -14,7 +14,7 @@ internal sealed class BannersSettingsView : StackPanel
     private readonly Expander[] _cards;
 
     /// <summary>The sources in the order the page gets their cards (see <c>CreateBannerCards</c>).</summary>
-    private static readonly string[] Sources = ["Skill Notifier", "Summons", "Burst / Mini burst", "Boss bind", "Damage Graph"];
+    private static readonly string[] Sources = ["Skill Notifier", "Summons", "Burst / Mini Burst", "Boss Bind", "Damage Graph"];
 
     public BannersSettingsView(params Expander[] cards)
     {

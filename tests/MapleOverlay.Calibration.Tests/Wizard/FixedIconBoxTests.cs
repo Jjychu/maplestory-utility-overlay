@@ -6,7 +6,7 @@ namespace MapleOverlay.Calibration.Tests.Wizard;
 public class FixedIconBoxTests
 {
     private static readonly CalibrationRequirements Fatal = new(
-        [new RegionRequirement(KnownRegions.BuffBar, "Buff bar")],
+        [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar")],
         [new IconRequirement("fatal", "Fatal icon", [KnownRegions.BuffBar])]);
 
     /// <summary>A session at the icon step with a 100x40 buff bar at (10,10).</summary>
@@ -35,12 +35,12 @@ public class FixedIconBoxTests
     public void A_module_can_add_its_own_words_to_an_icon_step()
     {
         var requirements = new CalibrationRequirements(
-            [new RegionRequirement(KnownRegions.BuffBar, "Buff bar")],
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar")],
             [new IconRequirement("summon-janus", "Janus icon", [KnownRegions.BuffBar], "Cast it first.", "Box it early.")]);
 
         var step = CalibrationSteps.Build(requirements)[^1];
 
-        Assert.Equal("Click the Janus icon, inside the Buff bar, or in the skill menu. Cast it first.", step.Instructions);
+        Assert.Equal("Click the Janus icon, inside the Buff Bar, or in the skill menu. Cast it first.", step.Instructions);
         Assert.EndsWith(" Box it early.", step.Tips);
     }
 
@@ -176,7 +176,7 @@ public class FixedIconBoxTests
     public void ASecondIcon_StartsAtTheFirstOnesSize()
     {
         var two = new CalibrationRequirements(
-            [new RegionRequirement(KnownRegions.BuffBar, "Buff bar")],
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar")],
             [
                 new IconRequirement("fatal", "Fatal icon", [KnownRegions.BuffBar]),
                 new IconRequirement("other", "Other", [KnownRegions.BuffBar]),

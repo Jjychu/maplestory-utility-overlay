@@ -7,7 +7,7 @@ namespace MapleOverlay.Features.DamageGraph.Graph;
 /// <summary>The table under the graph: each burst, the rest and the whole fight.</summary>
 internal sealed class FightTableView : Grid
 {
-    private static readonly string[] Heads = ["", "Time", "Damage", "Share of the fight", "While bound", "Boss HP lost", "Damage not read"];
+    private static readonly string[] Heads = ["", "Time", "Damage", "Share of the Fight", "While Bound", "Boss HP Lost", "Damage Not Read"];
 
     public FightTableView()
     {
@@ -26,7 +26,7 @@ internal sealed class FightTableView : Grid
         {
             AddRow(
                 [
-                    row.Kind switch { RowKind.Burst => GraphText.WithOrigin(GraphText.Name(row.Burst), graph.Origins.Contains(row.Time!.Value)) + (graph.UnseenEnds.Contains(row.Time.Value) ? $" ({GraphText.EndNotSeen})" : ""), RowKind.Rest => "The rest", _ => "Whole fight" },
+                    row.Kind switch { RowKind.Burst => GraphText.WithOrigin(GraphText.Name(row.Burst), graph.Origins.Contains(row.Time!.Value)) + (graph.UnseenEnds.Contains(row.Time.Value) ? $" ({GraphText.EndNotSeen})" : ""), RowKind.Rest => "The Rest", _ => "Whole Fight" },
                     row.Time is { } time ? $"{GraphText.Time(graph.Clock(time.From))} – {GraphText.Time(graph.Clock(time.To))}" : "",
                     GraphText.Of(row.Damage, GraphText.Damage),
                     GraphText.Of(row.Share, s => GraphText.Percent(s * 100)),

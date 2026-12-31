@@ -18,17 +18,17 @@ namespace MapleOverlay.App.Tests;
 public class ChargeSliderTests
 {
     [Theory]
-    [InlineData("Digit size", 45, 20, 80)]
-    [InlineData("Opacity at first", 30, 1, 100)]
-    [InlineData("Opacity at full", 100, 1, 100)]
+    [InlineData("Digit Size", 45, 20, 80)]
+    [InlineData("Opacity at First", 30, 1, 100)]
+    [InlineData("Opacity at Full", 100, 1, 100)]
     public void The_slider_and_the_box_move_together_and_save_within_the_limits(string name, int start, int min, int max) => StaThread.Run(() =>
     {
         var (module, view) = Page();
         var (slider, box) = Pair(view, name);
         int Saved() => name switch
         {
-            "Digit size" => module.DigitSizePercent,
-            "Opacity at first" => module.Skills[0].Alert.FromPercent,
+            "Digit Size" => module.DigitSizePercent,
+            "Opacity at First" => module.Skills[0].Alert.FromPercent,
             _ => module.Skills[0].Alert.ToPercent,
         };
         Assert.Equal((min, max, 1, start), (slider.Minimum, slider.Maximum, slider.TickFrequency, slider.Value));
@@ -51,7 +51,7 @@ public class ChargeSliderTests
     public void The_digit_size_reset_goes_back_to_the_default() => StaThread.Run(() =>
     {
         var (module, view) = Page();
-        var (slider, _) = Pair(view, "Digit size");
+        var (slider, _) = Pair(view, "Digit Size");
         slider.Value = 70;
 
         All<Button>(view).Single(b => Equals(b.Content, "Reset")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -64,11 +64,11 @@ public class ChargeSliderTests
     public void The_first_opacity_is_off_with_the_build_up() => StaThread.Run(() =>
     {
         var (_, view) = Page();
-        var (slider, box) = Pair(view, "Opacity at first");
+        var (slider, box) = Pair(view, "Opacity at First");
         Assert.False(slider.IsEnabled || box.IsEnabled);
-        Assert.True(Pair(view, "Opacity at full").Slider.IsEnabled);
+        Assert.True(Pair(view, "Opacity at Full").Slider.IsEnabled);
 
-        var buildUp = All<CheckBox>(view).Single(c => AutomationProperties.GetName(c) == "Build up");
+        var buildUp = All<CheckBox>(view).Single(c => AutomationProperties.GetName(c) == "Build Up");
         buildUp.IsChecked = true;
         buildUp.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
@@ -78,12 +78,12 @@ public class ChargeSliderTests
     [Theory]
     [InlineData("Alerts")]
     [InlineData("Glow")]
-    [InlineData("Icon and number")]
+    [InlineData("Icon and Number")]
     public void The_page_fits_the_narrowest_window(string part) => StaThread.Run(() =>
     {
         const double width = 500; // a little less than the page area at the window's MinWidth of 810
         var (_, view) = Page();
-        if (part == "Icon and number")
+        if (part == "Icon and Number")
         {
             All<Button>(view).Single(b => Equals(b.Content, part)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         }

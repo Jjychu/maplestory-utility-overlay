@@ -69,13 +69,13 @@ public partial class SkillNotifierSettingsView
         // The bar card's top line: Skills or Alt skills, the columns, then Burst setup and the two add buttons.
         BarCard.Padding = new Thickness(8);
         PresetRow.Children.Remove(BurstSetupButton);
-        BurstSetupButton.Content = "Burst setup";
+        BurstSetupButton.Content = "Burst Setup";
         BurstSetupButton.Margin = new Thickness(0, 0, 6, 0);
         BurstSetupButton.Padding = new Thickness(10, 2, 10, 3);
         DockPanel.SetDock(BurstSetupButton, Dock.Right);
         AltViewToggle.Visibility = Visibility.Collapsed; // the two segments below set it
         _mainSet = SetSegment("Skills", false);
-        _altSet = SetSegment("Alt skills", true);
+        _altSet = SetSegment("Alt Skills", true);
         var sets = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 0), Children = { _mainSet, _altSet } };
         DockPanel.SetDock(sets, Dock.Left);
         BarHeader.Children.Insert(BarHeader.Children.IndexOf(BarSummary), sets);

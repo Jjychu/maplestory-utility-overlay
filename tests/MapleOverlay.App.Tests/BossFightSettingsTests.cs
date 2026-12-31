@@ -32,7 +32,7 @@ public class BossFightSettingsTests
         var pair = Assert.IsType<SliderBox>(row.Control);
         var slider = pair.Children.OfType<Slider>().Single();
         Assert.Same(view.EndAfter, pair.Box);
-        Assert.Equal("Fight ends after", row.Label);
+        Assert.Equal("Fight Ends After", row.Label);
         Assert.Equal((5d, 120d, 1d, 15d), (slider.Minimum, slider.Maximum, slider.TickFrequency, slider.Value));
 
         slider.Value = 30;

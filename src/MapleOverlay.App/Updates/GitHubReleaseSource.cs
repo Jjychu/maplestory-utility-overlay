@@ -11,8 +11,11 @@ internal sealed record ReleaseInfo(string TagName, string PageUrl, bool IsPrerel
 /// <summary>Where the update check gets the latest release from. Faked in tests so they never hit the network.</summary>
 internal interface IReleaseSource
 {
-    /// <summary>The latest release, or null if the repo has none. Throws on network or HTTP errors.</summary>
-    Task<ReleaseInfo?> GetLatestAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// The latest release, or null if the repo has none; with <paramref name="includePrereleases"/>, the highest version
+    /// among the newest releases, betas too. Throws on network or HTTP errors.
+    /// </summary>
+    Task<ReleaseInfo?> GetLatestAsync(bool includePrereleases, CancellationToken cancellationToken);
 }
 
 /// <summary>Reads the latest release from the GitHub REST API (unauthenticated; read-only).</summary>
@@ -24,7 +27,9 @@ internal sealed class GitHubReleaseSource(HttpClient http) : IReleaseSource
     /// <summary>The releases page, used when a release's own page URL can't be trusted.</summary>
     public const string ReleasesPageUrl = "https://github.com/" + Repository + "/releases";
 
-    // "latest" never returns drafts or prereleases; we still check both flags below.
+    // "latest" never returns drafts or prereleases, so betas are looked for in the list of releases.
+    private static readonly Uri ListUri = new("https://api.github.com/repos/" + Repository + "/releases?per_page=30");
+
     private static readonly Uri LatestUri = new("https://api.github.com/repos/" + Repository + "/releases/latest");
 
     /// <summary>An <see cref="HttpClient"/> set up for the GitHub API (generic user agent, short timeout).</summary>
@@ -38,16 +43,37 @@ internal sealed class GitHubReleaseSource(HttpClient http) : IReleaseSource
         return http;
     }
 
-    public async Task<ReleaseInfo?> GetLatestAsync(CancellationToken cancellationToken)
+    public async Task<ReleaseInfo?> GetLatestAsync(bool includePrereleases, CancellationToken cancellationToken)
     {
-        using var response = await http.GetAsync(LatestUri, cancellationToken).ConfigureAwait(false);
+        using var response = await http.GetAsync(includePrereleases ? ListUri : LatestUri, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null; // no releases yet
         }
         response.EnsureSuccessStatusCode(); // e.g. 403 when rate-limited
         var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return Parse(json);
+        return includePrereleases ? Newest(json) : Parse(json);
+    }
+
+    /// <summary>The highest version in a list of releases; drafts and tags that aren't versions are passed over.</summary>
+    public static ReleaseInfo? Newest(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException("The response isn't a list of GitHub releases.");
+        }
+        ReleaseInfo? newest = null;
+        ReleaseVersion? highest = null;
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            var release = Parse(item.GetRawText());
+            if (!release.IsDraft && ReleaseVersion.TryParse(release.TagName, out var version) && (highest is null || version > highest))
+            {
+                (newest, highest) = (release, version);
+            }
+        }
+        return newest;
     }
 
     /// <summary>Parses one release object from the GitHub API. Throws <see cref="JsonException"/> if it isn't one.</summary>

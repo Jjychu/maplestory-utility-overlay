@@ -21,13 +21,14 @@ internal sealed partial class StatsPanel
         var (there, originKnown) = (PartKind.In(page.Scope), page.Choices.Origin is not null);
         var all = (there & ~page.Kinds) == 0;
         var buttons = new WrapPanel();
-        Add(page.IsSection ? "Whole section" : "Overall", "Count everything, or nothing if everything is counted", all, null, () => KindsWanted?.Invoke(all ? PartKinds.None : PartKinds.All));
+        Add(page.IsSection ? "Whole Section" : "Overall", "Count everything, or nothing if everything is counted", all, null, () => KindsWanted?.Invoke(all ? PartKinds.None : PartKinds.All));
         foreach (var kind in PartKind.Each)
         {
             var isThere = there.HasFlag(kind);
-            if (!isThere && (kind == PartKinds.Unsure || (kind == PartKinds.Origin && !originKnown)))
+            // Bursts that may be minis have no button of their own: "Overall" counts them or not.
+            if (kind == PartKinds.Unsure || (!isThere && kind == PartKinds.Origin && !originKnown))
             {
-                continue; // rare, or not told apart
+                continue;
             }
             var button = Add(StatsText.Name(kind, originKnown), isThere ? kind == PartKinds.Normal ? "The time outside of bursts" : "Count these, or leave them out" : $"There are none in this {page.Of}",
                 isThere && page.Kinds.HasFlag(kind), ColorOf(page, kind), () => KindsWanted?.Invoke(page.Kinds ^ kind));
@@ -89,6 +90,8 @@ internal sealed partial class StatsPanel
     private static Brush InkOn(Brush color) =>
         color is SolidColorBrush { Color: var c } && (0.3 * c.R) + (0.59 * c.G) + (0.11 * c.B) < 115 ? Brushes.White : Brushes.Black;
 
+    private static string Called(string of) => char.ToUpperInvariant(of[0]) + of[1..];
+
     // What is counted, all together, and under it how much of the fight each kind did, also those that aren't counted.
     private void FillSelection(StatsPage page)
     {
@@ -101,7 +104,7 @@ internal sealed partial class StatsPanel
             ("DPS", StatsText.Short(stats.Dps, GraphText.Rate), StatsText.WhyInexact(stats.Dps) ?? "The damage divided by the time"),
             ("Damage", StatsText.Short(stats.Damage, GraphText.Damage), StatsText.WhyInexact(stats.Damage)),
             ("Time", page.IsNothing ? StatsText.Unknown : GraphText.Time(stats.Length), null),
-            (_alone ? $"Share of the {of}" : $"Share of {of}", StatsText.Short(share, StatsText.Share), StatsText.WhyInexact(share)),
+            (_alone ? $"Share of the {Called(of)}" : $"Share of {Called(of)}", StatsText.Short(share, StatsText.Share), StatsText.WhyInexact(share)),
         })
         {
             var tile = Tile(Fact(what, value, size: _alone ? 18 : 17), page.IsNothing ? null : tip);
@@ -144,8 +147,6 @@ internal sealed partial class StatsPanel
     // Its head stays when other numbers are shown, so that a number in it can be dragged.
     private Border BurstSection()
     {
-        var title = Strong("Bursts", 14);
-        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var first = Text("First");
         first.Margin = new Thickness(0, 0, 8, 0);
         var says = new StackPanel { Orientation = Orientation.Horizontal, Children = { Switched(_first, first), _firstNumbers } };
@@ -156,6 +157,7 @@ internal sealed partial class StatsPanel
         (_originSwatch.Margin, _firstSwatch.Margin) = (new Thickness(0, 0, 4, 0), new Thickness(0, 0, 4, 0));
         (_originSeconds.Margin, _firstSeconds.Margin) = (new Thickness(0, 0, 8, 0), new Thickness(0, 0, 5, 0));
         DockPanel.SetDock(says, Dock.Right);
+        var title = Fold("Bursts", says, _burstList);
         return Section(new StackPanel { Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { says, title } }, _burstList } }, 12);
     }
 
@@ -218,7 +220,7 @@ internal sealed partial class StatsPanel
             }
             if (kind.Count() > 1)
             {
-                var title = Strong(kind.Key switch { PartKinds.Origin => "All Origin bursts", PartKinds.Burst => originKnown ? "All normal bursts" : "All bursts", PartKinds.Mini => "All minis", _ => "All of these" }, 12);
+                var title = Strong(kind.Key switch { PartKinds.Origin => "All Origin Bursts", PartKinds.Burst => originKnown ? "All Normal Bursts" : "All Bursts", PartKinds.Mini => "All Minis", _ => "All of These" }, 12);
                 title.Margin = new Thickness(0, 2, 0, 2);
                 Row(title, FightStats.SumOf([.. kind], page.Scope.Damage), strong: true);
             }
@@ -245,6 +247,64 @@ internal sealed partial class StatsPanel
             under.Margin = new Thickness(16, 0, 0, 2);
             table.Add([name, .. cells], under, NotSeen(unseen));
         }
+    }
+
+    // The time outside of bursts that is counted, each stretch with a click to look at it alone.
+    private void FillNormal(StatsPage page)
+    {
+        _normalList.Children.Clear();
+        var parts = page.Stats.Parts.Where(p => p.Kind is null).ToList();
+        _normal.Visibility = page.IsNothing || parts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (_normal.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        var table = new StatsTable(1, 3);
+        table.AddHeads("Part", "Duration", "Damage", "DPS", "Share");
+        foreach (var part in parts)
+        {
+            Row(PartButton(page, part, ColorOf(page, PartKinds.Normal)), part.Seconds, part.Damage, part.Share, strong: false);
+        }
+        if (parts.Count > 1)
+        {
+            var title = Strong("All Normal", 12);
+            title.Margin = new Thickness(0, 2, 0, 2);
+            Row(title, parts.Sum(p => p.Seconds), FightStats.Sum(parts.Select(p => p.Damage)), FightStats.Sum(parts.Select(p => p.Share)), strong: true);
+        }
+        _normalList.Children.Add(table);
+
+        void Row(FrameworkElement name, double seconds, Amount? damage, Amount? share, bool strong)
+        {
+            var dps = FightStats.Rate(damage, seconds);
+            var (lasted, rate) = (StatsText.Lasted(seconds), StatsText.Short(dps, GraphText.Rate));
+            List<TextBlock> cells = [Cell(lasted), Of(damage), Cell(rate, StatsText.WhyInexact(dps)), Of(share, share: true)];
+            if (strong)
+            {
+                cells.ForEach(c => c.FontWeight = FontWeights.SemiBold);
+            }
+            var under = Note($"{lasted}, {rate}");
+            under.Margin = new Thickness(16, 0, 0, 2);
+            table.Add([name, .. cells], under);
+        }
+    }
+
+    private Button PartButton(StatsPage page, FightPart part, Brush color)
+    {
+        var whole = page.Whole.Parts.FirstOrDefault(p => p.Kind == part.Kind && p.Number == part.Number) ?? part;
+        var name = StatsText.Name(part, page.Whole.Bursts);
+        var swatch = Swatch(color);
+        DockPanel.SetDock(swatch, Dock.Left);
+        var title = Text(name);
+        var alone = page.Scope.Section == whole.Time;
+        var button = new Button
+        {
+            Content = new DockPanel { Children = { swatch, title } }, Tag = part, Padding = new Thickness(0, 1, 4, 1), HorizontalAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.Hand,
+            ToolTip = $"{StatsText.Between(whole.Time)}. {(alone ? "Click for the whole fight again." : "Click to highlight it on the graph and see it alone.")}",
+        };
+        button.SetResourceReference(StyleProperty, "Plain");
+        AutomationProperties.SetName(button, $"{name}, {StatsText.Between(whole.Time)}");
+        button.Click += (_, _) => SectionWanted?.Invoke(alone ? null : whole.Time);
+        return button;
     }
 
     // What all bursts come to. The one that the lines under it add up to is outlined.
@@ -313,8 +373,8 @@ internal sealed partial class StatsPanel
             foreach (var (what, value, tip) in new[]
             {
                 ("Duration", GraphText.Time(all.Seconds), $"{StatsText.Share(all.Share)} of the time that is counted"),
-                ("Damage during it", StatsText.Short(all.Damage, GraphText.Damage), StatsText.WhyInexact(all.Damage)),
-                ("DPS during it", StatsText.Short(all.Dps, GraphText.Rate), StatsText.WhyInexact(all.Dps)),
+                ("Damage During It", StatsText.Short(all.Damage, GraphText.Damage), StatsText.WhyInexact(all.Damage)),
+                ("DPS During It", StatsText.Short(all.Dps, GraphText.Rate), StatsText.WhyInexact(all.Dps)),
                 (_alone ? $"Share of the {page.Of}" : $"Share of {page.Of}", StatsText.Short(all.DamageShare, StatsText.Share), StatsText.WhyInexact(all.DamageShare)),
             })
             {
@@ -328,7 +388,7 @@ internal sealed partial class StatsPanel
         table.AddHeads("Up at", "Duration", "Damage", "DPS", "Share");
         if (detail.Times.Count > 1)
         {
-            Add(null, "All times together", all.Seconds, all.Damage, all.Dps, all.DamageShare,
+            Add(null, "All Times Together", all.Seconds, all.Damage, all.Dps, all.DamageShare,
                 [.. detail.Times.SelectMany(t => t.Used).GroupBy(u => u.Id).Select(g => new PartUse(g.Key, g.Sum(u => u.Uses), g.Sum(u => u.FromSkips)))]);
         }
         foreach (var time in detail.Times)

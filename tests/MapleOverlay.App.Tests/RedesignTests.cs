@@ -164,8 +164,8 @@ public sealed class HomeStatusTests : IDisposable
 
     private static readonly CalibrationRequirements Needs = new(
         [
-            new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
-            new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+            new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
+            new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
         ],
         [new IconRequirement("fatal", "Fatal icon", [KnownRegions.BuffBar])]);
 
@@ -178,7 +178,7 @@ public sealed class HomeStatusTests : IDisposable
 
         Assert.Equal(("2 missing", true), (text, warning));
         Assert.Equal(
-            [("Buff bar", false, false), ("Buff favorites", false, true), ("Fatal icon", false, false)],
+            [("Buff Bar", false, false), ("Buff Favorites", false, true), ("Fatal icon", false, false)],
             items.Select(i => (i.Name, i.Found, i.Optional)));
     }
 
@@ -219,7 +219,7 @@ public sealed class HomeStatusTests : IDisposable
 
         Assert.Equal(("1 missing", true), (text, warning)); // the buff bar; Fatal will be scaled once it exists
         Assert.Equal(
-            [("Buff bar", false, false), ("Buff favorites", false, false), ("Fatal icon", false, true)],
+            [("Buff Bar", false, false), ("Buff Favorites", false, false), ("Fatal icon", false, true)],
             items.Select(i => (i.Name, i.Found, i.Scaled)));
     }
 
@@ -278,10 +278,10 @@ public class RedesignedQuickMenuTests
         var entries = Build();
 
         Assert.Equal(
-            ["Main", "Detection", "Fatal Tracker", "Skill Notifier", "Summon Notifier", "Boss Bind", "Charge Tracker", "Damage Graph", "Edit layout", "Open MapleOverlay", "Calibrate"],
+            ["Main", "Detection", "Fatal Tracker", "Skill Notifier", "Summon Notifier", "Boss Bind", "Charge Tracker", "Damage Graph", "Edit Layout", "Open MapleOverlay", "Calibrate"],
             entries.Select(e => e.Text));
         Assert.Equal(7, entries.Count(e => e.IsSwitch));
-        Assert.False(entries.Single(e => e.Text == "Edit layout").IsSwitch);
+        Assert.False(entries.Single(e => e.Text == "Edit Layout").IsSwitch);
         Assert.All(entries.Where(e => e.IsSwitch), e => Assert.True(e.KeepsOpen)); // toggling leaves the menu up
         Assert.False(entries[0].KeepsOpen);
     }
@@ -291,10 +291,10 @@ public class RedesignedQuickMenuTests
     {
         var entries = Build(calibrate: () => { }, screenshot: () => { }, close: false);
 
-        Assert.Equal("Calibrate (needed)", Assert.Single(entries, e => e.IsWarning).Text);
-        Assert.Equal("Save debug screenshot", entries[^1].Text);
+        Assert.Equal("Calibrate (Needed)", Assert.Single(entries, e => e.IsWarning).Text);
+        Assert.Equal("Save Debug Screenshot", entries[^1].Text);
         Assert.True(entries.Single(e => e.Text == "Main").KeepsOpen);
         Assert.DoesNotContain(entries, e => e.Text == "Calibrate");
-        Assert.DoesNotContain(Build(), e => e.IsWarning || e.Text == "Save debug screenshot");
+        Assert.DoesNotContain(Build(), e => e.IsWarning || e.Text == "Save Debug Screenshot");
     }
 }

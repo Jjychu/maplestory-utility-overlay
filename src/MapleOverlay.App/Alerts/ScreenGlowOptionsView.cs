@@ -55,7 +55,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private readonly NumberBox _fadeIn = Slide(0, ScreenGlowLimits.MaxFadeInMilliseconds, 100);
     private readonly NumberBox _fadeOut = Slide(0, ScreenGlowLimits.MaxFadeMilliseconds, 100);
     private readonly FrameworkElement _barBox;
-    private readonly CheckBox[] _corners = [Corner("◤", "Top left"), Corner("◥", "Top right"), Corner("◢", "Bottom right"), Corner("◣", "Bottom left")];
+    private readonly CheckBox[] _corners = [Corner("◤", "Top Left"), Corner("◥", "Top Right"), Corner("◢", "Bottom Right"), Corner("◣", "Bottom Left")];
     private readonly FrameworkElement _cornerRow;
     private readonly FrameworkElement _paceRow;
     private readonly FrameworkElement _speedRow;
@@ -135,8 +135,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         };
         Dress(_strength, "Strength", "%", 100);
         Dress(_pace, "Speed", "%");
-        Dress(_speed, "Cycle speed", "%");
-        Dress(_ramp, "Ramp time", " s", 0.001, "0.0");
+        Dress(_speed, "Cycle Speed", "%");
+        Dress(_ramp, "Ramp Time", " s", 0.001, "0.0");
         Dress(_bar, "Size", "%");
         Dress(_size, "Size", "%");
         Rested(_strength, (l, v) => l.Intensity = v);
@@ -161,10 +161,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         _stays.ToolTip = "How long this layer lasts at most. Where something can end it early (using the skill), that ends it.";
         _fadeIn.ToolTip = "How long this layer takes to come up, in milliseconds. 0: at once.";
         _fadeOut.ToolTip = "How long this layer takes to fade out, in milliseconds. 0: gone at once. When it ends on its own, the fade takes at most three quarters of \"Stays\".";
-        Dress(_lead, "Start early", " s", 1, "0.#");
+        Dress(_lead, "Start Early", " s", 1, "0.#");
         Dress(_stays, "Stays", " s", 0.001, "0.#");
-        Dress(_fadeIn, "Fade in", " ms");
-        Dress(_fadeOut, "Fade out", " ms");
+        Dress(_fadeIn, "Fade In", " ms");
+        Dress(_fadeOut, "Fade Out", " ms");
         Rested(_lead, (l, v) => l.LeadSeconds = Math.Round(v, 1));
         Rested(_stays, (l, v) => l.Milliseconds = (int)Math.Round(v));
         Rested(_fadeIn, (l, v) => l.FadeInMilliseconds = (int)Math.Round(v));
@@ -228,9 +228,9 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         _sideRow = Field("Sides", sides);
         _sizeRow = Field("Size", _size);
         _paceRow = Field("Speed", _pace);
-        _speedRow = Field("Cycle speed", _speed);
-        _rampRow = Field("Ramp time", _ramp);
-        _leadBox = Field("Start early", _lead);
+        _speedRow = Field("Cycle Speed", _speed);
+        _rampRow = Field("Ramp Time", _ramp);
+        _leadBox = Field("Start Early", _lead);
         BuildColumns();
 
         Loaded += (_, _) =>
@@ -308,8 +308,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
 
     private DockPanel PresetRow()
     {
-        System.Windows.Automation.AutomationProperties.SetName(_preset, "Screen effect preset");
-        System.Windows.Automation.AutomationProperties.SetName(_presetMenu, "Manage screen effect presets");
+        System.Windows.Automation.AutomationProperties.SetName(_preset, "Screen Effect Preset");
+        System.Windows.Automation.AutomationProperties.SetName(_presetMenu, "Manage Screen Effect Presets");
         _preset.ToolTip = "Pick a preset to copy all of its settings here. Changing them afterwards leaves the preset as it is.";
         _preset.SelectionChanged += (_, _) =>
         {
@@ -318,11 +318,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
                 ApplyPreset(chosen);
             }
         };
-        var save = new Button { Content = "Save as\u2026", ToolTip = "Save these settings as a preset of your own." };
+        var save = new Button { Content = "Save As\u2026", ToolTip = "Save these settings as a preset of your own." };
         save.Click += (_, _) =>
         {
             ApplyMoved();
-            if (NameDialog.Ask("Save screen effect preset", "", ScreenEffectPreset.MaxNameLength) is { } name)
+            if (NameDialog.Ask("Save Screen Effect Preset", "", ScreenEffectPreset.MaxNameLength) is { } name)
             {
                 SavePreset(name);
             }
@@ -362,7 +362,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         var why = _presets.ReadyMade.Any(p => string.Equals(p.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
             ? "A ready-made preset has that name. Choose another."
             : $"You can keep {ScreenEffectPresets.MaxOwn} presets. Delete one first.";
-        AppDialog.Tell("Save screen effect preset", why);
+        AppDialog.Tell("Save Screen Effect Preset", why);
     }
 
     private void ManagePresets()
@@ -658,11 +658,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         {
             _intensity.Children.Add(row);
         }
-        foreach (var row in new[] { _leadBox, Field("Stays", _stays), Field("Fade in", _fadeIn), Field("Fade out", _fadeOut) })
+        foreach (var row in new[] { _leadBox, Field("Stays", _stays), Field("Fade In", _fadeIn), Field("Fade Out", _fadeOut) })
         {
             _timing.Children.Add(row);
         }
-        var right = new StackPanel { Children = { new SettingHeading("Timing and trigger"), _timing, _extra } };
+        var right = new StackPanel { Children = { new SettingHeading("Timing and Trigger"), _timing, _extra } };
         var columns = new Grid();
         columns.ColumnDefinitions.Add(new ColumnDefinition());
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });

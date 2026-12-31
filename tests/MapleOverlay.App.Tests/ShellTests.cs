@@ -29,7 +29,7 @@ public sealed class ShellTests
     [Fact]
     public void Home_lists_its_seven_rows() => StaThread.Run(() =>
     {
-        HomeState State() => new("Found", false, "Missing: Buff bar", true, [], "15 columns", true, true, "On", "Ctrl + /", false);
+        HomeState State() => new("Found", false, "Missing: Buff Bar", true, [], "15 columns", true, true, "On", "Ctrl + /", false);
         var actions = new HomeActions(() => { }, () => { }, () => { }, () => { }, () => { });
 
         Assert.Equal(7, new HomeView(State, actions).Children.Count);

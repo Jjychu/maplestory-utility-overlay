@@ -49,7 +49,7 @@
                             <WrapPanel>
                                 <TextBlock Text="{Binding SlotText}" FontSize="11" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,4,0" />
                                 <Button x:Name="PickSlotButton" Tag="{Binding}" Click="OnPickSlotClick" Margin="1,-1,0,-1" Style="{DynamicResource Plain}" Height="17" MinHeight="0" Padding="5,0" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="12"
-                                        ToolTip="Change slot: the quickslot that glows. Pick it while the skill is off cooldown." AutomationProperties.Name="Change slot">
+                                        ToolTip="Change slot: the quickslot that glows. Pick it while the skill is off cooldown." AutomationProperties.Name="Change Slot">
                                     <common:SwapIcon />
                                 </Button>
                             </WrapPanel>
@@ -100,7 +100,7 @@
                                     </Grid.ColumnDefinitions>
                                     <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}"
                                               VerticalAlignment="Center" Margin="0,0,3,0" ToolTip="Flash the edges of the whole game screen at each warning" />
-                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="summon-alert" Tag="Border" Content="Screen effect"
+                                    <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="summon-alert" Tag="Border" Content="Screen Effect"
                                                  Style="{DynamicResource MainTab}" common:TabSwitch.Box="{Binding ElementName=BorderSwitch}" Checked="OnAlertTabChecked" />
                                 </Grid>
                                 </WrapPanel>
@@ -109,7 +109,7 @@
                                 <StackPanel x:Name="AlertsPanel">
                                     <StackPanel x:Name="WhenPanel">
                                         <WrapPanel Margin="0,0,0,4">
-                                            <TextBlock Text="Alert times" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                            <TextBlock Text="Alert Times" FontWeight="SemiBold" Margin="0,0,10,0" />
                                             <TextBlock Text="Double-click the timeline to add a time" Style="{DynamicResource Muted}" />
                                         </WrapPanel>
                                         <StackPanel x:Name="WarningTags" />
@@ -119,7 +119,7 @@
                                         <StackPanel>
                                             <DockPanel>
                                                 <CheckBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Banner" ToolTip="Show a banner at each warning" />
-                                                <Button x:Name="BannerDefaultsButton" DockPanel.Dock="Right" Content="Banner defaults" Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave" />
+                                                <Button x:Name="BannerDefaultsButton" DockPanel.Dock="Right" Content="Banner Defaults" Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave" />
                                                 <common:SettingHeading Text="Banner" BorderThickness="0" VerticalAlignment="Center" />
                                             </DockPanel>
                                         </StackPanel>
@@ -134,17 +134,17 @@
                                                 </common:SettingRow.IsEnabled>
                                                 <common:SliderBox><common:NumberBox x:Name="MCountdownSeconds1" Minimum="0" Maximum="30" SmallChange="1" Unit=" s" OffAtZero="True" Label="Countdown" AutomationProperties.Name="Countdown" Value="{Binding CountdownSeconds, Delay=250}" /></common:SliderBox>
                                             </common:SettingRow>
-                                            <common:SettingRow Label="Only in boss fights" BorderThickness="0" Visibility="{Binding IsClassSummon, Converter={StaticResource Visible}}"
-                                                   ToolTip="Warnings, the countdown and the glow when ready only go off while the boss HP bar is on screen. What counts as a boss fight: App &gt; Boss fights. The Test button ignores this.">
-                                                <CheckBox IsChecked="{Binding OnlyInBossFights}" AutomationProperties.Name="Only in boss fights" />
+                                            <common:SettingRow Label="Only in Boss Fights" BorderThickness="0" Visibility="{Binding IsClassSummon, Converter={StaticResource Visible}}"
+                                                   ToolTip="Warnings, the countdown and the glow when ready only go off while the boss HP bar is on screen. What counts as a boss fight: App &gt; Boss Fights. The Test button ignores this.">
+                                                <CheckBox IsChecked="{Binding OnlyInBossFights}" AutomationProperties.Name="Only in Boss Fights" />
                                             </common:SettingRow>
-                                            <common:SettingRow Label="Ends when the icon goes" BorderThickness="0"
+                                            <common:SettingRow Label="Ends When the Icon Goes" BorderThickness="0"
                                                    ToolTip="For a buff whose icon stays on the bar after its timer has run out. Off: it ends when its timer does. On: it ends when its icon goes, so the times after the end count from then.">
-                                                <CheckBox IsChecked="{Binding EndsWithIcon}" AutomationProperties.Name="Ends when the icon goes" />
+                                                <CheckBox IsChecked="{Binding EndsWithIcon}" AutomationProperties.Name="Ends When the Icon Goes" />
                                             </common:SettingRow>
-                                            <common:SettingRow Label="Repeat until recast" BorderThickness="0"
+                                            <common:SettingRow Label="Repeat Until Recast" BorderThickness="0"
                                                    ToolTip="After the first warning, warns again at this interval until you recast (at most 5 minutes after it ran out)">
-                                                <CheckBox IsChecked="{Binding RepeatUntilRecast}" AutomationProperties.Name="Repeat until recast" />
+                                                <CheckBox IsChecked="{Binding RepeatUntilRecast}" AutomationProperties.Name="Repeat Until Recast" />
                                             </common:SettingRow>
                                             <common:SettingRow Label="Every" BorderThickness="0" Visibility="{Binding RepeatUntilRecast, Converter={StaticResource Visible}}">
                                                 <common:SliderBox><common:NumberBox x:Name="MRepeatSeconds1" Minimum="3" Maximum="30" SmallChange="1" Unit=" s" Label="Every" AutomationProperties.Name="Every" Value="{Binding RepeatSeconds, Delay=250}" /></common:SliderBox>
@@ -177,22 +177,22 @@
                                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                             <StackPanel>
                                                 <common:SettingHeading Text="Appearance" />
-                                                <common:SettingRow Label="Style"><ComboBox Width="160" common:EffectFilter.GlowStyles="True" ItemsSource="{x:Static local:SummonSettingsView.GlowStyleOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding GlowStyleChoice}" ToolTip="Default is the style set in the Skill notifier's glow defaults" /></common:SettingRow>
+                                                <common:SettingRow Label="Style"><ComboBox Width="160" common:EffectFilter.GlowStyles="True" ItemsSource="{x:Static local:SummonSettingsView.GlowStyleOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding GlowStyleChoice}" ToolTip="Default is the style set in the Skill Notifier's glow defaults" /></common:SettingRow>
                                                 <common:SettingRow Label="Speed" ToolTip="How fast the moving glow styles go. The soft glow does not move."><common:SliderBox><common:NumberBox x:Name="MGlowSpeed" Minimum="25" Maximum="300" SmallChange="1" Unit="%" Label="Speed" AutomationProperties.Name="Speed" Value="{Binding GlowSpeedPercent, Delay=250}" /></common:SliderBox></common:SettingRow>
                                                 <common:SettingRow Label="Strength"><common:SliderBox><common:NumberBox x:Name="MGlowIntensity" Minimum="0.1" Maximum="1" SmallChange="0.01" DisplayScale="100" NumberFormat="0" Unit="%" Label="Strength" AutomationProperties.Name="Strength" Value="{Binding GlowIntensity, Delay=250}" /></common:SliderBox></common:SettingRow>
                                                 <common:SettingRow><ContentControl Focusable="False" Loaded="OnColorHostLoaded" /></common:SettingRow>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <common:SettingHeading Text="Timing and trigger" />
+                                                <common:SettingHeading Text="Timing and Trigger" />
                                                 <StackPanel x:Name="StopsRows" Visibility="{Binding GlowWhenReady, Converter={StaticResource Not}, ConverterParameter=Visibility}">
-                                                    <common:SettingRow Label="Max duration" ToolTip="The glow stays until you recast the summon, but stops after this long at the latest (in case that wasn't seen). Recasting always ends it."><common:SliderBox><common:NumberBox x:Name="MGlowSeconds1" Minimum="1" Maximum="60" SmallChange="0.1" NumberFormat="0.0" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" /></common:SliderBox></common:SettingRow>
+                                                    <common:SettingRow Label="Max Duration" ToolTip="The glow stays until you recast the summon, but stops after this long at the latest (in case that wasn't seen). Recasting always ends it."><common:SliderBox><common:NumberBox x:Name="MGlowSeconds1" Minimum="1" Maximum="60" SmallChange="0.1" NumberFormat="0.0" Unit=" s" Label="Max Duration" AutomationProperties.Name="Max Duration" Value="{Binding GlowSeconds, Delay=250}" /></common:SliderBox></common:SettingRow>
                                                 </StackPanel>
                                                 <StackPanel x:Name="ReadyStopsRows" Visibility="{Binding GlowWhenReady, Converter={StaticResource Visible}}">
-                                                    <common:SettingRow Label="Max duration" ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case that wasn't seen). Using the skill always ends it."><common:SliderBox><common:NumberBox x:Name="MGlowSeconds2" Minimum="1" Maximum="60" SmallChange="0.1" NumberFormat="0.0" Unit=" s" Label="Max duration" AutomationProperties.Name="Max duration" Value="{Binding GlowSeconds, Delay=250}" /></common:SliderBox></common:SettingRow>
+                                                    <common:SettingRow Label="Max Duration" ToolTip="The glow stays until you use the skill, but stops after this long at the latest (in case that wasn't seen). Using the skill always ends it."><common:SliderBox><common:NumberBox x:Name="MGlowSeconds2" Minimum="1" Maximum="60" SmallChange="0.1" NumberFormat="0.0" Unit=" s" Label="Max Duration" AutomationProperties.Name="Max Duration" Value="{Binding GlowSeconds, Delay=250}" /></common:SliderBox></common:SettingRow>
                                                 </StackPanel>
                                                 <common:SettingRow Label="Fade" ToolTip="How long the glow takes to fade out when you recast the summon or use the skill"><common:SliderBox><common:NumberBox x:Name="MGlowStopFade" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
                                                 <common:SettingRow Label="When"><StackPanel Orientation="Horizontal">
-                                                    <RadioButton Style="{DynamicResource Segment}" Content="Each warning" IsChecked="{Binding GlowWhenReady, Converter={StaticResource Not}}" />
+                                                    <RadioButton Style="{DynamicResource Segment}" Content="Each Warning" IsChecked="{Binding GlowWhenReady, Converter={StaticResource Not}}" />
                                                     <RadioButton Style="{DynamicResource Segment}" Content="Off CD" IsChecked="{Binding GlowWhenReady}" ToolTip="Starts when the slot comes off cooldown and lasts until you use it" />
                                                 </StackPanel></common:SettingRow>
                                             </StackPanel>
@@ -209,9 +209,9 @@
                                 Visibility="{Binding IsClassSummon, Mode=OneWay, Converter={StaticResource Visible}}"
                                 Tag="{Binding}" Click="OnRemoveClick" />
                         <WrapPanel>
-                        <Button x:Name="UndoSummonButton" Content="Undo this summon's changes" Click="OnUndoSummonClick" Margin="0,4,6,0"
+                        <Button x:Name="UndoSummonButton" Content="Undo This Summon's Changes" Click="OnUndoSummonClick" Margin="0,4,6,0"
                                 ToolTipService.ShowOnDisabled="True" ToolTip="This summon back to how it was when you opened this window" />
-                        <Button Content="Recalibrate icon" Tag="{Binding}" Click="OnRecalibrateClick" Margin="0,4,6,0"
+                        <Button Content="Recalibrate Icon" Tag="{Binding}" Click="OnRecalibrateClick" Margin="0,4,6,0"
                                 IsEnabled="{Binding Enabled}" ToolTip="Takes this summon's icon again" />
                         </WrapPanel>
                     </DockPanel>
@@ -228,10 +228,10 @@
 
     <StackPanel Margin="4">
         <DockPanel Margin="0,0,0,10">
-            <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo all" VerticalAlignment="Center"
+            <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo All" VerticalAlignment="Center"
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
                     ToolTip="Every summon and preset back to how it was when you opened this window" />
-            <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit layout" Margin="0,0,8,0" VerticalAlignment="Center"
+            <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit Layout" Margin="0,0,8,0" VerticalAlignment="Center"
                     Click="OnEditLayoutClick" ToolTip="Move the banners and icons on the game" />
             <StackPanel>
                 <TextBlock Style="{DynamicResource PageTitle}" Text="Summon (or Buff) Notifier" Margin="0" />
@@ -248,22 +248,22 @@
                          KeyDown="OnPresetNameKeyDown" LostKeyboardFocus="OnPresetNameLostFocus" />
             </Grid>
             <Button x:Name="MoreButton" Content="⋯" Margin="6,0,0,0" Click="OnMoreClick" ToolTip="Presets" />
-            <Button x:Name="CalibrateButton" Content="Calibrate the icons" Margin="8,0,0,0" Click="OnCalibrateClick"
+            <Button x:Name="CalibrateButton" Content="Calibrate the Icons" Margin="8,0,0,0" Click="OnCalibrateClick"
                     ToolTip="Opens calibration at the summon icons. Take them while the summons are out." />
             <Popup x:Name="MoreMenu" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
                 <Border Background="{DynamicResource Theme.Card}" BorderBrush="{DynamicResource Theme.Control}" BorderThickness="1"
                         CornerRadius="8" Padding="4" TextElement.Foreground="{DynamicResource Theme.Text}">
                     <StackPanel MinWidth="190">
-                        <Button x:Name="AddPresetButton" Content="New preset" Style="{DynamicResource Plain}" Padding="8,4"
+                        <Button x:Name="AddPresetButton" Content="New Preset" Style="{DynamicResource Plain}" Padding="8,4"
                                 HorizontalContentAlignment="Left" Click="OnAddPresetClick"
                                 ToolTip="A copy of this preset: then change what differs" />
-                        <Button Content="Rename preset" Style="{DynamicResource Plain}" Padding="8,4" HorizontalContentAlignment="Left"
+                        <Button Content="Rename Preset" Style="{DynamicResource Plain}" Padding="8,4" HorizontalContentAlignment="Left"
                                 Click="OnRenamePresetClick" />
-                        <Button Content="Clear preset" Style="{DynamicResource Plain}" Padding="8,4" HorizontalContentAlignment="Left"
+                        <Button Content="Clear Preset" Style="{DynamicResource Plain}" Padding="8,4" HorizontalContentAlignment="Left"
                                 Click="OnClearPresetClick"
                                 ToolTip="Back to Janus and Erda Shower, switched off; other presets keep theirs" />
-                        <Button x:Name="DeletePresetButton" Content="Delete preset" Style="{DynamicResource Plain}" Padding="8,4"
+                        <Button x:Name="DeletePresetButton" Content="Delete Preset" Style="{DynamicResource Plain}" Padding="8,4"
                                 HorizontalContentAlignment="Left" Click="OnDeletePresetClick" />
                     </StackPanel>
                 </Border>
@@ -276,7 +276,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,10,0">
-                <Button x:Name="AddButton" Content="+ Add class summon" Style="{DynamicResource Primary}" Margin="0,0,0,6"
+                <Button x:Name="AddButton" Content="+ Add Class Summon" Style="{DynamicResource Primary}" Margin="0,0,0,6"
                         Click="OnAddClick"
                         ToolTip="Add a class summon, or any other buff that shows a countdown number on its buff bar icon. Buffs with no number can't be timed." />
                 <StackPanel x:Name="SummonList" />

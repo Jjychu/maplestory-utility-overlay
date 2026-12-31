@@ -17,7 +17,7 @@ internal sealed class QuickMenuSettingsView : StackPanel
     {
         _section = section ?? throw new ArgumentNullException(nameof(section));
         CloseAfterCharacter = SettingsUi.Switch(
-            "Close after choosing a character", section.Get<QuickMenuSettings>().CloseAfterCharacter,
+            "Close After Choosing a Character", section.Get<QuickMenuSettings>().CloseAfterCharacter,
             close => Change(s => s.CloseAfterCharacter = close));
         CloseAfterCharacter.Margin = new Thickness(0, 0, 0, 10);
         Children.Add(CloseAfterCharacter);
@@ -45,7 +45,7 @@ internal sealed class QuickMenuSettingsView : StackPanel
             Choose(key, Keyboard.Modifiers);
         };
         var reset = SettingsUi.Button("Reset", () => Save(QuickMenuSettings.DefaultVirtualKey, ModifierKeys.Control), "Back to Ctrl + /");
-        var off = SettingsUi.Button("Turn off", () => Save(0, ModifierKeys.None));
+        var off = SettingsUi.Button("Turn Off", () => Save(0, ModifierKeys.None));
         (reset.Margin, off.Margin) = (new Thickness(8, 0, 0, 0), new Thickness(8, 0, 0, 0));
         Children.Add(SettingsUi.Row(
             new TextBlock { Text = "Hotkey", VerticalAlignment = VerticalAlignment.Center },
@@ -66,7 +66,7 @@ internal sealed class QuickMenuSettingsView : StackPanel
         var saved = _section.Get<QuickMenuSettings>();
         AtStartup = new ComboBox
         {
-            ItemsSource = new[] { "Start normally", "Ask whether to run as administrator", "Always as administrator" },
+            ItemsSource = new[] { "Start Normally", "Ask whether to run as administrator", "Always as administrator" },
             SelectedIndex = saved.AlwaysRunAsAdmin ? 2 : saved.AskToRunAsAdmin ? 1 : 0,
             MaxWidth = 280,
         };
@@ -83,7 +83,7 @@ internal sealed class QuickMenuSettingsView : StackPanel
             Children.Add(SettingsUi.Note("Running as administrator now."));
             return;
         }
-        Children.Add(SettingsUi.Buttons(SettingsUi.Button("Restart as admin now", () =>
+        Children.Add(SettingsUi.Buttons(SettingsUi.Button("Restart as Admin Now", () =>
         {
             if (elevation.TryStartElevated())
             {

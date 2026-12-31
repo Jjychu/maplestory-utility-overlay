@@ -125,7 +125,7 @@ public partial class FatalSettingsView : UserControl
         ResetDigitsButton.Margin = new Thickness(0, 0, 8, 0);
         size.Children.Add(ResetDigitsButton); // left of the slider, so the number ends where the other controls do
         size.Children.Add(new SliderBox(DigitSize));
-        var sizeRow = new SettingRow("Digit size", size);
+        var sizeRow = new SettingRow("Digit Size", size);
         size.HorizontalAlignment = HorizontalAlignment.Stretch;
         var rows = new StackPanel
         {
@@ -133,7 +133,7 @@ public partial class FatalSettingsView : UserControl
             {
                 new SettingHeading("Icon"),
                 new SettingRow("Show", ModeChoices),
-                new SettingRow("Digit style", DigitStyleBox),
+                new SettingRow("Digit Style", DigitStyleBox),
                 sizeRow,
                 new SettingRow { Control = DigitColorHost },
             },

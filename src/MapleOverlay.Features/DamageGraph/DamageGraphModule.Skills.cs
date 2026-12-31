@@ -63,7 +63,7 @@ public sealed partial class DamageGraphModule
         }
     }
 
-    internal static string NameOfBurst(string id) => id switch { RecordedSkill.BurstId => "Burst", RecordedSkill.MiniBurstId => "Mini burst", RecordedSkill.OriginId => "Origin", _ => "Ascent" };
+    internal static string NameOfBurst(string id) => id switch { RecordedSkill.BurstId => "Burst", RecordedSkill.MiniBurstId => "Mini Burst", RecordedSkill.OriginId => "Origin", _ => "Ascent" };
 
     // Whether the player has given the app the icon of this burst's buff.
     private bool HasBurstIcon(Graph.BurstKind kind) => OtherFeatures.SelectMany(f => f.Items).Any(i => i.IsBuff

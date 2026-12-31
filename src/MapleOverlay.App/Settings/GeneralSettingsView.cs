@@ -65,7 +65,7 @@ internal sealed class GeneralSettingsView : StackPanel
 
     private static StackPanel TroubleshootingBody(Troubleshooting actions, out CheckBox debug)
     {
-        debug = SettingsUi.Switch("Debug view", actions.DebugViewOn(), actions.SetDebugView);
+        debug = SettingsUi.Switch("Debug View", actions.DebugViewOn(), actions.SetDebugView);
         debug.ToolTip = "Boxes and scores over the game";
         return new StackPanel
         {
@@ -73,9 +73,9 @@ internal sealed class GeneralSettingsView : StackPanel
             {
                 debug,
                 SettingsUi.Buttons(
-                    SettingsUi.Button("Save debug screenshot", actions.SaveScreenshot,
+                    SettingsUi.Button("Save Debug Screenshot", actions.SaveScreenshot,
                         "Saves the game picture, plain and with the debug boxes, to Pictures\\MapleOverlay. Nothing is uploaded."),
-                    SettingsUi.Button("Open settings folder", actions.OpenSettingsFolder)),
+                    SettingsUi.Button("Open Settings Folder", actions.OpenSettingsFolder)),
             },
         };
     }

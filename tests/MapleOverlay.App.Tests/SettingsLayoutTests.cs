@@ -28,8 +28,8 @@ public class SettingsLayoutTests
     {
         StaThread.Run(() => AssertFits(new HomeView(
             () => new HomeState(
-                "Found, 1920×1080", false, "Missing: Buff bar, Fatal icon", true,
-                [new CalibrationItem("Buff bar", false, false), new CalibrationItem("Buff favorites", false, true)],
+                "Found, 1920×1080", false, "Missing: Buff Bar, Fatal icon", true,
+                [new CalibrationItem("Buff Bar", false, false), new CalibrationItem("Buff Favorites", false, true)],
                 "Default ratio, right aligned, 15 columns", true, true, "Paused: the game is not calibrated", "Ctrl + /", false),
             new HomeActions(() => { }, () => { }, () => { }, () => { }, () => { }))));
     }
@@ -307,7 +307,7 @@ public class SettingsLayoutTests
             view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
             view.UpdateLayout();
 
-            foreach (var pair in new[] { ("Each warning", "Off CD") })
+            foreach (var pair in new[] { ("Each Warning", "Off CD") })
             {
                 var first = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item1) && NotCollapsed(b));
                 var second = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, pair.Item2) && NotCollapsed(b));
@@ -338,12 +338,12 @@ public class SettingsLayoutTests
                 view.UpdateLayout();
             }
 
-            var every = Descendants(view).OfType<RadioButton>().Where(b => Equals(b.Content, "Every time")).ToList();
+            var every = Descendants(view).OfType<RadioButton>().Where(b => Equals(b.Content, "Every Time")).ToList();
             Assert.True(every.Count >= 1);
             foreach (var first in every)
             {
                 var second = Descendants(view).OfType<RadioButton>()
-                    .First(b => Equals(b.Content, "Skips only") && ReferenceEquals(VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(b)), VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(first))));
+                    .First(b => Equals(b.Content, "Skips Only") && ReferenceEquals(VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(b)), VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(first))));
                 Assert.True(Math.Abs(first.TranslatePoint(new Point(), view).Y - second.TranslatePoint(new Point(), view).Y) < 1);
             }
         });

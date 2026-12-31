@@ -12,7 +12,7 @@ namespace MapleOverlay.App.Tests.Calibration;
 public sealed class RecalibrationPromptTests : IDisposable
 {
     private static readonly CalibrationRequirements Needs = new(
-        [new RegionRequirement(KnownRegions.BuffBar, "Buff bar")],
+        [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar")],
         [new IconRequirement("fatal", "Fatal", [KnownRegions.BuffBar])]);
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "MapleOverlayTests", Guid.NewGuid().ToString("N"));

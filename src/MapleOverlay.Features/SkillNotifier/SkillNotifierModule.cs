@@ -78,7 +78,7 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWa
         [.. Settings.Skills.Concat(Settings.ReadyChecks)
                 .Select(s => new WatchedItem(s.Id, s.Name, s.Enabled ? s.Slot : null, s.Enabled && (!s.IsReadyCheck || s.Slot is not null), s.Icon?.ToImage(), OffSlot: s.Enabled ? null : s.Slot)),
             .. Enumerable.Range(0, 2).Select(i => new WatchedItem(
-                BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst buff" : "Mini burst buff",
+                BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst Buff" : "Mini Burst Buff",
                 IsOn: IsUsed(i) && BurstOf(i).Source == BurstSource.BuffIcon, IsBuff: true))];
 
     private QuickslotWatch WatchOf(WatchedSkill skill)
@@ -131,20 +131,20 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWa
             }
             if (buffs.Count > 0)
             {
-                regions.Add(new RegionRequirement(KnownRegions.BuffBar, "Buff bar"));
-                regions.Add(new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true));
+                regions.Add(new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"));
+                regions.Add(new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true));
             }
             var icons = boxed.Select(s => new IconRequirement(
-                s.Id, $"Quickslot cell of \"{s.Name}\" (box the skill's icon in the quickslots while it is ready)",
+                s.Id, $"Quickslot Cell of \"{s.Name}\" (box the skill's icon in the quickslots while it is ready)",
                 [KnownRegions.Quickslots]));
             return new CalibrationRequirements(
                 regions,
                 icons.Concat(buffs.Select(i => new IconRequirement(
-                    BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst buff" : "Mini burst buff",
+                    BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst Buff" : "Mini Burst Buff",
                     [KnownRegions.BuffBar, KnownRegions.BuffFavorites])))
                     .Concat(pictures.Select(r => new IconRequirement(
                         BurstSettings.PictureId(_context?.Character, r.Id == SkillNotifierSettings.MiniBurstReadyId),
-                        r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini burst banner icon" : "Burst banner icon",
+                        r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini Burst Banner Icon" : "Burst Banner Icon",
                         [],
                         "Box the picture to show for it in the settings and the banner",
                         Anywhere: true,

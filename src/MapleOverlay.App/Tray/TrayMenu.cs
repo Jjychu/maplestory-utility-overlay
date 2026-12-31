@@ -54,7 +54,7 @@ internal static class TrayMenu
             TrayMenuItem.Separator,
             new("Characters", Children: entries),
             new("Detection", pipeline.ToggleDetection, pipeline.DetectionOn),
-            new("Edit layout", editLayout),
+            new("Edit Layout", editLayout),
             TrayMenuItem.Separator,
             new("Quit", quit),
         ];

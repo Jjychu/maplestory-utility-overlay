@@ -95,8 +95,8 @@ public class CalibrationProfileTests
             [Fatal(null, KnownRegions.BuffBar)]);
         var requirements = new CalibrationRequirements(
             [
-                new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
-                new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+                new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
+                new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
                 new RegionRequirement(KnownRegions.Quickslots, "Quickslots"),
             ],
             [
@@ -117,7 +117,7 @@ public class CalibrationProfileTests
     {
         var profile = new CalibrationProfile(Key720, new PixelSize(32, 32), new Dictionary<string, PixelRect>(), []);
         var requirements = new CalibrationRequirements(
-            [], [new IconRequirement("burst-picture", "Burst banner icon", [], Anywhere: true, IsOptional: true)]);
+            [], [new IconRequirement("burst-picture", "Burst Banner Icon", [], Anywhere: true, IsOptional: true)]);
 
         Assert.True(profile.FindGaps(requirements).IsComplete);
     }

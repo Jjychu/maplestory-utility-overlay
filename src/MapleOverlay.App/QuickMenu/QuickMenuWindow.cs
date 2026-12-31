@@ -106,7 +106,7 @@ internal sealed class QuickMenuWindow : Window
         _featureStatus = featureStatus;
         _hotkey = hotkey;
         _gameBounds = gameBounds;
-        Title = "MapleOverlay menu";
+        Title = "MapleOverlay Menu";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;

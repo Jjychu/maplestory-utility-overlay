@@ -56,7 +56,7 @@ internal sealed class LinkedRecording
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Pick the recording of this fight", Filter = VideoTypes.Filter,
+            Title = "Pick the Recording of This Fight", Filter = VideoTypes.Filter,
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     };
@@ -65,12 +65,12 @@ internal sealed class LinkedRecording
 
     /// <summary>What can be done with a fight's recording.</summary>
     public IReadOnlyList<Control> Menu(string name, SavedFight fight) => fight.Recording is null
-        ? [Menus.Item("Link a recording", () => Link(name, fight))]
+        ? [Menus.Item("Link a Recording", () => Link(name, fight))]
         :
         [
-            Inside ? Menus.Item("Watch in its own window", () => WatchApart(name, fight)) : Menus.Item("Watch the recording", () => Watch(name, fight, 0)),
-            Menus.Item("Link another recording", () => Link(name, fight)),
-            Menus.Item("Remove the recording's link", () =>
+            Inside ? Menus.Item("Watch in its own window", () => WatchApart(name, fight)) : Menus.Item("Watch the Recording", () => Watch(name, fight, 0)),
+            Menus.Item("Link Another Recording", () => Link(name, fight)),
+            Menus.Item("Remove the Recording's Link", () =>
             {
                 Close();
                 _keep(name, "remove the recording's link", () => _store.SetRecording(name, null, null));

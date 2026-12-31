@@ -166,8 +166,8 @@ internal sealed class BannerSettingsCard : AlertCard
     internal static string TitleOf(BannerKind kind) => kind switch
     {
         BannerKind.Summon => "Summons",
-        BannerKind.Burst => "Burst / Mini burst",
-        BannerKind.BossBind => "Boss bind",
+        BannerKind.Burst => "Burst / Mini Burst",
+        BannerKind.BossBind => "Boss Bind",
         BannerKind.Fight => "Damage Graph",
         _ => "Skill Notifier",
     };
@@ -219,14 +219,14 @@ internal sealed class BannerSettingsCard : AlertCard
         RepeatBox.SelectionChanged += (_, _) => Save(s => s.BannerRepeat = RepeatBox.SelectedValue is BannerRepeat r ? r : s.BannerRepeat);
 
         var defaults = new AlertSettings();
-        TestSeveral = SettingsUi.Button("Test 3 skill banners", () => ShowSeveral(banner, sameSkill: false), "Shows three test banners to see how they combine.");
-        TestRepeat = SettingsUi.Button("Test skill repeat", () => ShowSeveral(banner, sameSkill: true), "Shows the same test skill three times, to see how a repeat shows.");
+        TestSeveral = SettingsUi.Button("Test 3 Skill Banners", () => ShowSeveral(banner, sameSkill: false), "Shows three test banners to see how they combine.");
+        TestRepeat = SettingsUi.Button("Test Skill Repeat", () => ShowSeveral(banner, sameSkill: true), "Shows the same test skill three times, to see how a repeat shows.");
         if (!skill)
         {
-            TestSeveral.Content = "Test 3 banners";
+            TestSeveral.Content = "Test 3 Banners";
         }
         Reset = SettingsUi.Button(
-            "Reset banner",
+            "Reset Banner",
             () => ResetTo(s =>
             {
                 if (skill)
@@ -279,8 +279,8 @@ internal sealed class BannerSettingsCard : AlertCard
         BannerSeconds.Label = "Time";
         System.Windows.Automation.AutomationProperties.SetName(BannerSeconds, "Time");
         System.Windows.Automation.AutomationProperties.SetName(Placement, "Position");
-        System.Windows.Automation.AutomationProperties.SetName(CombineBox, "Several banners");
-        System.Windows.Automation.AutomationProperties.SetName(RepeatBox, "Same skill again");
+        System.Windows.Automation.AutomationProperties.SetName(CombineBox, "Several Banners");
+        System.Windows.Automation.AutomationProperties.SetName(RepeatBox, "Same Skill Again");
         Edit.Margin = new Thickness(6, 0, 0, 0);
         var where = new StackPanel
         {
@@ -292,12 +292,12 @@ internal sealed class BannerSettingsCard : AlertCard
             },
         };
         // The choices' texts are long, so each sits under its name.
-        var several = new StackPanel { Children = { new SettingHeading("Several banners"), CombineBox } };
+        var several = new StackPanel { Children = { new SettingHeading("Several Banners"), CombineBox } };
         CombineBox.Margin = new Thickness(0, 4, 0, 6);
         if (skill)
         {
             RepeatBox.Margin = new Thickness(0, 4, 0, 0);
-            several.Children.Add(new SettingHeading("Same skill again"));
+            several.Children.Add(new SettingHeading("Same Skill Again"));
             several.Children.Add(RepeatBox);
         }
         var columns = new Grid { Margin = new Thickness(0, 4, 0, 0) };
@@ -493,7 +493,7 @@ internal sealed class GlowSettingsCard : AlertCard
 
         var defaults = new AlertSettings();
         Reset = SettingsUi.Button(
-            "Reset glow",
+            "Reset Glow",
             () =>
             {
                 if (_skillDefaults is { } own)
@@ -511,7 +511,7 @@ internal sealed class GlowSettingsCard : AlertCard
             },
             "Back to the starting glow settings. Skills you already have keep their own.");
 
-        Undo = SettingsUi.Button("Undo glow", UndoGlow, "Back to how these were when you opened them. Skills you already have keep their own.");
+        Undo = SettingsUi.Button("Undo Glow", UndoGlow, "Back to how these were when you opened them. Skills you already have keep their own.");
 
         (GlowSpeed.Unit, GlowSpeed.Label) = ("%", "Speed");
         System.Windows.Automation.AutomationProperties.SetName(GlowSpeed, "Speed");
@@ -524,7 +524,7 @@ internal sealed class GlowSettingsCard : AlertCard
         var styleRow = Pair("Style", GlowStyleBox);
         var speedRow = Pair("Speed", GlowSpeed);
         var strengthRow = Pair("Strength", FlashIntensity);
-        foreach (var (box, name) in new[] { (FlashMilliseconds, "Max duration"), (GlowStopFade, "Fade") })
+        foreach (var (box, name) in new[] { (FlashMilliseconds, "Max Duration"), (GlowStopFade, "Fade") })
         {
             box.Label = name;
             System.Windows.Automation.AutomationProperties.SetName(box, name);
@@ -533,7 +533,7 @@ internal sealed class GlowSettingsCard : AlertCard
         {
             FlashMilliseconds.ToolTip += " Using the skill always ends it.";
         }
-        var lengthRow = Pair("Max duration", FlashMilliseconds);
+        var lengthRow = Pair("Max Duration", FlashMilliseconds);
         var fadeRow = Pair("Fade", GlowStopFade);
         if (applyToAll is not null)
         {
@@ -649,7 +649,7 @@ internal sealed class GlowSettingsCard : AlertCard
             ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
         };
         colour.Children.Add(new ColorOptionsView(own, own) { VerticalAlignment = VerticalAlignment.Center });
-        var when = Choices("When", "Every time", "Skips only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
+        var when = Choices("When", "Every Time", "Skips Only", v => own.GlowOnSkipOnly = v, out var whenOff, out var whenOn);
         when.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
         if (applyToAll is not null)
         {

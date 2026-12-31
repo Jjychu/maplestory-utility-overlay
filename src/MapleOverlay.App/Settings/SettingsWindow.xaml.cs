@@ -191,7 +191,7 @@ public partial class SettingsWindow : Window
         }
         CharacterMenuPopup.PlacementTarget = (UIElement)sender;
         CharacterMenuPopup.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        Add("New character...", menu.New);
+        Add("New Character...", menu.New);
         Add("Rename...", menu.Rename);
         Add("Delete...", menu.Delete, menu.Characters.Count > 1);
         OpenToggle.Toggle(CharacterMore, CharacterMenuPopup);

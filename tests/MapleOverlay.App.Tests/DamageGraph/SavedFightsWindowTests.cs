@@ -54,10 +54,10 @@ public class SavedFightsWindowTests
 
         window.Pick("2");
         Render(window, "41-saved-fights-no-picture");
-        Assert.False(Button(window, "Delete picture").IsEnabled);
+        Assert.False(Button(window, "Delete Picture").IsEnabled);
 
         window.Pick("3");
-        Press(Button(window, "Open graph"));
+        Press(Button(window, "Open Graph"));
         Assert.Equal(["3"], _opened);
         window.Close();
     });
@@ -73,11 +73,11 @@ public class SavedFightsWindowTests
         Assert.StartsWith("00:18", Name(Rows(window)[1]));
         Render(window, "42-temporary-fight");
 
-        Press(Button(window, "Keep fight"));
+        Press(Button(window, "Keep Fight"));
         Assert.False(_store.Fights["5"]!.Temporary);
         Assert.DoesNotContain("temporary", Name(Rows(window)[0]));
-        Assert.Contains(window.MenuOf("4").OfType<MenuItem>(), i => i.ToString().Contains("Keep fight", StringComparison.Ordinal));
-        Assert.DoesNotContain(window.MenuOf("5").OfType<MenuItem>(), i => i.ToString().Contains("Keep fight", StringComparison.Ordinal));
+        Assert.Contains(window.MenuOf("4").OfType<MenuItem>(), i => i.ToString().Contains("Keep Fight", StringComparison.Ordinal));
+        Assert.DoesNotContain(window.MenuOf("5").OfType<MenuItem>(), i => i.ToString().Contains("Keep Fight", StringComparison.Ordinal));
         window.Close();
     });
 
@@ -132,16 +132,16 @@ public class SavedFightsWindowTests
         var window = Open();
         window.Pick("4");
         _yes = false;
-        Press(Button(window, "Delete fight"));
-        Press(Button(window, "Delete picture"));
+        Press(Button(window, "Delete Fight"));
+        Press(Button(window, "Delete Picture"));
         Assert.Equal(5, _store.Fights.Count);
         Assert.Equal(3, _store.Pictures.Count);
 
         _yes = true;
-        Press(Button(window, "Delete picture"));
+        Press(Button(window, "Delete Picture"));
         Assert.False(_store.Pictures.ContainsKey("4"));
         Assert.Equal("4", window.Picked);
-        Press(Button(window, "Delete fight"));
+        Press(Button(window, "Delete Fight"));
         Wait();
         Assert.False(_store.Fights.ContainsKey("4"));
         Assert.Equal("3", window.Picked);
@@ -154,7 +154,7 @@ public class SavedFightsWindowTests
     {
         var window = Open();
         _store.Fails = true;
-        Press(Button(window, "Delete fight"));
+        Press(Button(window, "Delete Fight"));
         Assert.Contains(All<TextBlock>(window), t => t.Text.StartsWith("Couldn't delete fight", StringComparison.Ordinal));
         Assert.Empty(_edited);
 
@@ -182,16 +182,16 @@ public class SavedFightsWindowTests
         Assert.Equal((3, "5"), (Rows(window).Count, window.Picked));
         Render(window, "42-groups");
 
-        Choose(window.MenuOfGroup("Training"), "Pick all fights in it");
+        Choose(window.MenuOfGroup("Training"), "Pick All Fights in It");
         Assert.Equal(["2"], window.AllPicked);
-        Choose(window.MenuOfGroup("Training"), "Rename group");
-        All<TextBox>(window).Single(b => Name(b) == "Name of the group").Text = "Dummies";
+        Choose(window.MenuOfGroup("Training"), "Rename Group");
+        All<TextBox>(window).Single(b => Name(b) == "Name of the Group").Text = "Dummies";
         Press(Button(window, "Rename"));
         Assert.Equal("Dummies", _store.Fights["2"]!.Group);
         Assert.Single(Rows(window)); // still in it
 
         // Out of the group that is listed: it goes from the list, and with its last fight the group goes too.
-        Choose(window.MenuOfGroup("Dummies"), "Remove group, keep its fights");
+        Choose(window.MenuOfGroup("Dummies"), "Remove Group, Keep Its Fights");
         Wait();
         Assert.Null(_store.Fights["2"]!.Group);
         Assert.Equal(["Recent, 4 fights", "Group Bosses, 3 fights"], Places(window).Select(Name));
@@ -199,11 +199,11 @@ public class SavedFightsWindowTests
 
         Press(Places(window)[1]);
         window.Pick("5");
-        Choose(window.GroupMenu(["5"]), "No group");
+        Choose(window.GroupMenu(["5"]), "No Group");
         Assert.Equal((2, "4"), (Rows(window).Count, window.Picked));
 
-        Choose(window.GroupMenu(["4"]), "New group");
-        All<TextBox>(window).Single(b => Name(b) == "Name of the group").Text = " First clears ";
+        Choose(window.GroupMenu(["4"]), "New Group");
+        All<TextBox>(window).Single(b => Name(b) == "Name of the Group").Text = " First clears ";
         Press(Button(window, "Create"));
         Assert.Equal("First clears", _store.Fights["4"]!.Group);
         Assert.Equal(3, Places(window).Count);
@@ -216,16 +216,16 @@ public class SavedFightsWindowTests
         const string Video = @"C:\nowhere\fight.mp4";
         var window = Open();
         window.Recording.PickVideo = () => Video;
-        Press(Button(window, "Link recording"));
+        Press(Button(window, "Link Recording"));
         Assert.Equal((Video, Video), (_store.Fights["5"]!.Recording, window.Recording.Shown!.Player.Path));
         Assert.Equal(["5"], _edited);
         Assert.Equal(Video, Button(window, "Recording  ▾").ToolTip);
-        Assert.Contains(window.MenuOf("5").OfType<MenuItem>(), i => i.Header as string == "Watch the recording" || (i.Header as TextBlock)?.Text == "Watch the recording");
+        Assert.Contains(window.MenuOf("5").OfType<MenuItem>(), i => i.Header as string == "Watch the Recording" || (i.Header as TextBlock)?.Text == "Watch the Recording");
         Render(window, "45-recording-linked");
 
         window.Recording.Menu("5", _store.Fights["5"]!)[2].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Equal((null, null), (_store.Fights["5"]!.Recording, window.Recording.Shown));
-        Assert.NotNull(Button(window, "Link recording"));
+        Assert.NotNull(Button(window, "Link Recording"));
         window.Close();
     });
 
@@ -268,12 +268,12 @@ public class SavedFightsWindowTests
         Assert.Equal(["4", "2", "5"], window.AllPicked);
         Render(window, "43-several-picked");
 
-        Press(Button(window, "Open in one window"));
+        Press(Button(window, "Open in One Window"));
         Assert.Equal((GraphPlace.OneWindow, 3), (_place, _opened.Count));
-        Choose(window.MenuOf("4"), "Open in own windows");
+        Choose(window.MenuOf("4"), "Open in Own Windows");
         Assert.Equal((GraphPlace.OwnWindows, 6), (_place, _opened.Count));
 
-        Press(Button(window, "Delete fights"));
+        Press(Button(window, "Delete Fights"));
         Wait();
         Assert.Equal(["1", "3"], _store.Fights.Keys.Order());
         Assert.Equal("3", window.Picked);
@@ -374,7 +374,7 @@ public class SavedFightsWindowTests
 
     private static string Name(DependencyObject element) => AutomationProperties.GetName(element);
 
-    private static TextBox Box(DependencyObject from, string name = "Name of the fight") => All<TextBox>(from).Single(b => Name(b) == name);
+    private static TextBox Box(DependencyObject from, string name = "Name of the Fight") => All<TextBox>(from).Single(b => Name(b) == name);
 
     private static Button Button(DependencyObject from, string content) => All<Button>(from).Single(b => Equals(b.Content, content));
 

@@ -17,6 +17,7 @@ namespace MapleOverlay.Features.DamageGraph;
 /// </summary>
 internal sealed class RecordedListCard : Border
 {
+    // Saved in the settings as open or not: never change them. Heading is what they say.
     internal const string Skills = "Skills", Buffs = "Buffs and summons", Unused = "Unused";
     private const double IconSize = 28;
 
@@ -25,7 +26,7 @@ internal sealed class RecordedListCard : Border
     private readonly StackPanel _skills = new(), _buffs = new(), _unused = new(), _bursts = new() { Margin = new Thickness(0, 6, 0, 0) };
     private readonly Dictionary<string, (Expander List, TextBlock Count)> _lists = [];
     private readonly Button _addSkill = Add("+ Skill", "Pick skills on your quickslot bar");
-    private readonly Button _addBuff = Add("+ Buff or summon", "Box a buff's or summon's icon");
+    private readonly Button _addBuff = Add("+ Buff or Summon", "Box a buff's or summon's icon");
 
     // A change made in a row, which shows it already: drawing the rows again would take away what is being clicked.
     private bool _ownChange;
@@ -49,7 +50,7 @@ internal sealed class RecordedListCard : Border
         {
             Children =
             {
-                new TextBlock { Text = "What gets logged", FontWeight = FontWeights.SemiBold },
+                new TextBlock { Text = "What Gets Logged", FontWeight = FontWeights.SemiBold },
                 always,
                 new TextBlock { Text = "Bursts/Ascent", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) },
                 _bursts,
@@ -87,6 +88,8 @@ internal sealed class RecordedListCard : Border
         return button;
     }
 
+    private static string Heading(string list) => list == Buffs ? "Buffs and Summons" : list;
+
     // A list under its heading, with the button that adds to it at the right, there also while it is folded.
     private Grid List(string name, StackPanel rows, Button? add)
     {
@@ -95,12 +98,12 @@ internal sealed class RecordedListCard : Border
         rows.Margin = new Thickness(0, 6, 0, 0);
         var list = new Expander
         {
-            Header = new StackPanel { Orientation = Orientation.Horizontal, MinHeight = 24, Children = { new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, count } },
+            Header = new StackPanel { Orientation = Orientation.Horizontal, MinHeight = 24, Children = { new TextBlock { Text = Heading(name), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, count } },
             Content = rows, IsExpanded = _module.IsListOpen(name), Margin = default,
         };
         count.VerticalAlignment = VerticalAlignment.Center;
         list.SetResourceReference(StyleProperty, "SubExpander");
-        AutomationProperties.SetName(list, name);
+        AutomationProperties.SetName(list, Heading(name));
         list.Expanded += (_, _) => _module.SetListOpen(name, true);
         list.Collapsed += (_, _) => _module.SetListOpen(name, false);
         _lists[name] = (list, count);
@@ -202,7 +205,7 @@ internal sealed class RecordedListCard : Border
         }
         if (own?.Slot is not { } slot)
         {
-            var pick = new Button { Content = "Pick slot", VerticalAlignment = VerticalAlignment.Center };
+            var pick = new Button { Content = "Pick Slot", VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(pick, $"Pick the slot of {name}");
             pick.Click += async (_, _) => await PickBurst(id, null);
             return Line(Picture(null), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, Muted(isBurst ? "Not picked: the button that runs the whole sequence" : "Not picked") } }, pick);
@@ -213,7 +216,7 @@ internal sealed class RecordedListCard : Border
         }
         var where = Muted($"Row {slot.Row + 1} • Slot {slot.Column + 1}");
         where.Margin = default;
-        var change = new Button { Content = "Change slot", VerticalAlignment = VerticalAlignment.Center };
+        var change = new Button { Content = "Change Slot", VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(change, $"Change the slot of {name}");
         change.Click += async (_, _) => await PickBurst(id, slot, isSkill ? own : null);
         var clear = new Button { Content = "Clear", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
@@ -247,7 +250,7 @@ internal sealed class RecordedListCard : Border
         }
         var name = DamageGraphModule.NameOfBurst(id);
         if (await Quickslots.PickSlotsAsync(new SlotPickRequest(
-            $"Pick the slot of \"{name}\"", id is RecordedSkill.OriginId or RecordedSkill.AscentId ? $"Click your {name} skill." : $"Click the button that runs your whole {name.ToLowerInvariant()} sequence.",
+            $"Pick the Slot of \"{name}\"", id is RecordedSkill.OriginId or RecordedSkill.AscentId ? $"Click your {name} skill." : $"Click the button that runs your whole {name.ToLowerInvariant()} sequence.",
             taken, now, Multiple: false, Room: 1, TakenNote: "already logged")) is [var picked, ..])
         {
             if (skill is not null)
@@ -298,7 +301,7 @@ internal sealed class RecordedListCard : Border
     {
         var leave = new Button
         {
-            Content = "Leave out", ToolTip = $"Don't log it in fights. Nothing changes in {feature}", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+            Content = "Leave Out", ToolTip = $"Don't log it in fights. Nothing changes in {feature}", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
         };
         AutomationProperties.SetName(leave, $"Leave out {item.Name}");
         leave.Click += (_, _) =>
@@ -327,7 +330,7 @@ internal sealed class RecordedListCard : Border
         {
             note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
         }
-        var box = new Button { Content = boxed is null ? "Box icon" : "Box again", VerticalAlignment = VerticalAlignment.Center };
+        var box = new Button { Content = boxed is null ? "Box Icon" : "Box Again", VerticalAlignment = VerticalAlignment.Center };
         box.Click += (_, _) => _context?.Actions.Calibrate(buff.Id, redraw: boxed is not null);
         var name = NameLine(() => buff.Name, text => _module.RenameBuff(buff, text));
         return Line(
@@ -374,16 +377,16 @@ internal sealed class RecordedListCard : Border
     {
         var charges = new CheckBox
         {
-            Content = "Has charges", IsChecked = skill.HasCharges, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+            Content = "Has Charges", IsChecked = skill.HasCharges, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
             ToolTip = "Log a use each time the number in the icon's bottom-right corner goes down",
         };
         charges.SetResourceReference(StyleProperty, "Switch");
         var most = new NumberBox
         {
-            Minimum = 1, Maximum = RecordedSkill.ChargesLimit, SmallChange = 1, Unit = " max", Label = "Most charges", Value = skill.MostCharges,
+            Minimum = 1, Maximum = RecordedSkill.ChargesLimit, SmallChange = 1, Unit = " max", Label = "Most Charges", Value = skill.MostCharges,
             ToolTip = "The most charges this skill can have. A higher number read on its icon is ignored",
         };
-        AutomationProperties.SetName(most, "Most charges");
+        AutomationProperties.SetName(most, "Most Charges");
         var mostSlider = new SliderBox(most)
         {
             Width = 150, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Visibility = skill.HasCharges ? Visibility.Visible : Visibility.Collapsed,
@@ -470,7 +473,7 @@ internal sealed class RecordedListCard : Border
             VerticalContentAlignment = VerticalAlignment.Center,
         };
         swap.SetResourceReference(StyleProperty, "Plain");
-        AutomationProperties.SetName(swap, "Change slot");
+        AutomationProperties.SetName(swap, "Change Slot");
         swap.Click += async (_, _) => await PickSlot(skill);
         var line = new WrapPanel { Children = { where, swap } };
         if (skill.Slot is not null && Also(i => i.Slot == skill.Slot) is { } also)
@@ -492,7 +495,7 @@ internal sealed class RecordedListCard : Border
             return;
         }
         var picked = await Quickslots.PickSlotsAsync(new SlotPickRequest(
-            "Pick the skills to log", "Click each skill to log in fights. Nothing will alert for them.",
+            "Pick the Skills to Log", "Click each skill to log in fights. Nothing will alert for them.",
             Taken(), Current: null, Multiple: true, Room: DamageGraphModule.MaxSkills - _module.Skills.Count, TakenNote: "already logged"));
         foreach (var slot in picked)
         {
@@ -514,7 +517,7 @@ internal sealed class RecordedListCard : Border
             taken.Remove(own);
         }
         if (await Quickslots.PickSlotsAsync(new SlotPickRequest(
-            $"Pick the slot of \"{skill.Name}\"", "Click the skill's slot.", taken, skill.Slot, Multiple: false, Room: 1, TakenNote: "already logged"))
+            $"Pick the Slot of \"{skill.Name}\"", "Click the skill's slot.", taken, skill.Slot, Multiple: false, Room: 1, TakenNote: "already logged"))
             is [var picked, ..])
         {
             _module.SetSkillSlot(skill, picked.Slot, picked.Picture);

@@ -674,7 +674,7 @@ public class FightGraphTests
             ["Burst  214.8T, 19%", "214.8T, 19%", "215T, 19%", "215T …", "215T"],
             GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact)));
         Assert.Equal("≥50.9T, 5%", GraphText.BurstLabels(BurstKind.MiniBurst, new Amount(50.9e12, Certainty.AtLeast), new Amount(0.05, Certainty.AtLeast))[1]);
-        Assert.Equal(["Mini burst"], GraphText.BurstLabels(BurstKind.MiniBurst, null, null));
+        Assert.Equal(["Mini Burst"], GraphText.BurstLabels(BurstKind.MiniBurst, null, null));
         Assert.All(GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact), origin: true), l => Assert.Contains("Origin", l, StringComparison.Ordinal));
     }
 

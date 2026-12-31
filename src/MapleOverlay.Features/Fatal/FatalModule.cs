@@ -22,8 +22,8 @@ public sealed class FatalModule : IFeatureModule, ILayoutPreview, IWatchedItems
 
     private static readonly CalibrationRequirements Requirements = new(
         [
-            new RegionRequirement(KnownRegions.BuffBar, "Buff bar"),
-            new RegionRequirement(KnownRegions.BuffFavorites, "Buff favorites", IsOptional: true),
+            new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
+            new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
         ],
         [
             new IconRequirement(FatalIconId, "Fatal",

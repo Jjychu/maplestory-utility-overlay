@@ -162,7 +162,7 @@ internal sealed class BannerPosition(
 /// does for widgets), so the grip's readout and limits work the same way.
 /// </summary>
 internal sealed class BannerEditItem(
-    BannerPosition position, string displayName = "Skill notifier banner", string previewText = "Available") : IEditLayoutItem
+    BannerPosition position, string displayName = "Skill Notifier Banner", string previewText = "Available") : IEditLayoutItem
 {
     private PixelRect _area;
 

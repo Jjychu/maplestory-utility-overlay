@@ -76,7 +76,7 @@ public sealed class RecordingStatusTests
         {
             Kind = FightKind.Boss, StartedUtc = DateTimeOffset.UnixEpoch, Seconds = 492.4, Damage = [new(490, 2_765_000_000_000_000)],
         };
-        Assert.Equal(new FeatureStatus("Last fight", "8:12  ·  2,765T"), Status());
+        Assert.Equal(new FeatureStatus("Last Fight", "8:12  ·  2,765T"), Status());
 
         _last = _last with { Damage = [] };
         Assert.Equal("8:12  ·  no damage read", Status().Detail);

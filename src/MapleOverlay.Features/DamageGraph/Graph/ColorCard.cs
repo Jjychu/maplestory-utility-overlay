@@ -30,10 +30,10 @@ internal sealed class ColorCard : StackPanel
             {
                 Children.Add(choice);
             }
-            Children.Add(Named(bar is null ? "Opacity" : "Bar opacity", OpacityBox(options, bar ?? key, $"Opacity of {name}", changed)));
+            Children.Add(Named(bar is null ? "Opacity" : "Bar Opacity", OpacityBox(options, bar ?? key, $"Opacity of {name}", changed)));
             if (bar is not null)
             {
-                Children.Add(Named("Shade opacity", OpacityBox(options, key, $"Opacity of the shading of {name}", changed)));
+                Children.Add(Named("Shade Opacity", OpacityBox(options, key, $"Opacity of the shading of {name}", changed)));
             }
             var original = new Button { Content = "Default", ToolTip = "Its colour and opacity as they were at first", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
             original.Click += (_, _) =>

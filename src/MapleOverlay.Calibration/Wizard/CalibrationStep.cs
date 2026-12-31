@@ -39,7 +39,7 @@ public static class CalibrationSteps
     public const string IconBoxAdvice =
         "Click to place the box, then drag it or use the arrow keys (Shift = 5 px) while watching the magnifier, until "
         + "none of the neighbouring icon shows. If the box is bigger or smaller than the icon, change its size under "
-        + "\"Fine-tune\": it sets the icon size.";
+        + "\"Fine-Tune\": it sets the icon size.";
 
     /// <summary>How to place a region's box.</summary>
     public const string RegionAdvice =
@@ -91,7 +91,7 @@ public static class CalibrationSteps
                 CalibrationStepKind.Icon,
                 icon.IconId,
                 icon.DisplayName,
-                $"Click the {icon.DisplayName}{(icon.DisplayName.EndsWith(" icon", StringComparison.Ordinal) ? "" : " icon")}, "
+                $"Click the {(icon.DisplayName.EndsWith(" Icon", StringComparison.OrdinalIgnoreCase) ? icon.DisplayName[..^5] : icon.DisplayName)} icon, "
                     + (icon.Anywhere ? "anywhere on the screen." : $"inside the {places}, or in the skill menu.")
                     + (fatal ? " Too quick to screenshot? Use \"Record\"." : "")
                     + (icon.Hint is { } hint ? " " + hint : "")

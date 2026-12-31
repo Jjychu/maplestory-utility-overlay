@@ -13,7 +13,7 @@ internal static class StatsText
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public static string Kind(SavedFight fight) => fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss fight" : "Run without a boss");
+    public static string Kind(SavedFight fight) => fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss Fight" : "Run Without a Boss");
 
     public static string Date(SavedFight fight) => fight.Made.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm", Inv);
 
@@ -69,7 +69,7 @@ internal static class StatsText
         GraphText.WithOrigin(Name(kind, number), bursts.Any(b => b.Kind == kind && b.Number == number && b.WithOrigin == true));
 
     public static string Name(BurstKind? kind, int number) =>
-        $"{kind switch { null => "Normal", BurstKind.MiniBurst => "Mini", BurstKind.Unknown => "Burst or mini", _ => "Burst" }} {number}";
+        $"{kind switch { null => "Normal", BurstKind.MiniBurst => "Mini", BurstKind.Unknown => "Burst or Mini", _ => "Burst" }} {number}";
 
     /// <param name="only">There is no other of its kind: nothing to be best of.</param>
     public static string AgainstBest(double? below, bool only) => below switch
@@ -82,6 +82,6 @@ internal static class StatsText
 
     public static string Name(PartKinds kind, bool originKnown = true) => kind switch
     {
-        PartKinds.Origin => "Origin bursts", PartKinds.Burst => originKnown ? "Normal bursts" : "Bursts", PartKinds.Mini => "Minis", PartKinds.Unsure => "Burst or mini", _ => "Normal",
+        PartKinds.Origin => "Origin Bursts", PartKinds.Burst => originKnown ? "Normal Bursts" : "Bursts", PartKinds.Mini => "Minis", PartKinds.Unsure => "Burst or Mini", _ => "Normal",
     };
 }

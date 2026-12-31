@@ -49,7 +49,7 @@ internal sealed record FightVideoSetup
             }
         }
         Add(DamageGraphModule.BurstSkillId, "Burst", burst, isBurst: true);
-        Add(DamageGraphModule.MiniBurstSkillId, "Mini burst", mini, isBurst: true);
+        Add(DamageGraphModule.MiniBurstSkillId, "Mini Burst", mini, isBurst: true);
         Add(OriginId, "Origin", origin, isBurst: false);
         return new FightVideoSetup { Quickslots = watches, Features = [new WatchedFeature("Video", true, items)] };
     }

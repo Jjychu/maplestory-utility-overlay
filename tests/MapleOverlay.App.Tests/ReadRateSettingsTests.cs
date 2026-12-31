@@ -108,7 +108,7 @@ public class ReadRateSettingsTests
         view.MissingBuff.Value = 10;
         view.BindWait.Value = 1;
 
-        var reset = view.Children.OfType<System.Windows.Controls.Button>().Single(b => (string)b.Content == "Reset all");
+        var reset = view.Children.OfType<System.Windows.Controls.Button>().Single(b => (string)b.Content == "Reset All");
         reset.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
         var saved = section.Get<ReadRateSettings>();

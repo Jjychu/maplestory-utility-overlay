@@ -57,6 +57,25 @@ public class UpdateCheckTests
         Assert.Empty(_log);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_newer_beta_is_offered_unless_betas_are_turned_off(bool betas)
+    {
+        var settings = new InMemorySettingsSection("updates");
+        if (!betas)
+        {
+            settings.Set(new UpdateSettings { IncludeBetas = false });
+        }
+        var source = new FakeSource(Release("v1.1.0-beta.2") with { IsPrerelease = true });
+        var updates = new List<AvailableUpdate>();
+
+        await UpdateCheck.RunAsync(settings, source, Current, updates.Add, log: _log.Add);
+
+        Assert.Equal(betas, source.AskedForBetas);
+        Assert.Equal(betas ? 1 : 0, updates.Count);
+    }
+
     [Fact]
     public async Task Turned_off_means_no_network_call_and_no_prompt()
     {
@@ -204,8 +223,11 @@ public class UpdateCheckTests
 
         public int Calls { get; private set; }
 
-        public Task<ReleaseInfo?> GetLatestAsync(CancellationToken cancellationToken)
+        public bool? AskedForBetas { get; private set; }
+
+        public Task<ReleaseInfo?> GetLatestAsync(bool includePrereleases, CancellationToken cancellationToken)
         {
+            AskedForBetas = includePrereleases;
             Calls++;
             return respond(cancellationToken);
         }

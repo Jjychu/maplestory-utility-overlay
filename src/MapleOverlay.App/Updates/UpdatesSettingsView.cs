@@ -18,10 +18,20 @@ internal sealed class UpdatesSettingsView : StackPanel
         ArgumentNullException.ThrowIfNull(current);
 
         CheckOnLaunch = SettingsUi.Switch(
-            "Check for a new version when MapleOverlay starts", settings.Get<UpdateSettings>().CheckOnLaunch,
+            "Check for a New Version When MapleOverlay Starts", settings.Get<UpdateSettings>().CheckOnLaunch,
             on => Save(settings, on));
         CheckOnLaunch.ToolTip = "Only asks GitHub whether a newer release exists. It never downloads or installs anything by itself.";
         Children.Add(CheckOnLaunch);
+
+        IncludeBetas = SettingsUi.Switch(
+            "Also Tell Me About New Betas", settings.Get<UpdateSettings>().IncludeBetas, on =>
+            {
+                var value = settings.Get<UpdateSettings>();
+                value.IncludeBetas = on;
+                settings.Set(value);
+            });
+        IncludeBetas.ToolTip = "Betas come before a stable release, so some features in them may not work as they should.";
+        Children.Add(IncludeBetas);
 
         Children.Add(SettingsUi.Note($"This is version {current}."));
         if (check is null)
@@ -34,7 +44,7 @@ internal sealed class UpdatesSettingsView : StackPanel
         var download = SettingsUi.Button("Download", () => UpdateCheck.OpenPage(found!), "Opens the download page in your browser.");
         download.Visibility = Visibility.Collapsed;
         Button? now = null;
-        now = SettingsUi.Button("Check now", async () =>
+        now = SettingsUi.Button("Check Now", async () =>
         {
             now!.IsEnabled = false;
             result.Text = "Checking...";
@@ -50,6 +60,8 @@ internal sealed class UpdatesSettingsView : StackPanel
     }
 
     internal CheckBox CheckOnLaunch { get; }
+
+    internal CheckBox IncludeBetas { get; }
 
     private static void Save(ISettingsSection settings, bool checkOnLaunch)
     {

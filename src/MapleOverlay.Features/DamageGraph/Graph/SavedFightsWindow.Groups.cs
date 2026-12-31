@@ -147,8 +147,8 @@ internal sealed partial class SavedFightsWindow
             small.Margin = new Thickness(0, 0, 8, 8);
             pictures.Children.Add(small);
         }
-        var title = new TextBlock { Text = $"{names.Count} fights picked", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) };
-        var together = Primary("Open in one window", () => _openGraphs(names, GraphPlace.OneWindow));
+        var title = new TextBlock { Text = $"{names.Count} Fights Picked", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) };
+        var together = Primary("Open in One Window", () => _openGraphs(names, GraphPlace.OneWindow));
         together.ToolTip = $"Up to {FightGraphWindow.Most} in a window; more go to another one";
         var combine = Plain("Combine…", () => ShowCombineOrder([.. names.Order(StringComparer.Ordinal)]));
         combine.ToolTip = "One new log of these, for a fight that ended early and was logged again. They stay as they are";
@@ -162,8 +162,8 @@ internal sealed partial class SavedFightsWindow
                 {
                     Children =
                     {
-                        together, Plain("Open in own windows", () => _openGraphs(names, GraphPlace.OwnWindows)), AddToOpen(names),
-                        combine, GroupButton(names), Danger("Delete fights", () => DeleteFights(names)),
+                        together, Plain("Open in Own Windows", () => _openGraphs(names, GraphPlace.OwnWindows)), AddToOpen(names),
+                        combine, GroupButton(names), Danger("Delete Fights", () => DeleteFights(names)),
                     },
                 },
             },
@@ -205,7 +205,7 @@ internal sealed partial class SavedFightsWindow
             Margin = new Thickness(12, 0, 0, 0),
             Children =
             {
-                new TextBlock { Text = "Combine in this order", FontWeight = FontWeights.SemiBold }, rows,
+                new TextBlock { Text = "Combine in This Order", FontWeight = FontWeights.SemiBold }, rows,
                 new WrapPanel { Children = { Primary("Combine", () => CombineFights(order)), Plain("Cancel", ShowSeveral) } },
             },
         };
@@ -224,7 +224,7 @@ internal sealed partial class SavedFightsWindow
 
     private Button AddToOpen(IReadOnlyList<string> names)
     {
-        var button = Plain("Add to open graph", () => _openGraphs(names, GraphPlace.OpenWindow));
+        var button = Plain("Add to Open Graph", () => _openGraphs(names, GraphPlace.OpenWindow));
         button.ToolTip = "In the graph window you used last; a new one if none is open";
         return button;
     }
@@ -253,7 +253,7 @@ internal sealed partial class SavedFightsWindow
             Pick(name);
         }
         var names = _picked.ToList();
-        var group = new MenuItem { Header = "Move to group" };
+        var group = new MenuItem { Header = "Move to Group" };
         foreach (var item in GroupMenu(names))
         {
             group.Items.Add(item);
@@ -261,14 +261,14 @@ internal sealed partial class SavedFightsWindow
         return
         [
             .. names.Count == 1
-                ? [Menus.Item("Open graph", () => _openGraphs(names, GraphPlace.OwnWindows))]
-                : new Control[] { Menus.Item("Open in one window", () => _openGraphs(names, GraphPlace.OneWindow)), Menus.Item("Open in own windows", () => _openGraphs(names, GraphPlace.OwnWindows)) },
-            Menus.Item("Add to open graph", () => _openGraphs(names, GraphPlace.OpenWindow)),
-            .. names.Exists(n => _read.GetValueOrDefault(n).Line is { Temporary: true }) ? [Menus.Item(names.Count == 1 ? "Keep fight" : "Keep fights", () => KeepFights(names))] : Array.Empty<Control>(),
+                ? [Menus.Item("Open Graph", () => _openGraphs(names, GraphPlace.OwnWindows))]
+                : new Control[] { Menus.Item("Open in One Window", () => _openGraphs(names, GraphPlace.OneWindow)), Menus.Item("Open in Own Windows", () => _openGraphs(names, GraphPlace.OwnWindows)) },
+            Menus.Item("Add to Open Graph", () => _openGraphs(names, GraphPlace.OpenWindow)),
+            .. names.Exists(n => _read.GetValueOrDefault(n).Line is { Temporary: true }) ? [Menus.Item(names.Count == 1 ? "Keep Fight" : "Keep Fights", () => KeepFights(names))] : Array.Empty<Control>(),
             .. names.Count == 1 && _store.Load(name) is { } fight ? Recording.Menu(name, fight) : [],
             new Separator(), group, new Separator(),
-            Menus.Item(names.Count == 1 ? "Delete picture" : "Delete pictures", () => DeletePictures(names)),
-            Menus.Item(names.Count == 1 ? "Delete fight" : "Delete fights", () => DeleteFights(names)),
+            Menus.Item(names.Count == 1 ? "Delete Picture" : "Delete Pictures", () => DeletePictures(names)),
+            Menus.Item(names.Count == 1 ? "Delete Fight" : "Delete Fights", () => DeleteFights(names)),
         ];
     }
 
@@ -287,7 +287,7 @@ internal sealed partial class SavedFightsWindow
     internal IReadOnlyList<Control> GroupMenu(IReadOnlyList<string> names)
     {
         var now = GroupOf(names);
-        var none = Menus.Item("No group", () => MoveTo(names, null));
+        var none = Menus.Item("No Group", () => MoveTo(names, null));
         none.IsChecked = now == "";
         var items = new List<Control> { none };
         foreach (var group in Groups())
@@ -297,7 +297,7 @@ internal sealed partial class SavedFightsWindow
             items.Add(item);
         }
         items.Add(new Separator());
-        items.Add(Menus.Item("New group", () => AskName("New group", "", "Create", name => MoveTo(names, name))));
+        items.Add(Menus.Item("New Group", () => AskName("New Group", "", "Create", name => MoveTo(names, name))));
         return items;
     }
 
@@ -337,7 +337,7 @@ internal sealed partial class SavedFightsWindow
     private void AskName(string title, string now, string button, Action<string> named)
     {
         var box = new TextBox { Text = now, MaxLength = 40 };
-        AutomationProperties.SetName(box, "Name of the group");
+        AutomationProperties.SetName(box, "Name of the Group");
         var go = Primary(button, Go);
         go.Margin = new Thickness(0, 10, 0, 0);
         go.HorizontalAlignment = HorizontalAlignment.Left;
@@ -369,12 +369,12 @@ internal sealed partial class SavedFightsWindow
 
     internal IReadOnlyList<Control> MenuOfGroup(string group) =>
     [
-        Menus.Item("Pick all fights in it", () =>
+        Menus.Item("Pick All Fights in It", () =>
         {
             Go(group);
             Pick(In(group));
         }),
-        Menus.Item("Rename group", () => AskName("Rename group", group, "Rename", name =>
+        Menus.Item("Rename Group", () => AskName("Rename Group", group, "Rename", name =>
         {
             if (_place == group)
             {
@@ -382,7 +382,7 @@ internal sealed partial class SavedFightsWindow
             }
             Regroup(In(group), name);
         })),
-        Menus.Item("Remove group, keep its fights", () => Regroup(In(group), null)),
+        Menus.Item("Remove Group, Keep Its Fights", () => Regroup(In(group), null)),
     ];
 
     // Also those that weren't read yet.
@@ -439,8 +439,8 @@ internal sealed partial class SavedFightsWindow
     private void DeleteFights(IReadOnlyList<string> names)
     {
         var (title, question) = names.Count == 1
-            ? ("Delete fight", "Delete this fight and its picture? They go to the Recycle Bin.")
-            : ("Delete fights", $"Delete these {names.Count} fights and their pictures? They go to the Recycle Bin.");
+            ? ("Delete Fight", "Delete this fight and its picture? They go to the Recycle Bin.")
+            : ("Delete Fights", $"Delete these {names.Count} fights and their pictures? They go to the Recycle Bin.");
         if (!_confirm(title, question, title))
         {
             return;
@@ -480,8 +480,8 @@ internal sealed partial class SavedFightsWindow
     private void DeletePictures(IReadOnlyList<string> names)
     {
         var (title, question) = names.Count == 1
-            ? ("Delete picture", "Delete the picture of this fight? The fight stays. The picture goes to the Recycle Bin.")
-            : ("Delete pictures", $"Delete the pictures of these {names.Count} fights? The fights stay. The pictures go to the Recycle Bin.");
+            ? ("Delete Picture", "Delete the picture of this fight? The fight stays. The picture goes to the Recycle Bin.")
+            : ("Delete Pictures", $"Delete the pictures of these {names.Count} fights? The fights stay. The pictures go to the Recycle Bin.");
         if (!_confirm(title, question, title))
         {
             return;

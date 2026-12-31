@@ -408,7 +408,7 @@ public class BannerPerSourceTests
             var alerts = new InMemorySettingsSection(AlertSettings.SectionKey);
             var layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
             var position = new BannerPosition(alerts, layout, BannerPosition.SummonLayoutKey, BannerPlacement.BelowCenter, BannerKind.Summon);
-            var item = new BannerEditItem(position, "Summon banner", "Summon ending");
+            var item = new BannerEditItem(position, "Summon Banner", "Summon ending");
             var undo = item.Snapshot();
             position.SetPlacement(BannerPlacement.TopLeft);
 
@@ -450,7 +450,7 @@ public class BannerPerSourceTests
 
             Assert.True(cards[0].IsExpanded);
             Assert.Equal(0, page.Shown);
-            Assert.Equal(["Skill Notifier", "Summons", "Burst / Mini burst", "Boss bind", "Damage Graph"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
+            Assert.Equal(["Skill Notifier", "Summons", "Burst / Mini Burst", "Boss Bind", "Damage Graph"], cards.Select(c => ((TextBlock)((DockPanel)c.Header).Children[1]).Text));
             Assert.NotNull(page);
 
             cards[1].Placement.SelectedItem = BannerPlacement.TopRight;

@@ -111,7 +111,7 @@ public sealed class AlertTimeline : FrameworkElement
         _canvas.MouseLeftButtonUp += OnUp;
         _canvas.LostMouseCapture += (_, _) => (_pressed, _dragging) = (null, false);
         _canvas.SizeChanged += (_, _) => Draw();
-        AutomationProperties.SetName(this, "Alert times");
+        AutomationProperties.SetName(this, "Alert Times");
         Draw();
     }
 

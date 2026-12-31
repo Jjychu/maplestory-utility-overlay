@@ -13,13 +13,13 @@ internal sealed class RecordingWindow : Window
 
     private readonly StackPanel _message = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24) };
     private readonly TextBlock _why = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 460 };
-    private readonly Button _external = new() { Content = "Open in your video player", HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+    private readonly Button _external = new() { Content = "Open in Your Video Player", HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
     private readonly StackPanel _controls = new() { Margin = new Thickness(12, 8, 12, 12) };
     private readonly Slider _position = new() { IsMoveToPointEnabled = true, SmallChange = RecordingPlayer.Step, LargeChange = RecordingPlayer.Step, Maximum = 1 };
     private readonly Grid _mark = new() { Height = 3, Margin = new Thickness(Thumb / 2, 0, Thumb / 2, 0) };
     private readonly PlayerControls _buttons;
     private readonly TextBlock _time = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _hint = new() { Text = "Where the fight starts in this video isn't known: go to the moment the boss's HP bar appears and click \"The fight starts here\".", TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TextBlock _hint = new() { Text = "Where the fight starts in this video isn't known: go to the moment the boss's HP bar appears and click \"The Fight Starts Here\".", TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 8, 0, 0) };
     private bool _showing;
 
     public RecordingWindow(RecordingPlayer player)
@@ -36,7 +36,7 @@ internal sealed class RecordingWindow : Window
         _message.Children.Add(_why);
         _message.Children.Add(_external);
         _buttons = new PlayerControls(player);
-        AutomationProperties.SetName(_position, "Position in the video");
+        AutomationProperties.SetName(_position, "Position in the Video");
         _position.ValueChanged += (_, e) =>
         {
             if (!_showing)
@@ -48,7 +48,7 @@ internal sealed class RecordingWindow : Window
         DockPanel.SetDock(_buttons.Sound, Dock.Right);
         var here = new Button
         {
-            Content = "The fight starts here", Margin = new Thickness(12, 0, 0, 0),
+            Content = "The Fight Starts Here", Margin = new Thickness(12, 0, 0, 0),
             ToolTip = "Go to the moment the boss's HP bar appears and click this; the graph and the recording then match.",
         };
         here.Click += (_, _) => player.StartHere();

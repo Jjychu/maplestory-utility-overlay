@@ -110,7 +110,7 @@ internal sealed record FightLine(DateTime Made, string Kind, string Length, stri
 {
     /// <param name="character">The name of the character it was recorded on; null where that isn't known.</param>
     public static FightLine Of(SavedFight fight, string? character = null) => new(
-        fight.Made.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss fight" : "Dummy"), GraphText.Time(fight.Seconds),
+        fight.Made.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss Fight" : "Dummy"), GraphText.Time(fight.Seconds),
         fight.Damage.Count > 0 ? GraphText.Damage(fight.Damage[^1].Damage) : "not read",
         fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group, fight.Notes, character, fight.Boss,
         fight.MadeUtc is null ? null : fight.StartedUtc.ToLocalTime().DateTime, fight.Temporary);

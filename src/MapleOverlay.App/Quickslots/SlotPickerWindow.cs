@@ -47,7 +47,7 @@ internal sealed class SlotPickerWindow : Window
         _grid = new UniformGrid { Rows = 2, Columns = columns };
         _hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10), MaxWidth = Math.Max(300, columns * 48) };
 
-        var again = new Button { Content = "Retake pictures", IsEnabled = retake is not null };
+        var again = new Button { Content = "Retake Pictures", IsEnabled = retake is not null };
         again.Click += async (_, _) =>
         {
             again.IsEnabled = false;
@@ -183,7 +183,7 @@ internal sealed class SlotPickerWindow : Window
     private void DescribeSelection()
     {
         _add.IsEnabled = _selected.Count > 0;
-        _add.Content = _selected.Count == 1 ? "Add 1 skill" : $"Add {_selected.Count} skills";
+        _add.Content = _selected.Count == 1 ? "Add 1 Skill" : $"Add {_selected.Count} Skills";
     }
 }
 

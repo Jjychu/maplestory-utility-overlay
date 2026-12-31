@@ -101,7 +101,7 @@ internal static class InventedStats
 
     private static FightPart Part(BurstKind? kind, int number, double from, double to, Amount? trillions, params PartUse[] used) => new(kind, number, new Span(from, to), used)
     {
-        Damage = trillions is { } t ? t with { Value = t.Value * Trillion } : null, Share = trillions is { } s ? s with { Value = s.Value / 1286.4 } : null,
+        Seconds = to - from, Damage = trillions is { } t ? t with { Value = t.Value * Trillion } : null, Share = trillions is { } s ? s with { Value = s.Value / 1286.4 } : null,
     };
 
     private static IReadOnlyDictionary<string, string> Names { get; } = new Dictionary<string, string>

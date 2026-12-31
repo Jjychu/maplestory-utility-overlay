@@ -37,13 +37,13 @@ internal sealed partial class FightGraphPane : UserControl
     private readonly Dictionary<string, FightLine?> _lines = [];
     private readonly Func<IGlowColorChoice, IRecentColors, object?> _colorChoice;
     private readonly Button _add = new() { Content = "+ Graph", ToolTip = "Open another fight at the same time, in this window or in a new one", Margin = new Thickness(6, 0, 0, 0) };
-    private readonly Button _own = new() { Content = "Own window", ToolTip = "Move this graph to a window of its own", Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly Button _own = new() { Content = "Own Window", ToolTip = "Move this graph to a window of its own", Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _close = new() { Content = "✕", ToolTip = "Close this graph", Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
-    private readonly Button _showButton = new() { Content = "Show and colours", Margin = new Thickness(6, 0, 0, 0) };
+    private readonly Button _showButton = new() { Content = "Show and Colours", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _setups = new() { Content = "Setups", ToolTip = "Save how the graph looks now, or use a look you saved", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Button _statsButton = new() { Content = "Stats", ToolTip = "The fight in numbers: bursts, skills, buffs and binds", Margin = new Thickness(6, 0, 0, 0) };
-    private readonly CheckBox _selectButton = new() { Content = "Select section", ToolTip = "Then drag over the chart to see the stats of that section alone. Dragging with the right mouse button does the same. Esc shows the whole fight again", Margin = new Thickness(0, 0, 6, 4) };
-    private readonly Button _keep = new() { Content = "Keep fight", Margin = new Thickness(6, 0, 0, 0), ToolTip = "This fight is temporary: newer ones replace it. Keep it for good" };
+    private readonly CheckBox _selectButton = new() { Content = "Select Section", ToolTip = "Then drag over the chart to see the stats of that section alone. Dragging with the right mouse button does the same. Esc shows the whole fight again", Margin = new Thickness(0, 0, 6, 4) };
+    private readonly Button _keep = new() { Content = "Keep Fight", Margin = new Thickness(6, 0, 0, 0), ToolTip = "This fight is temporary: newer ones replace it. Keep it for good" };
     private readonly Button _recordingButton = new() { Content = "Recording", Margin = new Thickness(6, 0, 0, 0) };
     private readonly Func<string, string?> _characterName;
     private readonly Action<string> _edited;
@@ -127,7 +127,7 @@ internal sealed partial class FightGraphPane : UserControl
         View.Picked += Watch;
         View.SectionPicked += PickSection;
         _selectButton.SetResourceReference(StyleProperty, "Chip");
-        AutomationProperties.SetName(_selectButton, "Select section");
+        AutomationProperties.SetName(_selectButton, "Select Section");
         _selectButton.Click += (_, _) => View.Selecting = _selectButton.IsChecked == true;
         AutomationProperties.SetName(_close, "Close this graph");
         _add.Click += (_, _) => PickAnother();
@@ -417,7 +417,7 @@ internal sealed partial class FightGraphPane : UserControl
             CloseCard();
             SavedFightsAsked?.Invoke();
         };
-        OpenCard("fights", "Saved fights", 550, _pick, new FightList(_browser, _lines, name =>
+        OpenCard("fights", "Saved Fights", 550, _pick, new FightList(_browser, _lines, name =>
         {
             CloseCard();
             Step(() => _browser.Go(name));
@@ -427,8 +427,8 @@ internal sealed partial class FightGraphPane : UserControl
     /// <summary>Opens the list of saved fights to open one more of.</summary>
     internal void PickAnother()
     {
-        var apart = new CheckBox { Content = "In a new window", Margin = new Thickness(6, 0, 0, 8) };
-        AutomationProperties.SetName(apart, "In a new window");
+        var apart = new CheckBox { Content = "In a New Window", Margin = new Thickness(6, 0, 0, 8) };
+        AutomationProperties.SetName(apart, "In a New Window");
         DockPanel.SetDock(apart, Dock.Top);
         var list = new FightList(_browser, _lines, name =>
         {
@@ -436,14 +436,14 @@ internal sealed partial class FightGraphPane : UserControl
             Another?.Invoke(name, apart.IsChecked != true);
         }, _characterName);
         list.Whole = new DockPanel { Children = { apart, list } };
-        OpenCard("another", "Open another fight", 550, _add, list.Whole);
+        OpenCard("another", "Open Another Fight", 550, _add, list.Whole);
     }
 
     /// <summary>Opens the choice of how the damage per second is counted.</summary>
     internal void PickDps(FrameworkElement? from)
     {
-        var whole = new RadioButton { Content = _graph!.StartsOver ? "Average of the whole phase so far" : "Average of the whole fight so far", IsChecked = _options.DpsOfWholeFight, Margin = new Thickness(0, 4, 0, 4) };
-        var last = new RadioButton { Content = "Average of the last seconds:", IsChecked = !_options.DpsOfWholeFight, Margin = new Thickness(0, 4, 0, 4) };
+        var whole = new RadioButton { Content = _graph!.StartsOver ? "Average of the Whole Phase So Far" : "Average of the Whole Fight So Far", IsChecked = _options.DpsOfWholeFight, Margin = new Thickness(0, 4, 0, 4) };
+        var last = new RadioButton { Content = "Average of the Last Seconds:", IsChecked = !_options.DpsOfWholeFight, Margin = new Thickness(0, 4, 0, 4) };
         var box = new NumberBox { Label = "Seconds", Minimum = DpsWay.Fewest, Maximum = DpsWay.Most, SmallChange = 1, Unit = " s", Value = _options.Dps.Last ?? _options.DpsSeconds };
         whole.Checked += (_, _) => Count(true);
         last.Checked += (_, _) => Count(false);
@@ -456,7 +456,7 @@ internal sealed partial class FightGraphPane : UserControl
             }
             last.IsChecked = true; // counts too
         };
-        OpenCard("dps", "How DPS is counted", 300, from, new StackPanel { Children = { last, new SliderBox(box) { Margin = new Thickness(20, 0, 0, 6) }, whole } });
+        OpenCard("dps", "How DPS Is Counted", 300, from, new StackPanel { Children = { last, new SliderBox(box) { Margin = new Thickness(20, 0, 0, 6) }, whole } });
 
         void Count(bool wholeFight)
         {
@@ -470,10 +470,10 @@ internal sealed partial class FightGraphPane : UserControl
     {
         var name = key switch
         {
-            GraphKeys.Damage => "Damage per second",
-            GraphKeys.Total => "Total damage",
+            GraphKeys.Damage => "Damage per Second",
+            GraphKeys.Total => "Total Damage",
             GraphKeys.BossHp => "Boss HP",
-            GraphKeys.NoDamage => "No damage",
+            GraphKeys.NoDamage => "No Damage",
             GraphKeys.Burst => GraphText.Name(BurstKind.Burst),
             GraphKeys.Origin => GraphText.Origin,
             GraphKeys.MiniBurst => GraphText.Name(BurstKind.MiniBurst),
@@ -633,7 +633,7 @@ internal sealed partial class FightGraphPane : UserControl
         _lost.SetResourceReference(StyleProperty, "Muted");
         var table = new Expander
         {
-            Header = "Damage by burst", IsExpanded = _options.TableOpen, Margin = new Thickness(0, 6, 0, 0),
+            Header = "Damage by Burst", IsExpanded = _options.TableOpen, Margin = new Thickness(0, 6, 0, 0),
             Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 260, Content = new StackPanel { Children = { _table, _lost } } },
         };
         table.SetResourceReference(StyleProperty, "SubExpander");
@@ -673,13 +673,13 @@ internal sealed partial class FightGraphPane : UserControl
     internal void PickFlips(FrameworkElement? from)
     {
         var boxes = new StackPanel();
-        boxes.Children.Add(Option("Flip damage per second", _options.FlipDamage, v => _options.FlipDamage = v));
-        boxes.Children.Add(Option("Flip total damage", _options.FlipTotal, v => _options.FlipTotal = v));
+        boxes.Children.Add(Option("Flip Damage per Second", _options.FlipDamage, v => _options.FlipDamage = v));
+        boxes.Children.Add(Option("Flip Total Damage", _options.FlipTotal, v => _options.FlipTotal = v));
         if (!_graph!.Hp.IsEmpty)
         {
-            boxes.Children.Add(Option("Flip boss HP", _options.FlipBossHp, v => _options.FlipBossHp = v));
+            boxes.Children.Add(Option("Flip Boss HP", _options.FlipBossHp, v => _options.FlipBossHp = v));
         }
-        OpenCard("flips", "Upside down", 220, from, boxes);
+        OpenCard("flips", "Upside Down", 220, from, boxes);
     }
 
     /// <summary>Opens the choice of which phases of the open fight are shown, and whether the numbers start over in each.</summary>
@@ -701,15 +701,15 @@ internal sealed partial class FightGraphPane : UserControl
             var line = new DockPanel();
             if (graph.Phases.Count > 1)
             {
-                line.Children.Add(Edit("Delete", $"Delete phase {phase + 1}", "For a phase that wasn't one: the boss's HP read in it is thrown out. The damage stays.", () => graph.Without(phase)));
+                line.Children.Add(Edit("Delete", $"Delete Phase {phase + 1}", "For a phase that wasn't one: the boss's HP read in it is thrown out. The damage stays.", () => graph.Without(phase)));
                 if (phase > 0)
                 {
-                    line.Children.Add(Edit("Merge ↑", $"Merge phase {phase + 1} with the one above", "For one phase seen as two: it becomes part of the one above", () => graph.Merged(phase)));
+                    line.Children.Add(Edit("Merge ↑", $"Merge Phase {phase + 1} with the One Above", "For one phase seen as two: it becomes part of the one above", () => graph.Merged(phase)));
                 }
             }
             var rename = new Button { Content = "✎", ToolTip = "Name this phase", FontSize = 12, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             rename.SetResourceReference(StyleProperty, "Plain");
-            AutomationProperties.SetName(rename, $"Rename phase {phase + 1}");
+            AutomationProperties.SetName(rename, $"Rename Phase {phase + 1}");
             DockPanel.SetDock(rename, Dock.Right);
             rename.Click += (_, _) =>
             {
@@ -734,15 +734,15 @@ internal sealed partial class FightGraphPane : UserControl
         }
         if (graph.Fight.JoinedPhases is not null || graph.Fight.DeletedPhases is not null)
         {
-            var restore = Edit("Restore the detected phases", "Restore the detected phases", "Takes back every merge and delete", () => (null, null));
+            var restore = Edit("Restore the Detected Phases", "Restore the Detected Phases", "Takes back every merge and delete", () => (null, null));
             (restore.HorizontalAlignment, restore.Margin) = (HorizontalAlignment.Left, new Thickness(0, 6, 0, 0));
             choice.Children.Add(restore);
         }
         KeepOne();
-        var numbers = new TextBlock { Text = "DPS, total damage and boss HP", FontSize = 12, Margin = new Thickness(0, 10, 0, 2) };
+        var numbers = new TextBlock { Text = "DPS, Total Damage and Boss HP", FontSize = 12, Margin = new Thickness(0, 10, 0, 2) };
         numbers.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
         choice.Children.Add(numbers);
-        foreach (var (text, joined) in new[] { ("Go on over all phases", true), ("Start over in each phase", false) })
+        foreach (var (text, joined) in new[] { ("Go on Over All Phases", true), ("Start Over in Each Phase", false) })
         {
             var one = new RadioButton { Content = text, IsChecked = _options.JoinPhases == joined, Margin = new Thickness(0, 4, 0, 4) };
             one.Checked += (_, _) =>
@@ -757,7 +757,7 @@ internal sealed partial class FightGraphPane : UserControl
             var heading = new TextBlock { Text = "Transitions", FontSize = 12, Margin = new Thickness(0, 10, 0, 2) };
             heading.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
             choice.Children.Add(heading);
-            choice.Children.Add(Option("Fold transitions", _options.FoldTransitions, v => _options.FoldTransitions = v,
+            choice.Children.Add(Option("Fold Transitions", _options.FoldTransitions, v => _options.FoldTransitions = v,
                 "The timeline goes straight from one phase to the next. Leave it off to have the times match a recording. DPS never counts transitions."));
         }
         OpenCard("phases", "Phases", 360, from, choice);
@@ -823,7 +823,7 @@ internal sealed partial class FightGraphPane : UserControl
             };
             choice.Children.Add(one);
         }
-        OpenCard("grid", "Grid lines", 180, from, choice);
+        OpenCard("grid", "Grid Lines", 180, from, choice);
     }
 
     private CheckBox Option(string text, bool now, Action<bool> set, string? tip = null)
@@ -844,12 +844,12 @@ internal sealed partial class FightGraphPane : UserControl
         var colors = Colors;
         _quick.Children.Clear();
         Chip(GraphKeys.Damage, "DPS");
-        var way = new Button { Content = GraphText.Dps(graph.Dps, graph.StartsOver) + "  ▾", ToolTip = "How DPS is counted", FontSize = 12, Margin = new Thickness(-2, 0, 10, 4) };
+        var way = new Button { Content = GraphText.DpsChoice(graph.Dps, graph.StartsOver) + "  ▾", ToolTip = "How DPS Is Counted", FontSize = 12, Margin = new Thickness(-2, 0, 10, 4) };
         way.SetResourceReference(StyleProperty, "Plain");
-        AutomationProperties.SetName(way, "How DPS is counted");
+        AutomationProperties.SetName(way, "How DPS Is Counted");
         way.Click += (_, _) => PickDps(way);
         _quick.Children.Add(way);
-        Chip(GraphKeys.Total, "Total damage");
+        Chip(GraphKeys.Total, "Total Damage");
         if (!graph.Hp.IsEmpty)
         {
             Chip(GraphKeys.BossHp, "Boss HP");
@@ -859,7 +859,7 @@ internal sealed partial class FightGraphPane : UserControl
         line.SetResourceReference(Border.BackgroundProperty, "Theme.Control");
         _quick.Children.Add(line);
         Setting("Fill DPS", _options.FillDamage, v => _options.FillDamage = v, "Fill the area under the DPS line");
-        Setting("Row lines", _options.RowLines, v => _options.RowLines = v, "A thin line along each row of skills and buffs");
+        Setting("Row Lines", _options.RowLines, v => _options.RowLines = v, "A thin line along each row of skills and buffs");
         if (!graph.Hp.IsEmpty)
         {
             Setting("Separate HP", _options.SeparateBossHp, v => _options.SeparateBossHp = v, "Boss HP in its own graph under the damage");
@@ -869,7 +869,7 @@ internal sealed partial class FightGraphPane : UserControl
             : graph.Hp.IsEmpty ? "The boss's HP wasn't read in this fight, so its phases aren't known" : "This fight has only one phase", PickPhases, phases > 1 || graph.Fight.JoinedPhases is not null || graph.Fight.DeletedPhases is not null);
         Drop("Bursts", "What a burst and a mini burst start with, and how long they last", PickBursts);
         Drop("Flip", "Turn scales upside down", PickFlips);
-        Drop("Grid lines", "How many grid lines the chart has", PickGrid);
+        Drop("Grid Lines", "How many grid lines the chart has", PickGrid);
         Setting("Video", _options.ShowVideo, SwitchVideo, "The fight's recording behind the lines of the chart, or above the graph");
         _quick.Children.Add(_selectButton);
 
