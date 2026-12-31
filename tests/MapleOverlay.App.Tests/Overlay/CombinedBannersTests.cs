@@ -124,7 +124,7 @@ public class CombinedBannersTests
         public void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false) =>
             window.AddEditItem(id, displayName, preview, position, scale, resizable);
 
-        public void SetCombining(string id, bool combinable, bool combined) => window.SetCombining(id, combinable, combined);
+        public void SetCombining(string id, bool combinable, IReadOnlyList<EditItemName> members) => window.SetCombining(id, combinable, members);
 
         public void RemoveWidget(string moduleId) => window.RemoveWidget(moduleId);
 
@@ -140,7 +140,9 @@ public class CombinedBannersTests
 
         public event EventHandler? EditResetRequested { add => window.EditResetRequested += value; remove => window.EditResetRequested -= value; }
 
-        public event EventHandler<IReadOnlyList<string>>? CombineRequested { add => window.CombineRequested += value; remove => window.CombineRequested -= value; }
+        public event EventHandler<string>? SettingsRequested { add => window.SettingsRequested += value; remove => window.SettingsRequested -= value; }
+
+        public event EventHandler<CombineRequest>? CombineRequested { add => window.CombineRequested += value; remove => window.CombineRequested -= value; }
 
         public event EventHandler<IReadOnlyList<string>>? SeparateRequested { add => window.SeparateRequested += value; remove => window.SeparateRequested -= value; }
     }
@@ -364,5 +366,125 @@ public class CombinedBannersTests
         Assert.Empty(stage.Layout.Groups);
         Assert.True(sources[1].Placement.IsEnabled);
         Assert.False(combined.Test.IsEnabled);
+    });
+
+    private static List<Button> Menu(Stage stage, string id)
+    {
+        var host = stage.Window.HostFor(id)!;
+        stage.Window.OpenMenu(host, new Point(Canvas.GetLeft(host) + 60, Canvas.GetTop(host) + 25));
+        EditLayoutScene.Layout(stage.Window);
+        return [.. ((StackPanel)stage.Window.FindName("ItemMenuRows")).Children.OfType<Button>()];
+    }
+
+    private static void Pick(Stage stage, string id, string row)
+    {
+        Menu(stage, id).Single(b => (string)b.Content == row).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        EditLayoutScene.Layout(stage.Window);
+    }
+
+    [Fact]
+    public void The_menu_combines_on_the_clicked_banners_spot_and_separates_again() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Edit();
+        var one = Menu(stage, Burst);
+        Assert.Equal(["Burst Banner Settings", "Combine (Select 2 or More Banners First)", "Center Horizontally", "Center Vertically", "Reset Size"], one.Select(b => b.Content));
+        Assert.False(one[1].IsEnabled);
+        Assert.False(one[4].IsEnabled); // it has its usual size
+        Assert.Equal([stage.Window.HostFor(Burst)!], stage.Window.SelectedHosts);
+
+        stage.SelectAll();
+        Menu(stage, Summon);
+        EditLayoutScene.Save(stage.Window, "menu-1-several");
+        var spot = stage.Window.HostFor(Summon)!.Position;
+        Pick(stage, Summon, "Combine Selected Banners Here");
+        Assert.Equal([Summon, Skill, Burst], stage.Layout.GroupOf(Skill));
+        Assert.Equal(spot, stage.Window.HostFor(Summon)!.Position);
+
+        var rows = Menu(stage, Summon).Select(b => (string)b.Content).ToList();
+        Assert.Equal(["Summon Banner Settings", "Skill Notifier Banner Settings", "Burst Banner Settings", "Combined Banner Settings"], rows.Take(4));
+        EditLayoutScene.Save(stage.Window, "menu-2-combined");
+        Pick(stage, Summon, "Separate Banners");
+        Assert.Empty(stage.Layout.Groups);
+    });
+
+    [Fact]
+    public void Settings_from_the_menu_end_edit_layout_keep_the_moves_and_ask_for_that_item() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        var asked = new List<(string Id, bool Editing)>();
+        stage.Controller.ItemSettingsRequested += (_, id) => asked.Add((id, stage.Controller.IsEditingLayout));
+        stage.Edit();
+        var host = stage.Window.HostFor(Burst)!;
+        stage.Window.BeginDrag(host, new Point(0, 0));
+        stage.Window.DragTo(new Point(50, 200), snap: false);
+        stage.Window.EndDrag(save: true);
+        var moved = host.Position;
+
+        Pick(stage, Burst, "Burst Banner Settings");
+
+        Assert.Equal([(Burst, false)], asked); // the overlay lets clicks through before the window opens
+        Assert.Equal(moved, stage.Layout.TryGetPosition(Burst));
+        Assert.Equal(Visibility.Collapsed, ((Border)stage.Window.FindName("ItemMenu")).Visibility);
+    });
+
+    [Fact]
+    public void The_menu_centers_an_item_and_resets_sizes() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Layout.SetScale(Summon, 2, new PixelPoint(100, 100));
+        stage.Layout.SetPosition(Summon, new PixelPoint(100, 100));
+        ((IEditLayoutItem)stage.Alerts.SummonBannerEditItem!).Moved(new PixelPoint(100, 100));
+        stage.Edit();
+
+        Pick(stage, Summon, "Reset Size");
+        Assert.Equal(1, stage.Layout.GetScale(Summon));
+        Pick(stage, Summon, "Center Horizontally");
+        Pick(stage, Summon, "Center Vertically");
+
+        var place = EditLayoutScene.Bounds(stage.Window.HostFor(Summon)!);
+        Assert.Equal((640d, 360d), (Math.Round(place.X + place.Width / 2), Math.Round(place.Y + place.Height / 2)));
+    });
+
+    [Fact]
+    public void The_menu_stays_on_screen_at_the_corner() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Edit();
+        stage.Window.OpenMenu(stage.Window.HostFor(Skill)!, new Point(1278, 718));
+        EditLayoutScene.Layout(stage.Window);
+
+        var menu = (Border)stage.Window.FindName("ItemMenu");
+        Assert.True(Canvas.GetLeft(menu) + menu.ActualWidth <= 1281 && Canvas.GetTop(menu) + menu.ActualHeight <= 721);
+    });
+
+    [Fact]
+    public void Every_item_leads_to_its_page_and_the_banners_page_opens_its_card() => StaThread.Run(() =>
+    {
+        var charges = new Features.Charges.ChargeTrackerModule();
+        IFeatureModule[] modules = [new Features.Fatal.FatalModule(), charges, new Features.DamageGraph.DamageGraphModule()];
+        Assert.Equal((modules[0].DisplayName, null), App.PageOf("fatal", modules));
+        Assert.Equal((charges.DisplayName, "x1"), App.PageOf($"{charges.Id}.x1", modules));
+        Assert.Equal((modules[2].DisplayName, null), App.PageOf("damage-graph", modules));
+        Assert.Equal((AppPages.Banners, Burst), App.PageOf(Burst, modules));
+        Assert.Equal((GeneralSettingsView.Title, null), App.PageOf(BannerPosition.CharacterLayoutKey, modules));
+
+        using var stage = new Stage();
+        var page = new BannersSettingsView([.. stage.Alerts.CreateBannerCards()]);
+        foreach (var (key, index) in new[] { (Burst, 2), (BannerPosition.FightLayoutKey, 4), (OverlayController.CombinedId, 5), (Skill, 0) })
+        {
+            page.ShowSection(key);
+            Assert.Equal(index, page.Shown);
+        }
+
+        var a = charges.AddQuickslotSkill(new QuickslotSlot(0, 0), null)!;
+        var b = charges.AddQuickslotSkill(new QuickslotSlot(0, 1), null)!;
+        var view = new Features.Charges.ChargeSettingsView(charges, null);
+        view.ShowSection(b.Id);
+        Assert.Same(b, view.Selected);
+        view.ShowSection("gone");
+        Assert.Same(b, view.Selected);
+        view.ShowSection(a.Id);
+        Assert.Same(a, view.Selected);
     });
 }

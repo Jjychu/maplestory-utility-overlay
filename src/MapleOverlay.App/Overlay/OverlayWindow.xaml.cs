@@ -47,6 +47,7 @@ internal partial class OverlayWindow : Window, IOverlayView
     {
         InitializeComponent();
         SourceInitialized += OnSourceInitialized;
+        Root.PreviewMouseDown += OnAnyMouseDown;
         Root.SizeChanged += (_, _) =>
         {
             PlaceAll();
@@ -64,7 +65,7 @@ internal partial class OverlayWindow : Window, IOverlayView
 
     public event EventHandler? EditResetRequested;
 
-    public event EventHandler<IReadOnlyList<string>>? CombineRequested;
+    public event EventHandler<CombineRequest>? CombineRequested;
 
     public event EventHandler<IReadOnlyList<string>>? SeparateRequested;
 
@@ -138,11 +139,11 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
     }
 
-    public void SetCombining(string id, bool combinable, bool combined)
+    public void SetCombining(string id, bool combinable, IReadOnlyList<EditItemName> members)
     {
         if (_hosts.TryGetValue(id, out var host))
         {
-            (host.Combinable, host.Combined) = (combinable, combined);
+            (host.Combinable, host.Members) = (combinable, members);
             ShowCombineButtons();
         }
     }
@@ -158,6 +159,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         host.MouseLeftButtonDown += OnHostMouseDown;
         host.MouseMove += OnHostMouseMove;
         host.MouseLeftButtonUp += OnHostMouseUp;
+        host.MouseRightButtonUp += OnHostRightClick;
         host.SizeChanged += (_, _) => Place(host);
         _hosts[moduleId] = host;
         WidgetCanvas.Children.Add(host);
@@ -180,6 +182,10 @@ internal partial class OverlayWindow : Window, IOverlayView
             PlaceAll();
         }
         _moving.RemoveAll(m => ReferenceEquals(m.Host, host));
+        if (ReferenceEquals(_menuFor, host))
+        {
+            CloseMenu();
+        }
         if (ReferenceEquals(_resizing, host))
         {
             _resizing = null;
@@ -204,6 +210,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         if (!editing)
         {
             EndSelectionBox();
+            CloseMenu();
             Select([]);
         }
         var visibility = editing ? Visibility.Visible : Visibility.Collapsed;
@@ -365,9 +372,14 @@ internal partial class OverlayWindow : Window, IOverlayView
     }
 
     private void OnCombineClick(object sender, RoutedEventArgs e) =>
-        CombineRequested?.Invoke(this, [.. SelectedHosts.Where(h => h.Combinable).Select(h => h.ModuleId)]);
+        Combine(keep: null);
 
-    private void OnSeparateClick(object sender, RoutedEventArgs e) =>
+    private void Combine(string? keep) =>
+        CombineRequested?.Invoke(this, new CombineRequest([.. SelectedHosts.Where(h => h.Combinable).Select(h => h.ModuleId)], keep));
+
+    private void OnSeparateClick(object sender, RoutedEventArgs e) => Separate();
+
+    private void Separate() =>
         SeparateRequested?.Invoke(this, [.. SelectedHosts.Where(h => h.Combined).Select(h => h.ModuleId)]);
 
     private void OnEmptyMouseDown(object sender, MouseButtonEventArgs e)

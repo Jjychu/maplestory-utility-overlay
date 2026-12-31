@@ -4,6 +4,12 @@ using MapleOverlay.Core;
 
 namespace MapleOverlay.App.Overlay;
 
+/// <summary>An item on the overlay by id, and its name to the player.</summary>
+internal readonly record struct EditItemName(string Id, string Name);
+
+/// <summary>Items to put on one spot; <paramref name="Keep"/>: the one whose spot and size they get (null: the first in the usual order).</summary>
+internal sealed record CombineRequest(IReadOnlyList<string> Ids, string? Keep = null);
+
 /// <summary>What the controller needs from the overlay window (a fake in tests).</summary>
 internal interface IOverlayView
 {
@@ -39,13 +45,20 @@ internal interface IOverlayView
     void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false) =>
         AddWidget(id, displayName, preview, position, scale);
 
-    /// <summary>Whether a hosted item can be combined with others, and whether it stands for several already.</summary>
-    void SetCombining(string id, bool combinable, bool combined)
+    /// <summary>Whether a hosted item can be combined with others, and the ones it stands for if it already is.</summary>
+    void SetCombining(string id, bool combinable, IReadOnlyList<EditItemName> members)
     {
     }
 
     /// <summary>The player asked to put these items on one spot.</summary>
-    event EventHandler<IReadOnlyList<string>>? CombineRequested
+    event EventHandler<CombineRequest>? CombineRequested
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>The player asked for the settings of the item with this id (or <see cref="OverlayController.CombinedId"/>).</summary>
+    event EventHandler<string>? SettingsRequested
     {
         add { }
         remove { }
@@ -169,6 +182,7 @@ internal sealed class OverlayController : IDisposable
         _view.EditResetRequested += OnEditResetRequested;
         _view.CombineRequested += OnCombineRequested;
         _view.SeparateRequested += OnSeparateRequested;
+        _view.SettingsRequested += OnSettingsRequested;
         _tracker.Changed += OnGameWindowChanged;
         FollowClientSize(_tracker.State);
         _view.ShowGameWindow(_tracker.State);
@@ -261,6 +275,7 @@ internal sealed class OverlayController : IDisposable
             _view.EditResetRequested -= OnEditResetRequested;
             _view.CombineRequested -= OnCombineRequested;
             _view.SeparateRequested -= OnSeparateRequested;
+            _view.SettingsRequested -= OnSettingsRequested;
         }
         _registry.StopAll();
     }
@@ -379,7 +394,7 @@ internal sealed class OverlayController : IDisposable
                 var (preview, position) = item.CreatePreview(state.ClientBounds, _view.OverlayPixelScale);
                 var name = combined ? CombinedName(group) : item.DisplayName;
                 _view.AddEditItem(item.Id, name, preview, position, item.Scale, item.Resizable);
-                _view.SetCombining(item.Id, item.Combinable, combined);
+                _view.SetCombining(item.Id, item.Combinable, [.. group.Select(EditItem).OfType<IEditLayoutItem>().Select(i => new EditItemName(i.Id, i.DisplayName))]);
             }
             catch (Exception ex)
             {
@@ -491,10 +506,10 @@ internal sealed class OverlayController : IDisposable
         CombinedChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnCombineRequested(object? sender, IReadOnlyList<string> ids)
+    private void OnCombineRequested(object? sender, CombineRequest request)
     {
         // In the items' own order, so the one whose spot is kept doesn't depend on how they were selected.
-        _layout.Combine([.. _editItems.Where(i => i.Combinable && ids.Contains(i.Id)).Select(i => i.Id)]);
+        _layout.Combine([.. _editItems.Where(i => i.Combinable && request.Ids.Contains(i.Id)).Select(i => i.Id).OrderBy(id => id == request.Keep ? 0 : 1)]);
         ShowEditItems();
         CombinedChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -505,6 +520,21 @@ internal sealed class OverlayController : IDisposable
         {
             Separate(id);
         }
+    }
+
+    /// <summary>What <see cref="ItemSettingsRequested"/> gives for the settings of combined banners as a whole.</summary>
+    public const string CombinedId = "alerts.combined";
+
+    /// <summary>
+    /// The player asked for an item's settings, by its id. Edit layout has closed by then, as with "Done": every move is
+    /// saved as it is made, and the overlay lets clicks through again before the settings window comes up.
+    /// </summary>
+    public event EventHandler<string>? ItemSettingsRequested;
+
+    private void OnSettingsRequested(object? sender, string id)
+    {
+        SetEditLayout(false);
+        ItemSettingsRequested?.Invoke(this, id);
     }
 
     /// <summary>Takes a group of combined items apart (from the settings window).</summary>

@@ -21,7 +21,7 @@
             <!-- The buttons under the text, and both wrap: "Done" has to stay on screen however many there are. -->
             <StackPanel>
                 <TextBlock Foreground="#E8E9EC" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" Margin="0,0,0,4"
-                           Text="Drag to move, drag the corner to resize. Drag a box around several to move them together. Hold Alt to move without snapping." />
+                           Text="Drag to move, drag the corner to resize. Drag a box around several to move them together. Hold Alt to move without snapping. Right-click an item for more." />
                 <WrapPanel x:Name="EditButtons" HorizontalAlignment="Center">
                     <Button x:Name="CombineButton" Content="Combine Banners" Margin="4,4,4,0" Focusable="False" Click="OnCombineClick" Visibility="Collapsed"
                             ToolTip="Puts the selected banners in one place with one size." />
@@ -41,6 +41,12 @@
         <!-- The box dragged from an empty spot to select what it touches. -->
         <Canvas ClipToBounds="True" IsHitTestVisible="False">
             <Border x:Name="SelectionBox" Visibility="Collapsed" Background="#304DD8FF" BorderBrush="#FF4DD8FF" BorderThickness="1" />
+        </Canvas>
+        <!-- An item's right-click menu. Part of this window, as a menu of its own could take the focus from the game. -->
+        <Canvas ClipToBounds="True">
+            <Border x:Name="ItemMenu" Visibility="Collapsed" Background="#F217191E" BorderBrush="#343842" BorderThickness="1" CornerRadius="8" Padding="4">
+                <StackPanel x:Name="ItemMenuRows" />
+            </Border>
         </Canvas>
     </Grid>
 </Window>

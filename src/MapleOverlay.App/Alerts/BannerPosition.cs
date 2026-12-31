@@ -43,6 +43,18 @@ internal sealed class BannerPosition(
 
     public string Key => key;
 
+    /// <summary>The source of the banner with this layout key, or null.</summary>
+    public static BannerKind? KindOf(string key) => key switch
+    {
+        LayoutKey => BannerKind.Skill,
+        SummonLayoutKey => BannerKind.Summon,
+        BurstLayoutKey => BannerKind.Burst,
+        BossBindLayoutKey => BannerKind.BossBind,
+        FightLayoutKey => BannerKind.Fight,
+        CharacterLayoutKey => BannerKind.Character,
+        _ => null,
+    };
+
     /// <summary>How solid the player set this banner, 0-1, for its placeholder.</summary>
     public double Opacity => BannerService.OpacityOf(alerts.Get<AlertSettings>(), kind);
 

@@ -171,8 +171,14 @@ internal sealed class WidgetHost : Border
     /// <summary>A banner: it can be put on one spot with others.</summary>
     public bool Combinable { get; set; }
 
+    /// <summary>The combined items it stands for, itself first; empty when it is on its own.</summary>
+    public IReadOnlyList<EditItemName> Members { get; set; } = [];
+
     /// <summary>It stands for several combined ones.</summary>
-    public bool Combined { get; set; }
+    public bool Combined => Members.Count > 1;
+
+    /// <summary>The name on its tag.</summary>
+    public string DisplayName => _displayName;
 
     /// <summary>True while it is one of the items the player selected; a drag of any of them moves them all.</summary>
     public bool IsSelected { get; private set; }
