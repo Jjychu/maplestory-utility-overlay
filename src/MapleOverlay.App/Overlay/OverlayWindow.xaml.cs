@@ -27,7 +27,15 @@ internal partial class OverlayWindow : Window, IOverlayView
 
     private WidgetHost? _dragging;
     private Point _dragStart;
-    private Point _dragOrigin;
+
+    /// <summary>What moves with the drag (the dragged item, or the whole selection) and where each was, in WPF units.</summary>
+    private List<(WidgetHost Host, Rect Origin)> _moving = [];
+    private Rect _dragBox;
+    private Vector _dragDelta;
+
+    /// <summary>The ids of the selected items. By id, as an item can be hosted anew while it is selected.</summary>
+    private readonly HashSet<string> _selected = [];
+    private Point? _boxStart;
 
     private WidgetHost? _resizing;
     private Point _resizeStart;
@@ -133,6 +141,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         var moduleId = host.ModuleId;
         RemoveWidget(moduleId);
         host.SetEditMode(_editing);
+        host.SetSelected(_editing && _selected.Contains(moduleId));
         host.MouseLeftButtonDown += OnHostMouseDown;
         host.MouseMove += OnHostMouseMove;
         host.MouseLeftButtonUp += OnHostMouseUp;
@@ -150,10 +159,14 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
         if (ReferenceEquals(_dragging, host))
         {
+            // The drag can't go on without it: what else was moving goes back to where it is saved.
             _dragging = null;
+            _moving = [];
             GuideLines.Children.Clear();
             host.ReleaseMouseCapture();
+            PlaceAll();
         }
+        _moving.RemoveAll(m => ReferenceEquals(m.Host, host));
         if (ReferenceEquals(_resizing, host))
         {
             _resizing = null;
@@ -173,6 +186,11 @@ internal partial class OverlayWindow : Window, IOverlayView
         if (!editing && _resizing is not null)
         {
             EndResize();
+        }
+        if (!editing)
+        {
+            EndSelectionBox();
+            Select([]);
         }
         var visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         EditTint.Visibility = visibility;
@@ -267,7 +285,7 @@ internal partial class OverlayWindow : Window, IOverlayView
     /// <summary>Puts a widget at its saved pixel position, converted to WPF units and kept on screen.</summary>
     private void Place(WidgetHost host)
     {
-        if (ReferenceEquals(_dragging, host) || ReferenceEquals(_resizing, host))
+        if (_moving.Any(m => ReferenceEquals(m.Host, host)) || ReferenceEquals(_resizing, host))
         {
             return;
         }
@@ -300,7 +318,79 @@ internal partial class OverlayWindow : Window, IOverlayView
     {
         _dragging = host;
         _dragStart = mouse;
-        _dragOrigin = new Point(Canvas.GetLeft(host), Canvas.GetTop(host));
+        if (!host.IsSelected)
+        {
+            Select([]);
+        }
+        _moving = [.. (host.IsSelected ? SelectedHosts : [host]).Select(h => (h, BoundsOf(h)))];
+        _dragBox = _moving.Select(m => m.Origin).Aggregate(Rect.Union);
+        _dragDelta = default;
+    }
+
+    /// <summary>The selected items that are on the overlay now.</summary>
+    internal IReadOnlyList<WidgetHost> SelectedHosts => [.. _hosts.Values.Where(h => h.IsSelected)];
+
+    private static Rect BoundsOf(WidgetHost host) => new(Canvas.GetLeft(host), Canvas.GetTop(host), host.ActualWidth, host.ActualHeight);
+
+    private void Select(IEnumerable<string> ids)
+    {
+        _selected.Clear();
+        _selected.UnionWith(ids);
+        foreach (var host in _hosts.Values)
+        {
+            host.SetSelected(_selected.Contains(host.ModuleId));
+        }
+    }
+
+    private void OnEmptyMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_editing)
+        {
+            BeginSelectionBox(e.GetPosition(WidgetCanvas));
+            EditTint.CaptureMouse();
+            e.Handled = true;
+        }
+    }
+
+    private void OnEmptyMouseMove(object sender, MouseEventArgs e) => DragSelectionBox(e.GetPosition(WidgetCanvas));
+
+    private void OnEmptyMouseUp(object sender, MouseButtonEventArgs e) => EndSelectionBox();
+
+    private void OnEmptyLostCapture(object sender, MouseEventArgs e) => EndSelectionBox();
+
+    /// <summary>A press on an empty spot: drops the selection and starts a new box there.</summary>
+    internal void BeginSelectionBox(Point mouse)
+    {
+        Select([]);
+        _boxStart = mouse;
+    }
+
+    /// <summary>Stretches the box to the mouse and selects every item it touches.</summary>
+    internal void DragSelectionBox(Point mouse)
+    {
+        if (_boxStart is not { } start)
+        {
+            return;
+        }
+        var box = new Rect(start, new Point(
+            Math.Clamp(mouse.X, 0, Math.Max(0, Root.ActualWidth)), Math.Clamp(mouse.Y, 0, Math.Max(0, Root.ActualHeight))));
+        Canvas.SetLeft(SelectionBox, box.X);
+        Canvas.SetTop(SelectionBox, box.Y);
+        SelectionBox.Width = box.Width;
+        SelectionBox.Height = box.Height;
+        SelectionBox.Visibility = Visibility.Visible;
+        Select([.. _hosts.Values.Where(h => h.ActualWidth > 0 && h.ActualHeight > 0 && BoundsOf(h).IntersectsWith(box)).Select(h => h.ModuleId)]);
+    }
+
+    internal void EndSelectionBox()
+    {
+        if (_boxStart is null)
+        {
+            return;
+        }
+        _boxStart = null; // first: letting go of the mouse comes back here
+        SelectionBox.Visibility = Visibility.Collapsed;
+        EditTint.ReleaseMouseCapture();
     }
 
     private void OnHostMouseMove(object sender, MouseEventArgs e)
@@ -317,29 +407,36 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
     }
 
-    /// <summary>Moves the dragged item with the mouse, onto the alignment lines it comes near unless <paramref name="snap"/> is off.</summary>
+    /// <summary>
+    /// Moves the dragged item, or the whole selection as one box, with the mouse: kept on screen, and onto the
+    /// alignment lines it comes near unless <paramref name="snap"/> is off.
+    /// </summary>
     internal void DragTo(Point mouse, bool snap)
     {
-        if (_dragging is not { } host)
+        if (_dragging is null || _moving.Count == 0)
         {
             return;
         }
         var (x, y) = WidgetLayout.Clamp(
-            _dragOrigin.X + mouse.X - _dragStart.X, _dragOrigin.Y + mouse.Y - _dragStart.Y,
-            host.ActualWidth, host.ActualHeight, Root.ActualWidth, Root.ActualHeight);
+            _dragBox.X + mouse.X - _dragStart.X, _dragBox.Y + mouse.Y - _dragStart.Y,
+            _dragBox.Width, _dragBox.Height, Root.ActualWidth, Root.ActualHeight);
         IReadOnlyList<LayoutSnap.Guide> guides = [];
         if (snap)
         {
-            var others = _hosts.Values.Where(h => !ReferenceEquals(h, host) && h.ActualWidth > 0 && h.ActualHeight > 0)
-                .Select(h => new Rect(Canvas.GetLeft(h), Canvas.GetTop(h), h.ActualWidth, h.ActualHeight)).ToList();
+            var others = _hosts.Values.Where(h => _moving.All(m => !ReferenceEquals(m.Host, h)) && h.ActualWidth > 0 && h.ActualHeight > 0)
+                .Select(BoundsOf).ToList();
             (var spot, guides) = LayoutSnap.Snap(
-                new Rect(x, y, host.ActualWidth, host.ActualHeight), others, new Size(Root.ActualWidth, Root.ActualHeight));
+                new Rect(x, y, _dragBox.Width, _dragBox.Height), others, new Size(Root.ActualWidth, Root.ActualHeight));
             (x, y) = (spot.X, spot.Y);
         }
         DrawGuides(guides);
-        Canvas.SetLeft(host, x);
-        Canvas.SetTop(host, y);
-        host.SetLabelAbove(y >= host.LabelHeight + 2);
+        _dragDelta = new Point(x, y) - _dragBox.TopLeft;
+        foreach (var (host, origin) in _moving)
+        {
+            Canvas.SetLeft(host, origin.X + _dragDelta.X);
+            Canvas.SetTop(host, origin.Y + _dragDelta.Y);
+            host.SetLabelAbove(origin.Y + _dragDelta.Y >= host.LabelHeight + 2);
+        }
     }
 
     /// <summary>The faint lines through the middle of the screen.</summary>
@@ -393,22 +490,34 @@ internal partial class OverlayWindow : Window, IOverlayView
     internal void EndDrag(bool save)
     {
         var host = _dragging!;
+        var (moving, delta) = (_moving, _dragDelta);
         _dragging = null;
+        _moving = [];
         GuideLines.Children.Clear();
         host.ReleaseMouseCapture();
         if (!save)
         {
-            Place(host);
+            PlaceAll();
             return;
         }
-        CommitPosition(host);
+        // All by the same whole number of pixels, so rounding can't shift them against each other.
+        var scale = PixelScale;
+        var (dx, dy) = (PixelConversion.ToPixels(delta.X, scale), PixelConversion.ToPixels(delta.Y, scale));
+        foreach (var (moved, origin) in moving)
+        {
+            Commit(moved, new PixelPoint(PixelConversion.ToPixels(origin.X, scale) + dx, PixelConversion.ToPixels(origin.Y, scale) + dy));
+        }
     }
 
     private void CommitPosition(WidgetHost host)
     {
         var scale = PixelScale;
-        var position = new PixelPoint(
-            PixelConversion.ToPixels(Canvas.GetLeft(host), scale), PixelConversion.ToPixels(Canvas.GetTop(host), scale));
+        Commit(host, new PixelPoint(
+            PixelConversion.ToPixels(Canvas.GetLeft(host), scale), PixelConversion.ToPixels(Canvas.GetTop(host), scale)));
+    }
+
+    private void Commit(WidgetHost host, PixelPoint position)
+    {
         if (position != host.Position)
         {
             host.Position = position;

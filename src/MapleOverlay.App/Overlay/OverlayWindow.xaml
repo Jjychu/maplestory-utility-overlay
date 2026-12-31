@@ -12,14 +12,15 @@
       the whole window clickable so widgets can be dragged.
     -->
     <Grid x:Name="Root">
-        <Border x:Name="EditTint" Background="#40000000" BorderBrush="#FFFFA500" BorderThickness="2" Visibility="Collapsed" />
+        <Border x:Name="EditTint" Background="#40000000" BorderBrush="#FFFFA500" BorderThickness="2" Visibility="Collapsed"
+                MouseLeftButtonDown="OnEmptyMouseDown" MouseMove="OnEmptyMouseMove" MouseLeftButtonUp="OnEmptyMouseUp" LostMouseCapture="OnEmptyLostCapture" />
         <!-- The middle of the screen, there all the time while editing. -->
         <Canvas x:Name="CenterLines" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" />
         <Border x:Name="EditBanner" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
                 Margin="0,12,0,0" Padding="12,8" CornerRadius="10" Background="#F217191E" BorderBrush="#343842" BorderThickness="1">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Foreground="#E8E9EC" VerticalAlignment="Center" Margin="0,0,6,0"
-                           Text="Drag to move, drag the corner to resize. Hold Alt to move without snapping." />
+                           Text="Drag to move, drag the corner to resize. Drag a box around several to move them together.&#10;Hold Alt to move without snapping." />
                 <Button Content="Reset Positions" Margin="8,0,0,0" Focusable="False" Click="OnResetClick" />
                 <Button Content="Cancel" Margin="8,0,0,0" Focusable="False" Click="OnCancelClick" />
                 <Button x:Name="DoneButton" Content="Done" Margin="8,0,0,0" Focusable="False" Click="OnDoneClick"
@@ -30,5 +31,9 @@
         <Canvas x:Name="WidgetCanvas" ClipToBounds="True" />
         <!-- What the dragged item lines up with right now, over the widgets. -->
         <Canvas x:Name="GuideLines" ClipToBounds="True" IsHitTestVisible="False" />
+        <!-- The box dragged from an empty spot to select what it touches. -->
+        <Canvas ClipToBounds="True" IsHitTestVisible="False">
+            <Border x:Name="SelectionBox" Visibility="Collapsed" Background="#304DD8FF" BorderBrush="#FF4DD8FF" BorderThickness="1" />
+        </Canvas>
     </Grid>
 </Window>

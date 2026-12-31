@@ -19,6 +19,7 @@ namespace MapleOverlay.App.Overlay;
 internal sealed class WidgetHost : Border
 {
     private static readonly Brush EditOutline = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xA5, 0x00)));
+    private static readonly Brush SelectedOutline = Freeze(new SolidColorBrush(Color.FromRgb(0x4D, 0xD8, 0xFF)));
     private static readonly Brush LabelBackground = Freeze(new SolidColorBrush(Color.FromArgb(0xE0, 0x20, 0x20, 0x20)));
 
     private static readonly Brush GripFill = Freeze(new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xA5, 0x00)));
@@ -164,7 +165,22 @@ internal sealed class WidgetHost : Border
         IsResizing = readout is not null;
         _label.Text = readout is null ? _displayName : $"{_displayName}  {readout}";
         _grip.Background = IsResizing ? GripActiveFill : GripFill;
-        var t = IsResizing ? 2 : 1;
+        UpdateOutline();
+    }
+
+    /// <summary>True while it is one of the items the player selected; a drag of any of them moves them all.</summary>
+    public bool IsSelected { get; private set; }
+
+    public void SetSelected(bool selected)
+    {
+        IsSelected = selected;
+        UpdateOutline();
+    }
+
+    private void UpdateOutline()
+    {
+        _outline.BorderBrush = !IsEditing ? Brushes.Transparent : IsSelected ? SelectedOutline : EditOutline;
+        var t = IsResizing || IsSelected ? 2 : 1;
         _outline.BorderThickness = new Thickness(t);
         _outline.Margin = new Thickness(-t);
     }
@@ -188,7 +204,7 @@ internal sealed class WidgetHost : Border
     public void SetEditMode(bool editing)
     {
         IsEditing = editing;
-        _outline.BorderBrush = editing ? EditOutline : Brushes.Transparent;
+        UpdateOutline();
         _content.MinWidth = HasWidget ? 0 : PlaceholderWidth;
         _content.MinHeight = HasWidget ? 0 : PlaceholderHeight;
         _label.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;

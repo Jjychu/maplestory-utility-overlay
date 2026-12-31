@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
+using MapleOverlay.App.Modules;
 using MapleOverlay.App.Overlay;
+using MapleOverlay.Core.Events;
+using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests.Overlay;
 
@@ -66,5 +69,162 @@ public class EditLayoutDragTests
         scene.Window.SetEditMode(false);
         Assert.Equal(Visibility.Collapsed, lines.Visibility);
         scene.Window.Close();
+    });
+
+    /// <summary>A box from left of Fatal to right of the charge icon, over the two banners as well.</summary>
+    private static void SelectAll(EditLayoutScene scene)
+    {
+        scene.Window.BeginSelectionBox(new Point(460, 200));
+        scene.Window.DragSelectionBox(new Point(910, 510));
+    }
+
+    [Fact]
+    public void A_box_selects_what_it_touches_and_a_press_on_an_empty_spot_drops_it() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        var box = (Border)scene.Window.FindName("SelectionBox");
+
+        scene.Window.BeginSelectionBox(new Point(900, 500));
+        scene.Window.DragSelectionBox(new Point(730, 400)); // up and to the left, over the corner of the summon banner
+        Assert.Equal([scene.SummonBanner, scene.Charges], scene.Window.SelectedHosts);
+        Assert.Equal(Visibility.Visible, box.Visibility);
+        scene.Window.EndSelectionBox();
+        Assert.Equal(2, scene.Window.SelectedHosts.Count);
+        Assert.Equal(Visibility.Collapsed, box.Visibility);
+
+        scene.Window.BeginSelectionBox(new Point(100, 500));
+        scene.Window.EndSelectionBox();
+        Assert.Empty(scene.Window.SelectedHosts);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void A_selection_moves_together_snaps_as_one_box_and_every_spot_is_saved() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        SelectAll(scene);
+        scene.Save("select-1-box");
+        scene.Window.EndSelectionBox();
+        scene.Save("select-2-selected");
+        WidgetHost[] all = [scene.Fatal, scene.Charges, scene.SkillBanner, scene.SummonBanner];
+        var before = all.Select(EditLayoutScene.Bounds).ToList();
+        var pixels = all.ToDictionary(h => h.ModuleId, h => h.Position);
+        var box = before.Aggregate(Rect.Union);
+
+        scene.Window.BeginDrag(scene.Charges, new Point(860, 440));
+        var toCentre = EditLayoutScene.Width / 2 - (box.X + box.Width / 2);
+        scene.Window.DragTo(new Point(860 + toCentre + 4, 440 + 100), snap: true);
+        scene.Save("select-3-moved");
+        var moved = all.Select(h => EditLayoutScene.Bounds(h).TopLeft).Zip(before, (now, was) => now - was.TopLeft).ToList();
+        Assert.All(moved, d => Assert.Equal((toCentre, 100), (Math.Round(d.X, 3), Math.Round(d.Y, 3))));
+
+        scene.Window.EndDrag(save: true);
+        Assert.Equal(4, scene.Moves.Count);
+        Assert.Single(scene.Moves.Select(m => (m.Position.X - pixels[m.ModuleId].X, m.Position.Y - pixels[m.ModuleId].Y)).Distinct());
+        Assert.Equal(4, scene.Window.SelectedHosts.Count); // still selected, to move on
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void A_selection_stops_at_the_edge_without_being_squeezed() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        SelectAll(scene);
+        scene.Window.EndSelectionBox();
+        var apart = EditLayoutScene.Bounds(scene.Charges).TopLeft - EditLayoutScene.Bounds(scene.Fatal).TopLeft;
+
+        scene.Window.BeginDrag(scene.Fatal, new Point(530, 260));
+        scene.Window.DragTo(new Point(5000, -5000), snap: true);
+
+        Assert.Equal(EditLayoutScene.Width, EditLayoutScene.Bounds(scene.Charges).Right, 3);
+        Assert.Equal(0, new[] { scene.Fatal, scene.SkillBanner }.Min(h => EditLayoutScene.Bounds(h).Y), 3);
+        Assert.Equal(apart, EditLayoutScene.Bounds(scene.Charges).TopLeft - EditLayoutScene.Bounds(scene.Fatal).TopLeft);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void Dragging_an_item_outside_the_selection_moves_only_that_and_drops_the_selection() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        scene.Window.BeginSelectionBox(new Point(900, 500));
+        scene.Window.DragSelectionBox(new Point(730, 400));
+        scene.Window.EndSelectionBox();
+
+        scene.Window.BeginDrag(scene.Fatal, new Point(530, 260));
+        scene.Window.DragTo(new Point(330, 300), snap: false);
+        scene.Window.EndDrag(save: true);
+
+        Assert.Empty(scene.Window.SelectedHosts);
+        Assert.Equal("fatal", Assert.Single(scene.Moves).ModuleId);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void An_item_hosted_anew_stays_selected_and_leaving_edit_mode_drops_the_selection() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        SelectAll(scene);
+        scene.Window.AddWidget("fatal", "Fatal", new Border { Width = 48, Height = 48 }, new PixelPoint(10, 10));
+        Assert.True(scene.Fatal.IsSelected);
+
+        scene.Window.SetEditMode(false);
+        Assert.Empty(scene.Window.SelectedHosts);
+        Assert.Equal(Visibility.Collapsed, ((Border)scene.Window.FindName("SelectionBox")).Visibility);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void Losing_the_dragged_item_puts_the_rest_of_the_selection_back() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        SelectAll(scene);
+        scene.Window.EndSelectionBox();
+        var before = EditLayoutScene.Bounds(scene.Charges);
+
+        scene.Window.BeginDrag(scene.Fatal, new Point(530, 260));
+        scene.Window.DragTo(new Point(630, 300), snap: false);
+        scene.Window.RemoveWidget("fatal");
+
+        Assert.Equal(before, EditLayoutScene.Bounds(scene.Charges));
+        Assert.Empty(scene.Moves);
+        scene.Window.Close();
+    });
+
+    [Theory]
+    [InlineData("Cancel", 300)]
+    [InlineData("Reset Positions", WidgetLayout.DefaultMargin)]
+    public void Cancel_and_reset_undo_a_move_of_several(string button, int x) => StaThread.Run(() =>
+    {
+        var layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
+        string[] ids = ["a", "b"];
+        var registry = new ModuleRegistry();
+        foreach (var id in ids)
+        {
+            registry.Register(new TestModule(id, () => new Border { Width = 40, Height = 40 }));
+            layout.SetPosition(id, new PixelPoint(300, id == "a" ? 200 : 300));
+        }
+        var window = new OverlayWindow();
+        using var overlay = new OverlayController(
+            registry,
+            _ => new ModuleContext(new EventBus(new ManualUiDispatcher()), new FakeClock(), new InMemorySettingsSection(), new FakeAlertServices(), new FakeTemplateImages()),
+            new ModuleEnablement(new InMemorySettingsSection(ModuleEnablement.SectionKey)), layout,
+            new StubGameWindowTracker(GameWindowState.NotFound), window);
+        overlay.Start();
+        overlay.SetEditLayout(true);
+        EditLayoutScene.Layout(window);
+        window.BeginSelectionBox(new Point(1, 1));
+        window.DragSelectionBox(new Point(1200, 700));
+        window.EndSelectionBox();
+        window.BeginDrag(window.HostFor("a")!, new Point(0, 0));
+        window.DragTo(new Point(200, 100), snap: false);
+        window.EndDrag(save: true);
+        Assert.All(ids, id => Assert.True(layout.GetPosition(id, 0).X > 300));
+
+        var bar = (StackPanel)((Border)window.FindName("EditBanner")).Child;
+        bar.Children.OfType<Button>().Single(b => (string)b.Content == button)
+            .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+        Assert.All(ids, id => Assert.Equal((x, x), (layout.GetPosition(id, 0).X, window.HostFor(id)!.Position.X)));
+        window.Close();
     });
 }

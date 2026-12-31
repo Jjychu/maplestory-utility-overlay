@@ -58,9 +58,11 @@ internal sealed class EditLayoutScene
     public static Rect Bounds(WidgetHost host) => new(Canvas.GetLeft(host), Canvas.GetTop(host), host.ActualWidth, host.ActualHeight);
 
     /// <summary>Lays the window's content out as if it were over a 1280 x 720 game.</summary>
-    public void Layout()
+    public void Layout() => Layout(Window);
+
+    public static void Layout(OverlayWindow window)
     {
-        var root = (FrameworkElement)Window.Content;
+        var root = (FrameworkElement)window.Content;
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         root.Measure(new Size(Width, Height));
         root.Arrange(new Rect(0, 0, Width, Height));
