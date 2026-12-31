@@ -146,7 +146,7 @@ public class EditLayoutDragTests
     });
 
     [Fact]
-    public void Dragging_an_item_outside_the_selection_moves_only_that_and_drops_the_selection() => StaThread.Run(() =>
+    public void Dragging_an_item_outside_the_selection_moves_and_selects_only_that() => StaThread.Run(() =>
     {
         var scene = new EditLayoutScene();
         scene.Window.BeginSelectionBox(new Point(900, 500));
@@ -157,7 +157,7 @@ public class EditLayoutDragTests
         scene.Window.DragTo(new Point(330, 300), snap: false);
         scene.Window.EndDrag(save: true);
 
-        Assert.Empty(scene.Window.SelectedHosts);
+        Assert.Equal([scene.Fatal], scene.Window.SelectedHosts);
         Assert.Equal("fatal", Assert.Single(scene.Moves).ModuleId);
         scene.Window.Close();
     });

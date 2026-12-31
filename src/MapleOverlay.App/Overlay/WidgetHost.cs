@@ -168,6 +168,12 @@ internal sealed class WidgetHost : Border
         UpdateOutline();
     }
 
+    /// <summary>A banner: it can be put on one spot with others.</summary>
+    public bool Combinable { get; set; }
+
+    /// <summary>It stands for several combined ones.</summary>
+    public bool Combined { get; set; }
+
     /// <summary>True while it is one of the items the player selected; a drag of any of them moves them all.</summary>
     public bool IsSelected { get; private set; }
 

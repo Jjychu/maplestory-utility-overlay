@@ -69,21 +69,58 @@ internal sealed class EditLayoutScene
         root.UpdateLayout();
     }
 
-    public void Save(string name)
+    public void Save(string name) => Save(Window, name);
+
+    public static void Save(OverlayWindow window, string name)
     {
-        Layout();
-        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)
-        {
-            return;
-        }
-        var picture = new RenderTargetBitmap(Width, Height, 96, 96, PixelFormats.Pbgra32);
+        Layout(window);
+        SaveOverGame((Visual)window.Content, name);
+    }
+
+    /// <summary>Draws <paramref name="visual"/> over a game screenshot into MAPLEOVERLAY_RENDER_DIR, if set.</summary>
+    public static void SaveOverGame(Visual visual, string name)
+    {
         var game = new DrawingVisual();
         using (var dc = game.RenderOpen())
         {
             dc.DrawImage(new BitmapImage(new Uri(RepoFiles.Screenshot("03_720p_boss-bar_buff-timers.png"))), new Rect(0, 0, Width, Height));
         }
-        picture.Render(game);
-        picture.Render((Visual)Window.Content);
+        SavePicture(Width, Height, name, game, visual);
+    }
+
+    /// <summary>Lays a settings page out 760 wide and saves its picture.</summary>
+    public static void SavePage(FrameworkElement page, string name)
+    {
+        page.Measure(new Size(760, double.PositiveInfinity));
+        page.Arrange(new Rect(0, 0, 760, page.DesiredSize.Height));
+        page.UpdateLayout();
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        page.UpdateLayout();
+        SavePicture(760, (int)Math.Ceiling(page.DesiredSize.Height), name, page);
+    }
+
+    /// <summary>Waits until banners have faded in and slid to their places.</summary>
+    public static void Settle()
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(400);
+        while (DateTime.UtcNow < until)
+        {
+            Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(10), DispatcherPriority.Background);
+        }
+    }
+
+    private static void SavePicture(int width, int height, string name, params Visual[] visuals)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+        Settle();
+        var picture = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        foreach (var visual in visuals)
+        {
+            picture.Render(visual);
+        }
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
         using var file = File.Create(Path.Combine(folder, $"{name}.png"));

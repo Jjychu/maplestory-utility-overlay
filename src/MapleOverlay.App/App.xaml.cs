@@ -227,6 +227,8 @@ public partial class App : Application
             recorder.RecordedBuffsChanged += (_, _) => reloadCells();
         }
         _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
+        _overlay.CombinedChanged += (_, _) => alerts.RefreshCombined();
+        alerts.SeparateRequested = _overlay.Separate;
         _overlay.ModuleEnabledChanged += (_, _) =>
         {
             reloadCells();

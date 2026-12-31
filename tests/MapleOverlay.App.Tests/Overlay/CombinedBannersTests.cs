@@ -1,0 +1,314 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
+using MapleOverlay.App.Alerts;
+using MapleOverlay.App.Modules;
+using MapleOverlay.App.Overlay;
+using MapleOverlay.App.Settings;
+using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
+using MapleOverlay.Core.Events;
+using MapleOverlay.TestSupport;
+
+namespace MapleOverlay.App.Tests.Overlay;
+
+/// <summary>Banners the player put on one spot: in the layout, in edit layout, as they show and on the Banners page.</summary>
+public class CombinedBannersTests
+{
+    private const string Skill = BannerPosition.LayoutKey, Summon = BannerPosition.SummonLayoutKey, Burst = BannerPosition.BurstLayoutKey;
+
+    [Fact]
+    public void Groups_join_whole_come_apart_and_an_item_is_only_in_one()
+    {
+        var layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
+        Assert.Empty(layout.GroupOf("a"));
+        layout.Combine(["a"]);
+        Assert.Empty(layout.Groups); // one is no group
+
+        layout.Combine(["a", "b"]);
+        layout.Combine(["c", "d"]);
+        Assert.Equal(2, layout.Groups.Count);
+        layout.Combine(["d", "b"]);
+        Assert.Equal(["c", "d", "a", "b"], Assert.Single(layout.Groups));
+
+        layout.Separate("b");
+        Assert.Empty(layout.Groups);
+    }
+
+    [Fact]
+    public void A_file_with_odd_groups_loads_what_makes_sense()
+    {
+        var section = new InMemorySettingsSection(WidgetLayout.SectionKey);
+        section.Set(new WidgetLayout.LayoutData { Combined = [["a", "", "b"], ["b", "c"], null!, ["d", "d"]] });
+
+        Assert.Equal(["a", "b"], Assert.Single(new WidgetLayout(section).Groups));
+    }
+
+    /// <summary>The real overlay window without ever showing it, run by the real controller with the real banners.</summary>
+    private sealed class Stage : IDisposable
+    {
+        public Stage()
+        {
+            Window = new OverlayWindow();
+            // So much that it is 1280 x 720 units on this screen, as the pictures are drawn.
+            var game = new PixelRect(0, 0, (int)(1280 * Window.PixelScale), (int)(720 * Window.PixelScale));
+            Tracker = new StubGameWindowTracker(new GameWindowState(GameWindowStatus.Visible, game));
+            Layout = new WidgetLayout(new InMemorySettingsSection(WidgetLayout.SectionKey));
+            Alerts = AlertServices.Create(Settings, Tracker, Layout);
+            Window.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(
+                new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative)));
+            IEditLayoutItem?[] items = [Alerts.BannerEditItem, Alerts.SummonBannerEditItem, Alerts.BurstBannerEditItem];
+            Controller = new OverlayController(
+                new ModuleRegistry(),
+                _ => new ModuleContext(new EventBus(new ManualUiDispatcher()), new FakeClock(), new InMemorySettingsSection(), new FakeAlertServices(), new FakeTemplateImages()),
+                new ModuleEnablement(new InMemorySettingsSection(ModuleEnablement.SectionKey)), Layout, Tracker, new Unshown(Window), [.. items.OfType<IEditLayoutItem>()]);
+            Alerts.SeparateRequested = Controller.Separate;
+            Controller.CombinedChanged += (_, _) => Alerts.RefreshCombined();
+            Controller.Start();
+        }
+
+        public InMemorySettingsSection Settings { get; } = new(AlertSettings.SectionKey);
+
+        public StubGameWindowTracker Tracker { get; }
+
+        public WidgetLayout Layout { get; }
+
+        public AlertServices Alerts { get; }
+
+        public OverlayWindow Window { get; }
+
+        public OverlayController Controller { get; }
+
+        public void Edit()
+        {
+            Controller.SetEditLayout(true);
+            EditLayoutScene.Layout(Window);
+        }
+
+        public void SelectAll()
+        {
+            Window.BeginSelectionBox(new Point(1, 1));
+            Window.DragSelectionBox(new Point(1279, 719));
+            Window.EndSelectionBox();
+        }
+
+        public Button Button(string content) =>
+            ((StackPanel)((Border)Window.FindName("EditBanner")).Child).Children.OfType<Button>().Single(b => (string)b.Content == content);
+
+        public void Click(string content)
+        {
+            Button(content).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            EditLayoutScene.Layout(Window);
+        }
+
+        public void Dispose()
+        {
+            Controller.Dispose();
+            Window.Close();
+        }
+    }
+
+    private sealed class Unshown(OverlayWindow window) : IOverlayView
+    {
+        public void ShowGameWindow(GameWindowState state)
+        {
+        }
+
+        public double OverlayPixelScale => window.PixelScale;
+
+        public void AddWidget(string moduleId, string displayName, object? widget, PixelPoint position, double scale = 1) =>
+            window.AddWidget(moduleId, displayName, widget, position, scale);
+
+        public void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false) =>
+            window.AddEditItem(id, displayName, preview, position, scale, resizable);
+
+        public void SetCombining(string id, bool combinable, bool combined) => window.SetCombining(id, combinable, combined);
+
+        public void RemoveWidget(string moduleId) => window.RemoveWidget(moduleId);
+
+        public void SetEditMode(bool editing) => window.SetEditMode(editing);
+
+        public event EventHandler<WidgetMovedEventArgs>? WidgetMoved { add => window.WidgetMoved += value; remove => window.WidgetMoved -= value; }
+
+        public event EventHandler<WidgetResizedEventArgs>? WidgetResized { add => window.WidgetResized += value; remove => window.WidgetResized -= value; }
+
+        public event EventHandler? EditDoneRequested { add => window.EditDoneRequested += value; remove => window.EditDoneRequested -= value; }
+
+        public event EventHandler? EditCancelRequested { add => window.EditCancelRequested += value; remove => window.EditCancelRequested -= value; }
+
+        public event EventHandler? EditResetRequested { add => window.EditResetRequested += value; remove => window.EditResetRequested -= value; }
+
+        public event EventHandler<IReadOnlyList<string>>? CombineRequested { add => window.CombineRequested += value; remove => window.CombineRequested -= value; }
+
+        public event EventHandler<IReadOnlyList<string>>? SeparateRequested { add => window.SeparateRequested += value; remove => window.SeparateRequested -= value; }
+    }
+
+    [Fact]
+    public void Combining_leaves_one_placeholder_and_separating_brings_the_others_back_where_they_were() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Edit();
+        Assert.Equal(Visibility.Collapsed, stage.Button("Combine Banners").Visibility);
+        stage.SelectAll();
+        Assert.Equal(Visibility.Visible, stage.Button("Combine Banners").Visibility);
+        Assert.Equal(Visibility.Collapsed, stage.Button("Separate Banners").Visibility);
+        var burst = stage.Window.HostFor(Burst)!.Position;
+        EditLayoutScene.Save(stage.Window, "combine-1-selected");
+
+        stage.Click("Combine Banners");
+        Assert.Equal([Skill, Summon, Burst], stage.Layout.GroupOf(Burst));
+        Assert.NotNull(stage.Window.HostFor(Skill));
+        Assert.Null(stage.Window.HostFor(Summon));
+        Assert.Null(stage.Window.HostFor(Burst));
+        Assert.Equal(Visibility.Collapsed, stage.Button("Combine Banners").Visibility);
+        Assert.Equal(Visibility.Visible, stage.Button("Separate Banners").Visibility); // it is still selected
+        EditLayoutScene.Save(stage.Window, "combine-2-combined");
+
+        stage.Click("Separate Banners");
+        Assert.Empty(stage.Layout.Groups);
+        Assert.Equal(burst, stage.Window.HostFor(Burst)!.Position);
+        Assert.NotNull(stage.Window.HostFor(Summon));
+    });
+
+    [Fact]
+    public void A_click_on_the_combined_banner_offers_to_separate_it() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Layout.Combine([Skill, Burst]);
+        stage.Edit();
+        Assert.Equal(Visibility.Collapsed, stage.Button("Separate Banners").Visibility);
+
+        stage.Window.BeginDrag(stage.Window.HostFor(Skill)!, new Point(640, 250));
+        stage.Window.EndDrag(save: true);
+
+        Assert.Equal(Visibility.Visible, stage.Button("Separate Banners").Visibility);
+    });
+
+    [Theory]
+    [InlineData("Cancel", false)] // back to the group there was
+    [InlineData("Reset Positions", true)]
+    public void Cancel_puts_the_groups_back_and_reset_takes_them_apart(string button, bool apart) => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Layout.Combine([Skill, Burst]);
+        stage.Edit();
+        stage.SelectAll();
+        stage.Click("Combine Banners");
+        Assert.Equal(3, stage.Layout.GroupOf(Skill).Count);
+
+        stage.Click(button);
+
+        Assert.Equal(apart ? [] : [Skill, Burst], stage.Layout.GroupOf(Skill));
+    });
+
+    private static List<Rect> Places(BannerService service)
+    {
+        EditLayoutScene.Settle();
+        service.Drawn!.UpdateLayout();
+        return [.. service.Drawn.Children.OfType<FrameworkElement>().Where(e => Panel.GetZIndex(e) >= 1000)
+            .Select(e => new Rect(Canvas.GetLeft(e), Canvas.GetTop(e), e.DesiredSize.Width, e.DesiredSize.Height))];
+    }
+
+    [Theory]
+    [InlineData(BannerCombine.Stacked, 3)]
+    [InlineData(BannerCombine.Overlap, 3)]
+    [InlineData(BannerCombine.OnTop, 1)]
+    public void Combined_banners_share_the_first_ones_spot_the_way_the_player_chose(BannerCombine choice, int showing) => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Settings.Set(new AlertSettings { CombinedBanners = choice });
+        stage.Layout.SetScale(Skill, 1.5, new PixelPoint(0, 0));
+        stage.Layout.Combine([Skill, Summon, Burst]);
+        var (skill, summon, burst) = ((BannerService)stage.Alerts.Banner, (BannerService)stage.Alerts.SummonBanner, (BannerService)stage.Alerts.BurstBanner);
+
+        skill.ShowNow("Available", null, "same key");
+        summon.ShowNow("Summon ending in 5s", null, "same key");
+        burst.ShowNow("Burst ready", null, "same key");
+
+        Assert.Equal((showing, 0, 0), (skill.Count, summon.Count, burst.Count));
+        Assert.NotNull(burst.Inspect("same key"));
+        var places = Places(skill);
+        if (choice == BannerCombine.Stacked)
+        {
+            Assert.Equal(places.OrderBy(p => p.Y), places);
+            Assert.All(places.Zip(places.Skip(1)), p => Assert.True(p.Second.Y >= p.First.Bottom, $"{p.First} and {p.Second}"));
+        }
+        EditLayoutScene.SaveOverGame(skill.Drawn!, $"combine-shown-{choice}");
+        skill.DismissAll();
+    });
+
+    [Fact]
+    public void A_source_that_shows_one_banner_at_a_time_still_does_while_combined() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        var settings = new AlertSettings();
+        settings.SplitBannerSources();
+        settings.BurstBanner.Combine = BannerCombine.OnTop;
+        stage.Settings.Set(settings);
+        stage.Layout.Combine([Skill, Burst]);
+        var (skill, burst) = ((BannerService)stage.Alerts.Banner, (BannerService)stage.Alerts.BurstBanner);
+
+        skill.ShowNow("Available", null, "a");
+        burst.ShowNow("Burst ready", null, "burst");
+        burst.ShowNow("Mini burst ready", null, "mini");
+
+        Assert.NotNull(skill.Inspect("a"));
+        Assert.Null(burst.Inspect("burst"));
+        Assert.NotNull(burst.Inspect("mini"));
+        skill.DismissAll();
+    });
+
+    [Fact]
+    public void A_held_banner_comes_down_also_after_the_banners_were_separated() => StaThread.Run(() =>
+    {
+        void Wait() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        using var stage = new Stage();
+        stage.Layout.Combine([Skill, Burst]);
+        var (skill, burst) = ((BannerService)stage.Alerts.Banner, (BannerService)stage.Alerts.BurstBanner);
+        burst.Hold("Restart", "held");
+        Wait();
+        Assert.Equal(1, skill.Count);
+
+        stage.Layout.Separate(Burst);
+        burst.Dismiss("held");
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (skill.Count > 0 && DateTime.UtcNow < until)
+        {
+            Wait();
+        }
+
+        Assert.Equal(0, skill.Count);
+    });
+
+    [Fact]
+    public void The_Combined_tab_saves_the_choice_lists_the_groups_and_separates_them() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Layout.Combine([Skill, Summon]);
+        var cards = stage.Alerts.CreateBannerCards();
+        var page = new BannersSettingsView([.. cards]);
+        page.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(
+            new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative)));
+        page.SetResourceReference(Panel.BackgroundProperty, "Theme.Bg");
+        page.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Text");
+        var combined = Assert.IsType<CombinedBannersCard>(cards[^1]);
+        var sources = cards.OfType<BannerSettingsCard>().ToList();
+
+        page.Show(1);
+        EditLayoutScene.SavePage(page, "combine-page-summons");
+        Assert.False(sources[1].Placement.IsEnabled); // the skill banner's spot
+        Assert.True(sources[0].Placement.IsEnabled && sources[2].Placement.IsEnabled);
+
+        page.Show(cards.Count - 1);
+        EditLayoutScene.SavePage(page, "combine-page-combined");
+        combined.CombineBox.SelectedValue = BannerCombine.OnTop;
+        Assert.Equal(BannerCombine.OnTop, stage.Settings.Get<AlertSettings>().CombinedBanners);
+
+        Assert.IsType<StackPanel>(Assert.Single(combined.Rows.Children.OfType<UIElement>())).Children.OfType<Button>().Single().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Empty(stage.Layout.Groups);
+        Assert.True(sources[1].Placement.IsEnabled);
+        Assert.False(combined.Test.IsEnabled);
+    });
+}

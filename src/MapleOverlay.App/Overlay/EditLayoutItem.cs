@@ -17,6 +17,9 @@ internal interface IEditLayoutItem
     /// <summary>True if the player can resize it with the corner grip (aspect ratio kept, 50-400 %).</summary>
     bool Resizable => false;
 
+    /// <summary>True if it can share one spot and size with others that can (<see cref="WidgetLayout.Combine"/>).</summary>
+    bool Combinable => false;
+
     /// <summary>The saved scale the overlay shows the preview at (1 = as built).</summary>
     double Scale => 1;
 

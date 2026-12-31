@@ -169,6 +169,7 @@ internal sealed class BannerSettingsCard : AlertCard
         BannerKind.Burst => "Burst / Mini Burst",
         BannerKind.BossBind => "Boss Bind",
         BannerKind.Fight => "Damage Graph",
+        BannerKind.Character => "Character Detection",
         _ => "Skill Notifier",
     };
 
@@ -375,12 +376,34 @@ internal sealed class BannerSettingsCard : AlertCard
         OpenToggle.Toggle(ColorButton, popup);
     }
 
-    private static string TestTextFor(BannerKind kind) => kind switch
+    /// <summary>The source this card sets.</summary>
+    internal BannerKind Kind => _kind;
+
+    private TextBlock? _combinedNote;
+
+    /// <summary>
+    /// Shows that this banner is combined with others: with <paramref name="followsOther"/>, its spot is another one's
+    /// and can't be picked here. An empty <paramref name="with"/>: on its own.
+    /// </summary>
+    internal void ShowCombined(string with, bool followsOther)
+    {
+        if (_combinedNote is null)
+        {
+            _combinedNote = SettingsUi.Note("");
+            ((StackPanel)Content).Children.Insert(1, _combinedNote);
+        }
+        _combinedNote.Visibility = with.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _combinedNote.Text = $"Combined with {with}: they share one place and size.";
+        Placement.IsEnabled = !followsOther;
+    }
+
+    internal static string TestTextFor(BannerKind kind) => kind switch
     {
         BannerKind.Summon => "Summon ending in 5s: this is a test alert",
         BannerKind.Burst => "Burst ready: this is a test alert",
         BannerKind.BossBind => "Boss bind ending in 3s: this is a test alert",
         BannerKind.Fight => "Logging this fight: this is a test",
+        BannerKind.Character => "Switched to your character: this is a test",
         _ => "Skill ready: this is a test alert",
     };
 

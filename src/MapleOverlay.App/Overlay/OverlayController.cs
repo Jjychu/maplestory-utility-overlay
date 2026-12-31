@@ -39,6 +39,25 @@ internal interface IOverlayView
     void AddEditItem(string id, string displayName, object preview, PixelPoint position, double scale = 1, bool resizable = false) =>
         AddWidget(id, displayName, preview, position, scale);
 
+    /// <summary>Whether a hosted item can be combined with others, and whether it stands for several already.</summary>
+    void SetCombining(string id, bool combinable, bool combined)
+    {
+    }
+
+    /// <summary>The player asked to put these items on one spot.</summary>
+    event EventHandler<IReadOnlyList<string>>? CombineRequested
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>The player asked to take the groups of these items apart.</summary>
+    event EventHandler<IReadOnlyList<string>>? SeparateRequested
+    {
+        add { }
+        remove { }
+    }
+
     /// <summary>Physical pixels per WPF unit on the overlay's monitor.</summary>
     double OverlayPixelScale => 1;
 
@@ -127,6 +146,9 @@ internal sealed class OverlayController : IDisposable
     /// <summary>Raised after a module was turned on or off.</summary>
     public event EventHandler? ModuleEnabledChanged;
 
+    /// <summary>Raised after items were combined or separated, also by "Cancel" and "Reset positions".</summary>
+    public event EventHandler? CombinedChanged;
+
     private Action? _undoEdits;
 
     /// <summary>Raised after edit-layout mode is turned on or off.</summary>
@@ -145,6 +167,8 @@ internal sealed class OverlayController : IDisposable
         _view.EditDoneRequested += OnEditDoneRequested;
         _view.EditCancelRequested += OnEditCancelRequested;
         _view.EditResetRequested += OnEditResetRequested;
+        _view.CombineRequested += OnCombineRequested;
+        _view.SeparateRequested += OnSeparateRequested;
         _tracker.Changed += OnGameWindowChanged;
         FollowClientSize(_tracker.State);
         _view.ShowGameWindow(_tracker.State);
@@ -235,6 +259,8 @@ internal sealed class OverlayController : IDisposable
             _view.EditDoneRequested -= OnEditDoneRequested;
             _view.EditCancelRequested -= OnEditCancelRequested;
             _view.EditResetRequested -= OnEditResetRequested;
+            _view.CombineRequested -= OnCombineRequested;
+            _view.SeparateRequested -= OnSeparateRequested;
         }
         _registry.StopAll();
     }
@@ -341,7 +367,9 @@ internal sealed class OverlayController : IDisposable
         var state = _tracker.State;
         foreach (var item in _editItems)
         {
-            if (!state.CanOverlay)
+            var group = _layout.GroupOf(item.Id);
+            var combined = group.Count > 1;
+            if (!state.CanOverlay || combined && group[0] != item.Id) // the first of a group stands for all
             {
                 _view.RemoveWidget(item.Id);
                 continue;
@@ -349,13 +377,23 @@ internal sealed class OverlayController : IDisposable
             try
             {
                 var (preview, position) = item.CreatePreview(state.ClientBounds, _view.OverlayPixelScale);
-                _view.AddEditItem(item.Id, item.DisplayName, preview, position, item.Scale, item.Resizable);
+                var name = combined ? CombinedName(group) : item.DisplayName;
+                _view.AddEditItem(item.Id, name, preview, position, item.Scale, item.Resizable);
+                _view.SetCombining(item.Id, item.Combinable, combined);
             }
             catch (Exception ex)
             {
                 Trace.TraceError($"Edit-layout item '{item.Id}' failed to create its preview: {ex}");
             }
         }
+    }
+
+    /// <summary>"Skill Notifier + Summon Banners" for a group of "... Banner"s.</summary>
+    private string CombinedName(IReadOnlyList<string> group)
+    {
+        const string kind = " Banner";
+        var names = group.Select(id => EditItem(id)?.DisplayName).OfType<string>();
+        return string.Join(" + ", names.Select(n => n.EndsWith(kind, StringComparison.Ordinal) ? n[..^kind.Length] : n)) + kind + "s";
     }
 
     private void HideEditItems()
@@ -439,6 +477,7 @@ internal sealed class OverlayController : IDisposable
         SetEditLayout(false); // ends a drag in progress first, so it can't save over what is put back
         undo?.Invoke();
         ApplyLayout();
+        CombinedChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnEditResetRequested(object? sender, EventArgs e)
@@ -449,6 +488,34 @@ internal sealed class OverlayController : IDisposable
             item.Reset();
         }
         ApplyLayout();
+        CombinedChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnCombineRequested(object? sender, IReadOnlyList<string> ids)
+    {
+        // In the items' own order, so the one whose spot is kept doesn't depend on how they were selected.
+        _layout.Combine([.. _editItems.Where(i => i.Combinable && ids.Contains(i.Id)).Select(i => i.Id)]);
+        ShowEditItems();
+        CombinedChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnSeparateRequested(object? sender, IReadOnlyList<string> ids)
+    {
+        foreach (var id in ids)
+        {
+            Separate(id);
+        }
+    }
+
+    /// <summary>Takes a group of combined items apart (from the settings window).</summary>
+    public void Separate(string id)
+    {
+        _layout.Separate(id);
+        if (IsEditingLayout)
+        {
+            ShowEditItems();
+        }
+        CombinedChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private Action SnapshotLayout()

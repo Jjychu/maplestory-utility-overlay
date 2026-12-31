@@ -163,6 +163,16 @@ public sealed class AlertSettings
         set => _burstBannerCombine = Enum.IsDefined(value) ? value : BannerCombine.OnTop;
     }
 
+    private BannerCombine _combinedBanners = BannerCombine.Stacked;
+
+    /// <summary>How banners of different sources that the player combined into one spot share it.</summary>
+    [JsonConverter(typeof(LenientBannerCombineConverter))]
+    public BannerCombine CombinedBanners
+    {
+        get => _combinedBanners;
+        set => _combinedBanners = Enum.IsDefined(value) ? value : BannerCombine.Stacked;
+    }
+
     private BannerSourceSettings? _summonBanner;
     private BannerSourceSettings? _burstBanner;
 

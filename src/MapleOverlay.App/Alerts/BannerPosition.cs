@@ -172,6 +172,8 @@ internal sealed class BannerEditItem(
 
     public bool Resizable => true;
 
+    public bool Combinable => true;
+
     public double Scale => position.Scale;
 
     public (object Preview, PixelPoint Position) CreatePreview(PixelRect clientArea, double pixelScale)

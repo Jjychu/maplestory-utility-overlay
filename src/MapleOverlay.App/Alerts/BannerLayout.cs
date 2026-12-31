@@ -313,10 +313,13 @@ internal sealed class BannerStack<T>
     }
 
     /// <summary>Takes every banner but <paramref name="keep"/> out of the stack and returns them (oldest first).</summary>
-    public List<T> RemoveAllExcept(T keep)
+    public List<T> RemoveAllExcept(T keep) => RemoveAll(item => !ReferenceEquals(item, keep));
+
+    /// <summary>Takes the banners <paramref name="match"/> picks out of the stack and returns them (oldest first).</summary>
+    public List<T> RemoveAll(Func<T, bool> match)
     {
-        var removed = _items.Where(e => !ReferenceEquals(e.Item, keep)).Select(e => e.Item).ToList();
-        _items.RemoveAll(e => !ReferenceEquals(e.Item, keep));
+        var removed = _items.Where(e => match(e.Item)).Select(e => e.Item).ToList();
+        _items.RemoveAll(e => removed.Contains(e.Item));
         foreach (var item in removed)
         {
             _leaving.Remove(item);

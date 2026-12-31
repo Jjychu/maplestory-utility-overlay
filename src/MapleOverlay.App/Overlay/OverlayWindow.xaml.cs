@@ -64,6 +64,10 @@ internal partial class OverlayWindow : Window, IOverlayView
 
     public event EventHandler? EditResetRequested;
 
+    public event EventHandler<IReadOnlyList<string>>? CombineRequested;
+
+    public event EventHandler<IReadOnlyList<string>>? SeparateRequested;
+
     /// <summary>True once the window manager agreed not to animate the overlay's show and hide (for tests).</summary>
     internal bool TransitionsDisabled { get; private set; }
 
@@ -134,6 +138,15 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
     }
 
+    public void SetCombining(string id, bool combinable, bool combined)
+    {
+        if (_hosts.TryGetValue(id, out var host))
+        {
+            (host.Combinable, host.Combined) = (combinable, combined);
+            ShowCombineButtons();
+        }
+    }
+
     double IOverlayView.OverlayPixelScale => PixelScale is > 0 and var s && double.IsFinite(s) ? s : 1;
 
     private void Host(WidgetHost host)
@@ -174,6 +187,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
         WidgetCanvas.Children.Remove(host);
         host.DetachWidget(); // so the same widget can be hosted again if the module is re-enabled
+        ShowCombineButtons();
     }
 
     public void SetEditMode(bool editing)
@@ -320,9 +334,9 @@ internal partial class OverlayWindow : Window, IOverlayView
         _dragStart = mouse;
         if (!host.IsSelected)
         {
-            Select([]);
+            Select([host.ModuleId]);
         }
-        _moving = [.. (host.IsSelected ? SelectedHosts : [host]).Select(h => (h, BoundsOf(h)))];
+        _moving = [.. SelectedHosts.Select(h => (h, BoundsOf(h)))];
         _dragBox = _moving.Select(m => m.Origin).Aggregate(Rect.Union);
         _dragDelta = default;
     }
@@ -340,7 +354,21 @@ internal partial class OverlayWindow : Window, IOverlayView
         {
             host.SetSelected(_selected.Contains(host.ModuleId));
         }
+        ShowCombineButtons();
     }
+
+    /// <summary>"Combine Banners" with two or more banners selected, "Separate Banners" with one that stands for several.</summary>
+    private void ShowCombineButtons()
+    {
+        CombineButton.Visibility = SelectedHosts.Count(h => h.Combinable) > 1 ? Visibility.Visible : Visibility.Collapsed;
+        SeparateButton.Visibility = SelectedHosts.Any(h => h.Combined) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnCombineClick(object sender, RoutedEventArgs e) =>
+        CombineRequested?.Invoke(this, [.. SelectedHosts.Where(h => h.Combinable).Select(h => h.ModuleId)]);
+
+    private void OnSeparateClick(object sender, RoutedEventArgs e) =>
+        SeparateRequested?.Invoke(this, [.. SelectedHosts.Where(h => h.Combined).Select(h => h.ModuleId)]);
 
     private void OnEmptyMouseDown(object sender, MouseButtonEventArgs e)
     {
