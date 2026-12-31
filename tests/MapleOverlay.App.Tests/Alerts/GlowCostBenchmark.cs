@@ -82,6 +82,31 @@ public class GlowCostBenchmark(ITestOutputHelper output)
         .. new[] { 1, 4 }.Select(count => Cells(flash, GlowStyle.Radiate, count)).Select(s => s with { Name = s.Name + ", opening", Settle = 0, Length = 800 }),
     ]);
 
+    /// <summary>Every banner style: its first 0.8 s with the entrance, and while it just stays.</summary>
+    [Fact]
+    public void Banners() => Run((_, _) =>
+    [
+        new("nothing", () => () => { }),
+        .. Enum.GetValues<BannerStyle>().SelectMany(style => new[]
+        {
+            Banner(style) with { Name = $"banner {style}, opening", Settle = 0, Length = 800 },
+            Banner(style),
+        }),
+    ]);
+
+    private static Scene Banner(BannerStyle style) => new($"banner {style}, up", () =>
+    {
+        var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+        settings.Set(new AlertSettings { BannerStyle = style, BannerSeconds = 5 });
+        var banner = new BannerService(settings, () => Screen, Dispatcher.CurrentDispatcher, new BannerPosition(settings, new WidgetLayout(new InMemorySettingsSection("overlay-layout"))));
+        banner.Show("Available", FakeTemplateImages.Solid(32, 32, 10, 120, 230), "bench");
+        return () =>
+        {
+            banner.DismissAll();
+            banner.Dispose();
+        };
+    }, "banner.show");
+
     /// <summary>What the cost follows: the window's area and the frame rate, changed separately, drawn by the graphics card and by the CPU.</summary>
     [Fact]
     public void Area_and_frame_rate() => Run((_, _) =>

@@ -43,6 +43,9 @@ internal sealed class BannerPosition(
 
     public string Key => key;
 
+    /// <summary>The style and colour set for this banner, for its placeholder.</summary>
+    public BannerLook Look => BannerLook.Of(alerts.Get<AlertSettings>(), kind);
+
     internal bool IsSkill => kind == BannerKind.Skill;
 
     /// <summary>
@@ -179,7 +182,7 @@ internal sealed class BannerEditItem(
         _area = clientArea;
         var scale = pixelScale is > 0 && double.IsFinite(pixelScale) ? pixelScale : 1;
         var anchor = position.AnchorFor(clientArea, scale);
-        var preview = BannerService.BuildPreview(BannerMetrics.For(clientArea.Height), scale, previewText);
+        var preview = BannerService.BuildPreview(BannerMetrics.For(clientArea.Height), scale, previewText, position.Look);
         return (preview, new PixelPoint(anchor.Rect.X, anchor.Rect.Y));
     }
 

@@ -142,7 +142,7 @@ public class BannerRepeatTests
         StaThread.Run(() =>
         {
             var metrics = BannerMetrics.ForScaled(720, 2);
-            var root = BannerService.BuildBanner("Available", null, metrics, 1, 3, out var counter);
+            var root = BannerService.BuildBanner("Available", null, metrics, 1, 3, out var counter, out _);
             var badge = Assert.IsType<Border>(counter);
             Assert.Equal(metrics.Height, badge.Height, 6);
             Assert.Equal("3x", Assert.IsType<TextBlock>(badge.Child).Text);
@@ -153,7 +153,7 @@ public class BannerRepeatTests
             plate.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Assert.Equal(plate.DesiredSize, root.DesiredSize); // the counter takes no layout room
 
-            BannerService.BuildBanner("Available", null, metrics, 1, 1, out var none);
+            BannerService.BuildBanner("Available", null, metrics, 1, 1, out var none, out _);
             Assert.Null(none);
         });
     }
