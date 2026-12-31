@@ -19,7 +19,7 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// its glow switched off, or the module stops. While the quickslot bar is hidden (a cutscene) glows and screen glows pause
 /// and come back for the time they had left (<see cref="ResumableGlows"/>). No overlay widget.
 /// </summary>
-public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWatchedItems
+public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWatchedItems
 {
     public const string ModuleId = "skill-notifier";
 

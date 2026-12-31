@@ -9,7 +9,7 @@ namespace MapleOverlay.Features.Fatal;
 /// Fatal tracker: when the Fatal buff appears, shows the Fatal icon with a countdown to the next trigger
 /// (30 s after the start of the last one) and hides it once Fatal stops triggering.
 /// </summary>
-public sealed class FatalModule : IFeatureModule, ILayoutPreview, IWatchedItems
+public sealed partial class FatalModule : IFeatureModule, ILayoutPreview, IWatchedItems
 {
     /// <summary>Icon template id of the Fatal buff; also the buff id in <see cref="BuffAppeared"/> events.</summary>
     public const string FatalIconId = "fatal";
