@@ -41,6 +41,12 @@ internal static class BurstWindows
     /// </summary>
     private const double ReadyAgain = 10;
 
+    /// <summary>
+    /// A burst's own icon seen up for longer than this was taken for another: it was once "up" for 300 s, and the mini
+    /// bursts it covered were lost.
+    /// </summary>
+    private const double NoBurstLastsSoLong = 90;
+
     /// <summary>The fight without uses of the burst buttons that weren't any, nor the ready that followed each.</summary>
     public static SavedFight WithoutFalseUses(SavedFight fight)
     {
@@ -96,11 +102,18 @@ internal static class BurstWindows
         }
         // The mini burst's buff alone only tells if the burst's is known to be read, as it was at another time in this fight.
         var windows = uses.Select(u => new BurstWindow(
-            Came(burstUp, u.At, BurstBuffWithin) ? BurstKind.Burst
+            // An icon doesn't overrule a button that is what the player goes by.
+            (u.Kind == BurstKind.Unknown || !rules.IsByButton(u.Kind)) && Came(burstUp, u.At, BurstBuffWithin) ? BurstKind.Burst
                 : u.Kind == BurstKind.Unknown && burstUp.Count > 0 && Came(miniUp, u.At) && u.At + BuffWithin <= fight.Seconds ? BurstKind.MiniBurst : u.Kind,
             new Span(u.At, u.At))).Select(w => w with { Time = From(w.Time.From, w.Kind, buffs, rules, fight.Seconds) }).ToList();
-        AddUnseen(burstUp, BurstKind.Burst);
-        AddUnseen(miniUp, BurstKind.MiniBurst);
+        if (!rules.IsByButton(BurstKind.Burst))
+        {
+            AddUnseen(burstUp, BurstKind.Burst);
+        }
+        if (!rules.IsByButton(BurstKind.MiniBurst))
+        {
+            AddUnseen(miniUp, BurstKind.MiniBurst);
+        }
 
         // Only now: the buttons tell a mini burst from a burst even if just one of them counts.
         List<BurstWindow> own = [.. new[] { BurstKind.Burst, BurstKind.MiniBurst }.Where(k => rules.StartOf(k) is not null).SelectMany(k => FromStart(fight, buffs, k, rules))];
@@ -125,8 +138,9 @@ internal static class BurstWindows
 
         void AddUnseen(List<Span> up, BurstKind kind)
         {
-            foreach (var seen in up)
+            foreach (var read in up)
             {
+                var seen = read.Seconds > NoBurstLastsSoLong ? read with { To = read.From + rules.Length(kind) } : read;
                 // The mini burst's icon comes with a burst too, and is often read before the burst's own.
                 var buff = kind == BurstKind.Burst && miniUp.FirstOrDefault(m => m.From <= seen.From && m.From >= seen.From - BurstBuffWithin) is { Seconds: > 0 } mini
                     ? seen with { From = mini.From } : seen;
@@ -148,7 +162,8 @@ internal static class BurstWindows
         var length = rules.Length(kind);
         if (kind != BurstKind.Unknown && rules.Of(kind).End is { } end)
         {
-            foreach (var up in BurstRules.Up(buffs, end).OrderBy(b => b.From))
+            var isOwn = end == BurstRules.BurstIcon || end == BurstRules.MiniBurstIcon;
+            foreach (var up in BurstRules.Up(buffs, end).Where(b => !isOwn || b.Seconds <= NoBurstLastsSoLong).OrderBy(b => b.From))
             {
                 if (up.From <= at + length && (up.From >= at || up.To - at >= BurstRule.Shortest))
                 {

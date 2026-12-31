@@ -134,6 +134,21 @@ public sealed class RecordingBanner : IBannerService
 
     public List<string?> Keys { get; } = [];
 
+    /// <summary>The banners that stay until dismissed, by key.</summary>
+    public Dictionary<string, string> Held { get; } = [];
+
+    void IBannerService.Hold(string text, string key)
+    {
+        if (!Held.ContainsKey(key))
+        {
+            Banners.Add(text);
+            Keys.Add(key);
+            Held[key] = text;
+        }
+    }
+
+    void IBannerService.Dismiss(string key) => Held.Remove(key);
+
     void IBannerService.Show(string text, TemplateImageData? icon, string? key)
     {
         Banners.Add(text);

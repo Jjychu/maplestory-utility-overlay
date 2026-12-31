@@ -113,7 +113,7 @@ public class RecordedSkillsPageTests
     public void The_bursts_and_origin_have_rows_of_their_own_to_pick_their_slots() => StaThread.Run(() =>
     {
         Show();
-        Assert.Contains("Not picked: the button that runs the whole sequence", Texts());
+        Assert.Contains("Not picked", Texts());
         _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(0, 4), Picture(220, 80, 60))];
         Click("Pick the slot of Burst");
         Assert.False(_context.Bar.Asked!.Multiple);
@@ -145,7 +145,7 @@ public class RecordedSkillsPageTests
         _context.OtherFeatures = [new WatchedFeature("Summon Notifier", true,
             [new WatchedItem("summon-janus", "Janus", IsBuff: true, Picture: Picture(120, 200, 230)), new WatchedItem("summon-erda-shower", "Erda Shower", IsBuff: true)])];
         Show();
-        Assert.Contains("Bursts/Ascent", Texts());
+        Assert.Contains("Bursts/Ascent/Oz", Texts());
         Assert.Single(Texts(), t => t == "Ascent");
         Assert.Contains("Row 2 • Slot 13", Texts());
         _context.Bar.Picks = [new PickedSlot(new QuickslotSlot(1, 0), Picture(200, 90, 40))];
@@ -282,6 +282,32 @@ public class RecordedSkillsPageTests
 
         Click("+ Buff or Summon");
         Assert.Equal((_module.Buffs[1].Id, false), _context.App.Boxed);
+    });
+
+    [Fact]
+    public void The_ring_and_the_pots_have_rows_of_their_own() => StaThread.Run(() =>
+    {
+        Show();
+        Assert.Contains("Ring of Restraint", Texts());
+        Assert.DoesNotContain("Continuous Ring", Texts());
+
+        Click("Box Icon: Ring of Restraint");
+        var ring = Assert.Single(_module.Buffs);
+        Assert.Equal("Ring of Restraint", ring.Name);
+        Assert.Equal((ring.Id, false), _context.App.Boxed);
+        Assert.Contains("Its icon isn't boxed yet, so it isn't logged", Texts());
+        Assert.Contains("Sayram's Pot", Texts());
+        Assert.Contains("Collector's Pot", Texts());
+
+        _context.Images.Set(ring.Id, Picture(230, 200, 60));
+        _view = null;
+        Show(name: "damage-graph-page-rings");
+        Assert.Contains("Universal", Texts());
+        Click("Box Again: Ring of Restraint");
+        Assert.Equal((ring.Id, true), _context.App.Boxed);
+
+        Click("Clear Ring of Restraint");
+        Assert.Empty(_module.Buffs);
     });
 
     /// <summary>A made-up icon: a disc on a dark ground.</summary>

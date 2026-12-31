@@ -54,6 +54,26 @@ public class BuffBarDetectorTests
     }
 
     [Fact]
+    public void An_icon_showing_for_90_s_is_told_once_with_a_picture_of_what_matched()
+    {
+        var detector = Detector(options: new BuffBarDetectorOptions { Pictured = id => id == "buff" });
+        var events = new RecordingPublisher();
+        foreach (var second in new[] { 0, 1, 2, 3, 4, 89 })
+        {
+            detector.Process(FrameWithIcon(173, 37, second), events);
+        }
+        Assert.DoesNotContain(events.Events.OfType<BuffIconPictured>(), p => p.Moment == BuffPictureMoment.HeldLong);
+
+        detector.Process(FrameWithIcon(173, 37, 91), events);
+        detector.Process(FrameWithIcon(173, 37, 200), events);
+
+        var told = Assert.Single(events.Events.OfType<BuffIconPictured>(), p => p.Moment == BuffPictureMoment.HeldLong);
+        Assert.Equal("buff", told.BuffId);
+        Assert.InRange(told.Picture.Width, IconSize, 2 * IconSize);
+        Assert.Equal(told.Picture.Width * told.Picture.Height * 4, told.Picture.Bgra.Length);
+    }
+
+    [Fact]
     public void An_icon_can_be_searched_for_more_often_than_the_others()
     {
         var detector = Detector(

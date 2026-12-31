@@ -4,6 +4,7 @@ using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Features.DamageGraph;
+using MapleOverlay.Features.DamageGraph.Graph;
 using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.Features.Tests.DamageGraph;
@@ -18,7 +19,7 @@ public class RecordedSkillsTests
     private readonly EventBus _bus;
     private readonly Store _store = new();
     private readonly Context _context;
-    private readonly DamageGraphModule _module;
+    private DamageGraphModule _module;
 
     public RecordedSkillsTests()
     {
@@ -418,6 +419,114 @@ public class RecordedSkillsTests
             [("On", null, false), ("Its other look", OtherRecording.Off.SlotRecorded, false), ("Off", OtherRecording.Off.SwitchedOff, true),
                 ("No slot", OtherRecording.Off.SwitchedOff, false), ("Fountain", (OtherRecording.Off?)OtherRecording.Off.SwitchedOff, true)],
             list.Select(o => (o.Item.Name, o.Why, o.CanRecord)));
+    }
+
+    // Ring of Restraint
+
+    private readonly Characters _characters = new();
+
+    private DamageGraphModule Playing()
+    {
+        _context.Character = _characters;
+        return _module = NewModule(); // the one that records in Fight
+    }
+
+    private void Box(string id) => ((FakeTemplateImages)_context.TemplateImages).Set(id, FakeTemplateImages.Solid(2, 2, 1, 2, 3));
+
+    private void Picked(DamageGraphModule module, string character, string? ror)
+    {
+        var options = _context.Settings.Get<DamageGraphSettings>().Graph;
+        options.Stats[character] = new StatChoices { Ror = ror };
+        module.SaveOptions(options);
+    }
+
+    private StatChoices Choices(string character) => _context.Settings.Get<DamageGraphSettings>().Graph.Stats[character];
+
+    [Fact]
+    public void A_ring_of_restraint_boxed_for_one_character_is_recorded_for_every_character()
+    {
+        var module = Playing();
+        var ring = module.AddBuff()!;
+        module.RenameBuff(ring, "RoR4");
+        Box(ring.Id);
+
+        _characters.Select("two");
+
+        var given = Assert.Single(module.Buffs);
+        Assert.Equal((ring.Id, "Ring of Restraint"), (given.Id, given.Name));
+        Assert.Equal([ring.Id], module.RecordedBuffIds);
+        Assert.Equal(ring.Id, Assert.Single(module.CalibrationRequirements.Icons).IconId);
+        var fight = Fight(at => new BuffAppeared(ring.Id, at));
+        Assert.Equal("Ring of Restraint", fight.Names[ring.Id]);
+
+        module.RemoveBuff(given);
+        _characters.Select("one");
+        Assert.Equal("RoR4", Assert.Single(module.Buffs).Name); // its own stays as it was
+        _characters.Select("two");
+        Assert.Empty(module.Buffs); // deleted, so not given again
+        Assert.Empty(NewModule().Buffs);
+    }
+
+    [Fact]
+    public void A_character_with_a_ring_of_its_own_is_given_no_second_one()
+    {
+        var module = Playing();
+        _characters.Select("two");
+        var own = module.AddBuff()!; // before there is a shared one
+        module.RenameBuff(own, "Restraint");
+        Box(own.Id);
+        _characters.Select("three");
+        Assert.Equal(own.Id, Assert.Single(module.Buffs).Id);
+
+        _context.Others = [new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-7", "RoR", IsBuff: true)])];
+        _characters.Select("four");
+        Assert.Empty(module.Buffs);
+    }
+
+    [Fact]
+    public void The_ring_picked_in_stats_before_is_shared_once_its_box_is_known()
+    {
+        var module = Playing();
+        Picked(module, "other", "summon-6");
+        Picked(module, "one", null);
+        Assert.Empty(module.Buffs); // no box for it yet
+
+        Box("summon-6");
+
+        Assert.Equal("summon-6", Assert.Single(module.Buffs).Id);
+        Assert.Equal("summon-6", Choices("one").Ror); // saved before there was a ring
+    }
+
+    [Fact]
+    public void An_icon_picked_as_ring_of_restraint_in_stats_is_the_shared_one_from_then_on()
+    {
+        var module = Playing();
+        var first = module.AddBuff()!;
+        Box(first.Id);
+        var second = module.AddBuff()!;
+        Box(second.Id);
+        Picked(module, "one", first.Id);
+        Picked(module, "one", second.Id);
+        Picked(module, "one", "damage-graph-99"); // a skill has no box and is no ring to share
+
+        _characters.Select("two");
+
+        Assert.Equal(second.Id, Assert.Single(module.Buffs).Id);
+    }
+
+    [Fact]
+    public void A_ring_taken_off_a_character_can_be_taken_back_without_boxing_it_again()
+    {
+        var module = Playing();
+        var ring = module.AddRing(OzRing.Restraint)!;
+        Box(ring.Id);
+
+        _characters.Select("two");
+
+        Assert.Equal((ring.Id, "Ring of Restraint"), Assert.Single(module.Buffs.Select(b => (b.Id, b.Name))));
+        module.RemoveBuff(module.Buffs[0]);
+        Assert.Equal(ring.Id, module.SharedRing(OzRing.Restraint));
+        Assert.Equal(ring.Id, module.AddRing(OzRing.Restraint)!.Id);
     }
 
     private sealed class Store : IFightStore

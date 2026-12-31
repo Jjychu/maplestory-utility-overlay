@@ -12,7 +12,7 @@ internal sealed partial class FightGraphPane
     private BurstRules Rules => _options.Bursts.GetValueOrDefault(RowsOf) ?? UsualRules;
 
     // By the bursts' own icons only where there are any. Without, its own time is the shorter one.
-    private BurstRules UsualRules => BurstRules.UsualWith(HasIcon(BurstKind.Burst), HasIcon(BurstKind.MiniBurst));
+    private BurstRules UsualRules => BurstRules.ByButton(_options.BurstSeconds, _options.MiniBurstSeconds);
 
     private bool HasIcon(BurstKind kind) => _looks.HasBurstIcon(kind)
         || _graph?.Icons.Any(b => BurstRules.AnyCharacters(GraphKeys.Buff(b.Id)) == (kind == BurstKind.Burst ? BurstRules.BurstIcon : BurstRules.MiniBurstIcon)) == true;

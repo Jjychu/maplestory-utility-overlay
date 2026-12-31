@@ -68,7 +68,11 @@ public sealed class BannerSourceSettings
         set => _combine = Enum.IsDefined(value) ? value : BannerCombine.Stacked;
     }
 
-    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine };
+    /// <summary>The banner's colour as <c>#RRGGBB</c>; null for the usual dark one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; set; }
+
+    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine, Color = Color };
 }
 
 /// <summary>Reads a nullable <see cref="BannerPlacement"/> leniently: anything that isn't a known placement loads as null.</summary>
@@ -257,6 +261,10 @@ public sealed class AlertSettings
     }
 
     /// <summary>How long the banner stays, 0.1-5 s.</summary>
+    /// <summary>The skill banner's colour, like <see cref="BannerSourceSettings.Color"/>.</summary>
+    [JsonPropertyName("bannerColor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BannerColor { get; set; }
+
     public double BannerSeconds
     {
         get => _bannerSeconds;

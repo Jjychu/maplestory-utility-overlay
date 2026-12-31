@@ -41,59 +41,66 @@ public sealed partial class DamageGraphModule
             icon: null, ModuleId);
     }
 
-    /// <summary>How long after the boss's HP shows again Battle Analysis is given to be seen moving.</summary>
+    /// <summary>How long Battle Analysis may stand still, or go unread, before it counts as not running.</summary>
     internal static readonly TimeSpan AnalysisSeenWithin = TimeSpan.FromSeconds(4);
 
-    // After a transition: when the boss's HP was read again, and Battle Analysis's duration as first read since then.
-    private TimeSpan? _barGoneAt, _bossBackAt, _analysisBack;
-    private bool _awaitsRestart;
+    // The boss's HP is read again within a second while its bar is up.
+    private static readonly TimeSpan BossSeenWithin = TimeSpan.FromSeconds(2);
 
-    private void ForgetTransition()
-    {
-        (_barGoneAt, _bossBackAt, _analysisBack) = (null, null, null);
-        _awaitsRestart = false;
-    }
+    // Since when and when last the boss's HP was read, and Battle Analysis's duration with when it last changed.
+    private TimeSpan? _bossSince, _bossSeenAt, _analysisDuration, _analysisMovedAt;
+    private bool _isAsking;
 
-    // The quickslot bar was gone a while and is back: a phase changed, which often stops Battle Analysis.
-    private void RemindLaterOfAnalysis(QuickslotBarShown shown)
-    {
-        var gone = _barGoneAt is { } at ? shown.Timestamp - at : TimeSpan.Zero;
-        ForgetTransition();
-        _awaitsRestart = RemindAfterTransition && gone >= TimeSpan.FromSeconds(TransitionSeconds);
-    }
+    private const string RestartBanner = ModuleId + ".restart-analysis";
 
-    private void SawBossAgain(BossHpRead read)
+    private void StopAsking()
     {
-        if (_awaitsRestart)
+        if (_isAsking)
         {
-            _bossBackAt ??= read.Timestamp;
+            _isAsking = false;
+            _context?.Alerts?.FightBanner.Dismiss(RestartBanner);
         }
     }
 
-    // A duration that changes after the boss is back: it runs, and there is nothing to remind of.
+    private void ForgetReads()
+    {
+        StopAsking();
+        (_bossSince, _bossSeenAt, _analysisDuration, _analysisMovedAt) = (null, null, null, null);
+    }
+
+    private void SawBoss(BossHpRead read)
+    {
+        if (_bossSeenAt is not { } seen || read.Timestamp - seen > BossSeenWithin)
+        {
+            _bossSince = read.Timestamp;
+        }
+        _bossSeenAt = read.Timestamp;
+    }
+
+    // A duration that changes: Battle Analysis runs, and there is nothing to remind of.
     private void SawAnalysis(BattleAnalysisRead read)
     {
-        if (!_awaitsRestart || _bossBackAt is null)
+        if (_analysisDuration is { } before && before != read.Duration)
         {
-            return;
+            _analysisMovedAt = read.Timestamp;
+            StopAsking();
         }
-        if (_analysisBack is { } before && before != read.Duration)
-        {
-            _awaitsRestart = false;
-        }
-        _analysisBack ??= read.Duration;
+        _analysisDuration = read.Duration;
     }
 
-    private void RemindOfAnalysis(FightRecording recording, TimeSpan now)
+    // While a log is running, the boss's HP shows and Battle Analysis isn't seen running.
+    private void RemindOfAnalysis(TimeSpan now)
     {
-        if (!_awaitsRestart || _bossBackAt is not { } back || now - back < AnalysisSeenWithin)
+        var bossUp = _bossSeenAt is { } seen && now - seen <= BossSeenWithin && now - _bossSince >= AnalysisSeenWithin;
+        var stopped = _analysisMovedAt is not { } moved || now - moved >= AnalysisSeenWithin;
+        if (RemindAfterTransition && IsRecording && bossUp && stopped)
         {
-            return;
+            _isAsking = true;
+            _context?.Alerts?.FightBanner.Hold("Start Battle Analysis again", RestartBanner);
         }
-        _awaitsRestart = false;
-        if (recording.IsInBossFight || recording.IsBossOn || IsRecording)
+        else
         {
-            _context?.Alerts?.FightBanner.Show("Start Battle Analysis again", icon: null, ModuleId);
+            StopAsking();
         }
     }
 

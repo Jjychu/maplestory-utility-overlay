@@ -56,6 +56,10 @@ internal static class DetectorFactory
         AbsentSearchEveryFramesById = new Dictionary<string, int> { [FatalModule.FatalIconId] = 1 },
     };
 
+    /// <summary>A Burst or Mini Burst buff icon, of any character.</summary>
+    internal static bool IsBurstIcon(string id) =>
+        id.StartsWith("skill-notifier-burst", StringComparison.Ordinal) || id.StartsWith("skill-notifier-miniburst", StringComparison.Ordinal);
+
     /// <summary>
     /// The buff bar detector for <paramref name="profile"/>: the buff bar and optional favorites regions plus every
     /// template searched in them. Returns null if the profile has no buff bar region. Templates that list neither
@@ -70,6 +74,7 @@ internal static class DetectorFactory
         {
             Rate = rate,
             SearchEveryFramesAt15 = rates is null ? null : rates.SearchEveryFramesAt15,
+            Pictured = IsBurstIcon,
         };
         if (!profile.TryGetRegion(KnownRegions.BuffBar, out var bar))
         {

@@ -261,8 +261,10 @@ public sealed partial class DamageGraphModule
         _own.Skills = [.. (_own.Skills ?? []).Where(s => s is { Id.Length: > 0 }).DistinctBy(s => s.Id)];
         _own.Bursts = [.. (_own.Bursts ?? []).Where(b => b is { Id: RecordedSkill.BurstId or RecordedSkill.MiniBurstId or RecordedSkill.OriginId or RecordedSkill.AscentId }).DistinctBy(b => b.Id)];
         _own.LeftOut ??= [];
+        _own.HadRings ??= [];
         _own.Buffs = [.. (_own.Buffs ?? []).Where(b => b is { Id.Length: > 0 }).DistinctBy(b => b.Id)];
         KnowAscent();
+        ShareRings();
     }
 
     private void Changed()
@@ -274,6 +276,7 @@ public sealed partial class DamageGraphModule
             _own.Others = _context.Settings.Get<RecordedSkillsSettings>().Others;
         }
         OwnSection?.Set(_own);
+        ShareRings();
         Announce();
     }
 

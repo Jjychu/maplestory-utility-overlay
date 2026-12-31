@@ -45,7 +45,7 @@ public class SummonTimersModuleTests
     {
         Start();
 
-        Assert.Equal(["Janus", "Erda Shower"], _module.Settings.Summons.Select(s => s.Name));
+        Assert.Equal(["Janus", "Erda Shower", "Ring of Restraint"], _module.Settings.Summons.Select(s => s.Name));
         Assert.All(_module.Settings.Summons, s => Assert.False(s.Enabled));
         Assert.Empty(_module.CountdownIconIds);
         Assert.Same(CalibrationRequirements.None, _module.CalibrationRequirements);
@@ -840,10 +840,30 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void A_universal_summon_is_on_every_character_until_it_is_taken_off_or_deleted()
+    {
+        var first = new SummonSettings();
+        var spider = first.AddClassSummon("Spider")!;
+        first.AddClassSummon("Own");
+        spider.Universal = true;
+        spider.WarnSeconds = 25;
+
+        var other = new SummonSettings { SharedSummons = first.SharedSummons };
+        other.Replace([]);
+        var theirs = other.Summons.Single(s => s.IsClassSummon);
+        Assert.Equal(("Spider", 25, true), (theirs.Name, theirs.WarnSeconds, theirs.Universal));
+
+        other.RemoveSummon(theirs);
+        var back = new SummonSettings { SharedSummons = other.SharedSummons };
+        back.Replace([.. first.Summons]);
+        Assert.Equal(["Own"], back.Summons.Where(s => s.IsClassSummon).Select(s => s.Name));
+    }
+
+    [Fact]
     public void Built_in_summons_cannot_be_removed()
     {
         Assert.False(_module.Settings.RemoveSummon(Find(Janus)));
-        Assert.Equal(2, _module.Settings.Summons.Count);
+        Assert.Equal(3, _module.Settings.Summons.Count);
     }
 
     [Fact]
@@ -938,7 +958,7 @@ public class SummonTimersModuleTests
             settings.AddClassSummon("Spider");
             var view = new SummonSettingsView(settings, _ => { });
             var janus = settings.Summons[0];
-            var spider = settings.Summons[2];
+            var spider = settings.Summons.Single(x => x.Name == "Spider");
 
             janus.WarnSeconds = 25;
             janus.AddWarning();
@@ -951,7 +971,7 @@ public class SummonTimersModuleTests
             settings.RemoveSummon(spider);
             view.UndoChanges();
 
-            Assert.Equal("Spider", settings.Summons[2].Name);
+            Assert.Equal("Spider", settings.Summons[^1].Name);
         });
     }
 

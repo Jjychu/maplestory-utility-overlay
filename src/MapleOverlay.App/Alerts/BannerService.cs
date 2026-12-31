@@ -59,6 +59,7 @@ internal sealed class BannerService : IBannerService, IDisposable
     private readonly Dispatcher dispatcher;
     private readonly BannerPosition position;
     private readonly FocusLossTrigger _focusLoss;
+    private readonly IGameFocus? _focus;
     private readonly BannerKind _kind;
 
     /// <summary>How long the character detection note stays: it is longer text than a skill banner, and has no setting.</summary>
@@ -84,6 +85,17 @@ internal sealed class BannerService : IBannerService, IDisposable
         _ => s.BannerSeconds,
     };
 
+    /// <summary>The player's colour for this banner; null for the usual.</summary>
+    private string? ColorOf(AlertSettings s) => _kind switch
+    {
+        BannerKind.Burst => s.BurstBanner.Color,
+        BannerKind.Summon => s.SummonBanner.Color,
+        BannerKind.BossBind => s.BossBindBanner.Color,
+        BannerKind.Fight => s.FightBanner.Color,
+        BannerKind.Character => null,
+        _ => s.BannerColor,
+    };
+
     /// <summary>The other banners always replace themselves: one banner each.</summary>
     private BannerRepeat RepeatOf(AlertSettings s) => _kind == BannerKind.Skill ? s.BannerRepeat : BannerRepeat.Replace;
 
@@ -96,6 +108,7 @@ internal sealed class BannerService : IBannerService, IDisposable
         this.area = area ?? throw new ArgumentNullException(nameof(area));
         this.dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         this.position = position ?? throw new ArgumentNullException(nameof(position));
+        _focus = focus;
         _focusLoss = new FocusLossTrigger(focus, () =>
         {
             if (dispatcher.CheckAccess())
@@ -171,7 +184,43 @@ internal sealed class BannerService : IBannerService, IDisposable
         });
     }
 
-    private void ShowCore(string text, TemplateImageData? icon, string? key)
+    public void Hold(string text, string key)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(key);
+        dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                // Not over another program; the next call after the game is back shows it.
+                if (_focus is not { IsGameFocused: false } && _stack.Find(key) is not { Held: true })
+                {
+                    ShowCore(text, icon: null, key, held: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Banner failed: {ex.Message}");
+            }
+        });
+    }
+
+    public void Dismiss(string key) => dispatcher.InvokeAsync(() =>
+    {
+        try
+        {
+            if (_stack.Find(key) is { Held: true } shown)
+            {
+                Expire(shown);
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Dismissing a banner failed: {ex.Message}");
+        }
+    });
+
+    private void ShowCore(string text, TemplateImageData? icon, string? key, bool held = false)
     {
         var current = settings.Get<AlertSettings>();
         var bounds = area();
@@ -204,7 +253,7 @@ internal sealed class BannerService : IBannerService, IDisposable
             }
         }
 
-        var shown = new Shown(BuildBanner(text, icon, metrics, scale, count, out var counter)) { Counter = counter, Count = count, Earlier = earlier };
+        var shown = new Shown(BuildBanner(text, icon, metrics, scale, count, out var counter, urgent: held, color: ColorOf(current))) { Counter = counter, Count = count, Earlier = earlier, Held = held };
         _canvas!.Children.Add(shown.Element);
         _stack.Put(key, shown);
         if (previous is not null && repeat != BannerRepeat.SidewaysOverlap)
@@ -218,9 +267,12 @@ internal sealed class BannerService : IBannerService, IDisposable
                 FadeAwayGroup(other);
             }
         }
-        shown.Timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(SecondsOf(current)) };
-        shown.Timer.Tick += (_, _) => Expire(shown);
-        shown.Timer.Start();
+        if (!held)
+        {
+            shown.Timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(SecondsOf(current)) };
+            shown.Timer.Tick += (_, _) => Expire(shown);
+            shown.Timer.Start();
+        }
         Relayout();
     }
 
@@ -381,10 +433,10 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// a "2x"/"3x" counter in a matching small panel beside it (placed by <see cref="Relayout"/>, outside the banner's
     /// own size so the layout isn't changed). Fading the returned element fades both.
     /// </summary>
-    internal static FrameworkElement BuildBanner(string text, TemplateImageData? icon, BannerMetrics metrics, double scale, int count, out FrameworkElement? counter)
+    internal static FrameworkElement BuildBanner(string text, TemplateImageData? icon, BannerMetrics metrics, double scale, int count, out FrameworkElement? counter, bool urgent = false, string? color = null)
     {
         var root = new Grid { IsHitTestVisible = false };
-        root.Children.Add(BuildContent(text, icon, metrics, scale));
+        root.Children.Add(BuildContent(text, icon, metrics, scale, urgent: urgent, color: color));
         counter = null;
         if (count >= 2)
         {
@@ -461,9 +513,9 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// The placeholder banner shown in edit-layout mode: "Available" with a blank icon frame, exactly
     /// <see cref="BannerMetrics.MinWidth"/> wide (the reference size <see cref="BannerLayout.Anchor"/> places).
     /// </summary>
-    internal static FrameworkElement BuildPreview(BannerMetrics metrics, double scale = 1, string text = "Available")
+    internal static FrameworkElement BuildPreview(BannerMetrics metrics, double scale = 1, string text = "Available", string? color = null)
     {
-        var preview = BuildContent(text, BannerEditItem.PlaceholderIcon(), metrics, scale, shrinkText: true);
+        var preview = BuildContent(text, BannerEditItem.PlaceholderIcon(), metrics, scale, shrinkText: true, color: color);
         preview.BeginAnimation(UIElement.OpacityProperty, null);
         preview.Opacity = 1;
         preview.Width = metrics.MinWidth / scale;
@@ -477,7 +529,7 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// </summary>
     /// <param name="shrinkText">Keep the text on one line, made smaller if need be: for a box of fixed size.</param>
     internal static FrameworkElement BuildContent(
-        string text, TemplateImageData? icon, BannerMetrics metrics, double scale = 1, bool shrinkText = false)
+        string text, TemplateImageData? icon, BannerMetrics metrics, double scale = 1, bool shrinkText = false, bool urgent = false, string? color = null)
     {
         double U(double pixels) => pixels / scale;
         var h = U(metrics.Height);
@@ -534,6 +586,7 @@ internal sealed class BannerService : IBannerService, IDisposable
         Grid.SetColumn(label, 1);
         grid.Children.Add(label);
 
+        var (edge, fill) = PlateBrushes(urgent, color);
         var plate = new Border
         {
             MinWidth = U(metrics.MinWidth),
@@ -541,13 +594,30 @@ internal sealed class BannerService : IBannerService, IDisposable
             MinHeight = h,
             CornerRadius = new CornerRadius(U(metrics.CornerRadius)),
             BorderThickness = new Thickness(border),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, 0xB4, 0xC0, 0xCC)),
-            Background = new LinearGradientBrush(Color.FromArgb(0xC8, 0x2A, 0x30, 0x38), Color.FromArgb(0xC8, 0x14, 0x18, 0x1E), 90),
+            BorderBrush = edge,
+            Background = fill,
             Child = grid,
             IsHitTestVisible = false,
         };
         plate.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, FadeInTime));
         return plate;
+    }
+
+    // A chosen colour is darkened for the panel, so the white text reads on any of them, and shown in full on its edge.
+    private static (Brush Edge, Brush Fill) PlateBrushes(bool urgent, string? color)
+    {
+        if (urgent)
+        {
+            return (new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0x9A, 0x3C)),
+                new LinearGradientBrush(Color.FromArgb(0xEC, 0xA8, 0x26, 0x1E), Color.FromArgb(0xEC, 0x6A, 0x10, 0x10), 90));
+        }
+        if (!AlertColor.TryParse(color, out var chosen))
+        {
+            return (new SolidColorBrush(Color.FromArgb(0x90, 0xB4, 0xC0, 0xCC)),
+                new LinearGradientBrush(Color.FromArgb(0xC8, 0x2A, 0x30, 0x38), Color.FromArgb(0xC8, 0x14, 0x18, 0x1E), 90));
+        }
+        Color Shade(double part) => Color.FromArgb(0xE0, (byte)(chosen.R * part), (byte)(chosen.G * part), (byte)(chosen.B * part));
+        return (new SolidColorBrush(Color.FromRgb(chosen.R, chosen.G, chosen.B)), new LinearGradientBrush(Shade(0.55), Shade(0.3), 90));
     }
 
     /// <summary>The calibrated icon as a WPF image, or null without one (or an unusable one).</summary>
@@ -568,6 +638,9 @@ internal sealed class BannerService : IBannerService, IDisposable
         public FrameworkElement Element { get; } = element;
 
         public DispatcherTimer? Timer { get; set; }
+
+        /// <summary>No time of its own: it stays until dismissed.</summary>
+        public bool Held { get; init; }
 
         /// <summary>True once it has a place on the canvas (later moves slide).</summary>
         public bool Placed { get; set; }

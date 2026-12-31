@@ -7,6 +7,15 @@ public sealed record BuffAppeared(string BuffId, TimeSpan Timestamp) : IOverlayE
 /// <summary>A watched buff icon stopped showing in every buff region.</summary>
 public sealed record BuffDisappeared(string BuffId, TimeSpan Timestamp) : IOverlayEvent;
 
+/// <summary>
+/// What a buff icon's match looked like when it appeared, when it was first missed, or once it had shown for a long
+/// time, so a match on something else, or a real icon that is lost, can be looked at.
+/// </summary>
+/// <param name="Picture">The matched spot and a little round it.</param>
+public sealed record BuffIconPictured(string BuffId, BuffPictureMoment Moment, TemplateImageData Picture, float Score, TimeSpan Timestamp) : IOverlayEvent;
+
+public enum BuffPictureMoment { Appeared, Lost, HeldLong }
+
 /// <summary>The remaining-time countdown on a buff icon was read.</summary>
 public sealed record BuffTimerRead(string BuffId, TimeSpan Remaining, TimeSpan Timestamp) : IOverlayEvent;
 

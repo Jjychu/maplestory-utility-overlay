@@ -77,37 +77,65 @@ public class DamageGraphModuleTests
     }
 
     [Fact]
-    public void After_a_transition_in_a_boss_fight_a_banner_says_to_start_battle_analysis_again_if_switched_on()
+    public void A_logged_boss_without_battle_analysis_running_keeps_a_banner_up_to_start_it()
     {
         var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
-        int Told() => banner.Banners.Count(b => b == "Start Battle Analysis again");
-        void Gone(double seconds, bool analysisRuns = false)
+        var analysis = 10;
+        // A second at a time, with the boss's HP read, and Battle Analysis running or standing still.
+        void Fight(int seconds, bool running = false, bool boss = true)
         {
-            Publish(new QuickslotBarHidden(_clock.Now));
-            _clock.AdvanceSeconds(seconds);
-            Publish(new QuickslotBarShown(_clock.Now), new BossHpRead(50, _clock.Now), new BattleAnalysisRead(100, TimeSpan.FromSeconds(10), _clock.Now));
-            _clock.AdvanceSeconds(1);
-            Publish(new BattleAnalysisRead(100, TimeSpan.FromSeconds(analysisRuns ? 11 : 10), _clock.Now));
-            _clock.AdvanceSeconds(4);
-            _ticker.Tick();
+            for (var i = 0; i < seconds; i++)
+            {
+                _clock.AdvanceSeconds(1);
+                analysis += running ? 1 : 0;
+                if (boss)
+                {
+                    Publish(new BossHpRead(50, _clock.Now));
+                }
+                Publish(new BattleAnalysisRead(100, TimeSpan.FromSeconds(analysis), _clock.Now));
+                _ticker.Tick();
+            }
         }
 
         _module.Start();
-        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
-        Gone(10);
-        Assert.Equal(0, Told()); // off at first
+        Publish(new BossFightStarted(_clock.Now));
+        Fight(10);
+        Assert.Empty(banner.Held); // off at first
 
         _module.RemindAfterTransition = true;
-        Gone(4);
-        Assert.Equal(0, Told());
-        Gone(5);
-        Assert.Equal(1, Told());
-        Gone(5, analysisRuns: true); // Battle Analysis is moving: nothing to remind of
-        Assert.Equal(1, Told());
+        Fight(10, running: true);
+        Assert.Empty(banner.Held);
+        Fight(3);
+        Assert.Empty(banner.Held); // not standing still for long enough yet
+        Fight(2);
+        Assert.Equal(["Start Battle Analysis again"], banner.Held.Values);
+        Fight(1, running: true);
+        Assert.Empty(banner.Held);
 
-        Publish(new BossFightEnded(_clock.Now));
-        Gone(10);
-        Assert.Equal(1, Told());
+        Fight(6);
+        Assert.Single(banner.Held);
+        Fight(4, boss: false); // no boss HP bar: nothing to remind of
+        Assert.Empty(banner.Held);
+        _module.Stop();
+    }
+
+    [Fact]
+    public void A_boss_that_is_not_being_logged_gets_no_reminder_to_start_battle_analysis()
+    {
+        var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
+        _module.Start();
+        (_module.RemindAfterTransition, _module.RecordBossFights, _module.RecordAnalysis) = (true, false, false);
+        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+
+        for (var second = 0; second < 6; second++)
+        {
+            _clock.AdvanceSeconds(1);
+            Publish(new BossHpRead(50, _clock.Now));
+            _ticker.Tick();
+        }
+
+        Assert.False(_module.IsRecording);
+        Assert.DoesNotContain("Start Battle Analysis again", banner.Banners);
         _module.Stop();
     }
 
@@ -612,6 +640,7 @@ public class DamageGraphModuleTests
     {
         var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
         _module.ShortestSeconds = 15;
+        _module.ByHandIgnoresShortest = true;
         _module.Start();
         Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
         _clock.AdvanceSeconds(20);
@@ -688,7 +717,8 @@ public class DamageGraphModuleTests
         Publish(new BattleAnalysisRead(1000, TimeSpan.FromSeconds(5), _clock.Now));
         _clock.AdvanceSeconds(4);
         Publish(new BattleAnalysisRead(3000, TimeSpan.FromSeconds(9), _clock.Now));
-        _module.ShortestSeconds = 60; // the player said when it ends, so it is saved however short it is
+        _module.ShortestSeconds = 60;
+        _module.ByHandIgnoresShortest = true; // so it is saved however short it is
         _module.ToggleRecording();
         _module.Stop();
 

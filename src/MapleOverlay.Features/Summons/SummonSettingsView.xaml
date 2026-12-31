@@ -52,6 +52,9 @@
                                         ToolTip="Change slot: the quickslot that glows. Pick it while the skill is off cooldown." AutomationProperties.Name="Change Slot">
                                     <common:SwapIcon />
                                 </Button>
+                                <CheckBox IsChecked="{Binding Universal}" Content="Universal" FontSize="11" Margin="10,0,0,0" Padding="3,0,0,0" MinHeight="0" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                                          AutomationProperties.Name="Universal" ToolTip="On every character, with the same settings; its slot stays each character's own"
+                                          Visibility="{Binding IsClassSummon, Mode=OneWay, Converter={StaticResource Visible}}" />
                             </WrapPanel>
                         </StackPanel>
                     </DockPanel>
@@ -276,7 +279,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,10,0">
-                <Button x:Name="AddButton" Content="+ Add Class Summon" Style="{DynamicResource Primary}" Margin="0,0,0,6"
+                <Button x:Name="AddButton" Content="+ Add Summon/Buff" Style="{DynamicResource Primary}" Margin="0,0,0,6"
                         Click="OnAddClick"
                         ToolTip="Add a class summon, or any other buff that shows a countdown number on its buff bar icon. Buffs with no number can't be timed." />
                 <StackPanel x:Name="SummonList" />

@@ -18,6 +18,7 @@ using MapleOverlay.Calibration;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Calibration;
+using System.Globalization;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Core.Settings;
 using MapleOverlay.Core.Threading;
@@ -121,6 +122,7 @@ public partial class App : Application
         // Created on the UI thread, so the bus delivers events there.
         var ui = SynchronizationContextUiDispatcher.FromCurrent();
         var bus = new EventBus(ui);
+        bus.Subscribe<BuffIconPictured>(SaveBurstIconPicture);
 
         _modules = new ModuleRegistry();
         ModuleRegistrations.RegisterAll(_modules);
@@ -688,6 +690,30 @@ public partial class App : Application
         catch (Exception ex)
         {
             Trace.TraceWarning($"Couldn't keep the unreadable name picture: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Keeps a picture of what a burst icon matched, with its score, when it appears, is lost or stays longer than any
+    /// burst lasts, in the settings folder, so misreads can be looked at. Local only; the newest few hundred are kept.
+    /// </summary>
+    private static void SaveBurstIconPicture(BuffIconPictured seen)
+    {
+        try
+        {
+            var folder = Path.Combine(Path.GetDirectoryName(SettingsStore.DefaultPath)!, "burst-icons");
+            Directory.CreateDirectory(folder);
+            foreach (var old in new DirectoryInfo(folder).GetFiles("*.png").OrderByDescending(f => f.LastWriteTime).Skip(299))
+            {
+                old.Delete();
+            }
+            var name = string.Create(CultureInfo.InvariantCulture,
+                $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{seen.BuffId}-{seen.Moment}-{seen.Score:0.00}.png");
+            new TemplateImage(seen.Picture.Width, seen.Picture.Height, seen.Picture.Bgra.ToArray()).SavePng(Path.Combine(folder, name));
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Couldn't keep the picture of a burst icon: {ex.Message}");
         }
     }
 

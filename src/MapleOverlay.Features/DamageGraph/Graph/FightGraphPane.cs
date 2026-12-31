@@ -262,7 +262,7 @@ internal sealed partial class FightGraphPane : UserControl
         {
             return;
         }
-        (_graph, _shownName) = (new FightGraph(fight, _options.Bursts.GetValueOrDefault(fight.Character ?? _character)), _browser.Name);
+        (_graph, _shownName) = (new FightGraph(fight, _options.Bursts.GetValueOrDefault(fight.Character ?? _character) ?? UsualRules), _browser.Name);
         _graph.Define(Rules); // the bursts' icons may be set up without being in this fight
         ShowTitle(fight);
         Recording.Close(); // of the fight before

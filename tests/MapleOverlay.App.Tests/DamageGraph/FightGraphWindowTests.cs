@@ -97,7 +97,7 @@ public class FightGraphWindowTests
     };
 
     [Fact]
-    public void Bursts_go_by_their_icons_by_default_only_where_there_are_any_and_a_temporary_fight_can_be_kept() => StaThread.Run(() =>
+    public void Bursts_go_by_their_buttons_by_default_and_a_temporary_fight_can_be_kept() => StaThread.Run(() =>
     {
         var fight = InventedFights.ThreePhases();
         FightMark[] icon = [new(20, FightMarkTypes.BuffAppeared, "skill-notifier-burst-character-1"), new(50, FightMarkTypes.BuffDisappeared, "skill-notifier-burst-character-1")];
@@ -106,7 +106,7 @@ public class FightGraphWindowTests
         window.Pane.PickBursts(null);
         Arrange(window);
         string Chosen(string name) => All<ComboBox>(window).Single(b => Name(b) == name).SelectedItem.ToString()!;
-        Assert.Equal(("Burst Buff", "Burst Buff disappears"), (Chosen("Burst Starts With"), Chosen("Burst Ends")));
+        Assert.Equal(("The burst button", "After a set time"), (Chosen("Burst Starts With"), Chosen("Burst Ends")));
         Assert.Equal(("The mini burst button", "After a set time"), (Chosen("Mini Burst Starts With"), Chosen("Mini Burst Ends")));
         Render(window, "62-bursts-by-default");
 
@@ -290,7 +290,7 @@ public class FightGraphWindowTests
         pane.ShowOptions(true);
         Arrange(window);
         bool Marks() => pane.View.LaidRows.Any(r => r.Items.Contains(Skill));
-        bool Shaded() => Enumerable.Range(0, (int)pane.View.ActualWidth).Any(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))?.Contains("(Origin)", StringComparison.Ordinal) == true);
+        bool Shaded() => Enumerable.Range(0, (int)pane.View.ActualWidth).Any(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))?.Split(' ')[0] == "O");
         List<string> Places() => [.. All<Button>(All<ShowPanel>(window).Single()).Select(Name).Where(n => n is "Colour of Origin" or "Use Big one" or "Don't use Big one")];
         void Is(bool shown, string place)
         {
@@ -1522,14 +1522,14 @@ public class FightGraphWindowTests
         List<string> Labels() => [.. Enumerable.Range(0, (int)pane.View.ActualWidth).Select(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))).OfType<string>().Distinct()];
         pane.ShowStats(true);
         Arrange(window);
-        Assert.DoesNotContain(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal));
+        Assert.DoesNotContain(Labels(), l => l.Split(' ')[0] == "O");
         Press(All<Button>(pane.StatsShown!).Single(b => Name(b) == "Stats Settings"));
         var origin = All<ComboBox>(window).Single(b => Name(b) == "Origin Skill");
 
         origin.SelectedItem = origin.Items.Cast<StatsPick>().Single(p => p.Id == "big-one");
         Arrange(window);
 
-        Assert.StartsWith("Burst (Origin)  ", Assert.Single(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal)));
+        Assert.StartsWith("O ", Assert.Single(Labels(), l => l.Split(' ')[0] == "O"));
         // Its bursts and its marks have one colour, and one box among the shaded times; it isn't with the skills.
         var skill = GraphKeys.Skill("big-one");
         var colors = new GraphColors(options, dark: true, "", "big-one");
@@ -1542,7 +1542,7 @@ public class FightGraphWindowTests
         Click(Box(window, "Origin"));
         Arrange(window);
         Assert.False(options.IsShown(GraphKeys.Origin) || pane.View.LaidRows.Any(r => r.Items.Contains(skill)));
-        Assert.DoesNotContain(Labels(), l => l.Contains("(Origin)", StringComparison.Ordinal));
+        Assert.DoesNotContain(Labels(), l => l.Split(' ')[0] == "O");
         Click(Box(window, "Origin"));
         Arrange(window);
         Assert.True(options.IsShown(GraphKeys.Origin) && pane.View.LaidRows.Any(r => r.Items.Contains(skill)) && options.IsShown(GraphKeys.Burst));
@@ -1696,7 +1696,7 @@ public class FightGraphWindowTests
         var labels = Enumerable.Range(0, (int)view.ActualWidth).Select(x => view.FullLabelAt(new Point(x, view.ChartArea.Top - 12))).OfType<string>().Distinct().ToList();
 
         Assert.Equal(5, labels.Count);
-        Assert.Contains(labels, l => l.StartsWith("Mini Burst  at least ", StringComparison.Ordinal));
+        Assert.Contains(labels, l => l.StartsWith("M at least ", StringComparison.Ordinal));
         Assert.Null(view.FullLabelAt(new Point(view.ChartArea.Left + 100, view.ChartArea.Top + 50)));
         window.Close();
     });

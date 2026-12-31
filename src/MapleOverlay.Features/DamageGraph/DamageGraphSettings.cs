@@ -15,6 +15,9 @@ public sealed class DamageGraphSettings
 
     public const int MaxShortestSeconds = 600, DefaultShortestSeconds = 60;
 
+    /// <summary>Whether a log started by hand is saved however short it is.</summary>
+    public bool ByHandIgnoresShortest { get; set; }
+
     /// <summary>Whether a banner says that a fight is being recorded, as it starts.</summary>
     [JsonPropertyName("recordingBanner")] // "bannerAtStart" was off until the player turned it on
     public bool BannerAtStart { get; set; } = true;
@@ -29,11 +32,6 @@ public sealed class DamageGraphSettings
 
     /// <summary>Whether a banner says to start Battle Analysis again after a transition.</summary>
     public bool RemindAfterTransition { get; set; }
-
-    public const int MinTransitionSeconds = 2, MaxTransitionSeconds = 60, DefaultTransitionSeconds = 5;
-
-    /// <summary>A quickslot bar gone for at least this long was a transition.</summary>
-    public int TransitionSeconds { get; set; } = DefaultTransitionSeconds;
 
     public const int MinLogEndSeconds = 0, MaxLogEndSeconds = 60, DefaultLogEndSeconds = 60;
 

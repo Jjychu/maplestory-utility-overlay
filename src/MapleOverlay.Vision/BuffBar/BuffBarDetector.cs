@@ -244,7 +244,26 @@ public sealed class BuffBarDetector : IDetector
             else
             {
                 tracked.Held = false;
+                var was = tracked.Present;
+                if (was && !found && tracked.Misses == 0 && tracked.Last is { } last)
+                {
+                    var score = TemplateMatcher.ScoreInFrame(pixels, frame.Stride, last.X, last.Y, tracked.Template);
+                    Picture(tracked, BuffPictureMoment.Lost, last, score, frame, events);
+                }
                 Update(tracked, found, frame.Timestamp, events);
+                if (!was && tracked.Present)
+                {
+                    Picture(tracked, BuffPictureMoment.Appeared, best!, best!.Score, frame, events);
+                }
+            }
+            if (found)
+            {
+                tracked.Last = best;
+            }
+            if (found && tracked.Present && !tracked.ToldHeldLong && frame.Timestamp - tracked.AppearedAt >= HeldLongAfter)
+            {
+                tracked.ToldHeldLong = true;
+                Picture(tracked, BuffPictureMoment.HeldLong, best!, best!.Score, frame, events);
             }
             ReadCountdown(tracked, found ? best : null, pixels, frame, events);
             LookForCount(tracked, found ? best : null, frame, events);
@@ -261,6 +280,34 @@ public sealed class BuffBarDetector : IDetector
                     pixels, frame.Stride, tracked.Region.Rect, tracked.Template.Width, frame.Timestamp);
             }
         }
+    }
+
+    private void Picture(Tracked tracked, BuffPictureMoment moment, BuffMatch match, float score, CapturedFrame frame, IEventPublisher events)
+    {
+        if (_options.Pictured?.Invoke(tracked.Id) != true)
+        {
+            return;
+        }
+        var region = tracked.SearchIn.First(r => r.Id == match.RegionId);
+        events.Publish(new BuffIconPictured(tracked.Id, moment, Around(match, region, frame.Pixels.Span, frame.Stride), score, frame.Timestamp));
+    }
+
+    /// <summary>How long an icon shows before its <see cref="BuffPictureMoment.HeldLong"/> picture: longer than any burst.</summary>
+    internal static readonly TimeSpan HeldLongAfter = TimeSpan.FromSeconds(90);
+
+    // The match with half an icon round it, as far as its region goes: only the regions are sure to hold the game's picture.
+    private static TemplateImageData Around(BuffMatch match, Region region, ReadOnlySpan<byte> pixels, int stride)
+    {
+        var (margin, area) = (match.Width / 2, region.Rect);
+        var (left, top) = (Math.Max(area.X, match.X - margin), Math.Max(area.Y, match.Y - margin));
+        var width = Math.Min(area.X + area.Width, match.X + match.Width + margin) - left;
+        var height = Math.Min(area.Y + area.Height, match.Y + match.Height + margin) - top;
+        var copy = new byte[width * height * 4];
+        for (var row = 0; row < height; row++)
+        {
+            pixels.Slice((top + row) * stride + left * 4, width * 4).CopyTo(copy.AsSpan(row * width * 4));
+        }
+        return new TemplateImageData(width, height, copy);
     }
 
     /// <summary>A buff that is gone counts as zero; one not yet sure either way keeps its count.</summary>
@@ -351,6 +398,7 @@ public sealed class BuffBarDetector : IDetector
             {
                 tracked.Present = true;
                 tracked.Hits = 0;
+                (tracked.AppearedAt, tracked.ToldHeldLong) = (tracked.FirstHit, false);
                 events.Publish(new BuffAppeared(tracked.Id, tracked.FirstHit));
             }
         }
@@ -511,6 +559,14 @@ public sealed class BuffBarDetector : IDetector
         public TimeSpan FirstHit { get; set; }
 
         public TimeSpan FirstMiss { get; set; }
+
+        /// <summary>When the icon that is showing was first seen.</summary>
+        public TimeSpan AppearedAt { get; set; }
+
+        public bool ToldHeldLong { get; set; }
+
+        /// <summary>The latest match that was found, in frame pixels.</summary>
+        public BuffMatch? Last { get; set; }
 
         /// <summary>Set only for a buff with a countdown.</summary>
         public IconNumberReader? Countdown { get; init; }
