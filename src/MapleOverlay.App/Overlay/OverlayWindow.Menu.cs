@@ -82,8 +82,6 @@ internal partial class OverlayWindow
             }
         }
         yield return MenuLine();
-        yield return MenuRow("Center Horizontally", () => Center(host, across: true));
-        yield return MenuRow("Center Vertically", () => Center(host, across: false));
         yield return MenuRow("Reset Size", ResetSizes, selected.Any(h => h.Resizable && h.HasWidget && h.Scale != 1), "Back to 100%.");
     }
 
@@ -104,17 +102,6 @@ internal partial class OverlayWindow
     }
 
     private static Border MenuLine() => new() { Height = 1, Margin = new Thickness(6, 4, 6, 4), Background = new SolidColorBrush(Color.FromRgb(0x34, 0x38, 0x42)) };
-
-    /// <summary>Puts the item in the middle of the screen one way; the rest of the selection comes along, as in a drag.</summary>
-    private void Center(WidgetHost host, bool across)
-    {
-        var now = BoundsOf(host);
-        BeginDrag(host, new Point(0, 0));
-        DragTo(across
-            ? new Point((Root.ActualWidth - now.Width) / 2 - now.X, 0)
-            : new Point(0, (Root.ActualHeight - now.Height) / 2 - now.Y), snap: false);
-        EndDrag(save: true);
-    }
 
     private void ResetSizes()
     {

@@ -388,9 +388,9 @@ public class CombinedBannersTests
         using var stage = new Stage();
         stage.Edit();
         var one = Menu(stage, Burst);
-        Assert.Equal(["Burst Banner Settings", "Combine (Select 2 or More Banners First)", "Center Horizontally", "Center Vertically", "Reset Size"], one.Select(b => b.Content));
+        Assert.Equal(["Burst Banner Settings", "Combine (Select 2 or More Banners First)", "Reset Size"], one.Select(b => b.Content));
         Assert.False(one[1].IsEnabled);
-        Assert.False(one[4].IsEnabled); // it has its usual size
+        Assert.False(one[2].IsEnabled); // it has its usual size
         Assert.Equal([stage.Window.HostFor(Burst)!], stage.Window.SelectedHosts);
 
         stage.SelectAll();
@@ -429,21 +429,15 @@ public class CombinedBannersTests
     });
 
     [Fact]
-    public void The_menu_centers_an_item_and_resets_sizes() => StaThread.Run(() =>
+    public void The_menu_resets_the_size() => StaThread.Run(() =>
     {
         using var stage = new Stage();
         stage.Layout.SetScale(Summon, 2, new PixelPoint(100, 100));
-        stage.Layout.SetPosition(Summon, new PixelPoint(100, 100));
-        ((IEditLayoutItem)stage.Alerts.SummonBannerEditItem!).Moved(new PixelPoint(100, 100));
         stage.Edit();
 
         Pick(stage, Summon, "Reset Size");
         Assert.Equal(1, stage.Layout.GetScale(Summon));
-        Pick(stage, Summon, "Center Horizontally");
-        Pick(stage, Summon, "Center Vertically");
-
-        var place = EditLayoutScene.Bounds(stage.Window.HostFor(Summon)!);
-        Assert.Equal((640d, 360d), (Math.Round(place.X + place.Width / 2), Math.Round(place.Y + place.Height / 2)));
+        Assert.Equal(1, stage.Window.HostFor(Summon)!.Scale);
     });
 
     [Fact]
