@@ -388,9 +388,10 @@ public class CombinedBannersTests
         using var stage = new Stage();
         stage.Edit();
         var one = Menu(stage, Burst);
-        Assert.Equal(["Burst Banner Settings", "Combine (Select 2 or More Banners First)", "Reset Size"], one.Select(b => b.Content));
+        Assert.Equal(["Burst Banner Settings", "Combine (Select 2 or More Banners First)", "Match Size (Select 2 or More First)", "Reset Size"], one.Select(b => b.Content));
         Assert.False(one[1].IsEnabled);
-        Assert.False(one[2].IsEnabled); // it has its usual size
+        Assert.False(one[2].IsEnabled);
+        Assert.False(one[3].IsEnabled); // it has its usual size
         Assert.Equal([stage.Window.HostFor(Burst)!], stage.Window.SelectedHosts);
 
         stage.SelectAll();
@@ -426,6 +427,31 @@ public class CombinedBannersTests
         Assert.Equal([(Burst, false)], asked); // the overlay lets clicks through before the window opens
         Assert.Equal(moved, stage.Layout.TryGetPosition(Burst));
         Assert.Equal(Visibility.Collapsed, ((Border)stage.Window.FindName("ItemMenu")).Visibility);
+    });
+
+    [Fact]
+    public void Matching_and_resizing_together_give_banners_one_percentage_and_save_it_for_each() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Layout.SetScale(Burst, 1.5, new PixelPoint(0, 0));
+        string[] all = [Skill, Summon, Burst];
+        stage.Edit();
+        stage.SelectAll();
+
+        Pick(stage, Burst, "Make Selected This Size");
+        Assert.All(all, id => Assert.Equal((1.5, 1.5), (stage.Layout.GetScale(id), stage.Window.HostFor(id)!.Scale)));
+
+        var host = stage.Window.HostFor(Summon)!;
+        stage.Window.BeginResize(host, new Point(0, 0));
+        stage.Window.ResizeTo(host, new Point(-host.ActualWidth / 3, -host.ActualHeight / 3));
+        Assert.All(all, id => Assert.Equal(1, stage.Window.HostFor(id)!.Scale, 2)); // as it is dragged
+        Assert.All(all, id => Assert.Equal(1.5, stage.Layout.GetScale(id)));
+        stage.Window.EndResize();
+        Assert.All(all, id => Assert.Equal(1, stage.Layout.GetScale(id), 2));
+        Assert.Single(all.Select(stage.Layout.GetScale).Distinct());
+
+        stage.Click("Cancel");
+        Assert.Equal([1, 1, 1.5], all.Select(stage.Layout.GetScale));
     });
 
     [Fact]

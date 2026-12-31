@@ -39,6 +39,7 @@ internal partial class OverlayWindow
         {
             Select([host.ModuleId]);
         }
+        ShowNote(null);
         _menuFor = host;
         ItemMenuRows.Children.Clear();
         foreach (var row in MenuRows(host))
@@ -82,7 +83,13 @@ internal partial class OverlayWindow
             }
         }
         yield return MenuLine();
-        yield return MenuRow("Reset Size", ResetSizes, selected.Any(h => h.Resizable && h.HasWidget && h.Scale != 1), "Back to 100%.");
+        if (CanResize(host))
+        {
+            var several = selected.Count(CanResize) > 1;
+            yield return MenuRow(several ? "Make Selected This Size" : "Match Size (Select 2 or More First)", () => MatchSizes(host), several,
+                "Icons get this one's height on screen, banners its percentage.");
+        }
+        yield return MenuRow("Reset Size", ResetSizes, selected.Any(h => CanResize(h) && h.Scale != 1), "Back to 100%.");
     }
 
     private Button MenuRow(string text, Action action, bool enabled = true, string? toolTip = null)
@@ -105,16 +112,8 @@ internal partial class OverlayWindow
 
     private void ResetSizes()
     {
-        // By id: saving a banner's size hosts the banners anew.
-        foreach (var id in SelectedHosts.Where(h => h.Resizable && h.HasWidget && h.Scale != 1).Select(h => h.ModuleId).ToList())
-        {
-            if (_hosts.TryGetValue(id, out var host))
-            {
-                host.Scale = 1;
-                host.UpdateLayout();
-                Place(host);
-                WidgetResized?.Invoke(this, new WidgetResizedEventArgs(id, 1));
-            }
-        }
+        var hosts = SelectedHosts.Where(h => CanResize(h) && h.Scale != 1).ToList();
+        hosts.ForEach(h => h.Scale = 1);
+        SaveSizes(hosts);
     }
 }

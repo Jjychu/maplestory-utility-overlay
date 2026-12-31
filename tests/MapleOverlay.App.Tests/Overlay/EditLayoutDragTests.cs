@@ -230,4 +230,88 @@ public class EditLayoutDragTests
         Assert.All(ids, id => Assert.Equal((x, x), (layout.GetPosition(id, 0).X, window.HostFor(id)!.Position.X)));
         window.Close();
     });
+
+    private static double Height(WidgetHost host) => EditLayoutScene.Bounds(host).Height;
+
+    private static TextBlock Note(EditLayoutScene scene) => (TextBlock)scene.Window.FindName("EditNote");
+
+    [Fact]
+    public void Matching_gives_every_kind_of_item_the_same_height() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        scene.Charges.Scale = 2;
+        scene.Layout();
+        SelectAll(scene);
+        scene.Window.EndSelectionBox();
+        scene.Save("size-1-before");
+
+        scene.Window.MatchSizes(scene.Charges);
+        scene.Layout();
+
+        WidgetHost[] all = [scene.Fatal, scene.Charges, scene.SkillBanner, scene.SummonBanner];
+        Assert.All(all, h => Assert.Equal(96, Height(h), 1));
+        Assert.Equal(Visibility.Collapsed, Note(scene).Visibility);
+        scene.Save("size-2-matched");
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void What_a_limit_keeps_from_matching_goes_as_far_as_it_can_and_is_named() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        scene.Window.AddWidget("tiny", "Tiny", new Border { Width = 10, Height = 10 }, new PixelPoint(100, 100));
+        scene.Layout();
+        scene.Window.BeginSelectionBox(new Point(1, 1));
+        scene.Window.DragSelectionBox(new Point(1279, 719));
+        scene.Window.EndSelectionBox();
+
+        scene.Window.MatchSizes(scene.Fatal);
+        scene.Layout();
+        Assert.Equal(WidgetLayout.MaxScale, scene.Window.HostFor("tiny")!.Scale);
+        Assert.Equal(48, Height(scene.Charges), 1);
+        Assert.Equal("Tiny stopped at 400%, the largest size.", Note(scene).Text.Replace(" %", "%"));
+        scene.Save("size-3-limit");
+
+        scene.Window.BeginSelectionBox(new Point(1, 1)); // the next thing done takes the note away
+        Assert.Equal(Visibility.Collapsed, Note(scene).Visibility);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void Dragging_the_corner_of_an_item_outside_the_selection_resizes_only_that() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        scene.Window.BeginSelectionBox(new Point(900, 500));
+        scene.Window.DragSelectionBox(new Point(730, 400));
+        scene.Window.EndSelectionBox();
+
+        scene.Window.BeginResize(scene.Fatal, new Point(0, 0));
+        scene.Window.ResizeTo(scene.Fatal, new Point(48, 48));
+        scene.Window.EndResize();
+        scene.Layout();
+
+        Assert.Equal(96, Height(scene.Fatal), 1);
+        Assert.Equal(48, Height(scene.Charges), 1);
+        Assert.Equal([scene.Fatal], scene.Window.SelectedHosts);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void Resizing_together_shows_every_size_and_losing_the_dragged_item_puts_the_rest_back() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        SelectAll(scene);
+        scene.Window.EndSelectionBox();
+
+        scene.Window.BeginResize(scene.Fatal, new Point(0, 0));
+        scene.Window.ResizeTo(scene.Fatal, new Point(24, 24));
+        scene.Layout();
+        Assert.Equal(72, Height(scene.Charges), 1);
+        Assert.True(scene.Charges.IsResizing);
+        scene.Save("size-4-together");
+
+        scene.Window.RemoveWidget("fatal");
+        Assert.Equal((1d, false), (scene.Charges.Scale, scene.Charges.IsResizing));
+        scene.Window.Close();
+    });
 }

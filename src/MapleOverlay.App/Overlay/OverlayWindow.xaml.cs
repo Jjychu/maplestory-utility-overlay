@@ -43,6 +43,9 @@ internal partial class OverlayWindow : Window, IOverlayView
     private double _resizeStartWidth;
     private double _resizeAspect = 1;
 
+    /// <summary>The rest of the selection, made the size of the one whose corner is dragged, and the scale each had.</summary>
+    private List<(WidgetHost Host, double Scale)> _resizeWith = [];
+
     public OverlayWindow()
     {
         InitializeComponent();
@@ -188,9 +191,17 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
         if (ReferenceEquals(_resizing, host))
         {
+            // Nothing is saved, so the ones resized along go back.
             _resizing = null;
+            foreach (var (other, scale) in _resizeWith)
+            {
+                other.SetResizing(null);
+                other.Scale = scale;
+            }
+            _resizeWith = [];
             host.ReleaseMouseCapture();
         }
+        _resizeWith.RemoveAll(r => ReferenceEquals(r.Host, host));
         WidgetCanvas.Children.Remove(host);
         host.DetachWidget(); // so the same widget can be hosted again if the module is re-enabled
         ShowCombineButtons();
@@ -211,6 +222,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         {
             EndSelectionBox();
             CloseMenu();
+            ShowNote(null);
             Select([]);
         }
         var visibility = editing ? Visibility.Visible : Visibility.Collapsed;
@@ -327,7 +339,9 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
         if (ReferenceEquals(e.OriginalSource, host.Grip) && host.HasWidget && host.Resizable && host.BaseWidth > 0 && host.BaseHeight > 0)
         {
-            BeginResize(host, e);
+            BeginResize(host, e.GetPosition(WidgetCanvas));
+            host.CaptureMouse();
+            e.Handled = true;
             return;
         }
         BeginDrag(host, e.GetPosition(WidgetCanvas));
@@ -337,6 +351,7 @@ internal partial class OverlayWindow : Window, IOverlayView
 
     internal void BeginDrag(WidgetHost host, Point mouse)
     {
+        ShowNote(null);
         _dragging = host;
         _dragStart = mouse;
         if (!host.IsSelected)
@@ -401,6 +416,7 @@ internal partial class OverlayWindow : Window, IOverlayView
     /// <summary>A press on an empty spot: drops the selection and starts a new box there.</summary>
     internal void BeginSelectionBox(Point mouse)
     {
+        ShowNote(null);
         Select([]);
         _boxStart = mouse;
     }
@@ -569,20 +585,24 @@ internal partial class OverlayWindow : Window, IOverlayView
         }
     }
 
-    private void BeginResize(WidgetHost host, MouseButtonEventArgs e)
+    internal void BeginResize(WidgetHost host, Point mouse)
     {
+        ShowNote(null);
+        if (!host.IsSelected)
+        {
+            Select([host.ModuleId]);
+        }
         _resizing = host;
-        _resizeStart = e.GetPosition(WidgetCanvas);
+        _resizeWith = [.. SelectedHosts.Where(h => !ReferenceEquals(h, host) && CanResize(h)).Select(h => (h, h.Scale))];
+        _resizeStart = mouse;
         _resizeStartScale = host.Scale;
         _resizeStartWidth = host.BaseWidth * host.DrawnScale;
         _resizeAspect = host.BaseWidth / host.BaseHeight;
-        host.CaptureMouse();
         host.SetResizing(SizeReadout(host));
-        e.Handled = true;
     }
 
     /// <summary>Scales the widget so its bottom-right corner follows the mouse, keeping the aspect ratio and the top-left corner.</summary>
-    private void ResizeTo(WidgetHost host, Point now)
+    internal void ResizeTo(WidgetHost host, Point now)
     {
         var dx = now.X - _resizeStart.X;
         var dy = now.Y - _resizeStart.Y;
@@ -590,6 +610,11 @@ internal partial class OverlayWindow : Window, IOverlayView
         var scale = ScaleForWidth(host, width);
         host.Scale = scale;
         host.SetResizing(SizeReadout(host));
+        foreach (var (other, _) in _resizeWith)
+        {
+            other.Scale = ScaleLike(host, other);
+            other.SetResizing(SizeReadout(other));
+        }
     }
 
     /// <summary>The player's scale for a drawn widget width, within the allowed range and without running off the right/bottom edge.</summary>
@@ -617,17 +642,17 @@ internal partial class OverlayWindow : Window, IOverlayView
         return $"{w} x {h} px ({host.Scale * 100:0}%)";
     }
 
-    private void EndResize()
+    internal void EndResize()
     {
         var host = _resizing!;
+        var others = _resizeWith.Select(r => r.Host).ToList();
         _resizing = null;
+        _resizeWith = [];
         host.ReleaseMouseCapture();
-        host.SetResizing(null);
-        host.UpdateLayout();
-        Place(host);
-        // Position first: a resize handler may re-host the item (e.g. the banner placeholder moving to its new spot).
-        CommitPosition(host);
-        WidgetResized?.Invoke(this, new WidgetResizedEventArgs(host.ModuleId, host.Scale));
+        List<WidgetHost> all = [host, .. others];
+        all.ForEach(h => h.SetResizing(null));
+        SaveSizes(all);
+        ShowNote(NoteFor(host, others));
     }
 
     private static SolidColorBrush Freeze(Color color)

@@ -21,7 +21,8 @@
             <!-- The buttons under the text, and both wrap: "Done" has to stay on screen however many there are. -->
             <StackPanel>
                 <TextBlock Foreground="#E8E9EC" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" Margin="0,0,0,4"
-                           Text="Drag to move, drag the corner to resize. Drag a box around several to move them together. Hold Alt to move without snapping. Right-click an item for more." />
+                           Text="Drag to move, drag the corner to resize. Drag a box around several to move or resize them together. Hold Alt to move without snapping. Right-click an item for more." />
+                <TextBlock x:Name="EditNote" Foreground="#FFFFC46B" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" Margin="0,0,0,4" Visibility="Collapsed" />
                 <WrapPanel x:Name="EditButtons" HorizontalAlignment="Center">
                     <Button x:Name="CombineButton" Content="Combine Banners" Margin="4,4,4,0" Focusable="False" Click="OnCombineClick" Visibility="Collapsed"
                             ToolTip="Puts the selected banners in one place with one size." />
