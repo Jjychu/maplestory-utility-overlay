@@ -99,7 +99,7 @@ public class EditLayoutDragTests
     });
 
     [Fact]
-    public void A_selection_moves_together_snaps_as_one_box_and_every_spot_is_saved() => StaThread.Run(() =>
+    public void A_selection_moves_together_snaps_by_the_dragged_item_only_and_every_spot_is_saved() => StaThread.Run(() =>
     {
         var scene = new EditLayoutScene();
         SelectAll(scene);
@@ -109,10 +109,13 @@ public class EditLayoutDragTests
         WidgetHost[] all = [scene.Fatal, scene.Charges, scene.SkillBanner, scene.SummonBanner];
         var before = all.Select(EditLayoutScene.Bounds).ToList();
         var pixels = all.ToDictionary(h => h.ModuleId, h => h.Position);
-        var box = before.Aggregate(Rect.Union);
 
         scene.Window.BeginDrag(scene.Charges, new Point(860, 440));
-        var toCentre = EditLayoutScene.Width / 2 - (box.X + box.Width / 2);
+        // Here the middle of the box around them all is 2.5 from the middle of the screen: only the held icon counts.
+        scene.Window.DragTo(new Point(860 - 62, 440 + 60), snap: true);
+        Assert.Equal(before[1].X - 62, EditLayoutScene.Bounds(scene.Charges).X, 3);
+        Assert.Empty(Guides(scene).Children);
+        var toCentre = EditLayoutScene.Width / 2 - (before[1].X + before[1].Width / 2);
         scene.Window.DragTo(new Point(860 + toCentre + 4, 440 + 100), snap: true);
         scene.Save("select-3-moved");
         var moved = all.Select(h => EditLayoutScene.Bounds(h).TopLeft).Zip(before, (now, was) => now - was.TopLeft).ToList();

@@ -5,7 +5,7 @@ namespace MapleOverlay.App.Overlay;
 /// <summary>
 /// The alignment lines of edit-layout mode: while something is dragged, its edges and its middle are pulled onto the
 /// middle of the screen and onto the edges and middles of the other items. Everything is in WPF units on the overlay.
-/// It only knows rectangles, so what is dragged can be one item or the box around several.
+/// With several selected, only the one under the mouse is lined up; the rest just come along.
 /// </summary>
 internal static class LayoutSnap
 {
@@ -27,10 +27,12 @@ internal static class LayoutSnap
     /// <param name="moving">The dragged rectangle where the mouse puts it, already inside <paramref name="area"/>.</param>
     /// <param name="others">The items that stay where they are.</param>
     /// <param name="area">The size of the overlay.</param>
-    public static Result Snap(Rect moving, IReadOnlyCollection<Rect> others, Size area)
+    /// <param name="room">Where the rectangle has to stay (what comes along must stay on screen too); without it, the whole overlay.</param>
+    public static Result Snap(Rect moving, IReadOnlyCollection<Rect> others, Size area, Rect? room = null)
     {
-        var x = SnapAxis(moving.X, moving.Width, [.. others.Select(o => (o.X, o.Width))], area.Width);
-        var y = SnapAxis(moving.Y, moving.Height, [.. others.Select(o => (o.Y, o.Height))], area.Height);
+        var within = room ?? new Rect(area);
+        var x = SnapAxis(moving.X, moving.Width, [.. others.Select(o => (o.X, o.Width))], area.Width, within.Left, within.Right);
+        var y = SnapAxis(moving.Y, moving.Height, [.. others.Select(o => (o.Y, o.Height))], area.Height, within.Top, within.Bottom);
         var placed = new Rect(x, y, moving.Width, moving.Height);
         var guides = new List<Guide>();
         // Only the lines something was pulled to or already lies on; both axes use the final spot for their length.
@@ -40,7 +42,7 @@ internal static class LayoutSnap
     }
 
     /// <summary>The start that puts the item on the nearest line in reach, or <paramref name="start"/> if there is none.</summary>
-    private static double SnapAxis(double start, double size, IReadOnlyList<(double Start, double Size)> others, double area)
+    private static double SnapAxis(double start, double size, IReadOnlyList<(double Start, double Size)> others, double area, double min, double max)
     {
         var best = start;
         var distance = Reach;
@@ -48,7 +50,7 @@ internal static class LayoutSnap
         {
             var away = Math.Abs(target - start);
             // Strictly nearer: at the same distance the earlier one, the middle of the screen first, wins.
-            if (away < distance && target >= 0 && target + size <= area)
+            if (away < distance && target >= min && target + size <= max)
             {
                 (best, distance) = (target, away);
             }

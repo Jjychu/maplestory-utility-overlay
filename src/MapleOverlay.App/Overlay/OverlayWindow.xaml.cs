@@ -408,12 +408,12 @@ internal partial class OverlayWindow : Window, IOverlayView
     }
 
     /// <summary>
-    /// Moves the dragged item, or the whole selection as one box, with the mouse: kept on screen, and onto the
-    /// alignment lines it comes near unless <paramref name="snap"/> is off.
+    /// Moves the dragged item, and the rest of the selection along with it, with the mouse: all kept on screen, and the
+    /// dragged one onto the alignment lines it comes near unless <paramref name="snap"/> is off.
     /// </summary>
     internal void DragTo(Point mouse, bool snap)
     {
-        if (_dragging is null || _moving.Count == 0)
+        if (_dragging is not { } dragged || _moving.Count == 0)
         {
             return;
         }
@@ -425,9 +425,13 @@ internal partial class OverlayWindow : Window, IOverlayView
         {
             var others = _hosts.Values.Where(h => _moving.All(m => !ReferenceEquals(m.Host, h)) && h.ActualWidth > 0 && h.ActualHeight > 0)
                 .Select(BoundsOf).ToList();
-            (var spot, guides) = LayoutSnap.Snap(
-                new Rect(x, y, _dragBox.Width, _dragBox.Height), others, new Size(Root.ActualWidth, Root.ActualHeight));
-            (x, y) = (spot.X, spot.Y);
+            var area = new Size(Root.ActualWidth, Root.ActualHeight);
+            var own = _moving.First(m => ReferenceEquals(m.Host, dragged)).Origin;
+            var (left, top) = (own.X - _dragBox.X, own.Y - _dragBox.Y); // the dragged item's place in the box
+            var room = new Rect(
+                new Point(left, top), new Point(area.Width - (_dragBox.Right - own.Right), area.Height - (_dragBox.Bottom - own.Bottom)));
+            (var spot, guides) = LayoutSnap.Snap(new Rect(x + left, y + top, own.Width, own.Height), others, area, room);
+            (x, y) = (spot.X - left, spot.Y - top);
         }
         DrawGuides(guides);
         _dragDelta = new Point(x, y) - _dragBox.TopLeft;

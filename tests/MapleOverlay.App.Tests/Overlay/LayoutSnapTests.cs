@@ -63,6 +63,14 @@ public class LayoutSnapTests
     }
 
     [Fact]
+    public void A_line_that_would_push_what_comes_along_off_the_screen_is_passed_over()
+    {
+        var room = new Rect(new Point(0, 0), new Point(548, 600)); // something 452 wide is to its right
+
+        Assert.Equal(447, LayoutSnap.Snap(new Rect(447, 20, 100, 40), [], Area, room).TopLeft.X);
+    }
+
+    [Fact]
     public void The_middle_of_the_screen_wins_over_an_item_just_as_near()
     {
         var result = LayoutSnap.Snap(new Rect(452, 100, 100, 40), [new Rect(454, 400, 300, 60)], Area);
