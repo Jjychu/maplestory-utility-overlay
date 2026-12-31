@@ -17,7 +17,7 @@
         <!-- The middle of the screen, there all the time while editing. -->
         <Canvas x:Name="CenterLines" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" />
         <Border x:Name="EditBanner" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
-                Margin="8,12,8,0" Padding="12,8" CornerRadius="10" Background="#F217191E" BorderBrush="#343842" BorderThickness="1">
+                Margin="8,12,8,0" Padding="12,8" CornerRadius="10" Background="#B817191E" BorderBrush="#343842" BorderThickness="1">
             <!-- The buttons under the text, and both wrap: "Done" has to stay on screen however many there are. -->
             <StackPanel>
                 <TextBlock Foreground="#E8E9EC" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" Margin="0,0,0,4"

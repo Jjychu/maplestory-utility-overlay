@@ -286,6 +286,34 @@ public class CombinedBannersTests
     });
 
     [Fact]
+    public void Each_banner_shows_as_solid_as_its_own_source_is_set() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        var cards = stage.Alerts.CreateBannerCards().OfType<BannerSettingsCard>().ToList();
+        var settings = new AlertSettings { BannerOpacity = 5 };
+        Assert.Equal(AlertSettings.MinBannerOpacity, settings.BannerOpacity); // never too faint to see
+        settings.SplitBannerSources();
+        settings.BannerOpacity = 100;
+        settings.SummonBanner.Opacity = 40;
+        stage.Settings.Set(settings);
+        stage.Layout.Combine([Skill, Summon]);
+        var (skill, summon) = ((BannerService)stage.Alerts.Banner, (BannerService)stage.Alerts.SummonBanner);
+
+        skill.ShowNow("Available", null, "a");
+        summon.ShowNow("Summon ending in 5s", null, "b");
+        Assert.Equal(2, Places(skill).Count); // and once faded in:
+        Assert.Equal([1d, 0.4], skill.Drawn!.Children.OfType<Grid>().Select(g => ((UIElement)g.Children[0]).Opacity));
+        Assert.All(skill.Drawn.Children.OfType<Grid>(), g => Assert.Equal(1, g.Opacity)); // left to the fades
+        EditLayoutScene.SaveOverGame(skill.Drawn, "opacity-shown");
+        skill.DismissAll();
+
+        cards[1].Reload();
+        Assert.Equal(40, cards[1].BannerOpacity.Value);
+        cards[1].Reset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(100, stage.Settings.Get<AlertSettings>().SummonBanner.Opacity);
+    });
+
+    [Fact]
     public void A_held_banner_comes_down_also_after_the_banners_were_separated() => StaThread.Run(() =>
     {
         void Wait() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
@@ -321,6 +349,7 @@ public class CombinedBannersTests
         var combined = Assert.IsType<CombinedBannersCard>(cards[^1]);
         var sources = cards.OfType<BannerSettingsCard>().ToList();
 
+        sources[1].BannerOpacity.Value = 60;
         page.Show(1);
         EditLayoutScene.SavePage(page, "combine-page-summons");
         Assert.False(sources[1].Placement.IsEnabled); // the skill banner's spot

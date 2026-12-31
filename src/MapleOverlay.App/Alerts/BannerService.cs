@@ -97,6 +97,24 @@ internal sealed class BannerService : IBannerService, IDisposable
         _ => s.BannerColor,
     };
 
+    /// <summary>How solid this banner is, 0-1; the character detection banner has no setting for it.</summary>
+    internal static double OpacityOf(AlertSettings s, BannerKind kind) => kind switch
+    {
+        BannerKind.Burst => s.BurstBanner.Opacity,
+        BannerKind.Summon => s.SummonBanner.Opacity,
+        BannerKind.BossBind => s.BossBindBanner.Opacity,
+        BannerKind.Fight => s.FightBanner.Opacity,
+        BannerKind.Character => AlertSettings.MaxBannerOpacity,
+        _ => s.BannerOpacity,
+    } / 100.0;
+
+    /// <summary>
+    /// A finished banner made see-through as a whole. In a box of its own: the banner's and the outer element's own
+    /// opacity are the fades'.
+    /// </summary>
+    internal static FrameworkElement AtOpacity(FrameworkElement banner, double opacity) =>
+        opacity >= 1 ? banner : new Grid { IsHitTestVisible = false, Children = { new Grid { Opacity = opacity, Children = { banner } } } };
+
     /// <summary>The other banners always replace themselves: one banner each.</summary>
     private static BannerRepeat RepeatOf(AlertSettings s, BannerKind kind) => kind == BannerKind.Skill ? s.BannerRepeat : BannerRepeat.Replace;
 
@@ -283,7 +301,8 @@ internal sealed class BannerService : IBannerService, IDisposable
             }
         }
 
-        var shown = new Shown(BuildBanner(text, icon, metrics, scale, count, out var counter, urgent: held, color: ColorOf(current, kind))) { Kind = kind, Counter = counter, Count = count, Earlier = earlier, Held = held };
+        var banner = BuildBanner(text, icon, metrics, scale, count, out var counter, urgent: held, color: ColorOf(current, kind));
+        var shown = new Shown(AtOpacity(banner, OpacityOf(current, kind))) { Kind = kind, Counter = counter, Count = count, Earlier = earlier, Held = held };
         _canvas!.Children.Add(shown.Element);
         _stack.Put(key, shown);
         if (previous is not null && repeat != BannerRepeat.SidewaysOverlap)
