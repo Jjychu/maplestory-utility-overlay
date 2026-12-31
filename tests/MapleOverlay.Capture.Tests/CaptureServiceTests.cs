@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MapleOverlay.Core.Detection;
+using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.Capture.Tests;
 
@@ -281,13 +282,28 @@ public class CaptureServiceTests
     public void The_source_is_not_told_to_hurry_while_frames_are_on_time()
     {
         var source = new PacedSource();
-        using var service = new CaptureService(source, framesPerSecond: 2);
+        var clock = new FakeClock();
+        using var enough = new ManualResetEventSlim();
+        // Sleeping moves the clock on by exactly that long, so a busy machine can't make a frame late. After the
+        // third frame the capture thread sleeps until Stop wakes it.
+        using var service = new CaptureService(source, 2, () => clock.Now, (wake, time) =>
+        {
+            if (source.Calls < 3)
+            {
+                clock.Advance(time);
+                return;
+            }
+            enough.Set();
+            wake.WaitOne();
+        });
 
         service.Start();
-        Assert.True(WaitUntil(() => source.Calls >= 3, TimeSpan.FromSeconds(10)));
+        // Only guards against a hang: the capture thread runs below normal priority and can be starved for a while.
+        Assert.True(enough.Wait(TimeSpan.FromMinutes(1)), $"only {source.Calls} frames");
         service.Stop();
 
-        Assert.All(source.Behind.Take(3), Assert.False);
+        Assert.Equal([false, false, false], source.Behind);
+        Assert.Equal(TimeSpan.FromSeconds(1), clock.Now); // two sleeps of one frame interval each
     }
 
     /// <summary>Has a frame every time, after sleeping <see cref="Wait"/>.</summary>

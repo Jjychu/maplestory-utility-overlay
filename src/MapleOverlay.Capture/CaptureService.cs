@@ -23,6 +23,8 @@ public sealed class CaptureService : IDisposable
     private readonly IFrameSource _source;
     private readonly object _gate = new();
     private readonly AutoResetEvent _wake = new(false);
+    private readonly Func<TimeSpan> _now;
+    private readonly Action<WaitHandle, TimeSpan> _wait;
     private double _framesPerSecond;
     private Thread? _thread;
     private volatile bool _stopRequested;
@@ -32,11 +34,20 @@ public sealed class CaptureService : IDisposable
     private bool _disposed;
 
     public CaptureService(IFrameSource source, double framesPerSecond = CaptureOptions.DefaultFramesPerSecond)
+        : this(source, framesPerSecond, FrameClock.PerformanceCounterNow, static (wake, time) => wake.WaitOne(time))
+    {
+    }
+
+    /// <param name="now">The time the frame rate is kept by.</param>
+    /// <param name="wait">Sleeps until the next frame is due, or less if the handle is set. Both are replaced in tests.</param>
+    internal CaptureService(IFrameSource source, double framesPerSecond, Func<TimeSpan> now, Action<WaitHandle, TimeSpan> wait)
     {
         ArgumentNullException.ThrowIfNull(source);
         CaptureOptions.ValidateFramesPerSecond(framesPerSecond);
         _source = source;
         _framesPerSecond = framesPerSecond;
+        _now = now;
+        _wait = wait;
     }
 
     /// <summary>A new frame, raised on the capture thread.</summary>
@@ -223,7 +234,7 @@ public sealed class CaptureService : IDisposable
     private void Run()
     {
         PerfProbe.NameThread("capture");
-        long? lastStart = null;
+        TimeSpan? lastStart = null;
         var behind = false; // the last frame ran past this one's time
         while (!_stopRequested)
         {
@@ -231,17 +242,16 @@ public sealed class CaptureService : IDisposable
             {
                 // Recomputed on every pass, so a rate change applies to the frame already being waited for.
                 // A frame that ran long just makes the next one due now; missed frames are not made up in a burst.
-                var due = last + (long)(Stopwatch.Frequency / FramesPerSecond);
-                var wait = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), due);
+                var wait = last + TimeSpan.FromSeconds(1 / FramesPerSecond) - _now();
                 if (wait > TimeSpan.Zero)
                 {
                     behind = false;
-                    _wake.WaitOne(wait);
+                    _wait(_wake, wait);
                     continue;
                 }
             }
 
-            lastStart = Stopwatch.GetTimestamp(); // before any wait for a fresh frame, so that wait doesn't slow the rate
+            lastStart = _now(); // before any wait for a fresh frame, so that wait doesn't slow the rate
             try
             {
                 CaptureOnce(behind);
