@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shapes;
 
 namespace MapleOverlay.App.Overlay;
 
@@ -14,6 +15,10 @@ namespace MapleOverlay.App.Overlay;
 /// </summary>
 internal partial class OverlayWindow : Window, IOverlayView
 {
+    private static readonly Brush CenterLine = Freeze(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush GuideLine = Freeze(Color.FromRgb(0x4D, 0xD8, 0xFF));
+    private static readonly Brush GuideShade = Freeze(Color.FromArgb(0x90, 0, 0, 0));
+
     private readonly Dictionary<string, WidgetHost> _hosts = [];
     private IntPtr _hwnd;
     private PixelRect? _bounds;
@@ -34,7 +39,11 @@ internal partial class OverlayWindow : Window, IOverlayView
     {
         InitializeComponent();
         SourceInitialized += OnSourceInitialized;
-        Root.SizeChanged += (_, _) => PlaceAll();
+        Root.SizeChanged += (_, _) =>
+        {
+            PlaceAll();
+            DrawCenterLines();
+        };
     }
 
     public event EventHandler<WidgetMovedEventArgs>? WidgetMoved;
@@ -142,6 +151,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         if (ReferenceEquals(_dragging, host))
         {
             _dragging = null;
+            GuideLines.Children.Clear();
             host.ReleaseMouseCapture();
         }
         if (ReferenceEquals(_resizing, host))
@@ -167,6 +177,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         var visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         EditTint.Visibility = visibility;
         EditBanner.Visibility = visibility;
+        CenterLines.Visibility = visibility;
         foreach (var host in _hosts.Values)
         {
             host.SetEditMode(editing);
@@ -280,11 +291,16 @@ internal partial class OverlayWindow : Window, IOverlayView
             BeginResize(host, e);
             return;
         }
-        _dragging = host;
-        _dragStart = e.GetPosition(WidgetCanvas);
-        _dragOrigin = new Point(Canvas.GetLeft(host), Canvas.GetTop(host));
+        BeginDrag(host, e.GetPosition(WidgetCanvas));
         host.CaptureMouse();
         e.Handled = true;
+    }
+
+    internal void BeginDrag(WidgetHost host, Point mouse)
+    {
+        _dragging = host;
+        _dragStart = mouse;
+        _dragOrigin = new Point(Canvas.GetLeft(host), Canvas.GetTop(host));
     }
 
     private void OnHostMouseMove(object sender, MouseEventArgs e)
@@ -294,17 +310,68 @@ internal partial class OverlayWindow : Window, IOverlayView
             ResizeTo(resizing, e.GetPosition(WidgetCanvas));
             return;
         }
-        if (_dragging is not { } host || !ReferenceEquals(sender, host))
+        if (_dragging is { } host && ReferenceEquals(sender, host))
+        {
+            // The overlay never has the keyboard, so WPF doesn't know which keys are down; Windows does.
+            DragTo(e.GetPosition(WidgetCanvas), snap: !NativeMethods.IsAltDown());
+        }
+    }
+
+    /// <summary>Moves the dragged item with the mouse, onto the alignment lines it comes near unless <paramref name="snap"/> is off.</summary>
+    internal void DragTo(Point mouse, bool snap)
+    {
+        if (_dragging is not { } host)
         {
             return;
         }
-        var now = e.GetPosition(WidgetCanvas);
         var (x, y) = WidgetLayout.Clamp(
-            _dragOrigin.X + now.X - _dragStart.X, _dragOrigin.Y + now.Y - _dragStart.Y,
+            _dragOrigin.X + mouse.X - _dragStart.X, _dragOrigin.Y + mouse.Y - _dragStart.Y,
             host.ActualWidth, host.ActualHeight, Root.ActualWidth, Root.ActualHeight);
+        IReadOnlyList<LayoutSnap.Guide> guides = [];
+        if (snap)
+        {
+            var others = _hosts.Values.Where(h => !ReferenceEquals(h, host) && h.ActualWidth > 0 && h.ActualHeight > 0)
+                .Select(h => new Rect(Canvas.GetLeft(h), Canvas.GetTop(h), h.ActualWidth, h.ActualHeight)).ToList();
+            (var spot, guides) = LayoutSnap.Snap(
+                new Rect(x, y, host.ActualWidth, host.ActualHeight), others, new Size(Root.ActualWidth, Root.ActualHeight));
+            (x, y) = (spot.X, spot.Y);
+        }
+        DrawGuides(guides);
         Canvas.SetLeft(host, x);
         Canvas.SetTop(host, y);
         host.SetLabelAbove(y >= host.LabelHeight + 2);
+    }
+
+    /// <summary>The faint lines through the middle of the screen.</summary>
+    private void DrawCenterLines()
+    {
+        CenterLines.Children.Clear();
+        double w = Root.ActualWidth, h = Root.ActualHeight;
+        AddLine(CenterLines, w / 2, 0, w / 2, h, CenterLine, 1, dashed: true);
+        AddLine(CenterLines, 0, h / 2, w, h / 2, CenterLine, 1, dashed: true);
+    }
+
+    private void DrawGuides(IReadOnlyList<LayoutSnap.Guide> guides)
+    {
+        GuideLines.Children.Clear();
+        foreach (var g in guides)
+        {
+            // A little past both items, so it can be told from their outlines.
+            var (from, to) = g.Screen ? (g.From, g.To) : (g.From - 12, g.To + 12);
+            var (a, b) = g.Vertical ? (new Point(g.At, from), new Point(g.At, to)) : (new Point(from, g.At), new Point(to, g.At));
+            AddLine(GuideLines, a.X, a.Y, b.X, b.Y, GuideShade, 4);
+            AddLine(GuideLines, a.X, a.Y, b.X, b.Y, GuideLine, 2);
+        }
+    }
+
+    private static void AddLine(Canvas layer, double x1, double y1, double x2, double y2, Brush brush, double thickness, bool dashed = false)
+    {
+        var line = new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = thickness, SnapsToDevicePixels = true };
+        if (dashed)
+        {
+            line.StrokeDashArray = [6, 5];
+        }
+        layer.Children.Add(line);
     }
 
     private void OnHostMouseUp(object sender, MouseButtonEventArgs e)
@@ -323,10 +390,11 @@ internal partial class OverlayWindow : Window, IOverlayView
         e.Handled = true;
     }
 
-    private void EndDrag(bool save)
+    internal void EndDrag(bool save)
     {
         var host = _dragging!;
         _dragging = null;
+        GuideLines.Children.Clear();
         host.ReleaseMouseCapture();
         if (!save)
         {
@@ -407,6 +475,13 @@ internal partial class OverlayWindow : Window, IOverlayView
         // Position first: a resize handler may re-host the item (e.g. the banner placeholder moving to its new spot).
         CommitPosition(host);
         WidgetResized?.Invoke(this, new WidgetResizedEventArgs(host.ModuleId, host.Scale));
+    }
+
+    private static SolidColorBrush Freeze(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void OnDoneClick(object sender, RoutedEventArgs e) => EditDoneRequested?.Invoke(this, EventArgs.Empty);

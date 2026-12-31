@@ -1,0 +1,72 @@
+using System.Windows;
+using MapleOverlay.App.Overlay;
+
+namespace MapleOverlay.App.Tests.Overlay;
+
+public class LayoutSnapTests
+{
+    private static readonly Size Area = new(1000, 600);
+
+    [Theory]
+    [InlineData(447, 450)] // its middle on the middle
+    [InlineData(455, 450)]
+    [InlineData(497, 500)] // its left edge on the middle
+    [InlineData(403, 400)] // its right edge on the middle
+    public void Middle_and_edges_are_pulled_onto_the_middle_of_the_screen(double x, double expected)
+    {
+        var result = LayoutSnap.Snap(new Rect(x, 20, 100, 40), [], Area);
+
+        Assert.Equal(new Point(expected, 20), result.TopLeft);
+        Assert.Equal(new LayoutSnap.Guide(true, 500, 0, 600, Screen: true), Assert.Single(result.Guides));
+    }
+
+    [Fact]
+    public void Out_of_reach_nothing_moves_and_no_line_shows()
+    {
+        var result = LayoutSnap.Snap(new Rect(300, 100, 100, 40), [new Rect(50, 400, 60, 60)], Area);
+
+        Assert.Equal(new Point(300, 100), result.TopLeft);
+        Assert.Empty(result.Guides);
+    }
+
+    [Theory]
+    [InlineData(103, 100)] // left on left
+    [InlineData(157, 160)] // left on right
+    [InlineData(118, 120)] // right on right
+    [InlineData(57, 60)] // right on left
+    [InlineData(107, 110)] // middle on middle
+    public void Edges_and_middles_are_pulled_onto_those_of_another_item(double x, double expected)
+    {
+        var result = LayoutSnap.Snap(new Rect(x, 100, 40, 40), [new Rect(100, 400, 60, 60)], Area);
+
+        Assert.Equal(new Point(expected, 100), result.TopLeft);
+        var guide = Assert.Single(result.Guides);
+        Assert.Equal((true, 100d, 460d, false), (guide.Vertical, guide.From, guide.To, guide.Screen)); // spans both items
+    }
+
+    [Fact]
+    public void Both_axes_snap_at_once_and_items_of_one_size_show_all_their_common_lines()
+    {
+        var result = LayoutSnap.Snap(new Rect(203, 98, 40, 40), [new Rect(200, 400, 40, 40), new Rect(600, 100, 40, 40)], Area);
+
+        Assert.Equal(new Point(200, 100), result.TopLeft);
+        Assert.Equal([200d, 220d, 240d], result.Guides.Where(g => g.Vertical).Select(g => g.At).Order());
+        Assert.Equal([100d, 120d, 140d], result.Guides.Where(g => !g.Vertical).Select(g => g.At).Order());
+    }
+
+    [Fact]
+    public void A_line_that_would_push_the_item_off_the_screen_is_passed_over()
+    {
+        var result = LayoutSnap.Snap(new Rect(0, 100, 40, 40), [new Rect(0, 400, 36, 60)], Area);
+
+        Assert.Equal(0, result.TopLeft.X); // not -2 (middle on middle) or -4 (right on right)
+    }
+
+    [Fact]
+    public void The_middle_of_the_screen_wins_over_an_item_just_as_near()
+    {
+        var result = LayoutSnap.Snap(new Rect(452, 100, 100, 40), [new Rect(454, 400, 300, 60)], Area);
+
+        Assert.Equal(450, result.TopLeft.X);
+    }
+}
