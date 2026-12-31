@@ -553,6 +553,7 @@ public class FightStatsTests
             [(null, 1, new Span(0, 20)), (BurstKind.Burst, 1, new Span(20, 50)), (null, 2, new Span(50, 100)), (BurstKind.MiniBurst, 1, new Span(100, 120)), (null, 3, new Span(120, 200))],
             stats.Parts.Select(p => (p.Kind, p.Number, p.Time)));
         Assert.Equal(["a1", "b2 a1", "a1", "c1", "a1"], stats.Parts.Select(p => string.Join(" ", p.Used.Select(u => u.Id + u.Uses))));
+        Assert.Equal([20d, 30, 50, 20, 80], stats.Parts.Select(p => p.Seconds));
     }
 
     [Fact]

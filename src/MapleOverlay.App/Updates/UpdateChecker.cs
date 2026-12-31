@@ -10,6 +10,9 @@ public sealed class UpdateSettings
 {
     /// <summary>Check GitHub Releases for a newer version when the app starts. On by default.</summary>
     public bool CheckOnLaunch { get; set; } = true;
+
+    /// <summary>Also tell of newer beta versions. On by default.</summary>
+    public bool IncludeBetas { get; set; } = true;
 }
 
 /// <summary>
@@ -17,7 +20,7 @@ public sealed class UpdateSettings
 /// Never throws: offline, timeouts, rate limits and odd responses are logged and treated as "no update".
 /// It only reads; it never downloads or installs anything.
 /// </summary>
-internal sealed class UpdateChecker(IReleaseSource source, ReleaseVersion current, TimeSpan timeout, Action<string>? log = null)
+internal sealed class UpdateChecker(IReleaseSource source, ReleaseVersion current, TimeSpan timeout, Action<string>? log = null, bool includeBetas = false)
 {
     /// <summary>How long the launch check waits for GitHub before giving up.</summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
@@ -30,8 +33,8 @@ internal sealed class UpdateChecker(IReleaseSource source, ReleaseVersion curren
         cts.CancelAfter(timeout);
         try
         {
-            var latest = await source.GetLatestAsync(cts.Token).ConfigureAwait(false);
-            return Evaluate(latest, current, _log);
+            var latest = await source.GetLatestAsync(includeBetas, cts.Token).ConfigureAwait(false);
+            return Evaluate(latest, current, _log, includeBetas);
         }
         catch (Exception ex)
         {
@@ -40,10 +43,13 @@ internal sealed class UpdateChecker(IReleaseSource source, ReleaseVersion curren
         }
     }
 
-    /// <summary>The update to offer for <paramref name="latest"/>, or null if there's nothing newer and stable.</summary>
-    internal static AvailableUpdate? Evaluate(ReleaseInfo? latest, ReleaseVersion current, Action<string>? log = null)
+    /// <summary>
+    /// The update to offer for <paramref name="latest"/>, or null if there's nothing newer. A beta is only offered with
+    /// <paramref name="includeBetas"/>.
+    /// </summary>
+    internal static AvailableUpdate? Evaluate(ReleaseInfo? latest, ReleaseVersion current, Action<string>? log = null, bool includeBetas = false)
     {
-        if (latest is null || latest.IsDraft || latest.IsPrerelease)
+        if (latest is null || latest.IsDraft || (latest.IsPrerelease && !includeBetas))
         {
             return null;
         }
@@ -52,7 +58,7 @@ internal sealed class UpdateChecker(IReleaseSource source, ReleaseVersion curren
             log?.Invoke($"Update check: ignoring release tag '{latest.TagName}' (not a version).");
             return null;
         }
-        if (version.IsPrerelease || !(version > current))
+        if ((version.IsPrerelease && !includeBetas) || !(version > current))
         {
             return null;
         }

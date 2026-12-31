@@ -2,6 +2,7 @@
 
 ## Status
 
+- **Built (2026-12-30; unit-tested and drawn in tests, not tried in the app or in game), released in 1.0.0-beta.5:** betas prompt for an update, a Normal section and folding in Stats, labels in title case (2026-12-30 rows).
 - **Built (2026-12-30; unit-tested, not tried in game):** its own end delay for logged boss fights, the reminder waiting for the boss's HP, "log" wording, combining logs (2026-12-30 rows).
 - **Built (2026-12-30; unit-tested, not tried in the app or in game):** phases part at Battle Analysis restarts, hand-marked transitions, phase names, and no cooldown figures for Ascent (2026-12-30 rows).
 - **Built (2026-12-30; unit-tested and drawn in tests, not tried in the app or in game):** merging and deleting phases in a fight's graph, a banner to restart Battle Analysis after a transition, and "Open last graph" in the quick menu (2026-12-30 row).
@@ -692,6 +693,9 @@
 | 2026-12-30 | **An orange frame that was never seen whole counts no cast when it goes** | A boss fight logged 8 Ascents for 3: the log showed 5 from the frame reader on a skill with one cast per charge, none a first cast | Turning the frame reader off for Ascent (some classes have several casts); capping uses at the charges. Cost: a last cast is missed when its frame was only ever seen draining, after the bar was hidden |
 | 2026-12-30 | **The screen effect's "Stays" and "Start early" step by 0.1 s**; a start between two whole seconds waits from the game's number before it | Asked by the maintainer | Whole and half seconds |
 | 2026-12-30 | **After a log is stopped by hand, the next automatic one begins only once Battle Analysis counts damage** | Opening a fresh analysis began a log at once | No automatic start until the boss is gone (undoes the earlier fix for manual stop) |
+| 2026-12-30 | **Newer betas prompt for an update too**, with a General switch to turn that off; on by default | Asked by the maintainer; every release so far is a beta, so no one was told of any | Stable releases only; off by default |
+| 2026-12-30 | **Release 1.0.0-beta.5** (tag `v1.0.0-beta.5`), with the damage graph; the README links to it. Local builds take `<Version>` 1.0.0-beta.5 | Asked by the maintainer. A local build left at 0.1.0 would be offered every beta | Waiting for in-game testing |
+| 2026-12-30 | **Stats has a Normal section (the stretches outside bursts, each and together), and every section folds to its head**, remembered in the graph's options | Asked by the maintainer | Folding only the lists, not the summary; forgetting what was folded |
 
 ## Known issues
 

@@ -462,7 +462,7 @@ public partial class App : Application
             new OverlaySettingsView(Settings.Global(OverlaySettings.SectionKey)),
             new CalibrationPromptSettingsView(
                 Settings.Global(RecalibrationPromptSettings.SectionKey), _profiles, profilesChanged: OnCalibrationDeleted),
-            new Updates.UpdatesSettingsView(updates, Updates.UpdateCheck.CurrentVersion, Updates.UpdateCheck.CheckNowAsync),
+            new Updates.UpdatesSettingsView(updates, Updates.UpdateCheck.CurrentVersion, () => Updates.UpdateCheck.CheckNowAsync(updates)),
             new QuickMenuSettingsView(Settings.Global(QuickMenuSettings.SectionKey), _elevation, Shutdown),
             new Troubleshooting(
                 () => _debugWindow?.IsShown ?? false,

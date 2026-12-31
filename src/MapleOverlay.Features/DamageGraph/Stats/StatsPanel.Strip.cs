@@ -146,8 +146,6 @@ internal sealed partial class StatsPanel
     // Its head stays when other numbers are shown, so that a number in it can be dragged.
     private Border BurstSection()
     {
-        var title = Strong("Bursts", 14);
-        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var first = Text("First");
         first.Margin = new Thickness(0, 0, 8, 0);
         var says = new StackPanel { Orientation = Orientation.Horizontal, Children = { Switched(_first, first), _firstNumbers } };
@@ -158,6 +156,7 @@ internal sealed partial class StatsPanel
         (_originSwatch.Margin, _firstSwatch.Margin) = (new Thickness(0, 0, 4, 0), new Thickness(0, 0, 4, 0));
         (_originSeconds.Margin, _firstSeconds.Margin) = (new Thickness(0, 0, 8, 0), new Thickness(0, 0, 5, 0));
         DockPanel.SetDock(says, Dock.Right);
+        var title = Fold("Bursts", says, _burstList);
         return Section(new StackPanel { Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { says, title } }, _burstList } }, 12);
     }
 
@@ -247,6 +246,64 @@ internal sealed partial class StatsPanel
             under.Margin = new Thickness(16, 0, 0, 2);
             table.Add([name, .. cells], under, NotSeen(unseen));
         }
+    }
+
+    // The time outside of bursts that is counted, each stretch with a click to look at it alone.
+    private void FillNormal(StatsPage page)
+    {
+        _normalList.Children.Clear();
+        var parts = page.Stats.Parts.Where(p => p.Kind is null).ToList();
+        _normal.Visibility = page.IsNothing || parts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (_normal.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        var table = new StatsTable(1, 3);
+        table.AddHeads("Part", "Duration", "Damage", "DPS", "Share");
+        foreach (var part in parts)
+        {
+            Row(PartButton(page, part, ColorOf(page, PartKinds.Normal)), part.Seconds, part.Damage, part.Share, strong: false);
+        }
+        if (parts.Count > 1)
+        {
+            var title = Strong("All Normal", 12);
+            title.Margin = new Thickness(0, 2, 0, 2);
+            Row(title, parts.Sum(p => p.Seconds), FightStats.Sum(parts.Select(p => p.Damage)), FightStats.Sum(parts.Select(p => p.Share)), strong: true);
+        }
+        _normalList.Children.Add(table);
+
+        void Row(FrameworkElement name, double seconds, Amount? damage, Amount? share, bool strong)
+        {
+            var dps = FightStats.Rate(damage, seconds);
+            var (lasted, rate) = (StatsText.Lasted(seconds), StatsText.Short(dps, GraphText.Rate));
+            List<TextBlock> cells = [Cell(lasted), Of(damage), Cell(rate, StatsText.WhyInexact(dps)), Of(share, share: true)];
+            if (strong)
+            {
+                cells.ForEach(c => c.FontWeight = FontWeights.SemiBold);
+            }
+            var under = Note($"{lasted}, {rate}");
+            under.Margin = new Thickness(16, 0, 0, 2);
+            table.Add([name, .. cells], under);
+        }
+    }
+
+    private Button PartButton(StatsPage page, FightPart part, Brush color)
+    {
+        var whole = page.Whole.Parts.FirstOrDefault(p => p.Kind == part.Kind && p.Number == part.Number) ?? part;
+        var name = StatsText.Name(part, page.Whole.Bursts);
+        var swatch = Swatch(color);
+        DockPanel.SetDock(swatch, Dock.Left);
+        var title = Text(name);
+        var alone = page.Scope.Section == whole.Time;
+        var button = new Button
+        {
+            Content = new DockPanel { Children = { swatch, title } }, Tag = part, Padding = new Thickness(0, 1, 4, 1), HorizontalAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.Hand,
+            ToolTip = $"{StatsText.Between(whole.Time)}. {(alone ? "Click for the whole fight again." : "Click to highlight it on the graph and see it alone.")}",
+        };
+        button.SetResourceReference(StyleProperty, "Plain");
+        AutomationProperties.SetName(button, $"{name}, {StatsText.Between(whole.Time)}");
+        button.Click += (_, _) => SectionWanted?.Invoke(alone ? null : whole.Time);
+        return button;
     }
 
     // What all bursts come to. The one that the lines under it add up to is outlined.

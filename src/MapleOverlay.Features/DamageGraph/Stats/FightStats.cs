@@ -50,6 +50,9 @@ internal sealed record BurstGroup(BurstKind Kind, int Count, double Average, dou
 /// <param name="Used">Each skill used in it, in the order of first use.</param>
 internal sealed record FightPart(BurstKind? Kind, int Number, Span Time, IReadOnlyList<PartUse> Used)
 {
+    /// <summary>How long it was, without what is left out.</summary>
+    public double Seconds { get; init; }
+
     public Amount? Damage { get; init; }
 
     /// <summary>Of all damage, 0 to 1.</summary>

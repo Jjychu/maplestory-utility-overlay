@@ -68,6 +68,15 @@ internal sealed partial class FightGraphPane
             _save(_options);
             Redraw(); // the graph names the bursts with Origin
         };
+        panel.Folded += (section, folded) =>
+        {
+            _options.StatsFolded.Remove(section);
+            if (folded)
+            {
+                _options.StatsFolded.Add(section);
+            }
+            _save(_options);
+        };
         panel.BuffPicked += buff =>
         {
             _options.StatsBuffs[RowsOf] = buff;
@@ -263,7 +272,7 @@ internal sealed partial class FightGraphPane
         }
         _stats = known;
         View.Counted = ReferenceEquals(known.Stats, known.Scope) ? null : known.Stats.Sections;
-        _statsPanel.Show(new StatsPage(fight, known.Whole, known.Stats, choices, _graph.SkillIds, [.. _graph.Icons.Select(b => b.Id).OfType<string>()], Colors, _options.StatsBuffs.GetValueOrDefault(RowsOf)) { Within = known.Scope, Kinds = _kinds, Counting = counting, First = _options.StatsFirst, Skills = _options.StatsSkills });
+        _statsPanel.Show(new StatsPage(fight, known.Whole, known.Stats, choices, _graph.SkillIds, [.. _graph.Icons.Select(b => b.Id).OfType<string>()], Colors, _options.StatsBuffs.GetValueOrDefault(RowsOf)) { Within = known.Scope, Kinds = _kinds, Counting = counting, First = _options.StatsFirst, Skills = _options.StatsSkills, Folded = _options.StatsFolded });
         if (_statsWindow is { } window)
         {
             window.Title = $"Stats: {StatsText.Kind(fight)}, {StatsText.Date(fight)}";

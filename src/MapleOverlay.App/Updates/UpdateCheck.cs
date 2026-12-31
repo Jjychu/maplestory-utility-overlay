@@ -38,7 +38,7 @@ internal static class UpdateCheck
 
     /// <summary>
     /// Runs one check: does nothing (no network call) if the toggle is off; otherwise calls
-    /// <paramref name="onUpdate"/> once if a newer stable release exists. Never throws.
+    /// <paramref name="onUpdate"/> once if a newer release exists (a beta only where they are asked for). Never throws.
     /// </summary>
     internal static async Task RunAsync(
         ISettingsSection settings,
@@ -51,11 +51,12 @@ internal static class UpdateCheck
         log ??= message => Trace.TraceWarning(message);
         try
         {
-            if (!settings.Get<UpdateSettings>().CheckOnLaunch)
+            var options = settings.Get<UpdateSettings>();
+            if (!options.CheckOnLaunch)
             {
                 return;
             }
-            var update = await new UpdateChecker(source, current, timeout ?? UpdateChecker.DefaultTimeout, log)
+            var update = await new UpdateChecker(source, current, timeout ?? UpdateChecker.DefaultTimeout, log, options.IncludeBetas)
                 .CheckAsync().ConfigureAwait(false);
             if (update is not null)
             {
@@ -69,15 +70,17 @@ internal static class UpdateCheck
     }
 
     /// <summary>The "Check now" button: one check, whatever the launch setting says.</summary>
-    public static async Task<UpdateResult> CheckNowAsync()
+    public static async Task<UpdateResult> CheckNowAsync(ISettingsSection settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+        var includeBetas = settings.Get<UpdateSettings>().IncludeBetas;
         var failed = false;
         using var http = GitHubReleaseSource.CreateHttpClient(UpdateChecker.DefaultTimeout);
         var update = await new UpdateChecker(new GitHubReleaseSource(http), CurrentVersion, UpdateChecker.DefaultTimeout, message =>
         {
             failed = true;
             Trace.TraceWarning(message);
-        }).CheckAsync();
+        }, includeBetas).CheckAsync();
         return new UpdateResult(update, failed && update is null);
     }
 

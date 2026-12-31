@@ -52,7 +52,7 @@ internal sealed partial record FightStats
             WithoutDamage = still.Sum(s => s.Seconds),
             NoDamage = still,
             Sections = sections,
-            Parts = PartsOf(graph, within, used, all, skips),
+            Parts = PartsOf(graph, within, used, all, skips, gone),
             ReadShare = total.IsEmpty || length <= 0 ? 0 : Math.Clamp(1 - (notRead / length), 0, 1),
             Damage = whole,
             InBursts = inBursts.Count > 0 ? TableRow.ShareOf(Sum(inBursts), all) : total.IsEmpty ? null : new Amount(0, Certainty.Exact),
@@ -141,7 +141,7 @@ internal sealed partial record FightStats
         }
     }
 
-    private static List<FightPart> PartsOf(FightGraph graph, IReadOnlyList<Span> within, IReadOnlyList<Span> used, Amount? whole, HashSet<SkillUse> skips)
+    private static List<FightPart> PartsOf(FightGraph graph, IReadOnlyList<Span> within, IReadOnlyList<Span> used, Amount? whole, HashSet<SkillUse> skips, IReadOnlyList<Span> gone)
     {
         var parts = PartsOf(graph);
         var uses = graph.Uses.Where(u => IsIn(used, u.Seconds)).ToLookup(u => parts.LastOrDefault(p => p.Time.From <= u.Seconds)); // one at an edge is of the later part
@@ -151,7 +151,7 @@ internal sealed partial record FightStats
             var damage = TableRow.DamageIn(graph.Total, time);
             return new FightPart(p.Kind, p.Number, time, UsedIn(uses[p], skips))
             {
-                Damage = damage, Share = TableRow.ShareOf(damage, whole),
+                Seconds = Counted([time], gone), Damage = damage, Share = TableRow.ShareOf(damage, whole),
             };
         })];
     }

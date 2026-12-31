@@ -24,15 +24,58 @@ internal sealed partial class StatsPanel
     private Border FocusSection() => BoxSection("Buff", _buffBox, _buffTimes);
 
     /// <summary>A headed part of the page with a box that picks what is in it.</summary>
-    private static Border BoxSection(string head, ComboBox box, StackPanel content)
+    private Border BoxSection(string head, ComboBox box, StackPanel content)
     {
-        var title = Strong(head, 14);
-        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
+        var title = Fold(head, content, box);
         DockPanel.SetDock(title, Dock.Left);
         title.Margin = new Thickness(0, 0, 12, 0);
         box.MaxWidth = 320;
         box.HorizontalAlignment = HorizontalAlignment.Right;
         return Section(new StackPanel { Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { title, box } }, content } }, 12);
+    }
+
+    // A section's head, which folds what is under it away and brings it back.
+    private Button Fold(string name, params FrameworkElement[] content)
+    {
+        var (arrow, title) = (Text("", "Theme.Muted"), Strong(name, 14));
+        arrow.Width = 16;
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
+        var head = new Button
+        {
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Children = { arrow, title } },
+            Padding = new Thickness(0, 1, 0, 1), HorizontalAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.Hand,
+        };
+        head.SetResourceReference(StyleProperty, "Plain");
+        AutomationProperties.SetName(head, $"{name} Section"); // a button above the lists has the bare name
+        head.Click += (_, _) =>
+        {
+            var folded = !_folded.Remove(name);
+            if (folded)
+            {
+                _folded.Add(name);
+            }
+            if (_page is { } page)
+            {
+                _page = page with { Folded = [.. _folded] };
+            }
+            Show();
+            Folded?.Invoke(name, folded);
+        };
+        _folds[name] = Show;
+        Show();
+        return head;
+
+        void Show()
+        {
+            var folded = _folded.Contains(name);
+            arrow.Text = folded ? "▸" : "▾";
+            head.ToolTip = folded ? "Show this section" : "Fold this section away";
+            AutomationProperties.SetItemStatus(head, folded ? "Folded" : "");
+            foreach (var element in content)
+            {
+                element.Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
+            }
+        }
     }
 
     private void PickBuff()

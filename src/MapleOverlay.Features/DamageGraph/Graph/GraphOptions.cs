@@ -215,6 +215,11 @@ public sealed class GraphOptions
     /// <summary>How the stats show the skills.</summary>
     public SkillsView StatsSkills { get; set; }
 
+    private List<string> _statsFolded = [];
+
+    /// <summary>The sections of the stats that are folded to their heads.</summary>
+    public List<string> StatsFolded { get => _statsFolded; set => _statsFolded = value ?? []; }
+
     internal Counting Counting => new(StatsLeaveOut, Seconds(StatsOriginSeconds, Counting.OriginAtFirst), Seconds(StatsSeconds, Counting.AtFirst));
 
     // The settings file can be written by hand.

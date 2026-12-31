@@ -12,6 +12,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 
 ## Features
 
+- **Damage graph** *(new in this beta, little tried in game; off until you turn it on)*: logs each boss fight, or a training run with Battle Analysis on, and draws it afterwards: damage per second, total damage and boss HP over time, with your bursts, skill uses and buffs in rows under it, phases and transitions, and a Stats panel. Logs start by themselves or from the quick menu, a log that ended early can be combined with the rest of the fight, and a video you recorded can be read into a graph or played beside one. It reads Battle Analysis and the boss HP bar from the screen; nothing here is a video recording of its own.
 - **Fatal tracker:** when the Fatal buff appears, shows a 30-second countdown to the next trigger, with optional sound alerts.
 - **Skill notifier:** pick quickslot skills to watch. When one is ready again you can get a banner, a sound, a glow around its quickslot and/or a screen effect, in different looks, colours and speeds. The glows and screen effects can be limited to cooldown skips.
 - **Burst and mini burst ready:** pick the quickslot with your burst or mini burst sequence and get the same alerts when it is ready, plus optional early warnings up to 30 seconds ahead. A skill's screen effect can also be limited to while your burst or mini burst is ongoing; set up how the app tells on the **Burst/Mini setup** page.
@@ -19,7 +20,7 @@ A small Windows overlay for MapleStory (GMS, PC). It provides information on top
 - **Charge Tracker** *(new, little tried so far)*: shows the number in the corner of a skill icon (charges on a quickslot, stacks on a buff) large, in a widget you place and size, and can alert when it reaches a number you choose with a banner, sound or a glow on the icon.
 - **Boss bind warning** *(new, checked in game at 720p; off until you turn it on)*: when you bind a boss, the bind icon under the boss HP bar is read and you get a banner, a sound and/or a screen effect at the times you choose before it ends and when it ends. You box the bind icon once in the calibration while bound.
 - **Screen effects** *(new)*: a flash or animation over the game, such as glowing edges and frames, petals, fireworks, cinema bars, claw slashes, or ones that build up and burst, such as a talisman, a collapsing star or a spell circle. One can layer up to two patterns over a plain glow, each with its own colour, strength, movement and timing, and be saved as a preset that all your characters share. Three ready-made presets are included, and **Manage effects…** on the Skill notifier page picks which effects and glow styles the lists offer. Many of the new looks are little tested in game, and two moving layers use about twice the CPU.
-- **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off or open the app without leaving the game.
+- **Quick menu:** press a key in game (Ctrl + `/` by default) to switch characters, turn things on and off, start or stop a damage log, open the last graph or open the app without leaving the game.
 - **Characters:** keep a different set of watched skills for each character and switch from the window, the tray or the quick menu. Drag characters into the order you want in the window's picker (or Alt + ↑ / ↓); the tray and the quick menu follow it. **Detect character** reads the name from the game and switches to that character: press D in the quick menu, click the ◎ button next to the picker, or set a keybind on the General page (off until you set one). The first time a name is new, a small chooser asks which character it is (or lets you create one, or not be asked again). Windows' built-in text recognition does the reading, only when you ask, unless you turn on **Detect automatically** *(new, off by default)*, on the Home page or under General, which switches by itself when the name in game changes.
 - **Presets:** the skill notifier and summon notifier keep their own presets per character. Switch between them from the quick menu.
 - **Quiet off the game screen:** skill alerts stay quiet on the login screen, character select, the cash shop and in cutscenes, wherever the quickslot bar isn't showing. Nothing alerts for coming back; a skill that came off cooldown while you were away only glows on its cell.
@@ -52,9 +53,10 @@ The app runs without them. MapleStory blocks most keys from apps without adminis
 
 ## Planned and known issues
 
-Known issues in 1.0.0-beta.4:
+Known issues in 1.0.0-beta.5:
 
-- The new settings layout has had little use with a real mouse, so some controls may behave oddly.
+- The damage graph has had little use in real fights: a use or a phase can be missed or counted wrongly. Phases can be renamed, merged and deleted by hand.
+- The settings layout has had little use with a real mouse, so some controls may behave oddly.
 - A skill that is reused and reset again almost at once (for example while holding its key) can be missed.
 - If the settings file can't be read at start, the app looks empty without saying why. The file is kept, and a restart brings everything back.
 
@@ -71,13 +73,13 @@ The app reads cooldown and buff times in every way the game can show them, but o
 
 ## Install
 
-The current download is a **beta, a candidate for the first stable release (1.0.0)**: some features may not work perfectly. The new screen effects and quickslot glows, boss fight detection, the boss bind warning (checked at 720p only), scaling buff icons between resolutions, the Charge Tracker and the new settings layout are the least tested in game so far.
+The current download is a **beta, a candidate for the first stable release (1.0.0)**: some features may not work perfectly. The damage graph, the new screen effects and quickslot glows, boss fight detection, the boss bind warning (checked at 720p only), scaling buff icons between resolutions, the Charge Tracker and the new settings layout are the least tested in game so far.
 
-1. From [MapleOverlay 1.0.0-beta.4](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.4), download `MapleOverlay-1.0.0-beta.4-win-x64.zip`.
+1. From [MapleOverlay 1.0.0-beta.5](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.5), download `MapleOverlay-1.0.0-beta.5-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
-The app tells you about new stable releases when it starts, but not about new betas, so check the [Releases page](https://github.com/Jjychu/maplestory-utility-overlay/releases) for those.
+From this beta on, the app tells you when it starts if a newer release or beta is out; turn **Also Tell Me About New Betas** off under **General** to hear of stable releases only. It never downloads or installs anything by itself. Beta 4 and older only tell of stable releases, so get this one from the [Releases page](https://github.com/Jjychu/maplestory-utility-overlay/releases).
 
 ## First-time setup
 

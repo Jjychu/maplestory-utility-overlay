@@ -23,6 +23,16 @@ internal sealed class UpdatesSettingsView : StackPanel
         CheckOnLaunch.ToolTip = "Only asks GitHub whether a newer release exists. It never downloads or installs anything by itself.";
         Children.Add(CheckOnLaunch);
 
+        IncludeBetas = SettingsUi.Switch(
+            "Also Tell Me About New Betas", settings.Get<UpdateSettings>().IncludeBetas, on =>
+            {
+                var value = settings.Get<UpdateSettings>();
+                value.IncludeBetas = on;
+                settings.Set(value);
+            });
+        IncludeBetas.ToolTip = "Betas come before a stable release, so some features in them may not work as they should.";
+        Children.Add(IncludeBetas);
+
         Children.Add(SettingsUi.Note($"This is version {current}."));
         if (check is null)
         {
@@ -50,6 +60,8 @@ internal sealed class UpdatesSettingsView : StackPanel
     }
 
     internal CheckBox CheckOnLaunch { get; }
+
+    internal CheckBox IncludeBetas { get; }
 
     private static void Save(ISettingsSection settings, bool checkOnLaunch)
     {
