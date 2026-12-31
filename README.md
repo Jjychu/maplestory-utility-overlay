@@ -50,7 +50,7 @@ This is a **beta**, so some features may not work perfectly. The app tells you w
 
 - **Characters:** each keeps its own skills and presets; the app can read the name in game and switch for you.
 - **Quick Menu:** Ctrl + `/` in game to switch characters or presets, turn features on and off, or start a damage log.
-- **Edit Layout:** drag and resize widgets and banners.
+- **Edit Layout:** drag and resize widgets and banners, one or several at a time, with snapping. Combine banners on one spot.
 
 ### Works With Your Setup
 

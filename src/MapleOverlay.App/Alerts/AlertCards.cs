@@ -169,6 +169,7 @@ internal sealed class BannerSettingsCard : AlertCard
         BannerKind.Burst => "Burst / Mini Burst",
         BannerKind.BossBind => "Boss Bind",
         BannerKind.Fight => "Damage Graph",
+        BannerKind.Character => "Character Detection",
         _ => "Skill Notifier",
     };
 
@@ -201,6 +202,13 @@ internal sealed class BannerSettingsCard : AlertCard
         BannerSeconds = Number(AlertSettings.MinBannerSeconds, AlertSettings.MaxBannerSeconds, 0.1, "How long a banner stays.");
         (BannerSeconds.NumberFormat, BannerSeconds.Unit) = ("0.0", " s");
         BannerSeconds.Rested(() => Save(s => SetSeconds(s, BannerSeconds.Value)), () => Loading);
+
+        BannerOpacity = Number(AlertSettings.MinBannerOpacity, AlertSettings.MaxBannerOpacity, 5, "How solid the banner is: lower lets more of the game through.");
+        (BannerOpacity.Unit, BannerOpacity.Label) = ("%", "Opacity");
+        System.Windows.Automation.AutomationProperties.SetName(BannerOpacity, "Opacity");
+        BannerOpacity.Rested(() => Save(s => SetOpacity(s, (int)Math.Round(BannerOpacity.Value))), () => Loading);
+        // The preview follows while the slider moves.
+        _preview.SetBinding(OpacityProperty, new System.Windows.Data.Binding(nameof(NumberBox.Value)) { Source = BannerOpacity, Converter = new Percent() });
 
         CombineBox = Choice(CombineChoices, skill
             ? "What happens when a banner for another skill appears while one is showing."
@@ -247,6 +255,7 @@ internal sealed class BannerSettingsCard : AlertCard
                     s.BannerCombine = defaults.BannerCombine;
                     s.BannerRepeat = defaults.BannerRepeat;
                     s.BannerSeconds = defaults.BannerSeconds;
+                    s.BannerOpacity = defaults.BannerOpacity;
                     s.BannerColor = null;
                     s.BannerStyle = BannerStyle.Classic;
                 }
@@ -257,6 +266,7 @@ internal sealed class BannerSettingsCard : AlertCard
                         source.Placement = null;
                         source.Combine = kind is BannerKind.Burst or BannerKind.BossBind or BannerKind.Fight ? BannerCombine.OnTop : BannerCombine.Stacked;
                         source.Seconds = defaults.BannerSeconds;
+                        source.Opacity = defaults.BannerOpacity;
                         source.Color = null;
                         source.Style = BannerStyle.Classic;
                     });
@@ -314,6 +324,7 @@ internal sealed class BannerSettingsCard : AlertCard
                 new SettingHeading("Placement"),
                 new SettingRow("Position", new StackPanel { Orientation = Orientation.Horizontal, Children = { Placement, Edit } }),
                 new SettingRow("Time", new SliderBox(BannerSeconds)),
+                new SettingRow("Opacity", new SliderBox(BannerOpacity)),
             },
         };
         // The choices' texts are long, so each sits under its name.
@@ -408,12 +419,34 @@ internal sealed class BannerSettingsCard : AlertCard
         OpenToggle.Toggle(ColorButton, popup);
     }
 
-    private static string TestTextFor(BannerKind kind) => kind switch
+    /// <summary>The source this card sets.</summary>
+    internal BannerKind Kind => _kind;
+
+    private TextBlock? _combinedNote;
+
+    /// <summary>
+    /// Shows that this banner is combined with others: with <paramref name="followsOther"/>, its spot is another one's
+    /// and can't be picked here. An empty <paramref name="with"/>: on its own.
+    /// </summary>
+    internal void ShowCombined(string with, bool followsOther)
+    {
+        if (_combinedNote is null)
+        {
+            _combinedNote = SettingsUi.Note("");
+            ((StackPanel)Content).Children.Insert(1, _combinedNote);
+        }
+        _combinedNote.Visibility = with.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _combinedNote.Text = $"Combined with {with}: they share one place and size.";
+        Placement.IsEnabled = !followsOther;
+    }
+
+    internal static string TestTextFor(BannerKind kind) => kind switch
     {
         BannerKind.Summon => "Summon ending in 5s: this is a test alert",
         BannerKind.Burst => "Burst ready: this is a test alert",
         BannerKind.BossBind => "Boss bind ending in 3s: this is a test alert",
         BannerKind.Fight => "Logging this fight: this is a test",
+        BannerKind.Character => "Switched to your character: this is a test",
         _ => "Skill ready: this is a test alert",
     };
 
@@ -462,6 +495,23 @@ internal sealed class BannerSettingsCard : AlertCard
         EditSource(s, source => source.Seconds = value);
     }
 
+    private void SetOpacity(AlertSettings s, int value)
+    {
+        if (_kind == BannerKind.Skill)
+        {
+            s.BannerOpacity = value;
+            return;
+        }
+        EditSource(s, source => source.Opacity = value);
+    }
+
+    private sealed class Percent : System.Windows.Data.IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => (double)value / 100;
+
+        public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+    }
+
     private void SetCombine(AlertSettings s, BannerCombine value)
     {
         if (_kind == BannerKind.Skill)
@@ -478,6 +528,8 @@ internal sealed class BannerSettingsCard : AlertCard
 
 
     internal NumberBox BannerSeconds { get; }
+
+    internal NumberBox BannerOpacity { get; }
 
 
     internal ComboBox CombineBox { get; }
@@ -503,6 +555,7 @@ internal sealed class BannerSettingsCard : AlertCard
     protected override void Load(AlertSettings value)
     {
         Placement.SelectedItem = PlacementOf(value);
+        BannerOpacity.Value = Math.Round(BannerService.OpacityOf(value, _kind) * 100);
         CombineBox.SelectedValue = _kind switch { BannerKind.Skill => value.BannerCombine, _ => SourceOf(value).Combine };
         RepeatBox.SelectedValue = value.BannerRepeat;
         BannerSeconds.Value = _kind switch { BannerKind.Skill => value.BannerSeconds, _ => SourceOf(value).Seconds };

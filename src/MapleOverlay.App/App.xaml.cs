@@ -227,6 +227,13 @@ public partial class App : Application
             recorder.RecordedBuffsChanged += (_, _) => reloadCells();
         }
         _overlay.EditLayoutChanged += (_, _) => OnEditLayoutChanged();
+        _overlay.CombinedChanged += (_, _) => alerts.RefreshCombined();
+        alerts.SeparateRequested = _overlay.Separate;
+        _overlay.ItemSettingsRequested += (_, id) =>
+        {
+            var (page, section) = PageOf(id, _modules.Modules);
+            ShowSettings(page, section);
+        };
         _overlay.ModuleEnabledChanged += (_, _) =>
         {
             reloadCells();
@@ -365,6 +372,22 @@ public partial class App : Application
     private string SkillsTitle => _modules!.Modules.First(m => m.Id == SkillNotifierModule.ModuleId).DisplayName;
 
     private void ShowBarSetup() => ShowSettings(SkillsTitle, ISectionedSettingsView.QuickslotBarSection);
+
+    /// <summary>The settings page of an item on the overlay, and the part of it that is the item's.</summary>
+    internal static (string? Page, string? Section) PageOf(string itemId, IEnumerable<IFeatureModule> modules)
+    {
+        if (itemId == BannerPosition.CharacterLayoutKey)
+        {
+            return (GeneralSettingsView.Title, null); // it has no banner card: character detection is set there
+        }
+        if (itemId == OverlayController.CombinedId || BannerPosition.KindOf(itemId) is not null)
+        {
+            return (AppPages.Banners, itemId);
+        }
+        // A module's only widget has the module's id; one of several has its own after it.
+        var module = modules.FirstOrDefault(m => itemId == m.Id || itemId.StartsWith(m.Id + ".", StringComparison.Ordinal));
+        return (module?.DisplayName, module is not null && itemId.Length > module.Id.Length ? itemId[(module.Id.Length + 1)..] : null);
+    }
 
     /// <summary>Starts edit layout, getting the window out of the way until it is done.</summary>
     private void StartEditLayout()

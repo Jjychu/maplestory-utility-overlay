@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using MapleOverlay.App.Alerts;
+using MapleOverlay.App.Overlay;
+using MapleOverlay.Core;
 
 namespace MapleOverlay.App.Settings;
 
@@ -7,14 +10,14 @@ namespace MapleOverlay.App.Settings;
 /// The "Banners" page under App: one card per banner source (Skill notifier, Summons, Burst and Mini burst, Boss bind, Damage Graph) with its own position, time and how
 /// its banners combine, and their Test and Reset buttons. The sources are listed across the top, with the picked one's card below.
 /// </summary>
-internal sealed class BannersSettingsView : StackPanel
+internal sealed class BannersSettingsView : StackPanel, ISectionedSettingsView
 {
     private readonly ContentControl? _host;
     private readonly StackPanel? _rows;
     private readonly Expander[] _cards;
 
     /// <summary>The sources in the order the page gets their cards (see <c>CreateBannerCards</c>).</summary>
-    private static readonly string[] Sources = ["Skill Notifier", "Summons", "Burst / Mini Burst", "Boss Bind", "Damage Graph"];
+    private static readonly string[] Sources = ["Skill Notifier", "Summons", "Burst / Mini Burst", "Boss Bind", "Damage Graph", "Combined"];
 
     public BannersSettingsView(params Expander[] cards)
     {
@@ -44,6 +47,14 @@ internal sealed class BannersSettingsView : StackPanel
 
     /// <summary>The source whose card shows, by position; -1 without cards.</summary>
     internal int Shown { get; private set; } = -1;
+
+    /// <summary>Opens a banner's card by its key in the overlay layout, or the combined ones' (<see cref="OverlayController.CombinedId"/>).</summary>
+    public void ShowSection(string section) => Show(Array.FindIndex(_cards, card => card switch
+    {
+        BannerSettingsCard source => source.Kind == BannerPosition.KindOf(section),
+        CombinedBannersCard => section == OverlayController.CombinedId,
+        _ => false,
+    }));
 
     internal void Show(int index)
     {

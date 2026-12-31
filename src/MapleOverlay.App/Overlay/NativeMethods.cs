@@ -84,6 +84,12 @@ internal static class NativeMethods
         return GetWindowThreadProcessId(hwnd, out var pid) != 0 ? (int)pid : null;
     }
 
+    /// <summary>True while Alt is held, whichever window has the keyboard. Only looks; no key is taken from the game.</summary>
+    public static bool IsAltDown() => GetAsyncKeyState(0x12) < 0;
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 

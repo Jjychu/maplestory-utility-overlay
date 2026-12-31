@@ -12,7 +12,7 @@ namespace MapleOverlay.Features.Charges;
 /// The Charge Tracker page, laid out as the Summon Notifier's: the tracked skills on the left (a slim column of icons and the selected one's settings on the right. The look of the counts is on
 /// a page of its own behind a button under the title, as Skill Notifier's Defaults is, so a long list can't push it away.
 /// </summary>
-public sealed class ChargeSettingsView : UserControl
+public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
 {
     private const double PreviewSize = 80;
 
@@ -269,6 +269,18 @@ public sealed class ChargeSettingsView : UserControl
         _editor = detail;
         return new StackPanel { Children = { bar, detail } };
     }
+
+    /// <summary>Opens the tracked skill or buff with this id.</summary>
+    public void ShowSection(string section)
+    {
+        if (_module.Skills.FirstOrDefault(s => s.Id == section) is { } skill)
+        {
+            Select(skill);
+        }
+    }
+
+    /// <summary>The one whose settings show, for tests.</summary>
+    internal ChargeSkill? Selected => _selected;
 
     private void Select(ChargeSkill skill)
     {

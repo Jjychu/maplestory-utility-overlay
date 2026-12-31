@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MapleOverlay.Core.Settings;
 
 namespace MapleOverlay.App.Overlay;
@@ -65,6 +66,7 @@ internal sealed class WidgetLayout(ISettingsSection section)
     {
         var data = _section.Get<LayoutData>();
         data.Widgets.Clear();
+        data.Combined = null;
         _section.Set(data);
     }
 
@@ -206,6 +208,46 @@ internal sealed class WidgetLayout(ISettingsSection section)
         _section.Set(data);
     }
 
+    /// <summary>
+    /// The items <paramref name="id"/> is combined with, itself included, or an empty list. The first one's spot and size
+    /// are the group's; the others keep their own saved, for when they are separated.
+    /// </summary>
+    public IReadOnlyList<string> GroupOf(string id) => Groups.FirstOrDefault(g => g.Contains(id)) ?? [];
+
+    /// <summary>Every group of combined items.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> Groups => GroupsIn(_section.Get<LayoutData>());
+
+    /// <summary>Puts items on one spot with one size: those of the first. Groups any of them is in are joined whole.</summary>
+    public void Combine(IReadOnlyList<string> ids)
+    {
+        var data = _section.Get<LayoutData>();
+        var groups = GroupsIn(data);
+        var all = ids.SelectMany(id => groups.FirstOrDefault(g => g.Contains(id)) ?? [id]).Distinct().ToList();
+        if (all.Count < 2)
+        {
+            return;
+        }
+        data.Combined = [.. groups.Where(g => !g.Intersect(all).Any()).Select(g => g.ToList()), all];
+        _section.Set(data);
+    }
+
+    /// <summary>Takes the group <paramref name="id"/> is in apart: each goes back to its own spot and size.</summary>
+    public void Separate(string id)
+    {
+        var data = _section.Get<LayoutData>();
+        var left = GroupsIn(data).Where(g => !g.Contains(id)).Select(g => g.ToList()).ToList();
+        data.Combined = left.Count > 0 ? left : null;
+        _section.Set(data);
+    }
+
+    // A hand-edited file can hold anything: no empty names, no item twice, no group of one.
+    private static List<IReadOnlyList<string>> GroupsIn(LayoutData data)
+    {
+        var seen = new HashSet<string>();
+        return [.. (data.Combined ?? []).Select(g => (IReadOnlyList<string>)[.. (g ?? []).Where(id => !string.IsNullOrEmpty(id) && seen.Add(id))])
+            .Where(g => g.Count > 1)];
+    }
+
     private static bool AdoptBase(LayoutData data, PixelRect client)
     {
         if (client.IsEmpty || data.BaseWidth > 0 && data.BaseHeight > 0)
@@ -272,6 +314,10 @@ internal sealed class WidgetLayout(ISettingsSection section)
         public int BaseWidth { get; set; }
 
         public int BaseHeight { get; set; }
+
+        /// <summary>Banners put on one spot, a list of ids for each group (see <see cref="GroupOf"/>); null for none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<List<string>>? Combined { get; set; }
     }
 
     public sealed class WidgetPosition

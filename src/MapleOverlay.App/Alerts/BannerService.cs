@@ -66,7 +66,7 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// <summary>How long the character detection note stays: it is longer text than a skill banner, and has no setting.</summary>
     internal const double CharacterSeconds = 3;
 
-    private BannerCombine CombineOf(AlertSettings s) => _kind switch
+    private static BannerCombine CombineOf(AlertSettings s, BannerKind kind) => kind switch
     {
         BannerKind.Burst => s.BurstBanner.Combine,
         BannerKind.Summon => s.SummonBanner.Combine,
@@ -76,7 +76,7 @@ internal sealed class BannerService : IBannerService, IDisposable
         _ => s.BannerCombine,
     };
 
-    private double SecondsOf(AlertSettings s) => _kind switch
+    private static double SecondsOf(AlertSettings s, BannerKind kind) => kind switch
     {
         BannerKind.Burst => s.BurstBanner.Seconds,
         BannerKind.Summon => s.SummonBanner.Seconds,
@@ -86,8 +86,42 @@ internal sealed class BannerService : IBannerService, IDisposable
         _ => s.BannerSeconds,
     };
 
+    /// <summary>How solid this banner is, 0-1; the character detection banner has no setting for it.</summary>
+    internal static double OpacityOf(AlertSettings s, BannerKind kind) => kind switch
+    {
+        BannerKind.Burst => s.BurstBanner.Opacity,
+        BannerKind.Summon => s.SummonBanner.Opacity,
+        BannerKind.BossBind => s.BossBindBanner.Opacity,
+        BannerKind.Fight => s.FightBanner.Opacity,
+        BannerKind.Character => AlertSettings.MaxBannerOpacity,
+        _ => s.BannerOpacity,
+    } / 100.0;
+
+    /// <summary>
+    /// A finished banner made see-through as a whole. In a box of its own: the banner's and the outer element's own
+    /// opacity are the fades'.
+    /// </summary>
+    internal static FrameworkElement AtOpacity(FrameworkElement banner, double opacity) =>
+        opacity >= 1 ? banner : new Grid { IsHitTestVisible = false, Children = { new Grid { Opacity = opacity, Children = { banner } } } };
+
     /// <summary>The other banners always replace themselves: one banner each.</summary>
-    private BannerRepeat RepeatOf(AlertSettings s) => _kind == BannerKind.Skill ? s.BannerRepeat : BannerRepeat.Replace;
+    private static BannerRepeat RepeatOf(AlertSettings s, BannerKind kind) => kind == BannerKind.Skill ? s.BannerRepeat : BannerRepeat.Replace;
+
+    /// <summary>
+    /// For banners the player combined: the service whose spot and size they share, which draws them all (each with its
+    /// own colour, time and repeats), and whether there is such a group. Null: this banner is never combined.
+    /// </summary>
+    internal Func<(BannerService Host, bool Combined)>? Group { get; set; }
+
+    private BannerService Host => Group?.Invoke().Host ?? this;
+
+    private bool Combined => Group?.Invoke().Combined ?? false;
+
+    /// <summary>Where the last held banner went, so it can be taken down after the player combined or separated banners.</summary>
+    private BannerService? _heldIn;
+
+    // Sources can share a stack, and their keys are only their own.
+    private static string KeyFor(BannerKind kind, string? key) => $"{kind}|{key}";
 
     /// <param name="focus">Whether the game is focused (null: banners ignore focus).</param>
     /// <param name="kind">Which banner this is: each source reads its own time and combine choice; all but the skill banner replace a repeat (one banner), and the character detection banner has fixed values.</param>
@@ -112,12 +146,15 @@ internal sealed class BannerService : IBannerService, IDisposable
         });
     }
 
+    /// <summary>What is drawn now, for tests; null while nothing shows.</summary>
+    internal Canvas? Drawn => _canvas;
+
     /// <summary>How many banners are live (not counting ones already fading away), for tests.</summary>
     internal int Count => _stack.Count;
 
     /// <summary>For tests: the live banner under <paramref name="key"/>: its repeat count and how many copies show (itself included).</summary>
     internal (int Count, int Copies, bool HasCounter)? Inspect(string? key) =>
-        _stack.Find(key) is { } s ? (s.Count, s.Earlier.Count + 1, s.Counter is not null) : null;
+        Host._stack.Find(KeyFor(_kind, key)) is { } s ? (s.Count, s.Earlier.Count + 1, s.Counter is not null) : null;
 
     public void Dispose() => _focusLoss.Dispose();
 
@@ -144,7 +181,7 @@ internal sealed class BannerService : IBannerService, IDisposable
     }
 
     /// <summary>Shows a banner now (the caller is on the UI thread); <see cref="Show(string, TemplateImageData?, string?)"/> marshals here.</summary>
-    internal void ShowNow(string text, TemplateImageData? icon, string? key) => ShowCore(text, icon, key);
+    internal void ShowNow(string text, TemplateImageData? icon, string? key) => Host.ShowCore(text, icon, key, _kind);
 
     // Live banners are drawn at LiveZ + their place in the stack; banners fading away go below every live one.
     private const int LiveZ = 1000;
@@ -164,7 +201,7 @@ internal sealed class BannerService : IBannerService, IDisposable
             try
             {
                 var perf = PerfProbe.Start();
-                ShowCore(text, icon, key);
+                Host.ShowCore(text, icon, key, _kind);
                 PerfProbe.Stop("banner.show", perf);
             }
             catch (Exception ex)
@@ -183,9 +220,12 @@ internal sealed class BannerService : IBannerService, IDisposable
             try
             {
                 // Not over another program; the next call after the game is back shows it.
-                if (_focus is not { IsGameFocused: false } && _stack.Find(key) is not { Held: true })
+                var host = Host;
+                if (_focus is not { IsGameFocused: false } && host._stack.Find(KeyFor(_kind, key)) is not { Held: true })
                 {
-                    ShowCore(text, icon: null, key, held: true);
+                    DropHeld(key); // still up where it was before banners were combined or separated
+                    host.ShowCore(text, icon: null, key, _kind, held: true);
+                    _heldIn = host;
                 }
             }
             catch (Exception ex)
@@ -199,10 +239,7 @@ internal sealed class BannerService : IBannerService, IDisposable
     {
         try
         {
-            if (_stack.Find(key) is { Held: true } shown)
-            {
-                Expire(shown);
-            }
+            DropHeld(key);
         }
         catch (Exception ex)
         {
@@ -210,7 +247,16 @@ internal sealed class BannerService : IBannerService, IDisposable
         }
     });
 
-    private void ShowCore(string text, TemplateImageData? icon, string? key, bool held = false)
+    private void DropHeld(string key)
+    {
+        if (_heldIn?._stack.Find(KeyFor(_kind, key)) is { Held: true } shown)
+        {
+            _heldIn.Expire(shown);
+        }
+    }
+
+    /// <param name="kind">The banner's source: this one's own, or another combined with it.</param>
+    private void ShowCore(string text, TemplateImageData? icon, string? key, BannerKind kind, bool held = false)
     {
         var current = settings.Get<AlertSettings>();
         var bounds = area();
@@ -219,7 +265,8 @@ internal sealed class BannerService : IBannerService, IDisposable
         var metrics = position.MetricsFor(bounds);
 
         // The same skill again while its banner shows: untagged banners (text-only callers) always replace.
-        var repeat = key is null ? BannerRepeat.Replace : RepeatOf(current);
+        var repeat = key is null ? BannerRepeat.Replace : RepeatOf(current, kind);
+        key = KeyFor(kind, key);
         var previous = _stack.Find(key);
         var count = 1;
         List<Shown> earlier = [];
@@ -243,23 +290,27 @@ internal sealed class BannerService : IBannerService, IDisposable
             }
         }
 
-        var shown = new Shown(BuildBanner(text, icon, metrics, scale, count, out var counter, out var solid, urgent: held, look: BannerLook.Of(current, _kind))) { Counter = counter, Solid = solid, Count = count, Earlier = earlier, Held = held };
+        var banner = BuildBanner(text, icon, metrics, scale, count, out var counter, out var solid, urgent: held, look: BannerLook.Of(current, kind));
+        var shown = new Shown(AtOpacity(banner, OpacityOf(current, kind))) { Kind = kind, Counter = counter, Solid = solid, Count = count, Earlier = earlier, Held = held };
         _canvas!.Children.Add(shown.Element);
         _stack.Put(key, shown);
         if (previous is not null && repeat != BannerRepeat.SidewaysOverlap)
         {
             FadeAwayGroup(previous); // replaced or counted: the old banner fades out where the new one fades in
         }
-        if (CombineOf(current) == BannerCombine.OnTop)
+        // Combined: that choice is about the other sources; one that shows one banner at a time still does.
+        var alone = CombineOf(current, kind) == BannerCombine.OnTop;
+        var clearsAll = Combined ? current.CombinedBanners == BannerCombine.OnTop : alone;
+        if (clearsAll || alone)
         {
-            foreach (var other in _stack.RemoveAllExcept(shown))
+            foreach (var other in _stack.RemoveAll(s => !ReferenceEquals(s, shown) && (clearsAll || s.Kind == kind)))
             {
                 FadeAwayGroup(other);
             }
         }
         if (!held)
         {
-            shown.Timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(SecondsOf(current)) };
+            shown.Timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(SecondsOf(current, kind)) };
             shown.Timer.Tick += (_, _) => Expire(shown);
             shown.Timer.Start();
         }
@@ -392,7 +443,7 @@ internal sealed class BannerService : IBannerService, IDisposable
             element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             sizes[i] = ((int)Math.Ceiling(element.DesiredSize.Width * scale), (int)Math.Ceiling(element.DesiredSize.Height * scale));
         }
-        var places = BannerLayout.Arrange(sizes, anchor, CombineOf(current), metrics.Gap,
+        var places = BannerLayout.Arrange(sizes, anchor, Combined ? current.CombinedBanners : CombineOf(current, _kind), metrics.Gap,
             (int)Math.Round(metrics.Height * BannerLayout.OverlapShare), bounds.Width, bounds.Height);
 
         var step = (int)Math.Round(metrics.Height * BannerLayout.RepeatShare);
@@ -633,6 +684,9 @@ internal sealed class BannerService : IBannerService, IDisposable
     private sealed class Shown(FrameworkElement element)
     {
         public FrameworkElement Element { get; } = element;
+
+        /// <summary>The source it is from; more than one can share a stack.</summary>
+        public BannerKind Kind { get; init; }
 
         public DispatcherTimer? Timer { get; set; }
 

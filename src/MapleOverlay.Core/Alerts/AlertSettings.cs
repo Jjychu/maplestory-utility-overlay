@@ -68,6 +68,15 @@ public sealed class BannerSourceSettings
         set => _combine = Enum.IsDefined(value) ? value : BannerCombine.Stacked;
     }
 
+    private int _opacity = AlertSettings.MaxBannerOpacity;
+
+    /// <summary>How solid the whole banner is, in percent, 20-100.</summary>
+    public int Opacity
+    {
+        get => _opacity;
+        set => _opacity = AlertSettings.ClampBannerOpacity(value);
+    }
+
     /// <summary>The banner's colour as <c>#RRGGBB</c>; null for the usual dark one.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Color { get; set; }
@@ -76,7 +85,7 @@ public sealed class BannerSourceSettings
     [JsonConverter(typeof(LenientBannerStyleConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public BannerStyle Style { get; set; }
 
-    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine, Color = Color, Style = Style };
+    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine, Color = Color, Style = Style, Opacity = Opacity };
 }
 
 /// <summary>Reads a nullable <see cref="BannerPlacement"/> leniently: anything that isn't a known placement loads as null.</summary>
@@ -165,6 +174,31 @@ public sealed class AlertSettings
     {
         get => _burstBannerCombine;
         set => _burstBannerCombine = Enum.IsDefined(value) ? value : BannerCombine.OnTop;
+    }
+
+    /// <summary>The faintest a banner can be, in percent: it is still seen.</summary>
+    public const int MinBannerOpacity = 20;
+    public const int MaxBannerOpacity = 100;
+
+    internal static int ClampBannerOpacity(int value) => Math.Clamp(value, MinBannerOpacity, MaxBannerOpacity);
+
+    private int _bannerOpacity = MaxBannerOpacity;
+
+    /// <summary>The skill banner's opacity, like <see cref="BannerSourceSettings.Opacity"/>.</summary>
+    public int BannerOpacity
+    {
+        get => _bannerOpacity;
+        set => _bannerOpacity = ClampBannerOpacity(value);
+    }
+
+    private BannerCombine _combinedBanners = BannerCombine.Stacked;
+
+    /// <summary>How banners of different sources that the player combined into one spot share it.</summary>
+    [JsonConverter(typeof(LenientBannerCombineConverter))]
+    public BannerCombine CombinedBanners
+    {
+        get => _combinedBanners;
+        set => _combinedBanners = Enum.IsDefined(value) ? value : BannerCombine.Stacked;
     }
 
     private BannerSourceSettings? _summonBanner;

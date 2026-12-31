@@ -73,9 +73,22 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     /// <summary>The skill notifier's banner card (the first of <see cref="CreateBannerCards"/>).</summary>
     public object? CreateBannerSettingsView() => _bannerCard?.Invoke(BannerKind.Skill);
 
-    /// <summary>The Banners page's cards, one per source: Skill notifier, Summons, Burst and Mini burst, Boss bind, Damage Graph.</summary>
-    public IReadOnlyList<System.Windows.Controls.Expander> CreateBannerCards() =>
-        _bannerCard is null ? [] : [.. new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst, BannerKind.BossBind, BannerKind.Fight }.Select(k => (System.Windows.Controls.Expander)_bannerCard(k))];
+    /// <summary>The Banners page's cards, one per source: Skill notifier, Summons, Burst and Mini burst, Boss bind, Damage Graph; then how combined ones share a spot.</summary>
+    public IReadOnlyList<System.Windows.Controls.Expander> CreateBannerCards()
+    {
+        _shownCards = _bannerCard is null ? [] : [.. new[] { BannerKind.Skill, BannerKind.Summon, BannerKind.Burst, BannerKind.BossBind, BannerKind.Fight }.Select(k => (System.Windows.Controls.Expander)_bannerCard(k)), .. _combinedCard is null ? [] : new[] { _combinedCard() }];
+        RefreshCombined();
+        return _shownCards;
+    }
+
+    private Func<CombinedBannersCard>? _combinedCard;
+    private IReadOnlyList<System.Windows.Controls.Expander> _shownCards = [];
+
+    /// <summary>Takes a group of combined banners apart, by one of their layout keys; set by the App.</summary>
+    public Action<string>? SeparateRequested { get; set; }
+
+    /// <summary>Banners were combined or separated: the open page's cards show it.</summary>
+    public void RefreshCombined() => _shownCards.OfType<CombinedBannersCard>().FirstOrDefault()?.ShowGroups();
 
     public object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) =>
         _glowCard?.Invoke(skillDefaults, applyToAll);
@@ -207,6 +220,24 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
         services._bossBindBanner = new BannerService(settings, Area, dispatcher, bossBindPosition, gameFocus, BannerKind.BossBind);
         services._fightBanner = new BannerService(settings, Area, dispatcher, fightPosition, gameFocus, BannerKind.Fight);
         services._summonBanner = new BannerService(settings, Area, dispatcher, summonPosition, gameFocus, BannerKind.Summon);
+        (BannerPosition Position, BannerService Service, BannerKind Kind)[] banners =
+        [
+            (bannerPosition, (BannerService)services.Banner, BannerKind.Skill), (summonPosition, (BannerService)services.SummonBanner, BannerKind.Summon),
+            (burstPosition, (BannerService)services.BurstBanner, BannerKind.Burst), (bossBindPosition, (BannerService)services.BossBindBanner, BannerKind.BossBind),
+            (fightPosition, (BannerService)services.FightBanner, BannerKind.Fight), (characterPosition, (BannerService)services.CharacterBanner, BannerKind.Character),
+        ];
+        foreach (var (position, service, _) in banners)
+        {
+            service.Group = () => layout.GroupOf(position.Key) is { Count: > 1 } group
+                ? (banners.FirstOrDefault(b => b.Position.Key == group[0]).Service ?? service, true)
+                : (service, false);
+        }
+        services._combinedCard = () => new CombinedBannersCard(
+            settings,
+            () => [.. layout.Groups.Select(g => (IReadOnlyList<CombinedBanner>)[.. g.SelectMany(key => banners.Where(b => b.Position.Key == key)).Select(b => new CombinedBanner(b.Position.Key, b.Kind, b.Service))])],
+            () => services.EditLayoutRequested?.Invoke(),
+            key => services.SeparateRequested?.Invoke(key),
+            () => services._shownCards.OfType<BannerSettingsCard>());
         services._glowDefaults = () => GlowTuning.From(settings.Get<AlertSettings>());
         services._defaultGlowStyle = () => settings.Get<AlertSettings>().GlowStyle;
         services._bannerCard = kind => new BannerSettingsCard(
