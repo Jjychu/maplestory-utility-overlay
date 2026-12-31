@@ -69,6 +69,31 @@ public sealed class RecordedBuff
     public string Id { get; set; } = "";
 
     public string Name { get; set; } = "";
+
+    internal static bool HasWord(string name, string word) =>
+        name.Split(' ', '-', '(', ')').Select(w => w.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')).Contains(word, StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>An Oz ring or a pot: a row that is always there, with a buff icon all characters share.</summary>
+/// <param name="Key">It is in the settings: never change it.</param>
+/// <param name="Says">Whether a buff's name says that it is this ring.</param>
+internal sealed record OzRing(string Key, string Name, Func<string, bool> Says)
+{
+    /// <summary>"Restraint" or "RoR", also with a level as in "RoR4".</summary>
+    public static OzRing Restraint { get; } = new("restraint", "Ring of Restraint",
+        name => RecordedBuff.HasWord(name, "ror") || RecordedBuff.HasWord(name, "restraint"));
+
+    /// <summary>Listed with the bursts.</summary>
+    public static IReadOnlyList<OzRing> Rings { get; } = [Restraint];
+
+    /// <summary>Listed first among the buffs.</summary>
+    public static IReadOnlyList<OzRing> Pots { get; } =
+    [
+        new("sayram", "Sayram's Pot", name => name.Contains("sayram", StringComparison.OrdinalIgnoreCase)),
+        new("collector", "Collector's Pot", name => name.Contains("collector", StringComparison.OrdinalIgnoreCase)),
+    ];
+
+    public static IReadOnlyList<OzRing> All { get; } = [.. Rings, .. Pots];
 }
 
 /// <summary>A character's recorded skills and buffs.</summary>
@@ -84,15 +109,24 @@ public sealed class RecordedSkillsSettings
     /// <summary>The ids of what other features have on and the player doesn't want in fights.</summary>
     public HashSet<string> LeftOut { get; set; } = [];
 
+    /// <summary>The <see cref="OzRing.Key"/>s of the rings the character has had: one that was removed isn't given again.</summary>
+    public HashSet<string> HadRings { get; set; } = [];
+
     /// <summary>Whatever else is in the section, kept as it is when this is saved.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Others { get; set; }
 }
 
-/// <summary>Shared by all characters: the number of the next skill or buff, so that an id is never given out twice.</summary>
+/// <summary>
+/// Shared by all characters: the number of the next skill or buff, so that an id is never given out twice, and the icons of
+/// the Oz rings.
+/// </summary>
 public sealed class RecordedSkillsShared
 {
     public int NextNumber { get; set; } = 1;
+
+    /// <summary>For each <see cref="OzRing.Key"/> the id of the icon every character records, once one is known.</summary>
+    public Dictionary<string, string> Rings { get; set; } = [];
 
     /// <summary>Whatever else is in the module's section, kept as it is when this is saved.</summary>
     [JsonExtensionData]

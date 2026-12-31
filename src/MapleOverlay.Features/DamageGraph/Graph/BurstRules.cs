@@ -42,6 +42,17 @@ public sealed record BurstRules
     /// <summary>The usual rules of a player who has or hasn't given the app the bursts' own icons. Without one: the button, for a set time.</summary>
     internal static BurstRules UsualWith(bool burstIcon, bool miniIcon) => new() { Burst = burstIcon ? UsualBurst : new(), MiniBurst = miniIcon ? UsualMini : new() };
 
+    /// <summary>What the app's graphs start from: each burst from its button, for the player's set time.</summary>
+    internal static BurstRules ByButton(double burstSeconds, double miniSeconds) => new()
+    {
+        // The built-in length is left as "the usual", so a rule changed from here doesn't carry it along.
+        Burst = new() { Seconds = burstSeconds == BurstWindows.BurstSeconds ? 0 : burstSeconds },
+        MiniBurst = new() { Seconds = miniSeconds == BurstWindows.MiniBurstSeconds ? 0 : miniSeconds },
+    };
+
+    /// <summary>Whether a burst is told by its button alone and lasts a set time: its buff icon then makes no window.</summary>
+    internal bool IsByButton(BurstKind kind) => Of(kind) is { Start: null, End: null };
+
     private readonly BurstRule _burst = UsualBurst, _mini = UsualMini;
 
     public BurstRule Burst { get => _burst; init => _burst = value ?? UsualBurst; }

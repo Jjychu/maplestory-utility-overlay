@@ -102,6 +102,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         }
         _context = context;
         LoadSkills();
+        context.TemplateImages.Changed += OnIconsChanged;
         if (context.Character is { } character)
         {
             character.Changed += OnCharacterChanged;
@@ -119,13 +120,12 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
             context.Events, context.Clock, new FightSources(() => AllSkills, () => Buffs, () => FeaturesInFights),
             fight => Save(fight with { Character = _characterId }), () => TimeSpan.FromSeconds(ShortestSeconds), Announce, OnFightStarted,
             OnFightEnded, () => RecordBossFights, () => RecordAnalysis,
-            () => { if (BannerWhenSaved) { TellTooShort(); } }, endAfter: () => TimeSpan.FromSeconds(LogEndSeconds));
+            () => { if (BannerWhenSaved) { TellTooShort(); } }, endAfter: () => TimeSpan.FromSeconds(LogEndSeconds),
+            handIgnoresShortest: () => ByHandIgnoresShortest);
         _remindedAt = null;
-        ForgetTransition();
-        _running.Add(context.Events.Subscribe<QuickslotBarHidden>(e => { _barGoneAt ??= e.Timestamp; _awaitsRestart = false; }));
-        _running.Add(context.Events.Subscribe<QuickslotBarShown>(RemindLaterOfAnalysis));
-        _running.Add(context.Events.Subscribe<DetectionPaused>(_ => ForgetTransition()));
-        _running.Add(context.Events.Subscribe<BossHpRead>(SawBossAgain));
+        ForgetReads();
+        _running.Add(context.Events.Subscribe<DetectionPaused>(_ => ForgetReads()));
+        _running.Add(context.Events.Subscribe<BossHpRead>(SawBoss));
         _running.Add(context.Events.Subscribe<BattleAnalysisRead>(SawAnalysis));
         _running.Add(_tickerFactory().Start(() =>
         {
@@ -135,7 +135,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
             {
                 OnFightEnded(); // it waited out a transition that never ended
             }
-            RemindOfAnalysis(recording, context.Clock.Now);
+            RemindOfAnalysis(context.Clock.Now);
             Remind(recording, context.Clock.Now);
             RefreshLabel(); // a run that ended
         }));
@@ -143,6 +143,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
 
     public void Stop()
     {
+        ForgetReads();
         foreach (var item in Enumerable.Reverse(_running))
         {
             item.Dispose();
@@ -161,13 +162,15 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
 
     public object? CreateSettingsView() => new DamageGraphSettingsView(this, _context);
 
-    private void SaveOptions(GraphOptions options)
+    internal void SaveOptions(GraphOptions options)
     {
         if (_context?.Settings is { } section)
         {
             var settings = section.Get<DamageGraphSettings>();
+            var before = settings.Graph?.Stats.ToDictionary(s => s.Key, s => s.Value.Ror);
             settings.Graph = options;
             section.Set(settings);
+            ShareChosenRing(before, options);
         }
     }
 

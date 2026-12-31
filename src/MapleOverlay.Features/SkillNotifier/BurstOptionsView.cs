@@ -10,12 +10,19 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// <summary>
 /// One burst window, kept short: its title and how it is told (the buff icon, or its own button), then for the buff icon
 /// its calibration and whether it lasts while shown or a set time, and the time itself only when one is used.
+/// The calibrated icon shows under the title.
 /// Shared by all of the character's skills.
 /// </summary>
 internal sealed class BurstOptionsView : StackPanel
 {
     private readonly BurstSettings _burst;
-    private readonly string _iconId;
+    private readonly Func<string> _iconId; // each character has its own
+    private readonly ICharacterData? _character;
+    private readonly Image _icon = new()
+    {
+        Width = IconSide, Height = IconSide, Stretch = System.Windows.Media.Stretch.Uniform,
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+    };
     private readonly ITemplateImages? _icons;
     private readonly IAppActions _actions;
     private readonly ComboBox _source = new() { MinWidth = 0, ToolTip = "How the app tells this burst has started" };
@@ -27,14 +34,16 @@ internal sealed class BurstOptionsView : StackPanel
     private readonly Button _calibrate = new() { Padding = new Thickness(8, 2, 8, 3), Margin = new Thickness(0, 0, 6, 0) };
     private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0) };
     private const double NameWidth = 62;
+    private const double IconSide = 40;
     private bool _filling;
     private readonly bool _compact;
 
     public BurstOptionsView(
-        string title, BurstSettings burst, string iconId, ITemplateImages? icons, IAppActions actions, bool compact = false, string? flagPath = null)
+        string title, BurstSettings burst, Func<string> iconId, ITemplateImages? icons, IAppActions actions, bool compact = false, string? flagPath = null,
+        ICharacterData? character = null)
     {
         _compact = compact;
-        (_burst, _iconId, _icons, _actions) = (burst, iconId, icons, actions);
+        (_burst, _iconId, _icons, _actions, _character) = (burst, iconId, icons, actions, character);
         Margin = new Thickness(0, 4, 0, 4);
 
         var head = new DockPanel();
@@ -57,9 +66,9 @@ internal sealed class BurstOptionsView : StackPanel
         head.Children.Add(_source);
         Children.Add(head);
 
-        _calibrate.Click += (_, _) => _actions.Calibrate(_iconId, redraw: HasIcon);
+        _calibrate.Click += (_, _) => _actions.Calibrate(_iconId(), redraw: HasIcon);
         _calibrate.Content = _calibrateText;
-        // Under the name: "Not set" where the name is; the calibrate button and "While shown / Timer" lined up under the box above.
+        // Under the name: the icon, or "Not set" without one; the calibrate button and "While shown / Timer" lined up under the box above.
         _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(NameWidth + 8) });
         _iconRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _iconRow.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -83,6 +92,10 @@ internal sealed class BurstOptionsView : StackPanel
         _state.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn"); // as the other calibration warnings
         _state.ToolTip = "No picture of this buff icon yet, so the app can't tell when this burst starts";
         _iconRow.Children.Add(_state);
+        System.Windows.Automation.AutomationProperties.SetName(_icon, $"{title} icon");
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(_icon, System.Windows.Media.BitmapScalingMode.HighQuality);
+        Grid.SetRowSpan(_icon, 2); // beside the calibrate button and how long it lasts
+        _iconRow.Children.Add(_icon);
         _iconRow.Children.Add(_lasts);
         Children.Add(_iconRow);
 
@@ -92,7 +105,8 @@ internal sealed class BurstOptionsView : StackPanel
         };
         System.Windows.Automation.AutomationProperties.SetName(time, $"{title} lasts");
         time.SetBinding(RangeBase.ValueProperty, new Binding(nameof(BurstSettings.Seconds)) { Source = burst, Mode = BindingMode.TwoWay });
-        _timeRow.Children.Add(time);
+        _timeRow.Margin = new Thickness(NameWidth + 8, 4, 0, 0); // the slider starts level with the boxes above, not with the name
+        _timeRow.Children.Add(new SliderBox(time));
         Children.Add(_timeRow);
 
         if (compact)
@@ -167,13 +181,17 @@ internal sealed class BurstOptionsView : StackPanel
         Children.Add(_timeRow);
     }
 
-    private bool HasIcon => _icons?.Get(_iconId) is not null;
+    private bool HasIcon => _icons?.Get(_iconId()) is not null;
 
     private void Subscribe(bool on)
     {
         if (on)
         {
             _burst.PropertyChanged += OnChanged;
+            if (_character is not null)
+            {
+                _character.Changed += OnChanged;
+            }
             if (_icons is not null)
             {
                 _icons.Changed += OnChanged;
@@ -182,6 +200,10 @@ internal sealed class BurstOptionsView : StackPanel
         else
         {
             _burst.PropertyChanged -= OnChanged;
+            if (_character is not null)
+            {
+                _character.Changed -= OnChanged;
+            }
             if (_icons is not null)
             {
                 _icons.Changed -= OnChanged;
@@ -215,10 +237,16 @@ internal sealed class BurstOptionsView : StackPanel
             }
         }
         _timeRow.Visibility = fromSlot || _burst.Lasts == BurstLength.Timer ? Visibility.Visible : Visibility.Collapsed;
+        var template = _icons?.Get(_iconId());
         if (!_compact)
         {
-            _calibrateText.Text = HasIcon ? "Recalibrate Icon" : "Calibrate Icon";
+            _calibrateText.Text = template is null ? "Calibrate Icon" : "Recalibrate Icon";
         }
-        _state.Text = HasIcon ? "" : "Not set";
+        _state.Text = template is null ? "Not set" : "";
+        _icon.Source = template is null
+            ? null
+            : new SkillIconConverter().Convert(SkillIcon.From(template), typeof(System.Windows.Media.ImageSource), null, System.Globalization.CultureInfo.InvariantCulture)
+                as System.Windows.Media.ImageSource;
+        _icon.Visibility = _icon.Source is null ? Visibility.Collapsed : Visibility.Visible;
     }
 }

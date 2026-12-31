@@ -602,8 +602,8 @@ internal sealed partial class FightGraphView : FrameworkElement
             return;
         }
         var origin = _graph!.Origins.Contains(burst.Time);
-        var name = GraphText.WithOrigin(GraphText.Name(burst.Kind), origin);
-        var labels = GraphText.BurstLabels(burst.Kind, row.Damage, row.Share, origin);
+        var name = GraphText.Short(burst.Kind, origin);
+        var labels = GraphText.BurstLabels(burst.Kind, row.Damage, row.Share, origin, row.HpLost);
         if (_graph.UnseenEnds.Contains(burst.Time))
         {
             labels = [$"{labels[0]}, {GraphText.EndNotSeen}", .. labels];

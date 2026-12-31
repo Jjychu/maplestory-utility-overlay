@@ -269,6 +269,11 @@ public sealed class GraphOptions
     /// <summary>The buff the stats tell each time of, by character id (empty for none). An empty one is the bind.</summary>
     public Dictionary<string, string> StatsBuffs { get => _statsBuffs; set => _statsBuffs = value ?? []; }
 
+    /// <summary>How long a burst and a mini burst last from their button, where a character's own rules don't say otherwise.</summary>
+    public double BurstSeconds { get; set; } = BurstWindows.BurstSeconds;
+
+    public double MiniBurstSeconds { get; set; } = BurstWindows.MiniBurstSeconds;
+
     /// <summary>What counts as a burst, by character id (empty for none); a character without any has the usual.</summary>
     public Dictionary<string, BurstRules> Bursts { get => _bursts; set => _bursts = value ?? []; }
 

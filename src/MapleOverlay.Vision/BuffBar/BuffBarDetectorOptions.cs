@@ -19,6 +19,9 @@ public sealed record BuffBarDetectorOptions
     /// </summary>
     public float StayThreshold { get; init; } = 0.6f;
 
+    /// <summary>The icons, by template id, whose matches are sent as <c>BuffIconPictured</c>. Null pictures none.</summary>
+    public Func<string, bool>? Pictured { get; init; }
+
     /// <summary>Consecutive frames with a match before <c>BuffAppeared</c> is published (stamped with the first one).</summary>
     public int FramesToAppear { get; init; } = 1;
 

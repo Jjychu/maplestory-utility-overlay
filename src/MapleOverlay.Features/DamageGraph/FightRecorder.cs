@@ -40,7 +40,7 @@ namespace MapleOverlay.Features.DamageGraph;
 public sealed class FightRecorder(
     IClock clock, Action<SavedFight> finished, Func<string, bool>? countsUse = null, Func<string, string?>? nameOf = null,
     Func<string, bool>? countsBuff = null, Func<TimeSpan>? shortest = null, Action<FightKind>? started = null, Func<bool>? recordsBosses = null, Func<bool>? recordsAnalysis = null,
-    Action? tooShort = null, TimeSpan? notBefore = null, Func<TimeSpan>? endAfter = null)
+    Action? tooShort = null, TimeSpan? notBefore = null, Func<TimeSpan>? endAfter = null, Func<bool>? handIgnoresShortest = null)
 {
     /// <summary>A boss fight with no reading of either kind for this long is over: the game was closed.</summary>
     public static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(5);
@@ -198,7 +198,7 @@ public sealed class FightRecorder(
         (_stoppedAt, _needsHit) = (_bossOn ? now : null, true);
         if (_byHand)
         {
-            return FinishByHand(now) ? StopResult.Saved : StopResult.NothingRead;
+            return FinishByHand(now);
         }
         if (fight.Kind == FightKind.Run)
         {
@@ -209,21 +209,25 @@ public sealed class FightRecorder(
         return Finish(fight.LastReading is null ? null : fight.LastHp is { } hp && now - hp > JustBefore ? EndOf(fight) : now);
     }
 
-    private bool FinishByHand(TimeSpan end)
+    private StopResult FinishByHand(TimeSpan end)
     {
         var fight = _fight!;
         (_fight, _byHand) = (null, false);
         _spent = true; // the analysis goes on: what is left of it is no run of its own
         if (fight.LastReading is null || end <= fight.Start)
         {
-            return false;
+            return StopResult.NothingRead;
+        }
+        if (handIgnoresShortest?.Invoke() != true && end - fight.Start < (shortest?.Invoke() ?? TimeSpan.Zero))
+        {
+            return TooShort();
         }
         if (fight.LastHp is not null)
         {
             fight.Kind = FightKind.Boss;
         }
         Save(fight, end);
-        return true;
+        return StopResult.Saved;
     }
 
     /// <summary>True while a boss fight is recorded.</summary>

@@ -74,20 +74,30 @@ internal static class GraphText
     public static string Since(BurstWindow burst, double seconds, ReadCurve total) =>
         "Damage since it started: " + (TableRow.DamageIn(total, burst.Time with { To = seconds }) is { } done ? Of(done, Damage) : "not read");
 
-    /// <summary>What can stand over a burst, from the longest to the shortest: with its name, without it, rounded, and without the share.</summary>
-    public static IReadOnlyList<string> BurstLabels(BurstKind? kind, Amount? damage, Amount? share, bool origin = false)
+    /// <summary>A burst's name as short as it stands over the graph: B, M, or O with Origin in it.</summary>
+    public static string Short(BurstKind? kind, bool origin = false)
     {
+        return origin ? "O" : kind switch { BurstKind.Burst => "B", BurstKind.MiniBurst => "M", _ => "B/M" };
+    }
+
+    /// <summary>What can stand over a burst, from the longest to the shortest: with all of it, without the name, rounded, and without the shares.</summary>
+    public static IReadOnlyList<string> BurstLabels(BurstKind? kind, Amount? damage, Amount? share, bool origin = false, Amount? hpLost = null)
+    {
+        var name = Short(kind, origin);
         if (damage is null)
         {
-            return [WithOrigin(Name(kind), origin)];
+            return [name];
         }
-        var part = share is { } s ? string.Create(Inv, $", {s.Value * 100:0}%") : "";
+        // The share is of the damage logged; the boss's HP lost is from everyone, so each says which it is.
+        var part = share is { } s ? string.Create(Inv, $", {s.Value * 100:0}% total") : "";
         var (exact, round) = (Signs(Of(damage, Damage)), Signs(Of(damage, OnScale)));
+        string[] withHp = hpLost is null ? []
+            : [$"{name} {Of(damage, Damage)}{part}, {Signs(Of(hpLost, Percent))} HP", $"{exact}{part}, {Signs(Of(hpLost, Percent))} HP"];
         if (origin) // said however little room there is
         {
-            return [$"{WithOrigin(Name(kind), origin)}  {Of(damage, Damage)}{part}", $"Origin  {exact}{part}", $"Origin  {round}{part}", $"Origin  {round}", "Origin"];
+            return [.. withHp, $"{name} {Of(damage, Damage)}{part}", $"{name} {exact}", $"{name} {round}", name];
         }
-        return [$"{Name(kind)}  {Of(damage, Damage)}{part}", exact + part, round + part, round + " …", round];
+        return [.. withHp, $"{name} {Of(damage, Damage)}{part}", exact + part, round + part, round + " …", round];
 
         static string Signs(string text) => text.Replace("at least ", "≥", StringComparison.Ordinal).Replace("at most ", "≤", StringComparison.Ordinal);
     }

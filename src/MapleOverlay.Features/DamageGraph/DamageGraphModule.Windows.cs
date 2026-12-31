@@ -116,6 +116,30 @@ public sealed partial class DamageGraphModule
 
     private GraphOptions Options => _windows.FirstOrDefault()?.Options ?? _context?.Settings.Get<DamageGraphSettings>().Graph ?? new GraphOptions();
 
+    /// <summary>The burst's set time the graphs start from, in seconds.</summary>
+    public int BurstSeconds
+    {
+        get => (int)Options.BurstSeconds;
+        set => ChangeBursts(o => o.BurstSeconds = value);
+    }
+
+    public int MiniBurstSeconds
+    {
+        get => (int)Options.MiniBurstSeconds;
+        set => ChangeBursts(o => o.MiniBurstSeconds = value);
+    }
+
+    private void ChangeBursts(Action<GraphOptions> change)
+    {
+        var options = Options;
+        change(options);
+        SaveOptions(options);
+        foreach (var window in _windows.ToList())
+        {
+            window.CatchUp();
+        }
+    }
+
     // Something was saved with a fight, or it was deleted: the page's last fight and the open graphs show it too.
     private void OnFightEdited(string name)
     {

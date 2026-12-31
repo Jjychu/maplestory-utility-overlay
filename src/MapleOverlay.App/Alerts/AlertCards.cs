@@ -235,6 +235,7 @@ internal sealed class BannerSettingsCard : AlertCard
                     s.BannerCombine = defaults.BannerCombine;
                     s.BannerRepeat = defaults.BannerRepeat;
                     s.BannerSeconds = defaults.BannerSeconds;
+                    s.BannerColor = null;
                 }
                 else
                 {
@@ -243,17 +244,23 @@ internal sealed class BannerSettingsCard : AlertCard
                         source.Placement = null;
                         source.Combine = kind is BannerKind.Burst or BannerKind.BossBind or BannerKind.Fight ? BannerCombine.OnTop : BannerCombine.Stacked;
                         source.Seconds = defaults.BannerSeconds;
+                        source.Color = null;
                     });
                 }
             }),
             "The choices here go back to their defaults. The spot you dragged the banner to (Custom) and its size stay saved.");
 
-        var preview = BannerService.BuildPreview(BannerMetrics.For(720));
-        preview.HorizontalAlignment = HorizontalAlignment.Center;
-        preview.VerticalAlignment = VerticalAlignment.Center;
+        ColorButton = new Button
+        {
+            Width = 44, Height = 22, Padding = new Thickness(3), Content = _swatch, ToolTip = "Pick the banner's colour.",
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        ColorButton.Click += (_, _) => OpenColor();
+        DefaultColor = SettingsUi.Button("Default", () => ResetTo(s => SetColor(s, null)), "Back to the usual dark banner.");
+        DefaultColor.Margin = new Thickness(6, 0, 0, 0);
         var children = new List<UIElement>
         {
-            PreviewBox(new Viewbox { Child = preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
+            PreviewBox(new Viewbox { Child = _preview, Margin = new Thickness(10), StretchDirection = StretchDirection.DownOnly }),
         };
         children.Add(Columns(skill));
         // Reset at the right, the test buttons before it.
@@ -289,6 +296,7 @@ internal sealed class BannerSettingsCard : AlertCard
                 new SettingHeading("Placement"),
                 new SettingRow("Position", new StackPanel { Orientation = Orientation.Horizontal, Children = { Placement, Edit } }),
                 new SettingRow("Time", new SliderBox(BannerSeconds)),
+                new SettingRow("Colour", new StackPanel { Orientation = Orientation.Horizontal, Children = { ColorButton, DefaultColor } }),
             },
         };
         // The choices' texts are long, so each sits under its name.
@@ -308,6 +316,63 @@ internal sealed class BannerSettingsCard : AlertCard
         columns.Children.Add(where);
         columns.Children.Add(several);
         return columns;
+    }
+
+    private readonly ContentControl _preview = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsTabStop = false };
+
+    private readonly Border _swatch = new() { CornerRadius = new CornerRadius(3) };
+
+    private string? _color;
+
+    internal Button ColorButton { get; }
+
+    internal Button DefaultColor { get; }
+
+    private string? ColorOf(AlertSettings s) => _kind == BannerKind.Skill ? s.BannerColor : SourceOf(s).Color;
+
+    private void SetColor(AlertSettings s, string? value)
+    {
+        if (_kind == BannerKind.Skill)
+        {
+            s.BannerColor = value;
+            return;
+        }
+        EditSource(s, source => source.Color = value);
+    }
+
+    private void ShowColor(string? color)
+    {
+        _color = color;
+        _preview.Content = BannerService.BuildPreview(BannerMetrics.For(720), color: color);
+        _swatch.Background = new SolidColorBrush(AlertColor.TryParse(color, out var c) ? Color.FromRgb(c.R, c.G, c.B) : Color.FromRgb(0x2A, 0x30, 0x38));
+    }
+
+    // The picker under the button; each pick is saved and shown at once.
+    private void OpenColor()
+    {
+        var picker = new ColorPicker();
+        if (AlertColor.TryParse(_color, out var current))
+        {
+            picker.Show(current);
+        }
+        picker.Picked += color =>
+        {
+            Save(s => SetColor(s, color));
+            ShowColor(color);
+        };
+        var box = new Border { Child = picker, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
+        box.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
+        var popup = new System.Windows.Controls.Primitives.Popup
+        {
+            PlacementTarget = ColorButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            StaysOpen = false,
+            AllowsTransparency = true,
+            Child = box,
+        };
+        picker.Done += () => popup.IsOpen = false;
+        OpenToggle.Toggle(ColorButton, popup);
     }
 
     private static string TestTextFor(BannerKind kind) => kind switch
@@ -408,6 +473,7 @@ internal sealed class BannerSettingsCard : AlertCard
         CombineBox.SelectedValue = _kind switch { BannerKind.Skill => value.BannerCombine, _ => SourceOf(value).Combine };
         RepeatBox.SelectedValue = value.BannerRepeat;
         BannerSeconds.Value = _kind switch { BannerKind.Skill => value.BannerSeconds, _ => SourceOf(value).Seconds };
+        ShowColor(ColorOf(value));
     }
 
     protected override void Describe(AlertSettings value) =>

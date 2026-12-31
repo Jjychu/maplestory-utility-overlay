@@ -979,6 +979,22 @@ public class FightRecorderTests
         Assert.False(_recorder.IsByHand);
     }
 
+    [Theory]
+    [InlineData(false, 40, true)]
+    [InlineData(false, 90, false)]
+    [InlineData(true, 90, true)]
+    public void A_log_started_by_hand_is_held_to_the_shortest_fight_unless_told_not_to(bool ignores, int shortest, bool saved)
+    {
+        var recorder = new FightRecorder(_clock, _saved.Add, shortest: () => TimeSpan.FromSeconds(shortest), handIgnoresShortest: () => ignores);
+        recorder.StartByHand(S(0));
+        for (var i = 1; i <= 50; i++)
+        {
+            recorder.On(new BattleAnalysisRead(1000 * i, S(i), S(i)));
+        }
+        Assert.Equal(saved ? StopResult.Saved : StopResult.TooShort, recorder.StopByHand(S(50)));
+        Assert.Equal(saved ? 1 : 0, _saved.Count);
+    }
+
     [Fact]
     public void A_boss_that_comes_while_recording_by_hand_is_part_of_it()
     {

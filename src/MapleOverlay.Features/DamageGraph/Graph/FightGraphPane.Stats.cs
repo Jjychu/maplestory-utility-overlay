@@ -310,9 +310,9 @@ internal sealed partial class FightGraphPane
         return new StatChoices
         {
             Origin = _graph.SkillIds.FirstOrDefault(id => Called(id, "origin")),
-            Ror = buffs.Concat(_graph.SkillIds).FirstOrDefault(id => Called(id, "ror") || Called(id, "restraint")),
+            Ror = buffs.Concat(_graph.SkillIds).FirstOrDefault(id => OzRing.Restraint.Says(_looks.Name(id, fight))),
         };
 
-        bool Called(string id, string word) => _looks.Name(id, fight).Split(' ', '-', '(', ')').Select(w => w.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')).Contains(word, StringComparer.OrdinalIgnoreCase); // also "RoR4"
+        bool Called(string id, string word) => RecordedBuff.HasWord(_looks.Name(id, fight), word);
     }
 }

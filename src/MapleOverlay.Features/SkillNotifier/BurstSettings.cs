@@ -31,7 +31,7 @@ public enum BurstSource
 public sealed class BurstSettings : INotifyPropertyChanged
 {
     public const int MinSeconds = 5;
-    public const int MaxSeconds = 120;
+    public const int MaxSeconds = 60;
     public const int DefaultSeconds = 30;
     public const int DefaultMiniSeconds = 20;
 

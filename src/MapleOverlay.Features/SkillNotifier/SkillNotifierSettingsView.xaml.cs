@@ -998,7 +998,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             BurstSetupList.Children.Add(new BurstOptionsView(
                 mini ? "Mini Burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
-                BurstSettings.IconId(_character, mini), _icons, _actions));
+                () => BurstSettings.IconId(_character, mini), _icons, _actions, character: _character));
         }
         (_showingDefaults, _showingBurst) = (false, true);
         Refresh();

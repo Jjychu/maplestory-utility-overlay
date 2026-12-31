@@ -140,6 +140,17 @@ public interface IBannerService
     /// time; banners with different keys stack. A null key is shared by all untagged banners.
     /// </summary>
     void Show(string text, TemplateImageData? icon, string? key);
+
+    /// <summary>
+    /// Shows a banner in the warning colour that stays until <see cref="Dismiss"/>. Calling it again while it shows does
+    /// nothing; one that something else took away, such as the game losing focus, comes back with the next call.
+    /// </summary>
+    void Hold(string text, string key) => Show(text, icon: null, key);
+
+    /// <summary>Takes away a banner that <see cref="Hold"/> showed.</summary>
+    void Dismiss(string key)
+    {
+    }
 }
 
 /// <summary>Where the screen glow's colour sits.</summary>

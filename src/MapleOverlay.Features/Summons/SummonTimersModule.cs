@@ -550,6 +550,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
             {
                 Settings.NextSummonNumber = shared.NextSummonNumber;
                 Settings.RecentColors = shared.RecentColors;
+                Settings.SharedSummons = shared.Universal;
                 Settings.Presets = own.Presets;
                 Settings.ActivePreset = own.ActivePreset;
                 _preset = Settings.Presets[Settings.ActivePreset];
@@ -592,6 +593,7 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
         {
             NextSummonNumber = Settings.NextSummonNumber,
             RecentColors = Settings.RecentColors,
+            Universal = Settings.SharedSummons,
         });
         character.Settings.Set(new SummonCharacterSettings
         {

@@ -12,6 +12,12 @@ public sealed partial class DamageGraphModule
     internal Task? PictureOfFight => _picture;
 
     /// <summary>Whether a picture of the game is taken when a boss fight starts. Saved at once, as the other choices here.</summary>
+    public bool ByHandIgnoresShortest
+    {
+        get => Choices.ByHandIgnoresShortest;
+        set => Choose(s => s.ByHandIgnoresShortest = value);
+    }
+
     public bool PictureAtStart
     {
         get => Choices.PictureAtStart;
@@ -51,13 +57,6 @@ public sealed partial class DamageGraphModule
     {
         get => Choices.RemindAfterTransition;
         set => Choose(s => s.RemindAfterTransition = value);
-    }
-
-    /// <summary>A quickslot bar gone for at least this many seconds was a transition.</summary>
-    public int TransitionSeconds
-    {
-        get => Math.Clamp(Choices.TransitionSeconds, DamageGraphSettings.MinTransitionSeconds, DamageGraphSettings.MaxTransitionSeconds);
-        set => Choose(s => s.TransitionSeconds = Math.Clamp(value, DamageGraphSettings.MinTransitionSeconds, DamageGraphSettings.MaxTransitionSeconds));
     }
 
     /// <summary>How many seconds Battle Analysis must be missing or standing still, with no boss HP, before a recorded boss fight whose boss is gone ends.</summary>

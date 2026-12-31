@@ -520,6 +520,35 @@ public class FightGraphTests
     }
 
     [Fact]
+    public void A_burst_that_goes_by_its_button_gets_no_window_from_its_icon()
+    {
+        var fight = new SavedFight
+        {
+            Kind = FightKind.Boss, StartedUtc = default, Seconds = 200,
+            Marks =
+            [
+                new(20, FightMarkTypes.BuffAppeared, BurstCooldowns.MiniBurstBuff), new(25, FightMarkTypes.BuffDisappeared, BurstCooldowns.MiniBurstBuff),
+                new(90, FightMarkTypes.SkillUsed, BurstCooldowns.MiniBurstId),
+            ],
+        };
+
+        var graph = new FightGraph(fight, BurstRules.ByButton(30, 15));
+
+        var window = Assert.Single(graph.Bursts);
+        Assert.Equal((BurstKind.MiniBurst, 90.0, 105.0), (window.Kind, window.Time.From, window.Time.To));
+    }
+
+    [Fact]
+    public void A_mini_burst_icon_that_seems_up_for_minutes_does_not_swallow_the_mini_bursts()
+    {
+        var graph = Graph(320, null, null, [.. Buff(BurstCooldowns.MiniBurstBuff, 13, 313), Use(29, Burst), .. Buff(BurstCooldowns.BurstBuff, 29, 50),
+            Use(92, Mini), Use(164, Burst), .. Buff(BurstCooldowns.BurstBuff, 164, 185), Use(221, Mini)]);
+
+        Assert.Equal([29, 92, 164, 221], graph.Bursts.Select(b => b.Time.From));
+        Assert.All(graph.Bursts, b => Assert.InRange(b.Time.Seconds, 1, 40));
+    }
+
+    [Fact]
     public void An_icon_left_from_before_does_not_end_a_burst_and_the_next_burst_does()
     {
         var graph = Graph(200, null, null, [Use(10, "a"), .. Icon("b", 2, 10.4), .. Icon("b", 11, 60), Use(100, "a"), .. Icon("b", 101, 150), Use(130, Burst)]);
@@ -690,11 +719,14 @@ public class FightGraphTests
     public void A_burst_label_loses_the_name_first_then_decimals_then_the_share()
     {
         Assert.Equal(
-            ["Burst  214.8T, 19%", "214.8T, 19%", "215T, 19%", "215T …", "215T"],
+            ["B 214.8T, 19% total", "214.8T, 19% total", "215T, 19% total", "215T …", "215T"],
             GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact)));
-        Assert.Equal("≥50.9T, 5%", GraphText.BurstLabels(BurstKind.MiniBurst, new Amount(50.9e12, Certainty.AtLeast), new Amount(0.05, Certainty.AtLeast))[1]);
-        Assert.Equal(["Mini Burst"], GraphText.BurstLabels(BurstKind.MiniBurst, null, null));
-        Assert.All(GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact), origin: true), l => Assert.Contains("Origin", l, StringComparison.Ordinal));
+        Assert.Equal("≥50.9T, 5% total", GraphText.BurstLabels(BurstKind.MiniBurst, new Amount(50.9e12, Certainty.AtLeast), new Amount(0.05, Certainty.AtLeast))[1]);
+        Assert.Equal(["M"], GraphText.BurstLabels(BurstKind.MiniBurst, null, null));
+        var withHp = GraphText.BurstLabels(BurstKind.MiniBurst, new Amount(9.7e12, Certainty.Exact), new Amount(0.05, Certainty.Exact), hpLost: new Amount(8, Certainty.Exact));
+        Assert.StartsWith("M 9.7T, 5% total, ", withHp[0]);
+        Assert.EndsWith("% HP", withHp[0]);
+        Assert.All(GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact), origin: true), l => Assert.Equal("O", l.Split(' ')[0].Split('\n')[0]));
     }
 
     [Fact]

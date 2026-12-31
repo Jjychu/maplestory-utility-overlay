@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
 using MapleOverlay.Features.Common;
+using MapleOverlay.Features.DamageGraph.Graph;
 
 namespace MapleOverlay.Features.DamageGraph;
 
@@ -52,7 +53,7 @@ internal sealed class RecordedListCard : Border
             {
                 new TextBlock { Text = "What Gets Logged", FontWeight = FontWeights.SemiBold },
                 always,
-                new TextBlock { Text = "Bursts/Ascent", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) },
+                new TextBlock { Text = "Bursts/Ascent/Oz", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) },
                 _bursts,
                 List(Skills, _skills, _addSkill), List(Buffs, _buffs, _addBuff), List(Unused, _unused, null),
             },
@@ -145,7 +146,7 @@ internal sealed class RecordedListCard : Border
         _addSkill.IsEnabled = _module.Skills.Count < DamageGraphModule.MaxSkills;
         _addBuff.IsEnabled = _module.Buffs.Count < DamageGraphModule.MaxBuffs;
         var others = OtherRecording.Find(_module.OtherFeatures, _module.Skills, _module.Buffs, _module.LeftOut);
-        var moved = new HashSet<string>(StringComparer.Ordinal); // shown above, not among the skills
+        var moved = new HashSet<string>(StringComparer.Ordinal); // shown above, not among the skills and buffs
         var taken = new HashSet<QuickslotSlot>(); // Origin's and Ascent's: a skill there drops off the lists
         bool Listed(QuickslotSlot? slot) => slot is not { } s || !taken.Contains(s);
         _bursts.Children.Clear();
@@ -153,9 +154,15 @@ internal sealed class RecordedListCard : Border
         {
             _bursts.Children.Add(BurstRow(id, moved, taken));
         }
+        foreach (var ring in OzRing.Rings)
+        {
+            _bursts.Children.Add(RingRow(ring, moved));
+        }
         Fill(Skills, _skills, [.. _module.Skills.Where(s => !moved.Contains(s.Id) && Listed(s.Slot)).Select(Row), .. others.Where(o => o.IsRecorded && !o.Item.IsBuff && !moved.Contains(o.Item.Id) && Listed(o.Item.Slot)).Select(Row)], "No skills yet.");
-        Fill(Buffs, _buffs, [.. _module.Buffs.Select(Row), .. others.Where(o => o.IsRecorded && o.Item.IsBuff).Select(Row)], "No buffs or summons yet.");
-        Fill(Unused, _unused, [.. others.Where(o => !o.IsRecorded && (o.Item.IsBuff || Listed(o.Item.Slot ?? o.Item.OffSlot))).OrderBy(o => o.Item.IsBuff).Select(Row)], "");
+        var pots = OzRing.Pots.Select(p => RingRow(p, moved)).ToList(); // first, and they take theirs from the lines below
+        Fill(Buffs, _buffs, [.. pots, .. _module.Buffs.Where(b => !moved.Contains(b.Id)).Select(Row), .. others.Where(o => o.IsRecorded && o.Item.IsBuff && !moved.Contains(o.Item.Id)).Select(Row)], "");
+        bool HasOwnRow(WatchedItem item) => item.IsBuff && OzRing.All.Any(r => r.Says(item.Name));
+        Fill(Unused, _unused, [.. others.Where(o => !o.IsRecorded && !HasOwnRow(o.Item) && (o.Item.IsBuff || Listed(o.Item.Slot ?? o.Item.OffSlot))).OrderBy(o => o.Item.IsBuff).Select(Row)], "");
     }
 
     private void Fill(string name, StackPanel panel, IReadOnlyList<Border> rows, string none)
@@ -171,7 +178,7 @@ internal sealed class RecordedListCard : Border
         }
         var (list, count) = _lists[name];
         count.Text = rows.Count.ToString(CultureInfo.CurrentCulture);
-        if (none.Length == 0)
+        if (name == Unused)
         {
             ((Grid)list.Parent).Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -192,6 +199,8 @@ internal sealed class RecordedListCard : Border
         {
             moved.Add(own!.Id);
         }
+        // The bursts have how long they last on their line, beside the buttons.
+        FrameworkElement[] With(params FrameworkElement[] buttons) => isBurst ? [Duration(id), .. buttons] : buttons;
         // A burst set up there is taken from there; an Origin or Ascent picked here counts.
         if ((isBurst || own is null) && _module.FeaturesInFights.FirstOrDefault(f => f.IsOn && f.Items.Any(Is)) is { } feature)
         {
@@ -201,14 +210,15 @@ internal sealed class RecordedListCard : Border
             {
                 taken.Add(theirs);
             }
-            return Line(Picture(PictureOf(item)), title, isBurst ? [From($"From {feature.Name}")] : [From($"From {feature.Name}"), LeaveOut(item, feature.Name)]);
+            return Line(Picture(PictureOf(item)), title, isBurst ? With(From($"From {feature.Name}")) : [From($"From {feature.Name}"), LeaveOut(item, feature.Name)]);
         }
         if (own?.Slot is not { } slot)
         {
             var pick = new Button { Content = "Pick Slot", VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(pick, $"Pick the slot of {name}");
+            pick.ToolTip = isBurst ? "The button that runs the whole sequence" : null;
             pick.Click += async (_, _) => await PickBurst(id, null);
-            return Line(Picture(null), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, Muted(isBurst ? "Not picked: the button that runs the whole sequence" : "Not picked") } }, pick);
+            return Line(Picture(null), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, Muted("Not picked") } }, With(pick));
         }
         if (!isBurst)
         {
@@ -233,7 +243,90 @@ internal sealed class RecordedListCard : Border
             }
             Refresh();
         };
-        return Line(Picture(own.Picture?.ToImage()), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, where } }, change, clear);
+        return Line(Picture(own.Picture?.ToImage()), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, where } }, With(change, clear));
+    }
+
+    // How long a burst lasts on the graph, from its button.
+    private FrameworkElement Duration(string id)
+    {
+        var mini = id == RecordedSkill.MiniBurstId;
+        var label = $"{DamageGraphModule.NameOfBurst(id)} Duration";
+        var box = new NumberBox
+        {
+            Minimum = BurstRule.Shortest, Maximum = BurstRule.Longest, SmallChange = 1, Unit = " s", Label = label,
+            Value = mini ? _module.MiniBurstSeconds : _module.BurstSeconds,
+        };
+        AutomationProperties.SetName(box, label);
+        box.ValueChanged += (_, _) =>
+        {
+            var seconds = (int)Math.Round(box.Value);
+            _ownChange = true;
+            if (mini)
+            {
+                _module.MiniBurstSeconds = seconds;
+            }
+            else
+            {
+                _module.BurstSeconds = seconds;
+            }
+            _ownChange = false;
+        };
+        var text = Muted("Duration");
+        text.Margin = new Thickness(0, 0, 8, 0);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(text, Dock.Left);
+        return new DockPanel
+        {
+            Width = 200, Margin = new Thickness(8, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "How long it lasts on the graph, from its button. A graph's own burst choices come first",
+            Children = { text, new SliderBox(box) },
+        };
+    }
+
+    // Always there, like the bursts. Its icon is one for all characters, so one of them boxes it.
+    private Border RingRow(OzRing ring, HashSet<string> moved)
+    {
+        var title = new TextBlock { Text = ring.Name, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var id = _module.RingBuffId(ring, _module.FeaturesInFights);
+        if (id is not null)
+        {
+            moved.Add(id);
+        }
+        var own = _module.Buffs.FirstOrDefault(b => b.Id == id);
+        if (own is null && _module.FeaturesInFights.Where(f => f.IsOn).SelectMany(f => f.Items.Select(i => (Feature: f.Name, Item: i))).FirstOrDefault(x => x.Item.Id == id) is { Item: { } item } other)
+        {
+            return Line(Picture(PictureOf(item)), title, From($"From {other.Feature}"), LeaveOut(item, other.Feature));
+        }
+        var iconId = own?.Id ?? _module.SharedRing(ring);
+        var boxed = iconId is null ? null : _context?.TemplateImages.Get(iconId);
+        var note = Muted(own is null ? "Not logged" : boxed is null ? "Its icon isn't boxed yet, so it isn't logged" : "Universal");
+        if (own is not null && boxed is null)
+        {
+            note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
+        }
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, note } };
+        var box = new Button { Content = boxed is null ? "Box Icon" : own is null ? "Log It" : "Box Again", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(box, $"{box.Content}: {ring.Name}");
+        box.Click += (_, _) =>
+        {
+            if ((own ?? _module.AddRing(ring)) is { } buff && (own is not null || boxed is null))
+            {
+                _context?.Actions.Calibrate(buff.Id, redraw: boxed is not null);
+            }
+            Refresh();
+        };
+        if (own is null)
+        {
+            box.IsEnabled = _addBuff.IsEnabled;
+            return Line(Picture(boxed), text, box);
+        }
+        var clear = new Button { Content = "Clear", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        AutomationProperties.SetName(clear, $"Clear {ring.Name}");
+        clear.Click += (_, _) =>
+        {
+            _module.RemoveBuff(own);
+            Refresh();
+        };
+        return Line(Picture(boxed), text, box, clear);
     }
 
     private async Task PickBurst(string id, QuickslotSlot? now, RecordedSkill? skill = null)

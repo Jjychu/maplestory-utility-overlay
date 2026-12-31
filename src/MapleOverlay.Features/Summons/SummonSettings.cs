@@ -67,6 +67,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
     private string _id = "";
     private string _name = "";
     private bool _enabled;
+    private bool _universal;
     private int _warnSeconds = DefaultWarnSeconds;
     private bool _showBanner = true;
     private bool _playSound = true;
@@ -134,6 +135,13 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
                 Set(ref _name, trimmed[..Math.Min(trimmed.Length, MaxNameLength)]);
             }
         }
+    }
+
+    /// <summary>One the player added that every character has, with the same settings (its slot stays each character's own).</summary>
+    public bool Universal
+    {
+        get => _universal;
+        set => Set(ref _universal, value);
     }
 
     /// <summary>Off until the player turns it on: an enabled summon needs its icon calibrated.</summary>
@@ -760,7 +768,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
 
     /// <summary>A summon the player added, which they can rename and remove.</summary>
     [JsonIgnore]
-    public bool IsClassSummon => Id != SummonSettings.JanusId && Id != SummonSettings.ErdaShowerId;
+    public bool IsClassSummon => !SummonSettings.BuiltInNames.Any(b => b.Id == Id);
 
     /// <summary>Shown under the name; set by the module.</summary>
     [JsonIgnore]
@@ -802,6 +810,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
     internal void Restore(Summon from)
     {
         Name = from.Name;
+        Universal = from.Universal;
         Enabled = from.Enabled;
         WarnSeconds = from.WarnSeconds;
         ShowBanner = from.ShowBanner;
@@ -860,6 +869,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
     {
         Id = Id,
         _name = Name,
+        _universal = Universal,
         Enabled = Enabled,
         WarnSeconds = WarnSeconds,
         ShowBanner = ShowBanner,
@@ -953,7 +963,7 @@ public sealed class SummonPreset
 }
 
 /// <summary>
-/// The active character's summons (Janus and Erda Shower first, then the class summons they added) and what all
+/// The active character's summons (the built-in rows first, then the class summons they added) and what all
 /// characters share. A change to any summon raises <c>PropertyChanged(nameof(Summons))</c>.
 /// </summary>
 public sealed class SummonSettings : IRecentColors
@@ -961,6 +971,13 @@ public sealed class SummonSettings : IRecentColors
     public const string IconPrefix = "summon-";
     public const string JanusId = IconPrefix + "janus";
     public const string ErdaShowerId = IconPrefix + "erda-shower";
+    public const string RestraintRingId = IconPrefix + "ring-restraint";
+
+    /// <summary>The rows every preset has, in order. Off until the player switches one on, so none has to be set up.</summary>
+    internal static readonly (string Id, string Name)[] BuiltInNames =
+    [
+        (JanusId, "Janus"), (ErdaShowerId, "Erda Shower"), (RestraintRingId, "Ring of Restraint"),
+    ];
     public const int MaxClassSummons = 10;
     public const int MaxRecentColors = 3;
 
@@ -1027,6 +1044,7 @@ public sealed class SummonSettings : IRecentColors
     {
         _presets = Copy(then.Presets);
         _activePreset = then.Active;
+        SharedSummons = [.. then.Summons.Where(x => x.Universal)];
         Replace(then.Summons);
     }
 
@@ -1085,7 +1103,7 @@ public sealed class SummonSettings : IRecentColors
         return true;
     }
 
-    /// <summary>Back to Janus and Erda Shower, switched off, with no class summons; other presets keep theirs.</summary>
+    /// <summary>Back to the built-in rows, switched off, with no class summons; other presets keep theirs.</summary>
     public void ClearPreset() => Replace([]);
 
     /// <summary>Removes the chosen preset and chooses the one before it. False for the last one.</summary>
@@ -1162,15 +1180,80 @@ public sealed class SummonSettings : IRecentColors
         return summon;
     }
 
-    /// <summary>Janus and Erda Shower stay.</summary>
-    public bool RemoveSummon(Summon summon) => summon is { IsClassSummon: true } && Summons.Remove(summon);
+    /// <summary>The built-in rows stay.</summary>
+    public bool RemoveSummon(Summon summon)
+    {
+        if (summon is not { IsClassSummon: true } || !Summons.Contains(summon))
+        {
+            return false;
+        }
+        _shared.RemoveAll(s => s.Id == summon.Id); // deleted for every character
+        return Summons.Remove(summon);
+    }
 
-    /// <summary>Puts <paramref name="saved"/> in place, with Janus and Erda Shower first whether saved or not.</summary>
+    private readonly List<Summon> _shared = [];
+
+    /// <summary>The summons every character has. Kept beside what all characters share; set only when loading, before the presets.</summary>
+    [JsonIgnore]
+    public List<Summon> SharedSummons
+    {
+        get => [.. _shared.Select(s => s.Copy())];
+        set
+        {
+            _shared.Clear();
+            _shared.AddRange((value ?? []).Where(s => s is { Id: not null, IsClassSummon: true }).Select(s => s.Copy()));
+        }
+    }
+
+    // What a character's saved list shows: the universal ones as they are for everyone, with this character's slot. One that
+    // says it is universal and no longer is was deleted or taken off elsewhere.
+    private List<Summon> WithShared(List<Summon> list) =>
+    [
+        .. list.Where(s => !s.IsClassSummon),
+        .. list.Where(s => s.IsClassSummon && (!s.Universal || _shared.Exists(u => u.Id == s.Id))).Select(own =>
+        {
+            if (_shared.Find(u => u.Id == own.Id) is not { } shared)
+            {
+                return own;
+            }
+            var merged = shared.Copy();
+            merged.Slot = own.Slot;
+            return merged;
+        }),
+        .. _shared.Where(u => !list.Exists(s => s.Id == u.Id)).Select(u => u.Copy()),
+    ];
+
+    private void Share(Summon summon)
+    {
+        if (!summon.IsClassSummon)
+        {
+            return;
+        }
+        var at = _shared.FindIndex(s => s.Id == summon.Id);
+        if (!summon.Universal)
+        {
+            if (at >= 0)
+            {
+                _shared.RemoveAt(at);
+            }
+        }
+        else if (at >= 0)
+        {
+            _shared[at] = summon.Copy();
+        }
+        else
+        {
+            _shared.Add(summon.Copy());
+        }
+    }
+
+    /// <summary>Puts <paramref name="saved"/> in place, with the built-in rows first whether saved or not.</summary>
     public void Replace(IEnumerable<Summon> saved)
     {
         var list = saved.Where(s => s is { Id: not null } && s.Id.StartsWith(IconPrefix, StringComparison.Ordinal))
             .DistinctBy(s => s.Id)
             .ToList();
+        list = WithShared(list);
         _replacing = true;
         try
         {
@@ -1179,8 +1262,10 @@ public sealed class SummonSettings : IRecentColors
                 summon.PropertyChanged -= OnSummonChanged;
             }
             Summons.Clear();
-            Summons.Add(BuiltIn(list, JanusId, "Janus"));
-            Summons.Add(BuiltIn(list, ErdaShowerId, "Erda Shower"));
+            foreach (var (id, name) in BuiltInNames)
+            {
+                Summons.Add(BuiltIn(list, id, name));
+            }
             foreach (var summon in list.Where(s => s.IsClassSummon).Take(MaxClassSummons))
             {
                 Summons.Add(summon.Copy());
@@ -1223,6 +1308,10 @@ public sealed class SummonSettings : IRecentColors
 
     private void OnSummonChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (!_replacing && sender is Summon changed)
+        {
+            Share(changed);
+        }
         if (!_replacing && !Summon.IsShownOnly(e.PropertyName))
         {
             Raise(nameof(Summons));
@@ -1238,6 +1327,8 @@ public sealed class SummonSharedSettings
     public int NextSummonNumber { get; set; } = 1;
 
     public List<string> RecentColors { get; set; } = [];
+
+    public List<Summon> Universal { get; set; } = [];
 }
 
 /// <summary>One character's summons: the chosen preset's, and the other presets.</summary>

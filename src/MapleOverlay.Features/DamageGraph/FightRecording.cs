@@ -31,12 +31,12 @@ public sealed class FightRecording
     public FightRecording(
         IEventSubscriber events, IClock clock, FightSources sources, Action<SavedFight> finished, Func<TimeSpan> shortest,
         Action<FightKind>? recording = null, Action<bool>? started = null, Action? ended = null, Func<bool>? recordsBosses = null, Func<bool>? recordsAnalysis = null,
-        Action? tooShort = null, TimeSpan? notBefore = null, Func<TimeSpan>? endAfter = null)
+        Action? tooShort = null, TimeSpan? notBefore = null, Func<TimeSpan>? endAfter = null, Func<bool>? handIgnoresShortest = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(sources);
         var uses = new UseSources(sources.Skills, sources.Others, sources.Buffs);
-        var recorder = _recorder = new FightRecorder(clock, finished, uses.Counts, uses.NameOf, uses.CountsBuff, shortest, recording, recordsBosses, recordsAnalysis, tooShort, notBefore, endAfter);
+        var recorder = _recorder = new FightRecorder(clock, finished, uses.Counts, uses.NameOf, uses.CountsBuff, shortest, recording, recordsBosses, recordsAnalysis, tooShort, notBefore, endAfter, handIgnoresShortest);
         On<BossFightStarted>(evt =>
         {
             var already = recorder.IsInBossFight;
