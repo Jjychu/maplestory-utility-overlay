@@ -226,6 +226,18 @@ internal sealed class BannerSettingsCard : AlertCard
             + "Sideways overlap and Counter are experimental: very quick skill resets can't be detected.");
         RepeatBox.SelectionChanged += (_, _) => Save(s => s.BannerRepeat = RepeatBox.SelectedValue is BannerRepeat r ? r : s.BannerRepeat);
 
+        StyleBox = Choice(BannerLooks.Choices, "How the banner looks. The colour works with every style.");
+        StyleBox.Width = 140;
+        StyleBox.HorizontalAlignment = HorizontalAlignment.Left;
+        StyleBox.SelectionChanged += (_, _) =>
+        {
+            if (StyleBox.SelectedValue is BannerStyle style && !Loading)
+            {
+                Save(s => SetStyle(s, style));
+                ShowLook(LookOf(Current));
+            }
+        };
+
         var defaults = new AlertSettings();
         TestSeveral = SettingsUi.Button("Test 3 Skill Banners", () => ShowSeveral(banner, sameSkill: false), "Shows three test banners to see how they combine.");
         TestRepeat = SettingsUi.Button("Test Skill Repeat", () => ShowSeveral(banner, sameSkill: true), "Shows the same test skill three times, to see how a repeat shows.");
@@ -245,6 +257,7 @@ internal sealed class BannerSettingsCard : AlertCard
                     s.BannerSeconds = defaults.BannerSeconds;
                     s.BannerOpacity = defaults.BannerOpacity;
                     s.BannerColor = null;
+                    s.BannerStyle = BannerStyle.Classic;
                 }
                 else
                 {
@@ -255,6 +268,7 @@ internal sealed class BannerSettingsCard : AlertCard
                         source.Seconds = defaults.BannerSeconds;
                         source.Opacity = defaults.BannerOpacity;
                         source.Color = null;
+                        source.Style = BannerStyle.Classic;
                     });
                 }
             }),
@@ -266,7 +280,7 @@ internal sealed class BannerSettingsCard : AlertCard
             HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
         };
         ColorButton.Click += (_, _) => OpenColor();
-        DefaultColor = SettingsUi.Button("Default", () => ResetTo(s => SetColor(s, null)), "Back to the usual dark banner.");
+        DefaultColor = SettingsUi.Button("Default", () => ResetTo(s => SetColor(s, null)), "Back to the style's own colour.");
         DefaultColor.Margin = new Thickness(6, 0, 0, 0);
         var children = new List<UIElement>
         {
@@ -290,11 +304,12 @@ internal sealed class BannerSettingsCard : AlertCard
         Reload();
     }
 
-    /// <summary>Where and how long on the left, what several banners do on the right.</summary>
+    /// <summary>The look, where and how long on the left, what several banners do on the right.</summary>
     private Grid Columns(bool skill)
     {
         BannerSeconds.Label = "Time";
         System.Windows.Automation.AutomationProperties.SetName(BannerSeconds, "Time");
+        System.Windows.Automation.AutomationProperties.SetName(StyleBox, "Style");
         System.Windows.Automation.AutomationProperties.SetName(Placement, "Position");
         System.Windows.Automation.AutomationProperties.SetName(CombineBox, "Several Banners");
         System.Windows.Automation.AutomationProperties.SetName(RepeatBox, "Same Skill Again");
@@ -303,11 +318,13 @@ internal sealed class BannerSettingsCard : AlertCard
         {
             Children =
             {
+                new SettingHeading("Look"),
+                new SettingRow("Style", StyleBox),
+                new SettingRow("Colour", new StackPanel { Orientation = Orientation.Horizontal, Children = { ColorButton, DefaultColor } }),
                 new SettingHeading("Placement"),
                 new SettingRow("Position", new StackPanel { Orientation = Orientation.Horizontal, Children = { Placement, Edit } }),
                 new SettingRow("Time", new SliderBox(BannerSeconds)),
                 new SettingRow("Opacity", new SliderBox(BannerOpacity)),
-                new SettingRow("Colour", new StackPanel { Orientation = Orientation.Horizontal, Children = { ColorButton, DefaultColor } }),
             },
         };
         // The choices' texts are long, so each sits under its name.
@@ -331,15 +348,27 @@ internal sealed class BannerSettingsCard : AlertCard
 
     private readonly ContentControl _preview = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsTabStop = false };
 
-    private readonly Border _swatch = new() { CornerRadius = new CornerRadius(3) };
+    private readonly Border _swatch = new() { Width = 34, Height = 14, CornerRadius = new CornerRadius(3) };
 
-    private string? _color;
+    private BannerLook _look;
+
+    internal ComboBox StyleBox { get; }
 
     internal Button ColorButton { get; }
 
     internal Button DefaultColor { get; }
 
-    private string? ColorOf(AlertSettings s) => _kind == BannerKind.Skill ? s.BannerColor : SourceOf(s).Color;
+    private BannerLook LookOf(AlertSettings s) => BannerLook.Of(s, _kind);
+
+    private void SetStyle(AlertSettings s, BannerStyle value)
+    {
+        if (_kind == BannerKind.Skill)
+        {
+            s.BannerStyle = value;
+            return;
+        }
+        EditSource(s, source => source.Style = value);
+    }
 
     private void SetColor(AlertSettings s, string? value)
     {
@@ -351,25 +380,29 @@ internal sealed class BannerSettingsCard : AlertCard
         EditSource(s, source => source.Color = value);
     }
 
-    private void ShowColor(string? color)
+    private void ShowLook(BannerLook look)
     {
-        _color = color;
-        _preview.Content = BannerService.BuildPreview(BannerMetrics.For(720), color: color);
-        _swatch.Background = new SolidColorBrush(AlertColor.TryParse(color, out var c) ? Color.FromRgb(c.R, c.G, c.B) : Color.FromRgb(0x2A, 0x30, 0x38));
+        _look = look;
+        var metrics = BannerMetrics.For(720);
+        // The other styles at the size they show in the game; the classic one is the same either way.
+        _preview.Content = look.Style == BannerStyle.Classic
+            ? BannerService.BuildPreview(metrics, look: look)
+            : BannerService.BuildBanner("Available", BannerEditItem.PlaceholderIcon(), metrics, 1, 1, out _, out _, look: look);
+        _swatch.Background = new SolidColorBrush(AlertColor.TryParse(look.Color, out var c) ? Color.FromRgb(c.R, c.G, c.B) : BannerLooks.DefaultColor(look.Style));
     }
 
     // The picker under the button; each pick is saved and shown at once.
     private void OpenColor()
     {
         var picker = new ColorPicker();
-        if (AlertColor.TryParse(_color, out var current))
+        if (AlertColor.TryParse(_look.Color, out var current))
         {
             picker.Show(current);
         }
         picker.Picked += color =>
         {
             Save(s => SetColor(s, color));
-            ShowColor(color);
+            ShowLook(LookOf(Current));
         };
         var box = new Border { Child = picker, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
         box.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
@@ -526,7 +559,8 @@ internal sealed class BannerSettingsCard : AlertCard
         CombineBox.SelectedValue = _kind switch { BannerKind.Skill => value.BannerCombine, _ => SourceOf(value).Combine };
         RepeatBox.SelectedValue = value.BannerRepeat;
         BannerSeconds.Value = _kind switch { BannerKind.Skill => value.BannerSeconds, _ => SourceOf(value).Seconds };
-        ShowColor(ColorOf(value));
+        StyleBox.SelectedValue = LookOf(value).Style;
+        ShowLook(LookOf(value));
     }
 
     protected override void Describe(AlertSettings value) =>

@@ -15,7 +15,7 @@ using MapleOverlay.Features.Common;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>
-/// Shows banners styled like the game's own notifier: a wide dark semi-transparent rounded panel with a thin lighter
+/// Shows banners in the style picked for their source (<see cref="BannerStyle"/>). The usual one is like the game's own notifier: a wide dark semi-transparent rounded panel with a thin lighter
 /// border, an optional icon in a small rounded frame on the left and large bold white text centred in the rest.
 /// Banners are drawn in one click-through, never-activated window covering <c>area</c> (the game's client area), at
 /// the banner's spot (<see cref="BannerPosition"/>: a preset placement or where the player dragged it), sized from
@@ -84,17 +84,6 @@ internal sealed class BannerService : IBannerService, IDisposable
         BannerKind.Fight => s.FightBanner.Seconds,
         BannerKind.Character => CharacterSeconds,
         _ => s.BannerSeconds,
-    };
-
-    /// <summary>The player's colour for this banner; null for the usual.</summary>
-    private static string? ColorOf(AlertSettings s, BannerKind kind) => kind switch
-    {
-        BannerKind.Burst => s.BurstBanner.Color,
-        BannerKind.Summon => s.SummonBanner.Color,
-        BannerKind.BossBind => s.BossBindBanner.Color,
-        BannerKind.Fight => s.FightBanner.Color,
-        BannerKind.Character => null,
-        _ => s.BannerColor,
     };
 
     /// <summary>How solid this banner is, 0-1; the character detection banner has no setting for it.</summary>
@@ -301,8 +290,8 @@ internal sealed class BannerService : IBannerService, IDisposable
             }
         }
 
-        var banner = BuildBanner(text, icon, metrics, scale, count, out var counter, urgent: held, color: ColorOf(current, kind));
-        var shown = new Shown(AtOpacity(banner, OpacityOf(current, kind))) { Kind = kind, Counter = counter, Count = count, Earlier = earlier, Held = held };
+        var banner = BuildBanner(text, icon, metrics, scale, count, out var counter, out var solid, urgent: held, look: BannerLook.Of(current, kind));
+        var shown = new Shown(AtOpacity(banner, OpacityOf(current, kind))) { Kind = kind, Counter = counter, Solid = solid, Count = count, Earlier = earlier, Held = held };
         _canvas!.Children.Add(shown.Element);
         _stack.Put(key, shown);
         if (previous is not null && repeat != BannerRepeat.SidewaysOverlap)
@@ -475,7 +464,9 @@ internal sealed class BannerService : IBannerService, IDisposable
                 counter.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 var cw = (int)Math.Ceiling(counter.DesiredSize.Width * scale);
                 var x = xs[copies - 1];
-                Canvas.SetLeft(counter, (BannerLayout.CounterX(x, w, cw, metrics.Gap, bounds.Width) - x) / scale);
+                // Beside the part that isn't faded out.
+                var (left, right) = ((int)Math.Round(shown.Solid.Left * scale), (int)Math.Round(shown.Solid.Right * scale));
+                Canvas.SetLeft(counter, (BannerLayout.CounterX(x + left, w - left - right, cw, metrics.Gap, bounds.Width) - x) / scale);
             }
         }
     }
@@ -485,14 +476,18 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// a "2x"/"3x" counter in a matching small panel beside it (placed by <see cref="Relayout"/>, outside the banner's
     /// own size so the layout isn't changed). Fading the returned element fades both.
     /// </summary>
-    internal static FrameworkElement BuildBanner(string text, TemplateImageData? icon, BannerMetrics metrics, double scale, int count, out FrameworkElement? counter, bool urgent = false, string? color = null)
+    internal static FrameworkElement BuildBanner(string text, TemplateImageData? icon, BannerMetrics metrics, double scale, int count, out FrameworkElement? counter, out BannerSolidPart solid, bool urgent = false, BannerLook look = default)
     {
+        solid = default;
         var root = new Grid { IsHitTestVisible = false };
-        root.Children.Add(BuildContent(text, icon, metrics, scale, urgent: urgent, color: color));
+        root.Children.Add(look.Style == BannerStyle.Classic
+            ? BuildContent(text, icon, metrics, scale, urgent: urgent, color: look.Color)
+            : BannerLooks.Build(text, ToImage(icon), metrics, scale, look, urgent, compact: false, out solid));
         counter = null;
         if (count >= 2)
         {
-            counter = BuildCounter(count, metrics, scale);
+            counter = look.Style == BannerStyle.Classic ? BuildCounter(count, metrics, scale) : BannerLooks.BuildCounter(count, metrics, scale, look, urgent);
+            Canvas.SetTop(counter, solid.Top); // level with the band
             var layer = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
             layer.Children.Add(counter);
             root.Children.Add(layer);
@@ -565,9 +560,13 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// The placeholder banner shown in edit-layout mode: "Available" with a blank icon frame, exactly
     /// <see cref="BannerMetrics.MinWidth"/> wide (the reference size <see cref="BannerLayout.Anchor"/> places).
     /// </summary>
-    internal static FrameworkElement BuildPreview(BannerMetrics metrics, double scale = 1, string text = "Available", string? color = null)
+    internal static FrameworkElement BuildPreview(BannerMetrics metrics, double scale = 1, string text = "Available", BannerLook look = default)
     {
-        var preview = BuildContent(text, BannerEditItem.PlaceholderIcon(), metrics, scale, shrinkText: true, color: color);
+        if (look.Style != BannerStyle.Classic)
+        {
+            return BannerLooks.Build(text, ToImage(BannerEditItem.PlaceholderIcon()), metrics, scale, look, urgent: false, compact: true, out _);
+        }
+        var preview = BuildContent(text, BannerEditItem.PlaceholderIcon(), metrics, scale, shrinkText: true, color: look.Color);
         preview.BeginAnimation(UIElement.OpacityProperty, null);
         preview.Opacity = 1;
         preview.Width = metrics.MinWidth / scale;
@@ -576,7 +575,7 @@ internal sealed class BannerService : IBannerService, IDisposable
     }
 
     /// <summary>
-    /// One banner's look, sized from <paramref name="metrics"/> (physical pixels) for a window <paramref name="scale"/>
+    /// One banner's look in the classic style (the others are <see cref="BannerLooks"/>'), sized from <paramref name="metrics"/> (physical pixels) for a window <paramref name="scale"/>
     /// pixels per unit. Plain WPF shapes; the icon is the player's own calibrated template, never shipped art.
     /// </summary>
     /// <param name="shrinkText">Keep the text on one line, made smaller if need be: for a box of fixed size.</param>
@@ -704,6 +703,9 @@ internal sealed class BannerService : IBannerService, IDisposable
 
         /// <summary>The "Nx" counter beside the banner, if any.</summary>
         public FrameworkElement? Counter { get; init; }
+
+        /// <summary>The part of the banner the counter goes beside.</summary>
+        public BannerSolidPart Solid { get; init; }
 
         /// <summary>Earlier copies of this skill's banner still showing beneath it (sideways mode), oldest first.</summary>
         public List<Shown> Earlier { get; set; } = [];

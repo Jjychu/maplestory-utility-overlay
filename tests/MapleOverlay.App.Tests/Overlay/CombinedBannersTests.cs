@@ -288,6 +288,28 @@ public class CombinedBannersTests
     });
 
     [Fact]
+    public void Combined_banners_keep_their_own_sources_style() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        var settings = new AlertSettings();
+        settings.SplitBannerSources();
+        settings.SummonBanner.Style = BannerStyle.Ribbon;
+        settings.SummonBanner.Opacity = 60;
+        stage.Settings.Set(settings);
+        stage.Layout.Combine([Skill, Summon]);
+        var skill = (BannerService)stage.Alerts.Banner;
+
+        skill.ShowNow("Available", null, "a");
+        ((BannerService)stage.Alerts.SummonBanner).ShowNow("Summon ending in 5s", null, "b");
+
+        // Every style but the usual one draws a backdrop.
+        static bool Styled(DependencyObject at) => at.GetType().Name == "Backdrop" || LogicalTreeHelper.GetChildren(at).OfType<DependencyObject>().Any(Styled);
+        Assert.Equal([false, true], skill.Drawn!.Children.OfType<FrameworkElement>().Select(Styled));
+        EditLayoutScene.SaveOverGame(skill.Drawn, "combined-styles");
+        skill.DismissAll();
+    });
+
+    [Fact]
     public void Each_banner_shows_as_solid_as_its_own_source_is_set() => StaThread.Run(() =>
     {
         using var stage = new Stage();
