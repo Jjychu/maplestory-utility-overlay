@@ -162,12 +162,16 @@ internal static class BurstWindows
     /// <summary>The burst lasted as long as the rules say, as far as nothing cut it short: until its icon went, or its seconds were over.</summary>
     internal static double FullLength(double at, BurstKind kind, IReadOnlyList<BarRow> buffs, BurstRules rules, double fightEnds) => From(at, kind, buffs, rules, fightEnds).Seconds;
 
-    /// <summary>Whether an icon was seen to disappear as a burst ended: the one that ends it, or its own. Otherwise its length is an estimate.</summary>
+    /// <summary>
+    /// Whether the burst's end is known: it lasts a set time, or an icon was seen to disappear as it ended (the one that
+    /// ends it, or its own). Otherwise its length is an estimate, as it is where the fight ended first.
+    /// </summary>
     internal static bool IsEndSeen(BurstWindow burst, IReadOnlyList<BarRow> buffs, BurstRules rules, double fightEnds)
     {
         var own = burst.Kind == BurstKind.Burst ? BurstRules.BurstIcon : BurstRules.MiniBurstIcon;
         return burst.Time.To < fightEnds && burst.Kind != BurstKind.Unknown
-            && new[] { rules.Of(burst.Kind).End, own }.OfType<string>().SelectMany(key => BurstRules.Up(buffs, key)).Any(up => Math.Abs(up.To - burst.Time.To) < 0.01);
+            && (rules.Of(burst.Kind).End is null
+                || new[] { rules.Of(burst.Kind).End, own }.OfType<string>().SelectMany(key => BurstRules.Up(buffs, key)).Any(up => Math.Abs(up.To - burst.Time.To) < 0.01));
     }
 
     // From each use of a skill, or each time a buff came up, that isn't in the window before.

@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using MapleOverlay.App.Calibration;
 using MapleOverlay.Calibration;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.TestSupport;
 
@@ -551,6 +552,88 @@ public sealed class CalibrationWizardWindowTests : IDisposable
             var saved = store.Load(new ProfileKey(new PixelSize(320, 180), "default"))!;
             Assert.True(saved.Regions.ContainsKey(KnownRegions.BuffBar));
             Assert.Empty(saved.Templates);
+        });
+    }
+
+    /// <summary>A feature with one buff icon switched on and one switched off.</summary>
+    private sealed class TwoBuffs : IFeatureModule
+    {
+        public string Id => "two-buffs";
+
+        public string DisplayName => "Two Buffs";
+
+        public CalibrationRequirements CalibrationRequirements => Offer("on");
+
+        public CalibrationRequirements RequestableCalibration => Offer("on", "off");
+
+        private static CalibrationRequirements Offer(params string[] ids) => new(
+            [new RegionRequirement(KnownRegions.BuffBar, "Buff Bar")],
+            ids.Select(id => new IconRequirement(id, $"{id} Icon", [KnownRegions.BuffBar])));
+
+        public void Initialize(IModuleContext context)
+        {
+        }
+
+        public void Start()
+        {
+        }
+
+        public void Stop()
+        {
+        }
+
+        public object? CreateWidget() => null;
+
+        public object? CreateSettingsView() => null;
+    }
+
+    [Theory]
+    [InlineData(true, false)] // the wizard is opened by the button
+    [InlineData(true, true)] // the feature itself is off
+    [InlineData(false, false)] // the wizard was already open
+    public void A_calibrate_button_opens_at_its_icon_even_when_nothing_uses_it(bool beforeScreenshot, bool featureOff)
+    {
+        StaThread.Run(() =>
+        {
+            string? requested = null;
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"),
+                () => WizardRequirements.For([new TwoBuffs()], _ => !featureOff, requested), new FailingSource());
+            if (!beforeScreenshot)
+            {
+                window.UseScreenshot(Screenshot(), "Test");
+            }
+
+            requested = "off";
+            window.StartAt("off", redraw: false);
+            if (beforeScreenshot)
+            {
+                window.UseScreenshot(Screenshot(), "Test");
+            }
+
+            var session = window.Session!;
+            Assert.Equal("off", session.CurrentStep!.Id); // not the Buff Bar step
+            Assert.Equal(featureOff, session.CurrentStep.IsOptional);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void A_calibrate_button_says_so_when_the_open_run_has_no_step_for_its_icon()
+    {
+        StaThread.Run(() =>
+        {
+            var window = new CalibrationWizardWindow(
+                new CalibrationProfileStore(_root), new InMemorySettingsSection("calibration"), () => Needs, new FailingSource())
+                { AskUnsaved = () => 0 };
+            window.UseScreenshot(Screenshot(), "Test");
+            window.Session!.SetBox(new PixelRect(10, 10, 200, 30));
+
+            window.StartAt("off", redraw: false);
+
+            Assert.Contains("no step for that icon", ((TextBlock)window.FindName("SourceStatus")).Text);
+            Assert.Equal(new PixelRect(10, 10, 200, 30), window.Session.BoxAt(0));
+            window.Close();
         });
     }
 

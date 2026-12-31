@@ -404,4 +404,13 @@ public sealed class QuickMenuTests
         start.Run();
         Assert.Equal(1, pressed);
     }
+
+    [Theory]
+    [InlineData(Key.D, QuickMenuContents.DetectShortcut)]
+    [InlineData(Key.R, QuickMenuContents.RecordShortcut)]
+    [InlineData(Key.G, QuickMenuContents.LastGraphShortcut)]
+    [InlineData(Key.D1, '1')]
+    [InlineData(Key.NumPad9, '9')]
+    public void Each_shortcut_shown_in_the_menu_has_its_key(Key key, char shortcut) =>
+        Assert.Equal(shortcut, QuickMenuWindow.ShortcutOf(key, ModifierKeys.None));
 }

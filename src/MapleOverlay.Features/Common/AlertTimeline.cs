@@ -58,6 +58,7 @@ public sealed class AlertTimeline : FrameworkElement
     private int? _pressed;
     private Point _pressPoint;
     private bool _dragging;
+    private bool _pressedFixed; // the press was on the fixed time, which can't be dragged
     private bool _typeOnRelease;
     private TextBox? _editor;
     private string _drawn = "";
@@ -148,8 +149,12 @@ public sealed class AlertTimeline : FrameworkElement
 
     public Func<int, bool> CanRemove { get; set; } = _ => true;
 
-    /// <summary>The earliest-to-latest limit of a move at the late end.</summary>
+    /// <summary>The earliest-to-latest limit of a move at the late end. A free <see cref="Fixed"/> time can still be taken.</summary>
     public int DragMin { get; set; } = int.MinValue;
+
+    // How late the time at "from" can go: onto the fixed time too while no other dot holds it.
+    private int Latest(int from) =>
+        Fixed is { } end && (from == end || !_times.Contains(end)) ? Math.Min(end, DragMin) : DragMin;
 
     public int? Selected => _selected;
 
@@ -198,7 +203,7 @@ public sealed class AlertTimeline : FrameworkElement
     /// <summary>Moves a time. False if <paramref name="to"/> is taken or out of range.</summary>
     public bool Move(int from, int to)
     {
-        if (to == from || from == Fixed || to < _min || to > _max || !_times.Contains(from) || _times.Contains(to))
+        if (to == from || (from == Fixed && !_dragging) || to < _min || to > _max || !_times.Contains(from) || _times.Contains(to))
         {
             return false;
         }
@@ -466,10 +471,8 @@ public sealed class AlertTimeline : FrameworkElement
         {
             if (node is Border { Tag: int time })
             {
-                _selected = time;
-                _pressed = time;
+                Grab(time);
                 _pressPoint = e.GetPosition(_canvas);
-                _dragging = false;
                 _typeOnRelease = e.ClickCount == 2 && time != Fixed;
                 Draw();
                 _canvas.CaptureMouse();
@@ -484,7 +487,7 @@ public sealed class AlertTimeline : FrameworkElement
 
     private void OnMove(object sender, MouseEventArgs e)
     {
-        if (_pressed is not { } from || e.LeftButton != MouseButtonState.Pressed || from == Fixed)
+        if (_pressed is not { } from || e.LeftButton != MouseButtonState.Pressed || _pressedFixed)
         {
             return;
         }
@@ -494,12 +497,32 @@ public sealed class AlertTimeline : FrameworkElement
             return;
         }
         _dragging = true;
-        var to = Math.Max(TimeAt(at), DragMin);
+        DragTo(TimeAt(at));
+    }
+
+    /// <summary>The pressed dot follows the pointer, also off the fixed time again before it is let go.</summary>
+    internal void DragTo(int time)
+    {
+        if (_pressed is not { } from)
+        {
+            return;
+        }
+        _dragging = true;
+        var to = Math.Max(time, Latest(from));
         // Dragging past another dot leaves this one where it was, so two never merge into one.
         if (Move(from, to))
         {
             _pressed = to;
         }
+    }
+
+    /// <summary>A press on a dot (the mouse or a test).</summary>
+    internal void Grab(int time)
+    {
+        _selected = time;
+        _pressed = time;
+        _pressedFixed = time == Fixed;
+        _dragging = false;
     }
 
     private void OnUp(object sender, MouseButtonEventArgs e)
@@ -540,7 +563,7 @@ public sealed class AlertTimeline : FrameworkElement
             _editor = null;
             if (apply && int.TryParse(editor.Text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var typed))
             {
-                Move(time, Math.Max(Math.Clamp(typed, _min, _max), DragMin));
+                Move(time, Math.Max(Math.Clamp(typed, _min, _max), Latest(time)));
             }
             Draw();
         }
@@ -605,7 +628,7 @@ public sealed class AlertTimeline : FrameworkElement
 
     internal void Nudge(int seconds)
     {
-        if (_selected is { } picked && picked + seconds >= DragMin)
+        if (_selected is { } picked && picked + seconds >= Latest(picked))
         {
             Move(picked, picked + seconds);
         }

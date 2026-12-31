@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using MapleOverlay.Features.BossBind;
 using MapleOverlay.Features.Common;
@@ -159,6 +160,49 @@ public sealed class TimelineTests
         Assert.Equal([12], added);
         Assert.Equal([5], removed);
         Assert.Equal([5, 0], timeline.Times);
+    });
+
+    [Theory]
+    [InlineData("nudge")]
+    [InlineData("type")]
+    [InlineData("drag")]
+    public void Boss_Binds_time_can_be_moved_to_the_end_once_that_alert_was_removed(string way) => StaThread.Run(() =>
+    {
+        var settings = new BossBindSettings { BannerOffTimes = [3] };
+        var view = Shown(new BossBindSettingsView(null, settings, () => { }));
+        view.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent)); // the page now follows its settings
+        var timeline = FindTimeline(view);
+        timeline.Remove(0);
+        Assert.Equal([3], timeline.Times);
+
+        switch (way)
+        {
+            case "nudge":
+                timeline.Select(3);
+                timeline.Nudge(-1);
+                timeline.Nudge(-1);
+                timeline.Nudge(-1);
+                break;
+            case "type":
+                timeline.StartTyping(3);
+                timeline.Editor!.Text = "0";
+                timeline.Editor.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, timeline.Editor, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+                break;
+            default:
+                timeline.Grab(3);
+                timeline.DragTo(0);
+                timeline.DragTo(2); // back off the end before letting go
+                Assert.False(settings.AlertAtEnd);
+                Assert.Equal([2], settings.WarnSeconds);
+                timeline.DragTo(0);
+                break;
+        }
+
+        Assert.True(settings.AlertAtEnd);
+        Assert.Empty(settings.WarnSeconds);
+        Assert.Equal([0], settings.BannerOffTimes); // its banner stays off
+        Assert.Equal([0], timeline.Times);
+        Assert.Equal(0, timeline.Selected);
     });
 
     private static void Press(DependencyObject root, string name)

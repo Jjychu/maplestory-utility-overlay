@@ -177,6 +177,8 @@ public class ChargeTrackerModuleTests
 
         Assert.Empty(module.ChargeWatches);
         Assert.Empty(module.CalibrationRequirements.Icons);
+        // Its page's "Box Its Icon" and "Box a Cleaner Icon" still have a step to open.
+        Assert.Equal([buff.Id, buff.CleanIconId], module.RequestableCalibration.Icons.Select(i => i.IconId));
     }
 
     [Fact]

@@ -398,7 +398,8 @@ public class FightStatsTests
         var times = stats.Details.Single().Times;
         Assert.Equal([new Span(10, 22), new Span(70, 90), new Span(170, 200)], times.Select(t => t.Time));
         Assert.Equal([null, GraphText.WhyNotSeen(90, 200), GraphText.WhyNotSeen(200, 200)], times.Select(t => t.Unseen));
-        Assert.NotNull(Assert.Single(stats.Bursts).Unseen);
+        // With no icon of its own the burst lasts its set time, so its end is not in doubt.
+        Assert.Null(Assert.Single(stats.Bursts).Unseen);
     }
 
     [Fact]

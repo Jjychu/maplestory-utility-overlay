@@ -110,21 +110,23 @@ public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, 
     public bool OwnsIcon(string iconId) => iconId.StartsWith(SummonSettings.IconPrefix, StringComparison.Ordinal);
 
     /// <summary>One icon per summon that is on, in the buff bar or favorites; nothing while none is. Read again each time.</summary>
-    public CalibrationRequirements CalibrationRequirements
+    public CalibrationRequirements CalibrationRequirements => RequirementsFor(Settings.Summons.Where(s => s.Enabled));
+
+    /// <summary>A switched-off summon's icon can still be recalibrated from its page.</summary>
+    public CalibrationRequirements RequestableCalibration => RequirementsFor(Settings.Summons);
+
+    private static CalibrationRequirements RequirementsFor(IEnumerable<Summon> chosen)
     {
-        get
-        {
-            var summons = Settings.Summons.Where(s => s.Enabled).ToList();
-            return summons.Count == 0
-                ? CalibrationRequirements.None
-                : new CalibrationRequirements(
-                    [
-                        new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
-                        new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
-                    ],
-                    summons.Select(s => new IconRequirement(
-                        s.Id, $"{s.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites], FreshHint, BoxTips)));
-        }
+        var summons = chosen.ToList();
+        return summons.Count == 0
+            ? CalibrationRequirements.None
+            : new CalibrationRequirements(
+                [
+                    new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"),
+                    new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
+                ],
+                summons.Select(s => new IconRequirement(
+                    s.Id, $"{s.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites], FreshHint, BoxTips)));
     }
 
     public void Initialize(IModuleContext context)

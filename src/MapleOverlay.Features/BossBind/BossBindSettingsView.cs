@@ -180,9 +180,24 @@ public sealed class BossBindSettingsView : UserControl
         };
         _timeline.Moved += (from, to) =>
         {
+            // The times change before their switched-off icons, and the new one is added before the old one goes, so the
+            // timeline (refreshed on each change) never loses the picked dot. 0 is the end's own switch, not a warning time.
+            if (to == 0)
+            {
+                _settings.AlertAtEnd = true;
+                _settings.RemoveWarning(from);
+            }
+            else if (from == 0)
+            {
+                _settings.AddWarning(to);
+                _settings.AlertAtEnd = false;
+            }
+            else
+            {
+                _settings.WarnSeconds = new System.Collections.ObjectModel.ObservableCollection<int>(_settings.WarnSeconds.Select(t => t == from ? to : t));
+            }
             _settings.BannerOffTimes = [.. _settings.BannerOffTimes.Select(t => t == from ? to : t)];
             _settings.SoundOffTimes = [.. _settings.SoundOffTimes.Select(t => t == from ? to : t)];
-            _settings.WarnSeconds = new System.Collections.ObjectModel.ObservableCollection<int>(_settings.WarnSeconds.Select(t => t == from ? to : t));
         };
         _timeline.BannerToggled += time => _settings.BannerOffTimes = _settings.BannerOffTimes.Contains(time)
             ? [.. _settings.BannerOffTimes.Where(t => t != time)] : [.. _settings.BannerOffTimes, time];

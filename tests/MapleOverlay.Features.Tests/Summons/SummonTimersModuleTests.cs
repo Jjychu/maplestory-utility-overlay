@@ -71,6 +71,17 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void A_switched_off_summon_can_still_be_calibrated_from_its_page()
+    {
+        Start();
+
+        var offered = _module.RequestableCalibration;
+
+        Assert.Equal(_module.Settings.Summons.Select(s => s.Id), offered.Icons.Select(i => i.IconId));
+        Assert.Contains(offered.Regions, r => r.RegionId == KnownRegions.BuffBar);
+    }
+
+    [Fact]
     public void Turning_a_summon_on_or_off_changes_the_icons_to_read()
     {
         Start();

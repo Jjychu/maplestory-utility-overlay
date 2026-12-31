@@ -108,48 +108,50 @@ public sealed class SkillNotifierModule : IFeatureModule, IQuickslotWatcher, IWa
     /// the computed grid doesn't line up (optional). Until the bar is set up, a skill without a slot can still be
     /// boxed, so the wizard asks for the quickslots and its cell. Read again each time.
     /// </summary>
-    public CalibrationRequirements CalibrationRequirements
+    public CalibrationRequirements CalibrationRequirements => RequirementsFor(IsUsed);
+
+    /// <summary>A burst's buff icon can be calibrated from its setup before any skill waits for that burst.</summary>
+    public CalibrationRequirements RequestableCalibration => RequirementsFor(_ => true);
+
+    private CalibrationRequirements RequirementsFor(Func<int, bool> burstWanted)
     {
-        get
+        var skills = Settings.Skills.ToList();
+        var pictures = Settings.ReadyChecks.Where(r => r.UsesCalibratedPicture).ToList();
+        var boxed = _context?.Quickslots.IsSetUp == true ? [] : skills.Where(s => s.Slot is null).ToList();
+        var buffs = Enumerable.Range(0, 2).Where(i => burstWanted(i) && BurstOf(i).Source == BurstSource.BuffIcon).ToList();
+        if (skills.Count == 0 && pictures.Count == 0 && buffs.Count == 0)
         {
-            var skills = Settings.Skills.ToList();
-            var pictures = Settings.ReadyChecks.Where(r => r.UsesCalibratedPicture).ToList();
-            if (skills.Count == 0 && pictures.Count == 0)
-            {
-                return CalibrationRequirements.None;
-            }
-            var boxed = _context?.Quickslots.IsSetUp == true ? [] : skills.Where(s => s.Slot is null).ToList();
-            var buffs = Enumerable.Range(0, 2).Where(i => IsUsed(i) && BurstOf(i).Source == BurstSource.BuffIcon).ToList();
-            var regions = new List<RegionRequirement>();
-            if (skills.Count > 0)
-            {
-                regions.Add(new RegionRequirement(KnownRegions.QuickslotGrid, "Quickslot Bar", IsOptional: true));
-            }
-            if (boxed.Count > 0)
-            {
-                regions.Add(new RegionRequirement(KnownRegions.Quickslots, "Quickslots"));
-            }
-            if (buffs.Count > 0)
-            {
-                regions.Add(new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"));
-                regions.Add(new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true));
-            }
-            var icons = boxed.Select(s => new IconRequirement(
-                s.Id, $"Quickslot Cell of \"{s.Name}\" (box the skill's icon in the quickslots while it is ready)",
-                [KnownRegions.Quickslots]));
-            return new CalibrationRequirements(
-                regions,
-                icons.Concat(buffs.Select(i => new IconRequirement(
-                    BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst Buff" : "Mini Burst Buff",
-                    [KnownRegions.BuffBar, KnownRegions.BuffFavorites])))
-                    .Concat(pictures.Select(r => new IconRequirement(
-                        BurstSettings.PictureId(_context?.Character, r.Id == SkillNotifierSettings.MiniBurstReadyId),
-                        r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini Burst Banner Icon" : "Burst Banner Icon",
-                        [],
-                        "Box the picture to show for it in the settings and the banner",
-                        Anywhere: true,
-                        IsOptional: true))));
+            return CalibrationRequirements.None;
         }
+        var regions = new List<RegionRequirement>();
+        if (skills.Count > 0)
+        {
+            regions.Add(new RegionRequirement(KnownRegions.QuickslotGrid, "Quickslot Bar", IsOptional: true));
+        }
+        if (boxed.Count > 0)
+        {
+            regions.Add(new RegionRequirement(KnownRegions.Quickslots, "Quickslots"));
+        }
+        if (buffs.Count > 0)
+        {
+            regions.Add(new RegionRequirement(KnownRegions.BuffBar, "Buff Bar"));
+            regions.Add(new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true));
+        }
+        var icons = boxed.Select(s => new IconRequirement(
+            s.Id, $"Quickslot Cell of \"{s.Name}\" (box the skill's icon in the quickslots while it is ready)",
+            [KnownRegions.Quickslots]));
+        return new CalibrationRequirements(
+            regions,
+            icons.Concat(buffs.Select(i => new IconRequirement(
+                BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst Buff" : "Mini Burst Buff",
+                [KnownRegions.BuffBar, KnownRegions.BuffFavorites])))
+                .Concat(pictures.Select(r => new IconRequirement(
+                    BurstSettings.PictureId(_context?.Character, r.Id == SkillNotifierSettings.MiniBurstReadyId),
+                    r.Id == SkillNotifierSettings.MiniBurstReadyId ? "Mini Burst Banner Icon" : "Burst Banner Icon",
+                    [],
+                    "Box the picture to show for it in the settings and the banner",
+                    Anywhere: true,
+                    IsOptional: true))));
     }
 
     public SkillNotifierSettings Settings { get; }

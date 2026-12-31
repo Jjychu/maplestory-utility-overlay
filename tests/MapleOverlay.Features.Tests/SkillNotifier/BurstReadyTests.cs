@@ -288,6 +288,18 @@ public class BurstReadyTests
     }
 
     [Fact]
+    public void A_burst_buff_no_skill_waits_for_can_still_be_calibrated_from_its_setup()
+    {
+        var icon = BurstSettings.IconId(null, mini: false);
+        Assert.DoesNotContain(_module.CalibrationRequirements.Icons, i => i.IconId == icon);
+
+        var offered = _module.RequestableCalibration;
+
+        Assert.Contains(offered.Icons, i => i.IconId == icon);
+        Assert.Contains(offered.Regions, r => r.RegionId == KnownRegions.BuffBar);
+    }
+
+    [Fact]
     public void A_burst_told_by_its_button_lasts_from_the_use()
     {
         var skill = _module.Settings.AddSkill("W")!;

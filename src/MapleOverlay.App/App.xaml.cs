@@ -206,6 +206,7 @@ public partial class App : Application
                 if (_calibrationWindow is not null)
                 {
                     _returnAfterCalibration = _settingsWindow?.SelectedPageTitle ?? SkillsTitle; // back to the page it was started from
+                    _requestedStep = stepId; // before StartAt, which may read the requirements again
                     _calibrationWindow.StartAt(stepId, redraw);
                 }
             }
@@ -971,23 +972,10 @@ public partial class App : Application
         CalibrationRequirementsCollector.Collect(
             (_modules?.Modules ?? []).Where(m => _overlay?.IsEnabled(m.Id) ?? true));
 
-    /// <summary>
-    /// What the wizard offers: the enabled features' needs, plus the icons and areas of the features that are off, labelled
-    /// as such and optional, so a feature can be calibrated before it is switched on.
-    /// </summary>
-    private CalibrationRequirements WizardRequirements()
-    {
-        var all = (_modules?.Modules ?? []).ToList();
-        var enabled = EnabledRequirements();
-        var everything = CalibrationRequirementsCollector.Collect(all);
-        var enabledRegions = enabled.Regions.Select(r => r.RegionId).ToHashSet(StringComparer.Ordinal);
-        var enabledIcons = enabled.Icons.Select(i => i.IconId).ToHashSet(StringComparer.Ordinal);
-        return new CalibrationRequirements(
-            everything.Regions.Select(r => enabledRegions.Contains(r.RegionId) ? r : r with { IsOptional = true }),
-            everything.Icons.Select(i => enabledIcons.Contains(i.IconId)
-                ? i
-                : i with { DisplayName = i.DisplayName + MapleOverlay.Calibration.Wizard.CalibrationSession.FeatureOffLabel, IsOptional = true }));
-    }
+    private CalibrationRequirements WizardRequirements() => Calibration.WizardRequirements.For(
+        (_modules?.Modules ?? []).ToList(), id => _overlay?.IsEnabled(id) ?? true, _requestedStep);
+
+    private string? _requestedStep; // the step a calibrate button asked for, while the wizard is open
 
     private bool _askingGameArea;
 
@@ -1032,6 +1020,7 @@ public partial class App : Application
         _calibrationWindow.Closed += (_, _) =>
         {
             _calibrationWindow = null;
+            _requestedStep = null;
             if (_returnAfterCalibration is { } page)
             {
                 _returnAfterCalibration = null;
