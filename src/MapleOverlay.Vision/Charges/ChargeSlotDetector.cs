@@ -118,6 +118,7 @@ public sealed class ChargeSlotDetector : IDetector
         {
             uses.ToldAlready();
         }
+        System.Diagnostics.Trace.TraceInformation($"A use of {id} was counted from the orange frame{(seen.IsFirst ? " (first cast of a charge)" : "")}.");
         events.Publish(new ChargeUsed(id, at));
     }
 

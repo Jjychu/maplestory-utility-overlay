@@ -27,6 +27,19 @@ public sealed class DamageGraphSettings
     /// <summary>After how many seconds with nothing going on a banner says that it is still recording; 0 for never.</summary>
     public int RemindAfterSeconds { get; set; } = DefaultRemindAfterSeconds;
 
+    /// <summary>Whether a banner says to start Battle Analysis again after a transition.</summary>
+    public bool RemindAfterTransition { get; set; }
+
+    public const int MinTransitionSeconds = 2, MaxTransitionSeconds = 60, DefaultTransitionSeconds = 5;
+
+    /// <summary>A quickslot bar gone for at least this long was a transition.</summary>
+    public int TransitionSeconds { get; set; } = DefaultTransitionSeconds;
+
+    public const int MinLogEndSeconds = 0, MaxLogEndSeconds = 60, DefaultLogEndSeconds = 60;
+
+    /// <summary>A recorded boss fight whose boss is gone ends once its HP has been off the screen this long with Battle Analysis missing or standing still, whatever the app's own wait is.</summary>
+    public int LogEndSeconds { get; set; } = DefaultLogEndSeconds;
+
     public const int MaxTemporaryToKeep = 200, DefaultTemporaryToKeep = 10;
 
     /// <summary>How many boss fights recorded by themselves are kept.</summary>

@@ -199,7 +199,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             BurstBannerEditItem = new BannerEditItem(burstPosition, "Burst banner", "Burst ready"),
             CharacterBannerEditItem = new BannerEditItem(characterPosition, "Character detection banner", "Switched to your character"),
             BossBindBannerEditItem = new BannerEditItem(bossBindPosition, "Boss bind banner", "Boss bind ending in 3s"),
-            FightBannerEditItem = new BannerEditItem(fightPosition, "Damage Graph banner", "Recording this fight"),
+            FightBannerEditItem = new BannerEditItem(fightPosition, "Damage Graph banner", "Logging this fight"),
         };
         services._screenEffectPresets = screenEffectPresets is null ? null : new ScreenEffectPresets(screenEffectPresets);
         services._burstBanner = new BannerService(settings, Area, dispatcher, burstPosition, gameFocus, BannerKind.Burst);

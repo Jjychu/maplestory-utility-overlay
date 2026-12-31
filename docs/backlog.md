@@ -44,6 +44,12 @@ None open.
 | Reported | Skill notifier | A detector reload with unlucky timing can leave a "Glow until used" glow on until its limit | `App/Pipeline/PipelineController.cs` |
 | Reported | Settings file | A duplicated key in a hand-edited `settings.json` could stop the app starting | `Core/Settings/SettingsStore.cs` |
 
+### Damage graph ideas
+
+| Status | Area | Idea | Where |
+|--------|------|------|-------|
+| Reported | Phases | Bosses change phase at fixed HP thresholds; the maintainer can provide the boss data, which could place and name phases | `Features/DamageGraph/Graph/BossPhases.cs` |
+
 ### Project health
 
 | Status | Area | Problem | Where |

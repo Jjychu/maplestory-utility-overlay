@@ -43,13 +43,13 @@ internal sealed class RecordedListCard : Border
                 _context?.Actions.Calibrate(buff.Id, redraw: false);
             }
         };
-        var always = Muted("Your damage, the boss's HP and its bind are always recorded. What you add here is only recorded, it never alerts you. What your other features watch is recorded too, unless you leave it out.");
+        var always = Muted("Your damage, the boss's HP and its bind are always logged. What you add here is only logged, it never alerts you. What your other features watch is logged too, unless you leave it out.");
         always.Margin = new Thickness(0, 4, 0, 0);
         Child = new StackPanel
         {
             Children =
             {
-                new TextBlock { Text = "What gets recorded", FontWeight = FontWeights.SemiBold },
+                new TextBlock { Text = "What gets logged", FontWeight = FontWeights.SemiBold },
                 always,
                 new TextBlock { Text = "Bursts/Ascent", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) },
                 _bursts,
@@ -143,14 +143,16 @@ internal sealed class RecordedListCard : Border
         _addBuff.IsEnabled = _module.Buffs.Count < DamageGraphModule.MaxBuffs;
         var others = OtherRecording.Find(_module.OtherFeatures, _module.Skills, _module.Buffs, _module.LeftOut);
         var moved = new HashSet<string>(StringComparer.Ordinal); // shown above, not among the skills
+        var taken = new HashSet<QuickslotSlot>(); // Origin's and Ascent's: a skill there drops off the lists
+        bool Listed(QuickslotSlot? slot) => slot is not { } s || !taken.Contains(s);
         _bursts.Children.Clear();
         foreach (var id in new[] { RecordedSkill.BurstId, RecordedSkill.MiniBurstId, RecordedSkill.OriginId, RecordedSkill.AscentId })
         {
-            _bursts.Children.Add(BurstRow(id, moved));
+            _bursts.Children.Add(BurstRow(id, moved, taken));
         }
-        Fill(Skills, _skills, [.. _module.Skills.Where(s => !moved.Contains(s.Id)).Select(Row), .. others.Where(o => o.IsRecorded && !o.Item.IsBuff && !moved.Contains(o.Item.Id)).Select(Row)], "No skills yet.");
+        Fill(Skills, _skills, [.. _module.Skills.Where(s => !moved.Contains(s.Id) && Listed(s.Slot)).Select(Row), .. others.Where(o => o.IsRecorded && !o.Item.IsBuff && !moved.Contains(o.Item.Id) && Listed(o.Item.Slot)).Select(Row)], "No skills yet.");
         Fill(Buffs, _buffs, [.. _module.Buffs.Select(Row), .. others.Where(o => o.IsRecorded && o.Item.IsBuff).Select(Row)], "No buffs or summons yet.");
-        Fill(Unused, _unused, [.. others.Where(o => !o.IsRecorded).OrderBy(o => o.Item.IsBuff).Select(Row)], "");
+        Fill(Unused, _unused, [.. others.Where(o => !o.IsRecorded && (o.Item.IsBuff || Listed(o.Item.Slot ?? o.Item.OffSlot))).OrderBy(o => o.Item.IsBuff).Select(Row)], "");
     }
 
     private void Fill(string name, StackPanel panel, IReadOnlyList<Border> rows, string none)
@@ -173,7 +175,7 @@ internal sealed class RecordedListCard : Border
     }
 
     // Always there, so that it can be seen what is missing.
-    private Border BurstRow(string id, HashSet<string> moved)
+    private Border BurstRow(string id, HashSet<string> moved, HashSet<QuickslotSlot> taken)
     {
         var name = DamageGraphModule.NameOfBurst(id);
         var title = new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -192,6 +194,10 @@ internal sealed class RecordedListCard : Border
         {
             var item = feature.Items.First(Is);
             moved.Add(item.Id);
+            if (!isBurst && item.Slot is { } theirs)
+            {
+                taken.Add(theirs);
+            }
             return Line(Picture(PictureOf(item)), title, isBurst ? [From($"From {feature.Name}")] : [From($"From {feature.Name}"), LeaveOut(item, feature.Name)]);
         }
         if (own?.Slot is not { } slot)
@@ -200,6 +206,10 @@ internal sealed class RecordedListCard : Border
             AutomationProperties.SetName(pick, $"Pick the slot of {name}");
             pick.Click += async (_, _) => await PickBurst(id, null);
             return Line(Picture(null), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, Muted(isBurst ? "Not picked: the button that runs the whole sequence" : "Not picked") } }, pick);
+        }
+        if (!isBurst)
+        {
+            taken.Add(slot);
         }
         var where = Muted($"Row {slot.Row + 1} • Slot {slot.Column + 1}");
         where.Margin = default;
@@ -238,7 +248,7 @@ internal sealed class RecordedListCard : Border
         var name = DamageGraphModule.NameOfBurst(id);
         if (await Quickslots.PickSlotsAsync(new SlotPickRequest(
             $"Pick the slot of \"{name}\"", id is RecordedSkill.OriginId or RecordedSkill.AscentId ? $"Click your {name} skill." : $"Click the button that runs your whole {name.ToLowerInvariant()} sequence.",
-            taken, now, Multiple: false, Room: 1, TakenNote: "already recorded")) is [var picked, ..])
+            taken, now, Multiple: false, Room: 1, TakenNote: "already logged")) is [var picked, ..])
         {
             if (skill is not null)
             {
@@ -265,16 +275,16 @@ internal sealed class RecordedListCard : Border
         var note = Muted(other.Why switch
         {
             OtherRecording.Off.LeftOut => $"Left out of fights, on in {other.Feature}",
-            OtherRecording.Off.SlotRecorded => $"Off in {other.Feature}, but its slot is recorded",
-            _ => $"Off in {other.Feature}, not recorded",
+            OtherRecording.Off.SlotRecorded => $"Off in {other.Feature}, but its slot is logged",
+            _ => $"Off in {other.Feature}, not logged",
         });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, note } };
         if (!other.CanRecord)
         {
             return Line(picture, text);
         }
-        var record = new Button { Content = "Record", ToolTip = other.Why == OtherRecording.Off.LeftOut ? "Record it in fights again" : $"Record it in fights. It stays off in {other.Feature}", VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(record, $"Record {item.Name}");
+        var record = new Button { Content = "Log", ToolTip = other.Why == OtherRecording.Off.LeftOut ? "Log it in fights again" : $"Log it in fights. It stays off in {other.Feature}", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(record, $"Log {item.Name}");
         record.IsEnabled = other.Why == OtherRecording.Off.LeftOut || (item.IsBuff ? _addBuff.IsEnabled : _addSkill.IsEnabled);
         record.Click += (_, _) =>
         {
@@ -288,7 +298,7 @@ internal sealed class RecordedListCard : Border
     {
         var leave = new Button
         {
-            Content = "Leave out", ToolTip = $"Don't record it in fights. Nothing changes in {feature}", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+            Content = "Leave out", ToolTip = $"Don't log it in fights. Nothing changes in {feature}", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
         };
         AutomationProperties.SetName(leave, $"Leave out {item.Name}");
         leave.Click += (_, _) =>
@@ -312,7 +322,7 @@ internal sealed class RecordedListCard : Border
     private Border Row(RecordedBuff buff)
     {
         var boxed = _context?.TemplateImages.Get(buff.Id);
-        var note = Muted(boxed is null ? "Its icon isn't boxed yet, so it isn't recorded" : Also(i => i.Id == buff.Id) ?? "Recorded while its icon shows");
+        var note = Muted(boxed is null ? "Its icon isn't boxed yet, so it isn't logged" : Also(i => i.Id == buff.Id) ?? "Logged while its icon shows");
         if (boxed is null)
         {
             note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Warn");
@@ -327,7 +337,7 @@ internal sealed class RecordedListCard : Border
 
     /// <summary>That another feature records it too, or null.</summary>
     private string? Also(Func<WatchedItem, bool> same) =>
-        _module.OtherFeatures.FirstOrDefault(f => f.IsOn && f.Items.Any(i => i.IsOn && same(i))) is { } also ? $"Also in {also.Name}, recorded once" : null;
+        _module.OtherFeatures.FirstOrDefault(f => f.IsOn && f.Items.Any(i => i.IsOn && same(i))) is { } also ? $"Also in {also.Name}, logged once" : null;
 
     private static Border Line(FrameworkElement picture, FrameworkElement text, params FrameworkElement[] right)
     {
@@ -351,7 +361,7 @@ internal sealed class RecordedListCard : Border
         delete.SetResourceReference(StyleProperty, "DangerButton");
         delete.Click += (_, _) =>
         {
-            if (_context?.Actions.Confirm("Delete", $"Stop recording \"{name}\"? Saved fights keep it.", "Delete") == true)
+            if (_context?.Actions.Confirm("Delete", $"Stop logging \"{name}\"? Saved fights keep it.", "Delete") == true)
             {
                 remove();
                 Refresh();
@@ -365,27 +375,30 @@ internal sealed class RecordedListCard : Border
         var charges = new CheckBox
         {
             Content = "Has charges", IsChecked = skill.HasCharges, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
-            ToolTip = "Record a use each time the number in the icon's bottom-right corner goes down",
+            ToolTip = "Log a use each time the number in the icon's bottom-right corner goes down",
         };
         charges.SetResourceReference(StyleProperty, "Switch");
         var most = new NumberBox
         {
             Minimum = 1, Maximum = RecordedSkill.ChargesLimit, SmallChange = 1, Unit = " max", Label = "Most charges", Value = skill.MostCharges,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Visibility = skill.HasCharges ? Visibility.Visible : Visibility.Collapsed,
             ToolTip = "The most charges this skill can have. A higher number read on its icon is ignored",
         };
         AutomationProperties.SetName(most, "Most charges");
+        var mostSlider = new SliderBox(most)
+        {
+            Width = 150, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Visibility = skill.HasCharges ? Visibility.Visible : Visibility.Collapsed,
+        };
         most.ValueChanged += (_, _) => Change(() => _module.SetMostCharges(skill, (int)Math.Round(most.Value)));
         charges.Click += (_, _) =>
         {
             Change(() => _module.SetHasCharges(skill, charges.IsChecked == true));
-            most.Visibility = skill.HasCharges ? Visibility.Visible : Visibility.Collapsed;
+            mostSlider.Visibility = skill.HasCharges ? Visibility.Visible : Visibility.Collapsed;
         };
 
         return Line(
             Picture(skill.Picture?.ToImage()),
             new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { NameLine(() => skill.Name, text => _module.RenameSkill(skill, text)), SlotLine(skill) } },
-            most, charges, Delete(skill.Name, () => _module.RemoveSkill(skill)));
+            mostSlider, charges, Delete(skill.Name, () => _module.RemoveSkill(skill)));
     }
 
     private static Border Picture(TemplateImageData? image)
@@ -479,8 +492,8 @@ internal sealed class RecordedListCard : Border
             return;
         }
         var picked = await Quickslots.PickSlotsAsync(new SlotPickRequest(
-            "Pick the skills to record", "Click each skill to record in fights. Nothing will alert for them.",
-            Taken(), Current: null, Multiple: true, Room: DamageGraphModule.MaxSkills - _module.Skills.Count, TakenNote: "already recorded"));
+            "Pick the skills to log", "Click each skill to log in fights. Nothing will alert for them.",
+            Taken(), Current: null, Multiple: true, Room: DamageGraphModule.MaxSkills - _module.Skills.Count, TakenNote: "already logged"));
         foreach (var slot in picked)
         {
             _module.AddSkill(slot.Slot, slot.Picture);
@@ -501,7 +514,7 @@ internal sealed class RecordedListCard : Border
             taken.Remove(own);
         }
         if (await Quickslots.PickSlotsAsync(new SlotPickRequest(
-            $"Pick the slot of \"{skill.Name}\"", "Click the skill's slot.", taken, skill.Slot, Multiple: false, Room: 1, TakenNote: "already recorded"))
+            $"Pick the slot of \"{skill.Name}\"", "Click the skill's slot.", taken, skill.Slot, Multiple: false, Room: 1, TakenNote: "already logged"))
             is [var picked, ..])
         {
             _module.SetSkillSlot(skill, picked.Slot, picked.Picture);

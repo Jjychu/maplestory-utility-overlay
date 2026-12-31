@@ -32,6 +32,9 @@ public sealed class GraphRow
     /// <summary>Buffs that share the row lie under each other, not on one line.</summary>
     public bool Stacked { get; set; }
 
+    /// <summary>Folded to a thin line with only its name, until the eye beside it is pressed again.</summary>
+    public bool Hidden { get; set; }
+
     internal bool IsSkills => Items.Count > 0 && GraphKeys.IsSkill(Items[0]);
 }
 
@@ -63,7 +66,7 @@ internal sealed class GraphRows
             items = [.. items.Where(i => GraphKeys.IsSkill(i) == GraphKeys.IsSkill(items[0]) && known.Add(i))];
             if (items.Count > 0)
             {
-                _rows.Add(new GraphRow { Items = items, Place = row!.Place, At = Within(row.At, 0, 1), Height = Within(row.Height, MinHeight, MaxHeight), Dots = row.Dots, Stacked = row.Stacked });
+                _rows.Add(new GraphRow { Items = items, Place = row!.Place, At = Within(row.At, 0, 1), Height = Within(row.Height, MinHeight, MaxHeight), Dots = row.Dots, Stacked = row.Stacked, Hidden = row.Hidden });
             }
         }
         var free = skills.Where(known.Add).ToList();

@@ -280,14 +280,22 @@ internal sealed partial record FightStats
         List<SkillStats> skills = [.. graph.SkillIds.Select(id =>
         {
             var uses = graph.Uses.Where(u => u.Id == id && IsIn(within, u.Seconds)).ToList();
+            if (IsAscent(graph, id))
+            {
+                return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds)))) { HasCharges = true };
+            }
             var (ran, skipped, waits) = WaysOf(id, marks, within, skips, natural, cooldowns.TryGetValue(id, out var cooldown) ? cooldown : null, noWait);
             return new SkillStats(id, uses.Count, uses.Count(u => graph.Bursts.Any(b => b.Time.Contains(u.Seconds)))) { OffCooldown = ran, FromSkips = skipped, Waits = SkillWaits.Of(waits) };
         }).Where(s => s.Uses > 0)];
         var isKnown = marks.Exists(m => m.Type == FightMarkTypes.SkillReady);
         List<SkillUsed> used = [.. graph.Uses.Where(u => IsIn(within, u.Seconds)).OrderBy(u => u.Seconds).Select(u =>
-            new SkillUsed(u.Id, u.Seconds, !isKnown ? UseWay.NotSeen : skips.Contains(u) ? UseWay.Skip : natural.Contains(u) ? UseWay.NaturalCooldown : UseWay.NotSeen))];
+            new SkillUsed(u.Id, u.Seconds, IsAscent(graph, u.Id) ? UseWay.Charge : !isKnown ? UseWay.NotSeen : skips.Contains(u) ? UseWay.Skip : natural.Contains(u) ? UseWay.NaturalCooldown : UseWay.NotSeen))];
         return (skills, used, skips);
     }
+
+    // Its slot stays lit until the last charge is gone, so there is no coming ready to see.
+    private static bool IsAscent(FightGraph graph, string id) =>
+        id == RecordedSkill.AscentId || graph.Fight.Names.GetValueOrDefault(id)?.Contains("Ascent", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>
     /// How many uses in a section of the fight came after a cooldown that ran out and after one that was skipped; both null

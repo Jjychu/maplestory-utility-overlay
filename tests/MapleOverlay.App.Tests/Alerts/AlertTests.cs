@@ -753,7 +753,7 @@ public class AlertWindowAndSettingsViewTests
             var fake = new FakeAlertServices();
             var banner = new BannerSettingsCard(settings, fake, () => { });
             var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
-            Assert.Equal(("1.5 s", "2 s", "70%", "200 ms"),
+            Assert.Equal(("1.5 s", "10 s", "70%", "200 ms"),
                 (banner.BannerSeconds.Text, view.FlashMilliseconds.Text, view.FlashIntensity.Text, view.GlowStopFade.Text));
 
             view.FlashMilliseconds.Value = 2500;
@@ -811,7 +811,7 @@ public class AlertWindowAndSettingsViewTests
             Assert.True(view.Undo.IsEnabled);
             view.Undo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
-            Assert.Equal((new AlertSettings().FlashMilliseconds, "2 s"), (settings.Get<AlertSettings>().FlashMilliseconds, view.FlashMilliseconds.Text));
+            Assert.Equal((new AlertSettings().FlashMilliseconds, "10 s"), (settings.Get<AlertSettings>().FlashMilliseconds, view.FlashMilliseconds.Text));
             Assert.False(view.Undo.IsEnabled);
         });
     }

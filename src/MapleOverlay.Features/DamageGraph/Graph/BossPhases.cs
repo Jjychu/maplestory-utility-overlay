@@ -19,14 +19,27 @@ internal sealed class BossPhases
     private readonly List<ReadCurve> _bars; // what a full bar was emptied in, over all phases that share it
     private readonly List<int> _barOf = []; // for each phase
 
-    public BossPhases(IReadOnlyList<HpReading> readings, double length)
+    /// <param name="joined">The first reading of each phase that the player merged into the one before (<see cref="SavedFight.JoinedPhases"/>).</param>
+    /// <param name="deleted">The readings the player deleted (<see cref="SavedFight.DeletedPhases"/>).</param>
+    public BossPhases(IReadOnlyList<HpReading> readings, double length, IReadOnlyList<double>? joined = null, IReadOnlyList<HpStretch>? deleted = null,
+        IReadOnlyList<double>? restarts = null, IReadOnlyList<HpStretch>? marked = null)
     {
-        var (phases, bars, transitions) = (new List<List<CurvePoint>>(), new List<List<CurvePoint>>(), new List<Span>());
-        foreach (var reading in readings)
+        if (deleted is { Count: > 0 })
         {
+            readings = [.. readings.Where(r => !deleted.Any(d => r.Seconds >= d.From && r.Seconds <= d.To))];
+        }
+        var (phases, bars, transitions) = (new List<List<CurvePoint>>(), new List<List<CurvePoint>>(), new List<Span>());
+        var parts = restarts is null ? null : PartsAt(readings, restarts);
+        for (var i = 0; i < readings.Count; i++)
+        {
+            var reading = readings[i];
             var before = phases.Count > 0 ? phases[^1][^1] : (CurvePoint?)null;
-            var full = before is null || reading.Percent - before.Value.Value > MinJump;
-            var transition = before is { } last && reading.Seconds - last.Seconds >= MinTransition;
+            var merged = before is not null && joined?.Contains(reading.Seconds) == true;
+            var gone = before is { } last && reading.Seconds - last.Seconds >= MinTransition;
+            // With the restarts known, nothing else parts phases: the HP can jump or go unread behind a boss's effects.
+            var parted = !merged && (parts is null || parts.Contains(i));
+            var full = before is null || (parted && reading.Percent - before.Value.Value > MinJump);
+            var transition = parted && gone;
             if (full)
             {
                 bars.Add([]);
@@ -35,7 +48,7 @@ internal sealed class BossPhases
             {
                 transitions.Add(new Span(before!.Value.Seconds, reading.Seconds));
             }
-            if (full || transition)
+            if (full || transition || (parted && parts is not null))
             {
                 phases.Add([]);
                 _barOf.Add(bars.Count - 1);
@@ -46,8 +59,55 @@ internal sealed class BossPhases
         }
         Phases = [.. phases.Select(p => new ReadCurve(p, p[^1].Seconds))];
         _bars = [.. bars.Select(p => new ReadCurve(p, p[^1].Seconds))];
-        Transitions = transitions;
+        Transitions = Joined(transitions, marked);
         _all = new ReadCurve(readings.Select(r => new CurvePoint(r.Seconds, r.Percent)), length);
+    }
+
+    /// <summary>A transition ends at most this long before the player starts Battle Analysis again.</summary>
+    public const double RestartedWithin = 30;
+
+    // The readings that begin a phase: after the transition a restart followed, or else the first one after the restart.
+    private static HashSet<int> PartsAt(IReadOnlyList<HpReading> readings, IReadOnlyList<double> restarts)
+    {
+        var parts = new HashSet<int>();
+        foreach (var at in restarts)
+        {
+            var found = -1;
+            for (var i = 1; i < readings.Count && readings[i - 1].Seconds <= at; i++)
+            {
+                if (readings[i].Seconds - readings[i - 1].Seconds >= MinTransition && readings[i].Seconds >= at - RestartedWithin)
+                {
+                    found = i;
+                }
+            }
+            for (var i = 1; found < 0 && i < readings.Count; i++)
+            {
+                found = readings[i].Seconds >= at ? i : -1;
+            }
+            if (found > 0)
+            {
+                parts.Add(found);
+            }
+        }
+        return parts;
+    }
+
+    // In order, those that touch as one.
+    private static List<Span> Joined(List<Span> found, IReadOnlyList<HpStretch>? marked)
+    {
+        var all = new List<Span>();
+        foreach (var span in found.Concat((marked ?? []).Select(m => new Span(m.From, m.To))).OrderBy(s => s.From))
+        {
+            if (all.Count > 0 && span.From <= all[^1].To)
+            {
+                all[^1] = all[^1] with { To = Math.Max(all[^1].To, span.To) };
+            }
+            else
+            {
+                all.Add(span);
+            }
+        }
+        return all;
     }
 
     /// <summary>One curve for each phase, from its first reading to its last.</summary>

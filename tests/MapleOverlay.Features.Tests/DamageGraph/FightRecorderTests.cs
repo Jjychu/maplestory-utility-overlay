@@ -35,6 +35,33 @@ public class FightRecorderTests
     private static IEnumerable<(double, long)> Damage(SavedFight fight) => fight.Damage.Select(d => (d.Seconds, d.Damage));
 
     [Fact]
+    public void A_logged_boss_fight_waits_while_nothing_goes_on_with_the_bar_in_view()
+    {
+        var recorder = new FightRecorder(_clock, _saved.Add, endAfter: () => S(10));
+        void Ticks(int from, int to)
+        {
+            for (var t = from; t <= to; t++)
+            {
+                recorder.Advance(S(t));
+            }
+        }
+        recorder.On(new BossFightStarted(S(10)));
+        recorder.On(new BossHpRead(100, S(11)));
+        recorder.On(new BattleAnalysisRead(500, S(5), S(12)));
+        recorder.QuickslotsUnseen();
+        Ticks(13, 30); // out of view: not counted
+        recorder.On(new BossFightEnded(S(30)));
+        recorder.QuickslotsSeen();
+        Ticks(31, 35);
+        recorder.On(new BattleAnalysisRead(600, S(6), S(36))); // it moved: starts over
+        Ticks(37, 45); // the panel is missing
+        Assert.Empty(_saved);
+        Ticks(46, 48);
+
+        Assert.Single(_saved);
+    }
+
+    [Fact]
     public void A_boss_fight_runs_from_its_start_to_its_last_hp_reading()
     {
         _clock.AdvanceSeconds(200);
@@ -1001,6 +1028,39 @@ public class FightRecorderTests
         Hp(230, 1);
         BossEnds(245);
         Assert.Equal(2, _saved.Count);
+    }
+
+    [Fact]
+    public void Stopped_with_the_boss_still_up_a_restarted_analysis_records_again()
+    {
+        BossStarts(10);
+        Hp(11, 99);
+        Runs(12, 30);
+        Assert.Equal(StopResult.Saved, _recorder.StopByHand(S(31)));
+        Runs(32, 40, 1900, 20); // the same analysis goes on
+        Assert.Null(_recorder.Progress(S(40)));
+
+        Runs(41, 60);
+        Assert.NotNull(_recorder.Progress(S(60)));
+        BossEnds(76);
+        Assert.Equal(2, _saved.Count);
+    }
+
+    [Fact]
+    public void Stopped_an_analysis_that_is_only_opened_again_begins_nothing_until_it_counts_damage()
+    {
+        BossStarts(10);
+        Hp(11, 99);
+        Runs(12, 30);
+        _recorder.StopByHand(S(31));
+
+        Ba(40, 0, 0);
+        Ba(41, 0, 1);
+        Ba(42, 0, 2);
+        Assert.Null(_recorder.Progress(S(42)));
+
+        Ba(43, 500, 3);
+        Assert.NotNull(_recorder.Progress(S(43)));
     }
 
     [Fact]

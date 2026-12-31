@@ -6,6 +6,53 @@ namespace MapleOverlay.Features.Tests.DamageGraph.Graph;
 
 public class FightGraphTests
 {
+    [Fact]
+    public void With_the_restarts_kept_only_they_part_phases_and_marked_stretches_are_transitions()
+    {
+        // The bar is hidden twice; Battle Analysis was started again only after the second time.
+        IReadOnlyList<HpReading> hp = [new(0, 100), new(1, 90), new(10, 80), new(11, 70), new(20, 60), new(21, 50)];
+        var fight = new SavedFight
+        {
+            Kind = FightKind.Boss, StartedUtc = default, Seconds = 30, BossHp = hp, RestartsRecorded = true,
+            Marks = [new(22, FightMarkTypes.AnalysisRestarted, null)],
+        };
+
+        var graph = new FightGraph(fight);
+        Assert.Equal(2, graph.Phases.Count);
+        Assert.Equal((11d, 20d), (Assert.Single(graph.Hp.Transitions).From, graph.Hp.Transitions[0].To));
+        Assert.Single(new FightGraph(fight with { Marks = [] }).Phases);
+
+        var marked = new FightGraph(fight with { MarkedTransitions = graph.Marking(new(2, 8)) });
+        Assert.Equal(2, marked.Hp.Transitions.Count);
+        Assert.Equal(2, marked.Phases.Count);
+        Assert.Empty(marked.Unmarking(5));
+
+        var named = new FightGraph(fight with { PhaseNames = graph.Renamed(1, " Second form ") });
+        Assert.Equal((null, "Second form"), (named.NameOfPhase(0), named.NameOfPhase(1)));
+        Assert.Empty(named.Renamed(1, " "));
+    }
+
+    [Fact]
+    public void Phases_the_player_merges_or_deletes_are_one()
+    {
+        // Silences of 9 s make three phases.
+        IReadOnlyList<HpReading> hp = [new(0, 100), new(1, 90), new(10, 80), new(11, 70), new(20, 60), new(21, 50)];
+        var fight = new SavedFight { Kind = FightKind.Boss, StartedUtc = default, Seconds = 30, BossHp = hp };
+        var graph = new FightGraph(fight);
+        Assert.Equal(3, graph.Phases.Count);
+
+        var (joined, deleted) = graph.Merged(1);
+        var merged = new FightGraph(fight with { JoinedPhases = joined, DeletedPhases = deleted });
+        Assert.Equal(2, merged.Phases.Count);
+        Assert.Single(merged.Hp.Transitions);
+
+        var (left, gone) = graph.Without(1);
+        var without = new FightGraph(fight with { JoinedPhases = left, DeletedPhases = gone });
+        Assert.Single(without.Phases);
+        Assert.Empty(without.Hp.Transitions);
+        Assert.Equal((0d, 21d), (without.Hp.Phases[0].First.Seconds, without.Hp.Phases[0].Last.Seconds));
+    }
+
     private const string Burst = BurstCooldowns.BurstId, Mini = BurstCooldowns.MiniBurstId;
 
     /// <summary>A reading each second from <paramref name="from"/> to <paramref name="to"/>.</summary>

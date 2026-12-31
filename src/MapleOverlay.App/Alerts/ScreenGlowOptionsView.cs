@@ -50,8 +50,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private readonly FrameworkElement _sizeRow;
     private readonly CheckBox[] _sides = [Side(Dock.Top), Side(Dock.Right), Side(Dock.Bottom), Side(Dock.Left)];
     private readonly FrameworkElement _sideRow;
-    private readonly NumberBox _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 1);
-    private readonly NumberBox _stays = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 500);
+    private readonly NumberBox _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 0.1);
+    private readonly NumberBox _stays = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 100);
     private readonly NumberBox _fadeIn = Slide(0, ScreenGlowLimits.MaxFadeInMilliseconds, 100);
     private readonly NumberBox _fadeOut = Slide(0, ScreenGlowLimits.MaxFadeMilliseconds, 100);
     private readonly FrameworkElement _barBox;
@@ -161,11 +161,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         _stays.ToolTip = "How long this layer lasts at most. Where something can end it early (using the skill), that ends it.";
         _fadeIn.ToolTip = "How long this layer takes to come up, in milliseconds. 0: at once.";
         _fadeOut.ToolTip = "How long this layer takes to fade out, in milliseconds. 0: gone at once. When it ends on its own, the fade takes at most three quarters of \"Stays\".";
-        Dress(_lead, "Start early", " s");
+        Dress(_lead, "Start early", " s", 1, "0.#");
         Dress(_stays, "Stays", " s", 0.001, "0.#");
         Dress(_fadeIn, "Fade in", " ms");
         Dress(_fadeOut, "Fade out", " ms");
-        Rested(_lead, (l, v) => l.LeadSeconds = (int)Math.Round(v));
+        Rested(_lead, (l, v) => l.LeadSeconds = Math.Round(v, 1));
         Rested(_stays, (l, v) => l.Milliseconds = (int)Math.Round(v));
         Rested(_fadeIn, (l, v) => l.FadeInMilliseconds = (int)Math.Round(v));
         Rested(_fadeOut, (l, v) => l.FadeMilliseconds = (int)Math.Round(v));

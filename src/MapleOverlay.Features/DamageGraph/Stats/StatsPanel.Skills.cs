@@ -29,7 +29,7 @@ internal sealed partial class StatsPanel
 {
     private const double LineHeight = 26, ShortName = 52;
 
-    private const string NoReadyTimes = "Which uses came from skips and how long skills waited isn't known: this fight was recorded before the app kept that.";
+    private const string NoReadyTimes = "Which uses came from skips and how long skills waited isn't known: this fight was logged before the app kept that.";
 
     private static readonly List<StatsPick> SkillPicks =
     [
@@ -40,6 +40,8 @@ internal sealed partial class StatsPanel
     private static readonly (string Name, Brush Color)[]
         Ways = [("Natural CD", Solid("#4B9BF0")), ("From skips", Solid("#E05A8A")), ("Not seen", Solid("#8A90A0"))],
         Speeds = [("<1 s", Solid("#B9D6FB")), ("1–2 s", Solid("#7FB4F5")), ("2–5 s", Solid("#3F7FD0")), (">5 s", Solid("#24528F"))];
+
+    private static readonly Brush Charged = Solid("#2BB39A");
 
     private static SolidColorBrush Solid(string hex)
     {
@@ -74,7 +76,7 @@ internal sealed partial class StatsPanel
         var stats = page.Stats;
         if (stats.Skills.Count == 0)
         {
-            _skillList.Children.Add(Text(page.Kinds != PartKinds.All ? "No skill was used in what is selected." : $"No skill was recorded in this {page.Of}.", "Theme.Muted"));
+            _skillList.Children.Add(Text(page.Kinds != PartKinds.All ? "No skill was used in what is selected." : $"No skill was logged in this {page.Of}.", "Theme.Muted"));
             return;
         }
         var view = (SkillsView)_skillBox.SelectedIndex;
@@ -110,7 +112,7 @@ internal sealed partial class StatsPanel
         var known = page.Stats.HasReadyTimes;
         foreach (var skill in page.Stats.Skills)
         {
-            AddBar(page, skill, $"{skill.Uses}", known ? [skill.OffCooldown ?? 0, skill.FromSkips ?? 0, skill.NotSeen ?? 0] : null, Ways);
+            AddBar(page, skill, $"{skill.Uses}", known && !skill.HasCharges ? [skill.OffCooldown ?? 0, skill.FromSkips ?? 0, skill.NotSeen ?? 0] : null, Ways);
         }
         if (known)
         {
@@ -209,7 +211,7 @@ internal sealed partial class StatsPanel
         var time = scope.Sections.Count > 0 ? new Span(scope.Sections[0].From, scope.Sections.Max(s => s.To)) : new Span(0, page.Fight.Seconds);
         List<(Span, Brush)> shades = [.. scope.Bursts.Select(b => (b.Time, Soft(ColorOf(page, PartKind.Of(b))))), .. scope.NoDamage.Select(s => (s, page.Colors.Stripes(GraphKeys.NoDamage)))];
         var ids = stats.Skills.Select(s => s.Id).ToList();
-        var chart = new UseTimeline(time, shades, [.. stats.Uses.Where(u => ids.Contains(u.Id)).Select(u => (ids.IndexOf(u.Id), u.Seconds, Ways[(int)u.Way].Color, u.Way == UseWay.Skip))], ids.Count, LineHeight)
+        var chart = new UseTimeline(time, shades, [.. stats.Uses.Where(u => ids.Contains(u.Id)).Select(u => (ids.IndexOf(u.Id), u.Seconds, u.Way == UseWay.Charge ? Charged : Ways[(int)u.Way].Color, u.Way == UseWay.Skip))], ids.Count, LineHeight)
         {
             ToolTip = "Every use of the skills. Shaded are bursts and minis, and with stripes the time without damage.",
         };
@@ -292,10 +294,10 @@ internal sealed partial class StatsPanel
         return brief;
     }
 
-    private static string AboutWait(SkillStats skill) => skill.Waits is not { } w ? "It wasn't seen coming ready before any use."
+    private static string AboutWait(SkillStats skill) => skill.HasCharges ? "It has charges, so there is no cooldown to wait for." : skill.Waits is not { } w ? "It wasn't seen coming ready before any use."
         : $"Used {StatsText.Wait(w.Average)} after coming ready on average, {StatsText.Wait(w.Longest)} at the longest. It was seen coming ready for {w.Within1 + w.Within2 + w.Within5 + w.Over5} of {skill.Uses} uses.";
 
-    private static (string Name, Brush Color)[] ShownWays(StatsPage page) => page.Stats.Skills.Any(s => s.NotSeen > 0) ? Ways : Ways[..2];
+    private static (string Name, Brush Color)[] ShownWays(StatsPage page) => [.. page.Stats.Skills.Any(s => s.NotSeen > 0) ? Ways : Ways[..2], .. page.Stats.Skills.Any(s => s.HasCharges) ? [("Charges", Charged)] : Array.Empty<(string, Brush)>()];
 
     private static WrapPanel Legend((string Name, Brush Color)[] pieces)
     {

@@ -265,6 +265,18 @@ public class FightStatsTests
         Near(Exact(30), stats.Bursts[0].HpLost);
     }
 
+    [Fact]
+    public void Nothing_is_said_of_how_ascent_came_ready()
+    {
+        var stats = Stats(Graph(100, null, null, Use(10, "damage-graph-ascent"), Ready(20, "damage-graph-ascent"), Use(30, "damage-graph-ascent")));
+
+        var ascent = Assert.Single(stats.Skills);
+        Assert.Equal((2, true), (ascent.Uses, ascent.HasCharges));
+        Assert.Equal((null, null, null), (ascent.OffCooldown, ascent.FromSkips, ascent.NotSeen));
+        Assert.Null(ascent.Waits);
+        Assert.All(stats.Uses, u => Assert.Equal(UseWay.Charge, u.Way));
+    }
+
     // Origin
 
     [Theory]

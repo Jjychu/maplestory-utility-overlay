@@ -21,7 +21,7 @@ internal static class RecordingStatus
     {
         if (!detectionOn)
         {
-            return new("Not recording:", "detection is off");
+            return new("Not logging:", "detection is off");
         }
         if (now is not null)
         {
@@ -30,11 +30,11 @@ internal static class RecordingStatus
                 // Both numbers are read at the same sizes of the game. With the HP read, only the panel is missing, and
                 // opening it helps; with neither, it is a cutscene or a size whose numbers can't be read.
                 return now.BossHp is not null
-                    ? new("Recording", Length(now.Elapsed) + Dot + "open Battle Analysis for the damage", FeatureStatusKind.Active)
-                    : new("Recording", Length(now.Elapsed) + Dot + "can't read the damage right now", FeatureStatusKind.Active);
+                    ? new("Logging", Length(now.Elapsed) + Dot + "open Battle Analysis for the damage", FeatureStatusKind.Active)
+                    : new("Logging", Length(now.Elapsed) + Dot + "can't read the damage right now", FeatureStatusKind.Active);
             }
             var hp = now.BossHp is { } percent ? string.Create(CultureInfo.InvariantCulture, $"{Dot}boss at {percent:0.0}%") : "";
-            return new("Recording", Length(now.Elapsed) + hp, FeatureStatusKind.Active);
+            return new("Logging", Length(now.Elapsed) + hp, FeatureStatusKind.Active);
         }
         if (saveFailed)
         {

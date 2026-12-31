@@ -127,6 +127,11 @@ internal sealed class UseSources(
         {
             return true;
         }
+        // The slot picked for Origin or Ascent is theirs, whatever else watches it.
+        if (own().FirstOrDefault(s => s.Slot == slot && s.Id is RecordedSkill.OriginId or RecordedSkill.AscentId) is { } picked)
+        {
+            return picked.Id == skillId && !picked.HasCharges;
+        }
         if (own().Any(s => s.HasCharges && s.Slot == slot))
         {
             return false;

@@ -31,12 +31,12 @@ public sealed class FightRecording
     public FightRecording(
         IEventSubscriber events, IClock clock, FightSources sources, Action<SavedFight> finished, Func<TimeSpan> shortest,
         Action<FightKind>? recording = null, Action<bool>? started = null, Action? ended = null, Func<bool>? recordsBosses = null, Func<bool>? recordsAnalysis = null,
-        Action? tooShort = null, TimeSpan? notBefore = null)
+        Action? tooShort = null, TimeSpan? notBefore = null, Func<TimeSpan>? endAfter = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(sources);
         var uses = new UseSources(sources.Skills, sources.Others, sources.Buffs);
-        var recorder = _recorder = new FightRecorder(clock, finished, uses.Counts, uses.NameOf, uses.CountsBuff, shortest, recording, recordsBosses, recordsAnalysis, tooShort, notBefore);
+        var recorder = _recorder = new FightRecorder(clock, finished, uses.Counts, uses.NameOf, uses.CountsBuff, shortest, recording, recordsBosses, recordsAnalysis, tooShort, notBefore, endAfter);
         On<BossFightStarted>(evt =>
         {
             var already = recorder.IsInBossFight;
@@ -62,6 +62,14 @@ public sealed class FightRecording
         // DetectionPaused doesn't end a fight: a pause is a gap in the readings.
         On<QuickslotBarHidden>(_ => Unseen());
         On<DetectionPaused>(_ => Unseen());
+        On<QuickslotBarShown>(_ => recorder.QuickslotsSeen());
+        On<DetectionPaused>(e =>
+        {
+            if (e.Resumes)
+            {
+                recorder.QuickslotsSeen(); // the time of the pause has no readings, so it counts for nothing
+            }
+        });
         On<BuffAppeared>(recorder.On);
         On<BuffDisappeared>(recorder.On);
         On<BossBindAppeared>(recorder.On);
@@ -78,6 +86,9 @@ public sealed class FightRecording
 
     /// <summary>Time went by: call about once a second, so that a fight also ends when nothing is read any more.</summary>
     public void Advance(TimeSpan now) => _recorder.Advance(now);
+
+    /// <inheritdoc cref="FightRecorder.IsInBossFight"/>
+    public bool IsInBossFight => _recorder.IsInBossFight;
 
     /// <inheritdoc cref="FightRecorder.IsByHand"/>
     public bool IsByHand => _recorder.IsByHand;

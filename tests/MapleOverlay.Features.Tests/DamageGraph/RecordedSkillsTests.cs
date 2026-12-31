@@ -59,6 +59,24 @@ public class RecordedSkillsTests
     }
 
     [Fact]
+    public void A_skill_on_the_slot_of_origin_or_ascent_drops_off_the_skills()
+    {
+        var onOrigin = _module.AddSkill(A, null)!.Id;
+        var onAscent = _module.AddSkill(B, null)!.Id;
+        _module.SetBurstSlot(RecordedSkill.OriginId, A, null);
+        _module.SetBurstSlot(RecordedSkill.AscentId, B, null);
+        _context.Others = [new WatchedFeature("Skill Notifier", true, [new WatchedItem("skill-notifier-1", "Orbit", A)])];
+
+        Assert.Equal([RecordedSkill.OriginId, RecordedSkill.AscentId], _module.AllSkills.Select(s => s.Id));
+        Assert.Equal([(2, RecordedSkill.OriginId)], Uses(Fight(Used("skill-notifier-1"), Used(RecordedSkill.OriginId))));
+
+        // Still in the list: it is back once the slot is free.
+        _module.ClearBurstSlot(RecordedSkill.OriginId);
+        _module.ClearBurstSlot(RecordedSkill.AscentId);
+        Assert.Equal([onOrigin, onAscent], _module.AllSkills.Select(s => s.Id));
+    }
+
+    [Fact]
     public void An_ascent_is_told_by_its_three_charges_also_one_saved_without_them()
     {
         _module.SetBurstSlot(RecordedSkill.AscentId, A, null);

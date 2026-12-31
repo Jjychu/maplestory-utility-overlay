@@ -46,6 +46,27 @@ public sealed partial class DamageGraphModule
         set => Choose(s => s.RemindAfterSeconds = Math.Clamp(value, 0, DamageGraphSettings.MaxRemindAfterSeconds));
     }
 
+    /// <summary>Whether a banner says to start Battle Analysis again after a transition.</summary>
+    public bool RemindAfterTransition
+    {
+        get => Choices.RemindAfterTransition;
+        set => Choose(s => s.RemindAfterTransition = value);
+    }
+
+    /// <summary>A quickslot bar gone for at least this many seconds was a transition.</summary>
+    public int TransitionSeconds
+    {
+        get => Math.Clamp(Choices.TransitionSeconds, DamageGraphSettings.MinTransitionSeconds, DamageGraphSettings.MaxTransitionSeconds);
+        set => Choose(s => s.TransitionSeconds = Math.Clamp(value, DamageGraphSettings.MinTransitionSeconds, DamageGraphSettings.MaxTransitionSeconds));
+    }
+
+    /// <summary>How many seconds Battle Analysis must be missing or standing still, with no boss HP, before a recorded boss fight whose boss is gone ends.</summary>
+    public int LogEndSeconds
+    {
+        get => Math.Clamp(Choices.LogEndSeconds, DamageGraphSettings.MinLogEndSeconds, DamageGraphSettings.MaxLogEndSeconds);
+        set => Choose(s => s.LogEndSeconds = Math.Clamp(value, DamageGraphSettings.MinLogEndSeconds, DamageGraphSettings.MaxLogEndSeconds));
+    }
+
     /// <summary>Whether a banner says that a fight is being recorded, as it starts.</summary>
     public bool BannerAtStart
     {
@@ -94,12 +115,12 @@ public sealed partial class DamageGraphModule
         }
         if (BannerAtStart)
         {
-            _context?.Alerts?.FightBanner.Show(kind == FightKind.Boss ? "Recording this fight" : "Recording this run", icon: null, ModuleId);
+            _context?.Alerts?.FightBanner.Show(kind == FightKind.Boss ? "Logging this fight" : "Logging this run", icon: null, ModuleId);
         }
     }
 
     private void TellTooShort() =>
-        _context?.Alerts?.FightBanner.Show($"Recording not saved: shorter than {ShortestSeconds} s", icon: null, ModuleId);
+        _context?.Alerts?.FightBanner.Show($"Logging not saved: shorter than {ShortestSeconds} s", icon: null, ModuleId);
 
     private void AnnounceSaved(SavedFight fight, bool saved)
     {
@@ -128,7 +149,7 @@ public sealed partial class DamageGraphModule
     private void OnFightEnded()
     {
         RefreshLabel();
-        if (!IsRecordingByHand) // that one goes on, and is saved later
+        if (!IsRecordingByHand && _recording?.IsInBossFight != true) // one that goes on is saved later
         {
             _picture = null; // of a fight that wasn't worth saving
         }

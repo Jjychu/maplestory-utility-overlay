@@ -106,14 +106,18 @@ internal static class QuickMenuContents
     public const string Features = "Features";
     public const string Open = "Open";
     public const string DetectText = "Detect character";
-    public const string RecordText = "Record damage";
-    public const string StopRecordText = "Stop recording damage";
+    public const string RecordText = "Log damage";
+    public const string StopRecordText = "Stop logging damage";
+    public const string LastGraphText = "Open last graph";
     public const string DetectionText = "Detection";
     public const string CalibrateText = "Calibrate";
     public const string CalibrateNeededText = "Calibrate (needed)";
 
     /// <summary>The key that detects the character from the game (1-9 pick a character, S opens settings).</summary>
     public const char DetectShortcut = 'D';
+
+    /// <summary>The key that opens the graph of the last saved fight.</summary>
+    public const char LastGraphShortcut = 'G';
 
     /// <summary>The key that starts a recording by hand, or stops the one going on.</summary>
     public const char RecordShortcut = 'R';
@@ -123,12 +127,13 @@ internal static class QuickMenuContents
     /// <param name="presetsFor">A character's presets by id: one group per feature that has two or more.</param>
     /// <param name="order">The player's order of the features; null lists them as registered.</param>
     /// <param name="record">Whether anything is being recorded, and what starts or stops it; null while the Damage Graph is off.</param>
+    /// <param name="openLastGraph">Null while the Damage Graph is off or has no saved fight.</param>
     public static IReadOnlyList<QuickMenuEntry> Build(
         CharacterMenu characters, OverlayController overlay, PipelineMenu pipeline,
         Action editLayout, Action openCalibration, Action openApp,
         Action? calibrate = null, Action? saveScreenshot = null, bool closeAfterCharacter = true,
         Action<string>? openSettings = null, Func<string, IReadOnlyList<PresetGroup>>? presetsFor = null,
-        ModuleOrder? order = null, (bool IsOn, Action Toggle)? record = null)
+        ModuleOrder? order = null, (bool IsOn, Action Toggle)? record = null, Action? openLastGraph = null)
     {
         var entries = new List<QuickMenuEntry>();
         entries.AddRange(characters.Characters.Select((c, i) => new QuickMenuEntry(
@@ -162,6 +167,10 @@ internal static class QuickMenuContents
         if (record is var (isOn, toggle))
         {
             entries.Add(new QuickMenuEntry(Open, isOn ? StopRecordText : RecordText, RecordShortcut, toggle) { IsButton = true });
+        }
+        if (openLastGraph is not null)
+        {
+            entries.Add(new QuickMenuEntry(Open, LastGraphText, LastGraphShortcut, openLastGraph, ReturnsToGame: false) { IsButton = true });
         }
         if (characters.Detect is { } detect)
         {

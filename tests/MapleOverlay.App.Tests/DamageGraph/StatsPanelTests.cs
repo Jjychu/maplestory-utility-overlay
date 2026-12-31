@@ -234,7 +234,7 @@ public class StatsPanelTests
         Assert.Contains(texts, t => t.StartsWith("Which uses came from skips and how long skills waited isn't known", StringComparison.Ordinal));
 
         panel.Show(InventedStats.Run());
-        Assert.Contains("No skill was recorded in this fight.", Texts(panel));
+        Assert.Contains("No skill was logged in this fight.", Texts(panel));
     });
 
     [Fact]

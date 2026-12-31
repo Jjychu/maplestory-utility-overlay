@@ -690,7 +690,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             {
                 dc.DrawLine(line, new Point(x, _frame.Plot.Top), new Point(x, _frame.TimeTop));
             }
-            var text = Text($"Phase {shown[n] + 1}", 12, Ink, FontWeights.SemiBold);
+            var text = Text(graph.NameOfPhase(shown[n]) ?? $"Phase {shown[n] + 1}", 12, Ink, FontWeights.SemiBold);
             var next = n + 1 < shown.Count ? XOf(graph.Phases[shown[n + 1]].From) - 4 : double.MaxValue;
             if (next - x - 5 < MinText)
             {
@@ -869,16 +869,16 @@ internal sealed partial class FightGraphView : FrameworkElement
         List<(string Text, string? Id)> lines =
         [
             (GraphText.Time(graph.Clock(seconds), tenths: true), null),
-            .. graph.Hp.Transitions.Where(t => t.Contains(seconds)).Select(t => ($"Transition to phase {graph.PhaseAt(t.To) + 1}", (string?)null)),
+            .. graph.Hp.Transitions.Where(t => t.Contains(seconds)).Select(t => ($"Transition to {graph.NameOfPhase(graph.PhaseAt(t.To)) ?? $"phase {graph.PhaseAt(t.To) + 1}"}", (string?)null)),
             .. graph.Bursts.Where(b => b.Time.Contains(seconds)).SelectMany(b => new[] { (GraphText.Into(b, seconds, graph.Origins.Contains(b.Time)) + (graph.UnseenEnds.Contains(b.Time) ? $" ({GraphText.EndNotSeen})" : ""), (string?)null), (GraphText.Since(b, seconds, graph.Total), null) }),
             ($"DPS, {GraphText.Dps(graph.Dps, graph.StartsOver)}: " + (moment.PerSecond is { } rate ? GraphText.Rate(rate) : "not read"), null),
-            ((graph.StartsOver ? $"Total in phase {graph.PhaseAt(seconds) + 1}: " : "Total so far: ")
+            ((graph.StartsOver ? $"Total in {graph.NameOfPhase(graph.PhaseAt(seconds)) ?? $"phase {graph.PhaseAt(seconds) + 1}"}: " : "Total so far: ")
                 + (moment.Total is { } total ? (moment.AtLeast ? "at least " : "") + GraphText.Damage(total) : "not read"), null),
         ];
         if (!graph.Hp.IsEmpty)
         {
             lines.Add(("Boss HP: " + (moment.BossHp is { } read
-                ? GraphText.Percent(read.Percent) + (graph.Hp.Phases.Count > 1 ? $" (phase {read.Phase + 1})" : "") : "not read"), null));
+                ? GraphText.Percent(read.Percent) + (graph.Hp.Phases.Count > 1 ? $" ({graph.NameOfPhase(read.Phase) ?? $"phase {read.Phase + 1}"})" : "") : "not read"), null));
         }
         var on = graph.Bars.Where(b => (_options.IsShown(GraphKeys.Bar(GraphKeys.Buff(b.Id))) || _options.IsShown(GraphKeys.Buff(b.Id))) && b.Bars.Any(t => t.Contains(seconds))).Select(b => _looks.Name(b.Id, graph.Fight) + (b.Bars.Any(t => t.Contains(seconds) && t.To >= graph.Fight.Seconds) ? $" ({GraphText.EndNotSeen})" : "")).ToList();
         if (on.Count > 0)

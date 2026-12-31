@@ -36,10 +36,10 @@ public sealed class RecordingStatusTests
         _clock.AdvanceSeconds(62);
         Read(61.4, 1000);
 
-        Assert.Equal(new FeatureStatus("Recording", "1:02  ·  boss at 61.4%", FeatureStatusKind.Active), Status());
+        Assert.Equal(new FeatureStatus("Logging", "1:02  ·  boss at 61.4%", FeatureStatusKind.Active), Status());
 
         _clock.AdvanceSeconds(5); // a cutscene
-        Assert.Equal(new FeatureStatus("Recording", "1:07", FeatureStatusKind.Active), Status());
+        Assert.Equal(new FeatureStatus("Logging", "1:07", FeatureStatusKind.Active), Status());
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class RecordingStatusTests
 
         _clock.AdvanceSeconds(1);
         Read(89);
-        Assert.Equal(new FeatureStatus("Recording", "0:10  ·  open Battle Analysis for the damage", FeatureStatusKind.Active), Status());
+        Assert.Equal(new FeatureStatus("Logging", "0:10  ·  open Battle Analysis for the damage", FeatureStatusKind.Active), Status());
 
         Read(null, 1000);
         Assert.Equal("0:10  ·  boss at 89.0%", Status().Detail);
@@ -64,7 +64,7 @@ public sealed class RecordingStatusTests
         _recorder.On(new BossFightStarted(_clock.Now));
         _clock.AdvanceSeconds(20);
 
-        Assert.Equal(new FeatureStatus("Recording", "0:20  ·  can't read the damage right now", FeatureStatusKind.Active), Status());
+        Assert.Equal(new FeatureStatus("Logging", "0:20  ·  can't read the damage right now", FeatureStatusKind.Active), Status());
     }
 
     [Fact]
@@ -88,6 +88,6 @@ public sealed class RecordingStatusTests
     {
         _recorder.On(new BossFightStarted(_clock.Now));
 
-        Assert.Equal(new FeatureStatus("Not recording:", "detection is off"), Status(detectionOn: false));
+        Assert.Equal(new FeatureStatus("Not logging:", "detection is off"), Status(detectionOn: false));
     }
 }

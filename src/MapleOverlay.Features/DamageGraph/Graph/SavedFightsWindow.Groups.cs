@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -149,6 +150,8 @@ internal sealed partial class SavedFightsWindow
         var title = new TextBlock { Text = $"{names.Count} fights picked", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) };
         var together = Primary("Open in one window", () => _openGraphs(names, GraphPlace.OneWindow));
         together.ToolTip = $"Up to {FightGraphWindow.Most} in a window; more go to another one";
+        var combine = Plain("Combine…", () => ShowCombineOrder([.. names.Order(StringComparer.Ordinal)]));
+        combine.ToolTip = "One new log of these, for a fight that ended early and was logged again. They stay as they are";
         _side.Content = new StackPanel
         {
             Margin = new Thickness(12, 0, 0, 0),
@@ -160,11 +163,63 @@ internal sealed partial class SavedFightsWindow
                     Children =
                     {
                         together, Plain("Open in own windows", () => _openGraphs(names, GraphPlace.OwnWindows)), AddToOpen(names),
-                        GroupButton(names), Danger("Delete fights", () => DeleteFights(names)),
+                        combine, GroupButton(names), Danger("Delete fights", () => DeleteFights(names)),
                     },
                 },
             },
         };
+    }
+
+    // The order is the player's to say; it starts as the fights' own.
+    private void ShowCombineOrder(List<string> order)
+    {
+        var rows = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
+        for (var i = 0; i < order.Count; i++)
+        {
+            var (at, line) = (i, _read[order[i]].Line!);
+            var up = Move("▲", "Earlier", at - 1);
+            var down = Move("▼", "Later", at + 1);
+            var words = new TextBlock
+            {
+                Text = $"{at + 1}.  {line.Made.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture)}  {line.Kind}, {line.Length}",
+                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = line.Title,
+            };
+            DockPanel.SetDock(down, Dock.Right);
+            DockPanel.SetDock(up, Dock.Right);
+            rows.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 4), Children = { down, up, words } });
+
+            Button Move(string sign, string name, int to)
+            {
+                var button = new Button { Content = sign, ToolTip = name, FontSize = 10, Margin = new Thickness(4, 0, 0, 0), IsEnabled = to >= 0 && to < order.Count };
+                AutomationProperties.SetName(button, $"{name}: fight {at + 1}");
+                button.Click += (_, _) =>
+                {
+                    (order[at], order[to]) = (order[to], order[at]);
+                    ShowCombineOrder(order);
+                };
+                return button;
+            }
+        }
+        _side.Content = new StackPanel
+        {
+            Margin = new Thickness(12, 0, 0, 0),
+            Children =
+            {
+                new TextBlock { Text = "Combine in this order", FontWeight = FontWeights.SemiBold }, rows,
+                new WrapPanel { Children = { Primary("Combine", () => CombineFights(order)), Plain("Cancel", ShowSeveral) } },
+            },
+        };
+    }
+
+    /// <summary>Saves one fight made of several (<see cref="FightCombiner"/>); those stay.</summary>
+    internal void CombineFights(IReadOnlyList<string> names)
+    {
+        if (Try("combine the fights", () => _store.Save(
+            FightCombiner.Combine([.. names.Select(n => _store.Load(n) ?? throw new InvalidOperationException($"{n} can't be read."))]),
+            _store.Picture(names[0]))))
+        {
+            Refresh();
+        }
     }
 
     private Button AddToOpen(IReadOnlyList<string> names)
