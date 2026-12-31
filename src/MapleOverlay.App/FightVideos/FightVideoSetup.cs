@@ -26,6 +26,9 @@ internal sealed record FightVideoSetup
     /// <summary>The character whose setup this is, for the graph's own arrangement; null for none.</summary>
     public string? Character { get; init; }
 
+    /// <summary>The character's quickslot bar, for a video it can't be made out in; null: the one the app has now.</summary>
+    public QuickslotBarSetup? Bar { get; init; }
+
     /// <summary>Whether the calibrated icons (buffs, the bind) are looked for.</summary>
     public bool UsesIcons { get; init; }
 

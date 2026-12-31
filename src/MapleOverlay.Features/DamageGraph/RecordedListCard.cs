@@ -159,9 +159,8 @@ internal sealed class RecordedListCard : Border
             _bursts.Children.Add(RingRow(ring, moved));
         }
         Fill(Skills, _skills, [.. _module.Skills.Where(s => !moved.Contains(s.Id) && Listed(s.Slot)).Select(Row), .. others.Where(o => o.IsRecorded && !o.Item.IsBuff && !moved.Contains(o.Item.Id) && Listed(o.Item.Slot)).Select(Row)], "No skills yet.");
-        var pots = OzRing.Pots.Select(p => RingRow(p, moved)).ToList(); // first, and they take theirs from the lines below
-        Fill(Buffs, _buffs, [.. pots, .. _module.Buffs.Where(b => !moved.Contains(b.Id)).Select(Row), .. others.Where(o => o.IsRecorded && o.Item.IsBuff && !moved.Contains(o.Item.Id)).Select(Row)], "");
-        bool HasOwnRow(WatchedItem item) => item.IsBuff && OzRing.All.Any(r => r.Says(item.Name));
+        Fill(Buffs, _buffs, [.. _module.Buffs.Where(b => !moved.Contains(b.Id)).Select(Row), .. others.Where(o => o.IsRecorded && o.Item.IsBuff && !moved.Contains(o.Item.Id)).Select(Row)], "");
+        bool HasOwnRow(WatchedItem item) => item.IsBuff && OzRing.Rings.Any(r => r.Says(item.Name));
         Fill(Unused, _unused, [.. others.Where(o => !o.IsRecorded && !HasOwnRow(o.Item) && (o.Item.IsBuff || Listed(o.Item.Slot ?? o.Item.OffSlot))).OrderBy(o => o.Item.IsBuff).Select(Row)], "");
     }
 
@@ -506,9 +505,7 @@ internal sealed class RecordedListCard : Border
         box.SetResourceReference(BackgroundProperty, "Theme.Bg");
         if (image is not null)
         {
-            var source = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Bgr32, null, image.Bgra.ToArray(), image.Width * 4);
-            source.Freeze();
-            box.Child = new Image { Source = source };
+            box.Child = new Image { Source = IconBitmap.From(image) };
         }
         return box;
     }

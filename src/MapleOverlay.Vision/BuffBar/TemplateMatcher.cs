@@ -31,6 +31,9 @@ internal sealed class PreparedTemplate
     /// <summary>A 32 px icon without its bottom-right corner, where a count is.</summary>
     private static readonly (int Left, int Top, int Right, int Bottom)[] AroundCount = [(2, 2, 30, 20), (2, 20, 14, 30)];
 
+    /// <summary>What is compared of an icon without a number.</summary>
+    private static readonly (int Left, int Top, int Right, int Bottom)[] InsideFrame = [(3, 0, 29, 3), (0, 3, 32, 29), (3, 29, 29, 32)];
+
     /// <summary>The bands are too thin to shrink further than this.</summary>
     private const int MaxBandedFactor = 3;
 
@@ -60,9 +63,9 @@ internal sealed class PreparedTemplate
         CoarseWidth = Width / Factor;
         CoarseHeight = Height / Factor;
 
-        (int Left, int Top, int Right, int Bottom)[] rects = hasCountdown
-            ? [.. bands!.Select(b => Scale(b, Width / 32f, Height / 32f))]
-            : [(0, 0, Width, Height)];
+        // An icon without a number leaves out its rounded corners, which show whatever is behind it.
+        (int Left, int Top, int Right, int Bottom)[] rects =
+            [.. (bands ?? InsideFrame).Select(b => Scale(b, Width / 32f, Height / 32f))];
         Full = [.. rects.Select(r => Part(gray, Width, r))];
 
         if (Factor > 1)

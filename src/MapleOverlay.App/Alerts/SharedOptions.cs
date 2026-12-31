@@ -395,9 +395,7 @@ internal sealed class ColorOptionsView : DockPanel
         {
             return null;
         }
-        var picture = System.Windows.Media.Imaging.BitmapSource.Create(
-            icon.Width, icon.Height, 96, 96, PixelFormats.Bgr32, null, icon.Bgra.ToArray(), icon.Width * 4);
-        picture.Freeze();
+        var picture = IconBitmap.From(icon);
         var sample = new Border
         {
             Width = 20,

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.SkillNotifier;
 
@@ -14,10 +15,7 @@ internal sealed class SkillIconConverter : IValueConverter
         {
             return null;
         }
-        var source = BitmapSource.Create(
-            image.Width, image.Height, 96, 96, PixelFormats.Bgr32, null, image.Bgra.ToArray(), image.Width * 4);
-        source.Freeze();
-        return source;
+        return IconBitmap.From(image);
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>

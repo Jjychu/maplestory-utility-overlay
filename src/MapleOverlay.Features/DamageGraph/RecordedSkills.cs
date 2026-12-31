@@ -74,7 +74,7 @@ public sealed class RecordedBuff
         name.Split(' ', '-', '(', ')').Select(w => w.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')).Contains(word, StringComparer.OrdinalIgnoreCase);
 }
 
-/// <summary>An Oz ring or a pot: a row that is always there, with a buff icon all characters share.</summary>
+/// <summary>An Oz ring: a row that is always there, with a buff icon all characters share.</summary>
 /// <param name="Key">It is in the settings: never change it.</param>
 /// <param name="Says">Whether a buff's name says that it is this ring.</param>
 internal sealed record OzRing(string Key, string Name, Func<string, bool> Says)
@@ -86,14 +86,6 @@ internal sealed record OzRing(string Key, string Name, Func<string, bool> Says)
     /// <summary>Listed with the bursts.</summary>
     public static IReadOnlyList<OzRing> Rings { get; } = [Restraint];
 
-    /// <summary>Listed first among the buffs.</summary>
-    public static IReadOnlyList<OzRing> Pots { get; } =
-    [
-        new("sayram", "Sayram's Pot", name => name.Contains("sayram", StringComparison.OrdinalIgnoreCase)),
-        new("collector", "Collector's Pot", name => name.Contains("collector", StringComparison.OrdinalIgnoreCase)),
-    ];
-
-    public static IReadOnlyList<OzRing> All { get; } = [.. Rings, .. Pots];
 }
 
 /// <summary>A character's recorded skills and buffs.</summary>

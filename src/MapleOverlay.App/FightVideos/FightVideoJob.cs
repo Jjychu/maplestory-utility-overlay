@@ -72,7 +72,7 @@ internal sealed class FightVideoJob(
         layout ??= FightVideoReader.Detect(video, section, calibration.UiScaleFor(size, profiles), out _, cancel)
             // Where nothing tells the UI size, it is the game's own default.
             ?? new FightVideoLayout(calibration.KnownUiScaleFor(size, profiles) ?? UiLayout.DefaultUi, null);
-        layout = layout with { Bar = layout.Bar ?? savedBar };
+        layout = layout with { Bar = layout.Bar ?? setup.Bar ?? savedBar };
         var info = new FileInfo(path);
         var began = RecordingStart.Began(path, info.CreationTime, info.LastWriteTime, video.Duration);
         var length = (section.To ?? video.Duration) - section.From;

@@ -1,4 +1,5 @@
 using System.IO;
+using MapleOverlay.App.Quickslots;
 using MapleOverlay.App.Characters;
 using MapleOverlay.App.FightVideos;
 using MapleOverlay.App.Modules;
@@ -41,11 +42,15 @@ public sealed class CharacterVideoSetupTests : IDisposable
         {
             Skills = [new RecordedSkill { Id = RecordedSkill.IdPrefix + "1", Name = "Own", Slot = new QuickslotSlot(1, 1) }],
         });
+        store.Global(QuickslotBarSettings.SectionKey).Set(new QuickslotBarSettings { Confirmed = true, Columns = 12 });
+        characters.SectionFor(other.Id, QuickslotBarSettings.SectionKey).Set(new QuickslotBarSettings { Confirmed = true, Columns = 8 });
         var before = File.ReadAllText(file);
 
         var setup = CharacterVideoSetup.Of(store, characters, other, _ => true);
 
         Assert.Equal(other.Id, setup.Character);
+        Assert.Equal(8, setup.Bar?.Columns);
+        Assert.Equal(12, CharacterVideoSetup.Of(store, characters, active, _ => true).Bar?.Columns);
         Assert.Equal(["Own"], setup.Skills.Select(s => s.Name));
         Assert.Contains(setup.Quickslots, w => w.SkillId == skill.Id && w.Slot == new QuickslotSlot(0, 3));
         Assert.Contains(setup.Quickslots, w => w.Slot == new QuickslotSlot(1, 1));

@@ -45,7 +45,7 @@ internal sealed record StatsPage(SavedFight Fight, FightStats Whole, FightStats 
 }
 
 /// <summary>
-/// The fight in numbers, beside its graph or in a window of its own: the main numbers, the bursts, the skills and a buff. Buttons on top switch the kinds of parts on and off. What is
+/// The fight in numbers, beside its graph or in a window of its own: the main numbers, the bursts, the minis, the skills and a buff. Buttons on top switch the kinds of parts on and off. What is
 /// picked is the graph's to say: the panel only asks for it. The settings and the place on the page stay when other numbers are shown.
 /// </summary>
 internal sealed partial class StatsPanel : Border
@@ -84,6 +84,8 @@ internal sealed partial class StatsPanel : Border
     private readonly NumberBox _originSeconds = FirstSeconds("First seconds of Origin bursts"), _firstSeconds = FirstSeconds("First seconds of bursts");
     private readonly Border _originSwatch = Swatch(null), _firstSwatch = Swatch(null);
     private readonly StackPanel _firstNumbers = new() { Orientation = Orientation.Horizontal }, _burstList = new();
+    private readonly StackPanel _minis = new(), _miniList = new();
+    private readonly Border _burstFirst = new(), _miniFirst = new(); // the choice of first seconds stands in one of them
     private readonly StackPanel _onlyButtons = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox _buffBox = Choice("Buff to show");
     private readonly StackPanel _buffTimes = new(), _skillList = new();
@@ -146,7 +148,9 @@ internal sealed partial class StatsPanel : Border
         _firstSeconds.ValueChanged += (_, _) => TellFirst();
         _bursts.Children.Add(BurstSection());
         _normal.Children.Add(Section(new StackPanel { Children = { Fold("Normal", _normalList), _normalList } }, 12));
+        _minis.Children.Add(MiniSection());
         _parts.Children.Add(_bursts);
+        _parts.Children.Add(_minis);
         _parts.Children.Add(_normal);
         var summary = Fold("Summary", _tiles);
         summary.Margin = new Thickness(Side, 0, Side, 8);
@@ -279,7 +283,7 @@ internal sealed partial class StatsPanel : Border
     // One under the other, or the bursts and the buff beside each other over the skills.
     private void PlaceLists()
     {
-        var beside = _wide && (_bursts.Visibility == Visibility.Visible || _normal.Visibility == Visibility.Visible);
+        var beside = _wide && (_bursts.Visibility == Visibility.Visible || _minis.Visibility == Visibility.Visible || _normal.Visibility == Visibility.Visible);
         (int Row, int Column) buff = beside ? (0, 1) : _wide ? (0, 0) : (2, 0);
         Grid.SetRow(_focus, buff.Row);
         Grid.SetColumn(_focus, buff.Column);

@@ -44,7 +44,7 @@ public sealed partial class DamageGraphModule
     private bool ShareRings()
     {
         var added = false;
-        foreach (var ring in OzRing.All)
+        foreach (var ring in OzRing.Rings)
         {
             added |= ShareRing(ring);
         }
