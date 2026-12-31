@@ -35,10 +35,10 @@ internal sealed class ColorPicker : StackPanel
     /// <summary>The darkest the square goes: a darker glow can hardly be seen over the game.</summary>
     private const double MinValue = 0.2;
 
-    /// <summary>A row for each hue, light to deep, all bright enough to show over the game.</summary>
+    /// <summary>A row for each hue, light to deep, bright enough to show over the game; black is in the first.</summary>
     private static readonly string[] Palette =
     [
-        "#FFFFFF", "#FFF3B0", "#D6F6FF",
+        "#FFFFFF", "#000000", "#FFF3B0",
         "#FF8A8A", "#FF3B3B", "#E8002A",
         "#FFC285", "#FF9A1F", "#FF6A00",
         "#FFF56B", "#FFEA00", "#FFC800",
