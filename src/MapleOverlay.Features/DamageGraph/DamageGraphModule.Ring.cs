@@ -5,8 +5,12 @@ namespace MapleOverlay.Features.DamageGraph;
 
 // An Oz ring's icon is the same for every character, and calibration already keeps a box for all of them under its id. So
 // that id is remembered for all, and each character's own list is given it once.
-public sealed partial class DamageGraphModule
+public sealed partial class DamageGraphModule : ISharedIconSource
 {
+    public event EventHandler? SharedIconsChanged;
+
+    public string? SharedIconId(string key) => OzRing.Rings.FirstOrDefault(r => r.Key == key) is { } ring ? SharedRing(ring) : null;
+
     /// <summary>The id of a ring's shared icon; null until one is known.</summary>
     internal string? SharedRing(OzRing ring) => _context?.Settings.Get<RecordedSkillsShared>().Rings?.GetValueOrDefault(ring.Key);
 
@@ -103,6 +107,7 @@ public sealed partial class DamageGraphModule
         var shared = _context!.Settings.Get<RecordedSkillsShared>();
         (shared.Rings ??= [])[ring.Key] = icon;
         _context.Settings.Set(shared);
+        SharedIconsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // The player picked another icon as Ring of Restraint in Stats: that one is shared from now on.

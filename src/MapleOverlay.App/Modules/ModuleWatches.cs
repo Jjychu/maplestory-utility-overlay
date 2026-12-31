@@ -7,6 +7,18 @@ namespace MapleOverlay.App.Modules;
 /// <param name="isOn">Whether the module with this id is switched on.</param>
 internal sealed class ModuleWatches(IReadOnlyList<IFeatureModule> modules, Func<string, bool> isOn)
 {
+    /// <summary>Lets the modules that watch a shared icon ask the one that knows it. Call once they are initialized.</summary>
+    public void ShareIcons()
+    {
+        foreach (var source in modules.OfType<ISharedIconSource>())
+        {
+            foreach (var user in modules.OfType<ISharedIconUser>())
+            {
+                user.UseSharedIcons(source);
+            }
+        }
+    }
+
     /// <summary>Every module's cells. Two modules may ask for the same slot: each gets events under its own id.</summary>
     public IReadOnlyList<QuickslotWatch> Quickslots() => [.. On<IQuickslotWatcher>().SelectMany(w => w.QuickslotWatches)];
 

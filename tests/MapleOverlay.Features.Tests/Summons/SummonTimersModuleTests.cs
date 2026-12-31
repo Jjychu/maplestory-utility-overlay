@@ -993,6 +993,48 @@ public class SummonTimersModuleTests
         });
     }
 
+    [Fact]
+    public void A_summon_that_is_off_can_be_calibrated_and_the_button_says_whether_there_is_an_icon()
+    {
+        OnSta(() =>
+        {
+            var settings = new SummonSettings();
+            var asked = new List<(string, bool)>();
+            var view = new SummonSettingsView(settings, _ => { }, actions: new Calibrations(asked), iconIdOf: _ => "shared");
+            var janus = settings.Summons[0];
+            view.Measure(new Size(500, 2000));
+            view.Arrange(new Rect(0, 0, 500, 2000));
+            view.UpdateLayout();
+            var host = (ContentControl)view.FindName("DetailHost");
+            var button = (Button)LogicalTreeHelper.FindLogicalNode((DependencyObject)host.Content, "CalibrateSummonButton");
+
+            Assert.False(janus.Enabled);
+            Assert.True(button.IsEnabled);
+            Assert.Equal("Calibrate Icon", button.Content);
+            button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+            janus.Icon = FakeTemplateImages.Solid(32, 32, 1, 2, 3);
+            view.Select(janus);
+            Assert.Equal("Recalibrate Icon", button.Content);
+            button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+            Assert.Equal([("shared", false), ("shared", true)], asked);
+        });
+    }
+
+    private sealed class Calibrations(List<(string, bool)> asked) : IAppActions
+    {
+        public void Calibrate()
+        {
+        }
+
+        public void Calibrate(string stepId, bool redraw) => asked.Add((stepId, redraw));
+
+        public void EditLayout()
+        {
+        }
+    }
+
     private static AlertTimeline Timeline(SummonSettingsView view)
     {
         var host = (ContentControl)view.FindName("DetailHost");

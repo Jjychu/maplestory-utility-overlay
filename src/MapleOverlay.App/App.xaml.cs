@@ -221,6 +221,7 @@ public partial class App : Application
         _overlay = StartOverlay(Settings, layout, bannerItems, _overlayGate, module => new ModuleContext(
             bus, clock, Settings.Module(module.Id), alerts, _templateImages, _quickslots, _characters.DataFor(module.Id), actions,
             () => watches.Features(module.Id)));
+        watches.ShareIcons();
         var reloadCells = ReloadWhenCellsChange(watchers, watches.Quickslots, countdownWatchers, watches.Countdowns, barSettings, chargeWatchers, watches.Charges, FightReadings);
         foreach (var recorder in _modules.Modules.OfType<IBuffRecorder>())
         {

@@ -21,6 +21,7 @@ public sealed record SummonGlowStyleOption(string Value, string Label);
 public partial class SummonSettingsView : UserControl
 {
     private readonly Action<Summon> _test;
+    private readonly Func<Summon, string> _iconIdOf;
     private readonly IQuickslots _quickslots;
     private readonly ICharacterData? _character;
     private readonly IAlertServices? _alerts;
@@ -41,7 +42,8 @@ public partial class SummonSettingsView : UserControl
     private readonly Dictionary<(SummonPreset, string), Summon> _openedSummons = [];
 
     public SummonSettingsView(SummonSettings settings, Action<Summon> test, IQuickslots? quickslots = null,
-        ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null)
+        ICharacterData? character = null, IAlertServices? alerts = null, IAppActions? actions = null,
+        Func<Summon, string>? iconIdOf = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _test = test ?? throw new ArgumentNullException(nameof(test));
@@ -49,6 +51,7 @@ public partial class SummonSettingsView : UserControl
         _character = character;
         _alerts = alerts;
         _actions = actions ?? NoAppActions.Instance;
+        _iconIdOf = iconIdOf ?? (summon => summon.Id);
         InitializeComponent();
         ArrangePage();
         DetailHost.SizeChanged += (_, e) =>
@@ -193,6 +196,10 @@ public partial class SummonSettingsView : UserControl
         if (_selected is not null)
         {
             var hasSlot = _selected.Slot is not null;
+            var boxed = _selected.Icon is not null;
+            var calibrate = Part<Button>("CalibrateSummonButton");
+            calibrate.Content = boxed ? "Recalibrate Icon" : "Calibrate Icon";
+            calibrate.ToolTip = boxed ? "Takes this summon's icon again" : "Takes this summon's icon";
             Part<FrameworkElement>("GlowOptions").Visibility = hasSlot ? Visibility.Visible : Visibility.Collapsed;
             Part<FrameworkElement>("NoSlotHint").Visibility = hasSlot ? Visibility.Collapsed : Visibility.Visible;
             ShowWarnings();
@@ -585,7 +592,7 @@ public partial class SummonSettingsView : UserControl
         }
         else
         {
-            _actions.Calibrate(summon.Id, redraw: false);
+            _actions.Calibrate(_iconIdOf(summon), redraw: false);
         }
     }
 
@@ -593,7 +600,7 @@ public partial class SummonSettingsView : UserControl
     {
         if (sender is FrameworkElement { Tag: Summon summon })
         {
-            _actions.Calibrate(summon.Id, redraw: true);
+            _actions.Calibrate(_iconIdOf(summon), redraw: summon.Icon is not null);
         }
     }
 

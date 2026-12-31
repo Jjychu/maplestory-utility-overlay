@@ -35,6 +35,7 @@ internal static class CharacterVideoSetup
                 character: new FixedCharacter(character.Id, character.Name, new SettingsCopy(characters.SectionFor(character.Id, m.Id))),
                 otherFeatures: () => watches.Features(m.Id)));
         }
+        watches.ShareIcons();
         var graph = registry.Modules.OfType<DamageGraphModule>().Single();
         // Taken now, on the thread the modules are made on: the video is read on another.
         var countdowns = watches.Countdowns();
