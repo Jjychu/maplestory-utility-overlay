@@ -214,8 +214,7 @@
                         <WrapPanel>
                         <Button x:Name="UndoSummonButton" Content="Undo This Summon's Changes" Click="OnUndoSummonClick" Margin="0,4,6,0"
                                 ToolTipService.ShowOnDisabled="True" ToolTip="This summon back to how it was when you opened this window" />
-                        <Button Content="Recalibrate Icon" Tag="{Binding}" Click="OnRecalibrateClick" Margin="0,4,6,0"
-                                IsEnabled="{Binding Enabled}" ToolTip="Takes this summon's icon again" />
+                        <Button x:Name="CalibrateSummonButton" Tag="{Binding}" Click="OnRecalibrateClick" Margin="0,4,6,0" />
                         </WrapPanel>
                     </DockPanel>
                 </StackPanel>

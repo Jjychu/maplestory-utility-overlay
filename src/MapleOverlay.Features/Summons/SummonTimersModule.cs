@@ -22,7 +22,7 @@ namespace MapleOverlay.Features.Summons;
 /// The warning is latched on the number, not on the icon appearing: the detectors are rebuilt on recalibration and
 /// resize, and the same cast must not warn twice.
 /// </remarks>
-public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, IQuickslotWatcher, IWatchedItems
+public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, IQuickslotWatcher, IWatchedItems, ISharedIconUser
 {
     /// <summary>Keys the saved settings: never change it.</summary>
     public const string ModuleId = "summon-timers";
@@ -63,6 +63,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
     /// <summary>The preset whose summons are in use, to notice a switch.</summary>
     private SummonPreset? _preset;
     private string? _characterId;
+    private ISharedIconSource? _sharedIcons;
 
     private readonly Func<TimeSpan, Action, IDisposable> _startTimer;
 
@@ -92,8 +93,9 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
         .ToList();
 
     // The boxed icon comes first: the slot's picture may have been taken on cooldown, with the number on it.
+    // Uses of a watched slot are published under the summon's id, what its icon does under the icon's.
     public IReadOnlyList<WatchedItem> WatchedItems =>
-        [.. Settings.Summons.Select(s => new WatchedItem(s.Id, s.Name, IsSlotWatched(s) ? s.Slot : null, s.Enabled, s.Icon ?? s.Picture?.ToImage(), IsBuff: true))];
+        [.. Settings.Summons.Select(s => new WatchedItem(IsSlotWatched(s) ? s.Id : IconIdOf(s), s.Name, IsSlotWatched(s) ? s.Slot : null, s.Enabled, s.Icon ?? s.Picture?.ToImage(), IsBuff: true))];
 
     private static bool IsSlotWatched(Summon summon) => summon is { Enabled: true, Glow: true, GlowWhenReady: true, Slot: not null };
 
@@ -105,7 +107,37 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
 
     public bool IsRunning => _running.Count > 0;
 
-    public IReadOnlyList<string> CountdownIconIds => Settings.Summons.Where(s => s.Enabled).Select(s => s.Id).ToList();
+    public IReadOnlyList<string> CountdownIconIds => Settings.Summons.Where(s => s.Enabled).Select(IconIdOf).Distinct().ToList();
+
+    public void UseSharedIcons(ISharedIconSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        _sharedIcons = source;
+        source.SharedIconsChanged += (_, _) => OnSharedIconsChanged();
+        OnSharedIconsChanged();
+    }
+
+    private void OnSharedIconsChanged()
+    {
+        Refresh();
+        CountdownIconsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// The calibrated icon the summon is known by: its own, except that Ring of Restraint takes the one the other features
+    /// share. Its own is used while only that one is boxed at this screen size.
+    /// </summary>
+    internal string IconIdOf(Summon summon)
+    {
+        if (summon.Id != SummonSettings.RestraintRingId || _sharedIcons?.SharedIconId(SharedIcons.RingOfRestraint) is not { } shared)
+        {
+            return summon.Id;
+        }
+        return IconOf(shared) is not null || IconOf(summon.Id) is null ? shared : summon.Id;
+    }
+
+    // A class summon added for the ring before it had a row may share the ring row's icon.
+    private List<Summon> SummonsWith(string iconId) => Settings.Summons.Where(s => IconIdOf(s) == iconId).ToList();
 
     public bool OwnsIcon(string iconId) => iconId.StartsWith(SummonSettings.IconPrefix, StringComparison.Ordinal);
 
@@ -115,9 +147,9 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
     /// <summary>A switched-off summon's icon can still be recalibrated from its page.</summary>
     public CalibrationRequirements RequestableCalibration => RequirementsFor(Settings.Summons);
 
-    private static CalibrationRequirements RequirementsFor(IEnumerable<Summon> chosen)
+    private CalibrationRequirements RequirementsFor(IEnumerable<Summon> chosen)
     {
-        var summons = chosen.ToList();
+        var summons = chosen.DistinctBy(IconIdOf).ToList();
         return summons.Count == 0
             ? CalibrationRequirements.None
             : new CalibrationRequirements(
@@ -126,7 +158,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
                     new RegionRequirement(KnownRegions.BuffFavorites, "Buff Favorites", IsOptional: true),
                 ],
                 summons.Select(s => new IconRequirement(
-                    s.Id, $"{s.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites], FreshHint, BoxTips)));
+                    IconIdOf(s), $"{s.Name} Icon", [KnownRegions.BuffBar, KnownRegions.BuffFavorites], FreshHint, BoxTips)));
     }
 
     public void Initialize(IModuleContext context)
@@ -224,7 +256,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
 
     public object? CreateSettingsView() => new SummonSettingsView(
         Settings, Test, _context?.Quickslots ?? NoQuickslots.Instance, _context?.Character, _context?.Alerts,
-        _context?.Actions);
+        _context?.Actions, IconIdOf);
 
     /// <summary>Fires the summon's alerts now (the settings page's Test button).</summary>
     public void Test(Summon summon)
@@ -235,10 +267,14 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
 
     private void OnTimerRead(BuffTimerRead evt)
     {
-        if (Settings.Find(evt.BuffId) is not { Enabled: true } summon)
+        foreach (var summon in SummonsWith(evt.BuffId).Where(s => s.Enabled))
         {
-            return;
+            OnTimerRead(summon, evt);
         }
+    }
+
+    private void OnTimerRead(Summon summon, BuffTimerRead evt)
+    {
         if (!_casts.TryGetValue(summon.Id, out var cast))
         {
             _casts[summon.Id] = cast = new Cast();
@@ -296,7 +332,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
         }
         if (summon.ShowBanner)
         {
-            alerts.SummonBanner.Show($"{summon.Name} ending in {seconds}s", IconOf(summon.Id), summon.Id);
+            alerts.SummonBanner.Show($"{summon.Name} ending in {seconds}s", IconOf(IconIdOf(summon)), summon.Id);
         }
         if (summon.TickSound)
         {
@@ -327,16 +363,27 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
     /// <summary>The icon showing again once its time is out is a recast, before any number can be read.</summary>
     private void OnAppeared(BuffAppeared evt)
     {
-        if (_casts.TryGetValue(evt.BuffId, out var cast) && cast.Left(evt.Timestamp) <= EndedSlack)
+        foreach (var summon in SummonsWith(evt.BuffId))
         {
-            _casts.Remove(evt.BuffId);
-            StopGlow(evt.BuffId);
+            if (_casts.TryGetValue(summon.Id, out var cast) && cast.Left(evt.Timestamp) <= EndedSlack)
+            {
+                _casts.Remove(summon.Id);
+                StopGlow(summon.Id);
+            }
         }
     }
 
     private void OnDisappeared(BuffDisappeared evt)
     {
-        if (_casts.TryGetValue(evt.BuffId, out var cast) && cast.Left(evt.Timestamp) > DismissedMargin)
+        foreach (var summon in SummonsWith(evt.BuffId))
+        {
+            OnDisappeared(summon, evt);
+        }
+    }
+
+    private void OnDisappeared(Summon summon, BuffDisappeared evt)
+    {
+        if (_casts.TryGetValue(summon.Id, out var cast) && cast.Left(evt.Timestamp) > DismissedMargin)
         {
             cast.Quiet = true;
         }
@@ -346,7 +393,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
             cast.Remaining = TimeSpan.Zero;
             cast.At = evt.Timestamp;
             cast.HoldAtEnd = false;
-            if (Settings.Find(evt.BuffId) is { Enabled: true } summon)
+            if (summon.Enabled)
             {
                 WarnIfDue(summon, cast, TimeSpan.Zero, evt.Timestamp);
             }
@@ -420,7 +467,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
             var when = secondsLeft > 0 ? $"ending in {secondsLeft}s"
                 : secondsLeft == 0 ? "has ended"
                 : $"ended {-secondsLeft}s ago";
-            alerts.SummonBanner.Show($"{summon.Name} {when}", IconOf(summon.Id), summon.Id);
+            alerts.SummonBanner.Show($"{summon.Name} {when}", IconOf(IconIdOf(summon)), summon.Id);
         }
         // A test glow has no recast to end it, so it gets the usual length.
         if (summon.Glow && (timestamp is null || !summon.GlowWhenReady))
@@ -461,6 +508,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
         StopAllGlows();
         _icons.Clear();
         Refresh();
+        CountdownIconsChanged?.Invoke(this, EventArgs.Empty); // which icon a shared one is can differ by screen size
     }
 
     private void OnCharacterChanged(object? sender, EventArgs e)
@@ -518,7 +566,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
     {
         foreach (var summon in Settings.Summons)
         {
-            var icon = IconOf(summon.Id);
+            var icon = IconOf(IconIdOf(summon));
             summon.Icon = icon;
             summon.IsMissing = summon.Enabled && icon is null;
             summon.Status = !summon.Enabled ? "Off"

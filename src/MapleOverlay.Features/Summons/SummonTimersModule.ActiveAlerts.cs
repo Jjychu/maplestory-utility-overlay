@@ -33,7 +33,7 @@ public sealed partial class SummonTimersModule : IActiveAlertSource
         }
         // The warnings are read off the buff icon; the glow that waits for the skill goes by its slot alone.
         var onBar = summon.Slot is { } slot && _context?.Quickslots is { IsSetUp: true } bar && slot.Column < bar.Columns;
-        var ready = IconOf(summon.Id) is not null || (summon is { Glow: true, GlowWhenReady: true } && onBar);
+        var ready = IconOf(IconIdOf(summon)) is not null || (summon is { Glow: true, GlowWhenReady: true } && onBar);
         return new ActiveAlert(summon.Name, kinds, summon.WaitsForBossFight ? "boss fights" : "", ready);
     }
 }
