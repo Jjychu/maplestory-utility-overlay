@@ -722,6 +722,7 @@
 
 ## Known issues
 
+- Icons that look very similar (2026-12-31): a class with such skill or buff icons might have one taken for another. Also in the README.
 - With the game's "Default" display method (2026-12-30) the alerts tell a burst of under 2:00 from a mini burst about 1.2 s after its use, against a few tenths with "Sec." and "Min. + Sec.". Fights saved before that day can hold the marks of both; the numbers behind them weren't kept.
 - Buffs with "Side, Normal" (2026-12-30): on a bright icon a corner number can go unread for some seconds. Seen at 1440p "Default Ratio" with 4:17 to 4:08 on one orange icon, and at "Ideal Ratio" with two single seconds on a yellow one. No wrong time was read. White minutes on a pale icon may not read either, which has no effect unless the icon's saved picture also stops matching.
 - Damage Graph, Stats (2026-12-29): with "Fold transitions" on, the graph's clock leaves the transitions out while the times in Stats are those of the whole fight.
