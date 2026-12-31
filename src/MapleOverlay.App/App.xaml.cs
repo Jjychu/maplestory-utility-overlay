@@ -148,7 +148,7 @@ public partial class App : Application
             weakMatch: OnScaledIconWeak,
             rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()),
             charges: watches.Charges, ownsChargeIcon: watches.OwnsCharge,
-            fightReadings: FightReadings);
+            fightReadings: FightReadings, character: () => _characters?.Active.Id);
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
@@ -325,7 +325,8 @@ public partial class App : Application
             watches,
             () => countdowns().Watched,
             charges,
-            fightReadings);
+            fightReadings,
+            () => _characters?.Active.Id);
         // Rebuilding the detectors reads the calibration from disk, so a run of quick changes (clicking through the
         // quickslots) must cost one rebuild shortly after the last of them, not one for each.
         var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
