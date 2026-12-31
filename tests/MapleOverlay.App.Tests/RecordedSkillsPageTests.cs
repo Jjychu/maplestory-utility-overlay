@@ -285,7 +285,7 @@ public class RecordedSkillsPageTests
     });
 
     [Fact]
-    public void The_ring_and_the_pots_have_rows_of_their_own() => StaThread.Run(() =>
+    public void The_ring_has_a_row_of_its_own() => StaThread.Run(() =>
     {
         Show();
         Assert.Contains("Ring of Restraint", Texts());
@@ -296,8 +296,8 @@ public class RecordedSkillsPageTests
         Assert.Equal("Ring of Restraint", ring.Name);
         Assert.Equal((ring.Id, false), _context.App.Boxed);
         Assert.Contains("Its icon isn't boxed yet, so it isn't logged", Texts());
-        Assert.Contains("Sayram's Pot", Texts());
-        Assert.Contains("Collector's Pot", Texts());
+        Assert.DoesNotContain("Sayram's Pot", Texts());
+        Assert.DoesNotContain("Collector's Pot", Texts());
 
         _context.Images.Set(ring.Id, Picture(230, 200, 60));
         _view = null;

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MapleOverlay.App.Characters;
 using MapleOverlay.App.Modules;
+using MapleOverlay.App.Quickslots;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Events;
@@ -37,8 +38,11 @@ internal static class CharacterVideoSetup
         var graph = registry.Modules.OfType<DamageGraphModule>().Single();
         // Taken now, on the thread the modules are made on: the video is read on another.
         var countdowns = watches.Countdowns();
+        var bar = new CharacterBarSection(
+            settings.Global(QuickslotBarSettings.SectionKey), () => characters.SectionFor(character.Id, QuickslotBarSettings.SectionKey));
         return new FightVideoSetup
         {
+            Bar = bar.Get<QuickslotBarSettings>().Setup(),
             Quickslots = watches.Quickslots(), Charges = watches.Charges(), Countdowns = countdowns, OwnsCharge = watches.OwnsCharge,
             Features = graph.FeaturesInFights, Skills = graph.AllSkills, Buffs = graph.Buffs, Character = character.Id, UsesIcons = true,
         };

@@ -49,6 +49,7 @@ public partial class App : Application
     private ProfileTemplateImages? _templateImages;
     private DebugWindow? _debugWindow;
     private QuickslotService? _quickslots;
+    private CharacterBarSection? _barSettings;
     private CharacterStore? _characters;
     private QuickMenuHotkey? _hotkey;
     private QuickMenuHotkey? _detectHotkey;
@@ -133,7 +134,8 @@ public partial class App : Application
         var chargeWatchers = _modules.Modules.OfType<IChargeWatcher>().ToArray();
         var fightWatchers = _modules.Modules.OfType<IFightReadingsWatcher>().ToArray();
         bool FightReadings() => fightWatchers.Any(w => w is not IFeatureModule module || (_overlay?.IsEnabled(module.Id) ?? false));
-        var barSettings = Settings.Global(QuickslotBarSettings.SectionKey);
+        var barSettings = _barSettings = new CharacterBarSection(
+            Settings.Global(QuickslotBarSettings.SectionKey), () => _characters?.DataFor(QuickslotBarSettings.SectionKey).Settings);
         Updates.UpdateCheck.Start(Settings.Global(Updates.UpdateCheck.SettingsKey));
 
         // Capture -> detectors -> event bus -> modules. The pipeline's tracker follows the real game window
@@ -183,7 +185,8 @@ public partial class App : Application
         // Before the modules start: skills saved before characters existed become the first character's, and
         // everyone gets the sound that used to be shared.
         _characters = new CharacterStore(Settings, [SkillNotifierModule.ModuleId, SummonTimersModule.ModuleId, Features.Charges.ChargeTrackerModule.ModuleId,
-            Features.DamageGraph.DamageGraphModule.ModuleId]);
+            Features.DamageGraph.DamageGraphModule.ModuleId, QuickslotBarSettings.SectionKey]);
+        _characters.Changed += (_, _) => _quickslots!.NotifyChanged(); // each has its own quickslot bar
         _detection = new CharacterDetection(
             _characters, Settings.Global(CharacterDetectSettings.SectionKey), GrabForDetection,
             new CharacterNameReader(new WindowsTextRecognizer()),
@@ -644,7 +647,7 @@ public partial class App : Application
             _characters!.Characters.Select(c => (c.Id, c.Name)).ToList(), _characters.Active.Id,
             path => new FightVideos.FightVideoJob(
                 path, file => new Capture.Video.VideoFile(file), _profiles!, Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>(),
-                Settings.Global(QuickslotBarSettings.SectionKey).Get<QuickslotBarSettings>().Setup(),
+                _barSettings!.Get<QuickslotBarSettings>().Setup(),
                 TimeSpan.FromSeconds(Math.Max(Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter.TotalSeconds, graph.LogEndSeconds)),
                 TimeSpan.FromSeconds(graph.ShortestSeconds)),
             id => FightVideos.CharacterVideoSetup.Of(
@@ -876,7 +879,7 @@ public partial class App : Application
     {
         var watcher = new UiScaleWatcher();
         var section = settings.Global(CalibrationSettings.SectionKey);
-        var barSettings = settings.Global(QuickslotBarSettings.SectionKey);
+        var barSettings = _barSettings!;
         // Read on the capture thread for every frame.
         var hasBar = barSettings.Get<QuickslotBarSettings>().Setup() is not null;
         var detection = _pipeline!.Controller.Pipeline;

@@ -10,6 +10,7 @@ using MapleOverlay.App.Overlay;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.App.Alerts;
 
@@ -627,10 +628,7 @@ internal sealed class BannerService : IBannerService, IDisposable
         {
             return null;
         }
-        var bitmap = BitmapSource.Create(
-            icon.Width, icon.Height, 96, 96, PixelFormats.Bgra32, null, icon.Bgra.ToArray(), icon.Width * 4);
-        bitmap.Freeze();
-        return bitmap;
+        return IconBitmap.From(icon);
     }
 
     private sealed class Shown(FrameworkElement element)

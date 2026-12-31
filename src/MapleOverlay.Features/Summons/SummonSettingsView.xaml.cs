@@ -790,10 +790,7 @@ internal sealed class IconImageConverter : IValueConverter
         {
             return null;
         }
-        var source = BitmapSource.Create(
-            image.Width, image.Height, 96, 96, PixelFormats.Bgr32, null, image.Bgra.ToArray(), image.Width * 4);
-        source.Freeze();
-        return source;
+        return IconBitmap.From(image);
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>

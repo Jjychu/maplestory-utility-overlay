@@ -156,9 +156,17 @@ internal sealed partial class StatsPanel
         }
         (_originSwatch.Margin, _firstSwatch.Margin) = (new Thickness(0, 0, 4, 0), new Thickness(0, 0, 4, 0));
         (_originSeconds.Margin, _firstSeconds.Margin) = (new Thickness(0, 0, 8, 0), new Thickness(0, 0, 5, 0));
-        DockPanel.SetDock(says, Dock.Right);
-        var title = Fold("Bursts", says, _burstList);
-        return Section(new StackPanel { Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { says, title } }, _burstList } }, 12);
+        _burstFirst.Child = says;
+        return HeadedList("Bursts", _burstFirst, _burstList);
+    }
+
+    private Border MiniSection() => HeadedList("Mini Bursts", _miniFirst, _miniList);
+
+    private Border HeadedList(string head, Border first, StackPanel list)
+    {
+        DockPanel.SetDock(first, Dock.Right);
+        var title = Fold(head, first, list);
+        return Section(new StackPanel { Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { first, title } }, list } }, 12);
     }
 
     private void TellFirst()
@@ -187,18 +195,28 @@ internal sealed partial class StatsPanel
         _first.ToolTip = "Show only the first seconds of each burst instead of all of it";
     }
 
-    // The bursts that are counted, by kind, each with a click to look at it alone.
+    // The bursts that are counted, by kind, each with a click to look at it alone. Minis have a section of their own.
     private void FillBursts(StatsPage page)
     {
         _burstList.Children.Clear();
-        var bursts = page.Stats.Bursts;
-        _bursts.Visibility = page.IsNothing || bursts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (_bursts.Visibility != Visibility.Visible)
+        _miniList.Children.Clear();
+        var bursts = page.IsNothing ? [] : page.Stats.Bursts.Where(b => PartKind.Of(b) != PartKinds.Mini).ToList();
+        var minis = page.IsNothing ? [] : page.Stats.Bursts.Where(b => PartKind.Of(b) == PartKinds.Mini).ToList();
+        _bursts.Visibility = bursts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _minis.Visibility = minis.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (bursts.Count == 0 && minis.Count == 0)
         {
             return;
         }
+        // The choice of first seconds is for both: it heads the bursts, or the minis where only those are.
+        var (from, to) = bursts.Count > 0 ? (_miniFirst, _burstFirst) : (_burstFirst, _miniFirst);
+        if (from.Child is { } choice)
+        {
+            from.Child = null;
+            to.Child = choice;
+        }
         FillFirst(page);
-        if (page.Stats.AllBursts is { } together)
+        if (bursts.Count > 0 && page.Stats.AllBursts is { } together)
         {
             var kinds = bursts.Where(b => b.Kind == BurstKind.Burst).Select(PartKind.Of).ToHashSet();
             var (origin, normal) = (StatsText.Number(page.Counting.OriginFirst), StatsText.Number(page.Counting.First));
@@ -208,26 +226,36 @@ internal sealed partial class StatsPanel
             boxes.Children.Add(TotalBox(first, together.Start.Seconds, together.Start.Damage, together.Start.Share, together.Start.Dps, page.First));
             _burstList.Children.Add(boxes);
         }
-        var table = new StatsTable(1, 3);
-        table.AddHeads("Burst", "Duration", "Damage", "DPS", "Share");
         var originKnown = page.Choices.Origin is not null;
-        foreach (var kind in bursts.GroupBy(PartKind.Of).OrderBy(g => g.Key))
-        {
-            foreach (var burst in kind)
-            {
-                Row(BurstButton(page, burst, ColorOf(page, kind.Key)), FightStats.SumOf([burst], page.Scope.Damage), strong: false,
-                    page.Whole.Bursts.FirstOrDefault(b => b.Kind == burst.Kind && b.Number == burst.Number)?.Unseen);
-            }
-            if (kind.Count() > 1)
-            {
-                var title = Strong(kind.Key switch { PartKinds.Origin => "All Origin Bursts", PartKinds.Burst => originKnown ? "All Normal Bursts" : "All Bursts", PartKinds.Mini => "All Minis", _ => "All of These" }, 12);
-                title.Margin = new Thickness(0, 2, 0, 2);
-                Row(title, FightStats.SumOf([.. kind], page.Scope.Damage), strong: true);
-            }
-        }
-        _burstList.Children.Add(table);
+        Table(_burstList, "Burst", bursts);
+        Table(_miniList, "Mini", minis);
 
-        void Row(FrameworkElement name, BurstSum sum, bool strong, string? unseen = null)
+        void Table(StackPanel list, string head, IReadOnlyList<BurstStats> of)
+        {
+            if (of.Count == 0)
+            {
+                return;
+            }
+            var table = new StatsTable(1, 3);
+            table.AddHeads(head, "Duration", "Damage", "DPS", "Share");
+            foreach (var kind in of.GroupBy(PartKind.Of).OrderBy(g => g.Key))
+            {
+                foreach (var burst in kind)
+                {
+                    Row(table, BurstButton(page, burst, ColorOf(page, kind.Key)), FightStats.SumOf([burst], page.Scope.Damage), strong: false,
+                        page.Whole.Bursts.FirstOrDefault(b => b.Kind == burst.Kind && b.Number == burst.Number)?.Unseen);
+                }
+                if (kind.Count() > 1)
+                {
+                    var title = Strong(kind.Key switch { PartKinds.Origin => "All Origin Bursts", PartKinds.Burst => originKnown ? "All Normal Bursts" : "All Bursts", PartKinds.Mini => "All Minis", _ => "All of These" }, 12);
+                    title.Margin = new Thickness(0, 2, 0, 2);
+                    Row(table, title, FightStats.SumOf([.. kind], page.Scope.Damage), strong: true);
+                }
+            }
+            list.Children.Add(table);
+        }
+
+        void Row(StatsTable table, FrameworkElement name, BurstSum sum, bool strong, string? unseen = null)
         {
             var start = sum.Start;
             var isPast = page.First && start.Seconds <= 0;

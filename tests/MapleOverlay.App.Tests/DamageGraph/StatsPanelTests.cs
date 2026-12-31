@@ -457,6 +457,23 @@ public class StatsPanelTests
     });
 
     [Fact]
+    public void Minis_alone_have_the_choice_of_first_seconds_in_their_own_section() => StaThread.Run(() =>
+    {
+        var full = InventedStats.Full();
+        var panel = Open(full);
+        CheckBox First() => All<CheckBox>(panel).Single(b => Name(b) == "Only the first seconds of each burst");
+        panel.Show(Only(full, PartKinds.Mini));
+        Assert.False(IsShown(panel, "Bursts"));
+        Assert.True(IsShown(panel, "Mini Bursts"));
+        Assert.True(IsThere(First()));
+
+        panel.Show(full);
+        Assert.True(IsShown(panel, "Bursts"));
+        Click(Button(panel, "Mini Bursts Section"));
+        Assert.True(IsThere(First())); // folding the minis leaves it with the bursts
+    });
+
+    [Fact]
     public void The_time_outside_of_bursts_is_listed_and_every_section_folds_away() => StaThread.Run(() =>
     {
         var panel = Open(InventedStats.Full());
@@ -464,16 +481,16 @@ public class StatsPanelTests
         panel.Folded += (section, on) => folded.Add((section, on));
         Assert.Contains("All Normal", Texts(panel));
 
-        foreach (var name in new[] { "Summary", "Bursts", "Normal", "Skills", "Buff" })
+        foreach (var name in new[] { "Summary", "Bursts", "Mini Bursts", "Normal", "Skills", "Buff" })
         {
             Click(Button(panel, name + " Section"));
         }
-        Assert.Equal(["Summary", "Bursts", "Normal", "Skills", "Buff"], panel.Page!.Folded.OrderBy(n => Array.IndexOf(["Summary", "Bursts", "Normal", "Skills", "Buff"], n)));
+        Assert.Equal(["Summary", "Bursts", "Mini Bursts", "Normal", "Skills", "Buff"], panel.Page!.Folded.OrderBy(n => Array.IndexOf(["Summary", "Bursts", "Mini Bursts", "Normal", "Skills", "Buff"], n)));
         Render(panel, "92-stats-folded", StatsPanel.Widest);
 
         Click(Button(panel, "Normal Section"));
         Assert.Equal(("Normal", false), folded[^1]);
-        Assert.Equal(6, folded.Count);
+        Assert.Equal(7, folded.Count);
     });
 
     [Fact]

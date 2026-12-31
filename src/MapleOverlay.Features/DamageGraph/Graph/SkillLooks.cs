@@ -48,7 +48,7 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
         id ??= KnownIcons.BossBind;
         if (!_pictures.TryGetValue(id, out var picture))
         {
-            _pictures[id] = picture = Image(id) is { } image ? ToBitmap(image) : null;
+            _pictures[id] = picture = Image(id) is { } image ? IconBitmap.From(image) : null;
         }
         return picture;
     }
@@ -82,13 +82,6 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
         }
         words = words.Replace('-', ' ').Trim();
         return words.Length == 0 ? "?" : char.ToUpperInvariant(words[0]) + words[1..];
-    }
-
-    private static BitmapSource ToBitmap(TemplateImageData image)
-    {
-        var bitmap = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Bgra32, null, image.Bgra.ToArray(), image.Width * 4);
-        bitmap.Freeze();
-        return bitmap;
     }
 }
 
