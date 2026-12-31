@@ -17,18 +17,21 @@
         <!-- The middle of the screen, there all the time while editing. -->
         <Canvas x:Name="CenterLines" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" />
         <Border x:Name="EditBanner" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
-                Margin="0,12,0,0" Padding="12,8" CornerRadius="10" Background="#F217191E" BorderBrush="#343842" BorderThickness="1">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Foreground="#E8E9EC" VerticalAlignment="Center" Margin="0,0,6,0"
-                           Text="Drag to move, drag the corner to resize. Drag a box around several to move them together.&#10;Hold Alt to move without snapping." />
-                <Button x:Name="CombineButton" Content="Combine Banners" Margin="8,0,0,0" Focusable="False" Click="OnCombineClick" Visibility="Collapsed"
-                        ToolTip="Puts the selected banners in one place with one size." />
-                <Button x:Name="SeparateButton" Content="Separate Banners" Margin="8,0,0,0" Focusable="False" Click="OnSeparateClick" Visibility="Collapsed"
-                        ToolTip="Each banner goes back to its own place and size." />
-                <Button Content="Reset Positions" Margin="8,0,0,0" Focusable="False" Click="OnResetClick" />
-                <Button Content="Cancel" Margin="8,0,0,0" Focusable="False" Click="OnCancelClick" />
-                <Button x:Name="DoneButton" Content="Done" Margin="8,0,0,0" Focusable="False" Click="OnDoneClick"
-                        Style="{DynamicResource Primary}" />
+                Margin="8,12,8,0" Padding="12,8" CornerRadius="10" Background="#F217191E" BorderBrush="#343842" BorderThickness="1">
+            <!-- The buttons under the text, and both wrap: "Done" has to stay on screen however many there are. -->
+            <StackPanel>
+                <TextBlock Foreground="#E8E9EC" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" Margin="0,0,0,4"
+                           Text="Drag to move, drag the corner to resize. Drag a box around several to move them together. Hold Alt to move without snapping." />
+                <WrapPanel x:Name="EditButtons" HorizontalAlignment="Center">
+                    <Button x:Name="CombineButton" Content="Combine Banners" Margin="4,4,4,0" Focusable="False" Click="OnCombineClick" Visibility="Collapsed"
+                            ToolTip="Puts the selected banners in one place with one size." />
+                    <Button x:Name="SeparateButton" Content="Separate Banners" Margin="4,4,4,0" Focusable="False" Click="OnSeparateClick" Visibility="Collapsed"
+                            ToolTip="Each banner goes back to its own place and size." />
+                    <Button Content="Reset Positions" Margin="4,4,4,0" Focusable="False" Click="OnResetClick" />
+                    <Button Content="Cancel" Margin="4,4,4,0" Focusable="False" Click="OnCancelClick" />
+                    <Button x:Name="DoneButton" Content="Done" Margin="4,4,4,0" Focusable="False" Click="OnDoneClick"
+                            Style="{DynamicResource Primary}" />
+                </WrapPanel>
             </StackPanel>
         </Border>
         <!-- Widgets (and the banner placeholder) draw over the instructions bar, so one under it can still be dragged. -->

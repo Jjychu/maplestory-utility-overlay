@@ -88,6 +88,9 @@ internal sealed class EditLayoutScene
         SavePicture(Width, Height, name, game, visual);
     }
 
+    /// <summary>Saves the picture of something already laid out.</summary>
+    public static void SavePage(FrameworkElement laidOut, string name, int width, int height) => SavePicture(width, height, name, laidOut);
+
     /// <summary>Lays a settings page out 760 wide and saves its picture.</summary>
     public static void SavePage(FrameworkElement page, string name)
     {

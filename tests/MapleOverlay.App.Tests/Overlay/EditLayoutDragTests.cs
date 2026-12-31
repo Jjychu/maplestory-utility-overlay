@@ -223,7 +223,7 @@ public class EditLayoutDragTests
         window.EndDrag(save: true);
         Assert.All(ids, id => Assert.True(layout.GetPosition(id, 0).X > 300));
 
-        var bar = (StackPanel)((Border)window.FindName("EditBanner")).Child;
+        var bar = (WrapPanel)window.FindName("EditButtons");
         bar.Children.OfType<Button>().Single(b => (string)b.Content == button)
             .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 

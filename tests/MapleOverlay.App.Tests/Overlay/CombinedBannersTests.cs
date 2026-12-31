@@ -95,7 +95,7 @@ public class CombinedBannersTests
         }
 
         public Button Button(string content) =>
-            ((StackPanel)((Border)Window.FindName("EditBanner")).Child).Children.OfType<Button>().Single(b => (string)b.Content == content);
+            ((WrapPanel)Window.FindName("EditButtons")).Children.OfType<Button>().Single(b => (string)b.Content == content);
 
         public void Click(string content)
         {
@@ -170,6 +170,31 @@ public class CombinedBannersTests
         Assert.Empty(stage.Layout.Groups);
         Assert.Equal(burst, stage.Window.HostFor(Burst)!.Position);
         Assert.NotNull(stage.Window.HostFor(Summon));
+    });
+
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(683)] // 1024 pixels at 150 %
+    [InlineData(400)]
+    public void Every_button_stays_on_screen_with_all_of_them_showing(int width) => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        stage.Layout.Combine([Skill, Burst]);
+        stage.Edit();
+        stage.SelectAll();
+        var root = (FrameworkElement)stage.Window.Content;
+        root.Measure(new Size(width, 576));
+        root.Arrange(new Rect(0, 0, width, 576));
+        root.UpdateLayout();
+
+        var buttons = ((WrapPanel)stage.Window.FindName("EditButtons")).Children.OfType<Button>().ToList();
+        Assert.Equal(5, buttons.Count(b => b.IsVisible || b.Visibility == Visibility.Visible));
+        Assert.All(buttons, b =>
+        {
+            var place = b.TransformToAncestor(root).TransformBounds(new Rect(b.RenderSize));
+            Assert.True(place.Left >= 0 && place.Right <= width && place.Width > 40, $"{b.Content}: {place}");
+        });
+        EditLayoutScene.SavePage(root, $"bar-{width}", width, 576);
     });
 
     [Fact]
