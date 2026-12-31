@@ -315,7 +315,7 @@ internal sealed class BannerSettingsCard : AlertCard
         BannerKind.Summon => "Summon ending in 5s: this is a test alert",
         BannerKind.Burst => "Burst ready: this is a test alert",
         BannerKind.BossBind => "Boss bind ending in 3s: this is a test alert",
-        BannerKind.Fight => "Recording this fight: this is a test",
+        BannerKind.Fight => "Logging this fight: this is a test",
         _ => "Skill ready: this is a test alert",
     };
 

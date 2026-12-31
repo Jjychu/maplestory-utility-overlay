@@ -8,7 +8,8 @@ internal readonly record struct CastSeen(TimeSpan? Cast, bool IsFirst);
 /// <summary>
 /// Tells the casts of a charge that has several from its <see cref="CastFrame"/>. A cast makes the frame whole, for the
 /// first time, with another picture or after it had drained; the last one takes it away. A frame that drained to its end
-/// is gone without a cast. A window over the slot can't be taken for a cast: under it the frame is never whole.
+/// is gone without a cast. A window over the slot can't be taken for a cast: under it the frame is never whole. Nor can an
+/// icon or effect that looks a little like a frame: what goes is only a cast if it was once seen whole.
 /// </summary>
 internal sealed class CastCounter
 {
@@ -20,6 +21,7 @@ internal sealed class CastCounter
 
     private CastFrame? _now; // the frame as last believed, with the least that was left of it since its cast
     private TimeSpan _seen;
+    private bool _wasWhole; // without which it may never have been a frame
     private CastFrame? _next;
     private TimeSpan _nextSince;
     private TimeSpan? _goneSince;
@@ -48,7 +50,7 @@ internal sealed class CastCounter
             return default;
         }
         var isFirst = _now is null;
-        (_now, _next, _seen) = (frame, null, at);
+        (_now, _next, _seen, _wasWhole) = (frame, null, at, true);
         return new CastSeen(_nextSince, isFirst);
     }
 
@@ -65,8 +67,8 @@ internal sealed class CastCounter
             _goneSince = at;
             return default;
         }
-        var wasCast = now.Left > RanOut && gone - _seen <= UnseenFor;
-        (_now, _goneSince) = (null, null);
+        var wasCast = _wasWhole && now.Left > RanOut && gone - _seen <= UnseenFor;
+        (_now, _goneSince, _wasWhole) = (null, null, false);
         return wasCast ? new CastSeen(gone, false) : default;
     }
 

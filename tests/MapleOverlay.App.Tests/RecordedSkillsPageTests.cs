@@ -157,7 +157,7 @@ public class RecordedSkillsPageTests
         Assert.Contains("Left out of fights, on in Summon Notifier", Texts());
         All<Expander>().Single(e => AutomationProperties.GetName(e) == "Unused").IsExpanded = true;
         Show(name: "damage-graph-page-left-out");
-        Click("Record Janus");
+        Click("Log Janus");
         Assert.Empty(_module.LeftOut);
         Assert.Empty(_module.Buffs);
 
@@ -250,10 +250,10 @@ public class RecordedSkillsPageTests
         var texts = Texts();
         Assert.Contains("From Skill Notifier", texts);
         Assert.Contains("From Summon Notifier", texts);
-        Assert.Contains("Off in Skill Notifier, not recorded", texts);
-        Assert.Contains("Off in Charge Tracker, not recorded", texts);
-        Assert.Contains("Its icon isn't boxed yet, so it isn't recorded", texts);
-        Assert.Contains("Also in Skill Notifier, recorded once", texts);
+        Assert.Contains("Off in Skill Notifier, not logged", texts);
+        Assert.Contains("Off in Charge Tracker, not logged", texts);
+        Assert.Contains("Its icon isn't boxed yet, so it isn't logged", texts);
+        Assert.Contains("Also in Skill Notifier, logged once", texts);
 
         Show(450, "damage-graph-page-narrow");
         var shown = All<FrameworkElement>().Where(e => e is Button or CheckBox or TextBlock && e.IsVisibleInTree(_host!)).ToList();
@@ -274,8 +274,8 @@ public class RecordedSkillsPageTests
             new WatchedFeature("Summon Notifier", true, [new WatchedItem("summon-janus", "Janus", IsBuff: true, IsOn: false)]),
         ];
         Show();
-        Click("Record Orbit");
-        Click("Record Janus");
+        Click("Log Orbit");
+        Click("Log Janus");
         _view!.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
         Assert.Equal(("Orbit", new QuickslotSlot(0, 7)), (_module.Skills[0].Name, _module.Skills[0].Slot!.Value));
         Assert.Equal("summon-janus", Assert.Single(_module.Buffs).Id);

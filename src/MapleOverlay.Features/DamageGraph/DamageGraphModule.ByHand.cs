@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using MapleOverlay.Core.Events;
 using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.DamageGraph;
@@ -35,9 +36,65 @@ public sealed partial class DamageGraphModule
         }
         _remindedAt = now;
         _context?.Alerts?.FightBanner.Show(
-            RecordKey.VirtualKey == 0 ? "Still recording. Stop it in the quick menu"
-            : $"Still recording. Press {HotkeyText.Describe(RecordKey.VirtualKey, RecordKey.Modifiers)} to stop",
+            RecordKey.VirtualKey == 0 ? "Still logging. Stop it in the quick menu"
+            : $"Still logging. Press {HotkeyText.Describe(RecordKey.VirtualKey, RecordKey.Modifiers)} to stop",
             icon: null, ModuleId);
+    }
+
+    /// <summary>How long after the boss's HP shows again Battle Analysis is given to be seen moving.</summary>
+    internal static readonly TimeSpan AnalysisSeenWithin = TimeSpan.FromSeconds(4);
+
+    // After a transition: when the boss's HP was read again, and Battle Analysis's duration as first read since then.
+    private TimeSpan? _barGoneAt, _bossBackAt, _analysisBack;
+    private bool _awaitsRestart;
+
+    private void ForgetTransition()
+    {
+        (_barGoneAt, _bossBackAt, _analysisBack) = (null, null, null);
+        _awaitsRestart = false;
+    }
+
+    // The quickslot bar was gone a while and is back: a phase changed, which often stops Battle Analysis.
+    private void RemindLaterOfAnalysis(QuickslotBarShown shown)
+    {
+        var gone = _barGoneAt is { } at ? shown.Timestamp - at : TimeSpan.Zero;
+        ForgetTransition();
+        _awaitsRestart = RemindAfterTransition && gone >= TimeSpan.FromSeconds(TransitionSeconds);
+    }
+
+    private void SawBossAgain(BossHpRead read)
+    {
+        if (_awaitsRestart)
+        {
+            _bossBackAt ??= read.Timestamp;
+        }
+    }
+
+    // A duration that changes after the boss is back: it runs, and there is nothing to remind of.
+    private void SawAnalysis(BattleAnalysisRead read)
+    {
+        if (!_awaitsRestart || _bossBackAt is null)
+        {
+            return;
+        }
+        if (_analysisBack is { } before && before != read.Duration)
+        {
+            _awaitsRestart = false;
+        }
+        _analysisBack ??= read.Duration;
+    }
+
+    private void RemindOfAnalysis(FightRecording recording, TimeSpan now)
+    {
+        if (!_awaitsRestart || _bossBackAt is not { } back || now - back < AnalysisSeenWithin)
+        {
+            return;
+        }
+        _awaitsRestart = false;
+        if (recording.IsInBossFight || recording.IsBossOn || IsRecording)
+        {
+            _context?.Alerts?.FightBanner.Show("Start Battle Analysis again", icon: null, ModuleId);
+        }
     }
 
     /// <summary>Stops and saves what is being recorded, however it began, or else starts recording. A banner says which, or why it can't.</summary>
@@ -50,7 +107,7 @@ public sealed partial class DamageGraphModule
         _recording?.Advance(context.Clock.Now); // one that was over anyway isn't stopped, but a new one begun
         if (_recording is not { } recording)
         {
-            Tell("Turn Damage Graph on to record");
+            Tell("Turn Damage Graph on to log");
         }
         else if (IsRecording)
         {
@@ -74,7 +131,7 @@ public sealed partial class DamageGraphModule
             }
             if (BannerAtStart)
             {
-                Tell(RecordKey.VirtualKey == 0 ? "Recording until you stop it" : $"Recording until you press {HotkeyText.Describe(RecordKey.VirtualKey, RecordKey.Modifiers)}");
+                Tell(RecordKey.VirtualKey == 0 ? "Logging until you stop it" : $"Logging until you press {HotkeyText.Describe(RecordKey.VirtualKey, RecordKey.Modifiers)}");
             }
         }
         RefreshLabel();

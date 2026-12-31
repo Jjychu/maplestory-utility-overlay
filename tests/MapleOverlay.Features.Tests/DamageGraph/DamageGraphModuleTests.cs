@@ -29,6 +29,7 @@ public class DamageGraphModuleTests
         _module.Initialize(_context);
         _module.ShortestSeconds = 0; // some fights here last a moment
         _module.RecordBossFights = true;
+        _module.LogEndSeconds = 0; // a boss fight ends with the app's own
     }
 
     [Fact]
@@ -61,18 +62,53 @@ public class DamageGraphModuleTests
         var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
         _module.Start();
         Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
-        Assert.Equal(["Recording this fight"], banner.Banners);
+        Assert.Equal(["Logging this fight"], banner.Banners);
         _clock.AdvanceSeconds(20);
         Publish(new BossHpRead(50, _clock.Now), new BossFightStarted(_clock.Now), new BossHpRead(40, _clock.Now));
         Assert.Single(banner.Banners);
         _module.Stop();
-        Assert.Equal(["Recording this fight", "Temporary fight saved: 0:20"], banner.Banners);
+        Assert.Equal(["Logging this fight", "Temporary fight saved: 0:20"], banner.Banners);
 
         (_module.BannerAtStart, _module.BannerWhenSaved) = (false, false);
         _module.Start();
         BossFight();
         _module.Stop();
         Assert.Equal((2, 2), (banner.Banners.Count, _store.Saved.Count));
+    }
+
+    [Fact]
+    public void After_a_transition_in_a_boss_fight_a_banner_says_to_start_battle_analysis_again_if_switched_on()
+    {
+        var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
+        int Told() => banner.Banners.Count(b => b == "Start Battle Analysis again");
+        void Gone(double seconds, bool analysisRuns = false)
+        {
+            Publish(new QuickslotBarHidden(_clock.Now));
+            _clock.AdvanceSeconds(seconds);
+            Publish(new QuickslotBarShown(_clock.Now), new BossHpRead(50, _clock.Now), new BattleAnalysisRead(100, TimeSpan.FromSeconds(10), _clock.Now));
+            _clock.AdvanceSeconds(1);
+            Publish(new BattleAnalysisRead(100, TimeSpan.FromSeconds(analysisRuns ? 11 : 10), _clock.Now));
+            _clock.AdvanceSeconds(4);
+            _ticker.Tick();
+        }
+
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
+        Gone(10);
+        Assert.Equal(0, Told()); // off at first
+
+        _module.RemindAfterTransition = true;
+        Gone(4);
+        Assert.Equal(0, Told());
+        Gone(5);
+        Assert.Equal(1, Told());
+        Gone(5, analysisRuns: true); // Battle Analysis is moving: nothing to remind of
+        Assert.Equal(1, Told());
+
+        Publish(new BossFightEnded(_clock.Now));
+        Gone(10);
+        Assert.Equal(1, Told());
+        _module.Stop();
     }
 
     private void Publish(params IOverlayEvent[] events)
@@ -533,7 +569,7 @@ public class DamageGraphModuleTests
     public void A_recording_in_which_nothing_goes_on_is_told_again_and_again()
     {
         var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
-        const string Still = "Still recording. Stop it in the quick menu";
+        const string Still = "Still logging. Stop it in the quick menu";
         int Told() => banner.Banners.Count(b => b == Still);
         void Wait(int seconds, Action? each = null)
         {
@@ -594,7 +630,7 @@ public class DamageGraphModuleTests
         Publish(new BossHpRead(90, _clock.Now));
         _module.ToggleRecording();
         _module.Stop();
-        Assert.Contains("Recording not saved: shorter than 15 s", banner.Banners); // the save before it may tell of itself later
+        Assert.Contains("Logging not saved: shorter than 15 s", banner.Banners); // the save before it may tell of itself later
 
         Assert.Equal([(20d, true), (5d, false)], _store.Saved.Select(f => (f.Seconds, f.Temporary)));
     }
@@ -603,7 +639,7 @@ public class DamageGraphModuleTests
     public void A_recording_too_short_to_save_is_told_when_it_ends_by_itself_unless_the_banner_is_off()
     {
         var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
-        int Told() => banner.Banners.Count(b => b == "Recording not saved: shorter than 60 s");
+        int Told() => banner.Banners.Count(b => b == "Logging not saved: shorter than 60 s");
         void Short()
         {
             Publish(new BossFightStarted(_clock.Now), new BossHpRead(100, _clock.Now));
@@ -638,17 +674,17 @@ public class DamageGraphModuleTests
     {
         var banner = ((FakeAlertServices)_context.Alerts).FightBanner;
         _module.ToggleRecording();
-        Assert.Equal("Turn Damage Graph on to record", banner.Banners[^1]);
+        Assert.Equal("Turn Damage Graph on to log", banner.Banners[^1]);
         _module.Start();
         _module.ToggleRecording();
         Assert.True(_module.IsRecordingByHand);
-        Assert.Equal("Recording until you stop it", banner.Banners[^1]);
+        Assert.Equal("Logging until you stop it", banner.Banners[^1]);
         _module.ToggleRecording();
         Assert.StartsWith("Nothing to save", banner.Banners[^1]);
 
         _module.RecordKey = (0x75, System.Windows.Input.ModifierKeys.None);
         _module.ToggleRecording();
-        Assert.Equal("Recording until you press F6", banner.Banners[^1]);
+        Assert.Equal("Logging until you press F6", banner.Banners[^1]);
         Publish(new BattleAnalysisRead(1000, TimeSpan.FromSeconds(5), _clock.Now));
         _clock.AdvanceSeconds(4);
         Publish(new BattleAnalysisRead(3000, TimeSpan.FromSeconds(9), _clock.Now));

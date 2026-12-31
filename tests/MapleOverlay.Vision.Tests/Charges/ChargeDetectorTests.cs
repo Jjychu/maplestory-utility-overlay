@@ -374,8 +374,9 @@ public class ChargeDetectorTests
     }
 
     [Fact]
+    // The frame is then never seen whole, so the cast that takes it away isn't told apart from something that only looked like one.
     public void A_first_cast_while_the_bar_was_hidden_is_told_once_by_the_number() =>
-        Assert.Equal([0.9, 2.5], CastsOf(32, ("quickslot-3-casts", 10), ("", 10), ("none-casts-after-1-drained", 5), ("quickslot-2-casts", 10)).Order());
+        Assert.Equal([0.9], CastsOf(32, ("quickslot-3-casts", 10), ("", 10), ("none-casts-after-1-drained", 5), ("quickslot-2-casts", 10)).Order());
 
     [Fact]
     public void A_frame_that_ran_out_is_no_cast()
@@ -394,6 +395,15 @@ public class ChargeDetectorTests
         Assert.Equal(new CastSeen(TimeSpan.FromSeconds(8.1), false), EndOf(0.5, 0.1));
         Assert.Null(EndOf(0.1, 0.1).Cast);
         Assert.Null(EndOf(0.5, 5).Cast); // it may have run out while it wasn't seen
+    }
+
+    [Fact]
+    public void Something_like_a_frame_that_was_never_whole_is_no_cast_when_it_goes()
+    {
+        var casts = new CastCounter();
+        casts.Look(new CastFrame(0.4, [1, 2, 3]), TimeSpan.FromSeconds(1));
+        casts.LookWithout(TimeSpan.FromSeconds(1.1));
+        Assert.Null(casts.LookWithout(TimeSpan.FromSeconds(1.2)).Cast);
     }
 
     [Fact]

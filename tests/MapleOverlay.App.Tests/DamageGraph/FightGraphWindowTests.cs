@@ -549,7 +549,7 @@ public class FightGraphWindowTests
 
         // The button beside a row of skills.
         var row = view.LaidRows.Single(r => r.Row == skills.Row);
-        Assert.False(view.Press(new Point(30, row.Area.Top + (row.Area.Height / 2))));
+        Assert.False(view.Press(new Point(50, row.Area.Top + (row.Area.Height / 2))));
         Assert.True(skills.Row.Dots);
 
         Assert.Equal(5, saves);
@@ -614,12 +614,32 @@ public class FightGraphWindowTests
         Assert.Equal(("buff:fatal", "buff:fatal"), (view.Find(At(5, 0.3)).Key, view.Find(At(5, 0.7)).Key));
         Assert.Equal(("buff:fatal", "buff:summon-janus"), (view.Find(At(17, 0.3)).Key, view.Find(At(17, 0.7)).Key));
 
-        Assert.False(view.Press(new Point(30, area.Top + (area.Height / 2))));
+        Assert.False(view.Press(new Point(50, area.Top + (area.Height / 2))));
 
         Assert.True(Shared().Row.Stacked);
         Assert.False(oneLine.SequenceEqual(Render(window, null)));
         Choose(window.Pane.MenuAt(Grip(view, Shared().Row)), "Show on one line");
         Assert.False(Shared().Row.Stacked);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_eye_beside_the_grip_hides_a_row_and_shows_it_again() => StaThread.Run(() =>
+    {
+        var window = Open(new Store { ["a"] = InventedFights.ThreePhases() }, new(), _ => { });
+        Render(window, null);
+        var view = window.Pane.View;
+        var row = view.LaidRows.Single(r => r.Items.Contains("buff:fatal"));
+        var height = row.Area.Height;
+        FightGraphView.LaidRow Now() => view.LaidRows.Single(r => r.Items.Contains("buff:fatal"));
+        void PressEye() => Assert.False(view.Press(new Point(25, Now().Area.Top + (Now().Area.Height / 2))));
+
+        PressEye();
+        Assert.True(Now().Row.Hidden);
+        Assert.True(Now().Area.Height < height);
+        Render(window, "40-hidden-row");
+        PressEye();
+        Assert.Equal((false, height), (Now().Row.Hidden, Now().Area.Height));
         window.Close();
     });
 

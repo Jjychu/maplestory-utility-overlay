@@ -88,7 +88,7 @@ public interface IScreenGlowChoice : IGlowColorChoice
     bool HasLead => false;
 
     /// <summary>Where <see cref="HasLead"/>: how many seconds early this layer starts (0: not early).</summary>
-    int LeadSeconds
+    double LeadSeconds
     {
         get => 0;
         set { }
@@ -276,7 +276,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _fadeMilliseconds = ScreenGlowLimits.DefaultFadeMilliseconds;
     private int _motionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
     private int _fadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
-    private int _leadSeconds;
+    private double _leadSeconds;
     private int _patternSpeed = ScreenGlowLimits.DefaultPatternSpeed;
     private int _rampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
     private int _barPercent = ScreenGlowLimits.DefaultBarPercent;
@@ -340,10 +340,10 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     }
 
     /// <summary>As a second layer of Burst or Mini burst: how many seconds before it is ready this layer starts (0: when it is ready).</summary>
-    public int LeadSeconds
+    public double LeadSeconds
     {
         get => _leadSeconds;
-        set => Set(ref _leadSeconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxLeadSeconds));
+        set => Set(ref _leadSeconds, Math.Clamp(Math.Round(value, 1), 0, ScreenGlowLimits.MaxLeadSeconds));
     }
 
     public int PatternSpeed

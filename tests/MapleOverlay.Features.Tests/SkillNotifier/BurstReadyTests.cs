@@ -688,6 +688,27 @@ public class BurstReadyTests
     }
 
     [Fact]
+    public void A_start_between_two_seconds_waits_from_the_number_before_it()
+    {
+        SetUpTwoLayers(0, 5);
+        Mini.BorderSecond.LeadSeconds = 4.5;
+        var waits = new List<(TimeSpan Wait, Action Action)>();
+        _module.Later = (wait, action) =>
+        {
+            waits.Add((wait, action));
+            return new CancellationTokenSource();
+        };
+
+        Cooldown(Mini, 5);
+        Assert.Empty(_alerts.Borders);
+        var (wait, start) = Assert.Single(waits);
+        Assert.Equal(TimeSpan.FromSeconds(0.5), wait);
+        start();
+
+        Assert.Equal(TimeSpan.FromSeconds(7.5), Assert.Single(_alerts.Borders).Length);
+    }
+
+    [Fact]
     public void The_test_button_brings_the_layers_in_their_timed_order()
     {
         SetUpTwoLayers(2, 5);

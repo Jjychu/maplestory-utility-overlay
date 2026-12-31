@@ -272,10 +272,10 @@ public sealed class AlertSettings
     public const int GlowDurationStepMilliseconds = 100;
     public const int MinFlashMilliseconds = 100;
     public const int MaxFlashMilliseconds = 30000;
-    public const int DefaultFlashMilliseconds = 2000;
+    public const int DefaultFlashMilliseconds = 10000;
 
     /// <summary>
-    /// Total length of the glow alert (<see cref="IFlashService"/>), 100-30000 ms, default 2000: it holds near full
+    /// Total length of the glow alert (<see cref="IFlashService"/>), 100-30000 ms, default 10000: it holds near full
     /// strength and fades out over its last ~450 ms. Saved files keep their value (clamped).
     /// </summary>
     public int FlashMilliseconds

@@ -557,7 +557,8 @@ public partial class App : Application
                 openSettings: title => ShowSettings(title),
                 presetsFor: CharacterPresets,
                 order: FeatureOrder(),
-                record: graph.IsRunning ? (graph.IsRecording, graph.ToggleRecording) : null),
+                record: graph.IsRunning ? (graph.IsRecording, graph.ToggleRecording) : null,
+                openLastGraph: graph.IsRunning && graph.LastFight() is not null ? graph.OpenGraph : null),
             hotkey, _gameWindow.State.ClientBounds,
             header: () => QuickMenuContents.Header(CharacterMenu(), PipelineMenu(), CharacterPresets),
             featureStatus: () => QuickMenuContents.FeatureStatus(_overlay!, PipelineMenu()));
@@ -641,7 +642,8 @@ public partial class App : Application
             path => new FightVideos.FightVideoJob(
                 path, file => new Capture.Video.VideoFile(file), _profiles!, Settings!.Global(CalibrationSettings.SectionKey).Get<CalibrationSettings>(),
                 Settings.Global(QuickslotBarSettings.SectionKey).Get<QuickslotBarSettings>().Setup(),
-                Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter, TimeSpan.FromSeconds(graph.ShortestSeconds)),
+                TimeSpan.FromSeconds(Math.Max(Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter.TotalSeconds, graph.LogEndSeconds)),
+                TimeSpan.FromSeconds(graph.ShortestSeconds)),
             id => FightVideos.CharacterVideoSetup.Of(
                 Settings!, _characters, _characters.Characters.FirstOrDefault(c => c.Id == id) ?? _characters.Active, module => _overlay!.IsEnabled(module)),
             graph.AddFromVideoAsync);

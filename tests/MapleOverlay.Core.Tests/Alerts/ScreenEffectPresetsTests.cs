@@ -34,7 +34,7 @@ public class ScreenEffectPresetsTests
         public int Corners { get => _first.Corners; set => _first.Corners = value; }
         public int SizePercent { get => _first.SizePercent; set => _first.SizePercent = value; }
         public int Sides { get => _first.Sides; set => _first.Sides = value; }
-        public int LeadSeconds { get => _first.LeadSeconds; set => _first.LeadSeconds = value; }
+        public double LeadSeconds { get => _first.LeadSeconds; set => _first.LeadSeconds = value; }
     }
 
     // Every setting a layer has, found by reflection, so that one added later is covered too.
@@ -55,7 +55,7 @@ public class ScreenEffectPresetsTests
                 bool b => !b,
                 int n when setting.Name is nameof(ScreenGlowOptions.Corners) or nameof(ScreenGlowOptions.Sides) => 5,
                 int n => n == 0 ? 7 : n > 1000 ? n - 100 : n + 10,
-                double d => d - 0.2,
+                double d => d < 0.5 ? d + 1.5 : d - 0.2,
                 ScreenGlowPattern => ScreenGlowPattern.ThornBriar,
                 ScreenGlowMotion => ScreenGlowMotion.Heartbeat,
                 string => "#123456",

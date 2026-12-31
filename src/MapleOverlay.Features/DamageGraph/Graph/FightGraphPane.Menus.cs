@@ -30,6 +30,14 @@ internal sealed partial class FightGraphPane
         {
             menu.Add(Item("What counts as a burst", () => PickBursts(null)));
         }
+        if (seconds is { } quiet && _graph!.NoDamage.Where(s => s.Contains(quiet)).Select(s => (Span?)s).FirstOrDefault() is { } still)
+        {
+            menu.Add(Item("Mark as a transition", () => ChangeTransitions(_graph.Marking(still))));
+        }
+        if (seconds is { } marked && _graph!.Fight.MarkedTransitions?.Any(m => marked >= m.From && marked <= m.To) == true)
+        {
+            menu.Add(Item("Not a transition", () => ChangeTransitions(_graph.Unmarking(marked))));
+        }
         if (seconds is { } inside && FightStats.PartsOf(_graph!).Where(p => p.Time.Contains(inside)).Select(p => ((BurstKind? Kind, int Number, Span Time)?)p).LastOrDefault() is { } part)
         {
             menu.Add(Item(part.Kind is { } kind ? $"Stats of this {GraphText.Name(kind).ToLowerInvariant()} only" : "Stats of this part outside bursts only", () => PickSection(part.Time)));
@@ -57,7 +65,7 @@ internal sealed partial class FightGraphPane
         {
             menu.Add(Shown(GraphKeys.BossHp, "Boss HP"));
             menu.Add(Checked("Boss HP in its own graph", _options.SeparateBossHp, v => _options.SeparateBossHp = v));
-            if (_graph.Phases.Count > 1)
+            if (_graph.Phases.Count > 1 || _graph.Fight.JoinedPhases is not null || _graph.Fight.DeletedPhases is not null)
             {
                 menu.Add(Item("Phases", () => PickPhases(null)));
                 if (_graph.Hp.Transitions.Count > 0)

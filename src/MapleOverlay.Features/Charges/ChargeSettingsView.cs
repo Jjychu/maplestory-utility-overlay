@@ -540,7 +540,7 @@ public sealed class ChargeSettingsView : UserControl
                 new SettingRow("Only in boss fights", boss) { BorderThickness = new Thickness(0) },
                 Head(banner, "Banner", defaults), Head(sound, "Sound", null), soundOptions,
                 new SettingHeading("Damage graph"),
-                new SettingRow("Each use takes 1 off", ticksDown) { BorderThickness = new Thickness(0), ToolTip = "Each time the count goes down by 1 is recorded as a use. Without this, the skill is not in the Damage Graph." },
+                new SettingRow("Each use takes 1 off", ticksDown) { BorderThickness = new Thickness(0), ToolTip = "Each time the count goes down by 1 is logged as a use. Without this, the skill is not in the Damage Graph." },
             },
         };
 

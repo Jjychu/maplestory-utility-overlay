@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
+using MapleOverlay.Core.Events;
 using MapleOverlay.Features.Common;
 using MapleOverlay.Features.DamageGraph.Graph;
 
@@ -118,11 +119,23 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
             context.Events, context.Clock, new FightSources(() => AllSkills, () => Buffs, () => FeaturesInFights),
             fight => Save(fight with { Character = _characterId }), () => TimeSpan.FromSeconds(ShortestSeconds), Announce, OnFightStarted,
             OnFightEnded, () => RecordBossFights, () => RecordAnalysis,
-            () => { if (BannerWhenSaved) { TellTooShort(); } });
+            () => { if (BannerWhenSaved) { TellTooShort(); } }, endAfter: () => TimeSpan.FromSeconds(LogEndSeconds));
         _remindedAt = null;
+        ForgetTransition();
+        _running.Add(context.Events.Subscribe<QuickslotBarHidden>(e => { _barGoneAt ??= e.Timestamp; _awaitsRestart = false; }));
+        _running.Add(context.Events.Subscribe<QuickslotBarShown>(RemindLaterOfAnalysis));
+        _running.Add(context.Events.Subscribe<DetectionPaused>(_ => ForgetTransition()));
+        _running.Add(context.Events.Subscribe<BossHpRead>(SawBossAgain));
+        _running.Add(context.Events.Subscribe<BattleAnalysisRead>(SawAnalysis));
         _running.Add(_tickerFactory().Start(() =>
         {
+            var wasBoss = recording.IsInBossFight;
             recording.Advance(context.Clock.Now);
+            if (wasBoss && !recording.IsInBossFight)
+            {
+                OnFightEnded(); // it waited out a transition that never ended
+            }
+            RemindOfAnalysis(recording, context.Clock.Now);
             Remind(recording, context.Clock.Now);
             RefreshLabel(); // a run that ended
         }));

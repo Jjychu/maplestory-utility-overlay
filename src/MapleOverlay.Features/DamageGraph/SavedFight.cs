@@ -24,6 +24,12 @@ public readonly record struct DamageReading(double Seconds, long Damage);
 [JsonConverter(typeof(HpReadingConverter))]
 public readonly record struct HpReading(double Seconds, double Percent);
 
+/// <summary>The seconds from one HP reading to another.</summary>
+public readonly record struct HpStretch(double From, double To);
+
+/// <summary>A name for the phase that was on at a second of the fight.</summary>
+public readonly record struct PhaseName(double At, string Name);
+
 /// <summary>Something that happened during the fight, written as <c>[seconds, type, id]</c>.</summary>
 /// <param name="Type">One of <see cref="FightMarkTypes"/>.</param>
 /// <param name="Id">The skill's or buff's icon id; null for the bind.</param>
@@ -56,6 +62,9 @@ public static class FightMarkTypes
 
     /// <summary>The quickslots couldn't be seen from here on for a moment (no id): what was known of ready skills no longer holds.</summary>
     public const string SkillsUnseen = "skills-unseen";
+
+    /// <summary>Battle Analysis was started again, with damage done before (no id): where a boss's phases part.</summary>
+    public const string AnalysisRestarted = "analysis-restarted";
 }
 
 /// <summary>
@@ -110,6 +119,32 @@ public sealed record SavedFight
     /// <summary>The second of the video at which the fight starts (below 0: it started before the video); null if it isn't known.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? RecordingStart { get; init; }
+
+    /// <summary>
+    /// Phases the player merged: the second of the first HP reading of each phase that belongs to the one before after all;
+    /// null for none. What was read stays as it was.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<double>? JoinedPhases { get; init; }
+
+    /// <summary>Phases the player deleted: the HP readings in these stretches don't count; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<HpStretch>? DeletedPhases { get; init; }
+
+    /// <summary>
+    /// Every restart of Battle Analysis is in <see cref="Marks"/>, so the phases part only there; false in fights saved before
+    /// that was kept, whose phases are told by the boss's HP.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RestartsRecorded { get; init; }
+
+    /// <summary>Stretches without damage that the player marked as transitions; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<HpStretch>? MarkedTransitions { get; init; }
+
+    /// <summary>What the player named phases; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PhaseName>? PhaseNames { get; init; }
 
     /// <summary>How long the fight lasted.</summary>
     public required double Seconds { get; init; }

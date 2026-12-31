@@ -330,7 +330,7 @@ public sealed class GraphOptions
     }
 
     private static List<GraphRow> Copy(IEnumerable<GraphRow> rows) =>
-        [.. rows.Select(r => new GraphRow { Items = [.. r.Items], Place = r.Place, At = r.At, Height = r.Height, Dots = r.Dots, Stacked = r.Stacked })];
+        [.. rows.Select(r => new GraphRow { Items = [.. r.Items], Place = r.Place, At = r.At, Height = r.Height, Dots = r.Dots, Stacked = r.Stacked, Hidden = r.Hidden })];
 
     /// <summary>
     /// The place of each buff among those it shares a line with now, so that they get different colours. Graphs open at the

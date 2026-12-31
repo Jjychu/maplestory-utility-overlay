@@ -60,7 +60,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
         _layers.Max(l => (l?.Milliseconds ?? 0) / 1000.0));
 
     /// <summary>Runs the line to the end, starting at a layer that begins <paramref name="leadSeconds"/> before "ready".</summary>
-    public void Play(int leadSeconds)
+    public void Play(double leadSeconds)
     {
         var (before, after) = Span;
         var from = Math.Max(0, before - leadSeconds);
@@ -75,7 +75,7 @@ internal sealed class ScreenGlowTimeline : FrameworkElement
     }
 
     /// <summary>The strength of each block of one layer, from its start: 0 to 1, in steps of a fifth.</summary>
-    internal static double[] Blocks(IScreenGlowChoice layer, int leadSeconds, double blockSeconds)
+    internal static double[] Blocks(IScreenGlowChoice layer, double leadSeconds, double blockSeconds)
     {
         var length = TimeSpan.FromSeconds(leadSeconds) + TimeSpan.FromMilliseconds(layer.Milliseconds);
         var look = ScreenGlowLimits.LookOf(layer);

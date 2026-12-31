@@ -116,6 +116,8 @@ internal sealed class ChargeUseCounter(string id, int most)
                 _toldAlready--;
                 continue;
             }
+            // Kept in the log: a use too many can only be traced by what was read.
+            System.Diagnostics.Trace.TraceInformation($"A use of {id} was counted from its number going from {before} to {now}{(_wasUnseen ? " while out of sight" : "")}.");
             events.Publish(new ChargeUsed(id, at));
         }
     }

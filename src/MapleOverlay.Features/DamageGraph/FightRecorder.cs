@@ -32,10 +32,15 @@ namespace MapleOverlay.Features.DamageGraph;
 /// Nothing done before this counts, also not in an analysis that was started shortly before: only a section of a video is
 /// read, and this is its start. Null: no such limit.
 /// </param>
+/// <param name="endAfter">
+/// How long the boss's HP must be off the screen with Battle Analysis missing or standing still, the quickslot bar in view,
+/// before a recorded boss fight ends once the app counts the boss as gone: <see cref="BossFightEnded"/> alone doesn't end it,
+/// as the app's own wait can be shorter than a transition. Null: that event ends it.
+/// </param>
 public sealed class FightRecorder(
     IClock clock, Action<SavedFight> finished, Func<string, bool>? countsUse = null, Func<string, string?>? nameOf = null,
     Func<string, bool>? countsBuff = null, Func<TimeSpan>? shortest = null, Action<FightKind>? started = null, Func<bool>? recordsBosses = null, Func<bool>? recordsAnalysis = null,
-    Action? tooShort = null, TimeSpan? notBefore = null)
+    Action? tooShort = null, TimeSpan? notBefore = null, Func<TimeSpan>? endAfter = null)
 {
     /// <summary>A boss fight with no reading of either kind for this long is over: the game was closed.</summary>
     public static readonly TimeSpan CloseAfter = TimeSpan.FromMinutes(5);
@@ -126,8 +131,20 @@ public sealed class FightRecorder(
     // The boss fight now recorded began with its bar alone, so only the newest of its kind are kept.
     private bool _byBar;
 
-    // The player stopped recording while this boss was there: until it is gone, only they begin again.
+    // The player stopped recording while this boss was there: until it is gone or the analysis is started again, only they
+    // begin again.
     private TimeSpan? _stoppedAt;
+
+    // After a stop by hand, an analysis that is only opened or started again begins nothing: it has to count damage.
+    private bool _needsHit;
+
+    // The app counts the boss fight as over, and the recording waits to see whether it was a transition.
+    private TimeSpan? _endedAt;
+
+    // How long nothing has gone on: no HP read and Battle Analysis not moving. Time with the quickslot bar out of view is
+    // left out, and doesn't start it over.
+    private TimeSpan _still, _countedTo;
+    private bool _barHidden;
 
     // When a boss's HP was last read, or Battle Analysis seen to move on.
     private TimeSpan _busy;
@@ -178,7 +195,7 @@ public sealed class FightRecorder(
         {
             return StopResult.NothingRead;
         }
-        _stoppedAt = _bossOn ? now : null;
+        (_stoppedAt, _needsHit) = (_bossOn ? now : null, true);
         if (_byHand)
         {
             return FinishByHand(now) ? StopResult.Saved : StopResult.NothingRead;
@@ -220,11 +237,13 @@ public sealed class FightRecorder(
         var stopped = _bossOn && _stoppedAt is { } at && evt.Timestamp - (_busy > at ? _busy : at) < CloseAfter;
         _bossOn = true;
         _bossUntil = evt.Timestamp;
+        _endedAt = null;
+        _still = TimeSpan.Zero;
         if (_byHand || stopped || _fight?.Kind == FightKind.Boss)
         {
             return;
         }
-        _stoppedAt = null;
+        (_stoppedAt, _needsHit) = (null, false);
         _byBar = recordsBosses?.Invoke() != false;
         if (_fight is { } waiting && LeadsInto(waiting, evt.Timestamp))
         {
@@ -250,9 +269,10 @@ public sealed class FightRecorder(
         Advance(evt.Timestamp);
         (_bossOn, _awaitsAnalysis, _stoppedAt) = (false, false, null);
         _bossUntil = evt.Timestamp;
-        if (_fight is { Kind: FightKind.Boss } fight)
+        if (_fight is { Kind: FightKind.Boss })
         {
-            Finish(EndOf(fight));
+            _endedAt = evt.Timestamp;
+            Advance(evt.Timestamp);
         }
     }
 
@@ -266,13 +286,14 @@ public sealed class FightRecorder(
         ArgumentNullException.ThrowIfNull(evt);
         Advance(evt.Timestamp);
         _busy = evt.Timestamp;
+        _still = TimeSpan.Zero;
         if (_byHand)
         {
             _bossUntil = evt.Timestamp;
             _fight!.Add(evt);
             return;
         }
-        if (_bossOn)
+        if (_bossOn || _endedAt is not null)
         {
             if (_leadIn is { } leadIn && _fight is not null)
             {
@@ -317,6 +338,7 @@ public sealed class FightRecorder(
         var moved = last is not null && evt.Duration > last.Duration;
         if (moved || reset)
         {
+            _still = TimeSpan.Zero;
             _busy = evt.Timestamp;
         }
 
@@ -325,12 +347,18 @@ public sealed class FightRecorder(
             _fight!.Add(evt, reset);
             return;
         }
-        if (_bossOn)
+        var held = _needsHit && !(moved && evt.TotalDamage > (reset ? 0 : last!.TotalDamage));
+        if (_bossOn || _endedAt is not null)
         {
-            _spent = evt.Duration > TimeSpan.Zero && (_spent || moved || reset || last is null);
-            if (_awaitsAnalysis && (moved || reset) && recordsAnalysis?.Invoke() != false)
+            // Stopped by the player, and now the analysis was started again: a new try, though the app still has the boss up.
+            if (_stoppedAt is not null && reset)
             {
-                _awaitsAnalysis = false;
+                (_stoppedAt, _awaitsAnalysis) = (null, true);
+            }
+            _spent = evt.Duration > TimeSpan.Zero && (_spent || moved || reset || last is null);
+            if (_awaitsAnalysis && (moved || reset) && !held && recordsAnalysis?.Invoke() != false)
+            {
+                (_awaitsAnalysis, _needsHit) = (false, false);
                 var first = moved && !reset && evt.Timestamp - last!.Timestamp <= JustBefore ? last : evt;
                 var start = StartFor(first) ?? first.Timestamp;
                 _fight = new Recording(FightKind.Boss, start, null, CountsFrom(start));
@@ -357,7 +385,7 @@ public sealed class FightRecorder(
         {
             _spent = true; // it went on some time between a reading during the fight and now
         }
-        if (_spent || (_fight is null && (!moved || recordsAnalysis?.Invoke() == false)))
+        if (_spent || (_fight is null && (!moved || held || recordsAnalysis?.Invoke() == false)))
         {
             return;
         }
@@ -368,6 +396,7 @@ public sealed class FightRecorder(
             var start = began ?? from.Timestamp;
             _fight = new Recording(FightKind.Run, start, began is null ? from.TotalDamage : 0, CountsFrom(start));
             _fight.Add(from, reset: false);
+            _needsHit = false;
             AddRecentMarks(_fight);
             started?.Invoke(FightKind.Run);
             if (ReferenceEquals(from, evt))
@@ -458,12 +487,16 @@ public sealed class FightRecorder(
     /// <summary>The bar went or detection paused: a skill may be used unseen, so none is known to be ready.</summary>
     public void QuickslotsUnseen()
     {
+        _barHidden = true;
         _up.Clear();
         if (_recent is not [.., { Type: FightMarkTypes.SkillsUnseen }]) // once until something else is marked
         {
             Mark(_clock.Now, FightMarkTypes.SkillsUnseen, null);
         }
     }
+
+    /// <summary>The quickslot bar is in view again.</summary>
+    public void QuickslotsSeen() => _barHidden = false;
 
     public void On(CooldownRead evt)
     {
@@ -512,6 +545,14 @@ public sealed class FightRecorder(
     /// <summary>Time went by: closes a boss fight or run that has had nothing new for too long.</summary>
     public void Advance(TimeSpan now)
     {
+        if (now > _countedTo)
+        {
+            if (!_barHidden && now - _busy > SameSecond)
+            {
+                _still += now - _countedTo;
+            }
+            _countedTo = now;
+        }
         if (_fight is not { } fight)
         {
             return;
@@ -526,7 +567,11 @@ public sealed class FightRecorder(
         }
         else if (fight.Kind == FightKind.Boss)
         {
-            if (now - (fight.LastReading ?? fight.Start) >= CloseAfter)
+            if (_endedAt is not null && _still >= (endAfter?.Invoke() ?? TimeSpan.Zero))
+            {
+                Finish(EndOf(fight));
+            }
+            else if (now - (fight.LastReading ?? fight.Start) >= CloseAfter)
             {
                 Finish(fight.LastReading);
             }
@@ -558,7 +603,7 @@ public sealed class FightRecorder(
         }
         if (_fight?.Kind == FightKind.Boss)
         {
-            Finish(_fight.LastReading);
+            Finish(_endedAt is null ? _fight.LastReading : EndOf(_fight));
         }
         FinishRun();
     }
@@ -631,6 +676,8 @@ public sealed class FightRecorder(
         var fight = _fight!;
         _fight = null;
         _leadIn = null;
+        _endedAt = null;
+        _still = TimeSpan.Zero;
         if (end is not { } at || at <= fight.Start)
         {
             return StopResult.NothingRead;
@@ -700,6 +747,10 @@ public sealed class FightRecorder(
         {
             if (reset)
             {
+                if (_done > 0)
+                {
+                    _marks.Add((read.Timestamp, FightMarkTypes.AnalysisRestarted, null));
+                }
                 _beforeReset = _done;
                 _countFrom = null;
             }
@@ -724,6 +775,7 @@ public sealed class FightRecorder(
             return new SavedFight
             {
                 Kind = Kind,
+                RestartsRecorded = true,
                 StartedUtc = startedUtc.ToUniversalTime(),
                 Seconds = Seconds(end),
                 Damage = [.. _damage.Where(d => During(d.At)).Select(d => new DamageReading(Seconds(d.At), d.Damage))],

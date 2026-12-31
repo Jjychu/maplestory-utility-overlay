@@ -20,7 +20,8 @@ internal sealed class FightGraph
         ArgumentNullException.ThrowIfNull(fight);
         Fight = fight = SkillCooldowns.WithoutFalseUses(BurstWindows.WithoutFalseUses(fight));
         Total = new ReadCurve(fight.Damage.Select(d => new CurvePoint(d.Seconds, d.Damage)), fight.Seconds);
-        Hp = new BossPhases(fight.BossHp, fight.Seconds);
+        Hp = new BossPhases(fight.BossHp, fight.Seconds, fight.JoinedPhases, fight.DeletedPhases,
+            fight.RestartsRecorded ? [.. fight.Marks.Where(m => m.Type == FightMarkTypes.AnalysisRestarted).Select(m => m.Seconds)] : null, fight.MarkedTransitions);
         Phases = Hp.Times(fight.Seconds);
         Shown = [new Span(0, fight.Seconds)];
         Count(new DpsWay(DpsWay.AtFirst));
@@ -182,6 +183,36 @@ internal sealed class FightGraph
 
         IEnumerable<IReadOnlyList<CurvePoint>> Cut(IReadOnlyList<CurvePoint> line) => IsCut ? Shown.Select(s => ReadCurve.Cut(line, s)).Where(l => l.Count > 0) : [line];
     }
+
+    /// <summary>The fight's changes to its phases with one phase merged into the one before it.</summary>
+    public (IReadOnlyList<double> Joined, IReadOnlyList<HpStretch>? Deleted) Merged(int phase) =>
+        ([.. Fight.JoinedPhases ?? [], Hp.Phases[phase].First.Seconds], Fight.DeletedPhases);
+
+    /// <summary>The same with a phase's HP readings deleted, the phases on both sides of it becoming one.</summary>
+    public (IReadOnlyList<double>? Joined, IReadOnlyList<HpStretch> Deleted) Without(int phase)
+    {
+        var gone = Hp.Phases[phase];
+        IReadOnlyList<double>? joined = phase > 0 && phase + 1 < Hp.Phases.Count ? [.. Fight.JoinedPhases ?? [], Hp.Phases[phase + 1].First.Seconds] : Fight.JoinedPhases;
+        return (joined, [.. Fight.DeletedPhases ?? [], new HpStretch(gone.First.Seconds, gone.Last.Seconds)]);
+    }
+
+    /// <summary>The fight's marked transitions with one more.</summary>
+    public IReadOnlyList<HpStretch> Marking(Span still) => [.. Fight.MarkedTransitions ?? [], new HpStretch(still.From, still.To)];
+
+    /// <summary>The same without the one at a moment.</summary>
+    public IReadOnlyList<HpStretch> Unmarking(double seconds) => [.. (Fight.MarkedTransitions ?? []).Where(m => seconds < m.From || seconds > m.To)];
+
+    /// <summary>What the player named a phase; null for one without a name.</summary>
+    public string? NameOfPhase(int phase) => Fight.PhaseNames?.LastOrDefault(n => IsOfPhase(n, phase)).Name;
+
+    /// <summary>The fight's phase names with one phase named; a blank name takes its name away.</summary>
+    public IReadOnlyList<PhaseName> Renamed(int phase, string name) =>
+    [
+        .. (Fight.PhaseNames ?? []).Where(n => !IsOfPhase(n, phase)),
+        .. name.Trim() is { Length: > 0 } clean ? [new PhaseName(Hp.Phases[phase].First.Seconds, clean)] : Array.Empty<PhaseName>(),
+    ];
+
+    private bool IsOfPhase(PhaseName name, int phase) => name.At >= Phases[phase].From && (name.At < Phases[phase].To || phase == Phases.Count - 1);
 
     /// <summary>Shows a phase or leaves it out; one always stays.</summary>
     public void Pick(int phase, bool shown)

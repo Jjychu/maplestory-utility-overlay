@@ -21,7 +21,17 @@ public sealed partial class DamageGraphModule
 
     /// <summary>Everything of the module's own that is recorded. A burst the Skill Notifier watches is left to it.</summary>
     public IReadOnlyList<RecordedSkill> AllSkills =>
-        [.. Skills, .. Bursts.Where(b => b.Slot is not null && !(RecordedSkill.IdInFight(b.Id) is var id && id != b.Id && _uses.OnElsewhere(id) is not null))];
+        [.. ListedSkills, .. Bursts.Where(b => b.Slot is not null && !(RecordedSkill.IdInFight(b.Id) is var id && id != b.Id && _uses.OnElsewhere(id) is not null))];
+
+    /// <summary>The own skills but those on the slot of Origin or Ascent: that slot's uses are Origin's or Ascent's alone.</summary>
+    private IEnumerable<RecordedSkill> ListedSkills
+    {
+        get
+        {
+            RecordedSkill?[] rows = [InRowOf(RecordedSkill.OriginId), InRowOf(RecordedSkill.AscentId)];
+            return Skills.Where(s => rows.Contains(s) || s.Slot is null || !rows.Any(r => r?.Slot == s.Slot));
+        }
+    }
 
     /// <summary>Picks the slot of the burst, the mini burst, Origin or Ascent.</summary>
     public void SetBurstSlot(string id, QuickslotSlot slot, TemplateImageData? picture)

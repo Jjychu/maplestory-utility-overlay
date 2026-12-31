@@ -76,6 +76,9 @@ internal sealed record SkillStats(string Id, int Uses, int InBurst)
 
     /// <summary>How long it stood ready before its uses; null if it wasn't seen coming ready for any.</summary>
     public SkillWaits? Waits { get; init; }
+
+    /// <summary>It has charges and no cooldown that tells anything (Ascent): nothing is said of how it came ready.</summary>
+    public bool HasCharges { get; init; }
 }
 
 /// <summary>How a skill had come ready for a use.</summary>
@@ -84,6 +87,9 @@ internal enum UseWay
     NaturalCooldown,
     Skip,
     NotSeen,
+
+    /// <summary>A use of a skill with charges.</summary>
+    Charge,
 }
 
 /// <summary>One use of a skill.</summary>

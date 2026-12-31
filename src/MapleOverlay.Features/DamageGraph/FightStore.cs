@@ -51,6 +51,21 @@ public interface IFightStore
     {
     }
 
+    /// <summary>Keeps which phases the player merged and deleted; nulls take that back. May throw.</summary>
+    void SetPhases(string name, IReadOnlyList<double>? joined, IReadOnlyList<HpStretch>? deleted)
+    {
+    }
+
+    /// <summary>Keeps the stretches the player marked as transitions; null takes them all back. May throw.</summary>
+    void SetTransitions(string name, IReadOnlyList<HpStretch>? marked)
+    {
+    }
+
+    /// <summary>Keeps the names of a fight's phases; null takes them all away. May throw.</summary>
+    void SetPhaseNames(string name, IReadOnlyList<PhaseName>? phases)
+    {
+    }
+
     /// <summary>Links a video file to a fight, with the second at which the fight starts in it; null takes the link away. May throw.</summary>
     void SetRecording(string name, string? path, double? start)
     {
@@ -145,6 +160,16 @@ public sealed class FightFileStore(string folder, Action<string>? recycle = null
     public void SetGroup(string name, string? group) => Set(name, ("group", Word(group)));
 
     public void SetBoss(string name, string? boss) => Set(name, ("boss", Word(boss)));
+
+    public void SetPhases(string name, IReadOnlyList<double>? joined, IReadOnlyList<HpStretch>? deleted) => Set(name,
+        ("joinedPhases", joined is { Count: > 0 } ? JsonSerializer.SerializeToNode(joined, Options) : null),
+        ("deletedPhases", deleted is { Count: > 0 } ? JsonSerializer.SerializeToNode(deleted, Options) : null));
+
+    public void SetTransitions(string name, IReadOnlyList<HpStretch>? marked) =>
+        Set(name, ("markedTransitions", marked is { Count: > 0 } ? JsonSerializer.SerializeToNode(marked, Options) : null));
+
+    public void SetPhaseNames(string name, IReadOnlyList<PhaseName>? phases) =>
+        Set(name, ("phaseNames", phases is { Count: > 0 } ? JsonSerializer.SerializeToNode(phases, Options) : null));
 
     public void SetRecording(string name, string? path, double? start)
     {

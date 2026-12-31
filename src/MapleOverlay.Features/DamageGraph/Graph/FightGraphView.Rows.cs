@@ -117,6 +117,12 @@ internal sealed partial class FightGraphView
             return true;
         }
         var over = _options.Locked ? null : RowAt(at);
+        if (over is not null && Eye(over).Contains(at))
+        {
+            over.Row.Hidden = !over.Row.Hidden;
+            Changed();
+            return false;
+        }
         if (over is not null && Switch(over).Contains(at) && HasSwitch(over))
         {
             if (over.Row.IsSkills)
@@ -135,7 +141,7 @@ internal sealed partial class FightGraphView
         {
             return true;
         }
-        if (EdgeAt(over, at) is { } byTop)
+        if (!over.Row.Hidden && EdgeAt(over, at) is { } byTop)
         {
             _drag = _drag with { Kind = DragKind.Resize, Row = over.Row, Height = over.Row.Height, ByTop = byTop };
         }
@@ -210,8 +216,8 @@ internal sealed partial class FightGraphView
             { Kind: DragKind.ChartWidth } => Cursors.SizeWE,
             _ when ChartEdgeAt(at) is { } side => side == DragKind.ChartWidth ? Cursors.SizeWE : Cursors.SizeNS,
             _ when over is null || _options.Locked => null,
-            _ when HasSwitch(over) && Switch(over).Contains(at) => Cursors.Hand,
-            _ when EdgeAt(over, at) is not null => Cursors.SizeNS,
+            _ when Eye(over).Contains(at) || (HasSwitch(over) && Switch(over).Contains(at)) => Cursors.Hand,
+            _ when !over.Row.Hidden && EdgeAt(over, at) is not null => Cursors.SizeNS,
             _ when at.X < Left || at.X > Left + PlotWidth => Cursors.SizeAll,
             _ => null,
         };
@@ -337,7 +343,8 @@ internal sealed partial class FightGraphView
         var below = rows.Where(r => r.Row.Place == RowPlace.Below).ToList();
 
         // The chart keeps a height of its own: in a low window the rows get lower instead.
-        var wanted = above.Concat(below).Sum(r => r.Row.Height);
+        static double Height(GraphRow r) => r.Hidden ? GraphRows.MinHeight : r.Height;
+        var wanted = above.Concat(below).Sum(r => Height(r.Row));
         var room = ActualHeight - Top - (2 * RowSpace) - TimeHeight - MinPlot;
         var part = wanted > room ? Math.Max(0.3, room / wanted) : 1;
 
@@ -345,12 +352,12 @@ internal sealed partial class FightGraphView
         var y = Top;
         void Put(GraphRow row, List<string> items)
         {
-            laid.Add(new LaidRow(row, new Rect(Left, y, PlotWidth, row.Height * part), items));
-            y += row.Height * part;
+            laid.Add(new LaidRow(row, new Rect(Left, y, PlotWidth, Height(row) * part), items));
+            y += Height(row) * part;
         }
         above.ForEach(r => Put(r.Row, r.Items));
         y += above.Count > 0 ? RowSpace : 0;
-        var height = Math.Max(MinPlot, ActualHeight - y - RowSpace - TimeHeight - (below.Sum(r => r.Row.Height) * part) - RowSpace);
+        var height = Math.Max(MinPlot, ActualHeight - y - RowSpace - TimeHeight - (below.Sum(r => Height(r.Row)) * part) - RowSpace);
         if (_options.ChartHeight > 0)
         {
             height = Math.Clamp(_options.ChartHeight, MinPlot, height);
@@ -358,8 +365,8 @@ internal sealed partial class FightGraphView
         var plot = new Rect(Left, y, PlotWidth, height);
         foreach (var (row, items) in rows.Where(r => r.Row.Place == RowPlace.Over))
         {
-            var top = Math.Min(plot.Top + (row.At * plot.Height), plot.Bottom - row.Height);
-            laid.Add(new LaidRow(row, new Rect(Left, top, PlotWidth, row.Height), items));
+            var top = Math.Min(plot.Top + (row.At * plot.Height), plot.Bottom - Height(row));
+            laid.Add(new LaidRow(row, new Rect(Left, top, PlotWidth, Height(row)), items));
         }
         // The times belong to the chart: what is under them is in the player's order.
         y = plot.Bottom + TimeHeight + RowSpace;
@@ -375,14 +382,33 @@ internal sealed partial class FightGraphView
         row.Area.Bottom - at.Y <= Edge ? false : row.Row.Place == RowPlace.Below && at.Y - row.Area.Top < Edge ? true : null;
 
     /// <summary>Skills change between lines and dots, buffs that share a row between one line and one under the other.</summary>
-    private static bool HasSwitch(LaidRow row) => row.Row.IsSkills || row.Items.Count > 1;
+    private static bool HasSwitch(LaidRow row) => !row.Row.Hidden && (row.Row.IsSkills || row.Items.Count > 1);
+
+    /// <summary>The eye right of the grip, which hides the row and shows it again.</summary>
+    private static Rect Eye(LaidRow row) => new(GripWidth, row.Area.Top + ((row.Area.Height - 12) / 2), 18, 12);
+
+    private static void DrawEye(DrawingContext dc, LaidRow row, Brush brush)
+    {
+        var box = Eye(row);
+        var (middle, pen) = (new Point(box.X + (box.Width / 2), box.Y + (box.Height / 2)), new Pen(brush, 1.3));
+        dc.DrawEllipse(null, pen, middle, 7, 4.2);
+        dc.DrawEllipse(brush, null, middle, 2, 2);
+        if (row.Row.Hidden)
+        {
+            dc.DrawLine(pen, new Point(middle.X - 6, middle.Y + 5.5), new Point(middle.X + 6, middle.Y - 5.5));
+        }
+    }
 
     /// <summary>The button that does it.</summary>
-    private static Rect Switch(LaidRow row) => new(GripWidth + 2, row.Area.Top + ((row.Area.Height - 16) / 2), 44, 16);
+    private static Rect Switch(LaidRow row) => new(GripWidth + 20, row.Area.Top + ((row.Area.Height - 16) / 2), 44, 16);
 
     /// <summary>What of a row is under the mouse.</summary>
     private string? ItemAt(LaidRow row, Point at)
     {
+        if (row.Row.Hidden)
+        {
+            return null;
+        }
         if (row.Row.IsSkills)
         {
             var uses = _graph!.Uses.Where(u => _graph.IsShown(u.Seconds) && row.Items.Contains(GraphKeys.Skill(u.Id))).Select(u => (u.Id, Away: Math.Abs(XOf(u.Seconds) - at.X))).ToList();
@@ -497,7 +523,7 @@ internal sealed partial class FightGraphView
     private void BacksOfRowsOver(DrawingContext dc)
     {
         dc.PushOpacity(_options.Opacity(GraphKeys.RowVeil));
-        foreach (var row in _frame.Rows.Where(r => r.Row.Place == RowPlace.Over))
+        foreach (var row in _frame.Rows.Where(r => r.Row.Place == RowPlace.Over && !r.Row.Hidden))
         {
             dc.DrawRectangle(Resource("Theme.Card", Brushes.Black), null, row.Area);
         }
@@ -551,6 +577,14 @@ internal sealed partial class FightGraphView
     private void Row(DrawingContext dc, FightGraph graph, LaidRow row, GraphColors colors, Pen grid, Brush ink)
     {
         var area = row.Area;
+        if (row.Row.Hidden)
+        {
+            dc.PushOpacity(0.5);
+            Label(dc, row, graph, ink);
+            dc.Pop();
+            DrawEye(dc, row, ink);
+            return;
+        }
         Label(dc, row, graph, ink);
 
         dc.PushClip(new RectangleGeometry(area));
@@ -690,7 +724,11 @@ internal sealed partial class FightGraphView
         {
             dc.DrawEllipse(muted, null, new Point(6 + ((i % 2) * 5), over.Area.Top + (over.Area.Height / 2) + (((i / 2) - 1) * 4)), 1.4, 1.4);
         }
-        dc.DrawRectangle(accent, null, new Rect(Left + (PlotWidth / 2) - 14, over.Area.Bottom - 1, 28, 2));
+        DrawEye(dc, over, muted);
+        if (!over.Row.Hidden)
+        {
+            dc.DrawRectangle(accent, null, new Rect(Left + (PlotWidth / 2) - 14, over.Area.Bottom - 1, 28, 2));
+        }
         if (HasSwitch(over) && !Dragging)
         {
             var button = Switch(over);

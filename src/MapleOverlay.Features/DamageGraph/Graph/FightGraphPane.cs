@@ -302,11 +302,21 @@ internal sealed partial class FightGraphPane : UserControl
         {
             _browser.Go(name);
             ShowTitle(fight);
+            if (_graph is { } graph && !SamePhases(graph.Fight, fight))
+            {
+                (_graph, _shownName) = (null, null);
+                Refresh();
+            }
             ShowVideo();
             Captioned?.Invoke();
         }
         FillStats();
     }
+
+    private static bool SamePhases(SavedFight a, SavedFight b) =>
+        (a.JoinedPhases ?? []).SequenceEqual(b.JoinedPhases ?? []) && (a.DeletedPhases ?? []).SequenceEqual(b.DeletedPhases ?? [])
+        && (a.MarkedTransitions ?? []).SequenceEqual(b.MarkedTransitions ?? [])
+        && (a.PhaseNames ?? []).SequenceEqual(b.PhaseNames ?? []);
 
     /// <summary>The window "Show and colours" is in, if it has one of its own now.</summary>
     internal ShowWindow? PanelWindow => _showWindow;
@@ -682,13 +692,51 @@ internal sealed partial class FightGraphPane : UserControl
         {
             var phase = i;
             var time = graph.Phases[i];
-            var box = Option($"Phase {i + 1}, {GraphText.Time(graph.Clock(time.From))} to {GraphText.Time(graph.Clock(End(i)))}", !graph.Hidden.Contains(i), v =>
+            var box = Option($"{graph.NameOfPhase(i) ?? $"Phase {i + 1}"}, {GraphText.Time(graph.Clock(time.From))} to {GraphText.Time(graph.Clock(End(i)))}", !graph.Hidden.Contains(i), v =>
             {
                 graph.Pick(phase, v);
                 KeepOne();
             });
             boxes.Add(box);
-            choice.Children.Add(box);
+            var line = new DockPanel();
+            if (graph.Phases.Count > 1)
+            {
+                line.Children.Add(Edit("Delete", $"Delete phase {phase + 1}", "For a phase that wasn't one: the boss's HP read in it is thrown out. The damage stays.", () => graph.Without(phase)));
+                if (phase > 0)
+                {
+                    line.Children.Add(Edit("Merge ↑", $"Merge phase {phase + 1} with the one above", "For one phase seen as two: it becomes part of the one above", () => graph.Merged(phase)));
+                }
+            }
+            var rename = new Button { Content = "✎", ToolTip = "Name this phase", FontSize = 12, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            rename.SetResourceReference(StyleProperty, "Plain");
+            AutomationProperties.SetName(rename, $"Rename phase {phase + 1}");
+            DockPanel.SetDock(rename, Dock.Right);
+            rename.Click += (_, _) =>
+            {
+                var field = new TextBox { Text = graph.NameOfPhase(phase) ?? "", MaxLength = 30 };
+                AutomationProperties.SetName(field, $"Name of phase {phase + 1}");
+                field.KeyDown += (_, e) =>
+                {
+                    if (e.Key == Key.Enter)
+                    {
+                        e.Handled = true;
+                        RenamePhase(phase, field.Text);
+                    }
+                };
+                line.Children.Clear();
+                line.Children.Add(field);
+                field.Focus();
+                field.SelectAll();
+            };
+            line.Children.Add(rename);
+            line.Children.Add(box);
+            choice.Children.Add(line);
+        }
+        if (graph.Fight.JoinedPhases is not null || graph.Fight.DeletedPhases is not null)
+        {
+            var restore = Edit("Restore the detected phases", "Restore the detected phases", "Takes back every merge and delete", () => (null, null));
+            (restore.HorizontalAlignment, restore.Margin) = (HorizontalAlignment.Left, new Thickness(0, 6, 0, 0));
+            choice.Children.Add(restore);
         }
         KeepOne();
         var numbers = new TextBlock { Text = "DPS, total damage and boss HP", FontSize = 12, Margin = new Thickness(0, 10, 0, 2) };
@@ -712,13 +760,53 @@ internal sealed partial class FightGraphPane : UserControl
             choice.Children.Add(Option("Fold transitions", _options.FoldTransitions, v => _options.FoldTransitions = v,
                 "The timeline goes straight from one phase to the next. Leave it off to have the times match a recording. DPS never counts transitions."));
         }
-        OpenCard("phases", "Phases", 260, from, choice);
+        OpenCard("phases", "Phases", 360, from, choice);
+
+        Button Edit(string text, string name, string tip, Func<(IReadOnlyList<double>? Joined, IReadOnlyList<HpStretch>? Deleted)> change)
+        {
+            var button = new Button { Content = text, ToolTip = tip, FontSize = 12, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            button.SetResourceReference(StyleProperty, "Plain");
+            AutomationProperties.SetName(button, name);
+            DockPanel.SetDock(button, Dock.Right);
+            button.Click += (_, _) => ChangePhases(change());
+            return button;
+        }
 
         // Without the transition after it.
         double End(int phase) => graph.Hp.Transitions.Where(t => t.To == graph.Phases[phase].To).Select(t => (double?)t.From).FirstOrDefault() ?? graph.Phases[phase].To;
 
         // The last one shown can't be left out too.
         void KeepOne() => boxes.ForEach(b => b.IsEnabled = b.IsChecked != true || boxes.Count(o => o.IsChecked == true) > 1);
+    }
+
+    // The graph is worked out again, and the card with it.
+    private void ChangePhases((IReadOnlyList<double>? Joined, IReadOnlyList<HpStretch>? Deleted) phases)
+    {
+        CloseCard();
+        if (FightName is { } name && Keep(name, "change the phases", () => _browser.Store.SetPhases(name, phases.Joined, phases.Deleted)))
+        {
+            Reread(name);
+            PickPhases(null);
+        }
+    }
+
+    private void RenamePhase(int phase, string text)
+    {
+        var names = _graph!.Renamed(phase, text);
+        CloseCard();
+        if (FightName is { } name && Keep(name, "name the phase", () => _browser.Store.SetPhaseNames(name, names)))
+        {
+            Reread(name);
+            PickPhases(null);
+        }
+    }
+
+    private void ChangeTransitions(IReadOnlyList<HpStretch> marked)
+    {
+        if (FightName is { } name && Keep(name, "mark the transition", () => _browser.Store.SetTransitions(name, marked)))
+        {
+            Reread(name);
+        }
     }
 
     /// <summary>Opens the choice of how many grid lines the chart has.</summary>
@@ -778,7 +866,7 @@ internal sealed partial class FightGraphPane : UserControl
         }
         var (phases, left) = (graph.Phases.Count, graph.Phases.Count - graph.Hidden.Count);
         Drop(left == phases ? "Phases" : $"Phases ({left} of {phases})", phases > 1 ? "Which of the boss's phases are shown, and whether the numbers start over in each"
-            : graph.Hp.IsEmpty ? "The boss's HP wasn't read in this fight, so its phases aren't known" : "This fight has only one phase", PickPhases, phases > 1);
+            : graph.Hp.IsEmpty ? "The boss's HP wasn't read in this fight, so its phases aren't known" : "This fight has only one phase", PickPhases, phases > 1 || graph.Fight.JoinedPhases is not null || graph.Fight.DeletedPhases is not null);
         Drop("Bursts", "What a burst and a mini burst start with, and how long they last", PickBursts);
         Drop("Flip", "Turn scales upside down", PickFlips);
         Drop("Grid lines", "How many grid lines the chart has", PickGrid);
