@@ -5,6 +5,7 @@ using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
 using MapleOverlay.Features.Fatal;
+using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.Vision.BattleAnalysis;
 using MapleOverlay.Vision.BossBar;
 using MapleOverlay.Vision.BuffBar;
@@ -61,13 +62,20 @@ internal static class DetectorFactory
         id.StartsWith("skill-notifier-burst", StringComparison.Ordinal) || id.StartsWith("skill-notifier-miniburst", StringComparison.Ordinal);
 
     /// <summary>
+    /// An icon of the old buff timers ("buff-1", ...): a calibration can still hold one, and no feature reads it.
+    /// </summary>
+    private static bool IsLeftOver(string id) =>
+        id.StartsWith("buff-", StringComparison.Ordinal) && int.TryParse(id.AsSpan("buff-".Length), out _);
+
+    /// <summary>
     /// The buff bar detector for <paramref name="profile"/>: the buff bar and optional favorites regions plus every
     /// template searched in them. Returns null if the profile has no buff bar region. Templates that list neither
-    /// buff region (quickslot skills) are ignored by the detector itself.
+    /// buff region (quickslot skills) are ignored by the detector itself. With <paramref name="character"/>, the other
+    /// characters' burst buff icons are left out: one can look like a buff of this character's.
     /// </summary>
     public static BuffBarDetector? CreateBuffBar(
         CalibrationProfile profile, BuffBarDetectorOptions? options = null, CountdownIcons? countdowns = null, ReadRate? rate = null,
-        DetectionRates? rates = null, CountdownIcons? counts = null)
+        DetectionRates? rates = null, CountdownIcons? counts = null, string? character = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         options ??= LiveBuffBarOptions with
@@ -84,6 +92,9 @@ internal static class DetectorFactory
         countdowns ??= CountdownIcons.None;
         counts ??= CountdownIcons.None;
         var templates = profile.Templates
+            .Where(t => !IsLeftOver(t.Id))
+            .Where(t => character is null || !IsBurstIcon(t.Id)
+                || t.Id == BurstSettings.IconIdFor(character, mini: false) || t.Id == BurstSettings.IconIdFor(character, mini: true))
             .Where(t => countdowns.Watched.Contains(t.Id) || !countdowns.Owned(t.Id))
             .Where(t => counts.Watched.Contains(t.Id) || !counts.Owned(t.Id))
             .Select(t => BuffIconTemplate.FromBgra(
@@ -340,6 +351,7 @@ internal static class DetectorFactory
 /// detected, raises the bar's hidden / shown events and holds the quickslot detectors while the bar is gone. Null adds
 /// none (the bar always counts as showing).
 /// </param>
+/// <param name="character">The id of the character whose burst icons are looked for; null looks for every one.</param>
 /// <param name="usesIcons">False leaves the saved calibration out: no buffs and no bind are looked for.</param>
 internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
@@ -347,7 +359,7 @@ internal sealed class ProfileDetectorLoader(
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
     BossFightTracker? bossFight = null, Action<string>? weakMatch = null, QuickslotBarTracker? quickslotBar = null,
     DetectionRates? rates = null, Func<IReadOnlyList<ChargeWatch>>? charges = null,
-    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null, bool usesIcons = true) : IDetectorLoader
+    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null, bool usesIcons = true, Func<string?>? character = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -365,7 +377,7 @@ internal sealed class ProfileDetectorLoader(
             var buffCounts = new CountdownIcons(
                 charged.Where(c => c.Slot is null).Select(c => c.Id).ToHashSet(StringComparer.Ordinal),
                 ownsChargeIcon ?? (_ => false));
-            if (profile is not null && DetectorFactory.CreateBuffBar(profile, countdowns: countdowns?.Invoke(), rate: rates?.For(DetectorFamily.BuffBar), rates: rates, counts: buffCounts) is { } buffBar)
+            if (profile is not null && DetectorFactory.CreateBuffBar(profile, countdowns: countdowns?.Invoke(), rate: rates?.For(DetectorFamily.BuffBar), rates: rates, counts: buffCounts, character: character?.Invoke()) is { } buffBar)
             {
                 detectors.Add(buffBar);
                 if (weakMatch is not null && completed!.Scaled.Count > 0)

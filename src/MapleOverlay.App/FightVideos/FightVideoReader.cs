@@ -229,7 +229,7 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
     private ProfileDetectorLoader Loader(FightVideoSetup setup, FightVideoLayout layout, BossFightTracker boss) => new(
         profiles, () => layout.UiScale, () => layout.Bar, () => setup.Quickslots, countdowns: () => setup.Countdowns,
         bossFight: boss, quickslotBar: new QuickslotBarTracker(), charges: () => setup.Charges,
-        ownsChargeIcon: setup.OwnsCharge, fightReadings: () => true, usesIcons: setup.UsesIcons);
+        ownsChargeIcon: setup.OwnsCharge, fightReadings: () => true, usesIcons: setup.UsesIcons, character: () => setup.Character);
 
     private sealed class VideoClock(DateTimeOffset began) : IClock
     {

@@ -8,6 +8,7 @@ using MapleOverlay.App.Overlay;
 using MapleOverlay.App.QuickMenu;
 using MapleOverlay.App.Settings;
 using MapleOverlay.App.Updates;
+using MapleOverlay.Core;
 using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.DamageGraph;
 using MapleOverlay.Features.Fatal;
@@ -32,6 +33,34 @@ public class SettingsLayoutTests
                 [new CalibrationItem("Buff Bar", false, false), new CalibrationItem("Buff Favorites", false, true)],
                 "Default ratio, right aligned, 15 columns", true, true, "Paused: the game is not calibrated", "Ctrl + /", false),
             new HomeActions(() => { }, () => { }, () => { }, () => { }, () => { }))));
+    }
+
+    [Fact]
+    public void Home_lists_what_is_on_names_what_is_not_set_up_and_opens_the_page_of_a_row()
+    {
+        StaThread.Run(() =>
+        {
+            var opened = new List<string>();
+            var state = new HomeState("Found", false, "Ready", false, [], "15 columns", true, true, "On", "Ctrl + /", false)
+            {
+                Alerts =
+                [
+                    new AlertGroup("Skill Notifier",
+                    [
+                        new ActiveAlert("A skill with a rather long name that the player typed in", AlertKinds.Banner | AlertKinds.Sound | AlertKinds.Glow | AlertKinds.ScreenGlow, "boss fights, glow on skips"),
+                        new ActiveAlert("Unset", AlertKinds.Sound, Ready: false),
+                    ]),
+                ],
+            };
+            var view = new HomeView(() => state, new HomeActions(() => { }, () => { }, () => { }, () => { }, () => { }) { OpenPage = opened.Add });
+            AssertFits(view);
+
+            var list = (StackPanel)view.Children[^1];
+            var row = Assert.Single(list.Children.OfType<Border>());
+            ((Button)row.Child).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Equal(["Skill Notifier"], opened);
+            Assert.Contains(list.Children.OfType<TextBlock>(), t => t.Text.Contains("Unset (Skill Notifier)"));
+        });
     }
 
     [Fact]

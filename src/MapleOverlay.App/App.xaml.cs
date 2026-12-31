@@ -148,7 +148,7 @@ public partial class App : Application
             weakMatch: OnScaledIconWeak,
             rates: new DetectionRates(Settings.Global(ReadRateSettings.SectionKey).Get<ReadRateSettings>()),
             charges: watches.Charges, ownsChargeIcon: watches.OwnsCharge,
-            fightReadings: FightReadings);
+            fightReadings: FightReadings, character: () => _characters?.Active.Id);
         _gameWindow = _pipeline.GameWindow;
         _pipeline.BossFight.EndAfter = Settings.Global(BossFightSettings.SectionKey).Get<BossFightSettings>().EndAfter;
         _screenshots = new GameScreenshotSource(clock, () => _gameArea!.Current);
@@ -327,7 +327,8 @@ public partial class App : Application
             watches,
             () => countdowns().Watched,
             charges,
-            fightReadings);
+            fightReadings,
+            () => _characters?.Active.Id);
         // Rebuilding the detectors reads the calibration from disk, so a run of quick changes (clicking through the
         // quickslots) must cost one rebuild shortly after the last of them, not one for each.
         var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -423,7 +424,27 @@ public partial class App : Application
             _quickslots!.BarSummary, _overlay!.IsEnabled(SkillNotifierModule.ModuleId),
             _pipeline!.Controller.IsEnabled, _pipeline.Controller.StatusText,
             Settings!.Global(QuickMenuSettings.SectionKey).Get<QuickMenuSettings>().Describe(),
-            Settings.Global(CharacterDetectSettings.SectionKey).Get<CharacterDetectSettings>().Automatic);
+            Settings.Global(CharacterDetectSettings.SectionKey).Get<CharacterDetectSettings>().Automatic)
+        {
+            Alerts = ActiveAlerts(),
+        };
+    }
+
+    // Each switched-on feature says for itself what it has on; the App only puts them in the player's order.
+    private IReadOnlyList<AlertGroup> ActiveAlerts()
+    {
+        var groups = FeatureOrder().Sort(_modules!.Modules, m => m.Id)
+            .Where(m => _overlay!.IsEnabled(m.Id))
+            .Select(m => new AlertGroup(m.DisplayName, (m as IActiveAlertSource)?.ActiveAlerts ?? []))
+            .ToList();
+        var detect = Settings!.Global(CharacterDetectSettings.SectionKey).Get<CharacterDetectSettings>();
+        var automatic = detect.Automatic && detect.AutomaticMessage;
+        if (automatic || detect.Feedback == DetectFeedback.Banner)
+        {
+            var note = automatic ? "" : "when you press Detect";
+            groups.Add(new AlertGroup(GeneralSettingsView.Title, [new ActiveAlert("Character Detected", AlertKinds.Banner, note)]));
+        }
+        return groups.Where(g => g.Alerts.Count > 0).ToList();
     }
 
     /// <summary>The window's pages: Home, the features with their switches, then the App pages: General, Banners and Boss fights.</summary>
@@ -437,7 +458,10 @@ public partial class App : Application
         var home = new HomeView(HomeState, new HomeActions(
             ShowCalibration, ShowBarSetup, StartEditLayout,
             () => ShowSettings(GeneralSettingsView.Title),
-            () => characterDetect.Automatic.IsChecked = characterDetect.Automatic.IsChecked != true));
+            () => characterDetect.Automatic.IsChecked = characterDetect.Automatic.IsChecked != true)
+        {
+            OpenPage = title => ShowSettings(title),
+        });
         var features = SettingsPage.FromModules(FeatureOrder().Sort(_modules!.Modules, m => m.Id)).Select((page, i) => page with
         {
             Group = i == 0 ? "Features" : null,

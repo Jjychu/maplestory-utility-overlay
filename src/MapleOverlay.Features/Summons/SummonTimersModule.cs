@@ -22,7 +22,7 @@ namespace MapleOverlay.Features.Summons;
 /// The warning is latched on the number, not on the icon appearing: the detectors are rebuilt on recalibration and
 /// resize, and the same cast must not warn twice.
 /// </remarks>
-public sealed class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, IQuickslotWatcher, IWatchedItems
+public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownWatcher, IQuickslotWatcher, IWatchedItems
 {
     /// <summary>Keys the saved settings: never change it.</summary>
     public const string ModuleId = "summon-timers";

@@ -78,10 +78,13 @@ public sealed class BurstSettings : INotifyPropertyChanged
     public static string PictureId(ICharacterData? character, bool mini) => IconId(character, mini) + "-picture";
 
     /// <summary>The calibration icon id of the burst buff: each character has its own.</summary>
-    public static string IconId(ICharacterData? character, bool mini)
+    public static string IconId(ICharacterData? character, bool mini) => IconIdFor(character?.Id, mini);
+
+    /// <inheritdoc cref="IconId(ICharacterData?, bool)"/>
+    public static string IconIdFor(string? characterId, bool mini)
     {
         var name = mini ? BurstCooldowns.MiniBurstBuff : BurstCooldowns.BurstBuff;
-        var id = new string((character?.Id ?? "").Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray());
+        var id = new string((characterId ?? "").Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray());
         return id.Length == 0 ? name : $"{name}-{id}";
     }
 
