@@ -65,3 +65,4 @@ None open.
 | Reported | Duplication | Preset, rename and undo code is copied between the skill notifier and summon timers and has started to differ | `Features/SkillNotifier`, `Features/Summons` |
 | Reported | Dead code | Unused leftovers: `AppSettingsPages` registration, `SettingsUi.CheckBox`, some `TrayMenu` pipeline fields, some `FatalTracker` members | `App/Settings`, `App/Tray`, `Features/Fatal` |
 | Reported | Structure | `App.xaml.cs` holds reload and recalibration logic that is hard to test | `App/App.xaml.cs` |
+| Reported | Damage graph | The HP bar of a short mini-game between a boss's phases is read as the boss's HP and draws a jump in the HP line (seen 2026-12-30) | `Features/DamageGraph` |
