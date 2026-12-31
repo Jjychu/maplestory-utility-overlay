@@ -10,7 +10,7 @@ namespace MapleOverlay.Features.BossBind;
 /// alerts at the chosen times before it ends and when it ends, each as a banner, a sound and a screen glow. The end time
 /// is worked out from the number read on the icon; one read is enough, later reads correct it.
 /// </summary>
-public sealed class BossBindModule : IFeatureModule
+public sealed partial class BossBindModule : IFeatureModule
 {
     public const string ModuleId = "boss-bind";
 

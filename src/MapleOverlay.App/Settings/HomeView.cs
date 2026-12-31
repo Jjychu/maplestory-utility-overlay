@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using MapleOverlay.Core;
 
 namespace MapleOverlay.App.Settings;
 
@@ -16,18 +17,30 @@ internal sealed record HomeState(
     string Game, bool GameWarning, string Calibration, bool CalibrationWarning, IReadOnlyList<CalibrationItem> Items,
     string? BarSummary, bool ShowBar, bool DetectionOn, string DetectionStatus, string Hotkey, bool AutoDetect)
 {
+    /// <summary>What is switched on, by feature, for the list at the bottom.</summary>
+    public IReadOnlyList<AlertGroup> Alerts { get; init; } = [];
+
     // Records compare lists by reference; this is what tells whether the page needs drawing again.
-    internal string Signature => ToString() + string.Join("|", Items);
+    internal string Signature => ToString() + string.Join("|", Items)
+        + string.Join("|", Alerts.Select(g => g.Page + string.Join(";", g.Alerts)));
 }
+
+/// <summary>What one feature has switched on.</summary>
+/// <param name="Page">The feature's name, which is also the title of its settings page.</param>
+internal sealed record AlertGroup(string Page, IReadOnlyList<ActiveAlert> Alerts);
 
 /// <summary>What the Home page's buttons do.</summary>
 internal sealed record HomeActions(
     Action Calibrate, Action SetUpBar, Action EditLayout, Action ChangeHotkey,
-    Action ToggleAutoDetect);
+    Action ToggleAutoDetect)
+{
+    /// <summary>Opens the settings page with this title.</summary>
+    public Action<string> OpenPage { get; init; } = _ => { };
+}
 
 /// <summary>
 /// The first page: the game, calibration, the quickslot bar and automatic character detection at a glance, with amber on whatever needs
-/// the player and its button on the same row.
+/// the player and its button on the same row. Below them, every banner, sound and glow that is switched on.
 /// </summary>
 internal sealed class HomeView : StackPanel
 {
@@ -90,7 +103,73 @@ internal sealed class HomeView : StackPanel
             "Edit Layout", "Move and resize overlays", false, SettingsUi.Button("Edit", _actions.EditLayout))));
         Children.Add(Wrap(Line(
             "Quick Menu", state.Hotkey, false, SettingsUi.Button("Change Key", _actions.ChangeHotkey))));
+        // Last, so its length moves nothing above it.
+        Children.Add(ActiveAlerts(state));
     }
+
+    private StackPanel ActiveAlerts(HomeState state)
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 18, 0, 0) };
+        panel.Children.Add(new TextBlock { Text = "Active Alerts", FontWeight = FontWeights.SemiBold });
+        if (!state.DetectionOn)
+        {
+            panel.Children.Add(SettingsUi.Note("Detection is off, so nothing fires."));
+            return panel;
+        }
+        var waiting = new List<string>();
+        foreach (var group in state.Alerts)
+        {
+            waiting.AddRange(group.Alerts.Where(a => !a.Ready).Select(a => $"{a.Name} ({group.Page})"));
+            var ready = group.Alerts.Where(a => a.Ready).ToList();
+            if (ready.Count == 0)
+            {
+                continue;
+            }
+            var heading = SettingsUi.Note(group.Page);
+            heading.Margin = new Thickness(0, 10, 0, 2);
+            panel.Children.Add(heading);
+            foreach (var alert in ready)
+            {
+                panel.Children.Add(AlertRow(group.Page, alert));
+            }
+        }
+        if (panel.Children.Count == 1)
+        {
+            panel.Children.Add(SettingsUi.Note("Nothing is switched on."));
+        }
+        if (waiting.Count > 0)
+        {
+            panel.Children.Add(SettingsUi.Note($"Not set up yet, so not listed: {string.Join(", ", waiting)}"));
+        }
+        return panel;
+    }
+
+    private Border AlertRow(string page, ActiveAlert alert)
+    {
+        var name = new TextBlock { Text = alert.Name, TextWrapping = TextWrapping.Wrap };
+        if (alert.Note.Length > 0)
+        {
+            var note = new System.Windows.Documents.Run($"  {alert.Note}");
+            note.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Muted");
+            name.Inlines.Add(note);
+        }
+        var kinds = new TextBlock { Text = Describe(alert.Kinds) };
+        kinds.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        var content = SettingsUi.Row(name, kinds);
+        content.Margin = default;
+        var button = new Button { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = $"Open {page}" };
+        button.SetResourceReference(StyleProperty, "Plain");
+        button.Click += (_, _) => _actions.OpenPage(page);
+        System.Windows.Automation.AutomationProperties.SetName(button, $"{alert.Name}: {Describe(alert.Kinds)}. Open {page}");
+        var row = new Border { Child = button, Padding = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(0, 0, 0, 1) };
+        row.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
+        return row;
+    }
+
+    internal static string Describe(AlertKinds kinds) => string.Join(", ", new (AlertKinds Kind, string Text)[]
+    {
+        (AlertKinds.Banner, "Banner"), (AlertKinds.Sound, "Sound"), (AlertKinds.Glow, "Glow"), (AlertKinds.ScreenGlow, "Screen Glow"),
+    }.Where(k => kinds.HasFlag(k.Kind)).Select(k => k.Text));
 
     private Border Calibration(HomeState state)
     {

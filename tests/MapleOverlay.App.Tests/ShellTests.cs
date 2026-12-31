@@ -27,12 +27,12 @@ public sealed class ShellTests
     });
 
     [Fact]
-    public void Home_lists_its_seven_rows() => StaThread.Run(() =>
+    public void Home_lists_its_seven_rows_and_the_active_alerts() => StaThread.Run(() =>
     {
         HomeState State() => new("Found", false, "Missing: Buff Bar", true, [], "15 columns", true, true, "On", "Ctrl + /", false);
         var actions = new HomeActions(() => { }, () => { }, () => { }, () => { }, () => { });
 
-        Assert.Equal(7, new HomeView(State, actions).Children.Count);
+        Assert.Equal(8, new HomeView(State, actions).Children.Count);
     });
 
     [Fact]

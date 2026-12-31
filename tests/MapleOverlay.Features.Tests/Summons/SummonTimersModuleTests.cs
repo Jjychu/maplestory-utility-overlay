@@ -52,6 +52,24 @@ public class SummonTimersModuleTests
     }
 
     [Fact]
+    public void The_Home_list_has_only_summons_that_are_on_with_an_alert_and_says_which_cannot_fire_yet()
+    {
+        Start();
+        Assert.Empty(_module.ActiveAlerts);
+
+        Enable(Janus);
+        var summon = _module.Settings.Find(Janus)!;
+        (summon.ShowBanner, summon.PlaySound, summon.Glow, summon.BorderGlow) = (true, true, false, false);
+
+        var alert = Assert.Single(_module.ActiveAlerts);
+        Assert.Equal(AlertKinds.Banner | AlertKinds.Sound, alert.Kinds);
+        Assert.False(alert.Ready); // its icon isn't calibrated
+
+        (summon.ShowBanner, summon.PlaySound) = (false, false);
+        Assert.Empty(_module.ActiveAlerts);
+    }
+
+    [Fact]
     public void Each_summon_that_is_on_needs_its_icon_in_the_buff_bar_or_favorites()
     {
         Start();
