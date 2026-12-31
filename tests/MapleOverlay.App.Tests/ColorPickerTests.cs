@@ -33,6 +33,19 @@ public class ColorPickerTests
         Assert.Equal([(string)swatch.Tag], picked);
     });
 
+    [Fact]
+    public void Black_has_a_swatch() => StaThread.Run(() =>
+    {
+        var picker = new ColorPicker();
+        var picked = new List<string>();
+        picker.Picked += picked.Add;
+
+        Grid(picker).Children.Cast<Button>().Single(b => (string)b.Tag == "#000000")
+            .RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        Assert.Equal(["#000000"], picked);
+    });
+
     [Theory]
     [InlineData(255, 59, 59)]
     [InlineData(51, 181, 255)]
