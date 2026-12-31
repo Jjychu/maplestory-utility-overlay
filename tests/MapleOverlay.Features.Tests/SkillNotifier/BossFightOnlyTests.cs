@@ -59,6 +59,27 @@ public class BossFightOnlyTests
     }
 
     [Fact]
+    public void The_Home_list_follows_the_switches()
+    {
+        var skill = Skill("A");
+        skill.PlaySound = false;
+        Assert.DoesNotContain(_module.ActiveAlerts, a => a.Ready); // no slot and no box: nothing can fire
+
+        skill.ShowBanner = false;
+        skill.Glow = false;
+        skill.BorderGlow = false;
+        Assert.Empty(_module.ActiveAlerts);
+
+        skill.ShowBanner = true;
+        Settings.SkillsOnlyInBossFights = true;
+        var alert = Assert.Single(_module.ActiveAlerts);
+        Assert.Equal((AlertKinds.Banner, "boss fights"), (alert.Kinds, alert.Note));
+
+        skill.Enabled = false;
+        Assert.Empty(_module.ActiveAlerts);
+    }
+
+    [Fact]
     public void Both_switches_are_off_by_default_and_skills_alert_anywhere()
     {
         var skill = Skill("A");
