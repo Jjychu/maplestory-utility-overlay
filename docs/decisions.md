@@ -704,6 +704,7 @@
 | 2026-12-31 | **A burst that lasts a set time is never marked "end not seen"**, unless the fight ended first | Its end is what the player set, so there is nothing to see; the note showed on every such burst | Keeping the note where only the app's own usual seconds count |
 | 2026-12-31 | **G in the quick menu opens the last graph**: the button showed the letter but the key did nothing | A fix; one method now maps every shortcut key, with a test | — |
 | 2026-12-31 | **Damage shares are of the damage that was read**, so a log that ended early or has its end unread still shows them | Asked by the maintainer; before, one unread stretch at an edge hid every share | Marking such shares as estimates; keeping them hidden |
+| 2026-12-31 | **1.0.0-beta.5 released again** from a newer `main` (the calibrate, Boss Bind, "end not seen", damage share and quick menu G fixes), replacing the first build under the same tag | Asked by the maintainer. Copies of the first build are not told of it, as the version is the same | `1.0.0-beta.6` |
 
 ## Known issues
 
