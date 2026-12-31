@@ -70,6 +70,7 @@ This is a **beta**, so some features may not work perfectly. The app tells you w
 
 In 1.0.0-beta.5:
 
+- Classes whose skill or buff icons look very similar might run into issues, with one icon taken for another.
 - The damage graph has had little use in real fights, so a use or a phase can be missed or counted wrongly. You can rename, merge and delete phases by hand.
 - A mini-game with its own HP bar between boss phases shows up as a jump in the boss HP line.
 - A skill reused and reset again almost at once, for example while holding its key, can be missed.
