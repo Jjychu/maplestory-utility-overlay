@@ -310,6 +310,24 @@ public class CombinedBannersTests
     });
 
     [Fact]
+    public void Combined_banners_keep_their_own_sources_entry_animation() => StaThread.Run(() =>
+    {
+        using var stage = new Stage();
+        var settings = new AlertSettings();
+        settings.SplitBannerSources();
+        settings.SummonBanner.SkipEntry = true;
+        stage.Settings.Set(settings);
+        stage.Layout.Combine([Skill, Summon]);
+        var skill = (BannerService)stage.Alerts.Banner;
+
+        skill.ShowNow("Available", null, "a");
+        ((BannerService)stage.Alerts.SummonBanner).ShowNow("Summon ending in 5s", null, "b");
+
+        Assert.Equal([true, false], skill.Drawn!.Children.OfType<FrameworkElement>().Select(AlertAnimations.AnyAnimated));
+        skill.DismissAll();
+    });
+
+    [Fact]
     public void Each_banner_shows_as_solid_as_its_own_source_is_set() => StaThread.Run(() =>
     {
         using var stage = new Stage();

@@ -9,8 +9,11 @@ using MapleOverlay.Core.Alerts;
 
 namespace MapleOverlay.App.Alerts;
 
-/// <summary>A banner's style and colour as the player set them (no colour: the style's own).</summary>
-internal readonly record struct BannerLook(BannerStyle Style = BannerStyle.Classic, string? Color = null)
+/// <summary>
+/// A banner's style and colour as the player set them (no colour: the style's own), and whether it appears at once
+/// instead of with its entry animation.
+/// </summary>
+internal readonly record struct BannerLook(BannerStyle Style = BannerStyle.Classic, string? Color = null, bool SkipEntry = false)
 {
     /// <summary>The look set for a banner source; the character detection note has no settings, so the usual one.</summary>
     public static BannerLook Of(AlertSettings s, BannerKind kind)
@@ -26,8 +29,8 @@ internal readonly record struct BannerLook(BannerStyle Style = BannerStyle.Class
         return kind switch
         {
             BannerKind.Character => default,
-            BannerKind.Skill => new(s.BannerStyle, s.BannerColor),
-            _ => new(source!.Style, source.Color),
+            BannerKind.Skill => new(s.BannerStyle, s.BannerColor, s.BannerSkipEntry),
+            _ => new(source!.Style, source.Color, source.SkipEntry),
         };
     }
 }
@@ -171,7 +174,10 @@ internal static class BannerLooks
             }
         }
 
-        Enter(root, look.Style, h);
+        if (!look.SkipEntry)
+        {
+            Enter(root, look.Style, h);
+        }
         if (!compact)
         {
             return root;
@@ -199,7 +205,10 @@ internal static class BannerLooks
                 },
             },
         };
-        counter.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, BannerService.FadeInTime));
+        if (!look.SkipEntry)
+        {
+            counter.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, BannerService.FadeInTime));
+        }
         return counter;
     }
 

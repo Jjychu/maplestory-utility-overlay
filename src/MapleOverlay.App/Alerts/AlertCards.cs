@@ -238,6 +238,16 @@ internal sealed class BannerSettingsCard : AlertCard
             }
         };
 
+        EntryAnimation = SettingsUi.Switch("Entry Animation", isChecked: true, on =>
+        {
+            if (!Loading)
+            {
+                Save(s => SetSkipEntry(s, !on));
+                ShowLook(LookOf(Current)); // plays it, or not
+            }
+        });
+        EntryAnimation.ToolTip = "Off: the banner appears at once in its full look. It still fades out.";
+
         var defaults = new AlertSettings();
         TestSeveral = SettingsUi.Button("Test 3 Skill Banners", () => ShowSeveral(banner, sameSkill: false), "Shows three test banners to see how they combine.");
         TestRepeat = SettingsUi.Button("Test Skill Repeat", () => ShowSeveral(banner, sameSkill: true), "Shows the same test skill three times, to see how a repeat shows.");
@@ -258,6 +268,7 @@ internal sealed class BannerSettingsCard : AlertCard
                     s.BannerOpacity = defaults.BannerOpacity;
                     s.BannerColor = null;
                     s.BannerStyle = BannerStyle.Classic;
+                    s.BannerSkipEntry = false;
                 }
                 else
                 {
@@ -269,6 +280,7 @@ internal sealed class BannerSettingsCard : AlertCard
                         source.Opacity = defaults.BannerOpacity;
                         source.Color = null;
                         source.Style = BannerStyle.Classic;
+                        source.SkipEntry = false;
                     });
                 }
             }),
@@ -320,6 +332,7 @@ internal sealed class BannerSettingsCard : AlertCard
             {
                 new SettingHeading("Look"),
                 new SettingRow("Style", StyleBox),
+                new SettingRow { Control = EntryAnimation },
                 new SettingRow("Colour", new StackPanel { Orientation = Orientation.Horizontal, Children = { ColorButton, DefaultColor } }),
                 new SettingHeading("Placement"),
                 new SettingRow("Position", new StackPanel { Orientation = Orientation.Horizontal, Children = { Placement, Edit } }),
@@ -354,6 +367,9 @@ internal sealed class BannerSettingsCard : AlertCard
 
     internal ComboBox StyleBox { get; }
 
+    /// <summary>On by default: the banner comes in with its style's animation.</summary>
+    internal CheckBox EntryAnimation { get; }
+
     internal Button ColorButton { get; }
 
     internal Button DefaultColor { get; }
@@ -368,6 +384,16 @@ internal sealed class BannerSettingsCard : AlertCard
             return;
         }
         EditSource(s, source => source.Style = value);
+    }
+
+    private void SetSkipEntry(AlertSettings s, bool value)
+    {
+        if (_kind == BannerKind.Skill)
+        {
+            s.BannerSkipEntry = value;
+            return;
+        }
+        EditSource(s, source => source.SkipEntry = value);
     }
 
     private void SetColor(AlertSettings s, string? value)
@@ -560,6 +586,7 @@ internal sealed class BannerSettingsCard : AlertCard
         RepeatBox.SelectedValue = value.BannerRepeat;
         BannerSeconds.Value = _kind switch { BannerKind.Skill => value.BannerSeconds, _ => SourceOf(value).Seconds };
         StyleBox.SelectedValue = LookOf(value).Style;
+        EntryAnimation.IsChecked = !LookOf(value).SkipEntry;
         ShowLook(LookOf(value));
     }
 

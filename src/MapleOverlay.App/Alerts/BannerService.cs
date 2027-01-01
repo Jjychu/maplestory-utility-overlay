@@ -481,12 +481,12 @@ internal sealed class BannerService : IBannerService, IDisposable
         solid = default;
         var root = new Grid { IsHitTestVisible = false };
         root.Children.Add(look.Style == BannerStyle.Classic
-            ? BuildContent(text, icon, metrics, scale, urgent: urgent, color: look.Color)
+            ? BuildContent(text, icon, metrics, scale, urgent: urgent, color: look.Color, skipEntry: look.SkipEntry)
             : BannerLooks.Build(text, ToImage(icon), metrics, scale, look, urgent, compact: false, out solid));
         counter = null;
         if (count >= 2)
         {
-            counter = look.Style == BannerStyle.Classic ? BuildCounter(count, metrics, scale) : BannerLooks.BuildCounter(count, metrics, scale, look, urgent);
+            counter = look.Style == BannerStyle.Classic ? BuildCounter(count, metrics, scale, look.SkipEntry) : BannerLooks.BuildCounter(count, metrics, scale, look, urgent);
             Canvas.SetTop(counter, solid.Top); // level with the band
             var layer = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
             layer.Children.Add(counter);
@@ -496,7 +496,7 @@ internal sealed class BannerService : IBannerService, IDisposable
     }
 
     /// <summary>The "Nx" counter: bold white text on the banner's dark panel, as tall as the banner, so it reads over the game.</summary>
-    internal static FrameworkElement BuildCounter(int count, BannerMetrics metrics, double scale = 1)
+    internal static FrameworkElement BuildCounter(int count, BannerMetrics metrics, double scale = 1, bool skipEntry = false)
     {
         double U(double pixels) => pixels / scale;
         var h = U(metrics.Height);
@@ -522,7 +522,10 @@ internal sealed class BannerService : IBannerService, IDisposable
             Child = label,
             IsHitTestVisible = false,
         };
-        badge.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, FadeInTime));
+        if (!skipEntry)
+        {
+            badge.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, FadeInTime));
+        }
         return badge;
     }
 
@@ -579,8 +582,9 @@ internal sealed class BannerService : IBannerService, IDisposable
     /// pixels per unit. Plain WPF shapes; the icon is the player's own calibrated template, never shipped art.
     /// </summary>
     /// <param name="shrinkText">Keep the text on one line, made smaller if need be: for a box of fixed size.</param>
+    /// <param name="skipEntry">Show it at once instead of fading it in.</param>
     internal static FrameworkElement BuildContent(
-        string text, TemplateImageData? icon, BannerMetrics metrics, double scale = 1, bool shrinkText = false, bool urgent = false, string? color = null)
+        string text, TemplateImageData? icon, BannerMetrics metrics, double scale = 1, bool shrinkText = false, bool urgent = false, string? color = null, bool skipEntry = false)
     {
         double U(double pixels) => pixels / scale;
         var h = U(metrics.Height);
@@ -650,7 +654,10 @@ internal sealed class BannerService : IBannerService, IDisposable
             Child = grid,
             IsHitTestVisible = false,
         };
-        plate.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, FadeInTime));
+        if (!skipEntry)
+        {
+            plate.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, FadeInTime));
+        }
         return plate;
     }
 
