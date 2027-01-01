@@ -144,6 +144,9 @@ public sealed class AlertTimeline : FrameworkElement
 
     public bool CanAdd { get; set; } = true;
 
+    /// <summary>The times are those of several things that differ: dashed dots, with nothing to click. Disable it too.</summary>
+    public bool Differs { get; set; }
+
     /// <summary>The time shown as a check, which never moves and is never typed (ready, or the end).</summary>
     public int? Fixed { get; set; }
 
@@ -236,7 +239,7 @@ public sealed class AlertTimeline : FrameworkElement
 
     private string Signature() => string.Join(';',
         _times.Select(t => $"{t},{BannerOn(t)},{SoundOn(t)},{CanRemove(t)}"))
-        + $"|{BannerEnabled},{SoundEnabled},{Countdown},{CountdownSound},{CanAdd},{_selected}";
+        + $"|{BannerEnabled},{SoundEnabled},{Countdown},{CountdownSound},{CanAdd},{Differs},{_selected}";
 
     // The line in three stretches, each with its share of the width: up to 10 s before, the last 10 s, and after the end.
     private (double From, double To, double Share)[] Stretches()
@@ -289,6 +292,10 @@ public sealed class AlertTimeline : FrameworkElement
     internal IReadOnlyDictionary<int, double> Places()
     {
         var x = _times.Select(t => XOf(t)).ToArray();
+        if (Differs && _times.Count * Spacing > Track)
+        {
+            return _times.Zip(x).ToDictionary(p => p.First, p => p.Second); // more than fit side by side
+        }
         for (var i = 1; i < x.Length; i++)
         {
             x[i] = Math.Max(x[i], x[i - 1] + Spacing);
@@ -401,6 +408,16 @@ public sealed class AlertTimeline : FrameworkElement
         };
         dot.SetResourceReference(Border.BackgroundProperty, picked ? "Theme.Accent" : "Theme.Hover");
         dot.SetResourceReference(Border.BorderBrushProperty, picked ? "Theme.Accent" : "Theme.Control");
+
+        if (Differs)
+        {
+            dot.BorderThickness = new Thickness(0);
+            var dashes = new Ellipse { Width = DotSize, Height = DotSize, StrokeThickness = 1, StrokeDashArray = [3, 2], IsHitTestVisible = false };
+            dashes.SetResourceReference(Shape.StrokeProperty, "Theme.Muted");
+            Place(dot, x - (DotSize / 2), DotTop - Lift);
+            Place(dashes, x - (DotSize / 2), DotTop - Lift);
+            return;
+        }
 
         var counted = !check && time >= 1 && time <= Countdown && BannerEnabled;
         var banner = Icon(

@@ -257,10 +257,10 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
         public bool IsTick => true;
 
-        public bool On
+        public bool? On
         {
             get => _skill.TickSound;
-            set => _skill.TickSound = value;
+            set => _skill.TickSound = value ?? _skill.TickSound;
         }
 
         public string? SoundPath

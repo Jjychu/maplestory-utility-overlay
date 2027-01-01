@@ -90,7 +90,7 @@ internal sealed class SoundOptionsView : DockPanel
         {
             foreach (var control in new UIElement[] { _file, volume, play })
             {
-                BindingOperations.SetBinding(control, IsEnabledProperty, new Binding(nameof(ISwitchedSoundChoice.On)));
+                BindingOperations.SetBinding(control, IsEnabledProperty, new Binding(nameof(ISwitchedSoundChoice.On)) { TargetNullValue = true });
             }
         }
 
@@ -122,7 +122,7 @@ internal sealed class SoundOptionsView : DockPanel
         var caption = new DockPanel { Width = 92, Background = Brushes.Transparent };
         if (choice is ISwitchedSoundChoice switched)
         {
-            var box = new System.Windows.Controls.CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
+            var box = new OnOffBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
             box.SetResourceReference(StyleProperty, "FillBox");
             box.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(ISwitchedSoundChoice.On)) { Mode = BindingMode.TwoWay });
             SetDock(box, Dock.Left);

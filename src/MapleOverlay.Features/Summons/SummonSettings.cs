@@ -609,10 +609,10 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
 
         public bool IsTick => true;
 
-        public bool On
+        public bool? On
         {
             get => _summon.TickSound;
-            set => _summon.TickSound = value;
+            set => _summon.TickSound = value ?? _summon.TickSound;
         }
 
         public string? SoundPath
@@ -834,27 +834,76 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         Name = from.Name;
         Universal = from.Universal;
         Enabled = from.Enabled;
+        Picture = from.Picture;
+        Slot = from.Slot;
+        OnlyInBossFights = from.OnlyInBossFights;
+        TakeAlerts(from);
+        TakeGlow(from);
+        TakeScreenEffect(from);
+    }
+
+    /// <summary>Takes the alert times of <paramref name="from"/>, and which of them show a banner and play a sound.</summary>
+    internal void TakeTimes(Summon from)
+    {
         WarnSeconds = from.WarnSeconds;
+        BannerOff = from.BannerOff;
+        SoundOff = from.SoundOff;
+        if (!MoreWarnings.SequenceEqual(from.MoreWarnings))
+        {
+            ExtraWarnings.Clear();
+            foreach (var seconds in from.MoreWarnings)
+            {
+                ExtraWarnings.Add(new SummonWarning { Seconds = seconds });
+            }
+        }
+    }
+
+    /// <summary>Warns at the same times as <paramref name="other"/>, each with the same banner and sound.</summary>
+    internal bool HasTimesOf(Summon other)
+    {
+        static IEnumerable<(int, bool, bool)> Times(Summon s) =>
+            s.MoreWarnings.Append(s.WarnSeconds).Order().Select(t => (t, s._bannerOff.Contains(t), s._soundOff.Contains(t)));
+        return Times(this).SequenceEqual(Times(other));
+    }
+
+    /// <summary>Takes what the Alerts tab sets, with its on/off boxes. Only added summons have <see cref="OnlyInBossFights"/>.</summary>
+    internal void TakeAlerts(Summon from)
+    {
+        TakeTimes(from);
         ShowBanner = from.ShowBanner;
         PlaySound = from.PlaySound;
         SoundPath = from.SoundPath;
         SoundVolume = from.SoundVolume;
+        EndsWithIcon = from.EndsWithIcon;
+        RepeatUntilRecast = from.RepeatUntilRecast;
+        RepeatSeconds = from.RepeatSeconds;
+        CountdownSeconds = from.CountdownSeconds;
+        TickSound = from.TickSound;
+        TickSoundPath = from.TickSoundPath;
+        TickSoundVolume = from.TickSoundVolume;
+        if (IsClassSummon && from.IsClassSummon)
+        {
+            OnlyInBossFights = from.OnlyInBossFights;
+        }
+    }
+
+    /// <summary>Takes what the Glow tab sets, with its on/off box.</summary>
+    internal void TakeGlow(Summon from)
+    {
         Glow = from.Glow;
         GlowColor = from.GlowColor;
         GlowStyle = from.GlowStyle;
-        Picture = from.Picture;
-        Slot = from.Slot;
         GlowWhenReady = from.GlowWhenReady;
         GlowSeconds = from.GlowSeconds;
         GlowIntensity = from.GlowIntensity;
         GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
         GlowSpeedPercent = from.GlowSpeedPercent;
         HasOwnGlow = from.HasOwnGlow;
-        OnlyInBossFights = from.OnlyInBossFights;
-        EndsWithIcon = from.EndsWithIcon;
-        RepeatUntilRecast = from.RepeatUntilRecast;
-        RepeatSeconds = from.RepeatSeconds;
-        CountdownSeconds = from.CountdownSeconds;
+    }
+
+    /// <summary>Takes what the Screen Effect tab sets, with its on/off box.</summary>
+    internal void TakeScreenEffect(Summon from)
+    {
         BorderGlow = from.BorderGlow;
         BorderColor = from.BorderColor;
         BorderPattern = from.BorderPattern;
@@ -874,19 +923,6 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         BorderSecond.CopyFrom(from.BorderSecond);
         BorderFadeInMilliseconds = from.BorderFadeInMilliseconds;
         BorderPatternSpeed = from.BorderPatternSpeed;
-        TickSound = from.TickSound;
-        TickSoundPath = from.TickSoundPath;
-        TickSoundVolume = from.TickSoundVolume;
-        BannerOff = from.BannerOff;
-        SoundOff = from.SoundOff;
-        if (!MoreWarnings.SequenceEqual(from.MoreWarnings))
-        {
-            ExtraWarnings.Clear();
-            foreach (var seconds in from.MoreWarnings)
-            {
-                ExtraWarnings.Add(new SummonWarning { Seconds = seconds });
-            }
-        }
     }
 
     private Summon CopyWithoutWarnings() => new()

@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="MapleOverlay.Features.SkillNotifier.SkillNotifierSettingsView"
+<UserControl x:Class="MapleOverlay.Features.SkillNotifier.SkillNotifierSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:common="clr-namespace:MapleOverlay.Features.Common"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -9,8 +9,8 @@
     <UserControl.Resources>
         <common:AnyOnConverter x:Key="AnyOn" />
         <local:SkillIconConverter x:Key="Icon" />
-        <local:NotConverter x:Key="Not" />
-        <local:OnForAnyConverter x:Key="OnForAny" />
+        <common:NotConverter x:Key="Not" />
+        <common:OnForAnyConverter x:Key="OnForAny" />
         <local:EnumIsConverter x:Key="EnumIs" />
         <local:IsValueConverter x:Key="IsValue" />
         <BooleanToVisibilityConverter x:Key="Visible" />
