@@ -85,7 +85,11 @@ public sealed class BannerSourceSettings
     [JsonConverter(typeof(LenientBannerStyleConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public BannerStyle Style { get; set; }
 
-    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine, Color = Color, Style = Style, Opacity = Opacity };
+    /// <summary>The banner appears at once in its full look, without its entry animation; only saved once it is on.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SkipEntry { get; set; }
+
+    public BannerSourceSettings Copy() => new() { Placement = Placement, Seconds = Seconds, Combine = Combine, Color = Color, Style = Style, SkipEntry = SkipEntry, Opacity = Opacity };
 }
 
 /// <summary>Reads a nullable <see cref="BannerPlacement"/> leniently: anything that isn't a known placement loads as null.</summary>
@@ -305,6 +309,10 @@ public sealed class AlertSettings
     /// <summary>The skill banner's style, like <see cref="BannerSourceSettings.Style"/>.</summary>
     [JsonConverter(typeof(LenientBannerStyleConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public BannerStyle BannerStyle { get; set; }
+
+    /// <summary>The skill banner appears without its entry animation, like <see cref="BannerSourceSettings.SkipEntry"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BannerSkipEntry { get; set; }
 
     /// <summary>How long the banner stays, 0.1-5 s.</summary>
     public double BannerSeconds

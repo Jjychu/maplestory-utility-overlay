@@ -113,6 +113,66 @@ public class BannerStyleTests
         });
     }
 
+    public static TheoryData<BannerStyle> AllStyles => new(Enum.GetValues<BannerStyle>());
+
+    [Theory]
+    [MemberData(nameof(AllStyles))]
+    public void Without_its_entry_animation_a_banner_and_its_counter_are_there_at_once(BannerStyle style)
+    {
+        StaThread.Run(() =>
+        {
+            var metrics = BannerMetrics.For(1080);
+            (FrameworkElement Banner, FrameworkElement Counter) Of(bool skip)
+            {
+                var banner = BannerService.BuildBanner("Available", Icon, metrics, 1, 2, out var counter, out _, look: new(style, SkipEntry: skip));
+                return (banner, counter!);
+            }
+
+            var (animated, animatedCounter) = Of(skip: false);
+            Assert.True(AlertAnimations.AnyAnimated(((Grid)animated).Children[0]));
+            Assert.True(AlertAnimations.AnyAnimated(animatedCounter));
+
+            var (still, _) = Of(skip: true); // the counter is inside it
+            Assert.False(AlertAnimations.AnyAnimated(still));
+            Assert.All(Everything(still), e => Assert.Equal(1, e.Opacity));
+            Assert.False(AlertAnimations.AnyAnimated(BannerService.BuildPreview(metrics, look: new(style, SkipEntry: true))));
+        });
+    }
+
+    [Theory]
+    [InlineData(nameof(BannerKind.Skill))]
+    [InlineData(nameof(BannerKind.Summon))]
+    [InlineData(nameof(BannerKind.Burst))]
+    [InlineData(nameof(BannerKind.BossBind))]
+    [InlineData(nameof(BannerKind.Fight))]
+    public void The_cards_switch_turns_the_entry_animation_off_for_its_own_banner_only(string source)
+    {
+        var kind = Enum.Parse<BannerKind>(source);
+        StaThread.Run(() =>
+        {
+            Assert.DoesNotContain("SkipEntry", JsonSerializer.Serialize(new AlertSettings()), StringComparison.OrdinalIgnoreCase);
+            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
+            BannerSettingsCard Card() => new(settings, new FakeAlertServices(), () => { }, kind);
+            var card = Card();
+            Assert.True(card.EntryAnimation.IsChecked);
+
+            card.EntryAnimation.IsChecked = false;
+            var read = JsonSerializer.Deserialize<AlertSettings>(JsonSerializer.Serialize(settings.Get<AlertSettings>()))!;
+            foreach (var each in Enum.GetValues<BannerKind>())
+            {
+                Assert.Equal(each == kind, BannerLook.Of(read, each).SkipEntry);
+            }
+            Assert.False(Card().EntryAnimation.IsChecked);
+
+            card.Reset.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.True(card.EntryAnimation.IsChecked);
+            Assert.False(BannerLook.Of(settings.Get<AlertSettings>(), kind).SkipEntry);
+        });
+    }
+
+    private static IEnumerable<UIElement> Everything(DependencyObject root) =>
+        LogicalTreeHelper.GetChildren(root).OfType<UIElement>().SelectMany(Everything).Concat(root is UIElement e ? [e] : []);
+
     /// <summary>
     /// Opt-in: with MAPLEOVERLAY_RENDER_DIR set to a folder, draws every style over the 1440p boss fight screenshot there
     /// (its own colour, a picked one with a counter, a long text, one that stays, and the edit layout placeholder).
