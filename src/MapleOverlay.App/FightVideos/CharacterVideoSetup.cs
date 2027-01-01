@@ -99,6 +99,8 @@ internal static class CharacterVideoSetup
 
         public TemplateImageData? Get(string templateId) => null;
 
+        public bool IsCalibratedAnywhere(string templateId) => true; // not known here: settings stay as they are
+
         public event EventHandler? Changed
         {
             add { }

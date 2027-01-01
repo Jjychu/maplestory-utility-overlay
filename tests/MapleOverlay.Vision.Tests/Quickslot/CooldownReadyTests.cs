@@ -228,4 +228,78 @@ public class CooldownReadyTests
 
         Assert.DoesNotContain(events.Events, e => e is CooldownRead);
     }
+
+    /// <summary>A cell fixture moved towards white by <paramref name="white"/> (0 to 1), all but the yellow of its number.</summary>
+    private static CapturedFrame Lit(int fixture, double white, double seconds)
+    {
+        var cell = Cell("r1-burst", fixture);
+        var bgra = cell.Pixels.ToArray();
+        for (var i = 0; i < bgra.Length; i += 4)
+        {
+            if (bgra[i + 2] > 180 && bgra[i + 1] > 150 && bgra[i] < 90)
+            {
+                continue;
+            }
+            for (var c = i; c < i + 3; c++)
+            {
+                bgra[c] = (byte)(bgra[c] + ((255 - bgra[c]) * white));
+            }
+        }
+        var lit = new CapturedFrame(cell.Width, cell.Height, cell.Stride, bgra, TimeSpan.FromSeconds(seconds));
+        Assert.False(CooldownSlotReader.Read(lit, new QuickslotBox(0, 0, 32, 32)).HasLine); // or it would only count as unusable
+        return lit;
+    }
+
+    /// <summary>The seconds at which the burst cell alerted as ready; each step is a fixture, how white it is and for how long, at 30 frames a second.</summary>
+    private static List<double> ReadyAt(params (int Fixture, double White, double Seconds)[] steps)
+    {
+        var detector = new CooldownReadyDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("b", new QuickslotBox(0, 0, 32, 32))])));
+        var events = new RecordingPublisher();
+        var n = 0;
+        foreach (var (fixture, white, seconds) in steps)
+        {
+            for (var i = 0; i < (int)Math.Round(seconds * 30); i++)
+            {
+                detector.Process(Lit(fixture, white, n++ / 30.0), events);
+            }
+        }
+        return [.. events.Events.OfType<SkillReady>().Select(e => e.Timestamp.TotalSeconds)];
+    }
+
+    [Fact]
+    public void A_bright_moment_while_ready_or_cooling_does_not_delay_the_next_ready()
+    {
+        var whileReady = ReadyAt((24, 0, 2), (24, 0.75, 0.2), (24, 0, 2), (25, 0, 3), (344, 0, 1));
+        var whileCooling = ReadyAt((24, 0, 2), (25, 0, 2), (25, 0.75, 0.2), (25, 0, 2), (344, 0, 1));
+
+        Assert.InRange(Assert.Single(whileReady), 7.2, 7.3);
+        Assert.InRange(Assert.Single(whileCooling), 6.2, 6.3);
+    }
+
+    [Fact]
+    public void A_cell_seen_too_bright_for_long_alerts_a_little_late_once_and_on_time_from_then_on()
+    {
+        var ready = ReadyAt((24, 0.75, 3), (25, 0, 3), (344, 0, 4), (25, 0, 3), (344, 0, 1));
+
+        Assert.Equal(2, ready.Count);
+        Assert.InRange(ready[0], 8, 8.2);
+        Assert.InRange(ready[1], 13, 13.1);
+    }
+
+    [Fact]
+    public void A_bar_that_stays_dimmed_is_not_ready_however_long()
+    {
+        // Frame 142 of the other recording is dimmed all over with the number too dark to show.
+        var detector = new CooldownReadyDetector(new QuickslotWatchSource(
+            new QuickslotWatchConfig([new WatchedQuickslotCell("b", new QuickslotBox(0, 0, 64, 64))])));
+        var events = new RecordingPublisher();
+        for (var i = 0; i < 300; i++)
+        {
+            var cell = Cell("r2-burst", i < 60 ? 384 : i < 120 ? 100 : 142);
+            detector.Process(new CapturedFrame(cell.Width, cell.Height, cell.Stride, cell.Pixels.ToArray(), TimeSpan.FromSeconds(i / 30.0)), events);
+        }
+
+        Assert.DoesNotContain(events.Events, e => e is SkillReady);
+    }
 }
