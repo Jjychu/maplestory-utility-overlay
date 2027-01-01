@@ -293,6 +293,7 @@ public class BurstReadyTests
         var icon = BurstSettings.IconId(null, mini: false);
         Assert.DoesNotContain(_module.CalibrationRequirements.Icons, i => i.IconId == icon);
 
+        _module.Settings.Burst.Lasts = BurstLength.WhileShown;
         var offered = _module.RequestableCalibration;
 
         Assert.Contains(offered.Icons, i => i.IconId == icon);

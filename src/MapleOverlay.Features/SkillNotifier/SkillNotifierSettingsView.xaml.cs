@@ -997,8 +997,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         foreach (var mini in new[] { false, true })
         {
             BurstSetupList.Children.Add(new BurstOptionsView(
-                mini ? "Mini Burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
-                () => BurstSettings.IconId(_character, mini), _icons, _actions, character: _character));
+                mini ? "Mini Burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst, mini ? Settings.MiniBurstReady : Settings.BurstReady,
+                () => BurstSettings.IconId(_character, mini), _icons, _actions, PickBurstSlotAsync, _character)
+            {
+                Margin = mini ? new Thickness(14, 0, 0, 0) : new Thickness(0, 0, 14, 0),
+            });
         }
         (_showingDefaults, _showingBurst) = (false, true);
         Refresh();
@@ -1310,6 +1313,23 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         finally
         {
             button.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Picks a burst's button from its setup. Its alerts stay as they are, unlike when it is picked on the grid.</summary>
+    private async Task PickBurstSlotAsync(WatchedSkill check)
+    {
+        if (!_quickslots.IsSetUp)
+        {
+            (_showingDefaults, _showingBurst) = (false, false); // the bar's setup takes the page
+            ShowBarSetup();
+            return;
+        }
+        if (await PickAsync($"Pick the Slot of \"{check.Name}\"", check.Slot, adding: false, 1, except: check) is [var picked, ..])
+        {
+            check.Icon = picked.Picture is { } picture ? SkillIcon.From(picture) : null;
+            MoveTo(check, picked.Slot);
+            Refresh();
         }
     }
 

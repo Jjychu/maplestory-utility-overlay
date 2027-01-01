@@ -60,6 +60,20 @@ internal sealed class ProfileTemplateImages : ITemplateImages, IDisposable
         }
     }
 
+    public bool IsCalibratedAnywhere(string templateId)
+    {
+        ArgumentNullException.ThrowIfNull(templateId);
+        try
+        {
+            return _store.ListKeys().Any(key => _store.Load(key)?.FindTemplate(templateId) is not null);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Trace.TraceError($"Couldn't look for the calibration template '{templateId}' in every profile: {ex}");
+            return true;
+        }
+    }
+
     /// <summary>A profile was saved or reloaded; tell the modules to ask again. Call on the UI thread.</summary>
     public void NotifyProfileChanged() => Changed?.Invoke(this, EventArgs.Empty);
 

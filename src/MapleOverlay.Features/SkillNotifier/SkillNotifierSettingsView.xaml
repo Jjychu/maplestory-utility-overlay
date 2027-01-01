@@ -425,7 +425,7 @@
             </DockPanel>
             <Border Background="{DynamicResource Theme.CardFill}" BorderBrush="{DynamicResource Theme.CardLine}" BorderThickness="1"
                     CornerRadius="10" Padding="14,10">
-                <StackPanel x:Name="BurstSetupList" />
+                <UniformGrid x:Name="BurstSetupList" Columns="2" />
             </Border>
         </StackPanel>
 
