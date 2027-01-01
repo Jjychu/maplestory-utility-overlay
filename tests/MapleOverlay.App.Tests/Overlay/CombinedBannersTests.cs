@@ -337,13 +337,14 @@ public class CombinedBannersTests
         settings.SplitBannerSources();
         settings.BannerOpacity = 100;
         settings.SummonBanner.Opacity = 40;
+        settings.BannerSkipEntry = settings.SummonBanner.SkipEntry = true; // a banner fading in reads fainter than it is set
         stage.Settings.Set(settings);
         stage.Layout.Combine([Skill, Summon]);
         var (skill, summon) = ((BannerService)stage.Alerts.Banner, (BannerService)stage.Alerts.SummonBanner);
 
         skill.ShowNow("Available", null, "a");
         summon.ShowNow("Summon ending in 5s", null, "b");
-        Assert.Equal(2, Places(skill).Count); // and once faded in:
+        Assert.Equal(2, Places(skill).Count);
         Assert.Equal([1d, 0.4], skill.Drawn!.Children.OfType<Grid>().Select(g => ((UIElement)g.Children[0]).Opacity));
         Assert.All(skill.Drawn.Children.OfType<Grid>(), g => Assert.Equal(1, g.Opacity)); // left to the fades
         EditLayoutScene.SaveOverGame(skill.Drawn, "opacity-shown");
