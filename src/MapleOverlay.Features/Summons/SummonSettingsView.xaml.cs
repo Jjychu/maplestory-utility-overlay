@@ -33,7 +33,7 @@ public partial class SummonSettingsView : UserControl
     private string _tab = "Alerts";
 
     // The warning whose tag is open in the slider: -1 none, 0 the first one, n the nth extra one.
-    private Summon? _timelineOwner;
+    private object? _timelineOwner;
 
     // What "Undo" goes back to: the settings as they were when this page was made (or the character switched).
     private (List<SummonPreset> Presets, int Active, List<Summon> Summons) _opened;
@@ -71,7 +71,11 @@ public partial class SummonSettingsView : UserControl
             Subscribe(true);
             Refresh();
         };
-        Unloaded += (_, _) => Subscribe(false);
+        Unloaded += (_, _) =>
+        {
+            Subscribe(false);
+            StopSelecting();
+        };
         Refresh();
     }
 
@@ -89,6 +93,7 @@ public partial class SummonSettingsView : UserControl
     /// <summary>Shows <paramref name="summon"/>'s settings beside the list.</summary>
     public void Select(Summon? summon)
     {
+        StopSelecting();
         _selected = summon;
         Refresh();
     }
@@ -131,12 +136,19 @@ public partial class SummonSettingsView : UserControl
                 summon.PropertyChanged -= OnSummonChanged;
                 summon.PropertyChanged += OnSummonChanged;
             }
-            Refresh();
+            if (!IsWritingSeveral) // it is shown once all of them have the change
+            {
+                Refresh();
+            }
         }
     }
 
     private void OnSummonChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (IsWritingSeveral)
+        {
+            return;
+        }
         if (e.PropertyName is nameof(Summon.IsMissing) or nameof(Summon.Enabled) or nameof(Summon.Slot))
         {
             Refresh();
@@ -144,7 +156,7 @@ public partial class SummonSettingsView : UserControl
         else
         {
             ShowUndo();
-            if (ReferenceEquals(sender, _selected) && DetailHost.Content is not null)
+            if (Edited.Contains(sender) && HasDetail)
             {
                 ShowWarnings(); // the timeline shows the switches and the countdown
             }
@@ -168,6 +180,8 @@ public partial class SummonSettingsView : UserControl
         {
             _selected = Settings.Summons.FirstOrDefault();
         }
+        DropGoneFromSelection();
+        ShowSelecting();
         ShowDetail();
         ShowList();
         ShowUndo();
@@ -176,10 +190,21 @@ public partial class SummonSettingsView : UserControl
     // Built afresh only when the selection changes, so editing a summon doesn't rebuild the controls being used.
     private int _detailBuilt;
 
+    /// <summary>An editor is open, not the hint to pick summons.</summary>
+    private bool HasDetail => DetailHost.Content is not (null or TextBlock);
+
     private void ShowDetail()
     {
-        if ((DetailHost.Content as FrameworkElement)?.DataContext != _selected)
+        if (_selecting && _picked.Count == 0)
         {
+            ShowGroup(null);
+            DetailHost.Content = Selecting.Hint("summons");
+            return;
+        }
+        if (_picked.Count > 1 ? _group?.Summons.SequenceEqual(Edited) != true || !HasDetail
+            : _group is not null || (DetailHost.Content as FrameworkElement)?.DataContext != _selected)
+        {
+            ShowGroup(_picked.Count > 1 ? new SummonGroup(Edited) : null);
             if (_selected is null)
             {
                 DetailHost.Content = null;
@@ -187,13 +212,22 @@ public partial class SummonSettingsView : UserControl
             }
             var built = (FrameworkElement)((DataTemplate)Resources["SummonDetail"]).LoadContent();
             RadioGroups.Scope(built, ++_detailBuilt);
-            built.DataContext = _selected;
+            if (_group is not null)
+            {
+                MakeForGroup(built, _group);
+            }
+            built.DataContext = _group ?? (object)_selected;
             DetailHost.Content = built;
             Part<RadioButton>(_tab + "Tab").IsChecked = true;
             ShowTab();
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepPageHeight(built));
         }
-        if (_selected is not null)
+        if (_group is not null)
+        {
+            ShowGroupDetail(_group);
+            ShowWarnings();
+        }
+        else if (_selected is not null)
         {
             var hasSlot = _selected.Slot is not null;
             var boxed = _selected.Icon is not null;
@@ -266,7 +300,7 @@ public partial class SummonSettingsView : UserControl
         }
         foreach (var row in SummonList.Children.OfType<Button>())
         {
-            var on = row.Tag == _selected;
+            var on = IsLit((Summon)row.Tag);
             row.BorderThickness = new Thickness(on ? 2 : 1);
             row.SetResourceReference(Control.BorderBrushProperty, on ? "Theme.Accent" : "Theme.Line");
             ((FrameworkElement)row.Content).Opacity = ((Summon)row.Tag).Enabled ? 1 : 0.55;
@@ -291,7 +325,7 @@ public partial class SummonSettingsView : UserControl
             Width = IconSize,
             Height = IconSize,
             Padding = new Thickness(0),
-            Margin = new Thickness(0, 0, 4, 0),
+            Margin = new Thickness(0, 2, 4, 2),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
         };
@@ -299,7 +333,8 @@ public partial class SummonSettingsView : UserControl
         row.SetResourceReference(BackgroundProperty, "Theme.Bg");
         row.SetBinding(ToolTipProperty, new Binding(nameof(Summon.Name)) { Source = summon });
         row.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(Summon.Name)) { Source = summon });
-        row.Click += (_, _) => Select(summon);
+        row.Click += (_, _) => OnSummonClick(summon);
+        row.MouseRightButtonUp += (_, _) => OpenMatchMenu(summon);
         return row;
     }
 
@@ -323,27 +358,22 @@ public partial class SummonSettingsView : UserControl
         var timeline = new AlertTimeline(Summon.MinWarnSeconds, Summon.MaxWarnSeconds, "30 s before it runs out", "30 s after");
         timeline.AddRequested += seconds =>
         {
-            if (_selected is { CanAddWarning: true } summon)
+            if (Edited.All(s => s.CanAddWarning))
             {
-                summon.AddWarning();
-                summon.ExtraWarnings[^1].Seconds = seconds;
-                ShowWarnings();
+                EditEach(summon =>
+                {
+                    summon.AddWarning();
+                    summon.ExtraWarnings[^1].Seconds = seconds;
+                });
             }
         };
-        timeline.RemoveRequested += seconds =>
+        timeline.RemoveRequested += seconds => EditEach(summon =>
         {
-            if (_selected is { } summon)
-            {
-                (summon.BannerOff, summon.SoundOff) = ([.. summon.BannerOff.Where(t => t != seconds)], [.. summon.SoundOff.Where(t => t != seconds)]);
-                RemoveWarning(IndexOf(summon, seconds));
-            }
-        };
-        timeline.Moved += (from, to) =>
+            (summon.BannerOff, summon.SoundOff) = ([.. summon.BannerOff.Where(t => t != seconds)], [.. summon.SoundOff.Where(t => t != seconds)]);
+            RemoveWarning(summon, IndexOf(summon, seconds));
+        });
+        timeline.Moved += (from, to) => EditEach(summon =>
         {
-            if (_selected is not { } summon)
-            {
-                return;
-            }
             var index = IndexOf(summon, from);
             (summon.BannerOff, summon.SoundOff) = ([.. summon.BannerOff.Select(t => t == from ? to : t)], [.. summon.SoundOff.Select(t => t == from ? to : t)]);
             if (index == 0)
@@ -354,57 +384,58 @@ public partial class SummonSettingsView : UserControl
             {
                 summon.ExtraWarnings[index - 1].Seconds = to;
             }
-        };
-        timeline.BannerToggled += seconds =>
-        {
-            if (_selected is { } summon)
-            {
-                summon.BannerOff = summon.BannerOff.Contains(seconds) ? [.. summon.BannerOff.Where(t => t != seconds)] : [.. summon.BannerOff, seconds];
-                ShowWarnings();
-            }
-        };
-        timeline.SoundToggled += seconds =>
-        {
-            if (_selected is { } summon)
-            {
-                summon.SoundOff = summon.SoundOff.Contains(seconds) ? [.. summon.SoundOff.Where(t => t != seconds)] : [.. summon.SoundOff, seconds];
-                ShowWarnings();
-            }
-        };
-        timeline.CanRemove = _ => _selected is { } summon && summon.ExtraWarnings.Count > 0;
+        });
+        timeline.BannerToggled += seconds => EditEach(summon => summon.BannerOff = Toggled(summon.BannerOff, seconds));
+        timeline.SoundToggled += seconds => EditEach(summon => summon.SoundOff = Toggled(summon.SoundOff, seconds));
+        timeline.CanRemove = _ => Edited is { Count: > 0 } edited && edited.All(s => s.ExtraWarnings.Count > 0);
         host.Children.Add(timeline);
         return timeline;
     }
 
+    private static List<int> Toggled(List<int> off, int seconds) =>
+        off.Contains(seconds) ? [.. off.Where(t => t != seconds)] : [.. off, seconds];
+
     private void ShowWarnings()
     {
-        var summon = _selected!;
+        var edited = Edited;
+        var first = edited[0];
+        var differ = _group is { TimesDiffer: true };
         var timeline = WarningTimeline();
-        if (!ReferenceEquals(_timelineOwner, summon))
+        if (!ReferenceEquals(_timelineOwner, _group ?? (object)first) || differ)
         {
-            _timelineOwner = summon;
+            _timelineOwner = _group ?? (object)first;
             timeline.Select(null);
         }
-        timeline.CanAdd = summon.CanAddWarning;
-        timeline.BannerOn = t => !summon.BannerOff.Contains(t);
-        timeline.SoundOn = t => !summon.SoundOff.Contains(t);
-        timeline.BannerEnabled = summon.ShowBanner;
-        timeline.SoundEnabled = summon.PlaySound;
-        timeline.Countdown = summon.ShowBanner || summon.TickSound ? summon.CountdownSeconds : 0;
-        timeline.CountdownSound = summon.TickSound;
-        timeline.SetTimes(Enumerable.Range(0, summon.ExtraWarnings.Count + 1).Select(i => SecondsOf(summon, i)));
+        Part<TextBlock>("TimesHint").Text = differ ? MixedValue.Word : "Double-click the timeline to add a time";
+        var use = Part<Button>("UseTimesButton");
+        use.Visibility = differ ? Visibility.Visible : Visibility.Collapsed;
+        if (differ)
+        {
+            use.Content = $"Use {first.Name}'s Times";
+            use.ToolTip = $"Gives the selected summons the alert times of {first.Name}. After that you can change them together.";
+        }
+        timeline.Differs = differ;
+        timeline.IsEnabled = !differ;
+        timeline.Opacity = differ ? 0.5 : 1;
+        timeline.CanAdd = edited.All(s => s.CanAddWarning);
+        timeline.BannerOn = t => !first.BannerOff.Contains(t);
+        timeline.SoundOn = t => !first.SoundOff.Contains(t);
+        timeline.BannerEnabled = edited.Any(s => s.ShowBanner);
+        timeline.SoundEnabled = edited.Any(s => s.PlaySound);
+        // A countdown that differs isn't drawn: it would show one summon's as if it were everyone's.
+        timeline.Countdown = !edited.Any(s => s.ShowBanner || s.TickSound) || _group?.IsMixed(nameof(Summon.CountdownSeconds)) == true ? 0 : first.CountdownSeconds;
+        timeline.CountdownSound = edited.All(s => s.TickSound);
+        timeline.SetTimes(edited.SelectMany(s => Enumerable.Range(0, s.ExtraWarnings.Count + 1).Select(i => SecondsOf(s, i))).Distinct());
     }
 
-    private void RemoveWarning(int index)
+    private static void RemoveWarning(Summon summon, int index)
     {
-        var summon = _selected!;
         if (index == 0)
         {
             summon.WarnSeconds = summon.ExtraWarnings[0].Seconds; // the first extra one becomes the first
             index = 1;
         }
         summon.ExtraWarnings.RemoveAt(index - 1);
-        ShowWarnings();
     }
 
     // ---- undo ----
@@ -441,7 +472,11 @@ public partial class SummonSettingsView : UserControl
             RememberForUndo();
         }
         UndoButton.IsEnabled = State() != _openedState;
-        if (DetailHost.Content is not null)
+        if (_group is not null)
+        {
+            Part<Button>("UndoSummonButton").IsEnabled = _group.Summons.Any(IsChangedSinceSelecting);
+        }
+        else if (HasDetail)
         {
             Part<Button>("UndoSummonButton").IsEnabled = _selected is not null
                 && _openedSummons.TryGetValue(UndoKey(_selected), out var was)
@@ -457,6 +492,7 @@ public partial class SummonSettingsView : UserControl
             ShowUndo();
             return;
         }
+        StopSelecting();
         var selected = _selected?.Id;
         Settings.RestoreFrom(_opened);
         RememberForUndo(); // the summons are new objects now
@@ -468,6 +504,11 @@ public partial class SummonSettingsView : UserControl
     /// <summary>Puts the selected summon back as it was when the page was opened; one added since has nothing to go back to.</summary>
     public void UndoSelectedSummon()
     {
+        if (_group is not null)
+        {
+            PutBack(_group.Summons);
+            return;
+        }
         ShowUndo(); // forgets another character's summons first
         if (_selected is { } summon && _openedSummons.TryGetValue(UndoKey(summon), out var was))
         {
@@ -606,7 +647,11 @@ public partial class SummonSettingsView : UserControl
 
     private void OnRemoveClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: Summon summon })
+        if (_group is not null)
+        {
+            DeleteSelected();
+        }
+        else if (sender is FrameworkElement { Tag: Summon summon })
         {
             Settings.RemoveSummon(summon);
         }
@@ -651,17 +696,17 @@ public partial class SummonSettingsView : UserControl
 
     private void OnSoundHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
+        if (sender is ContentControl { Content: null, DataContext: ISoundChoice sound } host)
         {
-            host.Content = _alerts?.CreateSoundOptions(summon, "Warning");
+            host.Content = _alerts?.CreateSoundOptions(sound, "Warning");
         }
     }
 
     private void OnTickHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
+        if (sender is ContentControl { Content: null } host && (host.DataContext is SummonGroup group ? group.TickSoundOptions : (host.DataContext as Summon)?.TickSoundOptions) is { } tick)
         {
-            host.Content = _alerts?.CreateSoundOptions(summon.TickSoundOptions, "Countdown");
+            host.Content = _alerts?.CreateSoundOptions(tick, "Countdown");
         }
     }
 
@@ -674,21 +719,26 @@ public partial class SummonSettingsView : UserControl
             var on = box.IsChecked == true;
             (summon.ShowBanner, summon.PlaySound) = (on, on);
         }
+        else if (sender is System.Windows.Controls.CheckBox { DataContext: SummonGroup group, IsChecked: { } all })
+        {
+            group.Edit(s => (s.ShowBanner, s.PlaySound) = (all, all));
+        }
     }
 
     private void OnBorderOptionsHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
+        if (sender is ContentControl { Content: null } host
+            && (host.DataContext is SummonGroup group ? group.ScreenGlow : (host.DataContext as Summon)?.BorderGlowOptions) is { } look)
         {
-            host.Content = _alerts?.CreateScreenGlowOptions(summon.BorderGlowOptions, Settings, summon);
+            host.Content = _alerts?.CreateScreenGlowOptions(look, Settings, host.DataContext as Summon);
         }
     }
 
     private void OnColorHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ContentControl { Content: null, DataContext: Summon summon } host)
+        if (sender is ContentControl { Content: null, DataContext: IGlowColorChoice color } host)
         {
-            host.Content = _alerts?.CreateColorOptions(summon, Settings, icon: summon);
+            host.Content = _alerts?.CreateColorOptions(color, Settings, icon: color as IIconSource);
         }
     }
 
@@ -777,15 +827,6 @@ internal sealed class SummonPreview : IGlowPreviewChoice
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e) => PropertyChanged?.Invoke(this, e);
-}
-
-/// <summary>The other side of a two-way choice; with the parameter "Visibility", visible while the value is false.</summary>
-internal sealed class NotConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        parameter is "Visibility" ? (value is true ? Visibility.Collapsed : Visibility.Visible) : value is not true;
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
 }
 
 /// <summary>A calibrated icon as an image; nothing without one.</summary>

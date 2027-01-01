@@ -13,12 +13,11 @@ namespace MapleOverlay.Features.SkillNotifier;
 /// </summary>
 public partial class SkillNotifierSettingsView
 {
-    private readonly Button _selectButton = HeaderButton("Select", "Change several skills at once. Ctrl+click on a skill does the same.");
-    private readonly Button _allButton = HeaderButton("All", "Select every skill on this side (Ctrl+A)");
-    private readonly Button _doneButton = HeaderButton("Done", "Keep the changes and go back to one skill (Esc)");
-    private readonly Button _cancelButton = HeaderButton("Cancel", "Discard every change made since you pressed Select");
-    private readonly StackPanel _matchRows = new() { MinWidth = 190 };
-    private readonly Popup _matchMenu = new() { Placement = PlacementMode.MousePoint, StaysOpen = false, AllowsTransparency = true };
+    private readonly Button _selectButton = Selecting.HeaderButton("SelectButton", "Select", "Change several skills at once. Ctrl+click on a skill does the same.");
+    private readonly Button _allButton = Selecting.HeaderButton("SelectAllButton", "All", "Select every skill on this side (Ctrl+A)");
+    private readonly Button _doneButton = Selecting.HeaderButton("SelectDoneButton", "Done", "Keep the changes and go back to one skill (Esc)");
+    private readonly Button _cancelButton = Selecting.HeaderButton("SelectCancelButton", "Cancel", "Discard every change made since you pressed Select");
+    private readonly MatchMenu _matchMenu = new("Skills", "Banner and sound");
 
     private bool _selecting;
     private readonly List<WatchedSkill> _picked = [];
@@ -40,12 +39,8 @@ public partial class SkillNotifierSettingsView
     internal IReadOnlyList<WatchedSkill> Edited =>
         _selecting ? [.. Settings.Skills.Where(_picked.Contains)] : _selected is null ? [] : [_selected];
 
-    private static Button HeaderButton(string text, string toolTip) =>
-        new() { Content = text, ToolTip = toolTip, Padding = new Thickness(10, 2, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-
     private void AddSelectButtons()
     {
-        (_selectButton.Name, _allButton.Name, _cancelButton.Name, _doneButton.Name) = ("SelectButton", "SelectAllButton", "SelectCancelButton", "SelectDoneButton");
         _doneButton.Margin = new Thickness(0);
         _doneButton.SetResourceReference(StyleProperty, "Primary");
         ToolTipService.SetShowOnDisabled(_selectButton, true);
@@ -59,12 +54,6 @@ public partial class SkillNotifierSettingsView
             DockPanel.SetDock(button, Dock.Right);
             BarHeader.Children.Insert(at++, button);
         }
-
-        var card = new Border { Child = _matchRows, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4) };
-        card.SetResourceReference(Border.BackgroundProperty, "Theme.Card");
-        card.SetResourceReference(Border.BorderBrushProperty, "Theme.Control");
-        card.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
-        _matchMenu.Child = card;
         BarStack.Children.Add(_matchMenu);
     }
 
@@ -176,28 +165,7 @@ public partial class SkillNotifierSettingsView
 
     private bool IsLit(WatchedSkill skill) => _selecting ? _picked.Contains(skill) : skill == _selected;
 
-    private void OnKeyWhileSelecting(object sender, KeyEventArgs e)
-    {
-        // What is being typed in, or has something open over the page, comes first.
-        var inPopup = e.OriginalSource is Visual from && PresentationSource.FromVisual(from) != PresentationSource.FromVisual(this);
-        if (!IsVisible || inPopup || e.OriginalSource is TextBox or ComboBox { IsDropDownOpen: true } || _matchMenu.IsOpen)
-        {
-            return;
-        }
-        if (e.Key == Key.Escape)
-        {
-            FinishSelecting();
-        }
-        else if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
-        {
-            PickAll();
-        }
-        else
-        {
-            return;
-        }
-        e.Handled = true;
-    }
+    private void OnKeyWhileSelecting(object sender, KeyEventArgs e) => Selecting.OnKey(this, _matchMenu, e, FinishSelecting, PickAll);
 
     // Skills that were deleted, or belong to another preset or character now.
     private void DropGoneFromSelection()
@@ -229,13 +197,6 @@ public partial class SkillNotifierSettingsView
             BarSummary.Text = $"{_picked.Count} selected";
             BarSummary.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Text");
         }
-    }
-
-    private static TextBlock SelectHint()
-    {
-        var hint = new TextBlock { Text = "Click the skills to change together.", Margin = new Thickness(0, 8, 0, 0) };
-        hint.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
-        return hint;
     }
 
     private void ShowGroup(SkillGroup? group)
@@ -359,15 +320,6 @@ public partial class SkillNotifierSettingsView
         Refresh();
     }
 
-    /// <summary>The parts of a skill that can be copied to others. Its name, slot, icon and being an alternative look never are.</summary>
-    internal enum MatchPart
-    {
-        Everything,
-        Alerts,
-        Glow,
-        ScreenEffect,
-    }
-
     /// <summary>Gives every picked skill the settings of <paramref name="from"/>, with their on/off boxes.</summary>
     internal void Match(WatchedSkill from, MatchPart part)
     {
@@ -395,32 +347,5 @@ public partial class SkillNotifierSettingsView
         });
     }
 
-    internal void OpenMatchMenu(WatchedSkill skill)
-    {
-        var others = _selecting && Edited.Any(s => s != skill);
-        _matchRows.Children.Clear();
-        foreach (var (text, part, toolTip) in new[]
-                 {
-                     (others ? "Make Selected Match This" : "Match This (Select Other Skills First)", MatchPart.Everything,
-                         "The selected skills get all of this one's settings. Their names, slots and icons stay."),
-                     ("Match Alerts Only", MatchPart.Alerts, "Banner and sound"),
-                     ("Match Glow Only", MatchPart.Glow, "The glow around the quickslot"),
-                     ("Match Screen Effect Only", MatchPart.ScreenEffect, "The effect on the whole game screen"),
-                 })
-        {
-            var row = new Button
-            {
-                Content = text, ToolTip = toolTip, IsEnabled = others,
-                HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 4, 8, 4),
-            };
-            row.SetResourceReference(StyleProperty, "Plain");
-            row.Click += (_, _) =>
-            {
-                _matchMenu.IsOpen = false;
-                Match(skill, part);
-            };
-            _matchRows.Children.Add(row);
-        }
-        _matchMenu.IsOpen = true;
-    }
+    internal void OpenMatchMenu(WatchedSkill skill) => _matchMenu.Open(_selecting && Edited.Any(s => s != skill), part => Match(skill, part));
 }

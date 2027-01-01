@@ -15,6 +15,7 @@ public sealed class SettingRow : Border
     private readonly DockPanel _line = new() { MinHeight = 24 };
     private readonly TextBlock _label = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _mixed = new() { Text = MixedValue.Word, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _note = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-4, 0, 8, 0), Visibility = Visibility.Collapsed };
     private FrameworkElement? _control;
 
     public SettingRow()
@@ -25,6 +26,9 @@ public sealed class SettingRow : Border
         DockPanel.SetDock(_label, Dock.Left);
         _label.Visibility = Visibility.Collapsed;
         _line.Children.Add(_label);
+        DockPanel.SetDock(_note, Dock.Left);
+        _note.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        _line.Children.Add(_note);
         DockPanel.SetDock(_mixed, Dock.Left);
         _mixed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
         _line.Children.Add(_mixed);
@@ -46,6 +50,17 @@ public sealed class SettingRow : Border
             _label.Text = value;
             _label.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
             Place();
+        }
+    }
+
+    /// <summary>A few muted words after the label.</summary>
+    public string Note
+    {
+        get => _note.Text;
+        set
+        {
+            _note.Text = value;
+            _note.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 

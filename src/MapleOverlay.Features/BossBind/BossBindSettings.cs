@@ -449,10 +449,10 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
 
         public bool IsTick => true;
 
-        public bool On
+        public bool? On
         {
             get => _settings.TickSound;
-            set => _settings.TickSound = value;
+            set => _settings.TickSound = value ?? _settings.TickSound;
         }
 
         public string? SoundPath

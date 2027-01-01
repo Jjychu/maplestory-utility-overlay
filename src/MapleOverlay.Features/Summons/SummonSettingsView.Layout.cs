@@ -52,7 +52,6 @@ public partial class SummonSettingsView
         var list = (Panel)AddButton.Parent;
         list.Children.Remove(AddButton);
         list.Children.Remove(SummonList);
-        SummonList.Orientation = Orientation.Horizontal;
         ListAndEditor.Children.Remove(list);
         ListAndEditor.ColumnDefinitions.RemoveAt(0);
         Grid.SetColumn(DetailHost, 0);
@@ -61,13 +60,14 @@ public partial class SummonSettingsView
         CalibrateButton.Margin = new Thickness(8, 0, 0, 0);
         buttons.Children.Add(CalibrateButton);
         buttons.Children.Add(AddButton);
+        AddSelectButtons(buttons);
         DockPanel.SetDock(buttons, Dock.Right);
         var bar = new Border
         {
             Child = new DockPanel { Children = { buttons, SummonList } },
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(8, 6, 8, 6),
+            Padding = new Thickness(8, 4, 8, 4),
             Margin = new Thickness(0, 0, 0, 8),
         };
         bar.SetResourceReference(Border.BackgroundProperty, "Theme.CardFill");

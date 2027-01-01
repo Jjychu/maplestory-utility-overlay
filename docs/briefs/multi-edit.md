@@ -27,9 +27,13 @@ Change settings on many skills in one go, with fewer places to look.
 - Undo and Delete (asks first) act on the whole selection.
 - "Defaults" goes, with its two cards, their "All" buttons, and "Reset Glow" and the screen glow's reset on a skill. New skills start from the built-in values. What exists keeps its look, also summons and charges that read the glow defaults.
 
-### 4. The same on the Summon Notifier
+### 4. The same on the Summon Notifier *(built)*
 
-- "Select", "All", "Done", several summons at once and the right-click menu. A mockup first: summons have settings of their own, such as warning times.
+- "Select", "All", "Cancel", "Done", several summons at once and the right-click menu, as in part 3.
+- Alert times: the same in all, one timeline for all. Different: greyed out and "Mixed", with "Use Janus's Times" (the first one's).
+- "Only in Boss Fights" and "Delete" act on the added summons only and say "1 of 3". Delete asks first.
+- Glow settings are saved for a summon without a slot; a line says how many won't glow until they have one.
+- Name, icon, slot and "Universal" are never copied. Rename, slot, Test, "Recalibrate Icon" and the preview are hidden.
 
 ## Scope
 
@@ -48,4 +52,4 @@ Not included: Burst and Mini Burst in a selection, "Copy to…", shared styles o
 
 ## Open questions
 
-None for parts 1 to 3. Part 4's mockup decides which summon settings can be edited together.
+None.

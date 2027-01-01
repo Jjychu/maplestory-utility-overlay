@@ -14,27 +14,27 @@ using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.Common;
 using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.TestSupport;
-using Part = MapleOverlay.Features.SkillNotifier.SkillNotifierSettingsView.MatchPart;
+using Part = MapleOverlay.Features.Common.MatchPart;
 
 namespace MapleOverlay.App.Tests;
 
 /// <summary>Several skills picked on the Skill Notifier page and changed together, with the App's real controls.</summary>
 public class SkillSelectionTests
 {
-    private static T Named<T>(DependencyObject view, string name)
+    internal static T Named<T>(DependencyObject view, string name)
         where T : class => (LogicalTreeHelper.FindLogicalNode(view, name) as T)!;
 
-    private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+    internal static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     /// <summary>A click with what it does to the button first, as the mouse does it.</summary>
-    private static void Press(ButtonBase button) =>
+    internal static void Press(ButtonBase button) =>
         typeof(ButtonBase).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(button, null);
 
-    private static IEnumerable<T> All<T>(DependencyObject from) =>
+    internal static IEnumerable<T> All<T>(DependencyObject from) =>
         LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>()
             .SelectMany(child => (child is T match ? new[] { match } : []).Concat(All<T>(child)));
 
-    private static void Rest(int milliseconds = 20)
+    internal static void Rest(int milliseconds = 20)
     {
         var frame = new DispatcherFrame();
         var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(milliseconds) };
@@ -491,7 +491,7 @@ public class SkillSelectionTests
         });
     }
 
-    private sealed class Actions : IAppActions
+    internal sealed class Actions : IAppActions
     {
         public bool Answer { get; set; }
 
@@ -503,11 +503,17 @@ public class SkillSelectionTests
         {
         }
 
-        public bool Confirm(string title, string question, string action) => Answer;
+        public string Asked { get; private set; } = "";
+
+        public bool Confirm(string title, string question, string action)
+        {
+            Asked = question;
+            return Answer;
+        }
     }
 
     /// <summary>The fake alerts with the App's real controls.</summary>
-    private sealed class RealAlerts : IAlertServices
+    internal sealed class RealAlerts : IAlertServices
     {
         private readonly FakeAlertServices _fake = new();
 
