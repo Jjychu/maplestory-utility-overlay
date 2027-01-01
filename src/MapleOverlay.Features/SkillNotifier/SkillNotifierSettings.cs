@@ -1281,80 +1281,8 @@ public sealed class SkillPreset
 /// <see cref="PropertyChanged"/> fires for <see cref="Skills"/> whenever a skill is added, removed or a saved
 /// property of one changes, so the module can save.
 /// </summary>
-public sealed class SkillNotifierSettings : IGlowDefaultsChoice
+public sealed class SkillNotifierSettings : IRecentColors
 {
-    private IScreenGlowChoice? _screenGlowDefaultChoice;
-
-    /// <summary>The screen glow as the shared screen glow options take it.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public IScreenGlowChoice ScreenGlowDefaultOptions => _screenGlowDefaultChoice ??= new ScreenGlowDefaultChoice(this);
-
-    private sealed class ScreenGlowDefaultChoice : IScreenGlowChoice
-    {
-        private readonly SkillNotifierSettings _settings;
-
-        public ScreenGlowDefaultChoice(SkillNotifierSettings settings)
-        {
-            _settings = settings;
-            settings.PropertyChanged += (_, e) =>
-            {
-                var name = e.PropertyName switch
-                {
-                    nameof(ScreenGlowColor) => nameof(GlowColor),
-                    nameof(ScreenGlowPattern) => nameof(Pattern),
-                    nameof(ScreenGlowMotion) => nameof(Motion),
-                    nameof(ScreenGlowIntensity) => nameof(Intensity),
-                    nameof(ScreenGlowMilliseconds) => nameof(Milliseconds),
-                    nameof(ScreenGlowFadeMilliseconds) => nameof(FadeMilliseconds),
-                    nameof(ScreenGlowMotionSpeed) => nameof(MotionSpeed),
-                    nameof(ScreenGlowRampMilliseconds) => nameof(RampMilliseconds),
-                    nameof(ScreenGlowBarPercent) => nameof(BarPercent),
-                    nameof(ScreenGlowRepeat) => nameof(Repeat),
-                    nameof(ScreenGlowCorners) => nameof(Corners),
-                    nameof(ScreenGlowSizePercent) => nameof(SizePercent),
-                    nameof(ScreenGlowSides) => nameof(Sides),
-                    nameof(ScreenGlowFadeInMilliseconds) => nameof(FadeInMilliseconds),
-                    nameof(ScreenGlowPatternSpeed) => nameof(PatternSpeed),
-                    _ => null,
-                };
-                if (name is not null)
-                {
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-                }
-            };
-        }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public string GlowColor { get => _settings.ScreenGlowColor; set => _settings.ScreenGlowColor = value; }
-
-        public ScreenGlowPattern Pattern { get => _settings.ScreenGlowPattern; set => _settings.ScreenGlowPattern = value; }
-
-        public ScreenGlowMotion Motion { get => _settings.ScreenGlowMotion; set => _settings.ScreenGlowMotion = value; }
-
-        public double Intensity { get => _settings.ScreenGlowIntensity; set => _settings.ScreenGlowIntensity = value; }
-
-        public int Milliseconds { get => _settings.ScreenGlowMilliseconds; set => _settings.ScreenGlowMilliseconds = value; }
-
-        public int FadeMilliseconds { get => _settings.ScreenGlowFadeMilliseconds; set => _settings.ScreenGlowFadeMilliseconds = value; }
-
-        public int MotionSpeed { get => _settings.ScreenGlowMotionSpeed; set => _settings.ScreenGlowMotionSpeed = value; }
-
-        public int RampMilliseconds { get => _settings.ScreenGlowRampMilliseconds; set => _settings.ScreenGlowRampMilliseconds = value; }
-        public int BarPercent { get => _settings.ScreenGlowBarPercent; set => _settings.ScreenGlowBarPercent = value; }
-        public bool Repeat { get => _settings.ScreenGlowRepeat; set => _settings.ScreenGlowRepeat = value; }
-
-        public int Corners { get => _settings.ScreenGlowCorners; set => _settings.ScreenGlowCorners = value; }
-        public int SizePercent { get => _settings.ScreenGlowSizePercent; set => _settings.ScreenGlowSizePercent = value; }
-        public int Sides { get => _settings.ScreenGlowSides; set => _settings.ScreenGlowSides = value; }
-
-        public ScreenGlowOptions? Second => _settings.ScreenGlowSecond;
-
-        public int PatternSpeed { get => _settings.ScreenGlowPatternSpeed; set => _settings.ScreenGlowPatternSpeed = value; }
-
-        public int FadeInMilliseconds { get => _settings.ScreenGlowFadeInMilliseconds; set => _settings.ScreenGlowFadeInMilliseconds = value; }
-    }
-
     /// <summary>Prefix of every watched skill's id (also its calibration icon id).</summary>
     public const string IdPrefix = "skill-notifier-";
 
@@ -1390,240 +1318,11 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     private int _nextSkillNumber = 1;
     private bool _replacing;
     private List<string> _recentColors = [];
-    private string _defaultColor = AlertColor.DefaultGlow.ToHex();
-    private bool _defaultOnSkipOnly;
-    private string _screenGlowColor = AlertColor.DefaultGlow.ToHex();
-    private bool _screenGlowOnSkipOnly = true;
-    private double _screenGlowIntensity = WatchedSkill.DefaultBorderIntensity;
-    private int _screenGlowMilliseconds = WatchedSkill.DefaultBorderMilliseconds;
-    private ScreenGlowColorChoice? _screenGlowColorChoice;
-    private ScreenGlowPattern _screenGlowPattern;
-    private ScreenGlowMotion _screenGlowMotion;
-    private int _screenGlowMotionSpeed = WatchedSkill.DefaultBorderMotionSpeed;
-    private int _screenGlowRampMilliseconds = WatchedSkill.DefaultBorderRampMilliseconds;
-    private int _screenGlowBarPercent = ScreenGlowLimits.DefaultBarPercent;
-    private bool _screenGlowRepeat;
-    private int _screenGlowCorners = (int)ScreenCorners.All;
-    private int _screenGlowSizePercent = ScreenGlowLimits.DefaultSizePercent;
-    private int _screenGlowSides = (int)ScreenSides.All;
-    private int _screenGlowFadeMilliseconds = WatchedSkill.DefaultBorderFadeMilliseconds;
-    private bool _screenGlowInBurst;
-    private bool _screenGlowInMiniBurst;
 
     /// <summary>How many picked colours are offered again.</summary>
     public const int MaxRecentColors = 3;
 
-    /// <summary>The glow colour a new skill starts with.</summary>
-    public string GlowColor
-    {
-        get => _defaultColor;
-        set => SetDefault(ref _defaultColor, AlertColor.ParseOr(value, AlertColor.DefaultGlow).ToHex(), nameof(GlowColor));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.GlowOnSkipOnly"/>.</summary>
-    public bool GlowOnSkipOnly
-    {
-        get => _defaultOnSkipOnly;
-        set => SetDefault(ref _defaultOnSkipOnly, value, nameof(GlowOnSkipOnly));
-    }
-
-    /// <summary>The screen glow colour a new skill starts with.</summary>
-    public string ScreenGlowColor
-    {
-        get => _screenGlowColor;
-        set => SetDefault(ref _screenGlowColor, AlertColor.ParseOr(value, AlertColor.DefaultGlow).ToHex(), nameof(ScreenGlowColor));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderOnSkipOnly"/>.</summary>
-    public bool ScreenGlowOnSkipOnly
-    {
-        get => _screenGlowOnSkipOnly;
-        set => SetDefault(ref _screenGlowOnSkipOnly, value, nameof(ScreenGlowOnSkipOnly));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderIntensity"/>.</summary>
-    public double ScreenGlowIntensity
-    {
-        get => _screenGlowIntensity;
-        set => SetDefault(ref _screenGlowIntensity, double.IsFinite(value) ? Math.Clamp(value, 0.1, 1) : _screenGlowIntensity, nameof(ScreenGlowIntensity));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderMilliseconds"/>.</summary>
-    public int ScreenGlowMilliseconds
-    {
-        get => _screenGlowMilliseconds;
-        set => SetDefault(ref _screenGlowMilliseconds, Math.Clamp(value, WatchedSkill.MinBorderMilliseconds, WatchedSkill.MaxBorderMilliseconds), nameof(ScreenGlowMilliseconds));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderPattern"/>.</summary>
-    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowPattern>))]
-    public ScreenGlowPattern ScreenGlowPattern
-    {
-        get => _screenGlowPattern;
-        set => SetDefault(ref _screenGlowPattern, Enum.IsDefined(value) ? value : ScreenGlowPattern.Edges, nameof(ScreenGlowPattern));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderMotion"/>.</summary>
-    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowMotion>))]
-    public ScreenGlowMotion ScreenGlowMotion
-    {
-        get => _screenGlowMotion;
-        set => SetDefault(ref _screenGlowMotion, Enum.IsDefined(value) ? value : ScreenGlowMotion.Steady, nameof(ScreenGlowMotion));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderRampMilliseconds"/>: how long the Ramp up motion takes to reach full strength.</summary>
-    public int ScreenGlowRampMilliseconds
-    {
-        get => _screenGlowRampMilliseconds;
-        set => SetDefault(ref _screenGlowRampMilliseconds, Math.Clamp(value, WatchedSkill.MinBorderRampMilliseconds, WatchedSkill.MaxBorderRampMilliseconds), nameof(ScreenGlowRampMilliseconds));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderBarPercent"/>.</summary>
-    public int ScreenGlowBarPercent
-    {
-        get => _screenGlowBarPercent;
-        set => SetDefault(ref _screenGlowBarPercent, Math.Clamp(value, ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent), nameof(ScreenGlowBarPercent));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderCorners"/>.</summary>
-    public int ScreenGlowCorners
-    {
-        get => _screenGlowCorners;
-        set => SetDefault(ref _screenGlowCorners, ScreenGlowLimits.ValidCorners(value), nameof(ScreenGlowCorners));
-    }
-
-    public int ScreenGlowSizePercent
-    {
-        get => _screenGlowSizePercent;
-        set => SetDefault(ref _screenGlowSizePercent, Math.Clamp(value, ScreenGlowLimits.MinSizePercent, ScreenGlowLimits.MaxSizePercent), nameof(ScreenGlowSizePercent));
-    }
-
-    public int ScreenGlowSides
-    {
-        get => _screenGlowSides;
-        set => SetDefault(ref _screenGlowSides, ScreenGlowLimits.ValidSides(value), nameof(ScreenGlowSides));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderRepeat"/>.</summary>
-    public bool ScreenGlowRepeat
-    {
-        get => _screenGlowRepeat;
-        set => SetDefault(ref _screenGlowRepeat, value, nameof(ScreenGlowRepeat));
-    }
-
-    private int _screenGlowFadeInMilliseconds = ScreenGlowLimits.DefaultFadeInMilliseconds;
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderFadeInMilliseconds"/>.</summary>
-    public int ScreenGlowFadeInMilliseconds
-    {
-        get => _screenGlowFadeInMilliseconds;
-        set => SetDefault(ref _screenGlowFadeInMilliseconds, Math.Clamp(value, 0, ScreenGlowLimits.MaxFadeInMilliseconds), nameof(ScreenGlowFadeInMilliseconds));
-    }
-
-    private int _screenGlowPatternSpeed = ScreenGlowLimits.DefaultPatternSpeed;
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderPatternSpeed"/>.</summary>
-    public int ScreenGlowPatternSpeed
-    {
-        get => _screenGlowPatternSpeed;
-        set => SetDefault(ref _screenGlowPatternSpeed, Math.Clamp(value, ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed), nameof(ScreenGlowPatternSpeed));
-    }
-
-    private ScreenGlowOptions? _screenGlowSecond;
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderSecond"/>.</summary>
-    public ScreenGlowOptions ScreenGlowSecond
-    {
-        get
-        {
-            if (_screenGlowSecond is null)
-            {
-                ScreenGlowSecond = new ScreenGlowOptions();
-            }
-            return _screenGlowSecond!;
-        }
-        set
-        {
-            _screenGlowSecond = value ?? new ScreenGlowOptions();
-            _screenGlowSecond.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ScreenGlowSecond)));
-        }
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderMotionSpeed"/>.</summary>
-    public int ScreenGlowMotionSpeed
-    {
-        get => _screenGlowMotionSpeed;
-        set => SetDefault(ref _screenGlowMotionSpeed, Math.Clamp(value, WatchedSkill.MinBorderMotionSpeed, WatchedSkill.MaxBorderMotionSpeed), nameof(ScreenGlowMotionSpeed));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderInBurst"/>: its screen glow only during the burst.</summary>
-    public bool ScreenGlowInBurst
-    {
-        get => _screenGlowInBurst;
-        set => SetDefault(ref _screenGlowInBurst, value, nameof(ScreenGlowInBurst));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderInMiniBurst"/>: its screen glow only during the mini burst.</summary>
-    public bool ScreenGlowInMiniBurst
-    {
-        get => _screenGlowInMiniBurst;
-        set => SetDefault(ref _screenGlowInMiniBurst, value, nameof(ScreenGlowInMiniBurst));
-    }
-
-    /// <summary>A new skill's <see cref="WatchedSkill.BorderFadeMilliseconds"/>.</summary>
-    public int ScreenGlowFadeMilliseconds
-    {
-        get => _screenGlowFadeMilliseconds;
-        set => SetDefault(ref _screenGlowFadeMilliseconds, Math.Clamp(value, 0, WatchedSkill.MaxBorderFadeMilliseconds), nameof(ScreenGlowFadeMilliseconds));
-    }
-
-    /// <summary>Whether a new skill's screen glow fades; derived from <see cref="ScreenGlowFadeMilliseconds"/> (older files have only this).</summary>
-    public bool ScreenGlowFade
-    {
-        get => _screenGlowFadeMilliseconds > 0;
-        set
-        {
-            if (!value)
-            {
-                ScreenGlowFadeMilliseconds = 0;
-            }
-            else if (_screenGlowFadeMilliseconds == 0)
-            {
-                ScreenGlowFadeMilliseconds = WatchedSkill.DefaultBorderFadeMilliseconds;
-            }
-        }
-    }
-
-    /// <summary><see cref="ScreenGlowColor"/> as the colour controls take it.</summary>
-    [JsonIgnore]
-    public IGlowColorChoice ScreenGlowColorOptions => _screenGlowColorChoice ??= new ScreenGlowColorChoice(this);
-
-    private sealed class ScreenGlowColorChoice : IGlowColorChoice
-    {
-        private readonly SkillNotifierSettings _settings;
-
-        public ScreenGlowColorChoice(SkillNotifierSettings settings)
-        {
-            _settings = settings;
-            settings.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(ScreenGlowColor))
-                {
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IGlowColorChoice.GlowColor)));
-                }
-            };
-        }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public string GlowColor
-        {
-            get => _settings.ScreenGlowColor;
-            set => _settings.ScreenGlowColor = value;
-        }
-    }
-
-    private void SetDefault<T>(ref T field, T value, string property)
+    private void SetValue<T>(ref T field, T value, string property)
     {
         if (!EqualityComparer<T>.Default.Equals(field, value))
         {
@@ -1686,7 +1385,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     public int MiniBurstGapSeconds
     {
         get => _miniBurstGapSeconds;
-        set => SetDefault(ref _miniBurstGapSeconds, Math.Clamp(value, 0, MaxMiniBurstGapSeconds), nameof(MiniBurstGapSeconds));
+        set => SetValue(ref _miniBurstGapSeconds, Math.Clamp(value, 0, MaxMiniBurstGapSeconds), nameof(MiniBurstGapSeconds));
     }
 
     private readonly WatchedSkill _burstReady = NewReadyCheck(BurstReadyId, "Burst");
@@ -1982,7 +1681,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
     /// <summary>
     /// Adds a skill called <paramref name="name"/>. With <paramref name="startOff"/> (what "+ Add Skill" uses on both sides) its
     /// banner, sound, glow and screen glow all start off, so the player turns on what they want; the other options (sounds,
-    /// colours, style, lengths, times) come from the defaults either way. Returns null when the list is full.
+    /// colours, style, lengths, times) are the built-in ones either way. Returns null when the list is full.
     /// </summary>
     public WatchedSkill? AddSkill(string? name, bool startOff = false)
     {
@@ -1995,28 +1694,9 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         {
             Id = IdPrefix + number,
             Name = name ?? WatchedSkill.DefaultName,
-            GlowColor = GlowColor,
-            GlowOnSkipOnly = GlowOnSkipOnly,
-            BorderColor = ScreenGlowColor,
-            BorderOnSkipOnly = ScreenGlowOnSkipOnly,
-            BorderIntensity = ScreenGlowIntensity,
-            BorderMilliseconds = ScreenGlowMilliseconds,
-            BorderPattern = ScreenGlowPattern,
-            BorderMotion = ScreenGlowMotion,
-            BorderMotionSpeed = ScreenGlowMotionSpeed,
-            BorderRampMilliseconds = ScreenGlowRampMilliseconds,
-            BorderBarPercent = ScreenGlowBarPercent,
-            BorderRepeat = ScreenGlowRepeat,
-            BorderCorners = ScreenGlowCorners,
-            BorderSizePercent = ScreenGlowSizePercent,
-            BorderSides = ScreenGlowSides,
-            BorderSecond = ScreenGlowSecond.Clone(),
-            BorderFadeMilliseconds = ScreenGlowFadeMilliseconds,
-            BorderFadeInMilliseconds = ScreenGlowFadeInMilliseconds,
-            BorderPatternSpeed = ScreenGlowPatternSpeed,
-            BorderInBurst = ScreenGlowInBurst,
-            BorderInMiniBurst = ScreenGlowInMiniBurst,
         };
+        var builtIn = new AlertSettings();
+        skill.UseGlowDefaults(GlowTuning.From(builtIn), builtIn.GlowStyle);
         if (startOff)
         {
             skill.ShowBanner = false;
@@ -2050,33 +1730,6 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         skill.SilentLeads = [];
         skill.ReadyBannerOff = false;
         skill.CountdownSeconds = 0;
-    }
-
-    /// <summary>The screen glow options of <paramref name="skill"/> back to the defaults for all skills (the switch stays).</summary>
-    public void ResetScreenGlow(WatchedSkill skill)
-    {
-        // The Burst and Mini burst don't follow the skills' screen glow defaults: they go back to the built-in look.
-        var own = skill.IsReadyCheck ? new SkillNotifierSettings() : this;
-        skill.BorderColor = own.ScreenGlowColor;
-        skill.BorderOnSkipOnly = own.ScreenGlowOnSkipOnly;
-        skill.BorderIntensity = own.ScreenGlowIntensity;
-        skill.BorderMilliseconds = own.ScreenGlowMilliseconds;
-        skill.BorderPattern = own.ScreenGlowPattern;
-        skill.BorderMotion = own.ScreenGlowMotion;
-        skill.BorderMotionSpeed = own.ScreenGlowMotionSpeed;
-        skill.BorderRampMilliseconds = own.ScreenGlowRampMilliseconds;
-        skill.BorderBarPercent = own.ScreenGlowBarPercent;
-        skill.BorderRepeat = own.ScreenGlowRepeat;
-        skill.BorderCorners = own.ScreenGlowCorners;
-        skill.BorderSizePercent = own.ScreenGlowSizePercent;
-        skill.BorderSides = own.ScreenGlowSides;
-        skill.BorderSecond.CopyFrom(own.ScreenGlowSecond);
-        skill.BorderFadeMilliseconds = own.ScreenGlowFadeMilliseconds;
-        skill.BorderFadeInMilliseconds = own.ScreenGlowFadeInMilliseconds;
-        skill.BorderPatternSpeed = own.ScreenGlowPatternSpeed;
-        skill.BorderInBurst = own.ScreenGlowInBurst;
-        skill.BorderInMiniBurst = own.ScreenGlowInMiniBurst;
-        skill.BorderLeadSeconds = 0;
     }
 
     /// <summary>Most skills one slot holds: the skill and one alternative look of it.</summary>
@@ -2134,27 +1787,6 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         LoadCount++;
         NextSkillNumber = other.NextSkillNumber;
         RecentColors = [.. other.RecentColors];
-        GlowColor = other.GlowColor;
-        GlowOnSkipOnly = other.GlowOnSkipOnly;
-        ScreenGlowColor = other.ScreenGlowColor;
-        ScreenGlowOnSkipOnly = other.ScreenGlowOnSkipOnly;
-        ScreenGlowIntensity = other.ScreenGlowIntensity;
-        ScreenGlowMilliseconds = other.ScreenGlowMilliseconds;
-        ScreenGlowPattern = other.ScreenGlowPattern;
-        ScreenGlowMotion = other.ScreenGlowMotion;
-        ScreenGlowMotionSpeed = other.ScreenGlowMotionSpeed;
-        ScreenGlowRampMilliseconds = other.ScreenGlowRampMilliseconds;
-        ScreenGlowBarPercent = other.ScreenGlowBarPercent;
-        ScreenGlowRepeat = other.ScreenGlowRepeat;
-        ScreenGlowCorners = other.ScreenGlowCorners;
-        ScreenGlowSizePercent = other.ScreenGlowSizePercent;
-        ScreenGlowSides = other.ScreenGlowSides;
-        ScreenGlowSecond.CopyFrom(other.ScreenGlowSecond);
-        ScreenGlowFadeMilliseconds = other.ScreenGlowFadeMilliseconds;
-        ScreenGlowFadeInMilliseconds = other.ScreenGlowFadeInMilliseconds;
-        ScreenGlowPatternSpeed = other.ScreenGlowPatternSpeed;
-        ScreenGlowInBurst = other.ScreenGlowInBurst;
-        ScreenGlowInMiniBurst = other.ScreenGlowInMiniBurst;
         Burst = other.Burst;
         MiniBurst = other.MiniBurst;
         BurstReady = other.BurstReady;
@@ -2261,80 +1893,11 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
 }
 
 /// <summary>What the module section keeps when skills are per character: the values every character shares.</summary>
-public sealed class SkillNotifierSharedSettings : System.Text.Json.Serialization.IJsonOnDeserialized
+public sealed class SkillNotifierSharedSettings
 {
     public int NextSkillNumber { get; set; } = 1;
 
     public List<string> RecentColors { get; set; } = [];
-
-    public string GlowColor { get; set; } = AlertColor.DefaultGlow.ToHex();
-
-    public bool GlowOnSkipOnly { get; set; }
-
-    public string ScreenGlowColor { get; set; } = AlertColor.DefaultGlow.ToHex();
-
-    public bool ScreenGlowOnSkipOnly { get; set; } = true;
-
-    public double ScreenGlowIntensity { get; set; } = WatchedSkill.DefaultBorderIntensity;
-
-    public int ScreenGlowMilliseconds { get; set; } = WatchedSkill.DefaultBorderMilliseconds;
-
-    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowPattern>))]
-    public ScreenGlowPattern ScreenGlowPattern { get; set; }
-
-    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowMotion>))]
-    public ScreenGlowMotion ScreenGlowMotion { get; set; }
-
-    public int ScreenGlowMotionSpeed { get; set; } = WatchedSkill.DefaultBorderMotionSpeed;
-
-    public int ScreenGlowRampMilliseconds { get; set; } = WatchedSkill.DefaultBorderRampMilliseconds;
-
-    public int ScreenGlowBarPercent { get; set; } = ScreenGlowLimits.DefaultBarPercent;
-
-    public bool ScreenGlowRepeat { get; set; }
-    public int ScreenGlowCorners { get; set; } = (int)ScreenCorners.All;
-    public int ScreenGlowSizePercent { get; set; } = ScreenGlowLimits.DefaultSizePercent;
-    public int ScreenGlowSides { get; set; } = (int)ScreenSides.All;
-
-    public ScreenGlowOptions ScreenGlowSecond { get; set; } = new();
-
-    public int ScreenGlowFadeInMilliseconds { get; set; } = ScreenGlowLimits.DefaultFadeInMilliseconds;
-
-    public int ScreenGlowPatternSpeed { get; set; } = ScreenGlowLimits.DefaultPatternSpeed;
-
-    // Older files had "Set time" / "Until used" with an "At most" limit; one "Max duration" now (ScreenGlowMilliseconds).
-    public bool ScreenGlowUntilUsed { get; set; }
-
-    public bool ScreenGlowInBurst { get; set; }
-
-    public bool ScreenGlowInMiniBurst { get; set; }
-
-    public int ScreenGlowUntilUsedSeconds { get; set; }
-
-    void System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
-    {
-        if (ScreenGlowUntilUsed && ScreenGlowUntilUsedSeconds > 0)
-        {
-            ScreenGlowMilliseconds = Math.Min(ScreenGlowUntilUsedSeconds * 1000, WatchedSkill.MaxBorderMilliseconds);
-        }
-        ScreenGlowUntilUsed = false;
-        ScreenGlowUntilUsedSeconds = 0;
-    }
-
-    public int ScreenGlowFadeMilliseconds { get; set; } = WatchedSkill.DefaultBorderFadeMilliseconds;
-
-    /// <summary>Older files: fade on or off.</summary>
-    public bool ScreenGlowFade
-    {
-        get => ScreenGlowFadeMilliseconds > 0;
-        set
-        {
-            if (!value)
-            {
-                ScreenGlowFadeMilliseconds = 0;
-            }
-        }
-    }
 }
 
 /// <summary>One character's watched skills: the chosen preset's, and the other presets.</summary>

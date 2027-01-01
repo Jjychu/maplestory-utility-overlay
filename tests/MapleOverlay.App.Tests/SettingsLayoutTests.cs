@@ -346,38 +346,6 @@ public class SettingsLayoutTests
         });
     }
 
-    [Fact]
-    public void Defaults_cards_keep_their_choices_on_one_line_at_the_smallest_window()
-    {
-        StaThread.Run(() =>
-        {
-            const double smallest = 620; // the page area at the window's MinWidth of 880
-            var settings = new SkillNotifierSettings();
-            settings.AddSkill("W");
-            var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: new CardAlerts());
-            view.Measure(new Size(smallest, double.PositiveInfinity));
-            view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
-            view.UpdateLayout();
-            ((Button)view.FindName("DefaultsButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            for (var i = 0; i < 2; i++)
-            {
-                Expand(view);
-                view.Measure(new Size(smallest, double.PositiveInfinity));
-                view.Arrange(new Rect(0, 0, smallest, view.DesiredSize.Height));
-                view.UpdateLayout();
-            }
-
-            var every = Descendants(view).OfType<RadioButton>().Where(b => Equals(b.Content, "Every Time")).ToList();
-            Assert.True(every.Count >= 1);
-            foreach (var first in every)
-            {
-                var second = Descendants(view).OfType<RadioButton>()
-                    .First(b => Equals(b.Content, "Skips Only") && ReferenceEquals(VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(b)), VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(first))));
-                Assert.True(Math.Abs(first.TranslatePoint(new Point(), view).Y - second.TranslatePoint(new Point(), view).Y) < 1);
-            }
-        });
-    }
-
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
         var pending = new Stack<DependencyObject>([root]);

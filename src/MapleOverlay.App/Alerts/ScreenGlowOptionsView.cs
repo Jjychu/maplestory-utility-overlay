@@ -19,7 +19,7 @@ namespace MapleOverlay.App.Alerts;
 /// One thing's screen glow: a timeline of its layers, and under it the settings of the one picked, layer 1, layer 2 or
 /// the plain glow. The same panel on every page that has a screen glow.
 /// </summary>
-internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
+internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingChanges
 {
     // The settings are rows in two headed columns, appearance on the left, timing and trigger on the right.
     private readonly StackPanel _timing = new();
@@ -31,6 +31,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private StackPanel? _appearance;
     private readonly IScreenGlowChoice _choice;
     private readonly ScreenGlowOptions? _second;
+    private readonly ScreenGlowGroup? _group;
     private readonly ScreenGlowTimeline _timeline = new();
     private readonly RadioButton[] _tabs = [Tab("Layer 1"), Tab("Layer 2"), Tab("Glow")];
     private readonly TextBlock _cost = new() { Text = "Two moving layers use about twice the CPU.", Margin = new Thickness(0, 0, 0, 6) };
@@ -41,7 +42,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private readonly System.Collections.ObjectModel.ObservableCollection<PatternChoice> _patterns = [];
     private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly NumberBox _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
-    private readonly CheckBox _repeat = new() { Content = "Loop", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox _repeat = new OnOffBox { Content = "Loop", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly NumberBox _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 1);
     private readonly NumberBox _strength = Slide(ScreenGlowLimits.MinIntensity, ScreenGlowLimits.MaxIntensity, 0.01);
     private readonly NumberBox _speed = Slide(ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed, 1);
@@ -82,6 +83,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         _presets = presets;
         _icon = icon;
         _second = choice.Second;
+        _group = choice as ScreenGlowGroup; // several screen effects, edited together
         _tab = ScreenGlowLimits.IsBasic(choice.Pattern) ? GlowTab : 0;
 
         _timeline.Picked += Pick;
@@ -204,7 +206,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
             {
                 if (Layer is { } layer)
                 {
-                    layer.Corners ^= bit;
+                    var on = Same(layer, l => (l.Corners & bit) != 0) != true;
+                    Edit(layer, l => l.Corners = on ? l.Corners | bit : l.Corners & ~bit);
                     Refresh(); // the last one stays ticked
                 }
             };
@@ -219,7 +222,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
             {
                 if (Layer is { } layer)
                 {
-                    layer.Sides ^= bit;
+                    var on = Same(layer, l => (l.Sides & bit) != 0) != true;
+                    Edit(layer, l => l.Sides = on ? l.Sides | bit : l.Sides & ~bit);
                     Refresh(); // the last one stays ticked
                 }
             };
@@ -245,23 +249,34 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
 
     private readonly ContentControl _colourHost = new() { Focusable = false };
 
-    internal const int GlowTab = 2;
+    internal const int GlowTab = ScreenGlowLayers.Glow;
 
     /// <summary>The layer the open tab edits, or null when that tab has none.</summary>
     private IScreenGlowChoice? Layer => LayerOf(_tab);
 
-    /// <summary>The first layer and those switched on besides it.</summary>
-    private List<IScreenGlowChoice> Active()
-    {
-        List<IScreenGlowChoice> active = [_choice];
-        active.AddRange(new[] { _second, _second?.Third }.Where(l => l is { Enabled: true })!);
-        return active;
-    }
+    private IScreenGlowChoice? LayerOf(int tab) => _group is not null ? _group.At(tab) : ScreenGlowLayers.At(_choice, tab);
 
-    // Layer 1 and 2 are the patterned layers in the order they are kept; the Glow tab is the plain one.
-    private IScreenGlowChoice? LayerOf(int tab) => Active()
-        .Where(l => ScreenGlowLimits.IsBasic(l.Pattern) == (tab == GlowTab))
-        .ElementAtOrDefault(tab == GlowTab ? 0 : tab);
+    /// <summary>Whether there are layers to switch on and off besides the first.</summary>
+    private bool HasLayers => _second is not null || _group is not null;
+
+    // Where the layers edited together have different patterns, a setting shows if any of them uses it.
+    private static bool Any(IScreenGlowChoice layer, Func<IScreenGlowChoice, bool> has) =>
+        layer is SharedScreenGlow shared ? shared.Layers.Any(has) : has(layer);
+
+    private static bool? Same(IScreenGlowChoice layer, Func<IScreenGlowChoice, bool> has) =>
+        layer is not SharedScreenGlow shared || shared.Layers.All(has) ? has(layer) : shared.Layers.Any(has) ? null : false;
+
+    private static void Edit(IScreenGlowChoice layer, Action<IScreenGlowChoice> change)
+    {
+        if (layer is SharedScreenGlow shared)
+        {
+            shared.Edit(change);
+        }
+        else
+        {
+            change(layer);
+        }
+    }
 
     internal void Pick(int tab)
     {
@@ -270,40 +285,26 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         Refresh();
     }
 
-    /// <summary>Switches the open tab's layer on or off. A glow keeps at least one; taking the first away moves another into its place.</summary>
+    /// <summary>Switches the open tab's layer on or off (<see cref="ScreenGlowLayers.Use"/>).</summary>
     internal void Use(bool on)
     {
-        if (_second is null)
-        {
-            return;
-        }
-        if (on && Layer is null && !(_tab == 1 && LayerOf(0) is null))
-        {
-            var basic = _tab == GlowTab;
-            var free = new[] { _second, _second.EnsureThird() }.Where(l => !l.Enabled)
-                .OrderByDescending(l => ScreenGlowLimits.IsBasic(l.Pattern) == basic).FirstOrDefault();
-            if (free is not null)
-            {
-                if (ScreenGlowLimits.IsBasic(free.Pattern) != basic)
-                {
-                    free.Pattern = basic ? ScreenGlowPattern.Edges : ScreenGlowPattern.Rain;
-                }
-                free.Enabled = true;
-            }
-        }
-        else if (!on && Layer is ScreenGlowOptions extra && !ReferenceEquals(extra, _choice))
-        {
-            extra.Enabled = false;
-        }
-        else if (!on && ReferenceEquals(Layer, _choice) && Active().ElementAtOrDefault(1) is ScreenGlowOptions next)
-        {
-            _filling = true; // one change at a time would show a half-moved layer
-            var moved = next.Clone();
-            next.Enabled = false;
-            ScreenGlowLimits.CopyLayer(moved, _choice);
-            _filling = false;
-        }
+        _filling = true; // one change at a time would show a half-moved layer
+        Each(c => ScreenGlowLayers.Use(c, _tab, on));
+        _filling = false;
         Refresh();
+    }
+
+    // The whole screen effect: each of them where several are edited together.
+    private void Each(Action<IScreenGlowChoice> change)
+    {
+        if (_group is not null)
+        {
+            _group.Edit(change);
+        }
+        else
+        {
+            change(_choice);
+        }
     }
 
     private DockPanel PresetRow()
@@ -328,6 +329,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
             }
         };
         _presetMenu.Click += (_, _) => ManagePresets();
+        save.Visibility = _presetMenu.Visibility = _group is null ? Visibility.Visible : Visibility.Collapsed; // which one's would it save?
         FillPresets();
         // One line that never wraps: the box takes the room left, whatever the length of the names in it.
         var line = new Grid();
@@ -346,7 +348,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     {
         ApplyMoved();
         _filling = true; // one change at a time would show a half-applied preset
-        preset.ApplyTo(_choice);
+        Each(preset.ApplyTo);
         _filling = false;
         _tab = ScreenGlowLimits.IsBasic(_choice.Pattern) ? GlowTab : 0;
         Refresh();
@@ -400,7 +402,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
 
     // The box names the preset the settings match, and nothing once they differ from every one.
     private void SelectPreset() => _preset.SelectedItem =
-        _preset.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ScreenEffectPreset preset && preset.Matches(_choice));
+        _preset.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is ScreenEffectPreset preset && (_group?.Layers.All(preset.Matches) ?? preset.Matches(_choice)));
 
     private void Subscribe(bool on)
     {
@@ -432,6 +434,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
     private readonly List<Action> _pending = [];
 
     // What was just set takes effect before the layer shown changes or the settings are copied.
+    void IPendingChanges.ApplyPending() => ApplyMoved();
+
     private void ApplyMoved() => _pending.ForEach(apply => apply());
 
     // The box shows every step; the setting changes once the slider rests (each step would rewrite the settings file).
@@ -478,18 +482,18 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         }
         for (var i = 0; i < _uses.Length; i++)
         {
-            var on = LayerOf(i) is not null;
+            var on = _group is null ? LayerOf(i) is not null : _group.Uses(i);
             var needsFirst = i == 1 && LayerOf(0) is null;
             _uses[i].IsChecked = on;
-            _uses[i].IsEnabled = _second is not null && (on ? Active().Count > 1 : !needsFirst);
+            _uses[i].IsEnabled = HasLayers && (on == true ? (_group?.Layers ?? [_choice]).Any(c => ScreenGlowLayers.Active(c).Count > 1) : !needsFirst);
             _uses[i].ToolTip = _uses[i].IsEnabled ? null : needsFirst ? "Use Layer 1 first." : "A screen effect has at least one layer.";
-            _uses[i].Visibility = _second is null ? Visibility.Collapsed : Visibility.Visible;
+            _uses[i].Visibility = !HasLayers ? Visibility.Collapsed : Visibility.Visible;
         }
         _cost.Visibility = new[] { LayerOf(0), LayerOf(1) }.All(l => l is not null && (!ScreenGlowLimits.CanRepeat(l.Pattern) || l.Repeat))
             ? Visibility.Visible : Visibility.Collapsed;
         _off.Visibility = layer is null ? Visibility.Visible : Visibility.Collapsed;
         _layer.Visibility = layer is null ? Visibility.Collapsed : Visibility.Visible;
-        _appearanceHeading.Text = _second is null ? "Appearance" : $"Appearance · {(_tab == GlowTab ? "Glow" : $"Layer {_tab + 1}")}";
+        _appearanceHeading.Text = !HasLayers ? "Appearance" : $"Appearance · {(_tab == GlowTab ? "Glow" : $"Layer {_tab + 1}")}";
         if (_appearance is not null)
         {
             // The page's own rows (when it shows) stay while a switched off layer's settings go.
@@ -502,8 +506,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
             return;
         }
         FillPatterns();
-        _pattern.SelectedItem = _pattern.Items.OfType<PatternChoice>().FirstOrDefault(c => c.Pattern == layer.Pattern);
-        _motion.SelectedIndex = Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(layer.Motion));
+        var mixedPattern = MixedValue.Is(layer, nameof(layer.Pattern));
+        _pattern.SelectedItem = mixedPattern ? null : _pattern.Items.OfType<PatternChoice>().FirstOrDefault(c => c.Pattern == layer.Pattern);
+        MixedValue.SetIsShown(_pattern, mixedPattern);
+        var mixedMotion = MixedValue.Is(layer, nameof(layer.Motion));
+        _motion.SelectedIndex = mixedMotion ? -1 : Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(layer.Motion));
+        MixedValue.SetIsShown(_motion, mixedMotion);
         if (!ReferenceEquals(_colourOf, layer))
         {
             _colourOf = layer;
@@ -511,35 +519,35 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
             _colourHost.Content = _colour;
         }
         // A slider the player is still moving keeps its place: another change must not pull it back to the saved value.
-        Show(_strength, layer.Intensity);
-        Show(_pace, layer.PatternSpeed);
-        Show(_speed, layer.MotionSpeed);
-        Show(_ramp, layer.RampMilliseconds);
-        Show(_bar, layer.BarPercent);
-        Show(_size, layer.SizePercent);
+        Show(_strength, layer.Intensity, MixedValue.Is(layer, nameof(layer.Intensity)));
+        Show(_pace, layer.PatternSpeed, MixedValue.Is(layer, nameof(layer.PatternSpeed)));
+        Show(_speed, layer.MotionSpeed, MixedValue.Is(layer, nameof(layer.MotionSpeed)));
+        Show(_ramp, layer.RampMilliseconds, MixedValue.Is(layer, nameof(layer.RampMilliseconds)));
+        Show(_bar, layer.BarPercent, MixedValue.Is(layer, nameof(layer.BarPercent)));
+        Show(_size, layer.SizePercent, MixedValue.Is(layer, nameof(layer.SizePercent)));
         for (var i = 0; i < _sides.Length; i++)
         {
-            _sides[i].IsChecked = (layer.Sides & (1 << i)) != 0;
+            _sides[i].IsChecked = Same(layer, l => (l.Sides & (1 << i)) != 0);
         }
-        Show(_lead, layer.LeadSeconds);
-        Show(_stays, layer.Milliseconds);
-        Show(_fadeIn, layer.FadeInMilliseconds);
-        Show(_fadeOut, layer.FadeMilliseconds);
-        _repeat.IsChecked = layer.Repeat;
+        Show(_lead, layer.LeadSeconds, MixedValue.Is(layer, nameof(layer.LeadSeconds)));
+        Show(_stays, layer.Milliseconds, MixedValue.Is(layer, nameof(layer.Milliseconds)));
+        Show(_fadeIn, layer.FadeInMilliseconds, MixedValue.Is(layer, nameof(layer.FadeInMilliseconds)));
+        Show(_fadeOut, layer.FadeMilliseconds, MixedValue.Is(layer, nameof(layer.FadeMilliseconds)));
+        _repeat.IsChecked = Same(layer, l => l.Repeat);
         for (var i = 0; i < _corners.Length; i++)
         {
-            _corners[i].IsChecked = (layer.Corners & (1 << i)) != 0;
+            _corners[i].IsChecked = Same(layer, l => (l.Corners & (1 << i)) != 0);
         }
         _filling = false;
         _leadBox.Visibility = _choice.HasLead ? Visibility.Visible : Visibility.Collapsed;
-        _paceRow.Visibility = ScreenGlowLimits.Moves(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
-        _speedRow.Visibility = ScreenGlowMotions.Repeats(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
-        _rampRow.Visibility = ScreenGlowMotions.IsRamp(layer.Motion) ? Visibility.Visible : Visibility.Collapsed;
-        _cornerRow.Visibility = ScreenGlowLimits.HasCorners(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
-        _sideRow.Visibility = ScreenGlowLimits.HasSides(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
-        _sizeRow.Visibility = ScreenGlowLimits.HasSize(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
-        _barBox.Visibility = layer.Pattern == ScreenGlowPattern.CinemaBars ? Visibility.Visible : Visibility.Collapsed;
-        _repeat.Visibility = ScreenGlowLimits.CanRepeat(layer.Pattern) ? Visibility.Visible : Visibility.Collapsed;
+        _paceRow.Visibility = Any(layer, l => ScreenGlowLimits.Moves(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
+        _speedRow.Visibility = Any(layer, l => ScreenGlowMotions.Repeats(l.Motion)) ? Visibility.Visible : Visibility.Collapsed;
+        _rampRow.Visibility = Any(layer, l => ScreenGlowMotions.IsRamp(l.Motion)) ? Visibility.Visible : Visibility.Collapsed;
+        _cornerRow.Visibility = Any(layer, l => ScreenGlowLimits.HasCorners(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
+        _sideRow.Visibility = Any(layer, l => ScreenGlowLimits.HasSides(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
+        _sizeRow.Visibility = Any(layer, l => ScreenGlowLimits.HasSize(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
+        _barBox.Visibility = Any(layer, l => l.Pattern == ScreenGlowPattern.CinemaBars) ? Visibility.Visible : Visibility.Collapsed;
+        _repeat.Visibility = Any(layer, l => ScreenGlowLimits.CanRepeat(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Runs the timeline's line when one of the layers shown here starts, from where that layer starts.</summary>
@@ -569,7 +577,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         _listsBasics = basics;
         _patterns.Clear();
         // A screen glow with no second layer to set has one list of everything.
-        foreach (var pattern in ScreenGlowNames.Patterns.Where(p => _second is null || ScreenGlowLimits.IsBasic(p) == basics))
+        foreach (var pattern in ScreenGlowNames.Patterns.Where(p => !HasLayers || ScreenGlowLimits.IsBasic(p) == basics))
         {
             _patterns.Add(new PatternChoice(pattern, ScreenGlowNames.Pattern(pattern)));
         }
@@ -581,11 +589,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
         public override string ToString() => Name;
     }
 
-    private void Show(NumberBox slider, double value)
+    private void Show(NumberBox slider, double value, bool mixed)
     {
         if (!_moving.Contains(slider))
         {
             slider.Value = value;
+            slider.IsMixed = mixed;
         }
     }
 
@@ -601,7 +610,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
 
     private static CheckBox Corner(string mark, string name)
     {
-        var box = new CheckBox { Content = mark, ToolTip = name, Margin = new Thickness(0, 0, 4, 0) };
+        var box = new OnOffBox { Content = mark, ToolTip = name, Margin = new Thickness(0, 0, 4, 0) };
         box.SetResourceReference(StyleProperty, "Chip");
         System.Windows.Automation.AutomationProperties.SetName(box, name);
         return box;
@@ -630,7 +639,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows
 
     private static CheckBox Use(string name)
     {
-        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
+        var box = new OnOffBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
         System.Windows.Automation.AutomationProperties.SetName(box, "Use " + name);
         return box;
     }

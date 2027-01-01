@@ -1,6 +1,7 @@
 <!-- The app's dark theme (the base; Light and Warm replace the brushes at run time). Feature pages refer to these keys with DynamicResource, so they work without it too. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:common="clr-namespace:MapleOverlay.Features.Common;assembly=MapleOverlay.Features">
 
     <!-- AppTheme.Palette replaces these brushes at run time; keep the two in step. -->
     <SolidColorBrush x:Key="Theme.Bg" Color="#17191E" />
@@ -260,6 +261,9 @@
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource Theme.Accent}" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                         </Trigger>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Center" />
+                        </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Knob" Property="Fill" Value="#FFF2D0" />
                         </Trigger>
@@ -345,9 +349,15 @@
                     <!-- No side padding: the box sits 3 px from its label, as every check box does. -->
                     <Border Background="Transparent" Padding="0,2">
                         <Border x:Name="Box" Width="14" Height="14" CornerRadius="3" BorderThickness="1"
-                                BorderBrush="Transparent" Background="{DynamicResource Theme.Control}" />
+                                BorderBrush="Transparent" Background="{DynamicResource Theme.Control}">
+                            <!-- Mixed: differs between the things edited together. -->
+                            <Border x:Name="Dash" Width="8" Height="2" Background="{DynamicResource Theme.Accent}" Visibility="Hidden" />
+                        </Border>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Dash" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.Accent}" />
                         </Trigger>
@@ -374,6 +384,9 @@
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.AccentLine}" />
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.AccentSoft}" />
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Theme.AccentLine}" />
@@ -401,10 +414,15 @@
                     <DockPanel Background="Transparent">
                         <Border x:Name="Box" DockPanel.Dock="Left" Width="14" Height="14" CornerRadius="3" BorderThickness="1"
                                 Margin="0,0,3,0" VerticalAlignment="Center"
-                                BorderBrush="Transparent" Background="{DynamicResource Theme.Control}" />
+                                BorderBrush="Transparent" Background="{DynamicResource Theme.Control}">
+                            <Border x:Name="Dash" Width="8" Height="2" Background="{DynamicResource Theme.Accent}" Visibility="Hidden" />
+                        </Border>
                         <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </DockPanel>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Dash" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource Theme.Accent}" />
                         </Trigger>
@@ -630,6 +648,8 @@
                                           Content="{TemplateBinding SelectionBoxItem}"
                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                           ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
+                        <TextBlock x:Name="Mixed" Text="Mixed" Margin="9,3,26,3" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Foreground="{DynamicResource Theme.Muted}" Visibility="Collapsed" />
                         <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
                                IsOpen="{TemplateBinding IsDropDownOpen}">
                             <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
@@ -643,6 +663,9 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="common:MixedValue.IsShown" Value="True">
+                            <Setter TargetName="Mixed" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
                         </Trigger>

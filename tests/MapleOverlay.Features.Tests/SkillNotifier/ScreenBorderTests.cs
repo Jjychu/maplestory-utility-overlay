@@ -55,25 +55,16 @@ public class ScreenBorderTests
     }
 
     [Fact]
-    public void The_motion_speed_starts_at_100_percent_stays_in_range_and_new_skills_and_resets_follow_the_defaults()
+    public void The_motion_speed_starts_at_100_percent_and_stays_in_range()
     {
         var settings = _module.Settings;
-        Assert.Equal(100, settings.ScreenGlowMotionSpeed);
-        Assert.Equal(100, settings.AddSkill("A")!.BorderMotionSpeed);
-
-        settings.ScreenGlowMotionSpeed = 200;
-        var skill = settings.AddSkill("B")!;
-        Assert.Equal(200, skill.BorderMotionSpeed);
+        var skill = settings.AddSkill("A")!;
+        Assert.Equal(100, skill.BorderMotionSpeed);
 
         skill.BorderMotionSpeed = 5000;
         Assert.Equal(WatchedSkill.MaxBorderMotionSpeed, skill.BorderMotionSpeed);
         skill.BorderMotionSpeed = 1;
         Assert.Equal(WatchedSkill.MinBorderMotionSpeed, skill.BorderMotionSpeed);
-        settings.ResetScreenGlow(skill);
-        Assert.Equal(200, skill.BorderMotionSpeed);
-
-        settings.ScreenGlowMotionSpeed = 0;
-        Assert.Equal(WatchedSkill.MinBorderMotionSpeed, settings.ScreenGlowMotionSpeed);
     }
 
     [Fact]
@@ -134,17 +125,6 @@ public class ScreenBorderTests
     }
 
     [Fact]
-    public void Older_shared_defaults_with_until_used_carry_their_at_most_over_as_the_max_duration()
-    {
-        var shared = System.Text.Json.JsonSerializer.Deserialize<SkillNotifierSharedSettings>(
-            "{\"ScreenGlowUntilUsed\":true,\"ScreenGlowUntilUsedSeconds\":15,\"ScreenGlowMilliseconds\":1000}")!;
-        Assert.Equal(15000, shared.ScreenGlowMilliseconds);
-        var kept = System.Text.Json.JsonSerializer.Deserialize<SkillNotifierSharedSettings>(
-            "{\"ScreenGlowUntilUsed\":false,\"ScreenGlowUntilUsedSeconds\":15,\"ScreenGlowMilliseconds\":1000}")!;
-        Assert.Equal(1000, kept.ScreenGlowMilliseconds);
-    }
-
-    [Fact]
     public void The_screen_glow_holds_for_its_max_duration_and_ends_when_the_skill_is_used()
     {
         var skill = _module.Settings.AddSkill("A")!;
@@ -174,17 +154,6 @@ public class ScreenBorderTests
 
         Assert.Equal(1, _alerts.CancelledBorders);
         Assert.True(Assert.Single(_alerts.BorderLooks).Hold);
-    }
-
-    [Fact]
-    public void Other_screen_glow_settings_are_given_to_new_skills_and_saved()
-    {
-        _module.Settings.ScreenGlowPattern = ScreenGlowPattern.Vignette;
-        _module.Settings.ScreenGlowMotion = ScreenGlowMotion.Heartbeat;
-
-        var skill = _module.Settings.AddSkill("A")!;
-
-        Assert.Equal((ScreenGlowPattern.Vignette, ScreenGlowMotion.Heartbeat), (skill.BorderPattern, skill.BorderMotion));
     }
 
     [Fact]
@@ -288,23 +257,6 @@ public class ScreenBorderTests
         var saved = _section.Get<SkillNotifierSettings>();
 
         Assert.Equal((45, BurstLength.WhileShown), (saved.Burst.Seconds, saved.MiniBurst.Lasts));
-    }
-
-    [Fact]
-    public void A_new_skill_starts_with_the_screen_glow_defaults_and_they_are_saved()
-    {
-        var settings = _module.Settings;
-        settings.ScreenGlowColor = "#00FF00";
-        settings.ScreenGlowOnSkipOnly = false;
-        settings.ScreenGlowIntensity = 0.4;
-        settings.ScreenGlowMilliseconds = 2000;
-
-        var skill = settings.AddSkill("A")!;
-
-        Assert.Equal(("#00FF00", false, 0.4, 2000), (skill.BorderColor, skill.BorderOnSkipOnly, skill.BorderIntensity, skill.BorderMilliseconds));
-        var saved = _section.Get<SkillNotifierSettings>();
-        Assert.Equal(("#00FF00", false, 0.4, 2000),
-            (saved.ScreenGlowColor, saved.ScreenGlowOnSkipOnly, saved.ScreenGlowIntensity, saved.ScreenGlowMilliseconds));
     }
 
     [Fact]

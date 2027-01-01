@@ -7,28 +7,6 @@ using MapleOverlay.Core.Settings;
 
 namespace MapleOverlay.App.Alerts;
 
-/// <summary>The glow card's choices at one moment (the banner has its own page); other alert settings are left alone.</summary>
-internal sealed class AlertSnapshot(ISettingsSection settings) : IDefaultsSnapshot
-{
-    private readonly Values _then = Read(settings.Get<AlertSettings>());
-
-    public bool Changed => Read(settings.Get<AlertSettings>()) != _then;
-
-    public void Restore()
-    {
-        var now = settings.Get<AlertSettings>();
-        (now.GlowStyle, now.FlashMilliseconds, now.FlashIntensity, now.GlowStopFadeMilliseconds, now.GlowSpeedPercent) =
-            (_then.Style, _then.Length, _then.Strength, _then.Fade, _then.Speed);
-        settings.Set(now);
-    }
-
-    private static Values Read(AlertSettings s) => new(
-        s.GlowStyle, s.FlashMilliseconds, s.FlashIntensity, s.GlowStopFadeMilliseconds, s.GlowSpeedPercent);
-
-    private sealed record Values(
-        GlowStyle Style, int Length, double Strength, int Fade, int Speed);
-}
-
 /// <summary>The App's <see cref="IAlertServices"/>, shared by every module.</summary>
 internal sealed class AlertServices(IBannerService banner, IFlashService flash, ISoundService sound) : IAlertServices
 {
@@ -64,8 +42,6 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
     private ScreenEffectPresets? _screenEffectPresets;
 
     private Func<BannerKind, object>? _bannerCard;
-    private Func<IGlowDefaultsChoice?, Action<GlowSetting>?, object>? _glowCard;
-    private Func<IDefaultsSnapshot>? _snapshot;
 
     /// <summary>Starts edit layout (the banner card's "Edit"); set by the App.</summary>
     public Action? EditLayoutRequested { get; set; }
@@ -89,11 +65,6 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
 
     /// <summary>Banners were combined or separated: the open page's cards show it.</summary>
     public void RefreshCombined() => _shownCards.OfType<CombinedBannersCard>().FirstOrDefault()?.ShowGroups();
-
-    public object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) =>
-        _glowCard?.Invoke(skillDefaults, applyToAll);
-
-    public IDefaultsSnapshot? SnapshotDefaults() => _snapshot?.Invoke();
 
     public object? CreateSoundOptions(ISoundChoice choice, string name) => new SoundOptionsView(choice, Sound, name);
 
@@ -245,17 +216,7 @@ internal sealed class AlertServices(IBannerService banner, IFlashService flash, 
             kind switch { BannerKind.Summon => services.SummonBanner, BannerKind.Burst => services.BurstBanner, BannerKind.BossBind => services.BossBindBanner, BannerKind.Fight => services.FightBanner, _ => services.Banner },
             () => services.EditLayoutRequested?.Invoke(),
             kind);
-        services._glowCard = (skillDefaults, applyToAll) => new GlowSettingsCard(
-            settings, services.Flash, () => TestGlowTarget(Area()), skillDefaults, applyToAll);
-        services._snapshot = () => new AlertSnapshot(settings);
         return services;
-    }
-
-    /// <summary>Where the "Test glow" button glows: an icon-sized box (48 px) in the middle of the area, in client-area pixels.</summary>
-    internal static ClientRect TestGlowTarget(PixelRect area)
-    {
-        const int size = 48;
-        return new ClientRect(Math.Max(0, (area.Width - size) / 2), Math.Max(0, (area.Height - size) / 2), size, size);
     }
 
     private static PixelRect PrimaryMonitor()

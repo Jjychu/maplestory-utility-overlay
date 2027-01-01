@@ -1,9 +1,10 @@
 using MapleOverlay.Core;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.SkillNotifier;
 
 namespace MapleOverlay.Features.Tests.SkillNotifier;
 
-/// <summary>A skill the player adds starts with all four alerts off; everything else still follows the defaults.</summary>
+/// <summary>A skill the player adds starts with all four alerts off; everything else starts at the built-in values.</summary>
 public class NewSkillAlertsOffTests
 {
     private static void AssertAllOff(WatchedSkill skill)
@@ -16,16 +17,18 @@ public class NewSkillAlertsOffTests
     }
 
     [Fact]
-    public void A_new_skill_starts_with_banner_sound_glow_and_screen_glow_off_but_takes_the_other_defaults()
+    public void A_new_skill_starts_with_every_alert_off_and_the_built_in_values_whatever_defaults_were_saved_before()
     {
-        var settings = new SkillNotifierSettings { GlowColor = "#FF0000", ScreenGlowColor = "#00FF00", ScreenGlowMilliseconds = 2500 };
+        var settings = System.Text.Json.JsonSerializer.Deserialize<SkillNotifierSettings>(
+            """{"GlowColor":"#FF0000","GlowOnSkipOnly":true,"ScreenGlowColor":"#00FF00","ScreenGlowMilliseconds":2500,"ScreenGlowInBurst":true}""")!;
 
         var skill = settings.AddSkill(null, startOff: true)!;
 
         AssertAllOff(skill);
-        Assert.Equal("#FF0000", skill.GlowColor);
-        Assert.Equal("#00FF00", skill.BorderColor);
-        Assert.Equal(2500, skill.BorderMilliseconds);
+        var plain = new WatchedSkill();
+        Assert.Equal((plain.GlowColor, plain.GlowOnSkipOnly), (skill.GlowColor, skill.GlowOnSkipOnly));
+        Assert.Equal((plain.BorderColor, plain.BorderMilliseconds, false), (skill.BorderColor, skill.BorderMilliseconds, skill.BorderInBurst));
+        Assert.Equal(GlowStyle.SoftGlow, skill.GlowStyle);
     }
 
     [Fact]

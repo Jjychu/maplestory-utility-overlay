@@ -19,9 +19,9 @@ Change settings on many skills in one go, with fewer places to look.
 
 - "+ Alt Skill" goes. "+ Add Skill" adds to the side that is open: on "Alt Skills" it opens the picker for alternative looks. Greyed out, with the reason in its tooltip, when no skill can take one.
 
-### 3. Several skills at once, and no Defaults
+### 3. Several skills at once, and no Defaults *(built)*
 
-- One "Select" button on the grid's card. While selecting, the row shows "4 selected", "All" (the open side) and "Done" in place of "Burst Setup" and "+ Add Skill". Ctrl+click starts it too; Ctrl+A is All, Esc is Done. Skills and alt skills can be selected together.
+- One "Select" button on the grid's card. While selecting, the row shows "4 selected", "All" (the open side), "Cancel" (discards the changes) and "Done" in place of "Burst Setup" and "+ Add Skill". Ctrl+click starts it too; Ctrl+A is All, Esc is Done. Skills and alt skills can be selected together.
 - The editor reads "4 Skills Selected" with the same three tabs. A change writes only that setting to each. What differs reads "Mixed"; a click on a mixed box turns it on for all. Rename, "Change Slot" and Test are hidden.
 - Right-click on a skill: "Make Selected Match This" (every setting and the on/off switch), "Match Alerts Only", "Match Glow Only", "Match Screen Effect Only". Name, slot, icon and being an alt look are never copied.
 - Undo and Delete (asks first) act on the whole selection.

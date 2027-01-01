@@ -40,17 +40,6 @@ public interface IAlertServices
     object? CreateBannerSettingsView() => null;
 
     /// <summary>
-    /// The App's glow options as a card to put on a settings page; null without one.
-    /// <paramref name="skillDefaults"/> adds the caller's own defaults (colour, when to glow, how to stop) among them.
-    /// <paramref name="applyToAll"/> gives each setting an "Apply to all" button, which passes the setting on so the
-    /// caller can copy it to everything that keeps its own.
-    /// </summary>
-    object? CreateGlowSettingsView(IGlowDefaultsChoice? skillDefaults = null, Action<GlowSetting>? applyToAll = null) => null;
-
-    /// <summary>The glow options as they are now, to go back to later; null where there are none.</summary>
-    IDefaultsSnapshot? SnapshotDefaults() => null;
-
-    /// <summary>
     /// The one-line sound controls for <paramref name="choice"/> (a WPF element) to put on a settings page: its
     /// <paramref name="name"/>, file, volume and play button; null where there are none.
     /// </summary>
@@ -76,42 +65,16 @@ public interface IAlertServices
     /// </summary>
     object? CreateGlowPreview(IGlowPreviewChoice choice) => null;
 
-    /// <summary>The glow settings for all skills as they are now: where a skill's own settings start from.</summary>
+    /// <summary>The saved glow settings that used to be for every skill (no page changes them now): for what has none of its own.</summary>
     GlowTuning GlowDefaults => GlowTuning.From(new AlertSettings());
 
-    /// <summary>The glow style chosen for all skills.</summary>
+    /// <summary>The style that goes with <see cref="GlowDefaults"/>.</summary>
     GlowStyle DefaultGlowStyle => GlowStyle.SoftGlow;
 
     /// <summary>Opens the window that picks which effects the dropdowns offer.</summary>
     void ManageEffects()
     {
     }
-}
-
-/// <summary>One of the glow settings for all skills.</summary>
-public enum GlowSetting
-{
-    Style,
-    Length,
-    Strength,
-    FadeWhenUsed,
-    Color,
-    GlowWhen,
-}
-
-/// <summary>The banner and glow options at one moment.</summary>
-public interface IDefaultsSnapshot
-{
-    /// <summary>Whether they differ now.</summary>
-    bool Changed { get; }
-
-    void Restore();
-}
-
-/// <summary>What a new skill's glow starts with, besides the options kept for all alerts.</summary>
-public interface IGlowDefaultsChoice : IGlowColorChoice, IRecentColors
-{
-    bool GlowOnSkipOnly { get; set; }
 }
 
 /// <summary>How long, how strong and how fast to stop: one caller's own choice for its glow.</summary>
