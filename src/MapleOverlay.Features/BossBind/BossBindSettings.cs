@@ -238,6 +238,19 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.MotionSpeed = value;
     }
 
+    public int Cycles
+    {
+        get => _look.Cycles;
+        set => _look.Cycles = value;
+    }
+
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowAfter>))]
+    public ScreenGlowAfter After
+    {
+        get => _look.After;
+        set => _look.After = value;
+    }
+
     public int RampMilliseconds
     {
         get => _look.RampMilliseconds;

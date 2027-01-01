@@ -188,6 +188,23 @@ public class ScreenBorderTests
     }
 
     [Fact]
+    public void How_often_the_motion_plays_is_given_to_new_skills_saved_and_shown()
+    {
+        (_module.Settings.ScreenGlowMotion, _module.Settings.ScreenGlowCycles, _module.Settings.ScreenGlowAfter) = (ScreenGlowMotion.Heartbeat, 2, ScreenGlowAfter.RampDown);
+
+        var skill = _module.Settings.AddSkill("A")!;
+        Assert.Equal((2, ScreenGlowAfter.RampDown), (skill.BorderCycles, skill.BorderAfter));
+        var back = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(System.Text.Json.JsonSerializer.Serialize(skill))!;
+        Assert.Equal((2, ScreenGlowAfter.RampDown), (back.BorderCycles, back.BorderAfter));
+        Assert.Equal(0, System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>("{}")!.BorderCycles);
+
+        (skill.BorderGlow, skill.BorderRampMilliseconds) = (true, 2000);
+        Publish(new SkillReady(skill.Id, _clock.Now, Skipped: true));
+        var look = Assert.Single(_alerts.BorderLooks);
+        Assert.Equal((2, ScreenGlowAfter.RampDown, 2000), (look.Cycles, look.After, look.RampMilliseconds));
+    }
+
+    [Fact]
     public void It_is_off_until_switched_on()
     {
         var skill = _module.Settings.AddSkill("A")!;

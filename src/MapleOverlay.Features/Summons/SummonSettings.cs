@@ -101,6 +101,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
     private double _borderIntensity = 0.7;
     private int _borderMilliseconds = 5000;
     private int _borderMotionSpeed = ScreenGlowLimits.DefaultMotionSpeed;
+    private int _borderCycles;
+    private ScreenGlowAfter _borderAfter;
     private int _borderRampMilliseconds = ScreenGlowLimits.DefaultRampMilliseconds;
     private int _borderBarPercent = ScreenGlowLimits.DefaultBarPercent;
     private bool _borderRepeat;
@@ -368,6 +370,21 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         set => Set(ref _borderMotionSpeed, Math.Clamp(value, ScreenGlowLimits.MinMotionSpeed, ScreenGlowLimits.MaxMotionSpeed));
     }
 
+    /// <summary>For the motions that play in cycles (<see cref="ScreenGlowMotions.HasCycles"/>): how many times, or 0 to keep repeating.</summary>
+    public int BorderCycles
+    {
+        get => _borderCycles;
+        set => Set(ref _borderCycles, Math.Clamp(value, 0, ScreenGlowLimits.MaxCycles));
+    }
+
+    /// <summary>What comes after the last of those cycles.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowAfter>))]
+    public ScreenGlowAfter BorderAfter
+    {
+        get => _borderAfter;
+        set => Set(ref _borderAfter, Enum.IsDefined(value) ? value : ScreenGlowAfter.Steady);
+    }
+
     /// <summary>For the ramp up motion: how long it takes to reach full strength, in ms.</summary>
     public int BorderRampMilliseconds
     {
@@ -474,6 +491,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
                     nameof(BorderMilliseconds) => nameof(Milliseconds),
                     nameof(BorderFadeMilliseconds) => nameof(FadeMilliseconds),
                     nameof(BorderMotionSpeed) => nameof(MotionSpeed),
+                    nameof(BorderCycles) => nameof(Cycles),
+                    nameof(BorderAfter) => nameof(After),
                     nameof(BorderRampMilliseconds) => nameof(RampMilliseconds),
                     nameof(BorderBarPercent) => nameof(BarPercent),
                     nameof(BorderRepeat) => nameof(Repeat),
@@ -506,6 +525,9 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         public int FadeMilliseconds { get => _summon.BorderFadeMilliseconds; set => _summon.BorderFadeMilliseconds = value; }
 
         public int MotionSpeed { get => _summon.BorderMotionSpeed; set => _summon.BorderMotionSpeed = value; }
+
+        public int Cycles { get => _summon.BorderCycles; set => _summon.BorderCycles = value; }
+        public ScreenGlowAfter After { get => _summon.BorderAfter; set => _summon.BorderAfter = value; }
 
         public int RampMilliseconds { get => _summon.BorderRampMilliseconds; set => _summon.BorderRampMilliseconds = value; }
         public int BarPercent { get => _summon.BorderBarPercent; set => _summon.BorderBarPercent = value; }
@@ -841,6 +863,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         BorderIntensity = from.BorderIntensity;
         BorderMilliseconds = from.BorderMilliseconds;
         BorderMotionSpeed = from.BorderMotionSpeed;
+        BorderCycles = from.BorderCycles;
+        BorderAfter = from.BorderAfter;
         BorderRampMilliseconds = from.BorderRampMilliseconds;
         BorderBarPercent = from.BorderBarPercent;
         BorderRepeat = from.BorderRepeat;
@@ -899,6 +923,8 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         BorderIntensity = BorderIntensity,
         BorderMilliseconds = BorderMilliseconds,
         BorderMotionSpeed = BorderMotionSpeed,
+        BorderCycles = BorderCycles,
+        BorderAfter = BorderAfter,
         BorderRampMilliseconds = BorderRampMilliseconds,
         BorderBarPercent = BorderBarPercent,
         BorderRepeat = BorderRepeat,
