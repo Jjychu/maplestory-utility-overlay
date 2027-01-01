@@ -4,7 +4,7 @@ using MapleOverlay.TestSupport;
 
 namespace MapleOverlay.App.Tests;
 
-/// <summary>"+ Add skill" and "+ Alt skill" both add through the page's Add: the new skill has all four alerts off.</summary>
+/// <summary>"+ Add Skill" adds skills and alt skills through the page's Add: the new skill has all four alerts off.</summary>
 public class NewSkillAlertsOffViewTests
 {
     [Fact]

@@ -1980,7 +1980,7 @@ public sealed class SkillNotifierSettings : IGlowDefaultsChoice
         _skills.FirstOrDefault(s => s.Id == id) ?? ReadyChecks.FirstOrDefault(s => s.Id == id);
 
     /// <summary>
-    /// Adds a skill called <paramref name="name"/>. With <paramref name="startOff"/> (what "+ Add skill" and "+ Alt skill" use) its
+    /// Adds a skill called <paramref name="name"/>. With <paramref name="startOff"/> (what "+ Add Skill" uses on both sides) its
     /// banner, sound, glow and screen glow all start off, so the player turns on what they want; the other options (sounds,
     /// colours, style, lengths, times) come from the defaults either way. Returns null when the list is full.
     /// </summary>

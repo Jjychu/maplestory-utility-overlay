@@ -15,7 +15,7 @@ Change settings on many skills in one go, with fewer places to look.
 - The icon is asked for only when the start or the end uses it. The button needs only its slot, not its alerts on; a missing slot or icon is amber with its button beside it.
 - Older setups: one told by the button keeps its time. One told by a calibrated icon stays. One whose icon was never calibrated gets the new defaults.
 
-### 2. One "+ Add Skill"
+### 2. One "+ Add Skill" *(built)*
 
 - "+ Alt Skill" goes. "+ Add Skill" adds to the side that is open: on "Alt Skills" it opens the picker for alternative looks. Greyed out, with the reason in its tooltip, when no skill can take one.
 

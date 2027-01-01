@@ -66,7 +66,7 @@ public partial class SkillNotifierSettingsView
             item.Click += (_, _) => MoreMenu.IsOpen = false;
         }
 
-        // The bar card's top line: Skills or Alt skills, the columns, then Burst setup and the two add buttons.
+        // The bar card's top line: Skills or Alt skills, the columns, then Burst setup and "+ Add Skill".
         BarCard.Padding = new Thickness(8);
         PresetRow.Children.Remove(BurstSetupButton);
         BurstSetupButton.Content = "Burst Setup";
@@ -79,7 +79,7 @@ public partial class SkillNotifierSettingsView
         var sets = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 0), Children = { _mainSet, _altSet } };
         DockPanel.SetDock(sets, Dock.Left);
         BarHeader.Children.Insert(BarHeader.Children.IndexOf(BarSummary), sets);
-        BarHeader.Children.Insert(BarHeader.Children.IndexOf(AddAltButton) + 1, BurstSetupButton);
+        BarHeader.Children.Insert(BarHeader.Children.IndexOf(AddButton) + 1, BurstSetupButton);
         GridBox.HorizontalAlignment = HorizontalAlignment.Center;
 
         // Under the grid: what waits for a boss fight, and "Ignore mini within".
