@@ -44,6 +44,8 @@ public partial class NumberBox : RangeBase
 
     public static readonly DependencyProperty HasSliderProperty = Register(nameof(HasSlider), false);
 
+    public static readonly DependencyProperty IsMixedProperty = Register(nameof(IsMixed), false);
+
     private static readonly ControlTemplate BoxTemplate = (ControlTemplate)XamlReader.Parse("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -189,12 +191,22 @@ public partial class NumberBox : RangeBase
         }
     }
 
+    /// <summary>
+    /// Stands for several values that differ: reads "Mixed" until one is set. Setting the value it happens to hold counts as
+    /// well, so it can be given to all of them.
+    /// </summary>
+    public bool IsMixed
+    {
+        get => (bool)GetValue(IsMixedProperty);
+        set => SetValue(IsMixedProperty, value);
+    }
+
     public bool IsOpen => _bar is not null;
 
     internal bool IsTyping => _bar?.Editor.Visibility == Visibility.Visible;
 
     /// <summary>The value as the box writes it.</summary>
-    public string Text => Format(Value);
+    public string Text => IsMixed ? MixedValue.Word : Format(Value);
 
     /// <summary>The bar, the number over it and the tag, while open.</summary>
     internal FrameworkElement? OpenBar => _bar?.Track;
@@ -242,7 +254,7 @@ public partial class NumberBox : RangeBase
         ArgumentNullException.ThrowIfNull(typed);
         if (OffAtZero && typed.Trim().Equals("off", StringComparison.OrdinalIgnoreCase))
         {
-            SetCurrentValue(ValueProperty, Snap(0));
+            Take(Snap(0));
             return;
         }
         var match = Number().Match(typed);
@@ -253,7 +265,20 @@ public partial class NumberBox : RangeBase
         var digits = match.Groups[1].Value.Replace(',', '.');
         if (double.TryParse(digits, NumberStyles.Float, CultureInfo.InvariantCulture, out var shown) && double.IsFinite(shown))
         {
-            SetCurrentValue(ValueProperty, Snap((shown - DisplayOffset) / DisplayScale));
+            Take(Snap((shown - DisplayOffset) / DisplayScale));
+        }
+    }
+
+    // A value the player set. Where it was mixed it is passed on also when it is the one the box already held.
+    private void Take(double value)
+    {
+        var same = IsMixed && value == Value;
+        IsMixed = false;
+        SetCurrentValue(ValueProperty, value);
+        if (same)
+        {
+            GetBindingExpression(ValueProperty)?.UpdateSource();
+            RaiseEvent(new RoutedPropertyChangedEventArgs<double>(value, value, ValueChangedEvent));
         }
     }
 
@@ -369,7 +394,7 @@ public partial class NumberBox : RangeBase
         _describe?.Invoke(value)
         ?? (OffAtZero && value == 0 ? "Off" : ((value * DisplayScale) + DisplayOffset).ToString(NumberFormat, CultureInfo.InvariantCulture) + Unit);
 
-    private void StepBy(double sign) => SetCurrentValue(ValueProperty, Snap(Value + (sign * SmallChange)));
+    private void StepBy(double sign) => Take(Snap(Value + (sign * SmallChange)));
 
     private void Press(UIElement on, Point at, bool clickSteps, bool clickTypes)
     {
@@ -409,6 +434,7 @@ public partial class NumberBox : RangeBase
         _dragging = true;
         _numberPressedAt = null; // a drag is not half of a double click
         _clickTypes = false;
+        IsMixed = false;
         SetCurrentValue(ValueProperty, Snap(_pressValue + (Direction * moved / _bar.Track.Width * (Maximum - Minimum))));
     }
 

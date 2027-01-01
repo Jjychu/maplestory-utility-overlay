@@ -14,6 +14,7 @@ public sealed class SettingRow : Border
 {
     private readonly DockPanel _line = new() { MinHeight = 24 };
     private readonly TextBlock _label = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly TextBlock _mixed = new() { Text = MixedValue.Word, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed };
     private FrameworkElement? _control;
 
     public SettingRow()
@@ -24,6 +25,9 @@ public sealed class SettingRow : Border
         DockPanel.SetDock(_label, Dock.Left);
         _label.Visibility = Visibility.Collapsed;
         _line.Children.Add(_label);
+        DockPanel.SetDock(_mixed, Dock.Left);
+        _mixed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        _line.Children.Add(_mixed);
         Child = _line;
     }
 
@@ -43,6 +47,13 @@ public sealed class SettingRow : Border
             _label.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
             Place();
         }
+    }
+
+    /// <summary>Says "Mixed" after the label, for a control that can't say it itself.</summary>
+    public bool IsMixed
+    {
+        get => _mixed.Visibility == Visibility.Visible;
+        set => _mixed.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public FrameworkElement? Control
@@ -150,6 +161,14 @@ public sealed class SliderBox : DockPanel
             Follow(Slider.TickFrequencyProperty, NumberBox.SmallChangeProperty);
             Follow(Slider.ValueProperty, NumberBox.ValueProperty, BindingMode.TwoWay);
             Follow(IsEnabledProperty, IsEnabledProperty);
+            // Moved by hand, a mixed value is no longer mixed.
+            _slider.ValueChanged += (_, _) =>
+            {
+                if (value.IsMixed && (_slider.IsMouseCaptureWithin || _slider.IsKeyboardFocusWithin))
+                {
+                    value.IsMixed = false;
+                }
+            };
             System.Windows.Automation.AutomationProperties.SetName(_slider, value.Label + " slider");
         }
     }

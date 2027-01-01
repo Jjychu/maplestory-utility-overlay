@@ -180,13 +180,6 @@ public class GlowLayoutTests
     }
 
     [Fact]
-    public void The_test_glow_is_an_icon_sized_box_in_the_middle()
-    {
-        Assert.Equal(new MapleOverlay.Core.ClientRect(616, 336, 48, 48), AlertServices.TestGlowTarget(Area));
-        Assert.Equal(new MapleOverlay.Core.ClientRect(0, 0, 48, 48), AlertServices.TestGlowTarget(new PixelRect(0, 0, 20, 20)));
-    }
-
-    [Fact]
     public void The_glow_ring_hugs_the_cell_in_device_independent_units()
     {
         StaThread.Run(() =>
@@ -502,24 +495,6 @@ public class GlowStyleTests
         Assert.Equal(System.Windows.Media.Color.FromRgb(128, 191, 255),
             GlowVisuals.Lighten(System.Windows.Media.Color.FromRgb(0, 127, 255), 0.5));
     }
-
-    [Fact]
-    public void The_glow_card_saves_the_style_and_the_test_glow_uses_it()
-    {
-        StaThread.Run(() =>
-        {
-            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
-            var fake = new FakeAlertServices();
-            var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
-            Assert.Equal(GlowStyle.SoftGlow, view.GlowStyleBox.SelectedValue);
-
-            view.GlowStyleBox.SelectedValue = GlowStyle.Radiate;
-            Assert.Equal(GlowStyle.Radiate, settings.Get<AlertSettings>().GlowStyle);
-
-            view.Test.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(GlowStyle.Radiate, Assert.Single(fake.GlowStyles));
-        });
-    }
 }
 
 public class DefaultSoundTests
@@ -744,45 +719,6 @@ public class AlertWindowAndSettingsViewTests
         });
     }
 
-    [Fact]
-    public void Number_boxes_show_their_value_with_the_glow_length_in_seconds()
-    {
-        StaThread.Run(() =>
-        {
-            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
-            var fake = new FakeAlertServices();
-            var banner = new BannerSettingsCard(settings, fake, () => { });
-            var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
-            Assert.Equal(("1.5 s", "10 s", "70%", "200 ms"),
-                (banner.BannerSeconds.Text, view.FlashMilliseconds.Text, view.FlashIntensity.Text, view.GlowStopFade.Text));
-
-            view.FlashMilliseconds.Value = 2500;
-            view.GlowStopFade.Value = 0;
-
-            Assert.Equal(("2.5 s", "0 ms"), (view.FlashMilliseconds.Text, view.GlowStopFade.Text));
-            PumpUntilSlidersRest();
-            var saved = settings.Get<AlertSettings>();
-            Assert.Equal((2500, 0), (saved.FlashMilliseconds, saved.GlowStopFadeMilliseconds));
-        });
-    }
-
-    [Fact]
-    public void Glow_max_duration_slider_moves_in_tenths_of_a_second_and_keeps_a_saved_in_between_value()
-    {
-        StaThread.Run(() =>
-        {
-            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
-            settings.Set(new AlertSettings { FlashMilliseconds = 2250 });
-            var saves = settings.SaveCount;
-            var view = new GlowSettingsCard(settings, new FakeAlertServices(), () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
-            var slider = view.FlashMilliseconds;
-            Assert.Equal((100.0, 100.0), (slider.Minimum, slider.SmallChange));
-
-            PumpUntilSlidersRest();
-            Assert.Equal(("2.25 s", saves, 2250), (view.FlashMilliseconds.Text, settings.SaveCount, settings.Get<AlertSettings>().FlashMilliseconds));
-        });
-    }
-
     /// <summary>Lets the dispatcher run for a moment, so the sliders' delayed saves (250 ms after the last step) happen.</summary>
     private static void PumpUntilSlidersRest()
     {
@@ -798,26 +734,7 @@ public class AlertWindowAndSettingsViewTests
     }
 
     [Fact]
-    public void Undo_glow_goes_back_to_how_the_card_was_opened()
-    {
-        StaThread.Run(() =>
-        {
-            var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
-            var view = new GlowSettingsCard(settings, new FakeAlertServices(), () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
-            Assert.False(view.Undo.IsEnabled);
-
-            view.FlashMilliseconds.Value = 2500;
-            PumpUntilSlidersRest(); // a slider saves once it has rested
-            Assert.True(view.Undo.IsEnabled);
-            view.Undo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-
-            Assert.Equal((new AlertSettings().FlashMilliseconds, "10 s"), (settings.Get<AlertSettings>().FlashMilliseconds, view.FlashMilliseconds.Text));
-            Assert.False(view.Undo.IsEnabled);
-        });
-    }
-
-    [Fact]
-    public void Each_card_resets_only_its_own_settings()
+    public void The_banner_card_resets_only_its_own_settings()
     {
         StaThread.Run(() =>
         {
@@ -837,19 +754,11 @@ public class AlertWindowAndSettingsViewTests
             settings.Set(changed);
             var fake = new FakeAlertServices();
             var banner = new BannerSettingsCard(settings, fake, () => { });
-            var view = new GlowSettingsCard(settings, fake, () => new MapleOverlay.Core.ClientRect(0, 0, 32, 32));
             var click = new System.Windows.RoutedEventArgs(Button.ClickEvent);
 
-            view.Reset.RaiseEvent(click);
-            var saved = settings.Get<AlertSettings>();
-            Assert.Equal(
-                (defaults.FlashMilliseconds, defaults.FlashIntensity, defaults.GlowStyle, defaults.GlowStopFadeMilliseconds),
-                (saved.FlashMilliseconds, saved.FlashIntensity, saved.GlowStyle, saved.GlowStopFadeMilliseconds));
-            Assert.Equal(2.5, saved.BannerSeconds);
-            Assert.Equal("200 ms", view.GlowStopFade.Text);
-
             banner.Reset.RaiseEvent(click);
-            saved = settings.Get<AlertSettings>();
+            var saved = settings.Get<AlertSettings>();
+            Assert.Equal((1000, 0.9, GlowStyle.Orbit, 400), (saved.FlashMilliseconds, saved.FlashIntensity, saved.GlowStyle, saved.GlowStopFadeMilliseconds));
             Assert.Equal(
                 (defaults.BannerPlacement, defaults.BannerSeconds, defaults.BannerCombine, defaults.BannerRepeat),
                 (saved.BannerPlacement, saved.BannerSeconds, saved.BannerCombine, saved.BannerRepeat));
@@ -872,21 +781,6 @@ public class AlertWindowAndSettingsViewTests
 
         Assert.Equal(TimeSpan.FromMilliseconds(expected), FlashService.GlowCancelFade(settings));
         Assert.Equal(TimeSpan.FromMilliseconds(150), FlashService.CancelFade); // banners are not affected
-    }
-
-    [Fact]
-    public void Test_glow_goes_around_the_given_box()
-    {
-        StaThread.Run(() =>
-        {
-            var fake = new FakeAlertServices();
-            var target = new MapleOverlay.Core.ClientRect(10, 20, 30, 30);
-            var view = new GlowSettingsCard(new InMemorySettingsSection(AlertSettings.SectionKey), fake, () => target);
-
-            view.Test.RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
-
-            Assert.Equal(target, Assert.Single(fake.Glows).Target);
-        });
     }
 }
 

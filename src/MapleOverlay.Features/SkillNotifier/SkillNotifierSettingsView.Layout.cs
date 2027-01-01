@@ -38,7 +38,7 @@ public partial class SkillNotifierSettingsView
         var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         EditLayoutButton.Margin = new Thickness(10, 0, 0, 0);
         UndoButton.Margin = new Thickness(6, 0, 0, 0);
-        MoreButton.ToolTip = "Presets, effects and defaults";
+        MoreButton.ToolTip = "Presets and effects";
         foreach (var tool in new FrameworkElement[] { presetLabel, presetBox, EditLayoutButton, UndoButton, MoreButton, MoreMenu })
         {
             tools.Children.Add(tool);
@@ -48,12 +48,11 @@ public partial class SkillNotifierSettingsView
         title.Margin = new Thickness(0, 0, 0, 6);
         PresetRow.Visibility = Visibility.Collapsed;
 
-        // "Manage effects", "Defaults" and "Realign bar" go into the menu.
+        // "Manage effects" and "Realign bar" go into the menu.
         var menu = (StackPanel)((Border)MoreMenu.Child).Child;
         menu.Children.Add(new Separator { Margin = new Thickness(4) });
-        PresetRow.Children.Remove(DefaultsButton);
         BarHeader.Children.Remove(RealignButton);
-        foreach (var item in new[] { ManageEffectsButton, DefaultsButton, RealignButton })
+        foreach (var item in new[] { ManageEffectsButton, RealignButton })
         {
             item.Margin = new Thickness(0);
             item.Padding = new Thickness(8, 4, 8, 4);
@@ -66,7 +65,7 @@ public partial class SkillNotifierSettingsView
             item.Click += (_, _) => MoreMenu.IsOpen = false;
         }
 
-        // The bar card's top line: Skills or Alt skills, the columns, then Burst setup and "+ Add Skill".
+        // The bar card's top line: Skills or Alt skills, the columns, then Select, Burst setup and "+ Add Skill".
         BarCard.Padding = new Thickness(8);
         PresetRow.Children.Remove(BurstSetupButton);
         BurstSetupButton.Content = "Burst Setup";
@@ -80,6 +79,7 @@ public partial class SkillNotifierSettingsView
         DockPanel.SetDock(sets, Dock.Left);
         BarHeader.Children.Insert(BarHeader.Children.IndexOf(BarSummary), sets);
         BarHeader.Children.Insert(BarHeader.Children.IndexOf(AddButton) + 1, BurstSetupButton);
+        AddSelectButtons();
         GridBox.HorizontalAlignment = HorizontalAlignment.Center;
 
         // Under the grid: what waits for a boss fight, and "Ignore mini within".

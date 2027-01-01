@@ -21,9 +21,10 @@ public static class TabSwitch
             return;
         }
         void Show(object? sender, RoutedEventArgs args) =>
-            tab.SetResourceReference(Control.ForegroundProperty, box.IsChecked == true ? "Theme.Text" : "Theme.Muted");
+            tab.SetResourceReference(Control.ForegroundProperty, box.IsChecked == false ? "Theme.Muted" : "Theme.Text");
         box.AddHandler(ToggleButton.CheckedEvent, (RoutedEventHandler)Show);
         box.AddHandler(ToggleButton.UncheckedEvent, (RoutedEventHandler)Show);
+        box.AddHandler(ToggleButton.IndeterminateEvent, (RoutedEventHandler)Show);
         Show(box, new RoutedEventArgs());
     }
 }

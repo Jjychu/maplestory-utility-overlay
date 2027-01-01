@@ -1428,29 +1428,6 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
             var all = new SkillNotifierSettings
             {
                 RecentColors = shared.RecentColors,
-                GlowColor = shared.GlowColor,
-                GlowOnSkipOnly = shared.GlowOnSkipOnly,
-                ScreenGlowColor = shared.ScreenGlowColor,
-                ScreenGlowOnSkipOnly = shared.ScreenGlowOnSkipOnly,
-                ScreenGlowIntensity = shared.ScreenGlowIntensity,
-                ScreenGlowMilliseconds = shared.ScreenGlowMilliseconds,
-                ScreenGlowPattern = shared.ScreenGlowPattern,
-                ScreenGlowMotion = shared.ScreenGlowMotion,
-                ScreenGlowMotionSpeed = shared.ScreenGlowMotionSpeed,
-                ScreenGlowCycles = shared.ScreenGlowCycles,
-                ScreenGlowAfter = shared.ScreenGlowAfter,
-                ScreenGlowRampMilliseconds = shared.ScreenGlowRampMilliseconds,
-                ScreenGlowBarPercent = shared.ScreenGlowBarPercent,
-                ScreenGlowRepeat = shared.ScreenGlowRepeat,
-                ScreenGlowCorners = shared.ScreenGlowCorners,
-                ScreenGlowSizePercent = shared.ScreenGlowSizePercent,
-                ScreenGlowSides = shared.ScreenGlowSides,
-                ScreenGlowSecond = shared.ScreenGlowSecond ?? new(),
-                ScreenGlowFadeInMilliseconds = shared.ScreenGlowFadeInMilliseconds,
-                ScreenGlowPatternSpeed = shared.ScreenGlowPatternSpeed,
-                ScreenGlowFadeMilliseconds = shared.ScreenGlowFadeMilliseconds,
-                ScreenGlowInBurst = shared.ScreenGlowInBurst,
-                ScreenGlowInMiniBurst = shared.ScreenGlowInMiniBurst,
             };
             var own = character.Settings.Get<SkillNotifierCharacterSettings>();
             all.Presets = own.Presets;
@@ -1486,29 +1463,6 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
         {
             NextSkillNumber = Settings.NextSkillNumber,
             RecentColors = Settings.RecentColors,
-            GlowColor = Settings.GlowColor,
-            GlowOnSkipOnly = Settings.GlowOnSkipOnly,
-            ScreenGlowColor = Settings.ScreenGlowColor,
-            ScreenGlowOnSkipOnly = Settings.ScreenGlowOnSkipOnly,
-            ScreenGlowIntensity = Settings.ScreenGlowIntensity,
-            ScreenGlowMilliseconds = Settings.ScreenGlowMilliseconds,
-            ScreenGlowPattern = Settings.ScreenGlowPattern,
-            ScreenGlowMotion = Settings.ScreenGlowMotion,
-            ScreenGlowMotionSpeed = Settings.ScreenGlowMotionSpeed,
-            ScreenGlowCycles = Settings.ScreenGlowCycles,
-            ScreenGlowAfter = Settings.ScreenGlowAfter,
-            ScreenGlowRampMilliseconds = Settings.ScreenGlowRampMilliseconds,
-            ScreenGlowBarPercent = Settings.ScreenGlowBarPercent,
-            ScreenGlowRepeat = Settings.ScreenGlowRepeat,
-            ScreenGlowCorners = Settings.ScreenGlowCorners,
-            ScreenGlowSizePercent = Settings.ScreenGlowSizePercent,
-            ScreenGlowSides = Settings.ScreenGlowSides,
-            ScreenGlowSecond = Settings.ScreenGlowSecond,
-            ScreenGlowFadeInMilliseconds = Settings.ScreenGlowFadeInMilliseconds,
-            ScreenGlowPatternSpeed = Settings.ScreenGlowPatternSpeed,
-            ScreenGlowFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds,
-            ScreenGlowInBurst = Settings.ScreenGlowInBurst,
-            ScreenGlowInMiniBurst = Settings.ScreenGlowInMiniBurst,
         });
         character.Settings.Set(new SkillNotifierCharacterSettings
         {
@@ -1523,7 +1477,7 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
         });
     }
 
-    /// <summary>Gives a new skill (or one saved by an older version) the glow settings for all skills, as its own.</summary>
+    /// <summary>Gives a skill saved by an older version the glow settings all skills shared then, as its own.</summary>
     private void SeedGlowSettings()
     {
         if (_seeding || _loading || _context?.Alerts is not { } alerts)

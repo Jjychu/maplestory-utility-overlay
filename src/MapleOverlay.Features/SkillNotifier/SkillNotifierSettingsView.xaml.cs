@@ -33,7 +33,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private readonly ITemplateImages? _icons;
     private bool _fillingPresets;
     private bool _realigning;
-    private bool _showingDefaults;
     private bool _showingBurst;
     private WatchedSkill? _selected;
 
@@ -44,7 +43,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private SkillNotifierSettings _opened = new();
     private string _openedState = "";
     private int _openedLoad;
-    private IDefaultsSnapshot? _openedAlerts;
 
     // The same per skill, by the skill itself: presets copy ids, so an id alone doesn't say which skill.
     private readonly Dictionary<WatchedSkill, WatchedSkill> _openedSkills = [];
@@ -67,28 +65,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         RememberForUndo();
 
         BarHost.Content = _quickslots.CreateSetupView();
-        ShowDefaultsCards();
         ManageEffectsButton.Visibility = _alerts is null ? Visibility.Collapsed : Visibility.Visible;
-        // The App's cards don't say when they change: look again after anything is used in them.
-        foreach (var used in new[] { ButtonBase.ClickEvent, RangeBase.ValueChangedEvent, Selector.SelectionChangedEvent })
-        {
-            SharedSection.AddHandler(used, DefaultsUsed(used), handledEventsToo: true);
-        }
-        // Side by side when there's room, one under the other when the window is small.
-        DefaultsColumns.SizeChanged += (_, e) =>
-        {
-            if (!e.WidthChanged)
-            {
-                return;
-            }
-            var narrow = e.NewSize.Width < 700;
-            DefaultsGap.Width = new GridLength(narrow ? 0 : 8);
-            DefaultsRight.Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-            Grid.SetColumn(GlowColumn, narrow ? 0 : 2);
-            Grid.SetRow(GlowColumn, narrow ? 1 : 0);
-        };
-        DefaultsButton.Visibility = GlowHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
-
         // Subscribed only while shown: the module and the App outlive every copy of this page.
         // Each time the page is shown counts as opening it: "undo all" goes back to how things were then.
         Loaded += (_, _) =>
@@ -102,6 +79,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             Subscribe(false);
             CloseSkillPopup();
+            StopSelecting();
         };
         Refresh();
     }
@@ -115,7 +93,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (section == ISectionedSettingsView.QuickslotBarSection)
         {
-            (_realigning, _showingDefaults, _showingBurst) = (true, false, false);
+            (_realigning, _showingBurst) = (true, false);
             Refresh();
             BarSection.BringIntoView();
         }
@@ -124,6 +102,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     /// <summary>Shows <paramref name="skill"/>'s settings under the bar.</summary>
     public void Select(WatchedSkill? skill)
     {
+        StopSelecting();
         _selected = skill;
         if (skill is not null)
         {
@@ -138,6 +117,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private void OnAltViewClick(object sender, RoutedEventArgs e)
     {
         _showAlt = AltViewToggle.IsChecked == true;
+        if (_selecting)
+        {
+            Refresh(); // skills of both sides can be selected together
+            return;
+        }
         // Follow to the other set: an alternative look to its main skill and back, else the first one of that set.
         if (_selected is { IsReadyCheck: false } now && now.IsAlternative != _showAlt)
         {
@@ -176,6 +160,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     // A skill's slot, icon or switch may have changed: the grid shows them.
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (_editingSeveral || _group is { Writing: true })
+        {
+            return; // once, when all of them have it
+        }
         if (e.PropertyName is nameof(SkillNotifierSettings.Skills) or nameof(SkillNotifierSettings.BurstReady)
             or nameof(SkillNotifierSettings.MiniBurstReady))
         {
@@ -186,23 +174,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnManageEffectsClick(object sender, RoutedEventArgs e) => _alerts?.ManageEffects();
 
-    private void ShowDefaultsCards()
-    {
-        GlowHost.Content = _alerts?.CreateGlowSettingsView(Settings, ApplyToAll);
-        ScreenGlowHost.Content = new ScreenGlowDefaultsCard(Settings, _alerts, ApplyScreenGlowToAll);
-    }
-
-    private Delegate DefaultsUsed(RoutedEvent used)
-    {
-        void Look() => Dispatcher.BeginInvoke(ShowUndo);
-        return used == RangeBase.ValueChangedEvent ? new RoutedPropertyChangedEventHandler<double>((_, _) => Look())
-            : used == Selector.SelectionChangedEvent ? new SelectionChangedEventHandler((_, _) => Look())
-            : new RoutedEventHandler((_, _) => Look());
-    }
-
     private void RememberForUndo()
     {
-        _openedAlerts = _alerts?.SnapshotDefaults();
         _opened = new SkillNotifierSettings();
         _opened.CopyFrom(Settings);
         _openedState = State();
@@ -220,28 +193,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         Settings.Skills,
         Settings.Presets,
         Settings.ActivePreset,
-        Settings.GlowColor,
-        Settings.GlowOnSkipOnly,
-        Settings.ScreenGlowColor,
-        Settings.ScreenGlowOnSkipOnly,
-        Settings.ScreenGlowIntensity,
-        Settings.ScreenGlowMilliseconds,
-        Settings.ScreenGlowPattern,
-        Settings.ScreenGlowMotion,
-        Settings.ScreenGlowMotionSpeed,
-        Settings.ScreenGlowCycles,
-        Settings.ScreenGlowAfter,
-        Settings.ScreenGlowRampMilliseconds,
-        Settings.ScreenGlowBarPercent,
-        Settings.ScreenGlowRepeat,
-        Settings.ScreenGlowCorners,
-        Settings.ScreenGlowSizePercent,
-        Settings.ScreenGlowSides,
-        SecondGlow = Settings.ScreenGlowSecond.Signature(),
-        Settings.ScreenGlowFadeInMilliseconds,
-        Settings.ScreenGlowPatternSpeed,
-        Settings.ScreenGlowInBurst,
-        Settings.ScreenGlowInMiniBurst,
         Settings.Burst,
         Settings.MiniBurst,
         Settings.BurstReady,
@@ -260,31 +211,39 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             RememberForUndo();
         }
-        UndoButton.IsEnabled = State() != _openedState || _openedAlerts?.Changed == true;
+        UndoButton.IsEnabled = State() != _openedState;
         if (DetailHost.Content is DependencyObject detail
             && LogicalTreeHelper.FindLogicalNode(detail, "UndoSkillButton") is Button one)
         {
-            one.IsEnabled = _selected is not null && _openedSkills.TryGetValue(_selected, out var was)
-                && JsonSerializer.Serialize(was) != JsonSerializer.Serialize(_selected);
+            one.IsEnabled = Edited.Any(skill => _openedSkills.TryGetValue(skill, out var was)
+                && JsonSerializer.Serialize(was) != JsonSerializer.Serialize(skill));
         }
         if (DetailHost.Content is DependencyObject open && LogicalTreeHelper.FindLogicalNode(open, "UndoTabButton") is Button tab)
         {
-            tab.IsEnabled = _selected is not null && _tabBaselines.TryGetValue(_tab, out var first)
-                && first.TabSignature(_tab) != _selected.TabSignature(_tab);
+            tab.IsEnabled = Edited.Any(skill => _tabBaselines.TryGetValue((_tab, skill), out var first)
+                && first.TabSignature(_tab) != skill.TabSignature(_tab));
         }
     }
 
     /// <summary>
-    /// Puts the selected skill back as it was when the page was opened; one added since has nothing to go back to. It
-    /// keeps its slot if another skill has taken the old one meanwhile.
+    /// Puts the selected skill, or every one of several, back as it was when it was selected; one added since has nothing to
+    /// go back to. It keeps its slot if another skill has taken the old one meanwhile.
     /// </summary>
     public void UndoSelectedSkill()
     {
         ShowUndo(); // forgets another character's skills first
-        if (_selected is not { } skill || !_openedSkills.TryGetValue(skill, out var was))
+        EditEach(skill =>
         {
-            return;
-        }
+            if (_openedSkills.TryGetValue(skill, out var was))
+            {
+                PutBack(skill, was);
+            }
+        });
+        Refresh();
+    }
+
+    private void PutBack(WatchedSkill skill, WatchedSkill was)
+    {
         var from = was.Clone();
         if (Settings.Skills.Concat(Settings.ReadyChecks).Any(other =>
             other != skill && other.Slot is not null && other.Slot == from.Slot
@@ -293,7 +252,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             (from.Slot, from.Icon, from.AlternativeOf) = (skill.Slot, skill.Icon, skill.AlternativeOf);
         }
         skill.Restore(from);
-        Refresh();
     }
 
     private void OnUndoSkillClick(object sender, RoutedEventArgs e) => UndoSelectedSkill();
@@ -310,9 +268,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         var next = Settings.NextSkillNumber; // skill ids are never reused
         _opened.NextSkillNumber = Math.Max(next, _opened.NextSkillNumber);
         Settings.CopyFrom(_opened);
-        _openedAlerts?.Restore();
         RememberForUndo(); // the skills are new objects now
-        ShowDefaultsCards();
         _selected = selected is null ? null : Settings.Find(selected);
         DetailHost.Content = null;
         Refresh();
@@ -323,7 +279,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private void OnUndoClick(object sender, RoutedEventArgs e)
     {
         if (_actions.Confirm("Undo All Changes",
-            "Put every skill, preset and default back as they were when you opened the Skill Notifier window?", "Undo All Changes"))
+            "Put every skill and preset back as they were when you opened the Skill Notifier window?", "Undo All Changes"))
         {
             UndoChanges();
         }
@@ -333,11 +289,13 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void Refresh()
     {
+        DropGoneFromSelection();
         ShowAddButton();
         AltViewToggle.IsChecked = _showAlt;
         ShowSkillSet();
         BarSummary.Text = _quickslots.BarSummary ?? (_quickslots.IsSetUp ? $"{_quickslots.Columns} columns" : "Bar not set up");
         BarSummary.SetResourceReference(TextBlock.ForegroundProperty, _quickslots.IsSetUp ? "Theme.Muted" : "Theme.Warn");
+        ShowSelecting();
         FillPresets();
         if (_character is not null)
         {
@@ -346,12 +304,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
 
         var setup = BarHost.Content is not null && (_realigning || !_quickslots.IsSetUp);
-        var elsewhere = _showingDefaults || _showingBurst;
+        var elsewhere = _showingBurst;
         BarSection.Visibility = setup && !elsewhere ? Visibility.Visible : Visibility.Collapsed;
         BarDoneButton.Visibility = _quickslots.IsSetUp ? Visibility.Visible : Visibility.Collapsed;
         SkillsSection.Visibility = elsewhere ? Visibility.Collapsed : Visibility.Visible;
         BurstSection.Visibility = _showingBurst ? Visibility.Visible : Visibility.Collapsed;
-        SharedSection.Visibility = _showingDefaults ? Visibility.Visible : Visibility.Collapsed;
 
         if (_selected is null || !(Settings.Skills.Contains(_selected) || Settings.ReadyChecks.Contains(_selected)))
         {
@@ -375,7 +332,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "LookSwitchButton") is Button button)
         {
-            var other = _selected.IsReadyCheck ? null : Settings.SiblingOf(_selected);
+            var other = _selected.IsReadyCheck || _selecting ? null : Settings.SiblingOf(_selected);
             button.Visibility = other is null ? Visibility.Collapsed : Visibility.Visible;
             button.Content = _selected.IsAlternative ? "Main" : "Alt";
             button.Tag = other;
@@ -399,26 +356,36 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     // Built afresh only when the selection changes, so editing a skill doesn't rebuild the controls being used.
     private void ShowDetail()
     {
-        if ((DetailHost.Content as FrameworkElement)?.DataContext == _selected)
+        if (_selecting && _picked.Count == 0)
+        {
+            ShowGroup(null);
+            DetailHost.Content = SelectHint();
+            return;
+        }
+        if (_picked.Count > 1 ? _group?.Skills.SequenceEqual(Edited) == true
+            : (DetailHost.Content as FrameworkElement)?.DataContext == _selected)
         {
             return;
         }
+        ShowGroup(_picked.Count > 1 ? new SkillGroup(Edited) : null);
         if (_selected is null)
         {
             DetailHost.Content = null;
             DetailHost.MinHeight = 0;
             return;
         }
-        // "Undo this skill's changes" goes back to the skill as it is now, as of this click on it.
-        _openedSkills[_selected] = _selected.Clone();
-        _tabBaselines.Clear();
+        KeepForUndo();
         foreach (var key in _parts.Keys.ToList())
         {
             _parts[key] = "Ready"; // a new detail opens on the ready alert
         }
         var detail = (FrameworkElement)((DataTemplate)Resources["SkillDetail"]).LoadContent();
         RadioGroups.Scope(detail, ++_detailBuilt);
-        detail.DataContext = _selected;
+        if (_group is not null)
+        {
+            MakeForGroup(detail);
+        }
+        detail.DataContext = _group ?? (object)_selected;
         // The new page starts out short: without the old one's height a page scrolled down would jump up, then back.
         DetailHost.MinHeight = DetailHost.ActualHeight;
         DetailHost.Content = detail;
@@ -427,6 +394,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             tab.IsChecked = true;
         }
         ShowTab(detail);
+        MarkMixed();
         if (_selected.IsReadyCheck)
         {
             // Fixed entries: no rename or remove, and nothing to skip or to limit to a burst.
@@ -559,44 +527,45 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
             }
         }
-        // What "Undo <tab>" goes back to: this tab as it was the first time it was opened for this skill.
-        if (_selected is { } open && !_tabBaselines.ContainsKey(_tab))
+        // What "Undo <tab>" goes back to: this tab as it was the first time it was opened for the skill.
+        foreach (var skill in Edited)
         {
-            _tabBaselines[_tab] = open.Clone();
+            _tabBaselines.TryAdd((_tab, skill), skill.Clone());
         }
+        var those = _group is null ? "this skill's" : "these skills'";
         var (tabName, label) = _tab switch { "Alerts" => ("alerts", "Alerts"), "Glow" => ("glow", "Glow"), _ => ("screen effect", "Screen Effect") };
         if (LogicalTreeHelper.FindLogicalNode(detail, "ResetTabButton") is Button reset)
         {
-            reset.Content = $"Reset {label}";
-            reset.ToolTip = _tab switch
-            {
-                "Alerts" => "This skill's early warning times, countdown and sounds back to their starting values (the on/off boxes stay)",
-                "Glow" => "This skill's glow settings back to the glow defaults on the defaults page (the on/off box stays)",
-                _ => "This skill's screen effect settings back to the screen effect defaults on the defaults page (the on/off box stays)",
-            };
+            // Only the alerts have starting values to go back to.
+            reset.Visibility = _tab == "Alerts" ? Visibility.Visible : Visibility.Collapsed;
+            reset.Content = "Reset Alerts";
+            reset.ToolTip = $"Puts {those} early warning times, countdown and sounds back to their starting values (the on/off boxes stay)";
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "UndoTabButton") is Button undo)
         {
             undo.Content = $"Undo {label}";
-            undo.ToolTip = $"Puts this skill's {tabName} settings back as they were when you first opened the {tabName} tab for it";
+            undo.ToolTip = $"Puts {those} {tabName} settings back as they were when you first opened the {tabName} tab";
         }
         ShowUndo();
     }
 
-    // One baseline per alert tab of the selected skill, made the first time the tab is shown after the skill is clicked.
-    private readonly Dictionary<string, WatchedSkill> _tabBaselines = [];
+    // One baseline per alert tab and selected skill, made the first time the tab is shown after the skill is clicked.
+    private readonly Dictionary<(string Tab, WatchedSkill Skill), WatchedSkill> _tabBaselines = [];
 
     private void OnUndoTabClick(object sender, RoutedEventArgs e)
     {
-        if (_selected is { } skill && _tabBaselines.TryGetValue(_tab, out var was))
+        EditEach(skill =>
         {
-            skill.RestoreTab(_tab, was);
-            if (DetailHost.Content is DependencyObject detail)
+            if (_tabBaselines.TryGetValue((_tab, skill), out var was))
             {
-                ShowLeads(detail);
+                skill.RestoreTab(_tab, was);
             }
-            ShowUndo();
+        });
+        if (DetailHost.Content is DependencyObject detail)
+        {
+            ShowLeads(detail);
         }
+        ShowUndo();
     }
 
     // The number is taken when the box is left or Enter is pressed; one that is not a number goes back to what it was.
@@ -613,23 +582,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnResetTabClick(object sender, RoutedEventArgs e)
     {
-        if (_selected is not { } skill)
+        EditEach(skill =>
         {
-            return;
-        }
-        switch (_tab)
-        {
-            case "Alerts":
-                Settings.ResetBanner(skill);
-                Settings.ResetSound(skill);
-                break;
-            case "Glow":
-                ResetGlow(skill);
-                break;
-            default:
-                Settings.ResetScreenGlow(skill);
-                break;
-        }
+            Settings.ResetBanner(skill);
+            Settings.ResetSound(skill);
+        });
         if (DetailHost.Content is DependencyObject detail)
         {
             ShowLeads(detail);
@@ -749,8 +706,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         foreach (var skill in Settings.Skills.Where(s => s.Slot is not { } slot || slot.Column >= columns))
         {
             var button = new Button { Content = skill.Name, Tag = skill, Margin = new Thickness(0, 4, 6, 0) };
-            button.SetResourceReference(StyleProperty, skill == _selected ? "Primary" : typeof(Button));
-            button.Click += (_, _) => Select(skill);
+            button.SetResourceReference(StyleProperty, IsLit(skill) ? "Primary" : typeof(Button));
+            button.Click += (_, _) => OnSkillClick(skill);
+            button.MouseRightButtonUp += (_, _) => OpenMatchMenu(skill);
             OffBarList.Children.Add(button);
         }
         OffBarSection.Visibility = OffBarList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -846,7 +804,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     private Button Cell(QuickslotSlot slot, WatchedSkill? skill)
     {
         var look = skill is null || skill.IsReadyCheck ? null : Settings.AlternativeLookOf(skill);
-        var shown = skill is not null && (skill == _selected || (look is not null && look == _selected));
+        var shown = skill is not null && (IsLit(skill) || (look is not null && !_selecting && look == _selected));
         var button = new Button
         {
             Style = (Style)Resources["SlotCell"],
@@ -909,8 +867,21 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             button.Click += (_, _) =>
             {
                 CloseSkillPopup(); // the cell may be the popup's
-                Select(skill);
+                OnSkillClick(skill);
             };
+            if (!skill.IsReadyCheck)
+            {
+                button.MouseRightButtonUp += (_, _) =>
+                {
+                    CloseSkillPopup();
+                    OpenMatchMenu(skill);
+                };
+            }
+            else if (_selecting)
+            {
+                button.Opacity = 0.4;
+                button.ToolTip = $"{skill.Name} can't be selected together with skills";
+            }
         }
         else
         {
@@ -976,17 +947,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnMoreClick(object sender, RoutedEventArgs e) => OpenToggle.Toggle(MoreButton, MoreMenu);
 
-    private void OnDefaultsClick(object sender, RoutedEventArgs e)
-    {
-        if (_showingDefaults)
-        {
-            OnBackClick(sender, e); // a second click goes back
-            return;
-        }
-        (_showingDefaults, _showingBurst) = (true, false);
-        Refresh();
-    }
-
     private void OnBurstSetupClick(object sender, RoutedEventArgs e)
     {
         if (_showingBurst)
@@ -1004,13 +964,13 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 Margin = mini ? new Thickness(14, 0, 0, 0) : new Thickness(0, 0, 14, 0),
             });
         }
-        (_showingDefaults, _showingBurst) = (false, true);
+        _showingBurst = true;
         Refresh();
     }
 
     private void OnBackClick(object sender, RoutedEventArgs e)
     {
-        (_showingDefaults, _showingBurst) = (false, false);
+        _showingBurst = false;
         Refresh();
     }
 
@@ -1056,85 +1016,6 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         PresetBox.Visibility = Visibility.Visible;
         Settings.PresetName = PresetNameBox.Text;
         FillPresets();
-    }
-
-    /// <summary>Copies one of the glow settings at the top to every skill on the page.</summary>
-    public void ApplyToAll(GlowSetting setting)
-    {
-        var shared = _alerts?.GlowDefaults ?? GlowTuning.From(new AlertSettings());
-        var style = _alerts?.DefaultGlowStyle ?? GlowStyle.SoftGlow;
-        foreach (var skill in Settings.Skills.ToList())
-        {
-            switch (setting)
-            {
-                case GlowSetting.Style:
-                    (skill.GlowStyle, skill.GlowSpeedPercent) = (style, shared.SpeedPercent);
-                    break;
-                case GlowSetting.Length:
-                    skill.GlowMilliseconds = shared.Milliseconds;
-                    break;
-                case GlowSetting.Strength:
-                    skill.GlowIntensity = shared.Intensity;
-                    break;
-                case GlowSetting.FadeWhenUsed:
-                    skill.GlowStopFadeMilliseconds = shared.StopFadeMilliseconds;
-                    break;
-                case GlowSetting.Color:
-                    skill.GlowColor = Settings.GlowColor;
-                    break;
-                case GlowSetting.GlowWhen:
-                    skill.GlowOnSkipOnly = Settings.GlowOnSkipOnly;
-                    break;
-            }
-        }
-    }
-
-
-    /// <summary>Copies one of the screen glow defaults to every skill on the page.</summary>
-    internal void ApplyScreenGlowToAll(ScreenGlowSetting setting)
-    {
-        foreach (var skill in Settings.Skills.ToList())
-        {
-            switch (setting)
-            {
-                case ScreenGlowSetting.Color:
-                    skill.BorderColor = Settings.ScreenGlowColor;
-                    break;
-                case ScreenGlowSetting.Look:
-                    (skill.BorderPattern, skill.BorderMotion, skill.BorderMotionSpeed, skill.BorderRampMilliseconds, skill.BorderBarPercent, skill.BorderRepeat) = (Settings.ScreenGlowPattern, Settings.ScreenGlowMotion, Settings.ScreenGlowMotionSpeed, Settings.ScreenGlowRampMilliseconds, Settings.ScreenGlowBarPercent, Settings.ScreenGlowRepeat);
-                    skill.BorderSecond.CopyFrom(Settings.ScreenGlowSecond);
-                    skill.BorderCycles = Settings.ScreenGlowCycles;
-                    skill.BorderAfter = Settings.ScreenGlowAfter;
-                    skill.BorderPatternSpeed = Settings.ScreenGlowPatternSpeed;
-                    skill.BorderCorners = Settings.ScreenGlowCorners;
-                    (skill.BorderSizePercent, skill.BorderSides) = (Settings.ScreenGlowSizePercent, Settings.ScreenGlowSides);
-                    break;
-                case ScreenGlowSetting.When:
-                    skill.BorderOnSkipOnly = Settings.ScreenGlowOnSkipOnly;
-                    break;
-                case ScreenGlowSetting.Length:
-                    skill.BorderMilliseconds = Settings.ScreenGlowMilliseconds;
-                    break;
-                case ScreenGlowSetting.Strength:
-                    skill.BorderIntensity = Settings.ScreenGlowIntensity;
-                    break;
-                case ScreenGlowSetting.Fade:
-                    skill.BorderFadeInMilliseconds = Settings.ScreenGlowFadeInMilliseconds;
-                    skill.BorderFadeMilliseconds = Settings.ScreenGlowFadeMilliseconds;
-                    break;
-                case ScreenGlowSetting.During:
-                    (skill.BorderInBurst, skill.BorderInMiniBurst) = (Settings.ScreenGlowInBurst, Settings.ScreenGlowInMiniBurst);
-                    break;
-            }
-        }
-    }
-
-    private void OnBorderPatternClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is RadioButton { Tag: string name, DataContext: WatchedSkill skill } && Enum.TryParse<ScreenGlowPattern>(name, out var pattern))
-        {
-            skill.BorderPattern = pattern;
-        }
     }
 
     /// <summary>Adds to the side that is open: skills, or alternative looks of the skills that have none yet.</summary>
@@ -1335,7 +1216,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     {
         if (!_quickslots.IsSetUp)
         {
-            (_showingDefaults, _showingBurst) = (false, false); // the bar's setup takes the page
+            _showingBurst = false; // the bar's setup takes the page
             ShowBarSetup();
             return;
         }
@@ -1361,9 +1242,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnPreviewHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        if (sender is ContentControl { Content: null, DataContext: IGlowPreviewChoice look } host)
         {
-            host.Content = _alerts?.CreateGlowPreview(skill);
+            host.Content = _alerts?.CreateGlowPreview(look);
         }
     }
 
@@ -1404,6 +1285,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnRemoveClick(object sender, RoutedEventArgs e)
     {
+        if (_group is not null)
+        {
+            DeleteSelected();
+            return;
+        }
         if (sender is not FrameworkElement { Tag: WatchedSkill skill })
         {
             return;
@@ -1439,20 +1325,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    /// <summary>Copies the glow defaults again, colour included.</summary>
-    private void ResetGlow(WatchedSkill skill)
-    {
-        skill.UseGlowDefaults(
-            _alerts?.GlowDefaults ?? GlowTuning.From(new AlertSettings()),
-            _alerts?.DefaultGlowStyle ?? GlowStyle.SoftGlow);
-        (skill.GlowColor, skill.GlowOnSkipOnly) = (Settings.GlowColor, Settings.GlowOnSkipOnly);
-    }
-
     private void OnSoundHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        if (sender is ContentControl { Content: null, DataContext: ISoundChoice sound } host)
         {
-            host.Content = _alerts?.CreateSoundOptions(skill, "Ready");
+            host.Content = _alerts?.CreateSoundOptions(sound, "Ready");
         }
     }
 
@@ -1470,6 +1347,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             var on = box.IsChecked == true;
             (skill.ShowBanner, skill.PlaySound) = (on, on);
+        }
+        else if (_group is not null && sender is System.Windows.Controls.CheckBox { IsChecked: { } all })
+        {
+            _group.Edit(s => (s.ShowBanner, s.PlaySound) = (all, all));
         }
     }
 
@@ -1623,9 +1504,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnBorderGlowHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        if (sender is ContentControl { Content: null } host && (host.DataContext is SkillGroup group ? group.ScreenGlow : (host.DataContext as WatchedSkill)?.BorderGlowOptions) is { } look)
         {
-            host.Content = _alerts?.CreateScreenGlowOptions(skill.BorderGlowOptions, Settings, skill);
+            host.Content = _alerts?.CreateScreenGlowOptions(look, Settings, host.DataContext as WatchedSkill);
             // The page's own trigger rows go into the panel's timing column.
             if (host.Content is IExtraRows panel && DetailHost.Content is DependencyObject detail
                 && LogicalTreeHelper.FindLogicalNode(detail, "BorderExtras") is StackPanel extras)
@@ -1641,9 +1522,9 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnColorHostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ContentControl { Content: null, DataContext: WatchedSkill skill } host)
+        if (sender is ContentControl { Content: null, DataContext: IGlowColorChoice color } host)
         {
-            host.Content = _alerts?.CreateColorOptions(skill, Settings, icon: skill);
+            host.Content = _alerts?.CreateColorOptions(color, Settings, icon: color as IIconSource);
         }
     }
 }
@@ -1658,13 +1539,22 @@ internal sealed class EnumIsConverter : IValueConverter
         value is true && parameter is string name && targetType.IsEnum ? Enum.Parse(targetType, name) : Binding.DoNothing;
 }
 
-/// <summary>The other side of a two-way choice; with the parameter "Visibility", visible while the value is false.</summary>
+/// <summary>The other side of a two-way choice (neither is picked while it is mixed, null); with the parameter "Visibility", visible while the value is false.</summary>
 internal sealed class NotConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        parameter is "Visibility" ? (value is true ? Visibility.Collapsed : Visibility.Visible) : value is not true;
+        parameter is "Visibility" ? (value is false ? Visibility.Visible : Visibility.Collapsed) : value is false;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
+}
+
+/// <summary>Whether a switch is on for any of what is edited: also while it is mixed (null), so its options can still be set.</summary>
+internal sealed class OnForAnyConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        targetType == typeof(Visibility) ? (value is false ? Visibility.Collapsed : Visibility.Visible) : value is not false;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
 /// <summary>Is the bound enum value the one named by the parameter (for a radio button in a group).</summary>

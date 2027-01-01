@@ -10,6 +10,7 @@
         <common:AnyOnConverter x:Key="AnyOn" />
         <local:SkillIconConverter x:Key="Icon" />
         <local:NotConverter x:Key="Not" />
+        <local:OnForAnyConverter x:Key="OnForAny" />
         <local:EnumIsConverter x:Key="EnumIs" />
         <local:IsValueConverter x:Key="IsValue" />
         <BooleanToVisibilityConverter x:Key="Visible" />
@@ -50,17 +51,17 @@
                 <Grid>
                 <StackPanel>
                     <DockPanel x:Name="SkillHeader" Margin="0,0,0,4">
-                        <CheckBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding Enabled}"
+                        <common:OnOffBox DockPanel.Dock="Right" Style="{DynamicResource Switch}" IsChecked="{Binding Enabled}"
                                   VerticalAlignment="Center" Margin="10,0,0,0"
                                   ToolTip="Alerts for this skill on or off. Its settings are kept." />
-                        <Button DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center" Margin="6,0,0,0"
+                        <Button x:Name="TestButton" DockPanel.Dock="Right" Content="Test" Tag="{Binding}" Click="OnTestClick" VerticalAlignment="Center" Margin="6,0,0,0"
                                 ToolTip="Try the open tab's alert now (on Burst and Mini Burst, the open part of it). Shows nothing while that tab's switch is off." />
                         <!-- Only on a skill that has an alternative look: "Alt" on the main skill, "Main" on the alternative look. -->
                         <Button x:Name="LookSwitchButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,6,0" VerticalAlignment="Center"
                                 Click="OnLookSwitchClick" />
                         <!-- Burst and Mini burst: their picture can be your own; the quickslot grid keeps the slot's. "Use Slot Picture"
                              shows only once a picture was actually boxed, so calibration left without one keeps "Change Icon". -->
-                        <Button DockPanel.Dock="Right" Content="Change Icon" Tag="{Binding}" Click="OnChangeImageClick" Margin="0,0,6,0"
+                        <Button x:Name="ChangeImageButton" DockPanel.Dock="Right" Content="Change Icon" Tag="{Binding}" Click="OnChangeImageClick" Margin="0,0,6,0"
                                 VerticalAlignment="Center"
                                 ToolTip="Opens calibration: record the game, then box the picture to show here and in the banner instead of the slot's picture. The quickslot grid keeps the slot's picture.">
                             <Button.Style>
@@ -78,7 +79,7 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button DockPanel.Dock="Right" Content="Use Slot Picture" Tag="{Binding}" Click="OnUseSlotImageClick" Margin="0,0,6,0"
+                        <Button x:Name="SlotImageButton" DockPanel.Dock="Right" Content="Use Slot Picture" Tag="{Binding}" Click="OnUseSlotImageClick" Margin="0,0,6,0"
                                 VerticalAlignment="Center" ToolTip="Go back to the picture from the quickslot">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -114,7 +115,7 @@
                             <Button x:Name="RenameButton" Content="✎" Style="{DynamicResource Plain}" Margin="6,0,0,0" VerticalAlignment="Center"
                                     ToolTip="Rename" AutomationProperties.Name="Rename" Click="OnRenameClick" />
                             </WrapPanel>
-                            <WrapPanel>
+                            <WrapPanel x:Name="StatusRow">
                             <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,4,0">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -147,15 +148,15 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="AlertsSwitch" Style="{DynamicResource FillBox}" VerticalAlignment="Center" Margin="0,0,3,0"
+                                    <common:OnOffBox x:Name="AlertsSwitch" Style="{DynamicResource FillBox}" VerticalAlignment="Center" Margin="0,0,3,0"
                                               Click="OnAlertsSwitchClick" ToolTip="Banner and sound, both on or both off">
-                                        <CheckBox.IsChecked>
+                                        <common:OnOffBox.IsChecked>
                                             <MultiBinding Converter="{StaticResource AnyOn}" Mode="OneWay">
                                                 <Binding Path="ShowBanner" />
                                                 <Binding Path="PlaySound" />
                                             </MultiBinding>
-                                        </CheckBox.IsChecked>
-                                    </CheckBox>
+                                        </common:OnOffBox.IsChecked>
+                                    </common:OnOffBox>
                                     <RadioButton x:Name="AlertsTab" Grid.Column="1" GroupName="skill-alert" Tag="Alerts" Content="Alerts"
                                                  Style="{DynamicResource MainTab}" common:TabSwitch.Box="{Binding ElementName=AlertsSwitch}" Checked="OnAlertTabChecked" />
                                 </Grid>
@@ -164,7 +165,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="GlowSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding Glow}" VerticalAlignment="Center"
+                                    <common:OnOffBox x:Name="GlowSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding Glow}" VerticalAlignment="Center"
                                               Margin="0,0,3,0" ToolTip="Glow around this skill's quickslot when it is ready" />
                                     <RadioButton x:Name="GlowTab" Grid.Column="1" GroupName="skill-alert" Tag="Glow" Content="Glow"
                                                  Style="{DynamicResource MainTab}" common:TabSwitch.Box="{Binding ElementName=GlowSwitch}" Checked="OnAlertTabChecked" />
@@ -174,7 +175,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
+                                    <common:OnOffBox x:Name="BorderSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding BorderGlow}" VerticalAlignment="Center"
                                               Margin="0,0,3,0" ToolTip="Flash the edges of the whole game screen" />
                                     <RadioButton x:Name="BorderTab" Grid.Column="1" GroupName="skill-alert" Tag="Border" Content="Screen Effect"
                                                  Style="{DynamicResource MainTab}" common:TabSwitch.Box="{Binding ElementName=BorderSwitch}" Checked="OnAlertTabChecked" />
@@ -190,7 +191,7 @@
 <Grid>
 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
 <DockPanel x:Name="BannerHead" Grid.ColumnSpan="3" VerticalAlignment="Top">
-<CheckBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Show banner" ToolTip="Show a banner when this skill is ready" />
+<common:OnOffBox x:Name="BannerSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding ShowBanner}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Show banner" ToolTip="Show a banner when this skill is ready" />
 <Button x:Name="BannerDefaultsButton" DockPanel.Dock="Right" Content="Banner Defaults" Click="OnBannerDefaultsClick" ToolTip="Open the Banners page (under App): how banners look and behave" />
 <common:SettingHeading Text="Banner" BorderThickness="0" VerticalAlignment="Center" />
 </DockPanel>
@@ -200,12 +201,12 @@
 </StackPanel>
 </Grid>
 <StackPanel Orientation="Horizontal" Margin="0,12,0,4">
-<CheckBox x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Sound" ToolTip="Play a sound when this skill is ready" />
+<common:OnOffBox x:Name="SoundSwitch" Style="{DynamicResource FillBox}" IsChecked="{Binding PlaySound}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="Sound" ToolTip="Play a sound when this skill is ready" />
 <common:SettingHeading Text="Sound" BorderThickness="0" VerticalAlignment="Center" />
 </StackPanel>
 <StackPanel x:Name="SoundPanel">
-<StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound}" ToolTip="Plays at each early warning time on the line above"><ContentControl Focusable="False" Loaded="OnWarnHostLoaded" /></StackPanel>
-<ContentControl Focusable="False" Loaded="OnSoundHostLoaded" IsEnabled="{Binding PlaySound}" />
+<StackPanel x:Name="SoundLeadRow" Visibility="Collapsed" IsEnabled="{Binding PlaySound, Converter={StaticResource OnForAny}}" ToolTip="Plays at each early warning time on the line above"><ContentControl Focusable="False" Loaded="OnWarnHostLoaded" /></StackPanel>
+<ContentControl Focusable="False" Loaded="OnSoundHostLoaded" IsEnabled="{Binding PlaySound, Converter={StaticResource OnForAny}}" />
 <StackPanel x:Name="TickRow" Visibility="Collapsed"><ContentControl Focusable="False" Loaded="OnTickHostLoaded" /></StackPanel>
 </StackPanel>
 </StackPanel>
@@ -230,7 +231,7 @@
 </Grid>
 </StackPanel>
 <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" Visibility="{Binding Glow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
-<StackPanel x:Name="GlowReady"><StackPanel x:Name="GlowOptions" Visibility="{Binding Glow, Converter={StaticResource Visible}}">
+<StackPanel x:Name="GlowReady"><StackPanel x:Name="GlowOptions" Visibility="{Binding Glow, Converter={StaticResource OnForAny}}">
 <Grid>
 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
 <StackPanel><common:SettingHeading Text="Appearance" />
@@ -244,7 +245,7 @@
 <common:SettingRow Label="Fade" ToolTip="How long the glow takes to fade out when you use the skill"><common:SliderBox><common:NumberBox x:Name="SGlowStopFadeMilliseconds2" Minimum="0" Maximum="1000" SmallChange="10" Unit=" ms" Label="Fade" AutomationProperties.Name="Fade" Value="{Binding GlowStopFadeMilliseconds, Delay=250}" /></common:SliderBox></common:SettingRow>
 <common:SettingRow Label="When" x:Name="GlowWhenRow"><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Every Time" IsChecked="{Binding GlowOnSkipOnly, Converter={StaticResource Not}}" /><RadioButton Style="{DynamicResource Segment}" Content="Skips Only" IsChecked="{Binding GlowOnSkipOnly}" ToolTip="Glow only when the skill skips its cooldown. The banner and sound still play both times." /></StackPanel></common:SettingRow>
 <common:SettingRow Label="Early" x:Name="GlowAtReadyRow" Visibility="Collapsed" ToolTip="What the ready glow does if the early warning's glow is still showing when the skill is ready. Using the skill ends them either way."><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Skip" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Skip}" ToolTip="The early one goes on until the ready length is up or the skill is used, and the ready one is not shown" /><RadioButton Style="{DynamicResource Segment}" Content="Replace" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Replace}" ToolTip="The ready one replaces the early one" /><RadioButton Style="{DynamicResource Segment}" Content="Overlap" IsChecked="{Binding GlowWithEarly, Converter={StaticResource EnumIs}, ConverterParameter=Overlap}" ToolTip="The ready one shows over the early one: both are on screen" /></StackPanel></common:SettingRow>
-<common:SettingRow x:Name="GlowResetRow" Label="Can Reset Mid-Cooldown" Visibility="{Binding GlowOnSkipOnly, Converter={StaticResource Visible}}" ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it."><CheckBox Style="{DynamicResource FillBox}" IsChecked="{Binding ResetsMidCooldown}" AutomationProperties.Name="Can Reset Mid-Cooldown" /></common:SettingRow>
+<common:SettingRow x:Name="GlowResetRow" Label="Can Reset Mid-Cooldown" Visibility="{Binding GlowOnSkipOnly, Converter={StaticResource OnForAny}}" ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it."><common:OnOffBox Style="{DynamicResource FillBox}" IsChecked="{Binding ResetsMidCooldown}" AutomationProperties.Name="Can Reset Mid-Cooldown" /></common:SettingRow>
 </StackPanel>
 </Grid>
 
@@ -252,12 +253,12 @@
 </StackPanel>
 <StackPanel x:Name="BorderPanel">
 <TextBlock Text="Off. Click the box to turn it on." Style="{StaticResource Muted}" Visibility="{Binding BorderGlow, Converter={StaticResource Not}, ConverterParameter=Visibility}" />
-<StackPanel x:Name="BorderReady"><StackPanel x:Name="BorderOptions" Visibility="{Binding BorderGlow, Converter={StaticResource Visible}}">
+<StackPanel x:Name="BorderReady"><StackPanel x:Name="BorderOptions" Visibility="{Binding BorderGlow, Converter={StaticResource OnForAny}}">
 <ContentControl Focusable="False" Loaded="OnBorderGlowHostLoaded" />
 <StackPanel x:Name="BorderExtras">
 <common:SettingRow Label="When" x:Name="BorderWhenRow"><StackPanel Orientation="Horizontal"><RadioButton Style="{DynamicResource Segment}" Content="Every Time" IsChecked="{Binding BorderOnSkipOnly, Converter={StaticResource Not}}" /><RadioButton Style="{DynamicResource Segment}" Content="Skips Only" IsChecked="{Binding BorderOnSkipOnly}" /></StackPanel></common:SettingRow>
-<common:SettingRow x:Name="BorderResetRow" Label="Can Reset Mid-Cooldown" Visibility="{Binding BorderOnSkipOnly, Converter={StaticResource Visible}}" ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it."><CheckBox Style="{DynamicResource FillBox}" IsChecked="{Binding ResetsMidCooldown}" AutomationProperties.Name="Can Reset Mid-Cooldown" /></common:SettingRow>
-<common:SettingRow Label="Only During" x:Name="BorderDuringRow" ToolTip="Using the skill always ends it."><StackPanel Orientation="Horizontal"><CheckBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" /><CheckBox Style="{DynamicResource Chip}" Content="Mini Burst" IsChecked="{Binding BorderInMiniBurst}" Margin="6,0,0,0" /></StackPanel></common:SettingRow>
+<common:SettingRow x:Name="BorderResetRow" Label="Can Reset Mid-Cooldown" Visibility="{Binding BorderOnSkipOnly, Converter={StaticResource OnForAny}}" ToolTip="For skills whose cooldown can reset some time after you use them, not only right away. MapleOverlay reads the cooldown number on the slot to tell such a reset from the cooldown running out, which uses a little more CPU, so turn it on only for skills that need it."><common:OnOffBox Style="{DynamicResource FillBox}" IsChecked="{Binding ResetsMidCooldown}" AutomationProperties.Name="Can Reset Mid-Cooldown" /></common:SettingRow>
+<common:SettingRow Label="Only During" x:Name="BorderDuringRow" ToolTip="Using the skill always ends it."><StackPanel Orientation="Horizontal"><common:OnOffBox Style="{DynamicResource Chip}" Content="Burst" IsChecked="{Binding BorderInBurst}" /><common:OnOffBox Style="{DynamicResource Chip}" Content="Mini Burst" IsChecked="{Binding BorderInMiniBurst}" Margin="6,0,0,0" /></StackPanel></common:SettingRow>
 
 </StackPanel>
 </StackPanel></StackPanel>
@@ -284,7 +285,7 @@
                         <Grid DataContext="{Binding EarlyLook}"><ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" /></Grid>
                     </Grid>
                     <Grid Visibility="{Binding IsVisible, ElementName=GlowOptions, Converter={StaticResource Visible}}">
-                        <ContentControl Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" />
+                        <ContentControl x:Name="ReadyPreview" Width="120" Height="90" Focusable="False" Loaded="OnPreviewHostLoaded" />
                     </Grid>
                 </common:HeaderPreview>
                 </Grid>
@@ -296,7 +297,7 @@
         <DockPanel Margin="0,0,0,10">
             <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo All" VerticalAlignment="Center"
                     Click="OnUndoClick" ToolTipService.ShowOnDisabled="True"
-                    ToolTip="Every skill, preset and default back to how they were when you opened this Skill Notifier window" />
+                    ToolTip="Every skill and preset back to how they were when you opened this Skill Notifier window" />
             <Button x:Name="EditLayoutButton" DockPanel.Dock="Right" Content="Edit Layout" Margin="0,0,8,0" VerticalAlignment="Center"
                     Click="OnEditLayoutClick" ToolTip="Move the banners and icons on the game" />
             <Button x:Name="ManageEffectsButton" DockPanel.Dock="Right" Content="Manage Effects&#8230;" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -317,7 +318,6 @@
             </Grid>
             <Button x:Name="MoreButton" Content="⋯" Margin="6,0,0,0" Click="OnMoreClick"
                     ToolTip="Presets" />
-            <Button x:Name="DefaultsButton" Content="Defaults" Margin="12,0,0,0" Click="OnDefaultsClick" />
             <Button x:Name="BurstSetupButton" Content="Burst/Mini Setup" Margin="6,0,0,0" Click="OnBurstSetupClick"
                     ToolTip="How the app tells Burst and Mini Burst are on, and their icons. Used by every skill of this character." />
             <StackPanel x:Name="BossFightRow" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center"
@@ -424,30 +424,6 @@
                     CornerRadius="10" Padding="14,10">
                 <UniformGrid x:Name="BurstSetupList" Columns="2" />
             </Border>
-        </StackPanel>
-
-        <StackPanel x:Name="SharedSection" Visibility="Collapsed">
-            <DockPanel Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Content="Back to Skills" Click="OnBackClick" />
-                <TextBlock Text="Defaults" FontWeight="SemiBold" VerticalAlignment="Center" />
-            </DockPanel>
-            <Grid x:Name="DefaultsColumns">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1*" />
-                    <ColumnDefinition x:Name="DefaultsGap" Width="8" />
-                    <ColumnDefinition x:Name="DefaultsRight" Width="1*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Top">
-                    <ContentControl x:Name="GlowHost" Focusable="False" />
-                </StackPanel>
-                <StackPanel x:Name="GlowColumn" Grid.Column="2" VerticalAlignment="Top">
-                    <ContentControl x:Name="ScreenGlowHost" Focusable="False" />
-                </StackPanel>
-            </Grid>
         </StackPanel>
     </StackPanel>
 </UserControl>

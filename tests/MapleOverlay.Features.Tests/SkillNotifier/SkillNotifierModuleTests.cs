@@ -382,12 +382,11 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void A_skills_glow_speed_comes_from_the_defaults_stays_in_range_and_goes_to_the_glow()
+    public void A_skills_glow_speed_stays_in_range_and_goes_to_the_glow()
     {
-        _alerts.GlowDefaults = new GlowTuning(1500, 0.5, 200, 150);
         StartModule();
         var skill = _module.Settings.AddSkill("A")!;
-        Assert.Equal(150, skill.GlowSpeedPercent);
+        Assert.Equal(AlertSettings.DefaultGlowSpeedPercent, skill.GlowSpeedPercent);
 
         skill.GlowSpeedPercent = 5000;
         Assert.Equal(AlertSettings.MaxGlowSpeedPercent, skill.GlowSpeedPercent);
@@ -402,27 +401,20 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void A_new_skill_copies_the_glow_settings_for_all_skills_and_keeps_them()
+    public void A_new_skill_starts_with_the_built_in_glow_whatever_was_saved_as_the_default_before()
     {
         _alerts.DefaultGlowStyle = GlowStyle.Orbit;
         _alerts.GlowDefaults = new GlowTuning(1500, 0.5, 200);
         StartModule();
-        var first = _module.Settings.AddSkill("First")!;
+        var skill = _module.Settings.AddSkill("First")!;
+        _images.Set(skill.Id, Cell(CellR));
 
-        _alerts.DefaultGlowStyle = GlowStyle.Radiate;
-        _alerts.GlowDefaults = new GlowTuning(4000, 1, 0);
-        var second = _module.Settings.AddSkill("Second")!;
-        _images.Set(first.Id, Cell(CellR));
-        _images.Set(second.Id, Cell(CellF));
+        Publish(new SkillReady(skill.Id, _clock.Now));
 
-        Publish(new SkillReady(first.Id, _clock.Now));
-        Publish(new SkillReady(second.Id, _clock.Now + TimeSpan.FromSeconds(1)));
-
-        Assert.Equal(new GlowStyle?[] { GlowStyle.Orbit, GlowStyle.Radiate }, _alerts.GlowStyles);
-        Assert.Equal(new GlowTuning?[] { new(1500, 0.5, 200), new(4000, 1, 0) }, _alerts.GlowTunings);
-        Assert.Equal(new TimeSpan?[] { null, null }, _alerts.GlowLengths);
-        var saved = _section.Get<SkillNotifierSettings>().Skills; // stored in the skill's own entry
-        Assert.Equal((1500, true), (saved[0].GlowMilliseconds, saved[0].HasOwnGlow));
+        var builtIn = new AlertSettings();
+        Assert.Equal(new GlowStyle?[] { builtIn.GlowStyle }, _alerts.GlowStyles);
+        Assert.Equal(new GlowTuning?[] { GlowTuning.From(builtIn) }, _alerts.GlowTunings);
+        Assert.True(Assert.Single(_section.Get<SkillNotifierSettings>().Skills).HasOwnGlow); // stored in the skill's own entry
     }
 
     [Fact]
@@ -477,29 +469,6 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void Both_screen_glow_test_buttons_use_the_chosen_corners()
-    {
-        RunOnSta(() =>
-        {
-            StartModule();
-            var skill = _module.Settings.AddSkill("A")!;
-            _images.Set(skill.Id, Cell(CellR));
-            (skill.BorderGlow, skill.BorderPattern, skill.BorderCorners) = (true, ScreenGlowPattern.CornerBlooms, 5);
-            _module.Test(skill);
-
-            Assert.Equal(5, _alerts.BorderLooks[^1].Corners);
-
-            (_module.Settings.ScreenGlowPattern, _module.Settings.ScreenGlowCorners) = (ScreenGlowPattern.CornerBlooms, 9);
-            var view = new SkillNotifierSettingsView(_module.Settings, _ => { }, alerts: _alerts);
-            var card = (Expander)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
-            var test = ((System.Windows.Controls.Panel)card.Header).Children.OfType<System.Windows.Controls.Button>().Single();
-            test.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-
-            Assert.Equal(9, _alerts.BorderLooks[^1].Corners);
-        });
-    }
-
-    [Fact]
     public void Loads_saved_skills_and_saves_every_change()
     {
         var saved = new SkillNotifierSettings();
@@ -551,14 +520,12 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
-    public void Glow_options_hide_with_the_glow_off_and_reset_copies_the_settings_for_all_skills()
+    public void Glow_options_hide_with_the_glow_off_and_have_no_reset()
     {
         RunOnSta(() =>
         {
             var settings = new SkillNotifierSettings();
             var skill = settings.AddSkill("A")!;
-            skill.GlowStyle = GlowStyle.Orbit;
-            skill.GlowColor = "#33B5FF";
             var view = LaidOut(new SkillNotifierSettingsView(settings, _ => { }));
             foreach (var more in Descendants(view).OfType<Expander>().ToList())
             {
@@ -568,7 +535,7 @@ public class SkillNotifierModuleTests
             var glowTab = Descendants(view).OfType<RadioButton>().Single(b => Equals(b.Content, "Glow"));
             glowTab.IsChecked = true;
             var reset = Descendants(view).OfType<Button>().Single(b => b.Name == "ResetTabButton");
-            Assert.Equal("Reset Glow", reset.Content);
+            Assert.Equal(Visibility.Collapsed, reset.Visibility);
             var options = Descendants(view).OfType<StackPanel>().Single(p => p.Name == "GlowOptions");
 
             skill.Glow = false;
@@ -576,9 +543,6 @@ public class SkillNotifierModuleTests
 
             skill.Glow = true;
             Assert.Equal(Visibility.Visible, options.Visibility);
-            reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(GlowStyle.SoftGlow, skill.GlowStyle);
-            Assert.Equal(AlertColor.DefaultGlow.ToHex(), skill.GlowColor);
         });
     }
 
@@ -593,27 +557,6 @@ public class SkillNotifierModuleTests
 
             Assert.DoesNotContain(Descendants(view).OfType<RadioButton>(), b => Equals(b.Content, "Until used") || Equals(b.Content, "Set time"));
             Assert.DoesNotContain(Descendants(view).OfType<TextBlock>(), t => t.Text is "At most" or "Lasts");
-        });
-    }
-
-    [Fact]
-    public void New_skills_copy_the_glow_defaults_and_apply_to_all_changes_existing_ones()
-    {
-        RunOnSta(() =>
-        {
-            var settings = new SkillNotifierSettings();
-            var old = settings.AddSkill("Old")!;
-            settings.GlowColor = "#33B5FF";
-            settings.GlowOnSkipOnly = true;
-            var added = settings.AddSkill("New")!;
-
-            Assert.Equal(("#33B5FF", true), (added.GlowColor, added.GlowOnSkipOnly));
-
-            var view = new SkillNotifierSettingsView(settings, _ => { });
-            view.ApplyToAll(GlowSetting.Color);
-            view.ApplyToAll(GlowSetting.GlowWhen);
-
-            Assert.Equal(("#33B5FF", true), (old.GlowColor, old.GlowOnSkipOnly));
         });
     }
 
@@ -644,45 +587,6 @@ public class SkillNotifierModuleTests
             rename.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             Assert.Equal(Visibility.Visible, box.Visibility);
-        });
-    }
-
-    [Fact]
-    public void Apply_to_all_copies_only_that_setting_to_every_skill()
-    {
-        RunOnSta(() =>
-        {
-            var settings = new SkillNotifierSettings();
-            var alerts = new FakeAlertServices { DefaultGlowStyle = GlowStyle.Orbit, GlowDefaults = new GlowTuning(1500, 0.5, 200) };
-            var skills = new[] { settings.AddSkill("A")!, settings.AddSkill("B")! };
-            var view = new SkillNotifierSettingsView(settings, _ => { }, alerts: alerts);
-
-            view.ApplyToAll(GlowSetting.Length);
-            Assert.All(skills, s => Assert.Equal(1500, s.GlowMilliseconds));
-            Assert.All(skills, s => Assert.Null(s.GlowStyle)); // nothing else changes
-
-            view.ApplyToAll(GlowSetting.Style);
-            view.ApplyToAll(GlowSetting.Strength);
-            view.ApplyToAll(GlowSetting.FadeWhenUsed);
-            Assert.All(skills, s => Assert.Equal(
-                (GlowStyle.Orbit, 0.5, 200), (s.GlowStyle!.Value, s.GlowIntensity, s.GlowStopFadeMilliseconds)));
-        });
-    }
-
-    [Fact]
-    public void The_screen_glow_defaults_card_keeps_its_rows_around_the_shared_panel()
-    {
-        RunOnSta(() =>
-        {
-            var settings = new SkillNotifierSettings();
-            var view = LaidOut(new SkillNotifierSettingsView(settings, _ => { }, alerts: new FakeAlertServices()));
-            var card = (DependencyObject)((System.Windows.Controls.ContentControl)view.FindName("ScreenGlowHost")).Content;
-            static IEnumerable<DependencyObject> Logical(DependencyObject root) =>
-                LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(c => Logical(c).Prepend(c));
-            string[] labels = ["Give Every Skill", "When", "Only During"];
-            var shown = Logical(card).OfType<System.Windows.Controls.TextBlock>()
-                .Where(t => labels.Contains(t.Text)).Select(t => t.Text).ToList();
-            Assert.Equal(labels, shown);
         });
     }
 

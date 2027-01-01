@@ -36,6 +36,7 @@ internal sealed class SoundOptionsView : DockPanel
     private readonly ComboBoxItem _custom = new();
     private readonly ComboBoxItem _chooseItem = new() { Content = ChooseLabel };
     private readonly Func<string?> _pickFile;
+    private readonly NumberBox _volume;
     private bool _filling;
 
     /// <param name="pickFile">Asks the player for a sound file (null: they backed out); by default the Windows dialog.</param>
@@ -71,8 +72,8 @@ internal sealed class SoundOptionsView : DockPanel
         Children.Add(play);
 
         // A slider beside the volume's number.
-        var box = VolumeBox();
-        FrameworkElement volume = new SliderBox(box) { Width = 160, Margin = new Thickness(8, 0, 0, 0) };
+        _volume = VolumeBox();
+        FrameworkElement volume = new SliderBox(_volume) { Width = 160, Margin = new Thickness(8, 0, 0, 0) };
         SetDock(volume, Dock.Right);
         Children.Add(volume);
 
@@ -108,9 +109,11 @@ internal sealed class SoundOptionsView : DockPanel
             choice.PropertyChanged -= OnChanged;
             choice.PropertyChanged += OnChanged;
             ShowFile();
+            ShowVolumeMixed();
         };
         Unloaded += (_, _) => choice.PropertyChanged -= OnChanged;
         ShowFile();
+        ShowVolumeMixed();
     }
 
     private static FrameworkElement Caption(ISoundChoice choice, string name)
@@ -164,16 +167,21 @@ internal sealed class SoundOptionsView : DockPanel
         {
             ShowFile();
         }
+        ShowVolumeMixed();
     }
+
+    private void ShowVolumeMixed() => _volume.IsMixed = MixedValue.Is(_choice, nameof(ISoundChoice.SoundVolume));
 
     private void ShowFile()
     {
         _filling = true;
-        var path = _choice.SoundPath;
+        var mixed = MixedValue.Is(_choice, nameof(ISoundChoice.SoundPath));
+        var path = mixed ? null : _choice.SoundPath;
         _custom.Content = path is null ? null : new TextBlock { Text = Path.GetFileName(path), TextTrimming = TextTrimming.CharacterEllipsis };
         _custom.ToolTip = path;
         _custom.Visibility = path is null ? Visibility.Collapsed : Visibility.Visible;
-        _file.SelectedItem = path is null ? _builtIn : _custom;
+        _file.SelectedItem = mixed ? null : path is null ? _builtIn : _custom;
+        MixedValue.SetIsShown(_file, mixed);
         _file.ToolTip = path;
         _filling = false;
     }
@@ -246,6 +254,7 @@ internal sealed class ColorOptionsView : DockPanel
     private readonly List<Button> _recentSwatches = [];
     private int _presetCount;
     private readonly Border _current;
+    private readonly TextBlock _mixed = new() { Text = MixedValue.Word, VerticalAlignment = VerticalAlignment.Center };
 
     public ColorOptionsView(
         IGlowColorChoice choice, IRecentColors recent, IReadOnlyList<string>? presets = null, IIconSource? icon = null)
@@ -282,6 +291,8 @@ internal sealed class ColorOptionsView : DockPanel
             VerticalAlignment = VerticalAlignment.Center,
         };
         _current.SetResourceReference(Border.BorderBrushProperty, "Theme.Text");
+        _mixed.SetResourceReference(TextBlock.ForegroundProperty, "Theme.Muted");
+        picked.Children.Add(_mixed);
         picked.Children.Add(_current); // beside the "+" button, on whichever line that lands
 
         // Subscribed only while shown: what is edited outlives every copy of these controls.
@@ -357,6 +368,9 @@ internal sealed class ColorOptionsView : DockPanel
             _swatches.Children.Insert(_presetCount + _recentSwatches.Count, swatch);
             _recentSwatches.Add(swatch);
         }
+        var mixed = MixedValue.Is(_choice, nameof(IGlowColorChoice.GlowColor));
+        _mixed.Visibility = mixed ? Visibility.Visible : Visibility.Collapsed;
+        _current.Visibility = mixed ? Visibility.Collapsed : Visibility.Visible;
         _current.Background = BrushOf(_choice.GlowColor);
         _current.ToolTip = _choice.GlowColor;
     }
