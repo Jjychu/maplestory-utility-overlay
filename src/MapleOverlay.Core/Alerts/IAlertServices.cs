@@ -309,6 +309,16 @@ public enum ScreenGlowMotion
     RampDown = 7,
 }
 
+/// <summary>What a motion that plays in cycles a number of times does after the last one.</summary>
+public enum ScreenGlowAfter
+{
+    /// <summary>Settles at its strength and holds there.</summary>
+    Steady = 0,
+
+    /// <summary>Settles at its strength, then gets fainter like <see cref="ScreenGlowMotion.RampDown"/>.</summary>
+    RampDown = 1,
+}
+
 /// <summary>What the motions do, for the settings pages.</summary>
 public static class ScreenGlowMotions
 {
@@ -318,6 +328,17 @@ public static class ScreenGlowMotions
     /// <summary>The motion repeats (pulse, heartbeat, swell and snap, wander), so it has a speed; steady and ramp up do not.</summary>
     public static bool Repeats(ScreenGlowMotion motion) =>
         motion is ScreenGlowMotion.Pulse or ScreenGlowMotion.Heartbeat or ScreenGlowMotion.Swell or ScreenGlowMotion.Wander;
+
+    /// <summary>The motion has cycles that can be counted (pulse, heartbeat, swell and snap); wander never comes round.</summary>
+    public static bool HasCycles(ScreenGlowMotion motion) =>
+        motion is ScreenGlowMotion.Pulse or ScreenGlowMotion.Heartbeat or ScreenGlowMotion.Swell;
+
+    /// <summary>The number of cycles to put in a look: 0, for as long as it lasts, where there are none to count.</summary>
+    public static int CyclesFor(ScreenGlowMotion motion, int cycles) => HasCycles(motion) ? Math.Max(0, cycles) : 0;
+
+    /// <summary>A ramp is part of it, as the motion itself or after its cycles, so it has a ramp time.</summary>
+    public static bool HasRampTime(ScreenGlowMotion motion, int cycles, ScreenGlowAfter after) =>
+        IsRamp(motion) || (CyclesFor(motion, cycles) > 0 && after == ScreenGlowAfter.RampDown);
 }
 
 /// <summary>How the screen glow looks and moves. The default is the original look: edges, fading out.</summary>
@@ -329,8 +350,10 @@ public static class ScreenGlowMotions
 /// <param name="Layer">Show it over the screen glow already showing instead of replacing it, so both are on screen (cancelling ends both).</param>
 /// <param name="RampMilliseconds">For the ramp motions: how long the climb to full strength (or the drop from it) takes; unset, it runs over the whole glow.</param>
 /// <param name="Speed">How fast the repeating motions go, as a multiple of their normal speed (1 is normal); the glow's length and fade are unaffected.</param>
+/// <param name="Cycles">For the motions that play in cycles: how many, or 0 (the default) to keep repeating.</param>
+/// <param name="After">What follows the last of the <paramref name="Cycles"/>: hold steady or ramp down (over <paramref name="RampMilliseconds"/>).</param>
 /// <param name="KeepIfShowing">If a screen glow is already showing, leave it running instead of starting a new one (an early warning that goes on into the ready alert).</param>
-public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, int? FadeInMilliseconds = null, double PatternSpeed = 1, int Corners = (int)ScreenCorners.All, int? SizePercent = null, int Sides = (int)ScreenSides.All);
+public readonly record struct ScreenGlowLook(ScreenGlowPattern Pattern = ScreenGlowPattern.Edges, ScreenGlowMotion Motion = ScreenGlowMotion.Steady, bool Hold = false, bool NoFade = false, int? FadeMilliseconds = null, bool KeepIfShowing = false, int? RampMilliseconds = null, bool Layer = false, double Speed = 1, int? BarPercent = null, bool Repeat = false, ScreenGlowSecond? Second = null, int? FadeInMilliseconds = null, double PatternSpeed = 1, int Corners = (int)ScreenCorners.All, int? SizePercent = null, int Sides = (int)ScreenSides.All, int Cycles = 0, ScreenGlowAfter After = ScreenGlowAfter.Steady);
 
 /// <summary>The second layer of a screen glow, shown along with the first (<see cref="ScreenGlowLimits.Combine"/>).</summary>
 public sealed record ScreenGlowSecond(AlertColor Color, double Intensity, TimeSpan Length, ScreenGlowLook Look);

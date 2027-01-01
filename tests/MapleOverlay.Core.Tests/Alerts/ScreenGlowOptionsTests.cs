@@ -45,6 +45,27 @@ public class ScreenGlowOptionsTests
     }
 
     [Fact]
+    public void Only_a_motion_with_cycles_has_them_counted_and_ramping_down_after_them_takes_the_ramp_time()
+    {
+        var glow = new ScreenGlowOptions { Motion = ScreenGlowMotion.Heartbeat, RampMilliseconds = 2000, Cycles = 2, After = ScreenGlowAfter.RampDown };
+        var look = ScreenGlowLimits.LookOf(glow);
+        Assert.Equal((2, ScreenGlowAfter.RampDown, 2000), (look.Cycles, look.After, look.RampMilliseconds));
+
+        glow.After = ScreenGlowAfter.Steady;
+        Assert.Null(ScreenGlowLimits.LookOf(glow).RampMilliseconds);
+
+        (glow.Cycles, glow.After) = (0, ScreenGlowAfter.RampDown); // keeps repeating, so nothing follows
+        Assert.Null(ScreenGlowLimits.LookOf(glow).RampMilliseconds);
+
+        glow.Cycles = 999;
+        Assert.Equal(ScreenGlowLimits.MaxCycles, glow.Cycles);
+        (glow.Motion, glow.After) = (ScreenGlowMotion.Wander, ScreenGlowAfter.RampDown);
+        look = ScreenGlowLimits.LookOf(glow);
+        Assert.Equal(0, look.Cycles);
+        Assert.Null(look.RampMilliseconds);
+    }
+
+    [Fact]
     public void The_look_carries_the_motion_speed_fade_and_ramp_only_for_ramp_up()
     {
         var glow = new ScreenGlowOptions { Pattern = ScreenGlowPattern.Aurora, Motion = ScreenGlowMotion.Pulse, FadeMilliseconds = 0, MotionSpeed = 150, RampMilliseconds = 2000 };
