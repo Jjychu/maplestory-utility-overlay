@@ -307,6 +307,14 @@ internal sealed partial class FightGraphPane : UserControl
                 (_graph, _shownName) = (null, null);
                 Refresh();
             }
+            else if (_graph is { } shown && !shown.Ignored.SequenceEqual(fight.IgnoredBursts ?? []))
+            {
+                var before = FightStats.PartsOf(shown);
+                shown.Ignored = fight.IgnoredBursts ?? [];
+                _stats = null;
+                FollowParts(before);
+                View.Show(shown, _options, _rows!);
+            }
             ShowVideo();
             Captioned?.Invoke();
         }
@@ -804,6 +812,16 @@ internal sealed partial class FightGraphPane : UserControl
     private void ChangeTransitions(IReadOnlyList<HpStretch> marked)
     {
         if (FightName is { } name && Keep(name, "mark the transition", () => _browser.Store.SetTransitions(name, marked)))
+        {
+            Reread(name);
+        }
+    }
+
+    // Leaves a burst out of the stats, or counts it again.
+    private void IgnoreBurst(double start, bool ignore)
+    {
+        var starts = _graph!.Ignoring(start, ignore);
+        if (FightName is { } name && Keep(name, "ignore the burst", () => _browser.Store.SetIgnoredBursts(name, starts)))
         {
             Reread(name);
         }

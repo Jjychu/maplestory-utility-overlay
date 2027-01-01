@@ -54,6 +54,7 @@ internal sealed partial class FightGraphPane
             FillStats();
         };
         panel.WatchWanted += Watch;
+        panel.IgnoreWanted += IgnoreBurst;
         panel.CloseWanted += () => ShowStats(false);
         panel.MoveWanted += () =>
         {

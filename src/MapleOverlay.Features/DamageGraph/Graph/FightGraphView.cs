@@ -609,14 +609,15 @@ internal sealed partial class FightGraphView : FrameworkElement
         {
             return;
         }
-        var labels = GraphText.BurstLabels(burst.Kind, number, row.Damage, row.Share, origin, row.HpLost);
-        if (_graph.UnseenEnds.Contains(burst.Time))
+        var ignored = _graph.IsIgnored(burst);
+        var labels = ignored ? [$"{name} ignored in Stats", $"{name} ignored", name] : GraphText.BurstLabels(burst.Kind, number, row.Damage, row.Share, origin, row.HpLost);
+        if (!ignored && _graph.UnseenEnds.Contains(burst.Time))
         {
             labels = [$"{labels[0]}, {GraphText.EndNotSeen}", .. labels];
         }
         var texts = labels.Select(label =>
         {
-            var made = Text(label, 12, Ink);
+            var made = Text(label, 12, ignored ? TryFindResource("Theme.Muted") as Brush ?? Ink : Ink);
             made.SetFontWeight(FontWeights.SemiBold, 0, Math.Min(name.Length, label.Length));
             return made;
         }).ToList();

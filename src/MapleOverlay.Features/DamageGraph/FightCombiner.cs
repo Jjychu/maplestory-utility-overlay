@@ -17,7 +17,7 @@ internal static class FightCombiner
         List<HpReading> hp = [];
         List<FightMark> marks = [];
         List<HpStretch> between = [], deleted = [];
-        List<double> joined = [];
+        List<double> joined = [], ignored = [];
         List<PhaseName> phases = [];
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         var end = 0.0;
@@ -41,6 +41,7 @@ internal static class FightCombiner
             between.AddRange((part.MarkedTransitions ?? []).Select(s => new HpStretch(s.From + at, s.To + at)));
             deleted.AddRange((part.DeletedPhases ?? []).Select(s => new HpStretch(s.From + at, s.To + at)));
             joined.AddRange((part.JoinedPhases ?? []).Select(s => s + at));
+            ignored.AddRange((part.IgnoredBursts ?? []).Select(s => s + at));
             phases.AddRange((part.PhaseNames ?? []).Select(n => n with { At = n.At + at }));
             foreach (var (id, name) in part.Names)
             {
@@ -66,6 +67,7 @@ internal static class FightCombiner
             MarkedTransitions = between.Count > 0 ? between : null,
             DeletedPhases = deleted.Count > 0 ? deleted : null,
             JoinedPhases = joined.Count > 0 ? joined : null,
+            IgnoredBursts = ignored.Count > 0 ? ignored : null,
             PhaseNames = phases.Count > 0 ? phases : null,
         };
     }

@@ -189,6 +189,9 @@ internal sealed partial record FightStats
 
     public IReadOnlyList<BurstStats> Bursts { get; init; } = [];
 
+    /// <summary>The bursts the player wants left out: they are in no other number of bursts, and their time counts as outside of bursts.</summary>
+    public IReadOnlyList<BurstStats> Ignored { get; init; } = [];
+
     /// <summary>The bursts and the mini bursts, those there are.</summary>
     public IReadOnlyList<BurstGroup> Groups { get; init; } = [];
 

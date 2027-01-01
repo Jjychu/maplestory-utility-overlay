@@ -24,6 +24,8 @@ internal sealed partial class FightGraphPane
             var shade = _graph.KeyOf(burst.Kind, burst.Time);
             var name = GraphText.Name(burst.Kind);
             menu.Add(Item($"Zoom to This {name}", () => Look(View.Packed(burst.Time.From) - 2, View.Packed(burst.Time.To) - View.Packed(burst.Time.From) + 4)));
+            var ignored = _graph.IsIgnored(burst);
+            menu.Add(Item(ignored ? $"Count This {name} in Stats Again" : $"Ignore This {name} in Stats", () => IgnoreBurst(burst.Time.From, !ignored)));
             menu.Add(Item($"Colour and Opacity of \"{(shade == GraphKeys.Origin ? GraphText.Origin : name)}\"", () => PickColor(shade)));
         }
         if (menu.Count > 0)

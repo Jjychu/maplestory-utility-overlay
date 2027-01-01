@@ -142,6 +142,10 @@ public sealed record SavedFight
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<HpStretch>? MarkedTransitions { get; init; }
 
+    /// <summary>When the bursts began that the player wants left out of the stats, in seconds; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<double>? IgnoredBursts { get; init; }
+
     /// <summary>What the player named phases; null for none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<PhaseName>? PhaseNames { get; init; }

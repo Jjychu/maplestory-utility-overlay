@@ -1522,7 +1522,7 @@ public class FightGraphWindowTests
         List<string> Labels() => [.. Enumerable.Range(0, (int)pane.View.ActualWidth).Select(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))).OfType<string>().Distinct()];
         pane.ShowStats(true);
         Arrange(window);
-        Assert.DoesNotContain(Labels(), l => l.Split(' ')[0] == "O");
+        Assert.DoesNotContain(Labels(), l => l.Contains("(O)", StringComparison.Ordinal));
         Press(All<Button>(pane.StatsShown!).Single(b => Name(b) == "Stats Settings"));
         var origin = All<ComboBox>(window).Single(b => Name(b) == "Origin Skill");
 
@@ -1542,7 +1542,7 @@ public class FightGraphWindowTests
         Click(Box(window, "Origin"));
         Arrange(window);
         Assert.False(options.IsShown(GraphKeys.Origin) || pane.View.LaidRows.Any(r => r.Items.Contains(skill)));
-        Assert.DoesNotContain(Labels(), l => l.Split(' ')[0] == "O");
+        Assert.DoesNotContain(Labels(), l => l.Contains("(O)", StringComparison.Ordinal));
         Click(Box(window, "Origin"));
         Arrange(window);
         Assert.True(options.IsShown(GraphKeys.Origin) && pane.View.LaidRows.Any(r => r.Items.Contains(skill)) && options.IsShown(GraphKeys.Burst));
@@ -1550,6 +1550,45 @@ public class FightGraphWindowTests
         Assert.Equal("#112233", colors.Hex(skill));
         options.Colors[skill] = "#445566"; // picked at a mark
         Assert.Equal(("#112233", "#445566"), (colors.Hex(GraphKeys.Origin), colors.Hex(skill)));
+        window.Close();
+        pane.Leave();
+    });
+
+    [Fact]
+    public void A_burst_is_ignored_in_the_stats_and_counted_again() => StaThread.Run(() =>
+    {
+        var store = new Store { ["1"] = InventedFights.ThreePhases() };
+        var window = Open(store, new() { StatsFolded = ["Summary", "Mini Bursts", "Normal"] }, _ => { });
+        var pane = window.Pane;
+        pane.ShowStats(true);
+        Arrange(window);
+        var stats = pane.StatsShown!;
+        var (bursts, damage) = (stats.Page!.Whole.Bursts, stats.Page.Whole.Damage);
+        var first = bursts.First(b => b.Kind == BurstKind.Burst);
+        List<string> Labels() => [.. Enumerable.Range(0, (int)pane.View.ActualWidth).Select(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))).OfType<string>().Distinct()];
+        pane.PickSection(first.Time);
+        Arrange(window);
+
+        Press(All<Button>(stats).Single(b => Name(b) == "Ignore Burst 1"));
+        Arrange(window);
+
+        Assert.Equal([first.Time.From], store["1"]!.IgnoredBursts!);
+        Assert.Equal((bursts.Count - 1, 1, damage), (stats.Page!.Whole.Bursts.Count, stats.Page.Whole.Ignored.Count, stats.Page.Whole.Damage));
+        Assert.Null(pane.Section); // it is no part of its own any more
+        Assert.Contains("B1 ignored in Stats", Labels());
+        Render(window, "86-ignored-burst");
+
+        Press(All<Button>(stats).Single(b => Name(b) == "Count Burst 1 Again"));
+        Arrange(window);
+        Assert.Equal((bursts.Count, 0), (stats.Page!.Whole.Bursts.Count, stats.Page.Whole.Ignored.Count));
+        Assert.DoesNotContain("B1 ignored in Stats", Labels());
+
+        var at = Enumerable.Range((int)pane.View.ChartArea.Left + 1, (int)pane.View.ChartArea.Width - 2).Select(x => new Point(x, pane.View.ChartArea.Top + 10))
+            .First(p => pane.MenuAt(p).Any(i => Text(i) == "Ignore This Burst in Stats"));
+        Choose(pane.MenuAt(at), "Ignore This Burst in Stats");
+        Assert.Single(stats.Page!.Whole.Ignored);
+        Choose(pane.MenuAt(at), "Count This Burst in Stats Again");
+        Assert.Empty(stats.Page!.Whole.Ignored);
         window.Close();
         pane.Leave();
     });
@@ -2144,6 +2183,8 @@ public class FightGraphWindowTests
         public void Save(SavedFight fight) => throw new NotSupportedException();
 
         public void Keep(string name) => this[name] = this[name]! with { Temporary = false };
+
+        public void SetIgnoredBursts(string name, IReadOnlyList<double>? starts) => this[name] = this[name]! with { IgnoredBursts = starts };
 
         public void SetBoss(string name, string? boss) => this[name] = this[name]! with { Boss = boss };
 

@@ -84,7 +84,7 @@ internal sealed partial class StatsPanel : Border
     private readonly NumberBox _originSeconds = FirstSeconds("First seconds of Origin bursts"), _firstSeconds = FirstSeconds("First seconds of bursts");
     private readonly Border _originSwatch = Swatch(null), _firstSwatch = Swatch(null);
     private readonly StackPanel _firstNumbers = new() { Orientation = Orientation.Horizontal }, _burstList = new();
-    private readonly StackPanel _minis = new(), _miniList = new();
+    private readonly StackPanel _minis = new(), _miniList = new(), _ignored = new(), _ignoredList = new();
     private readonly Border _burstFirst = new(), _miniFirst = new(); // the choice of first seconds stands in one of them
     private readonly StackPanel _onlyButtons = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox _buffBox = Choice("Buff to show");
@@ -151,7 +151,9 @@ internal sealed partial class StatsPanel : Border
         _minis.Children.Add(MiniSection());
         _parts.Children.Add(_bursts);
         _parts.Children.Add(_minis);
+        _ignored.Children.Add(Section(new StackPanel { Children = { Fold("Ignored Bursts", _ignoredList), _ignoredList } }, 12));
         _parts.Children.Add(_normal);
+        _parts.Children.Add(_ignored);
         var summary = Fold("Summary", _tiles);
         summary.Margin = new Thickness(Side, 0, Side, 8);
         _summary.Children.Add(summary);
@@ -192,6 +194,9 @@ internal sealed partial class StatsPanel : Border
 
     /// <summary>The recording is to be shown from a moment of the fight.</summary>
     public event Action<double>? WatchWanted;
+
+    /// <summary>The burst that begins at a moment is to be left out of the stats, or counted again.</summary>
+    public event Action<double, bool>? IgnoreWanted;
 
     /// <summary>The player chose which skill is what; with all choices.</summary>
     public event Action<StatChoices>? ChoicesChanged;
@@ -283,7 +288,7 @@ internal sealed partial class StatsPanel : Border
     // One under the other, or the bursts and the buff beside each other over the skills.
     private void PlaceLists()
     {
-        var beside = _wide && (_bursts.Visibility == Visibility.Visible || _minis.Visibility == Visibility.Visible || _normal.Visibility == Visibility.Visible);
+        var beside = _wide && (_bursts.Visibility == Visibility.Visible || _minis.Visibility == Visibility.Visible || _normal.Visibility == Visibility.Visible || _ignored.Visibility == Visibility.Visible);
         (int Row, int Column) buff = beside ? (0, 1) : _wide ? (0, 0) : (2, 0);
         Grid.SetRow(_focus, buff.Row);
         Grid.SetColumn(_focus, buff.Column);
@@ -323,6 +328,7 @@ internal sealed partial class StatsPanel : Border
         FillSelection(page);
         FillBursts(page);
         FillNormal(page);
+        FillIgnored(page);
         _folded.Clear();
         _folded.UnionWith(page.Folded);
         foreach (var show in _folds.Values)
