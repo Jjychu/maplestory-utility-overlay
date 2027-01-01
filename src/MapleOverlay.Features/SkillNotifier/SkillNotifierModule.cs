@@ -69,17 +69,27 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
     public IReadOnlyList<QuickslotWatch> QuickslotWatches =>
         Settings.Skills.Where(s => s.Enabled && !(Settings.MainOf(s) is { Enabled: true }))
             .Select(WatchOf)
-            .Concat(Settings.ReadyChecks.Where(s => s.Enabled && s.Slot is not null)
+            .Concat(Settings.ReadyChecks.Where(IsWatched)
                 .Select(s => new QuickslotWatch(s.Id, s.Slot, s.Icon?.ToImage(), NoFlash: true)))
             .ToList();
 
     /// <summary>The skills, the burst buttons and the burst buffs. Either look of a slot can be the one that is used.</summary>
     public IReadOnlyList<WatchedItem> WatchedItems =>
         [.. Settings.Skills.Concat(Settings.ReadyChecks)
-                .Select(s => new WatchedItem(s.Id, s.Name, s.Enabled ? s.Slot : null, s.Enabled && (!s.IsReadyCheck || s.Slot is not null), s.Icon?.ToImage(), OffSlot: s.Enabled ? null : s.Slot)),
+                .Select(s => (Skill: s, On: s.IsReadyCheck ? IsWatched(s) : s.Enabled))
+                .Select(s => new WatchedItem(s.Skill.Id, s.Skill.Name, s.On ? s.Skill.Slot : null, s.On, s.Skill.Icon?.ToImage(), OffSlot: s.On ? null : s.Skill.Slot)),
             .. Enumerable.Range(0, 2).Select(i => new WatchedItem(
                 BurstSettings.IconId(_context?.Character, mini: i == 1), i == 0 ? "Burst Buff" : "Mini Burst Buff",
-                IsOn: IsUsed(i) && BurstOf(i).Source == BurstSource.BuffIcon, IsBuff: true))];
+                IsOn: IsUsed(i) && BurstOf(i).UsesIcon, IsBuff: true))];
+
+    /// <summary>
+    /// The Burst or Mini burst entry's slot is watched for its alerts, and with those off also while a skill waits for a burst
+    /// its button starts. A mini burst started that way needs the burst's slot too, which tells the two buttons apart.
+    /// </summary>
+    private bool IsWatched(WatchedSkill check) =>
+        check.Slot is not null && (check.Enabled || StartsByButton(1) || (check.Id == SkillNotifierSettings.BurstReadyId && StartsByButton(0)));
+
+    private bool StartsByButton(int burst) => IsUsed(burst) && BurstOf(burst).Source == BurstSource.Slot;
 
     private QuickslotWatch WatchOf(WatchedSkill skill)
     {
@@ -118,7 +128,7 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
         var skills = Settings.Skills.ToList();
         var pictures = Settings.ReadyChecks.Where(r => r.UsesCalibratedPicture).ToList();
         var boxed = _context?.Quickslots.IsSetUp == true ? [] : skills.Where(s => s.Slot is null).ToList();
-        var buffs = Enumerable.Range(0, 2).Where(i => burstWanted(i) && BurstOf(i).Source == BurstSource.BuffIcon).ToList();
+        var buffs = Enumerable.Range(0, 2).Where(i => burstWanted(i) && BurstOf(i).UsesIcon).ToList();
         if (skills.Count == 0 && pictures.Count == 0 && buffs.Count == 0)
         {
             return CalibrationRequirements.None;
@@ -496,20 +506,47 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
     {
         for (var i = 0; i < 2; i++)
         {
-            if (BurstOf(i).Source == BurstSource.BuffIcon && buffId == BurstSettings.IconId(_context?.Character, mini: i == 1))
+            if (!BurstOf(i).UsesIcon || buffId != BurstSettings.IconId(_context?.Character, mini: i == 1))
             {
-                _burstBuff[i] = showing;
-                // Seen again while the timer runs (a flicker, or detectors rebuilt): still the same burst.
-                if (showing && !(now < _burstUntil[i]))
-                {
-                    _burstUntil[i] = now + TimeSpan.FromSeconds(BurstOf(i).Seconds);
-                }
+                continue;
+            }
+            _burstBuff[i] = showing;
+            if (BurstOf(i).Source == BurstSource.Slot)
+            {
+                FollowIcon(i, showing, now);
+            }
+            // Seen again while the timer runs (a flicker, or detectors rebuilt): still the same burst.
+            else if (showing && !(now < _burstUntil[i]))
+            {
+                _burstUntil[i] = now + TimeSpan.FromSeconds(BurstOf(i).Seconds);
             }
         }
     }
 
+    /// <summary>
+    /// A burst started by its button and ended by its icon: the icon has been seen since the use, so the icon alone counts
+    /// from then on, and not the set time.
+    /// </summary>
+    private readonly bool[] _iconSeen = new bool[2];
+
+    /// <summary>That icon has gone (not just been forgotten with the detectors) and not come back.</summary>
+    private readonly bool[] _iconGone = new bool[2];
+
+    private void FollowIcon(int burst, bool showing, TimeSpan now)
+    {
+        if (showing)
+        {
+            // Within the set time an icon coming, or back after a flicker, is this burst's. Later, one that comes back after
+            // going is not: only the button starts a burst.
+            _iconSeen[burst] = now < _burstUntil[burst] || (_iconSeen[burst] && !_iconGone[burst]);
+        }
+        _iconGone[burst] = !showing;
+    }
+
     private void ForgetBursts()
     {
+        Array.Clear(_iconSeen);
+        Array.Clear(_iconGone);
         Array.Clear(_burstBuff);
         Array.Clear(_burstUntil);
         ForgetUses();
@@ -556,9 +593,11 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
     private bool IsOn(int burst, TimeSpan now)
     {
         SettleUses(now);
-        return BurstOf(burst).Source == BurstSource.BuffIcon && BurstOf(burst).Lasts == BurstLength.WhileShown
-            ? _burstBuff[burst]
-            : now < _burstUntil[burst];
+        if (BurstOf(burst).Lasts == BurstLength.Timer)
+        {
+            return now < _burstUntil[burst];
+        }
+        return BurstOf(burst).Source == BurstSource.BuffIcon || _iconSeen[burst] ? _burstBuff[burst] : now < _burstUntil[burst];
     }
 
     /// <summary>Settles what can be settled; the burst first, as the mini burst's verdict depends on it.</summary>
@@ -603,7 +642,12 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
     {
         _usedAt[burst] = null;
         _acceptedAt[burst] = at;
+        if (BurstOf(burst).Source != BurstSource.Slot)
+        {
+            return; // its icon starts it; the use only tells that the mini burst wasn't used
+        }
         _burstUntil[burst] = at + TimeSpan.FromSeconds(BurstOf(burst).Seconds);
+        _iconSeen[burst] = _burstBuff[burst]; // the use is settled a moment late, so the icon may be up already
     }
 
     /// <summary>True when the skill's screen border isn't limited to a burst, or one it is limited to is on.</summary>
@@ -745,7 +789,8 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
 
     private void OnCooldownRead(CooldownRead evt)
     {
-        if (evt.SkillId == SkillNotifierSettings.BurstReadyId)
+        // With the burst's alerts off its slot may be watched only to tell its use: it keeps no mini burst quiet then.
+        if (evt.SkillId == SkillNotifierSettings.BurstReadyId && Settings.BurstReady.Enabled)
         {
             _burstLeft = (evt.Remaining, evt.Timestamp);
         }
@@ -1062,11 +1107,11 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
         {
             ForgetWarnings(evt.SkillId); // used: a new cooldown starts
         }
-        // A burst told by its own button runs from the use.
+        // A burst started by its own button runs from the use. The burst's use counts either way: it darkens the mini burst's slot.
         for (var i = 0; i < 2; i++)
         {
             var id = i == 0 ? SkillNotifierSettings.BurstReadyId : SkillNotifierSettings.MiniBurstReadyId;
-            if (evt.SkillId == id && BurstOf(i).Source == BurstSource.Slot)
+            if (evt.SkillId == id)
             {
                 _usedAt[i] = evt.Timestamp; // settled by the next cooldown number, or after a moment without one
                 _numberOk[i] = null;
@@ -1111,6 +1156,8 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
         if (!evt.Resumes)
         {
             Array.Clear(_burstUntil);
+            Array.Clear(_iconSeen);
+            Array.Clear(_iconGone);
         }
     }
 
@@ -1345,6 +1392,28 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
 
     // With characters, the skills are the active character's; the rest is shared.
     private void Load()
+    {
+        ReadSaved();
+        var images = _context!.TemplateImages;
+        bool Calibrated(bool mini) => images.IsCalibratedAnywhere(BurstSettings.IconId(_context.Character, mini));
+        _loading = true;
+        bool older;
+        try
+        {
+            older = Settings.Burst.TakeOlder(() => Calibrated(mini: false), BurstSettings.DefaultSeconds)
+                | Settings.MiniBurst.TakeOlder(() => Calibrated(mini: true), BurstSettings.DefaultMiniSeconds);
+        }
+        finally
+        {
+            _loading = false;
+        }
+        if (older)
+        {
+            Save(); // decided once: an icon calibrated later doesn't change it back
+        }
+    }
+
+    private void ReadSaved()
     {
         var context = _context!;
         _loading = true;

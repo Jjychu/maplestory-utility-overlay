@@ -333,8 +333,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void Refresh()
     {
-        AddButton.IsEnabled = Settings.Skills.Count < SkillNotifierSettings.MaxSkills;
-        AddAltButton.IsEnabled = AddButton.IsEnabled && Settings.Skills.Any(s => Settings.AlternativeLookOf(s) is null && !s.IsAlternative);
+        ShowAddButton();
         AltViewToggle.IsChecked = _showAlt;
         ShowSkillSet();
         BarSummary.Text = _quickslots.BarSummary ?? (_quickslots.IsSetUp ? $"{_quickslots.Columns} columns" : "Bar not set up");
@@ -999,8 +998,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         foreach (var mini in new[] { false, true })
         {
             BurstSetupList.Children.Add(new BurstOptionsView(
-                mini ? "Mini Burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst,
-                () => BurstSettings.IconId(_character, mini), _icons, _actions, character: _character));
+                mini ? "Mini Burst" : "Burst", mini ? Settings.MiniBurst : Settings.Burst, mini ? Settings.MiniBurstReady : Settings.BurstReady,
+                () => BurstSettings.IconId(_character, mini), _icons, _actions, PickBurstSlotAsync, _character)
+            {
+                Margin = mini ? new Thickness(14, 0, 0, 0) : new Thickness(0, 0, 14, 0),
+            });
         }
         (_showingDefaults, _showingBurst) = (false, true);
         Refresh();
@@ -1135,34 +1137,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         }
     }
 
-    private async void OnAddAltClick(object sender, RoutedEventArgs e)
-    {
-        if (!_quickslots.IsSetUp)
-        {
-            ShowBarSetup();
-            return;
-        }
-        AddAltButton.IsEnabled = false;
-        try
-        {
-            var room = SkillNotifierSettings.MaxSkills - Settings.Skills.Count;
-            var before = Settings.Skills.Count;
-            foreach (var picked in await PickAsync("Add Alternative Looks", null, adding: true, room, alternative: true))
-            {
-                Add(picked);
-            }
-            if (Settings.Skills.Count > before)
-            {
-                _selected = Settings.Skills[before];
-                _showAlt = true; // the alt skills' own grid
-            }
-        }
-        finally
-        {
-            Refresh();
-        }
-    }
-
+    /// <summary>Adds to the side that is open: skills, or alternative looks of the skills that have none yet.</summary>
     private async void OnAddClick(object sender, RoutedEventArgs e)
     {
         if (!_quickslots.IsSetUp)
@@ -1170,24 +1145,62 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             ShowBarSetup(); // the grid has to be known first
             return;
         }
-        AddButton.IsEnabled = false;
+        var alternative = _showAlt; // the side it was clicked on, also if the other is opened meanwhile
+        _adding = true;
+        ShowAddButton();
         try
         {
             var room = SkillNotifierSettings.MaxSkills - Settings.Skills.Count;
             var before = Settings.Skills.Count;
-            foreach (var picked in await PickAsync("Add Skills", null, adding: true, room))
+            foreach (var picked in await PickAsync(alternative ? "Add Alternative Looks" : "Add Skills", null, adding: true, room, alternative: alternative))
             {
                 Add(picked);
             }
             if (Settings.Skills.Count > before)
             {
                 _selected = Settings.Skills[before]; // the first of the new ones
+                _showAlt = alternative;
             }
         }
         finally
         {
+            _adding = false;
             Refresh();
         }
+    }
+
+    /// <summary>The slots are being picked.</summary>
+    private bool _adding;
+
+    /// <summary>"+ Add Skill" is greyed out while nothing can be added to the open side; its tooltip says why.</summary>
+    private void ShowAddButton()
+    {
+        var blocked = WhyNothingCanBeAdded();
+        AddButton.IsEnabled = blocked is null && !_adding;
+        AddButton.ToolTip = blocked ?? (_showAlt
+            ? "Add an alternative look to a skill whose icon changes on the same slot (a stance or upgrade), with its own alerts and colours"
+            : null);
+    }
+
+    private string? WhyNothingCanBeAdded()
+    {
+        if (Settings.Skills.Count >= SkillNotifierSettings.MaxSkills)
+        {
+            return $"This preset has {SkillNotifierSettings.MaxSkills} skills and alt skills, the most it can have.";
+        }
+        if (!_showAlt)
+        {
+            return null;
+        }
+        var skills = Settings.Skills.Where(s => !s.IsAlternative).ToList();
+        if (skills.Count == 0)
+        {
+            return "Add a skill on the Skills side first.";
+        }
+        var open = skills.Where(s => Settings.AlternativeLookOf(s) is null).ToList();
+        return open.Count == 0 ? "Every skill already has an alt look. Add a skill on the Skills side first."
+            : open.All(s => s.Slot is null) ? "Pick the slot of a skill on the Skills side first."
+            : null;
     }
 
     /// <summary>Adds the picked slot as "Skill N".</summary>
@@ -1314,6 +1327,23 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         finally
         {
             button.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Picks a burst's button from its setup. Its alerts stay as they are, unlike when it is picked on the grid.</summary>
+    private async Task PickBurstSlotAsync(WatchedSkill check)
+    {
+        if (!_quickslots.IsSetUp)
+        {
+            (_showingDefaults, _showingBurst) = (false, false); // the bar's setup takes the page
+            ShowBarSetup();
+            return;
+        }
+        if (await PickAsync($"Pick the Slot of \"{check.Name}\"", check.Slot, adding: false, 1, except: check) is [var picked, ..])
+        {
+            check.Icon = picked.Picture is { } picture ? SkillIcon.From(picture) : null;
+            MoveTo(check, picked.Slot);
+            Refresh();
         }
     }
 

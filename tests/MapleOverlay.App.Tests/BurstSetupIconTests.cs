@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Settings;
+using MapleOverlay.Features.Common;
 using MapleOverlay.Features.SkillNotifier;
 using MapleOverlay.TestSupport;
 
@@ -19,11 +20,14 @@ public class BurstSetupIconTests
     {
         var icons = new FakeTemplateImages();
         var character = new Character();
-        var view = new SkillNotifierSettingsView(new SkillNotifierSettings(), _ => { }, character: character, icons: icons);
+        var settings = new SkillNotifierSettings();
+        (settings.Burst.Source, settings.Burst.Lasts) = (BurstSource.BuffIcon, BurstLength.WhileShown);
+        settings.MiniBurst.Lasts = BurstLength.WhileShown;
+        var view = new SkillNotifierSettingsView(settings, _ => { }, character: character, icons: icons);
         var host = new Grid { Children = { view } };
         host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         ((Button)LogicalTreeHelper.FindLogicalNode(view, "BurstSetupButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        var list = (StackPanel)LogicalTreeHelper.FindLogicalNode(view, "BurstSetupList");
+        var list = (Panel)LogicalTreeHelper.FindLogicalNode(view, "BurstSetupList");
         foreach (FrameworkElement card in list.Children)
         {
             card.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent)); // it listens only while shown
@@ -51,6 +55,51 @@ public class BurstSetupIconTests
         Assert.All(shown, i => Assert.Equal(Visibility.Collapsed, i.Visibility));
         character.Switch("a");
         Assert.All(shown, i => Assert.Equal(Visibility.Visible, i.Visibility));
+    });
+
+    [Fact]
+    public void A_burst_shows_only_what_its_start_and_end_need() => StaThread.Run(() =>
+    {
+        var settings = new SkillNotifierSettings();
+        settings.BurstReady.Slot = new QuickslotSlot(0, 5);
+        var view = new SkillNotifierSettingsView(settings, _ => { }, character: new Character(), icons: new FakeTemplateImages());
+        var host = new Grid { Children = { view } };
+        host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
+        ((Button)LogicalTreeHelper.FindLogicalNode(view, "BurstSetupButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        var list = (Panel)LogicalTreeHelper.FindLogicalNode(view, "BurstSetupList");
+        foreach (FrameworkElement card in list.Children)
+        {
+            card.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+        }
+        string[] Rows(int card) => [.. All<SettingRow>(list.Children[card]).Where(r => r.Visibility == Visibility.Visible).Select(r => r.Label)];
+        void Picture(string name)
+        {
+            if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is { Length: > 0 } folder)
+            {
+                Render(host, (FrameworkElement)list.Parent, Path.Combine(folder, name));
+            }
+        }
+
+        Assert.Equal(["Starts With", "Button", "Ends", "Lasts"], Rows(0));
+        Assert.Equal(["Starts With", "Button", "Ends", "Lasts"], Rows(1));
+        Assert.Contains(All<TextBlock>(list.Children[0]), t => t.Text == "Row 1 \u2022 Slot 6");
+        Assert.Contains(All<TextBlock>(list.Children[1]), t => t.Text == "Not Set");
+        Picture("burst-setup-default.png");
+
+        settings.Burst.Lasts = BurstLength.WhileShown;
+        settings.MiniBurst.Source = BurstSource.BuffIcon;
+        Assert.Equal(["Starts With", "Button", "Ends", "If Not Seen", "Buff Icon"], Rows(0));
+        Assert.Equal(["Starts With", "Ends", "Lasts", "Buff Icon"], Rows(1));
+        Picture("burst-setup-mixed.png");
+
+        settings.MiniBurst.Lasts = BurstLength.WhileShown;
+        // The icon starts it, so there is no icon to miss: the time stays in sight, greyed out with a note.
+        Assert.Equal(["Starts With", "Ends", "If Not Seen", "Buff Icon"], Rows(1));
+        bool TimeIsOn(int card) => All<SettingRow>(list.Children[card]).Single(r => r.Label == "If Not Seen").IsEnabled;
+        bool HasNote(int card) => All<TextBlock>(list.Children[card]).Any(t => t.Text.StartsWith("Not needed", StringComparison.Ordinal) && t.Visibility == Visibility.Visible);
+        Assert.Equal((true, false), (TimeIsOn(0), HasNote(0)));
+        Assert.Equal((false, true), (TimeIsOn(1), HasNote(1)));
+        Picture("burst-setup-icon-icon.png");
     });
 
     private static TemplateImageData Icon(int side, byte b, byte g, byte r)

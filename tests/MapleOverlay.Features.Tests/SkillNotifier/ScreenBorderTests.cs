@@ -260,6 +260,7 @@ public class ScreenBorderTests
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
         skill.BorderInBurst = true;
+        _module.Settings.Burst.Source = BurstSource.BuffIcon;
         _module.Settings.Burst.Lasts = BurstLength.Timer;
         _module.Settings.Burst.Seconds = 30;
         var icon = BurstSettings.IconId(null, mini: false);
@@ -283,6 +284,7 @@ public class ScreenBorderTests
         skill.BorderGlow = true;
         skill.BorderOnSkipOnly = false;
         skill.BorderInMiniBurst = true;
+        (_module.Settings.MiniBurst.Source, _module.Settings.MiniBurst.Lasts) = (BurstSource.BuffIcon, BurstLength.WhileShown);
         var icon = BurstSettings.IconId(null, mini: true);
         Assert.Contains(_module.CalibrationRequirements.Icons, i => i.IconId == icon);
 
@@ -297,12 +299,12 @@ public class ScreenBorderTests
     [Fact]
     public void Burst_settings_are_saved()
     {
-        _module.Settings.MiniBurst.Lasts = BurstLength.Timer;
+        _module.Settings.MiniBurst.Lasts = BurstLength.WhileShown;
         _module.Settings.Burst.Seconds = 45;
 
         var saved = _section.Get<SkillNotifierSettings>();
 
-        Assert.Equal((45, BurstLength.Timer), (saved.Burst.Seconds, saved.MiniBurst.Lasts));
+        Assert.Equal((45, BurstLength.WhileShown), (saved.Burst.Seconds, saved.MiniBurst.Lasts));
     }
 
     [Fact]

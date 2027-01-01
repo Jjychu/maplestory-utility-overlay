@@ -16,6 +16,12 @@ public interface ITemplateImages
     /// <summary>The template with id <paramref name="templateId"/> in the current profile, or null if there is none (not calibrated, no such icon, unreadable profile).</summary>
     TemplateImageData? Get(string templateId);
 
+    /// <summary>
+    /// Whether any of the player's profiles, whatever its size, has the template. True when that can't be told (a profile that
+    /// can't be read), so nothing that relies on it is given up.
+    /// </summary>
+    bool IsCalibratedAnywhere(string templateId) => Get(templateId) is not null;
+
     /// <summary>Raised on the UI thread when the answer of <see cref="Get"/> may have changed: a profile was saved or the game's client size changed.</summary>
     event EventHandler? Changed;
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Calibration;
 using MapleOverlay.Core.Detection;
@@ -11,8 +12,10 @@ namespace MapleOverlay.Vision.Quickslot;
 /// <see cref="SkillReady"/> once when a cell goes from showing its cooldown (the number, or the dark strip of the last
 /// seconds) to plainly bright with neither, and <see cref="SkillUsed"/> when a ready cell starts showing a cooldown.
 /// A cell that was never seen on cooldown doesn't alert; nor does one that is dimmed without a number (a whole-bar fade),
-/// because a ready cell has to be at least as bright as it was during the cooldown and, once seen ready, nearly as
-/// bright as it was then. A cell with the white line over it (<see cref="CooldownSlotReading.HasLine"/>, a sequence
+/// because a ready cell has to be as bright as it was during the cooldown and, once seen ready, nearly as
+/// bright as it was then. Only a brightness that lasts counts (<see cref="SteadyFor"/>), and a cell that stays plainly
+/// bright below it is taken as ready after <see cref="RecoverAfter"/>: one over-bright moment (a fade, a tooltip over the
+/// bar) must not keep it from alerting for the rest of the session. A cell with the white line over it (<see cref="CooldownSlotReading.HasLine"/>, a sequence
 /// that can't be used) never alerts, and has to be seen on cooldown again before it can. While much of the bar is
 /// covered (<see cref="QuickslotCoverGuard"/>) or the bar isn't showing (<see cref="QuickslotBarDetector"/>) nothing is
 /// published. When the bar is back (as the shared <see cref="QuickslotBarTracker"/> tells, also to a detector rebuilt
@@ -38,6 +41,18 @@ public sealed class CooldownReadyDetector : IDetector
 
     /// <summary>A ready cell must be at least this share of the brightest level it was seen ready at.</summary>
     public const double ReadyLevelShare = 0.85;
+
+    /// <summary>How long a brightness must last to be remembered as the cell's own.</summary>
+    public static readonly TimeSpan SteadyFor = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>A cell that shows no cooldown and keeps its brightness this long is ready, though it was once seen brighter.</summary>
+    public static readonly TimeSpan RecoverAfter = TimeSpan.FromSeconds(2);
+
+    /// <summary>That cell must still have this share of the remembered brightness: a dimmed one (under half) is no ready cell.</summary>
+    public const double RecoverShare = 0.6;
+
+    /// <summary>How much of its brightness a cell may lose and still count as keeping it.</summary>
+    public const double SteadyShare = 0.95;
 
     private readonly IQuickslotWatchSource _source;
     private readonly QuickslotBarDetector? _bar;
@@ -184,8 +199,10 @@ public sealed class CooldownReadyDetector : IDetector
         {
             state.CleanFrames = 0;
             state.CoolingFrames++;
+            state.DullSince = null;
             state.Returning = false; // still cooling: the ready to come is seen as usual
-            state.CoolingLevel = Math.Max(state.CoolingLevel, seen.Level);
+            state.Ready.Restart();
+            state.Cooling.Add(seen.Level, at);
             if (state.CoolingFrames >= UsedFrames && state.Phase != Phase.Cooling)
             {
                 if (state.Phase == Phase.Ready)
@@ -198,18 +215,19 @@ public sealed class CooldownReadyDetector : IDetector
         }
 
         state.CoolingFrames = 0;
+        var bright = IsBright(id, seen.Level, state, at);
         switch (state.Phase)
         {
             case Phase.Cooling:
                 // Bright again: as bright as it was while cooling and, once known, as bright as it is ready.
-                if (seen.Level >= state.CoolingLevel && (state.ReadyLevel is not { } known || seen.Level >= known * ReadyLevelShare))
+                if (bright)
                 {
                     if (++state.CleanFrames >= ReadyFrames)
                     {
                         state.Phase = Phase.Ready;
-                        state.CoolingLevel = 0;
+                        state.Cooling.Clear();
                         state.CleanFrames = 0;
-                        state.ReadyLevel = Math.Max(state.ReadyLevel ?? 0, seen.Level);
+                        state.Ready.Add(seen.Level, at);
                         events.Publish(new SkillReady(id, at, Missed: state.Returning));
                         state.Returning = false;
                     }
@@ -222,7 +240,7 @@ public sealed class CooldownReadyDetector : IDetector
             case Phase.Ready:
                 // Ready before the bar went, and still up now it is back: nothing to tell.
                 state.Returning = false;
-                state.ReadyLevel = Math.Max(state.ReadyLevel ?? 0, seen.Level);
+                state.Ready.Add(seen.Level, at);
                 break;
             default:
                 // Never seen on cooldown (watching just started, or the line just went): ready, but silently, the bar's
@@ -230,12 +248,12 @@ public sealed class CooldownReadyDetector : IDetector
                 // reported as up (no alert), so what is ready is known; one that was unusable isn't, as it never alerts
                 // until seen on cooldown again.
                 state.Returning = false;
-                if (seen.Level >= (state.ReadyLevel ?? 0) * ReadyLevelShare && ++state.CleanFrames >= ReadyFrames)
+                if (bright && ++state.CleanFrames >= ReadyFrames)
                 {
                     var unknown = state.Phase == Phase.Unknown;
                     state.Phase = Phase.Ready;
                     state.CleanFrames = 0;
-                    state.ReadyLevel = Math.Max(state.ReadyLevel ?? 0, seen.Level);
+                    state.Ready.Add(seen.Level, at);
                     if (unknown)
                     {
                         events.Publish(new SkillSeenReady(id, at));
@@ -243,6 +261,42 @@ public sealed class CooldownReadyDetector : IDetector
                 }
                 break;
         }
+    }
+
+    /// <summary>
+    /// The cell, showing no cooldown, is as bright as it was while cooling and, once known, nearly as bright as it is ready;
+    /// or it has kept a brightness not far below for <see cref="RecoverAfter"/>, and what was remembered is forgotten.
+    /// </summary>
+    private static bool IsBright(string id, double level, CellState state, TimeSpan at)
+    {
+        var needed = Math.Max(state.Phase == Phase.Cooling ? state.Cooling.Level : 0, state.Ready.Level * ReadyLevelShare);
+        if (level >= needed || state.Phase == Phase.Ready)
+        {
+            state.DullSince = null;
+            return true;
+        }
+        if (level < needed * RecoverShare)
+        {
+            state.DullSince = null;
+            return false;
+        }
+        if (state.DullSince is not { } since || level < state.DullLevel * SteadyShare || level > state.DullLevel / SteadyShare)
+        {
+            state.DullSince = at;
+            state.DullLevel = level;
+            return false;
+        }
+        if (at - since < RecoverAfter)
+        {
+            return false;
+        }
+        Trace.TraceInformation(
+            $"Quickslots: {id} taken as ready at {at.TotalSeconds:0.00} s with brightness {level:0}, though {needed:0} was asked (cooling {state.Cooling.Level:0}, ready {state.Ready.Level:0})");
+        state.Cooling.Clear();
+        state.Ready.Clear();
+        state.DullSince = null;
+        state.CleanFrames = ReadyFrames - 1; // it has been clear for long enough
+        return true;
     }
 
     private void ApplyConfig(QuickslotWatchConfig config)
@@ -274,6 +328,46 @@ public sealed class CooldownReadyDetector : IDetector
         Unusable,
     }
 
+    /// <summary>The brightest level that lasted for <see cref="SteadyFor"/>; until one has, the lowest seen.</summary>
+    private sealed class LastingLevel
+    {
+        private double? _lasting;
+        private double? _lowest;
+        private TimeSpan _since;
+
+        public double Level => _lasting ?? _lowest ?? 0;
+
+        public void Add(double level, TimeSpan at)
+        {
+            if (_lowest is not { } lowest)
+            {
+                _lowest = level;
+                _since = at;
+                return;
+            }
+            _lowest = Math.Min(lowest, level);
+            if (at - _since >= SteadyFor)
+            {
+                _lasting = Math.Max(_lasting ?? 0, _lowest.Value);
+                _lowest = level;
+                _since = at;
+            }
+        }
+
+        /// <summary>The cell showed something else meanwhile: what lasted is kept, what hadn't yet starts over.</summary>
+        public void Restart()
+        {
+            _lasting ??= _lowest;
+            _lowest = null;
+        }
+
+        public void Clear()
+        {
+            _lasting = null;
+            _lowest = null;
+        }
+    }
+
     private sealed class CellState(QuickslotBox box)
     {
         public QuickslotBox Box { get; } = box;
@@ -302,20 +396,28 @@ public sealed class CooldownReadyDetector : IDetector
 
         public int CleanFrames { get; set; }
 
-        /// <summary>The brightest level seen during this cooldown.</summary>
-        public double CoolingLevel { get; set; }
+        /// <summary>How bright it was during this cooldown.</summary>
+        public LastingLevel Cooling { get; } = new();
 
-        /// <summary>The brightest level seen while ready.</summary>
-        public double? ReadyLevel { get; set; }
+        /// <summary>How bright it is while ready.</summary>
+        public LastingLevel Ready { get; } = new();
+
+        /// <summary>Since when it has shown no cooldown at <see cref="DullLevel"/>, which is less than asked; null if it hasn't.</summary>
+        public TimeSpan? DullSince { get; set; }
+
+        public double DullLevel { get; set; }
 
         /// <summary>The bar is covered or the cell is unusable: frames in a row start over, what is known stays.</summary>
         public void Hold()
         {
             CoolingFrames = 0;
             CleanFrames = 0;
+            DullSince = null;
+            Ready.Restart();
+            Cooling.Restart();
             if (Phase == Phase.Unusable)
             {
-                CoolingLevel = 0;
+                Cooling.Clear();
             }
         }
 
@@ -325,8 +427,9 @@ public sealed class CooldownReadyDetector : IDetector
             Phase = Phase.Unknown;
             CoolingFrames = 0;
             CleanFrames = 0;
-            CoolingLevel = 0;
-            ReadyLevel = null;
+            DullSince = null;
+            Cooling.Clear();
+            Ready.Clear();
         }
     }
 }
