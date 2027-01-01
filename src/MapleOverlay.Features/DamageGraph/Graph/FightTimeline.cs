@@ -47,6 +47,17 @@ internal static class BurstWindows
     /// </summary>
     private const double NoBurstLastsSoLong = 90;
 
+    /// <summary>
+    /// The fight without the burst icons of other characters, where its own character's were seen too. Until 2026-12-31 every
+    /// character's icon was searched, and one could match another buff: a mini burst of 3.5 s that never was.
+    /// </summary>
+    public static SavedFight WithoutOthersIcons(SavedFight fight)
+    {
+        bool IsOwn(string id) => id.EndsWith("-" + fight.Character, StringComparison.Ordinal);
+        return fight.Character is null || !fight.Marks.Any(m => BurstCooldowns.IsBurstBuff(m.Id) && IsOwn(m.Id!)) ? fight
+            : fight with { Marks = [.. fight.Marks.Where(m => !BurstCooldowns.IsBurstBuff(m.Id) || IsOwn(m.Id!) || m.Id is BurstCooldowns.BurstBuff or BurstCooldowns.MiniBurstBuff)] };
+    }
+
     /// <summary>The fight without uses of the burst buttons that weren't any, nor the ready that followed each.</summary>
     public static SavedFight WithoutFalseUses(SavedFight fight)
     {

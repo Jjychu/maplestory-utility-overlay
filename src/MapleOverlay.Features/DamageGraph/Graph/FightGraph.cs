@@ -18,7 +18,7 @@ internal sealed class FightGraph
     public FightGraph(SavedFight fight, BurstRules? rules = null)
     {
         ArgumentNullException.ThrowIfNull(fight);
-        Fight = fight = SkillCooldowns.WithoutFalseUses(BurstWindows.WithoutFalseUses(fight));
+        Fight = fight = SkillCooldowns.WithoutFalseUses(BurstWindows.WithoutFalseUses(BurstWindows.WithoutOthersIcons(fight)));
         Total = new ReadCurve(fight.Damage.Select(d => new CurvePoint(d.Seconds, d.Damage)), fight.Seconds);
         Hp = new BossPhases(fight.BossHp, fight.Seconds, fight.JoinedPhases, fight.DeletedPhases,
             fight.RestartsRecorded ? [.. fight.Marks.Where(m => m.Type == FightMarkTypes.AnalysisRestarted).Select(m => m.Seconds)] : null, fight.MarkedTransitions);
@@ -91,6 +91,9 @@ internal sealed class FightGraph
     public BossPhases Hp { get; }
 
     public IReadOnlyList<BurstWindow> Bursts { get; private set; }
+
+    /// <summary>Which of its kind each of <see cref="Bursts"/> is in the whole fight, from 1: the same numbers as in Stats.</summary>
+    public IReadOnlyList<int> BurstNumbers => [.. Bursts.Select((b, i) => Bursts.Take(i + 1).Count(o => o.Kind == b.Kind))];
 
     /// <summary>The times of the bursts whose end wasn't seen: how long they lasted is an estimate.</summary>
     public IReadOnlySet<Span> UnseenEnds { get; private set; } = new HashSet<Span>();

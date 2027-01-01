@@ -290,7 +290,7 @@ public class FightGraphWindowTests
         pane.ShowOptions(true);
         Arrange(window);
         bool Marks() => pane.View.LaidRows.Any(r => r.Items.Contains(Skill));
-        bool Shaded() => Enumerable.Range(0, (int)pane.View.ActualWidth).Any(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))?.Split(' ')[0] == "O");
+        bool Shaded() => Enumerable.Range(0, (int)pane.View.ActualWidth).Any(x => pane.View.FullLabelAt(new Point(x, pane.View.ChartArea.Top - 12))?.Contains("(O)", StringComparison.Ordinal) == true);
         List<string> Places() => [.. All<Button>(All<ShowPanel>(window).Single()).Select(Name).Where(n => n is "Colour of Origin" or "Use Big one" or "Don't use Big one")];
         void Is(bool shown, string place)
         {
@@ -1529,7 +1529,7 @@ public class FightGraphWindowTests
         origin.SelectedItem = origin.Items.Cast<StatsPick>().Single(p => p.Id == "big-one");
         Arrange(window);
 
-        Assert.StartsWith("O ", Assert.Single(Labels(), l => l.Split(' ')[0] == "O"));
+        Assert.Matches(@"^B\d+ \(O\) ", Assert.Single(Labels(), l => l.Contains("(O)", StringComparison.Ordinal)));
         // Its bursts and its marks have one colour, and one box among the shaded times; it isn't with the skills.
         var skill = GraphKeys.Skill("big-one");
         var colors = new GraphColors(options, dark: true, "", "big-one");
@@ -1696,7 +1696,7 @@ public class FightGraphWindowTests
         var labels = Enumerable.Range(0, (int)view.ActualWidth).Select(x => view.FullLabelAt(new Point(x, view.ChartArea.Top - 12))).OfType<string>().Distinct().ToList();
 
         Assert.Equal(5, labels.Count);
-        Assert.Contains(labels, l => l.StartsWith("M at least ", StringComparison.Ordinal));
+        Assert.Contains(labels, l => l.StartsWith("M1 at least ", StringComparison.Ordinal));
         Assert.Null(view.FullLabelAt(new Point(view.ChartArea.Left + 100, view.ChartArea.Top + 50)));
         window.Close();
     });
