@@ -126,6 +126,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
         ForgetReads();
         _running.Add(context.Events.Subscribe<DetectionPaused>(_ => ForgetReads()));
         _running.Add(context.Events.Subscribe<BossHpRead>(SawBoss));
+        _running.Add(context.Events.Subscribe<BossHpUnreadable>(SawHpCovered));
         _running.Add(context.Events.Subscribe<BattleAnalysisRead>(SawAnalysis));
         _running.Add(_tickerFactory().Start(() =>
         {
@@ -136,6 +137,7 @@ public sealed partial class DamageGraphModule : IFeatureModule, IFightReadingsWa
                 OnFightEnded(); // it waited out a transition that never ended
             }
             RemindOfAnalysis(context.Clock.Now);
+            _hpSettled &= IsRecording; // the next log is told of anew
             Remind(recording, context.Clock.Now);
             RefreshLabel(); // a run that ended
         }));

@@ -33,6 +33,9 @@ public sealed class DamageGraphSettings
     /// <summary>Whether a banner says to start Battle Analysis again after a transition.</summary>
     public bool RemindAfterTransition { get; set; }
 
+    /// <summary>Whether a banner says once, at the start of a log, that the boss's HP % is covered.</summary>
+    public bool BannerWhenHpCovered { get; set; } = true;
+
     public const int MinLogEndSeconds = 0, MaxLogEndSeconds = 60, DefaultLogEndSeconds = 60;
 
     /// <summary>A recorded boss fight whose boss is gone ends once its HP has been off the screen this long with Battle Analysis missing or standing still, whatever the app's own wait is.</summary>

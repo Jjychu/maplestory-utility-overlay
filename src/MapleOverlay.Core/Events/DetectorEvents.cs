@@ -139,3 +139,9 @@ public sealed record BattleAnalysisRead(long TotalDamage, TimeSpan Duration, Tim
 /// </summary>
 /// <param name="Percent">0 to 100, in steps of 0.1.</param>
 public sealed record BossHpRead(double Percent, TimeSpan Timestamp) : IOverlayEvent;
+
+/// <summary>
+/// A boss fight's HP bar is on the screen, but the HP % under the portrait can't be read: something covers it, or it is
+/// fading. Raised about once a second while that lasts, so a single one means little.
+/// </summary>
+public sealed record BossHpUnreadable(TimeSpan Timestamp) : IOverlayEvent;

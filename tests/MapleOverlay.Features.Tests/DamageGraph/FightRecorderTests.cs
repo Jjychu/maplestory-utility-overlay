@@ -19,6 +19,8 @@ public class FightRecorderTests
 
     private void Hp(double at, double percent) => _recorder.On(new BossHpRead(percent, S(at)));
 
+    private void HpCovered(double at) => _recorder.On(new BossHpUnreadable(S(at)));
+
     private void BossStarts(double at) => _recorder.On(new BossFightStarted(S(at)));
 
     private void BossEnds(double at) => _recorder.On(new BossFightEnded(S(at)));
@@ -33,6 +35,65 @@ public class FightRecorderTests
     }
 
     private static IEnumerable<(double, long)> Damage(SavedFight fight) => fight.Damage.Select(d => (d.Seconds, d.Damage));
+
+    [Theory]
+    [InlineData(true)] // the bar comes during the log
+    [InlineData(false)] // it was up already
+    public void A_log_by_hand_of_a_boss_whose_hp_is_covered_is_a_boss_fight(bool barComesLater)
+    {
+        if (!barComesLater)
+        {
+            BossStarts(0);
+            _recorder.StopByHand(S(0.5));
+        }
+        _recorder.StartByHand(S(1));
+        if (barComesLater)
+        {
+            BossStarts(2);
+        }
+        else
+        {
+            HpCovered(2);
+        }
+        Runs(3, 30);
+        _recorder.StopByHand(S(30));
+
+        var fight = Assert.Single(_saved);
+        Assert.Equal(FightKind.Boss, fight.Kind);
+        Assert.Empty(fight.BossHp);
+    }
+
+    [Fact]
+    public void A_log_by_hand_after_the_boss_went_is_no_boss_fight()
+    {
+        BossStarts(0);
+        HpCovered(1);
+        _recorder.StopByHand(S(2));
+        _recorder.StartByHand(S(5)); // the app still counts the boss as there
+        Runs(6, 30);
+        BossEnds(15);
+        _recorder.StopByHand(S(30));
+
+        Assert.Equal(FightKind.Run, Assert.Single(_saved).Kind);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_run_is_a_boss_fight_if_a_covered_boss_was_there_whose_start_was_missed(bool boss)
+    {
+        Runs(0, 20);
+        if (boss)
+        {
+            HpCovered(20.5);
+        }
+        Runs(21, 40, totalAtFrom: 2100, durationAtFrom: 21);
+        _recorder.Advance(S(60));
+
+        var fight = Assert.Single(_saved);
+        Assert.Equal((boss ? FightKind.Boss : FightKind.Run, false), (fight.Kind, fight.Temporary));
+        Assert.Equal(40, fight.Seconds);
+    }
 
     [Fact]
     public void A_logged_boss_fight_waits_while_nothing_goes_on_with_the_bar_in_view()

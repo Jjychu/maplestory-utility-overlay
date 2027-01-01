@@ -59,6 +59,13 @@ public sealed partial class DamageGraphModule
         set => Choose(s => s.RemindAfterTransition = value);
     }
 
+    /// <summary>Whether a banner says once, at the start of a log, that the boss's HP % is covered.</summary>
+    public bool BannerWhenHpCovered
+    {
+        get => Choices.BannerWhenHpCovered;
+        set => Choose(s => s.BannerWhenHpCovered = value);
+    }
+
     /// <summary>How many seconds Battle Analysis must be missing or standing still, with no boss HP, before a recorded boss fight whose boss is gone ends.</summary>
     public int LogEndSeconds
     {

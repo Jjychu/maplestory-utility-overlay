@@ -135,6 +135,10 @@ public sealed class DamageGraphSettingsView : UserControl
         repop.SetResourceReference(StyleProperty, "Switch");
         AutomationProperties.SetName(repop, "Banner to Start Battle Analysis When It Isn't Running");
         repop.Click += (_, _) => _module.RemindAfterTransition = repop.IsChecked == true;
+        var covered = new CheckBox { IsChecked = _module.BannerWhenHpCovered, VerticalAlignment = VerticalAlignment.Center };
+        covered.SetResourceReference(StyleProperty, "Switch");
+        AutomationProperties.SetName(covered, "Banner When the Boss's HP % Is Covered");
+        covered.Click += (_, _) => _module.BannerWhenHpCovered = covered.IsChecked == true;
         var logEnd = new NumberBox
         {
             Minimum = DamageGraphSettings.MinLogEndSeconds, Maximum = DamageGraphSettings.MaxLogEndSeconds, SmallChange = 5, Unit = " s",
@@ -173,6 +177,10 @@ public sealed class DamageGraphSettingsView : UserControl
                 BorderThickness = new Thickness(0), ToolTip = "A banner, when Battle Analysis stands still and no boss HP is seen for this long, and again every minute. 0 is never.",
             },
             new SettingRow("Banner to Start Battle Analysis When It Isn't Running", repop) { BorderThickness = new Thickness(0) },
+            new SettingRow("Banner When the Boss's HP % Is Covered", covered)
+            {
+                BorderThickness = new Thickness(0), ToolTip = "Once, at the start of a log, if the HP bar shows but the number under the boss's portrait can't be read. The fight is logged as a boss fight all the same, without the HP.",
+            },
 
             new SettingRow("Picture at the Start", picture) { BorderThickness = new Thickness(0) }, about));
 
