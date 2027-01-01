@@ -283,6 +283,25 @@ public class SkillSelectionTests
     });
 
     [Fact]
+    public void Repeats_that_differ_read_mixed_and_are_given_to_all() => OnPage(2, page =>
+    {
+        var (a, b) = (page.Skills[0], page.Skills[1]);
+        (a.BorderGlow, b.BorderGlow, a.BorderMotion, b.BorderMotion) = (true, true, ScreenGlowMotion.Pulse, ScreenGlowMotion.Heartbeat);
+        (b.BorderCycles, b.BorderAfter) = (3, ScreenGlowAfter.RampDown);
+        page.View.PickAll();
+        page.Open("Border");
+        var panel = All<ScreenGlowOptionsView>(page.Detail).Single();
+        Assert.Equal(("Mixed", true, true), (page.Box("Repeat").Text, panel.OffersAfter, panel.OffersRampTime));
+        Assert.Equal((0, 3, ScreenGlowAfter.Steady, ScreenGlowAfter.RampDown), (a.BorderCycles, b.BorderCycles, a.BorderAfter, b.BorderAfter));
+
+        panel.PickCycles(5);
+        panel.PickAfter(ScreenGlowAfter.Steady);
+
+        Assert.Equal((5, 5, ScreenGlowAfter.Steady, ScreenGlowAfter.Steady), (a.BorderCycles, b.BorderCycles, a.BorderAfter, b.BorderAfter));
+        Assert.Equal((ScreenGlowMotion.Pulse, ScreenGlowMotion.Heartbeat, "5"), (a.BorderMotion, b.BorderMotion, page.Box("Repeat").Text));
+    });
+
+    [Fact]
     public void Sides_that_differ_are_turned_on_for_all_one_at_a_time() => OnPage(2, page =>
     {
         var (a, b) = (page.Skills[0], page.Skills[1]);

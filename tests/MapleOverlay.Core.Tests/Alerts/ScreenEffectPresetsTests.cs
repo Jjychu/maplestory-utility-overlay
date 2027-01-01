@@ -28,6 +28,8 @@ public class ScreenEffectPresetsTests
         public int FadeInMilliseconds { get => _first.FadeInMilliseconds; set => _first.FadeInMilliseconds = value; }
         public int PatternSpeed { get => _first.PatternSpeed; set => _first.PatternSpeed = value; }
         public int MotionSpeed { get => _first.MotionSpeed; set => _first.MotionSpeed = value; }
+        public int Cycles { get => _first.Cycles; set => _first.Cycles = value; }
+        public ScreenGlowAfter After { get => _first.After; set => _first.After = value; }
         public int RampMilliseconds { get => _first.RampMilliseconds; set => _first.RampMilliseconds = value; }
         public int BarPercent { get => _first.BarPercent; set => _first.BarPercent = value; }
         public bool Repeat { get => _first.Repeat; set => _first.Repeat = value; }
@@ -58,6 +60,7 @@ public class ScreenEffectPresetsTests
                 double d => d < 0.5 ? d + 1.5 : d - 0.2,
                 ScreenGlowPattern => ScreenGlowPattern.ThornBriar,
                 ScreenGlowMotion => ScreenGlowMotion.Heartbeat,
+                ScreenGlowAfter => ScreenGlowAfter.RampDown,
                 string => "#123456",
                 _ => throw new InvalidOperationException($"Teach this test the setting {setting.Name}."),
             });

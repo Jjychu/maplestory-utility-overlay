@@ -199,6 +199,69 @@ public class ScreenBorderLookTests
         Assert.True(frames.Where(f => f.At > TimeSpan.FromMilliseconds(700) && f.At < TimeSpan.FromSeconds(1.25)).All(f => f.Value <= 0.2));
     }
 
+    [Theory]
+    [InlineData(ScreenGlowMotion.Pulse)]
+    [InlineData(ScreenGlowMotion.Heartbeat)]
+    [InlineData(ScreenGlowMotion.Swell)]
+    public void A_motion_played_once_dips_at_the_start_then_holds_at_full_strength(ScreenGlowMotion motion)
+    {
+        var frames = Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(10), new ScreenGlowLook(Motion: motion, FadeMilliseconds: 500, Cycles: 1, After: ScreenGlowAfter.Steady)));
+
+        Assert.Equal(frames.Select(f => f.At).Order(), frames.Select(f => f.At));
+        Assert.Contains(frames, f => f.At > TimeSpan.Zero && f.At < TimeSpan.FromSeconds(2) && f.Value < 0.3);
+        var later = frames.Where(f => f.At >= TimeSpan.FromSeconds(2) && f.At <= TimeSpan.FromSeconds(9.5)).ToList();
+        Assert.NotEmpty(later);
+        Assert.All(later, f => Assert.Equal(1, f.Value, 6));
+        Assert.Equal(1, frames.Last(f => f.At < TimeSpan.FromSeconds(2)).Value, 6);
+        Assert.Equal((TimeSpan.FromSeconds(10), 0), frames[^1]);
+    }
+
+    [Fact]
+    public void A_heartbeat_played_once_beats_twice_then_ramps_down_in_the_time_chosen()
+    {
+        var frames = Frames(ScreenBorder.Animation(
+            1, TimeSpan.FromSeconds(10), new ScreenGlowLook(Motion: ScreenGlowMotion.Heartbeat, FadeMilliseconds: 500, RampMilliseconds: 3000, Cycles: 1, After: ScreenGlowAfter.RampDown)));
+
+        var settled = frames.Last(f => f.Value >= 0.99).At;
+        Assert.InRange(settled.TotalSeconds, 0.6, 1.3);
+        Assert.Equal(2, frames.Count(f => f.At < settled && f.Value >= 0.79));
+        var faint = frames.First(f => f.At > settled);
+        Assert.Equal(settled + TimeSpan.FromSeconds(3), faint.At);
+        Assert.Equal(ScreenBorder.RampLow, faint.Value, 6);
+        Assert.Equal(ScreenBorder.RampLow, frames.Single(f => f.At == TimeSpan.FromSeconds(9.5)).Value, 6);
+    }
+
+    [Theory]
+    [InlineData(ScreenGlowMotion.Pulse, 1)]
+    [InlineData(ScreenGlowMotion.Heartbeat, 2)]
+    [InlineData(ScreenGlowMotion.Swell, 1)]
+    public void A_motion_plays_as_many_times_as_asked_before_it_settles(ScreenGlowMotion motion, int peaksPerCycle)
+    {
+        var frames = Frames(ScreenBorder.Animation(1, TimeSpan.FromSeconds(20), new ScreenGlowLook(Motion: motion, FadeMilliseconds: 500, Cycles: 3)));
+
+        Assert.Equal(frames.Select(f => f.At).Order(), frames.Select(f => f.At));
+        var peaks = Enumerable.Range(1, frames.Count - 2).Count(i => frames[i].Value >= 0.79 && frames[i].Value > frames[i - 1].Value && frames[i].Value > frames[i + 1].Value);
+        Assert.Equal(3 * peaksPerCycle, peaks);
+        Assert.Equal(1, frames.Single(f => f.At == TimeSpan.FromSeconds(19.5)).Value, 6);
+    }
+
+    [Theory]
+    [InlineData(ScreenGlowMotion.Pulse, 0)]
+    [InlineData(ScreenGlowMotion.Heartbeat, 500)]
+    [InlineData(ScreenGlowMotion.Swell, 0)]
+    public void A_glow_too_short_for_the_whole_cycle_still_ends_on_time(ScreenGlowMotion motion, int fade)
+    {
+        foreach (var after in new[] { ScreenGlowAfter.Steady, ScreenGlowAfter.RampDown })
+        {
+            var length = TimeSpan.FromMilliseconds(200);
+            var frames = Frames(ScreenBorder.Animation(1, length, new ScreenGlowLook(Motion: motion, FadeMilliseconds: fade, NoFade: fade == 0, RampMilliseconds: 3000, Speed: 0.25, Cycles: 2, After: after)));
+
+            Assert.Equal(frames.Select(f => f.At).Order(), frames.Select(f => f.At));
+            Assert.All(frames, f => Assert.InRange(f.Value, 0, 1));
+            Assert.Equal((length, 0), frames[^1]);
+        }
+    }
+
     [Fact]
     public void Rain_and_the_sweep_lay_themselves_out_once_the_size_is_known()
     {

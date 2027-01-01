@@ -264,12 +264,12 @@ public class SummonTimersModuleTests
     [Fact]
     public void The_screen_glow_speed_and_ramp_time_survive_saving_and_old_files_get_the_defaults()
     {
-        var a = new Summon { BorderMotionSpeed = 250, BorderRampMilliseconds = 1200 };
+        var a = new Summon { BorderMotionSpeed = 250, BorderRampMilliseconds = 1200, BorderCycles = 3, BorderAfter = ScreenGlowAfter.RampDown };
         var b = System.Text.Json.JsonSerializer.Deserialize<Summon>(System.Text.Json.JsonSerializer.Serialize(a))!;
 
-        Assert.Equal((250, 1200), (b.BorderMotionSpeed, b.BorderRampMilliseconds));
+        Assert.Equal((250, 1200, 3, ScreenGlowAfter.RampDown), (b.BorderMotionSpeed, b.BorderRampMilliseconds, b.BorderCycles, b.BorderAfter));
         var old = System.Text.Json.JsonSerializer.Deserialize<Summon>("{\"BorderGlow\":true}")!;
-        Assert.Equal((100, 3000), (old.BorderMotionSpeed, old.BorderRampMilliseconds));
+        Assert.Equal((100, 3000, 0), (old.BorderMotionSpeed, old.BorderRampMilliseconds, old.BorderCycles));
     }
 
     [Fact]

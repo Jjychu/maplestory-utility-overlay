@@ -790,6 +790,31 @@ internal static class ScreenBorder
     /// <summary>The share of full strength a pulse dips to.</summary>
     public const double PulseLow = 0.25;
 
+    /// <summary>The levels of a motion's cycle, how long it takes, and how long after the last level of the last one it has settled at full strength.</summary>
+    private static ((TimeSpan At, double Level)[] Points, TimeSpan Period, TimeSpan Settle) Cycle(ScreenGlowMotion motion, double speed, TimeSpan fadeIn) => motion switch
+    {
+        // After the last beats there is no rest, which would be a gap before settling.
+        ScreenGlowMotion.Heartbeat => ([.. HeartbeatPoints.Select(p => (HeartbeatPeriod / speed * p.At, p.Level))], HeartbeatPeriod / speed, HeartbeatPeriod / speed * 0.2),
+        ScreenGlowMotion.Swell => ([.. SwellPoints.Select(p => (SwellPeriod / speed * p.At, p.Level)), (SwellPeriod / speed * 0.999, SwellLow)], SwellPeriod / speed, SwellPeriod / speed * 0.15),
+        _ => ([(fadeIn, 1), (fadeIn + PulsePeriod / speed / 2, PulseLow)], PulsePeriod / speed, PulsePeriod / speed / 2),
+    };
+
+    /// <summary>The level at <paramref name="time"/> on the straight lines between <paramref name="points"/>.</summary>
+    private static double LevelAt(IReadOnlyList<(TimeSpan At, double Level)> points, TimeSpan time)
+    {
+        for (var i = 1; i < points.Count; i++)
+        {
+            var (from, to) = (points[i - 1], points[i]);
+            if (time < to.At)
+            {
+                return from.Level + (to.Level - from.Level) * Math.Max(0, (time - from.At) / (to.At - from.At));
+            }
+        }
+        return points[^1].Level;
+    }
+
+    private static readonly (double At, double Level)[] HeartbeatPoints = [(0, 0.12), (0.1, 1), (0.22, 0.3), (0.32, 0.8), (0.45, 0.12)];
+
     /// <summary>The fade-out at the end of a held glow that reached its limit.</summary>
     public static readonly TimeSpan HoldFadeOut = TimeSpan.FromMilliseconds(500);
 
@@ -847,20 +872,43 @@ internal static class ScreenBorder
             End(low);
             return animation;
         }
+        if (ScreenGlowMotions.CyclesFor(look.Motion, look.Cycles) is > 0 and var cycles)
+        {
+            // The cycles, up to full strength, then steady or down to faint; where there is no time for all of it, it is cut short.
+            var (cycle, period, settle) = Cycle(look.Motion, speed, fadeIn);
+            List<(TimeSpan At, double Level)> levels = [.. Enumerable.Range(0, cycles).SelectMany(i => cycle.Select(p => (p.At + period * i, p.Level)))];
+            var settled = levels[^1].At + settle;
+            levels.Add((settled, 1));
+            if (look.After == ScreenGlowAfter.RampDown)
+            {
+                var rampEnd = look.RampMilliseconds is { } rampMs ? settled + TimeSpan.FromMilliseconds(rampMs) : holdUntil;
+                if (rampEnd > settled)
+                {
+                    levels.Add((rampEnd, RampLow));
+                }
+            }
+            var times = levels.Select(l => l.At).Append(holdUntil).Where(t => t > TimeSpan.Zero && t < length).Distinct().Order();
+            foreach (var t in times)
+            {
+                At(t, intensity * LevelAt(levels, t) * Envelope(t));
+            }
+            End(intensity * LevelAt(levels, length));
+            return animation;
+        }
         // The repeating motions: a period and its (offset in the period, share of the peak) points.
         (TimeSpan Period, (double At, double Level)[] Points)? repeating = look.Motion switch
         {
-            ScreenGlowMotion.Heartbeat => (HeartbeatPeriod / speed, [(0, 0.12), (0.1, 1), (0.22, 0.3), (0.32, 0.8), (0.45, 0.12)]),
+            ScreenGlowMotion.Heartbeat => (HeartbeatPeriod / speed, HeartbeatPoints),
             ScreenGlowMotion.Swell => (SwellPeriod / speed, SwellPoints),
             _ => null,
         };
-        if (repeating is var (period, points))
+        if (repeating is var (cyclePeriod, points))
         {
-            for (var start = TimeSpan.Zero; start < length; start += period)
+            for (var start = TimeSpan.Zero; start < length; start += cyclePeriod)
             {
                 foreach (var (offset, level) in points)
                 {
-                    var t = start + period * offset;
+                    var t = start + cyclePeriod * offset;
                     if (t > TimeSpan.Zero && t < length)
                     {
                         At(t, intensity * level * Envelope(t));

@@ -88,6 +88,8 @@ public class SharedScreenGlow : IScreenGlowChoice, IMixedValues
         [nameof(FadeInMilliseconds)] = l => l.FadeInMilliseconds,
         [nameof(PatternSpeed)] = l => l.PatternSpeed,
         [nameof(MotionSpeed)] = l => l.MotionSpeed,
+        [nameof(Cycles)] = l => l.Cycles,
+        [nameof(After)] = l => l.After,
         [nameof(RampMilliseconds)] = l => l.RampMilliseconds,
         [nameof(BarPercent)] = l => l.BarPercent,
         [nameof(Repeat)] = l => l.Repeat,
@@ -126,6 +128,10 @@ public class SharedScreenGlow : IScreenGlowChoice, IMixedValues
     public int PatternSpeed { get => First.PatternSpeed; set => Edit(l => l.PatternSpeed = value); }
 
     public int MotionSpeed { get => First.MotionSpeed; set => Edit(l => l.MotionSpeed = value); }
+
+    public int Cycles { get => First.Cycles; set => Edit(l => l.Cycles = value); }
+
+    public ScreenGlowAfter After { get => First.After; set => Edit(l => l.After = value); }
 
     public int RampMilliseconds { get => First.RampMilliseconds; set => Edit(l => l.RampMilliseconds = value); }
 

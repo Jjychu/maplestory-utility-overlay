@@ -37,10 +37,15 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     private readonly TextBlock _cost = new() { Text = "Two moving layers use about twice the CPU.", Margin = new Thickness(0, 0, 0, 6) };
     private readonly CheckBox[] _uses = [Use("Layer 1"), Use("Layer 2"), Use("Glow")];
     private readonly TextBlock _off = new() { Text = "Off. Tick its box to use it.", Margin = new Thickness(0, 0, 0, 6) };
+    /// <summary>The width of the Opacity list, and of the Repeat row's two boxes together.</summary>
+    private const double ChoiceWidth = 180;
+
     private readonly StackPanel _cells = new();
     private readonly ComboBox _pattern = new() { Width = 134 };
     private readonly System.Collections.ObjectModel.ObservableCollection<PatternChoice> _patterns = [];
-    private readonly ComboBox _motion = new() { Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox _motion = new() { Width = ChoiceWidth, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly ComboBox _after = new() { Margin = new Thickness(6, 0, 0, 0) };
+    private readonly NumberBox _cycles = Slide(0, ScreenGlowLimits.MaxCycles, 1);
     private readonly NumberBox _bar = Slide(ScreenGlowLimits.MinBarPercent, ScreenGlowLimits.MaxBarPercent, 1);
     private readonly CheckBox _repeat = new OnOffBox { Content = "Loop", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly NumberBox _pace = Slide(ScreenGlowLimits.MinPatternSpeed, ScreenGlowLimits.MaxPatternSpeed, 1);
@@ -60,6 +65,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     private readonly FrameworkElement _cornerRow;
     private readonly FrameworkElement _paceRow;
     private readonly FrameworkElement _speedRow;
+    private readonly FrameworkElement _afterRow;
     private readonly FrameworkElement _rampRow;
     private readonly FrameworkElement _leadBox;
     private readonly StackPanel _layer = new();
@@ -116,6 +122,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
             _motion.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.Motion(motion), Tag = motion });
         }
         _motion.ToolTip = "How its transparency changes while it is up: holding steady, breathing, beating, swelling and snapping, wandering or building up.";
+        foreach (var after in Enum.GetValues<ScreenGlowAfter>())
+        {
+            _after.Items.Add(new ComboBoxItem { Content = ScreenGlowNames.After(after), Tag = after });
+        }
+        _after.ToolTip = "What it does after the last repeat: stay at full strength, or ramp down. Not used while it keeps repeating (∞).";
+        ToolTipService.SetShowOnDisabled(_after, true);
         _pattern.ItemsSource = _patterns;
         EffectFilter.Attach(_pattern, item => item is PatternChoice c && HiddenEffects.IsHidden(c.Pattern),
             item => item is PatternChoice c ? ScreenGlowNames.Group(c.Pattern) : "");
@@ -135,9 +147,25 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
                 Refresh();
             }
         };
+        _after.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && Layer is { } layer && _after.SelectedItem is ComboBoxItem { Tag: ScreenGlowAfter chosen })
+            {
+                layer.After = chosen;
+                Refresh();
+            }
+        };
         Dress(_strength, "Strength", "%", 100);
         Dress(_pace, "Speed", "%");
         Dress(_speed, "Cycle Speed", "%");
+        Dress(_cycles, "Repeat", "");
+        _cycles.Describe = v => v < 1 ? "∞" : $"{v:0}";
+        _cycles.ToolTip = "How many times it plays before it goes on to what is picked beside it. 0 (∞): it keeps repeating for as long as it is up.";
+        Rested(_cycles, (l, v) =>
+        {
+            l.Cycles = (int)v;
+            Refresh(); // what follows can be picked now, or no longer
+        });
         Dress(_ramp, "Ramp Time", " s", 0.001, "0.0");
         Dress(_bar, "Size", "%");
         Dress(_size, "Size", "%");
@@ -149,7 +177,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         _pace.ToolTip = "How fast the pattern itself moves or builds up.";
         Rested(_size, (l, v) => l.SizePercent = (int)v);
         _size.ToolTip = "How thick or deep it is.";
-        _speed.ToolTip = "How fast the transparency change repeats.";
+        _speed.ToolTip = "How fast the transparency change goes.";
         _ramp.ToolTip = "How long the ramp takes.";
         _repeat.ToolTip = "Ticked: it builds up, goes and starts over. Not ticked: it builds up once and stays.";
         _repeat.Click += (_, _) =>
@@ -233,6 +261,11 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         _sizeRow = Field("Size", _size);
         _paceRow = Field("Speed", _pace);
         _speedRow = Field("Cycle Speed", _speed);
+        var repeats = new DockPanel { Width = ChoiceWidth };
+        DockPanel.SetDock(_cycles, Dock.Left);
+        repeats.Children.Add(_cycles);
+        repeats.Children.Add(_after);
+        _afterRow = Field("Repeat", repeats);
         _rampRow = Field("Ramp Time", _ramp);
         _leadBox = Field("Start Early", _lead);
         BuildColumns();
@@ -250,6 +283,21 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     private readonly ContentControl _colourHost = new() { Focusable = false };
 
     internal const int GlowTab = ScreenGlowLayers.Glow;
+
+    internal bool OffersRepeats => _afterRow.Visibility == Visibility.Visible;
+
+    internal bool OffersRampTime => _rampRow.Visibility == Visibility.Visible;
+
+    internal bool OffersAfter => _after.IsEnabled;
+
+    /// <summary>Sets the number as moving its box does, once that has come to rest.</summary>
+    internal void PickCycles(int cycles)
+    {
+        _cycles.Value = cycles;
+        ApplyMoved();
+    }
+
+    internal void PickAfter(ScreenGlowAfter after) => _after.SelectedIndex = (int)after;
 
     /// <summary>The layer the open tab edits, or null when that tab has none.</summary>
     private IScreenGlowChoice? Layer => LayerOf(_tab);
@@ -512,6 +560,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         var mixedMotion = MixedValue.Is(layer, nameof(layer.Motion));
         _motion.SelectedIndex = mixedMotion ? -1 : Math.Max(0, ScreenGlowNames.Motions.ToList().IndexOf(layer.Motion));
         MixedValue.SetIsShown(_motion, mixedMotion);
+        var mixedAfter = MixedValue.Is(layer, nameof(layer.After));
+        _after.SelectedIndex = mixedAfter ? -1 : (int)layer.After;
+        MixedValue.SetIsShown(_after, mixedAfter);
+        Show(_cycles, layer.Cycles, MixedValue.Is(layer, nameof(layer.Cycles)));
+        _after.IsEnabled = Any(layer, l => l.Cycles > 0);
+        _after.Opacity = _after.IsEnabled ? 1 : 0.5;
         if (!ReferenceEquals(_colourOf, layer))
         {
             _colourOf = layer;
@@ -542,7 +596,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         _leadBox.Visibility = _choice.HasLead ? Visibility.Visible : Visibility.Collapsed;
         _paceRow.Visibility = Any(layer, l => ScreenGlowLimits.Moves(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _speedRow.Visibility = Any(layer, l => ScreenGlowMotions.Repeats(l.Motion)) ? Visibility.Visible : Visibility.Collapsed;
-        _rampRow.Visibility = Any(layer, l => ScreenGlowMotions.IsRamp(l.Motion)) ? Visibility.Visible : Visibility.Collapsed;
+        _afterRow.Visibility = Any(layer, l => ScreenGlowMotions.HasCycles(l.Motion)) ? Visibility.Visible : Visibility.Collapsed;
+        _rampRow.Visibility = Any(layer, l => ScreenGlowMotions.HasRampTime(l.Motion, l.Cycles, l.After)) ? Visibility.Visible : Visibility.Collapsed;
         _cornerRow.Visibility = Any(layer, l => ScreenGlowLimits.HasCorners(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _sideRow.Visibility = Any(layer, l => ScreenGlowLimits.HasSides(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _sizeRow.Visibility = Any(layer, l => ScreenGlowLimits.HasSize(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
@@ -654,7 +709,6 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     {
         _appearance = new StackPanel { Children = { _appearanceHeading } };
         _pattern.Width = 160;
-        _motion.Width = 160;
         foreach (var row in new[]
                  {
                      Field("Pattern", new StackPanel { Orientation = Orientation.Horizontal, Children = { _pattern, _repeat } }), _barBox,
@@ -663,7 +717,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         {
             _appearance.Children.Add(row);
         }
-        foreach (var row in new[] { Field("Strength", _strength), Field("Opacity", _motion), _speedRow, _rampRow })
+        foreach (var row in new[] { Field("Strength", _strength), Field("Opacity", _motion), _afterRow, _speedRow, _rampRow })
         {
             _intensity.Children.Add(row);
         }

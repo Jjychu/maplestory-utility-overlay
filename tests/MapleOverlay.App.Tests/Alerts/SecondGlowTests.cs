@@ -138,6 +138,44 @@ public class SecondGlowTests
     }
 
     [Fact]
+    public void Only_the_motions_with_cycles_can_be_counted_and_what_follows_is_picked_once_they_are()
+    {
+        StaThread.Run(() =>
+        {
+            var glow = new Glow { Motion = ScreenGlowMotion.Heartbeat };
+            var view = new ScreenGlowOptionsView(glow, new Recent());
+
+            Assert.Equal((true, false, false), (view.OffersRepeats, view.OffersAfter, view.OffersRampTime));
+            view.PickCycles(2);
+            Assert.Equal(2, glow.Cycles);
+            Assert.Equal((true, true, false), (view.OffersRepeats, view.OffersAfter, view.OffersRampTime));
+            view.PickAfter(ScreenGlowAfter.RampDown);
+            Assert.Equal(ScreenGlowAfter.RampDown, glow.After);
+            Assert.True(view.OffersRampTime);
+
+            if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is { Length: > 0 } folder)
+            {
+                var host = new Grid { Children = { view } };
+                host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
+                host.SetResourceReference(Panel.BackgroundProperty, "Theme.Bg");
+                host.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
+                host.Measure(new Size(502, 600));
+                host.Arrange(new Rect(0, 0, 502, host.DesiredSize.Height));
+                host.UpdateLayout();
+                var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(753, (int)(host.ActualHeight * 1.5), 144, 144, System.Windows.Media.PixelFormats.Pbgra32);
+                picture.Render(host);
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(picture) } };
+                using var file = System.IO.File.Create(System.IO.Path.Combine(folder, "opacity-once.png"));
+                encoder.Save(file);
+            }
+
+            glow.Motion = ScreenGlowMotion.Wander;
+            view.Pick(ScreenGlowOptionsView.GlowTab);
+            Assert.Equal((false, false), (view.OffersRepeats, view.OffersRampTime));
+        });
+    }
+
+    [Fact]
     public void Dropping_the_first_layer_moves_another_into_its_place()
     {
         StaThread.Run(() =>
@@ -221,6 +259,8 @@ public class SecondGlowTests
         public int PatternSpeed { get => _first.PatternSpeed; set => _first.PatternSpeed = value; }
 
         public int MotionSpeed { get => _first.MotionSpeed; set => _first.MotionSpeed = value; }
+        public int Cycles { get => _first.Cycles; set => _first.Cycles = value; }
+        public ScreenGlowAfter After { get => _first.After; set => _first.After = value; }
 
         public int RampMilliseconds { get => _first.RampMilliseconds; set => _first.RampMilliseconds = value; }
 
