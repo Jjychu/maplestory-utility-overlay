@@ -51,6 +51,14 @@ public sealed partial class DamageGraphModule
     private TimeSpan? _bossSince, _bossSeenAt, _analysisDuration, _analysisMovedAt;
     private bool _isAsking;
 
+    /// <summary>How long the boss's HP % must stay unreadable before a banner says so: it can take a moment to appear.</summary>
+    internal static readonly TimeSpan HpCoveredFor = TimeSpan.FromSeconds(3);
+
+    // Since when and when last the HP % couldn't be read though the bar is up, and whether this log's start is dealt with:
+    // the HP was read, or the player was told.
+    private TimeSpan? _coveredSince, _coveredAt;
+    private bool _hpSettled;
+
     private const string RestartBanner = ModuleId + ".restart-analysis";
 
     private void StopAsking()
@@ -66,6 +74,7 @@ public sealed partial class DamageGraphModule
     {
         StopAsking();
         (_bossSince, _bossSeenAt, _analysisDuration, _analysisMovedAt) = (null, null, null, null);
+        (_coveredSince, _coveredAt) = (null, null);
     }
 
     private void SawBoss(BossHpRead read)
@@ -75,6 +84,27 @@ public sealed partial class DamageGraphModule
             _bossSince = read.Timestamp;
         }
         _bossSeenAt = read.Timestamp;
+        _coveredSince = null;
+        _hpSettled |= IsRecording;
+    }
+
+    // Told once for each log, at its start only: covered later, the graph has a gap and nothing interrupts the fight.
+    private void SawHpCovered(BossHpUnreadable evt)
+    {
+        if (_coveredSince is null || evt.Timestamp - _coveredAt > BossSeenWithin)
+        {
+            _coveredSince = evt.Timestamp;
+        }
+        _coveredAt = evt.Timestamp;
+        if (_hpSettled || !IsRecording || evt.Timestamp - _coveredSince < HpCoveredFor)
+        {
+            return;
+        }
+        _hpSettled = true;
+        if (BannerWhenHpCovered)
+        {
+            _context?.Alerts?.FightBanner.Show("Boss HP % is covered", icon: null, ModuleId);
+        }
     }
 
     // A duration that changes: Battle Analysis runs, and there is nothing to remind of.

@@ -9,7 +9,7 @@ namespace MapleOverlay.Vision.BossBar;
 /// Reads the HP % under the boss's portrait (<see cref="BossHpReader"/>) and publishes <see cref="BossHpRead"/> when it
 /// changes and at least once a second. It looks only while <see cref="BossHpBarDetector"/> sees the boss bar, about four
 /// times a second. Every look stands on its own: a number that can't be read for certain (a window over it, a fade)
-/// publishes nothing. Needs no calibration.
+/// publishes no number, only <see cref="BossHpUnreadable"/> about once a second once the fight has started. Needs no calibration.
 /// </summary>
 /// <remarks>Must run after the <see cref="BossHpBarDetector"/> it is given, on the same thread.</remarks>
 public sealed class BossHpDetector : IDetector
@@ -33,6 +33,7 @@ public sealed class BossHpDetector : IDetector
     private TimeSpan? _lookedAt;
     private TimeSpan _publishedAt;
     private int? _published; // in tenths of a percent
+    private TimeSpan? _unreadableAt;
 
     /// <param name="boss">Its last sighting says whether a boss bar is on the frame.</param>
     /// <param name="scale">The game's UI scale; 1 to 8.</param>
@@ -88,6 +89,13 @@ public sealed class BossHpDetector : IDetector
         }
         if (_reader.Read(frame.Pixels.Span, frame.Stride, frame.Width, frame.Height, frame.Luma.Span) is not { } tenths)
         {
+            // The tracker has seen the bar for a while, so this isn't one frame mistaken for a bar.
+            if (_boss.Tracker.InFight && !_reader.Area.IsEmpty && (_enlarged is not null || (frame.Width, frame.Height) == _size)
+                && !(_unreadableAt is { } at && now >= at && now - at < RepeatAfter))
+            {
+                _unreadableAt = now;
+                events.Publish(new BossHpUnreadable(now));
+            }
             return;
         }
         if (tenths == _published && now >= _publishedAt && now - _publishedAt < RepeatAfter)

@@ -21,6 +21,7 @@ public sealed partial class DamageGraphModule : IActiveAlertSource
             Add(BannerWhenSaved, "Log Saved");
             Add(RemindAfterSeconds > 0, "Still Logging");
             Add(RemindAfterTransition, "Restart Battle Analysis");
+            Add(BannerWhenHpCovered, "Boss HP % Covered");
             return alerts;
         }
     }

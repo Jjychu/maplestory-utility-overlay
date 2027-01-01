@@ -49,6 +49,7 @@ public sealed class FightRecording
             ended?.Invoke();
         });
         On<BossHpRead>(recorder.On);
+        On<BossHpUnreadable>(recorder.On);
         On<BattleAnalysisRead>(recorder.On);
         On<SkillUsed>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));
         On<CooldownRead>(e => recorder.On(e with { SkillId = RecordedSkill.IdInFight(e.SkillId) }));

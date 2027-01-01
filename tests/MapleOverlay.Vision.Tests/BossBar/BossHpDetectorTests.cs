@@ -88,7 +88,7 @@ public class BossHpDetectorTests
     }
 
     [Fact]
-    public void An_unreadable_number_is_silent_and_the_next_readable_one_is_published()
+    public void An_unreadable_number_is_told_about_once_a_second_and_the_next_readable_one_is_published()
     {
         var rig = new Rig(1280, 720, 1);
         var covered = GoldenFrames.Load(Hp942).Pixels.ToArray();
@@ -101,6 +101,10 @@ public class BossHpDetectorTests
         }
         Assert.NotNull(rig.Boss.LastSighting);
         Assert.Single(rig.Reads);
+        // From 0.6 s on, once the bar counts as a fight.
+        var covers = rig.Events.Events.OfType<BossHpUnreadable>().Select(e => e.Timestamp.TotalSeconds).ToList();
+        Assert.InRange(covers.Count, 3, 5);
+        Assert.InRange(covers[0], 0.5, 1);
 
         rig.Show(GoldenFrames.Load(Hp942, TimeSpan.FromSeconds(3.3)));
         Assert.Equal(2, rig.Reads.Count);

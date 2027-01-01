@@ -222,7 +222,7 @@ public sealed class FightRecorder(
         {
             return TooShort();
         }
-        if (fight.LastHp is not null)
+        if (fight.LastHp is not null || fight.BossSeen)
         {
             fight.Kind = FightKind.Boss;
         }
@@ -243,6 +243,10 @@ public sealed class FightRecorder(
         _bossUntil = evt.Timestamp;
         _endedAt = null;
         _still = TimeSpan.Zero;
+        if (_byHand)
+        {
+            _fight!.BossSeen = true;
+        }
         if (_byHand || stopped || _fight?.Kind == FightKind.Boss)
         {
             return;
@@ -319,6 +323,23 @@ public sealed class FightRecorder(
             return;
         }
         DropRun();
+    }
+
+    /// <summary>The boss is there, though its HP can't be read: what is being recorded is a boss fight all the same.</summary>
+    public void On(BossHpUnreadable evt)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        Advance(evt.Timestamp);
+        _busy = evt.Timestamp;
+        _still = TimeSpan.Zero;
+        if (_byHand)
+        {
+            _bossUntil = evt.Timestamp;
+        }
+        if (_fight is { } fight)
+        {
+            fight.BossSeen = true;
+        }
     }
 
     // The analysis was started for this boss: nothing was hit until just before its bar came. Otherwise it was a warm-up.
@@ -661,6 +682,11 @@ public sealed class FightRecorder(
         {
             return StopResult.NothingRead;
         }
+        if (run.BossSeen)
+        {
+            // The fight's start was missed (switched on in the middle of it) and its HP never read.
+            (run.Kind, _byBar) = (FightKind.Boss, false);
+        }
         var result = run.LastDamageDone is null ? StopResult.NothingRead
             : run.LastMove - run.Start < (shortest?.Invoke() ?? MinRun) ? TooShort()
             : Finish(run.LastMove);
@@ -719,6 +745,9 @@ public sealed class FightRecorder(
         private readonly List<TimeSpan> _hits = []; // the readings that showed new damage
 
         public FightKind Kind { get; set; } = kind;
+
+        /// <summary>A boss's bar was on the screen meanwhile, whether or not its HP could be read.</summary>
+        public bool BossSeen { get; set; }
 
         public TimeSpan Start { get; } = start;
 

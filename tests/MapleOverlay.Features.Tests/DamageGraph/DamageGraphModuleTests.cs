@@ -119,6 +119,65 @@ public class DamageGraphModuleTests
         _module.Stop();
     }
 
+    // A second at a time: the boss's HP % read, or covered.
+    private void Seconds(int count, bool covered)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            _clock.AdvanceSeconds(1);
+            Publish(covered ? new BossHpUnreadable(_clock.Now) : new BossHpRead(50, _clock.Now));
+            _ticker.Tick();
+        }
+    }
+
+    private int ToldOfCoveredHp => ((FakeAlertServices)_context.Alerts).FightBanner.Banners.Count(b => b == "Boss HP % is covered");
+
+    [Fact]
+    public void A_boss_hp_covered_at_the_start_of_a_log_is_told_once_for_each_log()
+    {
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now));
+        Seconds(3, covered: true);
+        Assert.Equal(0, ToldOfCoveredHp); // it may still be fading in
+        Seconds(20, covered: true);
+        Seconds(3, covered: false);
+        Seconds(20, covered: true);
+        Assert.Equal(1, ToldOfCoveredHp);
+
+        Publish(new BossFightEnded(_clock.Now));
+        _clock.AdvanceSeconds(5);
+        _ticker.Tick();
+        Assert.False(_module.IsRecording);
+        Publish(new BossFightStarted(_clock.Now));
+        Seconds(10, covered: true);
+        Assert.Equal(2, ToldOfCoveredHp);
+        _module.Stop();
+    }
+
+    [Fact]
+    public void A_boss_hp_covered_only_later_or_not_logged_or_switched_off_is_not_told()
+    {
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now));
+        Seconds(2, covered: false);
+        Seconds(20, covered: true);
+        _module.Stop();
+
+        (_module.RecordBossFights, _module.RecordAnalysis) = (false, false);
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now));
+        Seconds(20, covered: true);
+        Assert.False(_module.IsRecording);
+        _module.Stop();
+
+        (_module.RecordBossFights, _module.BannerWhenHpCovered) = (true, false);
+        _module.Start();
+        Publish(new BossFightStarted(_clock.Now));
+        Seconds(20, covered: true);
+        _module.Stop();
+        Assert.Equal(0, ToldOfCoveredHp);
+    }
+
     [Fact]
     public void A_boss_that_is_not_being_logged_gets_no_reminder_to_start_battle_analysis()
     {
